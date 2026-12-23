@@ -67,7 +67,9 @@ def through(call, data, batch):
     try:
         result = call("tools/call", {"name": "proxy_config", "arguments": {"part": "online"}}, 90)
         told = result.get("structuredContent") or json.loads(result["content"][0]["text"])
-        served = {str(n["host_id"]) for n in told["names"] or []}
+        served = {}
+        for n in told["names"] or []:
+            served.setdefault(str(n["host_id"]),set()).add(str(n["name"]))
     except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
         served = None
     for row in batch:
@@ -75,6 +77,7 @@ def through(call, data, batch):
             row["unread"] = True
         elif row["external"] in served:
             row["fields"].update(accept(["cdn"], {"cdn": "CDN64"}))
+            row["behind"] = ", ".join(sorted(served[row["external"]]))
 
 
 def discover():

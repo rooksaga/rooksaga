@@ -38,6 +38,20 @@ def known(db, tenant, state):
     return found
 
 
+def fronts(db, tenant):
+    """The names with a content network in front, and the tools that can say so. Of any other tool it stays unknown."""
+    rows = [r for r in db.execute("""SELECT DISTINCT ON (item,source,value) source,value,state FROM ci_fact
+            WHERE tenant=%s AND attribute='cdn_domains' ORDER BY item,source,value,id DESC""",(tenant,)).fetchall()]
+    return {host(str(r["value"])) for r in rows if r["state"] != "gone"}, {r["source"] for r in rows}
+
+
+def told(db, tenant, state):
+    """Every name that a tool answers for, without asking anybody outside. cdn: yes, no, or nothing if no tool says so."""
+    behind, able = fronts(db,tenant)
+    return [dict(name=n,item=r["item"],item_name=state["item"][r["item"]]["name"],source=r["source"],cdn="yes" if n in behind else "no" if r["source"] in able else "")
+            for n,r in sorted(known(db,tenant,state).items()) if r["answers"] and lifecycle(state["item"][r["item"]]) not in ("retired","archived")]
+
+
 def answers(db, tenant):
     """The last good answer for each name, and the last one of all."""
     good = {r["name"]:r for r in db.execute("SELECT DISTINCT ON (name) * FROM name_answer WHERE tenant=%s AND problem='' ORDER BY name,id DESC",(tenant,)).fetchall()}
@@ -114,7 +128,8 @@ def register_public_names(app, identity, connect):
     def show(user=Depends(administrator)):
         with connect() as db:
             on = current(db,user.tenant,APP)["enabled"]
-            return dict(on=on,rows=read(db,user.tenant,snapshot(db,user.tenant)) if on else [])
+            state = snapshot(db,user.tenant)
+            return dict(on=on,rows=read(db,user.tenant,state) if on else [],names=told(db,user.tenant,state))
 
     @app.post("/inventory/names/refresh")
     def again(user=Depends(administrator)):

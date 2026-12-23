@@ -112,13 +112,21 @@ node[0]["fields"]["cdn"] = "CDN64"; r, o = scan("node64"); assert o["gallery"] =
 del node[0]["fields"]["cdn"]; node[0]["unread"] = True; r, o = scan("node64"); assert "gallery" not in o and next(r["plan"][x["ref"]][0] for x in r["rows"] if x["name"] == "gallery") == "unchanged"; del node[0]["unread"]
 
 # What Node64 says about websites, in its own form.
+from copy import deepcopy as copy_of
 from discovery import normalize, through
 hosts = dict(hosts=[dict(id=1,kind="proxy",names=["a.example.org"],target="http://192.0.2.51:80"),dict(id=2,kind="redirect",names=["b.example.org"],redirect_target="a.example.org",redirect_code=301),
                     dict(id=3,kind="redirect",names=["c.example.org"],redirect_target="https://A.example.org:8443/path?x=1")])
 told = list(normalize("proxy_hosts",hosts,"https://node.invalid")); through(lambda *a:dict(structuredContent=dict(names=[dict(host_id=2,name="b.example.org")])),hosts,told)
+assert [x.get("behind") for x in told] == [None,"b.example.org",None]
+from unittest.mock import patch as swap
+from apps import node64
+with swap("discovery.discover",lambda:(copy_of(told),{})):
+    assert [x["fields"].get("cdn_domains") for x in node64.dots(None)] == [None,"b.example.org",None]
 assert [x["fields"].get("cdn") for x in told] == [None,"CDN64",None] and [x["fields"].get("redirects_to") for x in told] == [None,"a.example.org","a.example.org"] and "path" not in json.dumps(told)
 def refused(*a): raise ValueError()
 told = list(normalize("proxy_hosts",hosts,"https://node.invalid")); through(refused,hosts,told); assert all(x["unread"] and "cdn" not in x["fields"] for x in told)
+with swap("discovery.discover",lambda:(copy_of(told),{})):
+    assert all(x["silent"] == ["cdn_domains"] and "cdn_domains" not in x["fields"] for x in node64.dots(None))
 
 # A machine and the one that took its place: asked, never merged, and not asked again.
 from types import SimpleNamespace

@@ -266,7 +266,7 @@ def changes(state, found, before, titles, unread):
             result.append((*fact,how,"seen"))
     for fact,f in known.items():
         key, name, value, source = fact
-        if fact in now or source in unread:
+        if fact in now or source in unread or (source,name) in unread:
             continue
         # Gone: the tool is disconnected, something else took its place, or the setting that led here was removed.
         gone = (source not in titles or key not in found["signs"] or (key,name,source) in one or f["how"].startswith("leads ")
@@ -304,7 +304,8 @@ def refresh(connect, tenant, wait=False):
         if asked:
             with ThreadPoolExecutor(max_workers=min(8,len(asked))) as pool:
                 told = list(zip(asked,pool.map(read,asked)))
-        unread = {f["title"] for f,rows in told if rows is None}
+        # A whole tool that did not answer, or one that could not say this one thing. What is known stays.
+        unread = {f["title"] for f,rows in told if rows is None} | {(f["title"],name) for f,rows in told for row in rows or [] for name in row.get("silent",())}
         found = follow(state,told,before)
         news = changes(state,found,before,{f["title"] for f in asked},unread)
         with connect() as db:
