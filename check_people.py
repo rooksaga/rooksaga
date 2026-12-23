@@ -126,7 +126,8 @@ assert call("Rigel","GET","/auth/me")["preferences"]["numbers"] == "de-DE"
 # Two sign-ins of one person share them. Another person is not touched.
 assert who("Rigel") == who("chair") and call("chair","GET","/auth/me")["preferences"]["numbers"] == "de-DE"
 assert "preferences" not in call("Sky","GET","/auth/me")
-for bad in (dict(temperature="K"),dict(role="administrator"),dict(start="Settings"),dict(person=str(uuid4()))):
+assert prefer("Rigel",zone="America/New_York")["zone"] == "America/New_York" and prefer("Rigel",zone="")["zone"] == ""
+for bad in (dict(temperature="K"),dict(zone="Moon/Base"),dict(zone="../../etc/passwd"),dict(role="administrator"),dict(start="Settings"),dict(person=str(uuid4()))):
     prefer("Rigel",422,**bad)
 prefer("helper",403,temperature="C"); prefer("newcomer",403,temperature="C")
 page = call("Rigel","GET","/me")

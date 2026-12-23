@@ -84,6 +84,11 @@ a target design is complete.
 - **A computer about itself** reports with a token that belongs to one CI and can
   do nothing else (`own_report.py`). `/report` and the program are the only
   addresses besides health and sign-in that need no signed-in person.
+- **Moments are UTC, a week is not.** The database, the server and every answer use
+  UTC, also inside of a sentence. Only the page writes a moment, in the zone that
+  the person chose (`units.js`). A weekly schedule keeps the time on the wall and
+  its zone, or 17:00 would become 18:00 in summer. A day without a time, such as
+  the end of a warranty, is the same day everywhere.
 - **Rest, planned outage, outage.** Operating times and the time to start are
   facts like every other (`hours.py`). Outside of them something rests. A
   maintenance belongs to one change and is a planned outage. Silence inside of the

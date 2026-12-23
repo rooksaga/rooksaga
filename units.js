@@ -3,12 +3,14 @@
 const measure=(()=>{
  let list={},want={},key=''
  const start=()=>({measures:/-(US|LR|MM)$/.test(navigator.language||'')?'inch':'metric',
-                   temperature:/-(US|LR|BS|BZ|KY|PW)$/.test(navigator.language||'')?'F':'C',numbers:'',dates:''})
+                   temperature:/-(US|LR|BS|BZ|KY|PW)$/.test(navigator.language||'')?'F':'C',numbers:'',dates:'',zone:''})
+ const here=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',zones=[...new Set(['UTC',here,...(Intl.supportedValuesOf?.('timeZone')||[])])]
  const choices={
   measures:['Measures',[['metric','Metric · 1.2 m, 5 kg'],['inch','Inches and pounds · 3 ft 11 in, 11 lb']]],
   temperature:['Temperature',[['C','°C'],['F','°F']]],
   numbers:['Numbers',[['','Follow the browser'],['en-US','1,234.5'],['de-DE','1.234,5']]],
-  dates:['Dates',[['','In words · today, 22 Dec 2026'],['en-GB','22/12/2026, 14:05'],['en-US','12/22/2026, 2:05 PM'],['iso','2026-12-22 14:05']]]}
+  dates:['Dates',[['','In words · today, 22 Dec 2026'],['en-GB','22/12/2026, 14:05'],['en-US','12/22/2026, 2:05 PM'],['iso','2026-12-22 14:05']]],
+  zone:['Time zone',[['','Follow the browser · '+here.replaceAll('_',' ')],...zones.map(z=>[z,z.replaceAll('_',' ')])]]}
  function load(rows,person){
   if(rows)list=rows
   key='rooksaga-display:'+person
@@ -62,6 +64,8 @@ const measure=(()=>{
   if(value===null||value===undefined)return 'unknown'
   if(typeof value==='boolean')return value?'Yes':'No'
   const r=row(name)
+  // The own zone goes without saying.
+  if(r?.form==='hours')return String(value).replace(' ('+zone()+')','')
   return r?.unit&&typeof value==='number'?say[r.unit](value,r,extra):String(value)
  }
  const exact=(name,value)=>{
@@ -112,7 +116,7 @@ const measure=(()=>{
  function read(name,text){
   const r=row(name),said=text.trim()
   // A week of times without a zone means the zone of the person who types it.
-  if(r?.form==='hours'&&said&&!said.includes('('))return said+' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')'
+  if(r?.form==='hours'&&said&&!said.includes('('))return said+' ('+zone()+')'
   if(!r||r.type==='string')return said
   if(r.type==='boolean'){
    if(/^(yes|true)$/i.test(said))return true
@@ -137,15 +141,30 @@ const measure=(()=>{
   if(!Number.isSafeInteger(total)||total<0&&!r.unit.startsWith('thousandth'))throw wrong
   return total
  }
- function date(t){
-  const d=new Date(t)
-  if(!want.dates){
-   const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()),off=Math.round((day(d)-day(new Date()))/864e5),time=d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})
-   return ({0:'today','-1':'yesterday',1:'tomorrow'}[off]||d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))+', '+time
-  }
-  if(want.dates!=='iso')return d.toLocaleString(want.dates||undefined,{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
-  const two=n=>String(n).padStart(2,'0')
-  return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+':'+two(d.getMinutes())
+ // The server keeps and sends every moment in UTC. Here it gets the zone that the person chose.
+ const zone=()=>want.zone||here
+ function wall(d,where=zone()){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:where,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]))
+  return {day:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute}
  }
- return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,known:()=>Object.entries(list),row}
+ const today=()=>wall(new Date()).day,apartBy=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5)
+ const clock=t=>new Date(t).toLocaleTimeString(want.dates==='iso'?'en-GB':want.dates||navigator.language||undefined,{timeZone:zone(),hour:'2-digit',minute:'2-digit'})
+ // A day without a time, such as the end of a warranty. It is the same day everywhere.
+ function day(t){
+  const d=String(t).slice(0,10),at=new Date(d+'T12:00:00Z')
+  if(!want.dates)return {0:'today','-1':'yesterday',1:'tomorrow'}[apartBy(d,today())]||at.toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
+  return want.dates==='iso'?d:at.toLocaleDateString(want.dates,{timeZone:'UTC'})
+ }
+ function date(t){
+  const d=new Date(t);if(isNaN(d))return String(t)
+  if(!want.dates)return day(wall(d).day)+', '+clock(d)
+  if(want.dates!=='iso')return d.toLocaleString(want.dates,{timeZone:zone(),year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+  const w=wall(d);return w.day+' '+w.time
+ }
+ // Moments inside of a sentence, such as "starts 2026-12-23T16:00Z": at 17:00, tomorrow at 04:00, Sat at 04:00.
+ const words=text=>String(text??'').replace(/(\S+ )?(\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z)/g,(all,before='',t)=>{
+  const d=new Date(t),off=apartBy(wall(d).day,today()),name=off===0?'':off===1?'tomorrow ':off===-1?'yesterday ':Math.abs(off)<7?d.toLocaleDateString('en-GB',{timeZone:zone(),weekday:'short'})+' ':day(wall(d).day)+' '
+  return before+(name||!/^(since|until|about|start) $/i.test(before)?name+'at ':'')+clock(d)
+ })
+ return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,day,today,clock,words,zone,known:()=>Object.entries(list),row}
 })()

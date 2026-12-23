@@ -2,11 +2,12 @@
 import os
 from typing import Literal
 from urllib.parse import urlsplit
+from zoneinfo import available_timezones
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import people
 import sessions
@@ -19,9 +20,18 @@ class Choices(BaseModel):
     temperature: Literal["C","F"] | None = None
     numbers: Literal["","en-US","de-DE"] | None = None
     dates: Literal["","en-GB","en-US","iso"] | None = None
+    # Empty: the zone of the browser.
+    zone: str | None = Field(default=None,max_length=64)
     look: Literal["","day","night"] | None = None
     overview: Literal["mine","everything","services"] | None = None
     start: Literal["","Overview","My tasks","Inventory","Map","Knowledge"] | None = None
+
+    @field_validator("zone")
+    @classmethod
+    def known(cls, zone):
+        if zone and zone not in available_timezones():
+            raise ValueError("Choose a time zone from the list.")
+        return zone
 
 
 def chosen(db, tenant, person):

@@ -2,6 +2,8 @@
 
     Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen)
 
+The week keeps the time on the wall and its zone, because 17:00 stays 17:00 in summer. Every moment that follows from it is UTC.
+
 It is an attribute like every other, for every kind of CI and from every source. What needs something else is available only
 while that runs, by the same relationships as for impact. This says what should be. Nothing is switched on or off by it.
 
@@ -150,11 +152,11 @@ def meant(state, ref, now=None):
     allowed = max(GRACE,takes or GRACE)
     # What decides now: of several, only those that are off themselves.
     off = [k for k,text in by if not any(a <= now < b for a,b in times(text,now))]
-    return dict(next=("Runs until " if on else "Next start ")+say(until,now,zone).removeprefix("at ") if until else "",week=weekly(by[0][1]) if len(by) == 1 else None,on=on,since=since,until=until,late=on and now-since >= allowed,allowed=allowed,starts_in=round(takes.total_seconds()) if takes else None,
+    return dict(next=("Runs until " if on else "Next start ")+iso(until) if until else "",week=weekly(by[0][1]) if len(by) == 1 else None,on=on,since=since,until=until,late=on and now-since >= allowed,allowed=allowed,starts_in=round(takes.total_seconds()) if takes else None,
                 ready=since+takes if on and takes and now < since+takes else None,zone=zone.key,
                 by=[dict(item=k,name=state["item"][k]["name"],times=text) for k,text in by],off=[k for k in off if k != ref],
-                says=("Meant to run"+(" until "+say(until,now,zone) if until else "")) if on else "Off as planned"+(", starts "+say(until,now,zone) if until else ""),
-                missed="Should be running since "+say(since,now,zone).removeprefix("at ") if on else "")
+                says=("Meant to run"+(" until "+iso(until) if until else "")) if on else "Off as planned"+(", starts "+iso(until) if until else ""),
+                missed="Should be running since "+iso(since) if on else "")
 
 
 def missed(state, ref, since, now):
@@ -183,10 +185,9 @@ def moment(value):
         return None
 
 
-def say(moment, now, zone):
-    there, here = moment.astimezone(zone), now.astimezone(zone)
-    days = (there.date()-here.date()).days
-    return {0:"at ",1:"tomorrow at ",-1:"yesterday at "}.get(days,f"{there:%a} at ")+f"{there:%H:%M}"
+def iso(moment):
+    """A moment inside of a sentence, always in UTC. The page writes it in the zone of the person who reads it."""
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
 def compared(state, ref, answer, now=None):
@@ -205,4 +206,4 @@ def compared(state, ref, answer, now=None):
         return dict(answer,state="problem",says=(plan["missed"] if plan["on"] else "Did not run when it should")+count,planned=False,missed_hours=h)
     if not plan["on"]:
         return dict(answer,state="off",says=plan["says"],since=None,planned=True)
-    return dict(answer,state="problem",says=plan["missed"],planned=False) if plan["late"] else dict(answer,state="off",since=None,says="Starting"+(", ready about "+say(plan["ready"],now,ZoneInfo(plan["zone"])).removeprefix("at ") if plan["ready"] else " since "+say(plan["since"],now,ZoneInfo(plan["zone"])).removeprefix("at ")),planned=True)
+    return dict(answer,state="problem",says=plan["missed"],planned=False) if plan["late"] else dict(answer,state="off",since=None,says="Starting"+(", ready about "+iso(plan["ready"]) if plan["ready"] else " since "+iso(plan["since"])),planned=True)
