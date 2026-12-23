@@ -7,11 +7,12 @@ import hashlib
 import hmac
 import json
 import re
+from typing import Annotated
 
 import httpx
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 import dots
 import starter
@@ -24,6 +25,7 @@ from usage import Meter
 SOFTWARE, CAPABILITY = "Software instance", "Capability"
 ENOUGH = 2                # Services that belong together, before a capability is worth a record.
 SAYS = ("automation_roles","software")
+YOU = "You"
 MOST = 12
 SIGNS = {sign:key for key,row in starter.SET.items() for sign in row["signs"]}
 
@@ -36,11 +38,15 @@ class Product(BaseModel):
     service: str = Field(default="",max_length=20)
     new: str = Field(default="",max_length=80,pattern=r"^[^\x00-\x1f]*$")
     purpose: str = Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
+    # Another program on the same machine that it cannot do without.
+    needs: str = Field(default="",max_length=80)
 
 
 class Look(BaseModel):
     model_config = ConfigDict(extra="forbid")
     products: list[Product] = Field(default_factory=list,max_length=MOST)
+    # Names of programs that a person typed, because no tool reports them.
+    typed: list[Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=60,pattern=r"^[^\x00-\x1f]*$")]] = Field(default_factory=list,max_length=MOST)
 
 
 class Line(BaseModel):
@@ -81,6 +87,10 @@ def reported(state, facts, ref):
     return {w:who for w,who in sorted(said(ref).items()) if count[w] <= starter.MANY}
 
 
+def listed(names):
+    return " and ".join([", ".join(names[:-1]),names[-1]] if len(names) > 1 else names)
+
+
 def sign_of(word):
     """The product of the list that this word names, or nothing. A helper of a product is not the product."""
     return "" if starter.helper(word) else next((s for s in sorted(starter.tokens(word)) if s in SIGNS),"")
@@ -92,8 +102,8 @@ def private(state, people, word):
     return bool(starter.tokens(word) & names or people and people.search(word) or veil.outside(word) != word or veil.SECRET.search(word))
 
 
-def chain(db, tenant, state, ref, products=()):
-    """The lines from top to bottom. state is resolved."""
+def chain(db, tenant, state, ref, products=(), typed=()):
+    """The lines from top to bottom. state is resolved. typed: programs that a person names, beside what the tools report."""
     from inventory import parents, retired
     items, facts, decided = state["item"], dots.stored(db,tenant), starter.decisions(db,tenant)
     live = {k:i for k,i in items.items() if not retired(state,k)}
@@ -104,6 +114,11 @@ def chain(db, tenant, state, ref, products=()):
     services = {k:i for k,i in live.items() if "Service" in kind(k) and not i.get("service")}
     words, given = reported(state,facts,ref), {p.word:p for p in products}
     machine, lines, wanted = items[ref]["name"], [], {}
+    known = {plain(w) for w in words}
+    for word in typed:
+        if plain(word) and plain(word) not in known:
+            known.add(plain(word))
+            words[word] = (YOU,"")
 
     def service_of(key):
         """The one that is there already: decided earlier, or with a name that says the same."""
@@ -121,20 +136,31 @@ def chain(db, tenant, state, ref, products=()):
     for word,(source,how) in words.items():
         sign, p = sign_of(word), given.get(word)
         if not sign and not p:
-            if not starter.helper(word):
-                unknown.append(dict(word=word,source=source))
+            if source == YOU or not starter.helper(word):
+                unknown.append(dict(word=word,source=source,typed=source == YOU))
             continue
         name = p.name if p else starter.SPELLED.get(sign,sign.capitalize())
         there = sorted(k for k in on if set(plain(name).split()) <= set(plain(items[k]["name"]).split()))
         id_ = "software:"+plain(name)
         if any(l["id"] == id_ for l in lines):
             continue
-        add(id_,2,SOFTWARE,f"{name} on {machine}",there[0] if there else None,f"{source} reports “{word}” · {how}",f"{name} on this machine",word=word)
+        add(id_,2,SOFTWARE,f"{name} on {machine}",there[0] if there else None,"You said that it runs here" if source == YOU else f"{source} reports “{word}” · {how}",f"{name} on this machine",word=word,needs=p.needs if p else "")
         key = p.service if p else SIGNS[sign]
         if key in starter.SET:
             wanted.setdefault(("service",key),[]).append(id_)
         elif p and p.new:
             wanted.setdefault(("new",p.new),[]).append(id_)
+    # What other program each one needs, by the word that stands for it. An unknown word or a circle counts as nothing.
+    ids = {l["word"]:l["id"] for l in lines}
+    after = {l["id"]:ids.get(l["needs"],"") for l in lines}
+    for l in lines:
+        at, seen = after[l["id"]], {l["id"]}
+        while at and at not in seen:
+            seen.add(at)
+            at = after[at]
+        if at:
+            after[l["id"]] = ""
+        l["needs"] = after[l["id"]]
     # Services that already rely on this machine belong to the answer too, also without a word about software.
     for e in active:
         if e["target"] == ref and e["subject"] in services and not any(service_of(k) == e["subject"] for t,k in wanted if t == "service"):
@@ -143,7 +169,7 @@ def chain(db, tenant, state, ref, products=()):
     for (type_,key),over in wanted.items():
         if type_ == "service":
             row, item = starter.SET[key], service_of(key)
-            add("service:"+key,1,starter.CLASSES[key],row["name"],item,"What "+" and ".join(l["name"].split(" on ")[0] for l in lines if l["id"] in over)+" is used for",row["purpose"],over=over)
+            add("service:"+key,1,starter.CLASSES[key],row["name"],item,"What "+listed([l["name"].split(" on ")[0] for l in lines if l["id"] in over])+(" is" if len(over) == 1 else " are")+" used for",row["purpose"],over=over)
             keys[key] = item
         else:
             p = next(p for p in products if p.new == key)
@@ -169,7 +195,7 @@ def chain(db, tenant, state, ref, products=()):
     for l in lines:
         need = []
         if l["level"] == 2:
-            need = [(l["item"],"runs-on",ref)]
+            need = [(l["item"],"runs-on",ref)]+([(l["item"],"depends-on",by[l["needs"]]["item"])] if l["needs"] else [])
         elif l["level"] == 1 and l.get("over"):
             need = [(l["item"],"depends-on",by[o]["item"]) for o in l["over"]]
         elif l["level"] == 0:
@@ -207,6 +233,8 @@ def save(db, user, state, ref, lines, ticked):
             continue
         if l["level"] == 2:
             links += join(made[l["id"]],"runs-on",ref,l["why"])
+            if l["needs"] in on:
+                links += join(made[l["id"]],"depends-on",made.get(l["needs"]),"You said that it needs this program")
         elif l["level"] == 1:
             for o in l["over"]:
                 links += join(made[l["id"]],"depends-on",made.get(o) if o in on else ref,by[o]["why"])
@@ -258,7 +286,7 @@ def register_purpose(app, identity, connect):
             raise HTTPException(403,"Administrator required")
         return user
 
-    def look(db, tenant, ref, products):
+    def look(db, tenant, ref, products, typed=()):
         state = snapshot(db,tenant)
         if ref not in state["item"] or retired(state,ref) or "Compute" not in parents(state["class"],state["item"][ref]["category"]):
             raise HTTPException(404,"Only a machine that is in use can be asked what it is for.")
@@ -266,7 +294,7 @@ def register_purpose(app, identity, connect):
         for p in products:
             if p.service and p.service not in starter.SET or bool(p.service) and bool(p.new):
                 raise HTTPException(422,"Choose what it is used for from the list, or give the service a name.")
-        lines, unknown = chain(db,tenant,state,ref,products)
+        lines, unknown = chain(db,tenant,state,ref,products,typed)
         if {p.word for p in products}-{l.get("word") for l in lines}:
             raise HTTPException(409,"One of these words is not reported for this machine any more. Look at it again.")
         return state, lines, unknown
@@ -279,7 +307,7 @@ def register_purpose(app, identity, connect):
     def show(ref: str, l: Look, user=Depends(administrator)):
         """Reads only. products: what a person said about words that the list does not know."""
         with connect() as db:
-            state, lines, unknown = look(db,user.tenant,ref,l.products)
+            state, lines, unknown = look(db,user.tenant,ref,l.products,l.typed)
             known = people(db,user.tenant)
             return dict(revision=state["revision"],lines=lines,ai=bool(ready(db,user.tenant)),services={k:r["name"] for k,r in starter.SET.items()},
                         unknown=[dict(u,private=private(state,known,u["word"])) for u in unknown])
@@ -288,7 +316,7 @@ def register_purpose(app, identity, connect):
     def accept(ref: str, a: Accept, user=Depends(administrator)):
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
-            state, lines, _ = look(db,user.tenant,ref,a.products)
+            state, lines, _ = look(db,user.tenant,ref,a.products,a.typed)
             ticked = {l.id:l.name for l in a.lines}
             if state["revision"] != a.revision or not set(ticked) <= {l["id"] for l in lines if not l["done"]}:
                 raise HTTPException(409,"Something changed after this was shown. Look at it again.")

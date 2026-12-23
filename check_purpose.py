@@ -137,4 +137,23 @@ from inventory import snapshot
 with connect() as db:
     state = snapshot(db,tenant); assert not live.machine(state,card) and live.machine(state,room)
 look(card,code=404); assert "Graphics card" not in json.dumps(call("GET","/owned/suggested"))
+# A machine that no tool looks into: a person types what runs there. Nothing is saved or sent before the chain is accepted.
+corner = save("item",name="Play corner",category="Virtual machine"); count = lambda: len(call("GET","/inventory")["item"])
+def say(typed, products=(), code=200, **more):
+    return call("POST",f"/purpose/{corner}"+("/accept" if more else ""),dict(typed=list(typed),products=list(products),**more),code)
+had, asked_, d = count(), len(sent), say([])
+assert [l["id"] for l in d["lines"]] == ["machine"] and "Games" in d["services"].values()
+three = ["Sunshine","Lutris","Rocks & Comets"]; d = say(three+["  sunshine "])
+assert [l["id"] for l in d["lines"]] == ["service:games","software:lutris","software:sunshine","machine"] and all(l["why"] == "You said that it runs here" for l in d["lines"] if l["level"] == 2)
+assert [(u["word"],u["typed"]) for u in d["unknown"]] == [("Rocks & Comets",True)], "an unknown program is asked about and not added"
+rocks = dict(word="Rocks & Comets",name="Rocks & Comets",service="games",needs="Lutris"); d = say(three,[rocks]); by = {l["id"]:l for l in d["lines"]}
+assert by["software:rocks comets"]["needs"] == "software:lutris" and not d["unknown"] and count() == had and len(sent) == asked_
+# Two that need each other, or one that nobody knows: that says nothing.
+loop = say(["Aaa","Bbb"],[dict(word="Aaa",name="Aaa",needs="Bbb"),dict(word="Bbb",name="Bbb",needs="Aaa")]); assert sum(bool(l.get("needs")) for l in loop["lines"]) <= 1 and not any(l.get("needs") for l in say(["Aaa"],[dict(word="Aaa",name="Aaa",needs="Aaa")])["lines"]+say(["Aaa"],[dict(word="Aaa",name="Aaa",needs="none")])["lines"])
+say(["x"*61],code=422); say(["a\nb"],code=422); say([str(n) for n in range(13)],code=422)
+r = say(three,[rocks],revision=d["revision"],lines=[dict(id=l["id"]) for l in d["lines"] if not l["done"]]); assert r["new"] == 4 and count() == had+4, r
+state = call("GET","/inventory"); name = lambda k:state["item"][k]["name"]; edges = {(name(e["subject"]),e["name"],name(e["target"])) for e in state["relation"].values() if e["active"]}
+assert {("Rocks & Comets on Play corner","depends-on","Lutris on Play corner"),("Rocks & Comets on Play corner","runs-on","Play corner"),("Games","depends-on","Sunshine on Play corner")} <= edges and r["links"] == 7, (r,edges)
+lutris = next(k for k in state["item"] if name(k) == "Lutris on Play corner"); assert {"Rocks & Comets on Play corner","Games"} <= {a["name"] for a in call("GET","/inventory/impact/"+lutris)["affected"]}
+d = say(three,[rocks]); assert all(l["done"] for l in d["lines"]) and count() == had+4, "the same again is recorded already"
 print("PASS a machine says what it is for, with a reason for each line, and a person accepts once")
