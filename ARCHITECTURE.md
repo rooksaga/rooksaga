@@ -66,6 +66,28 @@ a target design is complete.
   readiness and the running revision after deployment. Production, main
   and destructive changes require explicit maintainer approval.
 
+## Facts, state and the gate
+
+- **One gate.** Every value passes `attributes.gate`: typed, reported by an app or
+  a computer, suggested by an assistant, or read from a file. The rules are in the
+  model. What does not fit is left out and named.
+- **Static facts are kept, the state of now is asked.** The model decides which is
+  which (`kind: state`). `dots.py` joins the records of all apps by MAC address,
+  serial number and address, never by a plain name, and keeps the result in
+  `ci_fact` with source, reason and time. A row is written only when something
+  changes. A silent tool changes nothing. `live.py` asks for the state and keeps
+  nothing.
+- **Reported is not recorded.** Facts and connections of tools stand beside the
+  inventory. A person accepts what should become part of it.
+- **An app maps, it does not decide.** It says for each kind of record whether it
+  is a machine or leads to one. The joining part names no app.
+- **A computer about itself** reports with a token that belongs to one CI and can
+  do nothing else (`own_report.py`). `/report` and the program are the only
+  addresses besides health and sign-in that need no signed-in person.
+- **A model helps, it does not save.** It asks back (`talk.py`) and proposes what
+  follows from an answer (`follow.py`). The exact text is shown before it leaves,
+  names become letters, and a person saves.
+
 ## Starter services
 
 `model/services.json` holds typical services of a house, a club or a small

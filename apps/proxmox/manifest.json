@@ -1,6 +1,7 @@
 {
   "id": "proxmox",
   "name": "Proxmox VE",
+  "icon": "M10 3l7.500 3.500L10 10 2.500 6.500zM2.500 10L10 13.500 17.500 10M2.500 13.500L10 17l7.500-3.500",
   "publisher": "Rooksaga",
   "api_version": 1,
   "version": "0.1.0",

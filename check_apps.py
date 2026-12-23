@@ -187,6 +187,12 @@ for key,installed in integrations.REGISTRY.items():
     assert not problems(installed.manifest) + unexplained(installed.manifest) + dots.wrong(installed.manifest), key
     assert hasattr(installed,"live") == ("live" in installed.manifest), key
     assert (key in SOURCES) == ("discovery" in installed.manifest), key
+# An icon for each app, no two alike, and nothing in it but one line.
+from attributes import icon_problems
+icons = client.get("/apps/icons").json(); assert set(icons) == set(integrations.REGISTRY)|{"basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())
+for bad in ("","M1 1","url(https://x.example)","M3 3h14<script>","M3 3h14\" fill=\"red","javascript:1","M3 3h140v20",7):
+    assert icon_problems(dict(icon=bad)), bad
+assert not icon_problems({}), "without an icon the first letter stands there"
 wrong = json.loads(json.dumps(SOURCES["unifi"].manifest)); wrong["about"]["examples"][0]["fields"]["colour"] = "red"; wrong["about"]["connects"][0]["how"] = "likes"; wrong["about"]["never"] = []
 assert len(unexplained(wrong)) == 3, unexplained(wrong)
 wrong["dots"] = dict(unifi_devices="is",unifi_networks="leads_to",visitors="is",unifi_clients="maybe"); assert len(dots.wrong(wrong)) == 3, dots.wrong(wrong)

@@ -1,6 +1,7 @@
 {
   "id": "node64",
   "name": "Node64",
+  "icon": "M2.500 4h15v10h-15zM5 9.500h2.300l1.500-3 2 5 1.500-2H15M7.500 17h5",
   "publisher": "Rooksaga",
   "api_version": 1,
   "version": "0.1.0",

@@ -1,6 +1,7 @@
 {
   "id": "openrouter",
   "name": "OpenRouter",
+  "icon": "M3 4h14v9.5H9.500L5.500 17v-3.500H3zM7 8.800h.01M10 8.800h.01M13 8.800h.01",
   "version": "0.1.0",
   "category": "AI provider",
   "capabilities": [

@@ -1,6 +1,7 @@
 {
   "id": "mcp",
   "name": "Agent access (MCP)",
+  "icon": "M7 2.500v4M13 2.500v4M5 6.500h10v3a5 5 0 0 1-10 0zM10 14.500v3",
   "version": "0.1.0",
   "category": "Agent access",
   "capabilities": [
