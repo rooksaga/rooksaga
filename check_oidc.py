@@ -1,7 +1,10 @@
 """Offline OIDC contract test. Uses synthetic accounts and a local test issuer."""
+import base64
+import hashlib
 import os
+import tempfile
 import time
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -18,6 +21,7 @@ os.environ.update(AUTH_PLUGIN="oidc", OIDC_ISSUER=issuer, OIDC_ORIGIN=origin,
                   OIDC_CLIENT_ID="gallery", OIDC_CLIENT_SECRET="fixture")
 os.environ.pop("ACCOUNTS", None)
 from fastapi import FastAPI
+import oidc_plugin
 from api import app, connect
 from auth import install_auth
 from sessions import COOKIE, digest
@@ -29,7 +33,7 @@ meta = dict(issuer=issuer, authorization_endpoint=issuer+"authorize",
             token_endpoint=issuer+"token", jwks_uri=issuer+"keys",
             end_session_endpoint=issuer+"end-session/",
             id_token_signing_alg_values_supported=["RS256"])
-claims = {}
+claims, asked = {}, []
 
 
 async def respond(self, request, **kwargs):
@@ -39,8 +43,14 @@ async def respond(self, request, **kwargs):
     elif url == issuer+"keys":
         data = {"keys": [public]}
     elif url == issuer+"token":
-        assert "code_verifier" in parse_qs(request.content.decode())
-        data = dict(access_token="example", token_type="Bearer",
+        form = parse_qs(request.content.decode())
+        if form["grant_type"] == ["refresh_token"]:
+            asked.append(form["refresh_token"][0])
+            if claims.get("gone"):
+                return httpx.Response(claims["gone"], json={"error": "invalid_grant" if claims["gone"] == 400 else "server_error"}, request=request)
+        else:
+            assert "code_verifier" in form
+        data = dict(access_token="example", token_type="Bearer", **({"refresh_token": f"renewal-{len(asked)}"} if "scopes_supported" in meta else {}),
                     id_token=jwt.encode(claims, key, algorithm="RS256", headers={"kid":"demo"}))
     else:
         raise AssertionError("Unexpected provider endpoint")
@@ -106,6 +116,52 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         with patch.object(StarletteOAuth2App, "load_server_metadata", AsyncMock(**reply)):
             assert client.post("/auth/logout", headers=headers).json() == dict(signed_out=True, provider=None)
         assert client.get("/auth/me").status_code == 401
+
+    # An assistant that knows only the address: the person presses Allow, the provider answers once more, and later it is asked again.
+    def answer(step, sub="123", groups=("board",)):
+        params = parse_qs(urlsplit(step.headers["location"]).query)
+        now = int(time.time()); claims.clear()
+        claims.update(iss=issuer, sub=sub, aud="gallery", preferred_username="Sky", groups=list(groups), nonce=params["nonce"][0], iat=now, exp=now+300)
+        return params, client.get("/auth/callback", params={"state":params["state"][0], "code":"test"})
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, NODE64_PRIVATE_DIR=folder), patch.object(oidc_plugin, "stored", lambda: None):
+        assert sign_in(groups=["board"]).status_code == 303
+        post = lambda path, body: client.post(path, headers=headers, json=body)
+        for step, done in (("install", "installed"), ("enable", "enabled")):
+            mcp = next(a for a in client.get("/apps").json()["apps"] if a["id"] == "mcp")
+            assert mcp[done] or post(f"/apps/mcp/{step}", dict(revision=mcp["revision"])).status_code == 200
+        post("/agents/personal", dict(revision=client.get("/agents/personal").json()["revision"], on=True, days=30)).raise_for_status()
+        verifier, there = "v"*50, "https://assistant.example/back"
+        who = client.post("/assistants/register", json=dict(client_name="Pen", redirect_uris=[there])).json()["client_id"]
+        query = urlencode(dict(response_type="code", client_id=who, redirect_uri=there, state="7", code_challenge_method="S256",
+                               code_challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")))
+        days = lambda: client.post("/me/assistants/asked", headers=headers, json=dict(query=query)).json()["days"]
+        assert days() == 7; meta["scopes_supported"] = ["openid", "profile", "offline_access"]
+        with patch.object(StarletteOAuth2App, "load_server_metadata", AsyncMock(return_value=meta)):
+            assert days() == 30
+            press = lambda: client.get(post("/me/assistants/allow", dict(query=query, program="Pen", state="read")).json()["to"])
+            token = lambda **form: client.post("/assistants/token", data=dict(client_id=who, **form))
+            # Somebody else comes back, or nobody pressed: it leads to the own page and never to the assistant.
+            assert answer(press(), sub="555")[1].headers["location"] == "/"
+            assert sign_in(groups=["board"]).headers["location"] == "/" and answer(client.get("/assistants/confirm?ticket=x"))[1].headers["location"] == "/"
+            params, back = answer(press())
+            assert "offline_access" in params["scope"][0] and back.headers["location"].startswith(there+"?code=")
+            assert "offline_access" not in parse_qs(urlsplit(client.get("/auth/login").headers["location"]).query)["scope"][0]
+            code = parse_qs(urlsplit(back.headers["location"]).query)["code"][0]
+            got = token(grant_type="authorization_code", code=code, redirect_uri=there, code_verifier=verifier).json()
+            listed = lambda t: client.post("/mcp", json=dict(jsonrpc="2.0", id=1, method="tools/list", params={}), headers={"Accept":"application/json, text/event-stream","Authorization":"Bearer "+t}).status_code
+            assert listed(got["access_token"]) == 200 and len(os.listdir(folder)) == 1
+            claims.pop("nonce"); got = token(grant_type="refresh_token", refresh_token=got["refresh_token"]).json()
+            assert asked[-1].startswith("renewal-") and listed(got["access_token"]) == 200
+            # The provider is out of order: nothing ends. The person lost the group, or the account: everything ends.
+            claims["gone"] = 500; assert token(grant_type="refresh_token", refresh_token=got["refresh_token"]).status_code == 503; claims.pop("gone")
+            for loss in (dict(groups=["other"]), dict(groups=[]), dict(gone=400), dict(sub="555")):
+                claims.update(loss); r = token(grant_type="refresh_token", refresh_token=got["refresh_token"])
+                assert (r.status_code, r.json()["error"]) == (400, "invalid_grant") and listed(got["access_token"]) == 401 and os.listdir(folder) == [], loss
+                back = answer(press())[1] if sign_in(groups=["board"]) else None
+                got = token(grant_type="authorization_code", code=parse_qs(urlsplit(back.headers["location"]).query)["code"][0], redirect_uri=there, code_verifier=verifier).json()
+                claims.pop("nonce")
+        del meta["scopes_supported"]
+        post("/agents/personal", dict(revision=client.get("/agents/personal").json()["revision"], on=False, days=30)).raise_for_status()
 
     # Groups decide. The highest role applies, but the agent group always restricts.
     for groups, expected in [(["visitors"], "reader"), (["visitors","observers"], "reviewer"),

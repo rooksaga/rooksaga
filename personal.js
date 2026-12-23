@@ -1,6 +1,14 @@
 // Personal access: the assistants that ask for the person who is signed in, and what this person leaves them.
 // How each of them is connected, in the order somebody does it. Each value stands at the step that needs it. A key is enough for all that can send one.
 // With an access provider it takes both: `d.pair` says so, and the key moves to a field of its own. `key` gives the key, or says where it comes from.
+// With `d.direct` nothing is copied but the address: the assistant opens Rooksaga, and the person allows it there (connecting.py).
+const BY_ADDRESS={
+ 'claude':({address,give,step})=>{step('Open Claude, on the web or in the app. Go to Settings, Connectors, and choose “Add custom connector”.');step('Enter this address, then continue. Leave everything else as it is.');give('Address (server URL)',address);step('Choose “Connect”.')},
+ 'claude-code':({address,give,step})=>{step('Copy this command into the terminal and press Enter.');give('Command',`claude mcp add --transport http --scope user rooksaga ${address}`);step('Start Claude Code again, type /mcp, choose Rooksaga and “Authenticate”.')},
+ 'codex':({address,give,step})=>{step('Copy these two commands into the terminal, one after the other.');give('First command',`codex mcp add rooksaga --url ${address}`);give('Second command','codex mcp login rooksaga')},
+ 'chatgpt':({address,give,step})=>{step('Add a custom MCP server in ChatGPT with this address, and choose the sign-in with OAuth.');give('Address (server URL)',address)},
+ 'other':({address,give,step})=>{step('Add an MCP server with this address, and choose the sign-in with OAuth. The kind of connection is “HTTP” or “Streamable HTTP”.');give('Address (server URL)',address)},
+}
 const ASSISTANTS={
  'claude':{name:'Claude',where:'on the web, phone or desktop',after:({address,give,step,key,d})=>{
   step('Open Claude, on the web or in the app. Go to Settings, Connectors, and choose “Add custom connector”.')
@@ -47,11 +55,16 @@ async function personalAccess(root,note='',fresh=null){
   const row=add(box,'div','','give'),long=value.includes('\n'),text=add(add(row,'label',label),long?'textarea':'input');if(long)text.rows=value.split('\n').length;text.readOnly=true;text.value=value;text.setAttribute('aria-label',label)
   const copy=button(row,'Copy',async()=>{try{await navigator.clipboard.writeText(value);copy.textContent='Copied'}catch{text.select();copy.textContent='Select the text and copy it'}});copy.setAttribute('aria-label','Copy: '+label)
  }
- // What an administrator prepares once, so that assistants can sign in.
- function providerSteps(box,step){
-  if(!d.provider)step('Connect your access provider in the App Store, so that people sign in there.')
-  step('Create a separate application for assistants at your access provider, without a secret. Allow the return address of each assistant, and the groups that may use it.')
-  step('Enter its client ID in the App Store, under Agent access.');button(add(box,'div','','tools'),'Open Agent access',()=>show('App Store','mcp'))
+ // Nobody can connect anything before an administrator allows it. For one the button is here.
+ function notAllowed(how){
+  if(d.on)return
+  const said=alertIn(how),row=add(how,'div','','tools')
+  if(!d.rules)said.textContent='An administrator has to allow personal agents first, under Settings, Agents. What you need for the connection stands below.'
+  else if(!d.rules.ready){said.textContent='First install and enable “Agent access” in the App Store. Then come back here.';button(row,'Open Agent access',()=>show('App Store','mcp'),'primary')}
+  else{
+   said.textContent='One step before: personal agents are not allowed yet. This counts for everybody here, and each assistant has only the rights of its person.'
+   button(row,'Allow personal agents',async()=>{try{await api('/agents/personal',{revision:d.rules.revision,on:true,days:d.rules.days});await again('Allowed. Now choose your assistant.')}catch(e){said.textContent=e.message}},'primary')
+  }
  }
  const steps=box=>{let n=0;return text=>{const p=add(box,'p');add(p,'strong',++n+'. ');p.append(text)}}
  // The same steps before and after the key is there.
@@ -80,23 +93,31 @@ async function personalAccess(root,note='',fresh=null){
    try{await api('/me/assistants',{way,program,state:pick.value,revision:now.revision});await again(text[pick.value])}catch(e){said.textContent=e.message;pick.value=now.state}}
   return said
  }
- if(!fresh){
+ if(!fresh&&d.direct){
+  const how=part('Connect an assistant')
+  add(how,'p','An assistant such as Claude or Codex can ask Rooksaga for you. It sees what you see, never more. You can connect up to '+d.most+', each with its own rights.')
+  notAllowed(how)
+  const pick=add(add(how,'label','Which assistant?'),'select');pick.setAttribute('aria-label','Which assistant?')
+  for(const [k,x] of Object.entries(ASSISTANTS))add(pick,'option',(x.title||x.name)+(x.where?' · '+x.where:'')).value=k
+  const place=add(how,'div'),draw=()=>{
+   place.replaceChildren();add(place,'h3','Step by step')
+   const step=steps(place),name=ASSISTANTS[pick.value].name||'The assistant'
+   BY_ADDRESS[pick.value]({address,give:(label,value)=>give(place,label,value),step})
+   step('Rooksaga opens. Sign in as usual, check who asks and press “Allow”. You copy no key and no password.')
+   step('Ask it something, such as “What do you find in Rooksaga?”. It then stands under “Connected”, and there you choose what it may do.')
+   add(place,'h3','Later');add(place,'p','A connection lasts '+d.days+' days at most. Then '+name+' asks you to reconnect. Press that, sign in and press “Allow”. Nothing else.');add(place,'p','If you lose your access at the access provider, it ends within the hour.')
+  }
+  pick.onchange=draw;draw()
+  const more=add(how,'details'),own=steps(more);add(more,'summary','A program that cannot sign in')
+  own('Create a key for it. The key works like a password for everything you can see here, so never put it in a message or a shared file.')
+  const name=add(add(more,'label','Name, so that you recognize it later'),'input');name.maxLength=40;name.placeholder='For example: My script'
+  const said=alertIn(more);button(add(more,'div','','tools'),'Create key',()=>{const program=name.value.trim();if(!program){said.textContent='Enter a name, so that you recognize it later.';name.focus();return}makeKey(program,said)}).disabled=!d.on
+  own('Give the program this address.');give(more,'Address of Rooksaga',address);own('Let it send the header “Authorization” with the word Bearer, a space and your key.')
+  article(how)
+ }else if(!fresh){
   const how=part('Connect an assistant')
   add(how,'p','An assistant such as Claude or Codex can ask Rooksaga for you. It sees what you see, never more. You can connect up to '+d.most+', each with its own key and its own rights.')
-  if(!d.on){
-   const said=alertIn(how),row=add(how,'div','','tools')
-   if(!d.rules)said.textContent='An administrator has to allow personal agents first, under Settings, Agents. What you need for the connection stands below.'
-   else if(!d.rules.ready){said.textContent='First install and enable “Agent access” in the App Store. Then come back here.';button(row,'Open Agent access',()=>show('App Store','mcp'),'primary')}
-   else{
-    said.textContent='One step before: personal agents are not allowed yet. This counts for everybody here, and each assistant has only the rights of its person.'
-    button(row,'Allow personal agents',async()=>{try{await api('/agents/personal',{revision:d.rules.revision,on:true,days:d.rules.days});await again('Allowed. Now choose your assistant.')}catch(e){said.textContent=e.message}},'primary')
-   }
-  }
-  if(d.rules&&d.provider&&!d.pair){
-   add(how,'p','The sign-in at your access provider is not set up for assistants yet, because its client ID is missing here. Until then an assistant gets in with its key alone and never opens the provider.','tag')
-   button(add(how,'div','','tools'),'Enter the client ID',()=>show('App Store','mcp'))
-   const more=add(how,'details');add(more,'summary','How to set it up');providerSteps(more,steps(more))
-  }
+  notAllowed(how)
   const pick=add(add(how,'label','Which assistant?'),'select');pick.setAttribute('aria-label','Which assistant?')
   for(const [k,x] of Object.entries(ASSISTANTS))add(pick,'option',(x.title||x.name)+(x.where?' · '+x.where:'')).value=k
   const place=add(how,'div'),draw=()=>{
@@ -110,7 +131,7 @@ async function personalAccess(root,note='',fresh=null){
      add(place,'p',kind.name+' cannot send a key'+(d.pair?', and here it takes both, the key and the sign-in. So it stays out.':'. It can only sign in at an access provider, and that is not set up.'),'tag')
      if(!d.rules)add(place,'p','An administrator can allow it.')
      else{
-      if(!d.pair)providerSteps(place,step)
+      if(!d.provider){step('Connect your access provider in the App Store, so that people sign in there. After that '+kind.name+' needs only the address.');button(add(place,'div','','tools'),'Open the App Store',()=>show('App Store'));return}
       step('Allow assistants without a key under Settings, Agents. Rooksaga then knows only what the program calls itself.');button(add(place,'div','','tools'),'Open the settings',()=>show('Agents'))
      }
     }
@@ -134,13 +155,13 @@ async function personalAccess(root,note='',fresh=null){
  if(!d.programs.length)add(list,'p','No assistant is connected yet.')
  for(const p of d.programs){
   const row=add(list,'div','','decision'),key=p.way==='key';add(row,'strong',p.program)
-  add(row,'p',(key?'With a personal key':'Signed in at the access provider')+' · '+(p.over?'ended '+date(p.until):p.until?'valid until '+date(p.until):'valid until you end it')+' · '+(p.used?'last asked '+date(p.used):'has not asked yet'),p.over?'tag':'')
+  add(row,'p',(p.client?'Signed in here for '+(LOCAL.includes(p.client)?'a program on your computer':p.client):key?'With a personal key':'Signed in at the access provider')+' · '+(p.over?'ended '+date(p.until):p.until?'valid until '+date(p.until):'valid until you end it')+' · '+(p.used?'last asked '+date(p.used):'has not asked yet'),p.over?'tag':'')
   const said=p.over?alertIn(row):choose(row,'What '+p.program+' may do',p,p.way,p.program,{accept:p.program+' can save what you accept in your talk.',suggest:p.program+' can suggest. You accept on the page.',read:p.program+' can only read now.',off:p.program+' gets nothing from its next question on.'})
   const tools=add(row,'div','','tools')
   if(p.shown_until&&!fresh)button(tools,'Show the key · until '+measure.clock(p.shown_until),async()=>{try{await again('',await api('/me/assistants/keys/'+p.key+'/show',{}))}catch(e){said.textContent=e.message}})
-  if(d.on&&key)button(tools,p.over?'Connect again':'New key',async()=>{if(p.over||await askFirst('Create a new key for '+p.program+'? The one it uses now ends.'))makeKey(p.program,said)}).setAttribute('aria-label',(p.over?'Connect again: ':'New key: ')+p.program)
+  if(d.on&&key&&!p.client)button(tools,p.over?'Connect again':'New key',async()=>{if(p.over||await askFirst('Create a new key for '+p.program+'? The one it uses now ends.'))makeKey(p.program,said)}).setAttribute('aria-label',(p.over?'Connect again: ':'New key: ')+p.program)
   if(d.on&&!key)button(tools,p.over?'Connect again':'Renew',async()=>{try{await api('/me/assistants',{way:p.way,program:p.program,state:p.over&&p.state==='off'?'suggest':p.state,revision:p.revision,renew:true});await again(p.program+' is connected for '+d.days+' days.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label',(p.over?'Connect again: ':'Renew: ')+p.program)
-  if(key)button(tools,'End',async()=>{if(!await askFirst('End the access of '+p.program+'? Its key stops working at once.'))return;try{await api('/me/assistants/keys/'+p.key+'/end',{});await again(p.program+' is disconnected.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End: '+p.program)
+  if(key)button(tools,'End',async()=>{if(!await askFirst('End the access of '+p.program+'? It stops working at once.'))return;try{await api('/me/assistants/keys/'+p.key+'/end',{});await again(p.program+' is disconnected.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End: '+p.program)
  }
  if(d.programs.some(p=>p.way==='provider'))add(list,'p','After signing in at the access provider, the name is what the program calls itself. To be sure that nobody asks for you, choose “Nothing” for all of them, and remove the access there too.')
  choose(add(list,'div','','decision'),'All of them, also new ones',d.all,'','',{suggest:'Your assistants can ask for you.',read:'All of your assistants can only read now.',off:'No assistant can ask for you any more.'})
@@ -150,6 +171,42 @@ async function personalAccess(root,note='',fresh=null){
  add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under Evidence, Decisions, or publish the article. For an assistant that you know you can choose that it saves what you accept in your talk. It never gives a right.':'It can send feedback for you if you want that. It changes nothing.')
  add(what,'small','The company behind the assistant gets to see what the assistant reads here. So connect only one that you trust with it.')
  button(add(root,'div','','tools'),'Back to your page',()=>show('You'))
+}
+
+// An assistant that knows only the address wants in. It opened Rooksaga in this browser, and the person decides here.
+const LOCAL=['localhost','127.0.0.1','::1'],ASKING='rooksaga_connect'
+function askedToConnect(){const kept=document.cookie.split('; ').find(c=>c.startsWith(ASKING+'='));return kept?kept.slice(ASKING.length+1):''}
+function forgetAsked(){document.cookie=ASKING+'=; Max-Age=0; Path=/; Secure; SameSite=Lax'}
+async function allowAssistant(root){
+ const box=add(root,'section','','invbox'),said=add(box,'p');said.setAttribute('role','alert')
+ const home=()=>button(add(box,'div','','tools'),'Open Personal access',()=>show('Personal access'))
+ let query,d
+ try{query=atob(askedToConnect().replaceAll('-','+').replaceAll('_','/'))}catch{}
+ if(!query){add(box,'h2','No assistant is waiting');add(box,'p','The request was answered or is older than ten minutes. Press “Connect” in your assistant again.');home();return}
+ try{d=await api('/me/assistants/asked',{query})}catch(e){add(box,'h2','This assistant cannot be connected');said.textContent=e.message;forgetAsked();home();return}
+ if(!root.isConnected)return
+ const where=d.here?'a program on this computer':d.host
+ add(box,'h2',(d.name||'An assistant')+' wants to connect')
+ const facts=add(box,'dl','','factlist');for(const [k,v] of [['The access goes to',where],['It calls itself',d.name||'nothing'],['You are signed in as',profile?.name||'you'],['Valid for',d.days+' days']]){add(facts,'dt',k);add(facts,'dd',v)}
+ add(box,'p','Did you just start this yourself in your assistant? If not, or if you do not know the address above, choose “Do not connect”. Any program can take any name.','tag')
+ add(box,'p','It sees what you see, never more. The company behind it gets to see what it reads here.')
+ if(!d.asks)add(box,'small','Your access provider cannot be asked whether you may still come in. So this connection lasts only '+d.days+' days.')
+ const name=add(add(box,'label','Name, so that you recognize it later'),'input');name.maxLength=40;name.value=d.name||''
+ const pick=add(add(box,'label','What it may do'),'select');pick.setAttribute('aria-label','What it may do')
+ const note=add(box,'p'),words={suggest:d.suggests?'See what I see, and suggest':'See what I see, and send feedback',read:'Only read'}
+ const draw=()=>{
+  const n=name.value.trim(),was=d.before[n];pick.replaceChildren()
+  for(const [v,t] of Object.entries(was==='accept'?{accept:'Suggest, and save what I accept',...words}:words))add(pick,'option',t).value=v
+  pick.value=words[was]||was==='accept'?was:'suggest'
+  note.textContent=d.taken.includes(n)?'This takes the place of your connection “'+n+'”. To keep both, choose another name.':''
+ }
+ name.oninput=draw;draw()
+ const row=add(box,'div','','tools'),leave=to=>{forgetAsked();said.textContent='Going back to your assistant…';location.assign(to)}
+ button(row,'Allow',async()=>{
+  const program=name.value.trim();if(!program){said.textContent='Enter a name, so that you recognize it later.';name.focus();return}
+  try{leave((await api('/me/assistants/allow',{query,program,state:pick.value})).to)}catch(e){said.textContent=e.message}
+ },'primary')
+ button(row,'Do not connect',()=>leave(d.no))
 }
 
 // Settings, Agents: whether people may connect their own assistants, how long, and who did.
@@ -190,7 +247,7 @@ async function personalAgents(root,note=''){
   add(list,'p','With a key, the role of the last sign-in counts. A person whose sign-in is refused loses all keys. Here you can end them at once.')
   for(const who of people){
    const row=add(list,'div','','decision'),mine=d.connections.filter(c=>c.account===who);add(row,'strong',personName(who))
-   for(const c of mine)add(row,'p',c.program+' · '+(c.way==='key'?'key':'sign-in')+' · '+(c.over?'ended '+date(c.until):c.until?'until '+date(c.until):'until somebody ends it')+' · '+(c.used?'last asked '+date(c.used):'has not asked yet'),c.over?'tag':'')
+   for(const c of mine)add(row,'p',c.program+' · '+(c.client?'signed in for '+c.client:c.way==='key'?'key':'sign-in')+' · '+(c.over?'ended '+date(c.until):c.until?'until '+date(c.until):'until somebody ends it')+' · '+(c.used?'last asked '+date(c.used):'has not asked yet'),c.over?'tag':'')
    const said=add(row,'p');said.setAttribute('role','alert')
    if(mine.some(c=>c.way==='key'))button(row,'End all keys',async()=>{if(!await askFirst('End all keys of '+personName(who)+'? These assistants stop at once.'))return;try{await api('/agents/personal/end',{account:who});await again('The keys of '+personName(who)+' ended.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End all keys of '+personName(who))
   }

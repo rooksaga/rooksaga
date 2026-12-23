@@ -119,6 +119,19 @@ a target design is complete.
   A new key can be shown again for ten minutes. It is then in the memory of the process
   and never in the database. While it takes both, a key has no end of its own: the sign-in
   runs out at the provider, and renewing it there is enough (`personal.key_days`).
+- **An assistant that knows only the address.** With an access provider for people and no
+  client ID for assistants, Rooksaga gives out the access itself (`connecting.py`, OAuth 2.1
+  with PKCE, RFC 9728, 8414, 7591). The assistant introduces itself, and that stores nothing:
+  the client ID is the introduction itself. A person who is signed in sees which address gets
+  the access and presses Allow. The code works once, for a minute, and lives in the memory of
+  the process. Then Rooksaga makes a personal key that nobody sees, with an end, and gives an
+  access for an hour and a renewal. The database holds only their hashes. A renewal that is
+  used twice ends the connection. The rights are looked up at each question, as with any key.
+  Before each renewal, so at least once an hour, Rooksaga asks the access provider whether the
+  person may still come in and with which groups (`renewed`). A no ends the connection. What it
+  shows there lies in the private folder and never in the database. If the provider cannot be
+  asked, a connection lasts seven days at most. A sign-in gate has to let `/mcp`, `/assistants/token`, `/assistants/register` and
+  `/.well-known/oauth-*` through. `/assistants/authorize` can stay behind it.
 - **A card in the chat.** `/mcp` serves one page, `card.html`, by the open extension "MCP
   Apps". The chat program shows it in a closed frame. It loads nothing and knows only the
   answer of the tool. Its button calls `answer_card`, which only the card may call, and that

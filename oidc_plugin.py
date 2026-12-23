@@ -9,12 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlencode, urlsplit
 
-from authlib.integrations.starlette_client import OAuth
-from fastapi import HTTPException, Request
+from authlib.integrations.starlette_client import OAuth, OAuthError
+from fastapi import HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
+import connecting
 import sessions
 from groups import decide, remember
 from personal import end_keys
@@ -160,20 +161,71 @@ def oidc_plugin(app, connect):
         response.delete_cookie(sessions.COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return response
 
+    async def asks():
+        """Whether this provider can be asked later, without the person."""
+        try:
+            return "offline_access" in ((await client.load_server_metadata()).get("scopes_supported") or [])
+        except Exception:
+            return False
+
     @app.get("/auth/login")
     async def login(request: Request):
+        return await begin(request)
+
+    @app.get(connecting.CONFIRM)
+    async def confirm(request: Request, ticket: str = Query(max_length=200)):
+        """The person pressed Allow for an assistant. The provider answers once more, for this connection."""
+        return await begin(request, ticket)
+
+    async def begin(request, ticket=None):
         request.session.clear()
         try:
             meta = await client.load_server_metadata()
             if meta["issuer"] != issuer or any(not meta[k].startswith("https://") for k in
                     ("authorization_endpoint", "token_endpoint", "jwks_uri")):
                 raise ValueError()
-            return await client.authorize_redirect(request, origin + "/auth/callback")
+            more = {"scope": "openid profile offline_access"} if ticket and await asks() else {}
+            answer = await client.authorize_redirect(request, origin + "/auth/callback", **more)
+            if ticket:
+                request.session["assistant"] = ticket
+            return answer
         except Exception:
             raise HTTPException(503, "Identity provider unavailable") from None
 
+    def admit(sub, name, until, claim):
+        with connect() as db:
+            role, base, matching = decide(db, cfg.tenant, claim, cfg.names)
+            user = Principal(cfg.tenant, issuer + "#" + sub, name, role, until)
+            if role not in (None, "agent"):
+                remember(db, user, base, matching)
+            elif not recovery(user):
+                # Whoever does not get in any more has no assistants here either.
+                end_keys(db, cfg.tenant, user.subject, user.subject)
+            return user
+
+    async def still(renewal, subject):
+        """Asks the provider whether this person may still come in, and with which groups. Gives the next renewal,
+        or None for no. An answer that says neither raises, and then nothing is decided."""
+        try:
+            token = await client.fetch_access_token(grant_type="refresh_token", refresh_token=renewal)
+        except OAuthError as why:
+            if why.error == "invalid_grant":
+                return None
+            raise
+        if token.get("id_token"):
+            claims = await client.parse_id_token(token, None)
+            sub, name, until = account(claims, cfg)
+            user = await run_in_threadpool(admit, sub, name, until, claims.get("groups")) if issuer + "#" + sub == subject else None
+            if not user or user.role in (None, "agent"):
+                return None
+        return token.get("refresh_token") or renewal
+
+    # What connecting.py needs from the provider that people sign in with.
+    app.state.provider = SimpleNamespace(asks=asks, still=still)
+
     @app.get("/auth/callback")
     async def callback(request: Request):
+        ticket = request.session.get("assistant")
         try:
             token = await client.authorize_access_token(request)
             if not token.get("id_token"):
@@ -185,21 +237,13 @@ def oidc_plugin(app, connect):
             raise HTTPException(401, "Sign-in failed. Restart at /auth/login") from None
         # The provider has answered for this browser, so its earlier session ends in any case.
         await run_in_threadpool(leave, request)
-        def admit():
-            with connect() as db:
-                role, base, matching = decide(db, cfg.tenant, claims.get("groups"), cfg.names)
-                user = Principal(cfg.tenant, issuer + "#" + sub, name, role, until)
-                if role not in (None, "agent"):
-                    remember(db, user, base, matching)
-                elif not recovery(user):
-                    # Whoever does not get in any more has no assistants here either.
-                    end_keys(db, cfg.tenant, user.subject, user.subject)
-                return user
-        user = await run_in_threadpool(admit)
+        user = await run_in_threadpool(admit, sub, name, until, claims.get("groups"))
         if user.role is None and not recovery(user):
             raise HTTPException(403, "Required group missing")
         key = await run_in_threadpool(sessions.create, connect, user, settings)
-        response = RedirectResponse("/", 303)
+        # Back to the assistant only for the person who allowed it, and only to the address that was checked then.
+        back = connecting.finish(ticket, user, token.get("refresh_token")) if ticket else None
+        response = RedirectResponse(back or "/", 303)
         response.set_cookie(sessions.COOKIE, key, max_age=900, path="/", secure=True,
                             httponly=True, samesite="lax")
         return response
