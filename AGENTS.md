@@ -1,6 +1,7 @@
 Read [VISION.md](VISION.md) for product direction and [DESIGN.md](DESIGN.md) before you change a page. The maintainer merges changes to VISION.md.
 
 The model in `model/` is the master. An app maps to it and never brings names, units or matching rules of its own. Parts that join several apps never name one of them.
+Checking values is core. Everything passes `attributes.gate`: what a person types, what an app or a computer reports, what an assistant suggests and what a file brings. A new way in uses it too, and never brings rules of its own.
 Use the common terms of ITIL and CMDB practice, and explain every one in plain language where it stands. Never use the product names, table names or texts of one vendor, and never name a vendor of a competing product in the documents. A change of a term or of what a page does also changes `words.json` and the library article about it. Preserve original evidence and conflicting statements. Never infer responsibility from participation alone. Require explicit review for proposed changes. Keep AI optional and replaceable. Use synthetic data and extension interfaces. Use only invented hobby scenarios for examples, fixtures, tests and demos. Never draw on the user’s work, employer, colleagues, systems or projects. Keep the platform independent of external service desks. Run node test.cjs after changes.
 
 Keep deployment state on the operator's VM. Git contains generic code, schemas,

@@ -69,6 +69,7 @@
 <script src="/agents.js"></script>
 <script src="/decide.js"></script>
 <script src="/wall.js"></script>
+<script src="/own_report.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -1525,6 +1526,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   }
   if(!facts.children.length)add(box,'p','No details recorded.').dataset.none='1'
   if(life(o)!=='retired')reportedFacts(box,id)
+  if(admin&&life(o)!=='retired'&&['Compute','Host','Virtual machine','Container'].some(k=>{let c=o.category;while(c){if(c===k)return true;c=d.class[c].parent}}))ownReport(box,id,()=>go(page,'Saved. What it says stands under Attributes.'))
   explain(fold(box,'About the class '+d.class[o.category].name),classGuide(o.category))
   if(life(o)!=='retired'){
    const hit=top(left,'Impact','impact')
@@ -1792,6 +1794,7 @@ async function knowledgeView(focus){
     for(const row of filtered.slice(offset,offset+20)){
      const box=details(list,row.name+' · '+(row.linked?'Changed':row.matches.length||row.similar?'Possible match':'New')+' · '+(row.category||'Review class'))
      add(box,'p','Source ID · '+row.external)
+     if(row.left_out?.length)add(box,'p','Left out: '+row.left_out.join(' '),'tag')
      if(row.similar)add(box,'p','Another record in this file shares a name or identifier. Check both before creating a new CI.','tag')
      for(const id of row.matches)add(box,'p','Check existing CI · '+d.item[id].name+' · '+id.slice(0,6),'tag')
      add(box,'pre',JSON.stringify(row.raw,null,2))
