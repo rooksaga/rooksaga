@@ -1,11 +1,12 @@
 """One-shot migrator for a dedicated Rooksaga PostgreSQL database."""
 from hashlib import sha256
-import os
 from pathlib import Path
 import re
 
 import psycopg
 from psycopg import sql
+
+import clock
 
 
 def migrate(conn):
@@ -35,8 +36,8 @@ def migrate(conn):
 
 
 def provision(conn):
-    password = os.environ["APP_DB_PASSWORD"]
-    if not re.fullmatch("[0-9a-f]{64}", password) or password == os.environ["PGPASSWORD"]:
+    password = clock.secret("APP_DB_PASSWORD") or ""
+    if not re.fullmatch("[0-9a-f]{64}", password) or password == clock.secret("PGPASSWORD"):
         raise RuntimeError("Use a separate APP_DB_PASSWORD generated with openssl rand -hex 32")
     role = conn.execute("""
         SELECT shobj_description(oid, 'pg_authid') FROM pg_roles
@@ -62,6 +63,6 @@ def provision(conn):
 
 
 if __name__ == "__main__":
-    with psycopg.connect(connect_timeout=5) as conn:
+    with psycopg.connect(password=clock.secret("PGPASSWORD"),connect_timeout=5) as conn:
         migrate(conn)
         provision(conn)

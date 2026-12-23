@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from functools import lru_cache
 import os
+from pathlib import Path
 from zoneinfo import ZoneInfo, available_timezones
 
 import psycopg
@@ -57,8 +58,14 @@ class Moment(Loader):
         return datetime.fromisoformat(bytes(data).decode()).astimezone(timezone.utc)
 
 
+def secret(name):
+    """A password from its file. In the environment every program in the container could read it. The old way still works."""
+    path = os.getenv(name+"_FILE")
+    return Path(path).read_text().strip() if path else os.getenv(name)
+
+
 def connect():
-    db = psycopg.connect(row_factory=dict_row,connect_timeout=4,options="-c TimeZone="+offset())
+    db = psycopg.connect(password=secret("PGPASSWORD"),row_factory=dict_row,connect_timeout=4,options="-c TimeZone="+offset())
     db.adapters.register_loader("timestamptz",Moment)
     return db
 

@@ -1,8 +1,14 @@
+# Each part has only the rights that it needs. check_rights.sh fails if one of them comes back.
 services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    cap_drop: [ALL]
+    # At the start it takes over its folder and then changes to its own user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - records:/var/lib/postgresql/data
     healthcheck:
@@ -13,26 +19,36 @@ services:
   migrate:
     image: ${ROOKSAGA_IMAGE:?Use the release updater}
     command: ["python", "migrate.py"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    secrets: [db_password, app_password]
     environment:
       PGHOST: db
       PGUSER: postgres
-      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      PGPASSWORD_FILE: /run/secrets/db_password
+      APP_DB_PASSWORD_FILE: /run/secrets/app_password
     depends_on:
       db:
         condition: service_healthy
   app:
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    secrets: [app_password]
     volumes:
       - app_private:/var/lib/muninn-private
       # The main key, apart from what it encrypts. A backup must not hold both.
       - app_key:/var/lib/rooksaga-key
     image: ${ROOKSAGA_IMAGE:?Use the release updater}
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["127.0.0.1:${ROOKSAGA_PORT:-8080}:8080"]
     environment:
       PGHOST: db
       PGUSER: muninn_runtime
       PGDATABASE: postgres
-      PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      PGPASSWORD_FILE: /run/secrets/app_password
       APP_STORE_TENANT: ${APP_STORE_TENANT:-}
       APP_STORE_ADMIN: ${APP_STORE_ADMIN:-}
       KNOWLEDGE_AGENT: ${KNOWLEDGE_AGENT:-}
@@ -55,6 +71,11 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  app_password:
+    file: ./secrets/app_password
 volumes:
   app_private:
   app_key:
