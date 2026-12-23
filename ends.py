@@ -69,10 +69,14 @@ def read(db, tenant, state):
     """Rows by item, or nothing if the app is off."""
     if not current(db,tenant,APP)["enabled"]:
         return []
+    import dots
+    # What an application says about itself today is newer than what somebody wrote down.
+    told = {k:f["value"] for k,rows in dots.stored(db,tenant).items() for f in rows if f["attribute"] == "version" and f["how"] == "told by the application"}
     good, last = answers(db,tenant)
     chosen, listed, today = matches(db,tenant), good[ALL]["body"] if ALL in good else [], db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
     rows = []
     for key,software,version in installed(state):
+        version = told.get(key,version)
         product = product_of(software,chosen,listed)
         said = good.get(product) if product else None
         line = line_of(version,said["body"]["releases"]) if said and version else None

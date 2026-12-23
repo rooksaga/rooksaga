@@ -55,6 +55,11 @@ def shown(db, user):
     return result
 
 
+def about(item):
+    """This CI stands for Rooksaga itself, so its articles are the library that comes with the version that runs."""
+    return str(item["fields"].get("software") or "").strip().casefold() == "rooksaga"
+
+
 def outdated(db, tenant):
     """Own versions whose original was changed by an update."""
     return [r for k,r in versions(db,tenant).items() if r["active"] and k in KNOWN and r["original"] != mark(KNOWN[k])]

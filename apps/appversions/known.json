@@ -1,0 +1,5 @@
+[
+  {"software": "Nextcloud", "path": "/status.php", "is": {"productname": "Nextcloud"}, "version": ["versionstring"]},
+  {"software": "Immich", "path": "/api/server/version", "is": {}, "version": ["major", "minor", "patch"]},
+  {"software": "Jellyfin", "path": "/System/Info/Public", "is": {"ProductName": "Jellyfin Server"}, "version": ["Version"]}
+]

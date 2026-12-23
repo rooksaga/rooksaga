@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import alerts
+import applications
 import clock
 import dots
 import feedback
@@ -254,6 +255,11 @@ def found(db, tenant, user):
         task("connections",sha256(repr(sorted((c["subject"],c["name"],c["target"]) for c in waits)).encode()).hexdigest()[:16],"connection","1 suggested relationship" if n == 1 else f"{n} suggested relationships",
              ", ".join(says)+(" reports" if len(says) == 1 else " report")+(" how two CIs belong together. Is it right?" if n == 1 else " how your CIs belong together. Accept them all at once, or one by one."),
              today,None,"New records belong to nobody yet",page="Connections")
+
+    if apps := applications.open_ones(db,tenant,state):
+        names = [f"{a['software']} on {a['machine_name']}" for a in apps]
+        task("applications",sha256(repr(names).encode()).hexdigest()[:16],"connection",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
+             "It answers there and has no CI yet. Say which service uses it." if len(apps) == 1 else "They answer there and have no CI yet. Say which services use them.",today,None,"New records belong to nobody yet",page="Applications")
 
     for p in proposals.waiting(db,tenant):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]

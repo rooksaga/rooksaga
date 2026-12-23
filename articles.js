@@ -74,6 +74,7 @@ function contextDocs(box,data,docs,kind,ref){
   add(b,'small',origins.join(' · ')+(doc.overdue?' · Review due':''),'good')
   add(b,'strong',doc.title)
  }
+ ownLibrary(box,kind,ref)
 }
 function markdownView(box,html){
  // Trusted server renderer only, with raw HTML disabled and local image paths validated.
