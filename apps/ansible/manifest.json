@@ -1,6 +1,7 @@
 {
   "id": "ansible",
   "name": "Ansible from Git",
+  "icon": "M3 4.500h9M3 9h6M3 13.500h6M12 9.500l5 3.200-5 3.300z",
   "publisher": "Rooksaga",
   "api_version": 1,
   "version": "0.2.0",

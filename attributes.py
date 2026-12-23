@@ -85,6 +85,19 @@ def problems(manifest):
     return found
 
 
+# An icon is one line on a grid of 20 by 20. Letters of a path and numbers, nothing that could load, run or color something.
+ICON = re.compile(r"M[MmLlHhVvCcSsQqAaZz0-9 .,-]{4,599}")
+
+
+def icon_problems(manifest):
+    path = manifest.get("icon")
+    if path is None:
+        return []
+    if not isinstance(path,str) or not ICON.fullmatch(path) or any(float(n) > 20 for n in re.findall(r"[0-9]*\.?[0-9]+",path)):
+        return ["icon: one path on a grid of 20 by 20, without colors or anything else"]
+    return []
+
+
 def unexplained(manifest):
     """What an app leaves open on its own page, or claims without doing it."""
     found = []

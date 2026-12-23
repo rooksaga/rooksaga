@@ -1,5 +1,5 @@
 """Reviewed first-party packages shipped with this build only."""
-from attributes import problems
+from attributes import icon_problems, problems
 
 from . import mcp, openrouter, node64, proxmox, ansible, unifi, endoflife, loki
 
@@ -13,8 +13,8 @@ def official_registry():
                 meta["api_version"] != 1 or meta["publisher"] != "Rooksaga" or
                 key != package.__name__.split(".")[-1]):
             raise RuntimeError("Invalid official app registration")
-        wrong = problems(meta)
+        wrong = problems(meta)+icon_problems(meta)
         if wrong:
-            raise RuntimeError(f"App {key} does not follow the attribute catalog. " + ". ".join(wrong))
+            raise RuntimeError(f"App {key} does not follow the rules. " + ". ".join(wrong))
         registry[key] = package
     return registry

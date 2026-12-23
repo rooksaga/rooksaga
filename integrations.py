@@ -81,6 +81,11 @@ class Restore(Command):
     backup_id: int = Field(gt=0)
 
 
+# The two ways to sign in are part of the server and have no manifest.
+SIGN_IN = {"basic":"M9.500 7.500a3.200 3.200 0 1 1-6.400 0 3.200 3.200 0 0 1 6.400 0zM8.700 9.700l8 7.800M13.200 14.200l2.100-2.100",
+           "oidc":"M10 2.500L16.500 5v5c0 4-3 6.500-6.500 7.500C6.500 16.500 3.500 14 3.500 10V5zM7.300 10l2 2.100 3.600-4.200"}
+
+
 def register(store, identity, connect):
     register_several(store,identity,connect)
 
@@ -119,11 +124,16 @@ def register(store, identity, connect):
                 "id": key, "name": name, "category": "Authentication",
                 "description": description, "capabilities": ["auth.login"],
                 "access": "Verifies sign-in for the entire server.",
-                "managed": True, "version": "bundled", "installed": True,
+                "icon": SIGN_IN.get(key), "managed": True, "version": "bundled", "installed": True,
                 "enabled": key == os.getenv("AUTH_PLUGIN", "basic"),
                 "setup": "Server managed · Change AUTH_PLUGIN at startup. See SSO.md.",
             })
         return {"apps": apps, "manager": admin, "sample": SAMPLE}
+
+    @store.get("/apps/icons")
+    def icons(user=Depends(identity)):
+        """By app, for every place that names one."""
+        return {key:app.manifest["icon"] for key,app in REGISTRY.items() if app.manifest.get("icon")} | SIGN_IN
 
     @store.get("/apps/{key}/use")
     def use(key: str, user=Depends(identity)):

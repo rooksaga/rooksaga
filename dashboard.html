@@ -268,7 +268,7 @@ async function sourceFindings(box){
   for(const s of sources){
    const title=sourceName(s)
    const part=add(box,'details','','invbox')
-   add(part,'summary',title+' · '+s.findings.length+' waiting'+(s.missing.length?' · '+s.missing.length+' missing':''))
+   const line=add(part,'summary','');withAppIcon(line,s.provider,title);add(line,'span',title+' · '+s.findings.length+' waiting'+(s.missing.length?' · '+s.missing.length+' missing':''))
    add(part,'p',s.run?'Last read '+date(s.run.finished_at)+(s.run.trigger==='schedule'?' by itself':' by '+personName(s.run.actor))+' · '+s.run.outcome+(s.run.problem?' · '+s.run.problem:''):'Not read yet.')
    const go=ref=>show('Inventory','Discovery',{provider:s.provider,connection:s.connection,ref})
    button(part,'Read now',()=>go(''))

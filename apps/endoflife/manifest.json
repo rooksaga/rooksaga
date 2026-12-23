@@ -1,6 +1,7 @@
 {
   "id": "endoflife",
   "name": "End dates of software",
+  "icon": "M3 4.500h14V17H3zM3 8.300h14M7 2.500v3.500M13 2.500v3.500M10 10.500v2.300l1.700 1",
   "publisher": "Rooksaga",
   "api_version": 1,
   "version": "0.1.0",
