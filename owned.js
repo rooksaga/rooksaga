@@ -55,9 +55,10 @@ async function ownedView(root,page,inventory,opened='',note=''){
  if(!d.manager)add(body,'small','Prices and numbers are visible to administrators only.')
  else if(asset&&!focus)assetsBehind(add(body,'div'),()=>show('Inventory','Assets'))
 
- // `from` fills in what discovery knows about the item this device stands behind.
- function assetForm(box,saved,from){
-  const a=saved||from,f={}
+ // `from` fills in what discovery knows about the item this device stands behind, `like` what devices of one model share.
+ function assetForm(box,saved,from,like){
+  const a=saved||from||like,f={}
+  if(like)add(box,'p','Maker and model are filled in. This device gets its own name, serial number, purchase date and price.')
   f.name=input(box,'Name',a?.name);f.kind=select(box,'Kind',d.kinds.map(k=>[k,k]),a?.kind||'Computer')
   // Behind a CI it is in use, and that ends under “Use”. Otherwise a person says so, with or without a CI.
   let usedFor=null
@@ -68,8 +69,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   f.party=select(box,'Responsible',people,a?.party||'');f.place=select(box,'Place',[['','Not said'],...places],a?.place||'')
   const more=fold(box,'Maker, purchase and warranty',a)
   if(from)add(box,'p','Maker and model come from a connected source. Price, serial number and warranty are not known there. You can add them now or later.')
-  const told=k=>a?.clues?.find(c=>c.attribute===k)?.value||''
-  f.maker=input(more,'Maker',a?.maker||told('maker'));f.model=input(more,'Model',a?.model||told('model'))
+  f.maker=input(more,'Maker',a?.maker||told(a,'maker'));f.model=input(more,'Model',a?.model||told(a,'model'))
   // Agreed names are offered while typing. Any other name can be entered as well.
   if(!document.getElementById('makers')){const names=add(document.body,'datalist');names.id='makers'}
   const names=document.getElementById('makers');names.replaceChildren();for(const m of d.makers||[])add(names,'option').value=m
@@ -77,6 +77,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(a?.clues?.length)add(more,'small','Your tools say · '+clue(a.clues))
   f.serial=input(more,'Serial number',a?.serial)
   f.quantity=input(more,'How many equal ones',a?.quantity||1,'number');f.quantity.min=1
+  add(more,'small','Keep 1 for a device with its own serial number or purchase date, also if you have more of the same model. Use a number only for things you do not tell apart, such as cables.')
   f.bought_on=input(more,'Bought on',a?.bought_on,'date');f.supplier=input(more,'Bought from',a?.supplier)
   f.amount=input(more,'Price',a?.amount==null?'':(a.amount/100).toFixed(2));f.currency=input(more,'Currency, such as EUR',a?.currency);f.currency.maxLength=3
   f.warranty_until=input(more,'Warranty until',a?.warranty_until,'date');f.warranty_from=select(more,'Where the warranty date comes from',[['','Not said'],['receipt','Receipt'],['maker','Maker'],['estimate','Estimate']],a?.warranty_from||'')
@@ -166,11 +167,13 @@ async function ownedView(root,page,inventory,opened='',note=''){
    await again('Saved: '+v.name,made.record)
   }),'primary')
  }
+ const told=(a,k)=>a?.clues?.find(c=>c.attribute===k)?.value||''
  const clue=list=>list.map(c=>c.label+' '+c.value+' ('+c.source+')').join(' · ')
  // What can be done stands at the top of an opened line, and each form opens in the panel, also on a phone.
  const actions=(box,list)=>{if(!d.manager)return;const row=add(box,'div','','tools');for(const [label,title,fill,look] of list)button(row,label,()=>sidePanel(body,title,fill).open(),look)}
  function assetCard(box,a){
-  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[...(a.item?[]:[['Create its CI','Create the CI of '+a.name,b=>ciForm(b,a)]]),[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]])])
+  const like={kind:a.kind,maker:a.maker||told(a,'maker'),model:a.model||told(a,'model')}
+  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[...(a.item?[]:[['Create its CI','Create the CI of '+a.name,b=>ciForm(b,a)]]),[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]]),...(like.model?[['Add another of this model','Add another '+[like.maker,like.model].filter(Boolean).join(' '),b=>assetForm(b,undefined,undefined,like)]]:[])])
   add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.model].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
   if(a.clues?.length)add(box,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
   const whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record)

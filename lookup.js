@@ -12,14 +12,14 @@ async function lookupBox(box,assets,again){
  const el=add(box,'article');add(el,'h2','How long do they get updates?')
  if(d.missing){
   add(el,'p',d.missing===1?'Nobody knows it for 1 model yet.':'Nobody knows it for '+d.missing+' models yet.')
-  button(add(el,'div','','tools'),'Let an assistant look it up',run(async()=>{const r=await api('/lookups',{});await again(r.asked===1?'1 question is ready for an assistant.':r.asked+' questions are ready for an assistant.')}),ready.length?'':'primary')
+  button(add(el,'div','','tools'),'Let an assistant look it up',run(async()=>{const r=await api('/lookups',{});await again(r.asked===1?'1 question is ready for an assistant.':r.asked+' questions are ready for an assistant.')}))
   add(el,'small','It gets maker and model only. No name, number, place or price. Every answer needs your yes.')
  }
  if(!d.helpers&&(open.length||d.missing))add(el,'p','No assistant may propose anything yet. Set up a machine agent in the App Store, under Agent access, in a group with the role Propose.','tag')
  if(open.length)add(el,'p',(open.length===1?'1 question waits':open.length+' questions wait')+' for an assistant: '+open.slice(0,6).map(r=>r.maker+' '+r.model).join(', ')+(open.length>6?' and '+(open.length-6)+' more':''))
  el.append(said)
  const certain=ready.filter(r=>r.level==='maker')
- if(certain.length>1)button(add(el,'div','','tools'),'Confirm all '+certain.length+' that the makers say',run(async()=>{const r=await decide(certain,'confirmed');await again('Saved for '+things(r.devices)+'.')}),'primary')
+ if(certain.length>1)button(add(el,'div','','tools'),'Confirm all '+certain.length+' that the makers say',run(async()=>{const r=await decide(certain,'confirmed');await again('Saved for '+things(r.devices)+'.')}))
  function card(into,r){
   const c=add(into,'section','','lookup'),b=r.found
   add(c,'strong',r.maker+' '+r.model+(r.devices.length>1?' · '+things(r.devices.length):''))
@@ -29,8 +29,8 @@ async function lookupBox(box,assets,again){
   add(c,'small',(r.sure?r.sure+' · ':'')+r.why+' · looked at on '+day(b.looked_on))
   const row=add(c,'div','','tools')
   if(/^https:\/\//.test(b.link)){const l=add(row,'a','Open the page');l.href=b.link;l.target='_blank';l.rel='noopener noreferrer'}
-  if(r.site)button(row,'Yes, '+r.site+' belongs to '+r.maker,run(async()=>{await api('/lookups/sites',{maker:r.maker,host:r.site});await again('Noted. Its pages count as the maker from now on.')}),'primary')
-  if(r.level==='maker'||r.level==='likely')button(row,r.same?'Still true':'Confirm',run(async()=>{const x=await decide([r],'confirmed');await again('Saved for '+things(x.devices)+'.')}),'primary')
+  if(r.site)button(row,'Yes, '+r.site+' belongs to '+r.maker,run(async()=>{await api('/lookups/sites',{maker:r.maker,host:r.site});await again('Noted. Its pages count as the maker from now on.')}))
+  if(r.level==='maker'||r.level==='likely')button(row,r.same?'Still true':'Confirm',run(async()=>{const x=await decide([r],'confirmed');await again('Saved for '+things(x.devices)+'.')}))
   if(ready.includes(r))button(row,'That is wrong',()=>{
    if(c.querySelector('input'))return
    const why=add(add(c,'label','What is wrong with it?'),'input');why.maxLength=500
