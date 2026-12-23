@@ -139,6 +139,7 @@ function mapExplorer(body,g,requested,parts){
  const relation=choice('Relationship',[['','All relationships'],...[...new Set(edges.map(e=>e.relation))].sort().map(r=>[r,r])])
  // On a phone the way back and the search stay in sight, everything else is behind one line, so that the map has the room.
  if(matchMedia('(max-width:900px)').matches)into.append(picker.parentElement)
+ const ways=add(root,'details','','ways'),waysText=add(ways,'summary'),waysList=add(ways,'dl','','factlist');ways.hidden=true
  const split=add(root,'div','','explore'),main=add(split,'div','','grow chartbox')
  const drawer=detailPanel(split,g,{close,select:x=>x.type==='node'&&nodes[x.id]?visit(x.id):choose(x),node:actions})
  function svg(parent,tag,attributes={},text){
@@ -251,6 +252,7 @@ function mapExplorer(body,g,requested,parts){
   if(about&&heading)heading.textContent={out:'What '+about+' needs',in:'What needs '+about}[s.direction]||'Around '+about
   moreText.textContent=['Filter',s.direction&&direction.selectedOptions[0]?.textContent,s.relation].filter(Boolean).join(' · ')
   drawMap()
+  drawWays()
   drawList()
   summary.textContent='Showing '+model.keys.length+' of '+keys.length+' records and '+model.edges.length+' connections.'+
    (model.near(s.centre).length?'':s.relation||s.direction?' No connections of this record match the filters.':' No connections recorded for this record.')
@@ -284,6 +286,22 @@ function mapExplorer(body,g,requested,parts){
   if(beside)return
   const tag=control(labels,'map:edge:'+edgeID(e),sentence(g,e)+(words.length?' '+words.join(', ')+'.':''),pick,{class:'label','data-sel':'edge:'+edgeID(e)})
   svg(tag,'text',{x:to[0]+12,y:by-33},short([e.relation,...words].join(' · '),30))
+ }
+ // A name is no CI, so it is no box. But who looks at a machine wants to know which names lead to it.
+ function drawWays(){
+  if(ways.dataset.of===s.centre)return
+  const key=ways.dataset.of=s.centre;ways.hidden=true;ways.open=false
+  if(nodes[key].kind!=='item')return
+  staticFacts(key.slice(5),d=>{
+   if(!ways.isConnected||s.centre!==key)return
+   const rows=d.facts.filter(f=>f.state==='seen'&&measure.leadsHere(f.attribute)),n=new Set(rows.map(f=>f.value)).size
+   ways.hidden=!n;waysText.textContent=n===1?'1 name leads to '+name(key):n+' names lead to '+name(key);waysList.replaceChildren()
+   for(const k of new Set(rows.map(f=>f.attribute))){
+    const same=rows.filter(f=>f.attribute===k);add(waysList,'dt',measure.label(k));const dd=add(waysList,'dd'),names=add(dd,'ul','','plain')
+    for(const f of same)add(names,'li',measure.shown(k,f.value))
+    add(dd,'small',[...new Set(same.map(f=>f.source))].join(', '))
+   }
+  }).catch(()=>{})
  }
  function drawMap(){
   world.replaceChildren()
