@@ -161,10 +161,17 @@ const measure=(()=>{
   if(want.dates!=='iso')return d.toLocaleString(want.dates,{timeZone:zone(),year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
   const w=wall(d);return w.day+' '+w.time
  }
+ // What a person types as day and time, in their zone, as a moment. Twice, because the zone can change in that night.
+ function moment(typed){
+  const goal=Date.parse(typed+'Z');if(isNaN(goal))return null
+  let at=goal;for(let i=0;i<2;i++){const w=wall(new Date(at));at+=goal-Date.parse(w.day+'T'+w.time+'Z')}
+  return new Date(at).toISOString()
+ }
+ const typed=t=>{const w=wall(new Date(t));return w.day+'T'+w.time}
  // Moments inside of a sentence, such as "starts 2026-12-23T16:00Z": at 17:00, tomorrow at 04:00, Sat at 04:00.
  const words=text=>String(text??'').replace(/(\S+ )?(\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z)/g,(all,before='',t)=>{
   const d=new Date(t),off=apartBy(wall(d).day,today()),name=off===0?'':off===1?'tomorrow ':off===-1?'yesterday ':Math.abs(off)<7?d.toLocaleDateString('en-GB',{timeZone:zone(),weekday:'short'})+' ':day(wall(d).day)+' '
   return before+(name||!/^(since|until|about|start) $/i.test(before)?name+'at ':'')+clock(d)
  })
- return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,day,today,clock,words,zone,known:()=>Object.entries(list),row}
+ return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,day,today,clock,words,zone,moment,typed,known:()=>Object.entries(list),row}
 })()

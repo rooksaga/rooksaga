@@ -125,7 +125,7 @@ def warnings(state, more=None):
         if rests in RESTS:
             say(a,"gap",f"It {e['label']} {items[b]['name']}, which {RESTS[rests]}.")
         elif rests == "maintenance":
-            say(a,"note",f"Somebody works on {items[b]['name']}, which it needs"+(f". Look again on {items[b]['life']['until']}." if items[b]["life"].get("until") else "."))
+            say(a,"note",f"Somebody works on {items[b]['name']}, which it needs"+(f". Look again on {items[b]['life']['until']}." if items[b].get("life",{}).get("until") else "."))
         elif rests == "phasing-out":
             say(a,"note",f"It {e['label']} {items[b]['name']}, which will end. It needs a successor.")
         if use(a) == "production" and use(b) in ("test","development"):

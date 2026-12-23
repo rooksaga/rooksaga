@@ -77,12 +77,12 @@ def usual(text):
     return ", ".join(parts)+f" ({zone.key})"
 
 
-def times(text, now, back=AHEAD):
+def times(text, now, back=AHEAD, ahead=AHEAD):
     """The spans around now as moments. The clock on the wall counts, so a change to summer time moves no start."""
     zone, week = parse(text)
     today, found = now.astimezone(zone).date(), []
     moment = lambda day,m:datetime.combine(day+timedelta(days=m//DAY),time(m%DAY//60,m%60),zone).astimezone(timezone.utc)
-    for n in range(-back,AHEAD+1):
+    for n in range(-back,ahead+1):
         day = today+timedelta(days=n)
         found += [(moment(day,a),moment(day,b)) for a,b in week[day.weekday()]]
     return joined(found)
@@ -90,6 +90,12 @@ def times(text, now, back=AHEAD):
 
 def both(one, two):
     return [(max(a,c),min(b,d)) for a,b in one for c,d in two if max(a,c) < min(b,d)]
+
+
+def without(spans, cuts):
+    for c,d in cuts:
+        spans = [piece for a,b in spans for piece in ((a,min(b,c)),(max(a,d),b)) if piece[0] < piece[1]]
+    return spans
 
 
 def said(item, name):
@@ -159,6 +165,17 @@ def meant(state, ref, now=None):
                 missed="Should be running since "+iso(since) if on else "")
 
 
+def spans(state, ref, start, end):
+    """When it is meant to run between two moments. None if nothing says so."""
+    texts = [t for t in (plan_of(state["item"][k]) for k in needed(state,ref)) if t and parse(t)]
+    if not texts:
+        return None
+    found = [(start,end)]
+    for text in texts:
+        found = both(found,times(text,start,2,(end-start).days+2))
+    return found
+
+
 def missed(state, ref, since, now):
     """How much operating time passed between two moments. Only that counts, not the time in which it was meant to rest."""
     texts = [t for t in (plan_of(state["item"][k]) for k in needed(state,ref)) if t and parse(t)]
@@ -168,6 +185,8 @@ def missed(state, ref, since, now):
     spans = [(since,now)]
     for text in texts:
         spans = both(spans,times(text,now,back))
+    under = set(needed(state,ref))
+    spans = without(spans,[(w["starts"],w["ends"]) for w in state.get("windows",()) if not w["off"] and under & set(w["items"])])
     return sum((b-a for a,b in spans),timedelta(0))
 
 
@@ -192,7 +211,14 @@ def iso(moment):
 
 def compared(state, ref, answer, now=None):
     """The answer of a tool beside what is meant. Only for something that is off or silent. A problem on something that runs stays one."""
-    plan = meant(state,ref,now) if answer["state"] == "off" or answer.get("silent") else None
+    if answer["state"] != "off" and not answer.get("silent"):
+        return answer
+    import planned
+    now = now or datetime.now(timezone.utc)
+    window = next(iter(planned.about(state,ref,now)),None)
+    if window:
+        return dict(answer,silent=True,state="off",says="In maintenance until "+iso(window["ends"]),since=None,planned=True)
+    plan = meant(state,ref,now)
     if not plan:
         return answer
     answer = dict(answer,silent=True)
