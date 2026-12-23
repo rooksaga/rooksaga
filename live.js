@@ -18,7 +18,7 @@ function liveView(box,ref){
    if(more.length)add(part,'p',more.join(' · '))
    for(const m of a.messages)add(part,'p','“'+m+'”')
    if(a.by)add(part,'small','Recognized by its '+(a.by==='MAC'?'MAC address':a.by==='IP address'?'IP address':'name')+', not confirmed. To confirm it, link the record in Discovery.')
-  }else add(part,'p',r.around.length?'Does not know this item itself.':'Does not know this item. That does not mean that it works.')
+  }else add(part,'p',r.around.length?'Does not know this CI itself.':'Does not know this CI. That does not mean that it works.')
   if(a&&r.provider==='loki'&&myRole==='administrator')button(add(part,'div','','tools'),'Read the messages',()=>{for(const old of head.querySelectorAll('.logs'))old.remove();logLines(add(head,'div','','logs'),ref)})
   if(r.hint)add(part,'p',r.hint,'tag')
   if(r.around.length){
@@ -49,7 +49,7 @@ function liveView(box,ref){
   try{
    const {sources,seconds}=await api('/inventory/live/'+encodeURIComponent(ref))
    wait=seconds
-   if(!sources.length){foot.textContent='No connected tool can answer for this item.';return}
+   if(!sources.length){foot.textContent='No connected tool can answer for this CI.';return}
    parts=sources.map(source=>({source,box:add(list,'article'),slow:source.slow>0}))
    foot.textContent='Asked while this is open, and not stored.'
    for(const p of parts){

@@ -24,7 +24,7 @@ function readTogether(box){
   finally{go.disabled=false;go.textContent='Read all sources again'}
  }
  function draw(d,found,note){
-  const picked=[],name=id=>d.item[id]?.name||'an item';let open=0
+  const picked=[],name=id=>d.item[id]?.name||'a CI';let open=0
   for(const {s,res,error} of found){
    if(error){add(out,'p',s.title+' · '+error,'tag');continue}
    const sure=clear(res),joins=links(res),rest=Object.keys(res.offers||{}).length-sure.length+res.placements.length-joins.length
@@ -89,7 +89,7 @@ function cableDevices(box,others,d,{provider,connection,title,done}){
  const rows=[],where=o=>[o.switch&&o.switch+(o.port?', port '+o.port:''),o.network].filter(Boolean).join(' · ')
  for(const g of groups.values()){
   const o=g[0],line=add(panel,'label','','tick')
-  if(o.unclear){line.className='';add(line,'span',o.name+' · '+where(o)+' · fits '+o.unclear+' items');continue}
+  if(o.unclear){line.className='';add(line,'span',o.name+' · '+where(o)+' · fits '+o.unclear+' CIs');continue}
   const t=add(line,'input'),x=add(line,'span'),form=add(panel,'div','','tools'),[cls,what]=guessDevice(o.label);t.type='checkbox';form.hidden=true
   add(x,'strong',o.label||o.name);add(x,'small',[...new Set(g.map(where))].filter(Boolean).join(' and ')+(g.length>1?' · '+g.length+' network cards, seen as one device':''))
   const field=(label,tag)=>{const l=add(form,'label',label);return add(l,tag)}
@@ -121,7 +121,7 @@ async function assetsBehind(box,done){
  let d;try{d=await api('/owned/suggested')}catch{return}
  if(!d.assets.length||!box.isConnected)return
  const part=add(box,'details','','invbox'),ticks=[];add(part,'summary','Devices without an asset · '+d.assets.length)
- add(part,'p','These are in the inventory as items. An item says what something does, an asset is the device you own behind it. Untick what is not yours or not a device of its own. You can add price, serial number and warranty later, or never.')
+ add(part,'p','These are in the inventory as CIs. A CI says what something does, an asset is the device you own behind it. Untick what is not yours or not a device of its own. You can add price, serial number and warranty later, or never.')
  for(const a of d.assets){const l=add(part,'label','','tick'),t=add(l,'input'),x=add(l,'span');t.type='checkbox';t.checked=true;t.onchange=()=>count();add(x,'strong',a.name);add(x,'small',[a.kind,[a.maker,a.model].filter(Boolean).join(' ')].filter(Boolean).join(' · '));ticks.push([t,a.item])}
  const said=add(part,'p');said.setAttribute('role','status')
  const go=button(part,'',async()=>{

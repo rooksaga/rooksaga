@@ -61,7 +61,7 @@ function appPage(view,a,data,settings){
  }
  if(a.discovery){
   const maps=card(0,'What it finds, and what that becomes here')
-  add(maps,'p','A person agrees before a record becomes an item. A detail that changes later is a proposal as well.')
+  add(maps,'p','A person agrees before a record becomes a CI. A detail that changes later is a proposal as well.')
   const table=add(add(maps,'table','','maps'),'tbody')
   for(const m of a.mappings){
    const row=add(table,'tr'),target=a.settings?.[m.source]||m.targets[0]
@@ -92,7 +92,7 @@ function appPage(view,a,data,settings){
  if(a.discovery||a.live){
   const now=card(1,'Live answers')
   if(a.live){
-   add(now,'p',a.live.about+' You see them on the page of an item, under “Right now”. Nothing of it is stored.')
+   add(now,'p',a.live.about+' You see them on the page of a CI, under “Right now”. Nothing of it is stored.')
    list(now,[...a.live.answers,...a.live.attributes.map(measure.label)])
   }else add(now,'p','None. It knows what should be there, not how it is right now.')
  }
@@ -103,7 +103,7 @@ function appPage(view,a,data,settings){
   const use=card(1,'What it has brought so far')
   const text=add(use,'p','Loading…')
   api('/apps/'+a.id+'/use').then(u=>{
-   text.textContent=u.linked?u.linked+(u.linked===1?' item of your inventory uses':' items of your inventory use')+' it.':'No item uses it yet.'
+   text.textContent=u.linked?u.linked+(u.linked===1?' CI of your inventory uses':' CIs of your inventory use')+' it.':'No CI uses it yet.'
    for(const x of a.stopped||[])add(use,'p',(x.connection?x.connection+' · ':'')+'stopped by '+x.by+' on '+date(x.at)+': '+x.reason,'tag')
    for(const c of u.connections)add(use,'p',(c.connection?c.connection+' · ':'')+(c.last?'last read '+date(c.last)+' · '+c.outcome:'not read yet')+(c.waiting?' · '+c.waiting+' to decide':''))
    const row=add(use,'div','','tools')

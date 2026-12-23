@@ -4,7 +4,6 @@ async function toldView(root,note=''){
  let d,inv
  try{d=await api('/knowledge/told');if(d.manager)inv=await api('/inventory')}catch(e){said.textContent=e.message;said.className='tag';return}
  if(!root.isConnected)return
- if(!note)said.textContent='What published articles say about things. An article is a hint, not a proof. Nothing changes until somebody decides.'
  const again=text=>{root.replaceChildren();return toldView(root,text)}
  const day=t=>date(t).split(',')[0]
  function sentence(box,a,text){
@@ -23,7 +22,7 @@ async function toldView(root,note=''){
   for(const a of d.against){
    const box=add(body,'article');add(box,'strong',a.name);sentence(box,a,a.sentence)
    add(box,'p','The article is from '+day(a.said_at)+'. The inventory says since '+day(a.known_at)+': '+a.known)
-   const row=add(box,'div','','tools');button(row,'Open the article',()=>show('Knowledge',{article:a.article}));button(row,'Open the item',()=>show('Inventory','Items',a.item))
+   const row=add(box,'div','','tools');button(row,'Open the article',()=>show('Knowledge',{article:a.article}));button(row,'Open the CI',()=>show('Inventory','Items',a.item))
    if(d.manager)ignore(box,row,a)
   }
  }
@@ -49,7 +48,7 @@ async function toldView(root,note=''){
   button(row,'It is this one',()=>{
    row.hidden=true
    const form=add(box,'div','','tools'),pick=add(add(form,'label','Which record?'),'select');add(pick,'option','Choose a record').value=''
-   for(const [kind,label] of [['item','Item'],['place','Place']])for(const [ref,x] of Object.entries(inv[kind]).filter(([,x])=>x.life?.state!=='retired').sort((a,b)=>a[1].name.localeCompare(b[1].name)))add(pick,'option',x.name+' · '+(kind==='item'?inv.class[x.category]?.name||'':label)).value=kind+':'+ref
+   for(const [kind,label] of [['item','CI'],['place','Place']])for(const [ref,x] of Object.entries(inv[kind]).filter(([,x])=>x.life?.state!=='retired').sort((a,b)=>a[1].name.localeCompare(b[1].name)))add(pick,'option',x.name+' · '+(kind==='item'?inv.class[x.category]?.name||'':label)).value=kind+':'+ref
    button(form,'Save as another name',async()=>{const [kind,...ref]=pick.value.split(':');try{await api('/knowledge/told',{key:r.key,seen:r.seen,outcome:'same',kind,ref:ref.join(':')});await again('“'+r.name+'” is another name for it now. The editor suggests the link from now on.')}catch(e){wrong(box,e)}},'primary')
    button(form,'Cancel',()=>{form.remove();row.hidden=false})
   })

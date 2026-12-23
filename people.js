@@ -1,6 +1,5 @@
 // Users and groups: one record for each person and team, and the sign-ins that belong to them.
 async function peopleView(root,note=''){
- add(root,'p','Every assignment points to one of these records. A user record gives no right. Rights come only from groups for access.')
  const message=add(root,'p',note,'good')
  message.setAttribute('role','status')
  const body=add(root,'section')

@@ -33,11 +33,11 @@ async function backupsView(root,inventory,opened='',note=''){
  }
  // `p` is a saved plan, or what is known already about a new one.
  function form(box,p){
-  const kind=choose(box,'What is copied',[['one','One item'],['all','Everything that runs on a host']],p.group?'all':'one')
+  const kind=choose(box,'What is copied',[['one','One CI'],['all','Everything that runs on a host']],p.group?'all':'one')
   const target=choose(box,'Which one',[['','Choose …'],...items],p.target||''),what=choose(box,'Kind of copy',Object.entries(COPIED),p.what||'machine')
   const help=add(box,'small')
   const store=choose(box,'Where the copy goes',[['','Choose …'],...items],p.store||'')
-  add(box,'small','The place is an item too. If it is missing here, add it to the inventory first. If that place is copied again, make a plan for it as well, then the way is followed.')
+  add(box,'small','The place is a CI too. If it is missing here, add it to the inventory first. If that place is copied again, make a plan for it as well, then the way is followed.')
   const often=OFTEN.some(([h])=>h===p.hours)||!p.hours?OFTEN:[...OFTEN,[p.hours,'Every '+p.every.replace(/^1 /,'')]],hours=choose(box,'How often',often,p.hours||24)
   const rules=d.rules||[],rule=choose(box,'Rule',[['','Only for this plan'],...rules.map(r=>[r.record,r.name])],p.rule||'')
   rule.parentElement.hidden=!rules.length
@@ -47,7 +47,7 @@ async function backupsView(root,inventory,opened='',note=''){
   const byRule=add(box,'small');rule.parentElement.after(byRule)
   const follow=()=>{const r=rules.find(x=>x.record===rule.value);for(const el of [hours,keep,test])el.parentElement.hidden=!!r;byRule.textContent=r?ruleSays(r)+'. Change the rule to change this.':''}
   rule.onchange=follow;follow()
-  const key=choose(more,'Key or password of the copy',[['','Not known'],['none','It has none'],['elsewhere','Kept somewhere else too'],['only here','Only on the item itself']],p.key||'')
+  const key=choose(more,'Key or password of the copy',[['','Not known'],['none','It has none'],['elsewhere','Kept somewhere else too'],['only here','Only on the CI itself']],p.key||'')
   add(more,'small','Never enter the key here, only where it is kept.')
   const docs=choose(more,'Article that explains the way back',[['','None chosen'],...(d.articles||[])],p.article||'')
   const left=add(box,'div'),exceptions=new Map((p.exceptions||[]).map(x=>[x.item,x.reason]))
@@ -77,7 +77,6 @@ async function backupsView(root,inventory,opened='',note=''){
   return box
  }
  const count=(...s)=>d.items.filter(i=>s.includes(i.status)).length,known=count('proven','planned','weak','gap')
- add(body,'p','Rooksaga copies nothing itself. It shows which copies should exist, follows them to their place, and says what one failure would take.')
  add(body,'p',known?count('proven')+' tried and fine · '+count('planned')+' with a copy, never tried · '+count('weak')+' with a weakness · '+count('gap')+' without a copy':'Nothing here needs a copy yet.',count('gap','weak')?'tag':'good')
  let open
  const fresh=add(body,'article');fresh.hidden=true
@@ -86,10 +85,10 @@ async function backupsView(root,inventory,opened='',note=''){
  if(d.without.length){
   add(body,'h2','Without a copy')
   for(const g of d.without){
-   const el=add(body,'article');add(el,'strong',g.host?g.items.length+(g.items.length===1?' machine':' machines')+' on '+g.name:g.items.length+(g.items.length===1?' item':' items'))
+   const el=add(body,'article');add(el,'strong',g.host?g.items.length+(g.items.length===1?' machine':' machines')+' on '+g.name:g.items.length+(g.items.length===1?' CI':' CIs'))
    add(el,'p',g.items.slice(0,8).map(i=>inventory.item[i]?.name).join(', ')+(g.items.length>8?' and '+(g.items.length-8)+' more':''))
    if(d.manager)button(add(el,'div','','tools'),g.host?'One plan for all of them':'Add a plan',()=>start(g.host?{target:g.host,group:true}:{target:g.items[0]}))
-   add(el,'small','Is no copy needed? Say so under Care on the item, with a reason. Then it is not listed here.')
+   add(el,'small','Is no copy needed? Say so under Care on the CI, with a reason. Then it is not listed here.')
   }
  }
  const weak=d.items.filter(i=>i.status==='weak')

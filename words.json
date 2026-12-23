@@ -1,0 +1,499 @@
+{
+ "pages": {
+  "My tasks": {
+   "title": "My tasks",
+   "says": "What waits for you, and why it is yours. The most urgent comes first."
+  },
+  "Overview": {
+   "title": "Overview",
+   "says": "What needs you, what you look after, and what changed."
+  },
+  "Items": {
+   "title": "Configuration items",
+   "says": "A configuration item (CI) is anything you keep track of because something depends on it: a machine, a network, a program or a service."
+  },
+  "Services": {
+   "title": "Service catalogue",
+   "says": "The services people or other systems rely on. Start here if you ask “what is this for?”. Machines and software come second."
+  },
+  "Assets": {
+   "title": "Assets",
+   "says": "The things you own. A CI says what something does, an asset is the device behind it. When you replace the device, the CI keeps its history."
+  },
+  "Contracts": {
+   "title": "Contracts",
+   "says": "What you pay for, until when you can cancel, and which services stop without it. Never enter passwords, card numbers or bank details."
+  },
+  "Ending soon": {
+   "title": "Renewals and end of life",
+   "says": "Warranties, updates, planned replacements and contracts that end, with the services that rely on them. A date that has passed stays until someone changes it."
+  },
+  "Backups": {
+   "title": "Backups",
+   "says": "Which copies should exist, where they are, and what a single failure would take. Rooksaga copies nothing itself."
+  },
+  "Locations": {
+   "title": "Locations",
+   "says": "Where things stand: a site, a building, a room, a rack. Networks and groups are not places."
+  },
+  "Explore": {
+   "title": "Service map",
+   "says": "Relationships as a map. An arrow reads from the CI that needs something to the CI that provides it. A dashed line is not checked yet."
+  },
+  "Portfolio": {
+   "title": "Service portfolio",
+   "says": "What each service promises: its outcome, its support and how critical it is. A service offering is one variant with its own promises."
+  },
+  "Organization": {
+   "title": "Organization",
+   "says": "People, teams and accounts, and how they belong together. A person is a human, a user account is a login."
+  },
+  "Relationships": {
+   "title": "Relationships",
+   "says": "How CIs, people and services are connected, and who has which role for how long."
+  },
+  "Library": {
+   "title": "Library",
+   "says": "Articles sorted by service, place and class. They find their place through the CIs they are about."
+  },
+  "Articles": {
+   "title": "Articles",
+   "says": "Write, review and publish knowledge articles. A draft is visible only to administrators."
+  },
+  "Quality": {
+   "title": "Knowledge quality",
+   "says": "Which articles are due for a review, which services have no article, and where sources contradict each other."
+  },
+  "Dependencies": {
+   "title": "Dependencies",
+   "says": "What one CI needs, what needs it, and whether there is guidance for it."
+  },
+  "Reference model": {
+   "title": "Reference model",
+   "says": "The open vocabulary behind Rooksaga: classes, relationships and attributes, and a file format to take your data anywhere."
+  },
+  "Class guide": {
+   "title": "CI class guide",
+   "says": "What each CI class and each relationship means, when to use it, and an example. Choose the most specific class that fits."
+  },
+  "Glossary": {
+   "title": "Glossary",
+   "says": "The words of configuration and service management in plain language, with an example for each."
+  },
+  "Discovery": {
+   "title": "Discovery",
+   "says": "Connected sources report what they find, and you decide what becomes a CI. A matching name or address does not prove that two things are the same."
+  },
+  "Proposals": {
+   "title": "Proposals",
+   "says": "Changes that agents suggest. Nothing changes until an administrator accepts it."
+  },
+  "From articles": {
+   "title": "From articles",
+   "says": "What published articles say about CIs. An article is a hint, not a proof, so you decide."
+  },
+  "From automation": {
+   "title": "From automation",
+   "says": "Your automation knows what it installs. Say once what a role installs, and every machine with that role gets the same suggestion."
+  },
+  "Suggested relations": {
+   "title": "Suggested relationships",
+   "says": "Relationships that shared hosts or reported dependencies suggest. You decide whether they are true."
+  },
+  "Duplicates": {
+   "title": "Reconciliation",
+   "says": "Two sources can report the same CI under different names. Here you decide what belongs together. Both records are kept."
+  },
+  "Feedback": {
+   "title": "Feedback",
+   "says": "Questions, problems, ideas and thanks about a CI or an article. It is what somebody said, not a checked fact."
+  },
+  "From people": {
+   "title": "From people",
+   "says": "What people said about CIs, in their own words. A reason to look, not a proof."
+  },
+  "Interviews": {
+   "title": "Interviews",
+   "says": "Who normally helps when something is wrong? One repair does not make somebody responsible, so ask."
+  },
+  "Sources": {
+   "title": "Sources",
+   "says": "What the connected sources reported, and what still waits for a decision."
+  },
+  "Observations": {
+   "title": "Observations",
+   "says": "The original records from imports and agents. They are never changed, so you can always look up where a fact came from."
+  },
+  "Users and groups": {
+   "title": "Users and groups",
+   "says": "The people and teams that can be responsible for something. A user record gives no access. Access comes only from groups made for it."
+  },
+  "Responsibilities": {
+   "title": "Service ownership",
+   "says": "Who answers for a service, and who keeps its knowledge up to date."
+  },
+  "App Store": {
+   "title": "App Store",
+   "says": "Connect the tools you already use. Each app says what it reads, what becomes of it and what it never does."
+  },
+  "Agents": {
+   "title": "Agents",
+   "says": "Assistants of people, and agents that work on their own. They read and suggest. A person decides."
+  },
+  "Classes": {
+   "title": "CI classes",
+   "says": "A CI class says what kind of thing a CI is, and which attributes it has. A class passes its settings on to the classes below it."
+  },
+  "Field sources": {
+   "title": "Authoritative sources",
+   "says": "When sources disagree about an attribute, the authoritative source wins. Set it per class and attribute."
+  },
+  "Tasks": {
+   "title": "Unassigned tasks",
+   "says": "Who gets a task when nobody is responsible."
+  },
+  "Import and export": {
+   "title": "Import and export",
+   "says": "Bring in articles and records from another system, or take yours with you. Everything imported is reviewed first."
+  },
+  "Usage": {
+   "title": "AI usage",
+   "says": "Which AI models Rooksaga asked, for what, and what it cost. Subscriptions of your own assistants are not included."
+  },
+  "Activity": {
+   "title": "Activity",
+   "says": "What agents proposed, and what changed on the map."
+  },
+  "You": {
+   "title": "Your page",
+   "says": "Your account, your access, and how you want to see things."
+  },
+  "Personal access": {
+   "title": "Personal access",
+   "says": "Let an assistant such as Claude or ChatGPT ask Rooksaga for you."
+  }
+ },
+ "terms": {
+  "ci": {
+   "name": "Configuration item",
+   "says": "Anything you keep track of because something depends on it.",
+   "example": "The mini PC beside the telescope, the club’s calendar program and the booking service are three CIs.",
+   "also": [
+    "CI"
+   ],
+   "see": [
+    "class",
+    "attribute",
+    "relationship"
+   ]
+  },
+  "cmdb": {
+   "name": "CMDB",
+   "says": "The place where configuration items and their relationships are recorded. The letters stand for configuration management database.",
+   "example": "The observatory looks up in its CMDB which programs run on the mini PC before replacing it.",
+   "also": [
+    "configuration management database",
+    "configuration management"
+   ],
+   "see": [
+    "ci",
+    "relationship"
+   ]
+  },
+  "class": {
+   "name": "CI class",
+   "says": "The kind of thing a configuration item is. It decides which attributes make sense.",
+   "example": "The mini PC has the class Host. The network in the dome has the class Network segment.",
+   "also": [
+    "CI type",
+    "class"
+   ],
+   "see": [
+    "ci",
+    "attribute"
+   ]
+  },
+  "attribute": {
+   "name": "Attribute",
+   "says": "One recorded fact about a configuration item, together with where it came from.",
+   "example": "Memory: 16 GB, reported by the virtualization platform yesterday.",
+   "also": [
+    "field",
+    "property"
+   ],
+   "see": [
+    "source",
+    "ci"
+   ]
+  },
+  "relationship": {
+   "name": "Relationship",
+   "says": "A connection between two configuration items that has a direction and a meaning.",
+   "example": "The booking service depends on the calendar database.",
+   "also": [
+    "relation",
+    "connection",
+    "dependency"
+   ],
+   "see": [
+    "impact",
+    "ci"
+   ]
+  },
+  "impact": {
+   "name": "Impact analysis",
+   "says": "Working out what else stops or suffers when a configuration item fails or changes.",
+   "example": "If the mini PC fails, the camera, the picture gallery and Friday’s guided evening are affected.",
+   "also": [
+    "impact",
+    "blast radius"
+   ],
+   "see": [
+    "relationship",
+    "change"
+   ]
+  },
+  "service": {
+   "name": "Service",
+   "says": "Something people or systems rely on, described by its result and not by its machines.",
+   "example": "“Members can book the telescope” is a service. The server behind it is not.",
+   "also": [],
+   "see": [
+    "businessservice",
+    "technicalservice",
+    "offering"
+   ]
+  },
+  "businessservice": {
+   "name": "Business service",
+   "says": "A service whose result people use directly.",
+   "example": "Telescope booking for club members.",
+   "also": [
+    "customer-facing service"
+   ],
+   "see": [
+    "technicalservice",
+    "service"
+   ]
+  },
+  "technicalservice": {
+   "name": "Technical service",
+   "says": "A service that other services or programs need, and that people rarely notice.",
+   "example": "The storage where all pictures of the club are kept.",
+   "also": [
+    "supporting service"
+   ],
+   "see": [
+    "businessservice"
+   ]
+  },
+  "offering": {
+   "name": "Service offering",
+   "says": "One variant of a service with its own promises, such as hours or support.",
+   "example": "Telescope booking on weekends, with a volunteer on call.",
+   "also": [
+    "offering"
+   ],
+   "see": [
+    "service",
+    "portfolio"
+   ]
+  },
+  "catalogue": {
+   "name": "Service catalogue",
+   "says": "The list of services that are available, and what each is for.",
+   "example": "The club’s list: telescope booking, picture gallery, weather display.",
+   "also": [
+    "service catalog"
+   ],
+   "see": [
+    "portfolio",
+    "service"
+   ]
+  },
+  "portfolio": {
+   "name": "Service portfolio",
+   "says": "All services with their value, promises and state, including planned and retired ones.",
+   "example": "The club plans a public livestream and has ended its newsletter. Both are in the portfolio.",
+   "also": [
+    "portfolio"
+   ],
+   "see": [
+    "catalogue"
+   ]
+  },
+  "owner": {
+   "name": "Service owner",
+   "says": "The person or team that answers for a service as a whole.",
+   "example": "Robin answers for telescope booking, also when somebody else repairs it.",
+   "also": [
+    "owner",
+    "accountable",
+    "service ownership"
+   ],
+   "see": [
+    "steward"
+   ]
+  },
+  "steward": {
+   "name": "Knowledge steward",
+   "says": "The person or team that keeps the articles about something correct.",
+   "example": "Kim checks the guide to the dome motor every spring.",
+   "also": [
+    "knowledge owner"
+   ],
+   "see": [
+    "owner"
+   ]
+  },
+  "asset": {
+   "name": "Asset",
+   "says": "A thing you own and may have to replace, with its price, warranty and serial number.",
+   "example": "The camera with serial number 0042. When it is replaced, the CI “Dome camera” stays.",
+   "also": [
+    "hardware asset"
+   ],
+   "see": [
+    "ci",
+    "endoflife"
+   ]
+  },
+  "lifecycle": {
+   "name": "Lifecycle",
+   "says": "The states a configuration item goes through, from planned through in use to retired.",
+   "example": "The old weather station is retired. Its history stays, and it no longer counts as in use.",
+   "also": [
+    "status",
+    "state",
+    "retired"
+   ],
+   "see": [
+    "ci",
+    "endoflife"
+   ]
+  },
+  "endoflife": {
+   "name": "End of life",
+   "says": "The date after which a maker no longer sells, repairs or updates something.",
+   "example": "The dome camera gets no security updates after next June.",
+   "also": [
+    "EOL",
+    "end of support",
+    "renewal"
+   ],
+   "see": [
+    "asset",
+    "lifecycle"
+   ]
+  },
+  "discovery": {
+   "name": "Discovery",
+   "says": "Finding configuration items by asking the tools that already know them.",
+   "example": "The virtualization platform reports three machines. You accept two of them.",
+   "also": [
+    "scan"
+   ],
+   "see": [
+    "reconciliation",
+    "source"
+   ]
+  },
+  "reconciliation": {
+   "name": "Reconciliation",
+   "says": "Finding out whether records from different sources describe the same configuration item.",
+   "example": "The monitoring says “cam01”, the network says “Dome camera”. The serial number shows that it is one device.",
+   "also": [
+    "duplicate",
+    "deduplication",
+    "identification"
+   ],
+   "see": [
+    "discovery",
+    "source"
+   ]
+  },
+  "source": {
+   "name": "Authoritative source",
+   "says": "The source that wins for an attribute when several sources disagree.",
+   "example": "The virtualization platform leads on memory, and a person leads on the purpose.",
+   "also": [
+    "source of truth",
+    "primary source",
+    "field source"
+   ],
+   "see": [
+    "attribute",
+    "reconciliation"
+   ]
+  },
+  "evidence": {
+   "name": "Evidence",
+   "says": "What a fact stands on: a report of a system, the words of a person or a check.",
+   "example": "“Robin restarted it on Friday” is evidence that Robin helped, not that Robin is responsible.",
+   "also": [
+    "provenance",
+    "proof"
+   ],
+   "see": [
+    "observation"
+   ]
+  },
+  "observation": {
+   "name": "Observation",
+   "says": "What a system or a person saw at a certain time. It is kept as it was.",
+   "example": "At 21:04 the monitoring saw that the gallery did not answer.",
+   "also": [],
+   "see": [
+    "evidence"
+   ]
+  },
+  "change": {
+   "name": "Change",
+   "says": "Adding, altering or removing something that could affect a service.",
+   "example": "Moving the picture gallery to a new machine on Monday morning.",
+   "also": [
+    "change enablement"
+   ],
+   "see": [
+    "impact"
+   ]
+  },
+  "incident": {
+   "name": "Incident",
+   "says": "An unplanned interruption of a service, or a service that is worse than promised.",
+   "example": "Nobody can book the telescope this evening.",
+   "also": [
+    "outage",
+    "disruption"
+   ],
+   "see": [
+    "impact",
+    "problem"
+   ]
+  },
+  "problem": {
+   "name": "Problem",
+   "says": "The cause behind one or more incidents, known or not.",
+   "example": "The booking stops every month because the disk fills up.",
+   "also": [
+    "root cause"
+   ],
+   "see": [
+    "incident"
+   ]
+  },
+  "knowledge": {
+   "name": "Knowledge article",
+   "says": "A text that helps somebody understand, use or repair something, linked to the CIs it is about.",
+   "example": "“Open the dome by hand when the motor is stuck.”",
+   "also": [
+    "article",
+    "runbook",
+    "guide"
+   ],
+   "see": [
+    "steward"
+   ]
+  }
+ }
+}

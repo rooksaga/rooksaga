@@ -117,7 +117,7 @@ def register_offers(app, identity, connect):
                 raise HTTPException(409,"This list changed. Preview again.")
         targets = [offered[x.ref]["target"] for x in c.chosen if x.action == "link"]
         if len(set(targets)) != len(targets):
-            raise HTTPException(422,"Two of these records lead to the same item. Choose one of them.")
+            raise HTTPException(422,"Two of these records lead to the same CI. Choose one of them.")
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,c.provider))

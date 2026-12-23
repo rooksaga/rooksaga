@@ -369,7 +369,7 @@ def register_owned(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
-                refuse(404,"Unknown item")
+                refuse(404,"Unknown CI")
             return for_item(db,user.tenant,state,ref,manager(user))
 
     @app.post("/owned/assets")
@@ -455,7 +455,7 @@ def register_owned(app, identity, connect):
             if u.item == now:
                 refuse(422,"Nothing would change.")
             if u.item and (u.item not in state["item"] or retired(state,u.item)):
-                refuse(422,"Choose an item that is not retired.")
+                refuse(422,"Choose a CI that is not retired.")
             if u.item and row["state"] in GONE:
                 refuse(422,"This device is retired.")
             new_use(db,user,record,u.item,u.since,steps)
@@ -474,7 +474,7 @@ def register_owned(app, identity, connect):
             if new["state"] in GONE or others and others[-1]["item"] or r.by == record:
                 refuse(422,"Choose a device that is not in use.")
             if retired(snapshot(db,user.tenant),steps[-1]["item"]):
-                refuse(422,"The item is retired. End the use instead.")
+                refuse(422,"The CI is retired. End the use instead.")
             new_use(db,user,record,None,r.since,steps)
             new_use(db,user,r.by,steps[-1]["item"],r.since,others)
             write(db,user,record,"asset",old["revision"]+1,kept(old)|dict(state="retired"))

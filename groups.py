@@ -10,7 +10,7 @@ from fastapi import HTTPException
 PURPOSES = {
     "access": dict(label="Access",text="Gives its members a role."),
     "support": dict(label="Support",text="Helps when something fails."),
-    "ownership": dict(label="Ownership",text="Answers for a service or an item."),
+    "ownership": dict(label="Ownership",text="Answers for a service or a CI."),
     "knowledge": dict(label="Knowledge",text="Keeps articles correct. Can be chosen as steward."),
     "approval": dict(label="Approval",text="Decides about suggested changes."),
     "audience": dict(label="Audience",text="Guests. They read the libraries that are open to them, and nothing else."),

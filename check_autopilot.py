@@ -120,7 +120,7 @@ assert len(pilot()["compared"]["waiting"]) == 2, "noted once"
 assert turn("on")["state"] == "on"
 did = tick(); assert [x["title"] for x in did] == ["Dome switch is Switch in the dome, by MAC","New: Dome, Network segment"], did
 s = state(); assert s["link"][SWITCH]["target"] == switch and s["item"][item("Dome")]["category"] == "Network segment"
-assert s["link"][SWITCH]["actor"] == "autopilot" and s["link"][SWITCH]["reason"].startswith("Added automatically. The record fits exactly one item by MAC")
+assert s["link"][SWITCH]["actor"] == "autopilot" and s["link"][SWITCH]["reason"].startswith("Added automatically. The record fits exactly one CI by MAC")
 assert waiting() == {"north","South"} and not {r["ref"] for r in rows[1:3]} & set(s["link"])
 assert pilot()["compared"]["agreed"] == 2 and tick() == []
 

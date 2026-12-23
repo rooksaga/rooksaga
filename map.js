@@ -88,7 +88,6 @@ function mapExplorer(body,g,requested,parts){
   signatures[k]?.push(JSON.stringify([e.source,e.relation,e.target,e.reason,e.evidence,e.until,e.review?.stale,e.stale]))
  for(const k of keys)signatures[k]=fingerprint(signatures[k].sort().join())
  const root=add(body,'section')
- add(root,'p','Arrows show the direction of each connection. A role or membership describes responsibility and never grants access.')
  if(!keys.length){add(root,'p','No records yet. Add one in Inventory to start the map.');button(root,'Open inventory',()=>show('Inventory'));return}
  const tools=add(root,'div','','tools maptools')
  const sign=(parent,text,label,action)=>{const b=button(parent,text,action,'sign');b.title=label;b.setAttribute('aria-label',label);return b}

@@ -92,7 +92,7 @@ plan(target=only,store=disk,what="files"); assert look(only)["status"] == "weak"
 a, b = item("Share A","Storage system"), item("Share B","Storage system"); plan(target=a,store=b,what="files"); plan(target=b,store=a,what="files"); assert "circle" in says(a) and len(look(a)["copies"]) == 1
 short = item("Short share","Storage system"); plan(target=short,store=a,what="files",keep_days=1); call("POST","/backups",dict(record=next(p["record"] for p in call("GET","/backups")["plans"] if p["target"] == a),revision=1,target=a,store=b,what="files",hours=24*14,reason="Slower"))
 assert "never taken along" in says(short)
-assert "exists only on the item itself" in (plan(target=clock,store=away,key="only here") and says(clock))
+assert "exists only on the CI itself" in (plan(target=clock,store=away,key="only here") and says(clock))
 
 # One rule for many plans. Changing it changes what follows it, after a look at the plans, and it cannot vanish under them.
 def rule(code=200, by="chair", **v):

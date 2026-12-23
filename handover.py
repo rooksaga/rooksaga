@@ -156,7 +156,7 @@ def register_handover(app, identity, connect):
         with connect() as db:
             state, entries = snapshot(db,user.tenant), directory(db,user.tenant)
             if ref not in state["item"]:
-                refuse(404,"Unknown item")
+                refuse(404,"Unknown CI")
             me = people.person_of(db,user)
             finder = tasks.Finder(state,entries,scopes(db,user.tenant),tasks.recorded_owners(db,user.tenant))
             party, why = (None,"") if retired(state,ref) else finder.item(ref)
@@ -189,12 +189,12 @@ def register_handover(app, identity, connect):
                 if party == me:
                     refuse(422,"That is you. Choose somebody else.")
                 if n.items or n.lasting and not (party and t.get("item")):
-                    refuse(422,"Only the care for an item can be passed on for longer.")
+                    refuse(422,"Only the care for a CI can be passed on for longer.")
                 items = [t["item"]] if n.lasting else []
             elif not party or not items:
                 refuse(422,"Choose what it is about and who should look after it.")
             if any(i not in state["item"] or retired(state,i) for i in items):
-                refuse(422,"Choose items that are not retired.")
+                refuse(422,"Choose CIs that are not retired.")
             if items and not boss and not owns(db,user.tenant,entries,me,items):
                 refuse(403,"Only the person who looks after it, or an administrator, can pass it on for longer.")
             if any(set(i) & set(items) for r,i in asks(read(db,user.tenant),state,entries)):

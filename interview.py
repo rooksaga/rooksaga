@@ -223,7 +223,7 @@ class Turn(BaseModel):
 def scope_of(state, item, parts):
     refs = list(dict.fromkeys(parts)) or [item]
     if any(ref not in state["item"] or retired(state,ref) for ref in [item,*refs]):
-        refuse(422,"Choose items that are in use.")
+        refuse(422,"Choose CIs that are in use.")
     return refs
 
 
@@ -262,7 +262,7 @@ def register_interview(app, identity, connect):
             if a.relation:
                 edge = state["relation"].get(a.relation)
                 if not edge or not edge["active"] or a.item not in (edge["subject"],edge["target"]):
-                    refuse(422,"Choose a current connection of this item.")
+                    refuse(422,"Choose a current connection of this CI.")
                 about.append(dict(kind="relation",ref=a.relation,revision=edge["revision"]))
             mine_open = [r for r in waiting(rows,state) if r["asked_by"] == user.subject]
             if any(r["item"] == a.item and plain(r["text"]) == plain(a.text) for r in waiting(rows,state)):

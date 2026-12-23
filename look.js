@@ -33,6 +33,12 @@ function icon(b,name){
  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);svg.append(line);b.prepend(svg)
 }
 
+// Words of a person look different from everything the application says.
+function quote(parent,words,from){
+ const box=add(parent,'figure','','words');add(box,'blockquote',words);if(from)add(box,'figcaption',from)
+ return box
+}
+
 // The menu. The pages of the current area stand below it, on small screens in a row above the content.
 let here='',pageList=[]
 const menuAreas=()=>[...document.querySelectorAll('nav [data-area]')]
@@ -63,7 +69,7 @@ function openArea(area,groups,page){
   const sub=add(b.parentElement,'ul','','sub');sub.dataset.key=key
   for(const [title,pages] of groups){
    if(title&&pages.length)add(add(sub,'li'),'small',title)
-   for(const name of pages)button(add(sub,'li'),name,()=>{$('#msg').textContent='';openPage(area,name)}).dataset.page=name
+   for(const name of pages)button(add(sub,'li'),titleOf(name),()=>{$('#msg').textContent='';openPage(area,name)}).dataset.page=name
   }
  }
  // An area behind “More” marks that button on small screens.
@@ -75,13 +81,49 @@ function openArea(area,groups,page){
 function markPage(page){
  here=page||''
  for(const b of document.querySelectorAll('[data-page]'))if(b.dataset.page===here){b.setAttribute('aria-current','page');if(b.offsetParent&&b.closest('.pages'))b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')
- const title=$('main>h1');if(title)title.textContent=pageTitle()
+ const title=$('main>h1'),about=$('main>.about');if(title)title.textContent=pageTitle()
+ if(about)about.textContent=WORDS.pages[here||tab]?.says||''
 }
-const pageTitle=()=>!here||here==='Explore'?tab:here
+const titleOf=page=>WORDS.pages[page]?.title||page
+const pageTitle=()=>titleOf(here||tab)
+
+// One list of words for the whole application: what a page is for, and what a term means.
+let WORDS={pages:{},terms:{}}
+function meaning(parent,term){
+ add(parent,'p',term.says)
+ add(add(parent,'p'),'strong','Example').after(' '+term.example)
+ if(term.also.length)add(parent,'small','Also called '+term.also.join(', '))
+}
+// A heading with a question mark that explains the word where it stands.
+function headed(parent,title,id,tag='h3'){
+ const line=add(parent,'div','','headed');add(line,tag,title)
+ const term=WORDS.terms[id];if(!term)return line
+ const b=button(line,'?',()=>{
+  const old=line.nextElementSibling?.matches('.meaning')&&line.nextElementSibling
+  b.setAttribute('aria-expanded',!old)
+  if(old)return old.remove()
+  const box=document.createElement('div');box.className='meaning';line.after(box)
+  add(box,'strong',term.name);meaning(box,term);button(box,'Open the glossary',()=>show('Knowledge',{page:'Glossary',term:id}),'quiet')
+ },'why')
+ b.setAttribute('aria-label','What does “'+term.name+'” mean?');b.setAttribute('aria-expanded','false')
+ return line
+}
+function glossary(root,wanted){
+ const search=add(add(root,'div','','tools'),'input');search.type='search';search.placeholder='Search a word, also by another name for it';search.setAttribute('aria-label',search.placeholder)
+ const list=add(root,'section','','glossary'),none=add(root,'p','No term with this word. Tell us through Feedback which one is missing.')
+ for(const [id,term] of Object.entries(WORDS.terms).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
+  const box=add(list,'article');box.dataset.term=id;add(box,'h2',term.name);meaning(box,term)
+  const near=add(box,'p','See also ');for(const other of term.see)button(near,WORDS.terms[other].name,()=>go(other),'quiet')
+  box.dataset.text=[term.name,...term.also,term.says].join(' ').toLowerCase()
+ }
+ function go(id){search.value='';draw();const box=list.querySelector('[data-term="'+id+'"]');if(!box)return;const h=box.querySelector('h2');h.tabIndex=-1;box.scrollIntoView({block:'center'});h.focus({preventScroll:true})}
+ function draw(){for(const box of list.children)box.hidden=!box.dataset.text.includes(search.value.trim().toLowerCase().replace(/s$/,''));none.hidden=[...list.children].some(b=>!b.hidden)}
+ search.oninput=draw;draw();if(wanted)go(wanted)
+}
 function pageRow(){
  if(pageList.length<2)return
  const bar=add(main,'div','','pages');bar.setAttribute('role','group');bar.setAttribute('aria-label',tab)
- for(const name of pageList)button(bar,name,()=>{$('#msg').textContent='';openPage(tab,name)}).dataset.page=name
+ for(const name of pageList)button(bar,titleOf(name),()=>{$('#msg').textContent='';openPage(tab,name)}).dataset.page=name
  markPage(here)
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav')?.classList.contains('open')){openMore(false);$('#more button').focus()}})

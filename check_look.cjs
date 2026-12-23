@@ -69,10 +69,10 @@ async function pages(b,kind){
 async function habits(b){
  let p=await open(b,'desk')
  const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(now!==text)say(what,'shows '+now+' instead of '+text)}
- await p.click('nav [data-area=Inventory]');await want('Items','Menu')
- await p.click('nav [data-page=Services]');await want('Services','Page in the menu')
- await p.goBack();await want('Items','Back')
- await p.evaluate(()=>show('Graph'));await want('Map','An earlier name')
+ await p.click('nav [data-area=Inventory]');await want('Configuration items','Menu')
+ await p.click('nav [data-page=Services]');await want('Service catalogue','Page in the menu')
+ await p.goBack();await want('Configuration items','Back')
+ await p.evaluate(()=>show('Graph'));await want('Service map','An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
  const pressed=await p.evaluate(async()=>{let n=0;const b=button(document.body,'Try',()=>{n++;return new Promise(r=>setTimeout(r,60))});b.click();b.click();await new Promise(r=>setTimeout(r,120));b.click();b.remove();return n})
  if(pressed!==2)say('Two quick presses','ran '+(pressed-1)+' times')
