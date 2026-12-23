@@ -13,6 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
                                       for n in ("guide","guest","viewer")}))
 from api import app
 from exchange import KIT
+from lessons import LESSONS
 from model.validate import validate
 
 client=TestClient(app)
@@ -21,7 +22,7 @@ assert client.get("/knowledge/kit").status_code==401
 client.auth=("guide",token)
 knowledge=client.get("/knowledge").json()
 assert len(knowledge["references"])>=5
-assert len(knowledge["lessons"])==9
+assert [l["id"] for l in knowledge["lessons"]]==[l["id"] for l in LESSONS] and len(LESSONS)>=9
 archive=zipfile.ZipFile(io.BytesIO(client.get("/knowledge/kit").content))
 assert set(archive.namelist())==set(KIT)
 assert token.encode() not in b"".join(archive.read(k) for k in KIT)
