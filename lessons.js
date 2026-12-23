@@ -25,7 +25,7 @@ function lessonTools(box,lesson,again){
   name.focus()
  })
  if(own?.changed)button(row,'Ours is still right',()=>send(mine()))
- if(own)button(row,'Use the original again',()=>{if(confirm('Use the original again? Your version stays in the history but is not shown any more.'))return send({own:false})})
+ if(own)button(row,'Use the original again',async()=>{if(await askFirst('Use the original again? Your version stays in the history but is not shown any more.'))return send({own:false})})
 }
 function lessonText(box,l){
  add(box,'h2',l.title);add(box,'p',l.intro,'lead')

@@ -22,12 +22,13 @@ const keptText={
  },
  clear(){for(const [id] of this.all())this.drop(id)},
 }
-// Leaving keeps the text. Only when the browser cannot keep it, ask first.
+// Asks first when something typed would be lost.
+const dropArticle=async()=>(!articleEditor?.dirty||await askFirst('Discard unsaved article changes?'))&&leaveArticle(true)
+// Leaving keeps the text. Only when the browser cannot keep it, ask first. This has to answer at once, so it is the one question of the browser itself.
 function leaveArticle(discard=false){
  if(!articleEditor)return true
  if(articleEditor.dirty){
-  if(discard){if(!confirm('Discard unsaved article changes?'))return false}
-  else if(!articleEditor.keep()&&!confirm('This browser cannot keep your unsaved text. Discard it?'))return false
+  if(!discard&&!articleEditor.keep()&&!confirm('This browser cannot keep your unsaved text. Discard it?'))return false
  }
  if(discard)articleEditor.forget()
  articleEditor.dispose()
@@ -153,7 +154,7 @@ async function articleSpace(parent,page,focus){
    add(box,'p','Unsaved text: “'+(kept.title||'No title yet')+'” · '+date(kept.at)+' · kept in this browser only')
    const tools=add(box,'div','','tools')
    button(tools,'Continue writing',()=>editor({},kept.head||{},false,key),'primary')
-   button(tools,'Discard',()=>{if(confirm('Discard “'+(kept.title||'No title yet')+'”? This cannot be undone.')){keptText.drop(key);box.remove()}})
+   button(tools,'Discard',async()=>{if(await askFirst('Discard “'+(kept.title||'No title yet')+'”? This cannot be undone.')){keptText.drop(key);box.remove()}})
   }
   const grid=add(content,'div','','reading'),list=add(grid,'div','','panel'),reader=add(grid,'article')
   let turn=0,asked=false
@@ -169,7 +170,7 @@ async function articleSpace(parent,page,focus){
     button(tools,head.status==='archived'?'Restore as draft':head.revision>a.revision?'Edit latest draft':'Edit Markdown',
       run(async()=>editor(await api(version(head)),head)))
     if(head.status!=='archived')button(tools,'Archive',run(async()=>{
-     if(!confirm('Archive this article and withdraw its published version?'))return
+     if(!await askFirst('Archive this article and withdraw its published version?'))return
      const item=await api(version(head))
      await api(docsURL,{...payload(item),status:'archived',note:'Archived'})
      await refresh(null,'Archived. Earlier versions are retained.')
@@ -187,8 +188,8 @@ async function articleSpace(parent,page,focus){
       const past=await api(version(entry))
       row.replaceChildren(row.firstChild)
       printArticle(row,past)
-      button(row,'Use as new draft',()=>{
-       if(keptText.read(a.article)&&!confirm('You have unsaved text for this article. Replace it with version '+past.revision+'?'))return
+      button(row,'Use as new draft',async()=>{
+       if(keptText.read(a.article)&&!await askFirst('You have unsaved text for this article. Replace it with version '+past.revision+'?'))return
        editor(past,head,true)
       })
      }))
@@ -242,7 +243,7 @@ async function articleSpace(parent,page,focus){
   if(kept){
    const box=add(content,'div','','guidance')
    add(box,'p','Your unsaved text from '+date(kept.at)+' is back.'+(/\/knowledge\/images\//.test(kept.markdown)?' Pictures you had not saved yet must be inserted again.':''))
-   if(saved.article)button(box,'Use the saved version instead',()=>{if(leaveArticle(true)){content.oninput=null;editor(saved,saved)}})
+   if(saved.article)button(box,'Use the saved version instead',async()=>{if(await dropArticle()){content.oninput=null;editor(saved,saved)}})
   }
   const title=input(content,'Article title',a.title||'')
   title.maxLength=200
@@ -288,11 +289,11 @@ async function articleSpace(parent,page,focus){
   }
   function changed(){dirty();typed();clearTimeout(timer);timer=setTimeout(render,300)}
   text.oninput=changed
-  function insert(file){
+  async function insert(file){
    if(!file)return
    if(!upload.accept.split(',').includes(file.type)||file.size>4194304){fail(Error('Choose a still PNG, JPEG or WebP up to 4 MiB.'));return}
-   const alt=prompt('Describe the image for readers who cannot see it.')
-   if(!alt?.trim())return
+   const alt=await askFirst('Describe the image for readers who cannot see it.','What it shows')
+   if(!alt||!alt.trim())return
    const id=crypto.randomUUID().replaceAll('-',''),reader=new FileReader()
    reader.onload=()=>{
     files.set(id,reader.result)
@@ -401,7 +402,7 @@ async function articleSpace(parent,page,focus){
     add(request,'p','OpenRouter · '+p.model+' · Review the exact text below. Do not send sensitive information. Provider charges may apply.')
     add(request,'pre',p.prompt)
     const send=button(request,'Send to OpenRouter',run(async()=>{
-     if(!confirm('Send this exact prompt and append the proposal to your unsaved draft?'))return
+     if(!await askFirst('Send this exact prompt and append the proposal to your unsaved draft?'))return
      send.disabled=true
      try{
       const answer=await api('/knowledge/proposal',{decision_id,prompt:p.prompt,revision:p.revision,confirmed:true})
@@ -429,7 +430,7 @@ async function articleSpace(parent,page,focus){
    await shelf.ready
    const unowned=status==='published'&&!docs.scopes[assignment.value]?.effective&&!person.value
    if(unowned)status='draft'
-   if(status==='published'&&!confirm('Approve this revision and publish it? It can be read by '+shelf.readers()+'.'))return
+   if(status==='published'&&!await askFirst('Approve this revision and publish it? It can be read by '+shelf.readers()+'.'))return
    const uploads={}
    for(const [id,url] of files)if(text.value.includes('/knowledge/images/'+id))uploads[id]=url.split(',')[1]
    const s=docs.scopes[assignment.value]
@@ -447,7 +448,7 @@ async function articleSpace(parent,page,focus){
     let result
     try{result=await api(docsURL,body)}
     // A draft of an article that is published already can move it to other readers.
-    catch(e){if(!/^This opens the article to/.test(e.message)||!confirm(e.message.replace(' Confirm it on the page.','')+' Continue?'))throw e;result=await api(docsURL,{...body,opens:true})}
+    catch(e){if(!/^This opens the article to/.test(e.message)||!await askFirst(e.message.replace(' Confirm it on the page.','')+' Continue?'))throw e;result=await api(docsURL,{...body,opens:true})}
     session.dirty=false
     clearTimeout(keeping)
     session.forget()
@@ -467,7 +468,7 @@ async function articleSpace(parent,page,focus){
    finally{content.inert=false}
   }
   for(const tools of [actions,add(content,'div','','tools')]){
-   button(tools,'Cancel',()=>{if(leaveArticle(true)){content.oninput=null;refresh()}})
+   button(tools,'Cancel',async()=>{if(await dropArticle()){content.oninput=null;refresh()}})
    button(tools,'Save draft',()=>commit('draft'))
    if(!restoring)button(tools,'Publish',()=>commit('published'),'primary')
   }

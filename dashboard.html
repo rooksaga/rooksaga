@@ -549,8 +549,8 @@ function signInCheck(card){
    }catch(e){error.textContent=e.message;keep.disabled=false}
   },'primary')
   if(d.active==='oidc')add(box,'p','This sign-in is active. Changes apply after the next restart. Check them first.')
-  else if(d.source==='app')button(box,'Forget',()=>{
-   if(confirm('Forget the saved sign-in settings and the secret? Your current login stays.'))refresh('/auth/check/forget',{})
+  else if(d.source==='app')button(box,'Forget',async()=>{
+   if(await askFirst('Forget the saved sign-in settings and the secret? Your current login stays.'))refresh('/auth/check/forget',{})
   })
  }
  function draw(d){
@@ -690,8 +690,8 @@ async function appStore(open=''){
    for(const backup of a.backups){
     const row=add(recovery,'div','','row decision')
     add(row,'small',date(backup.recorded_at)+' · #'+backup.id,'grow')
-    button(row,'Restore',()=>{
-     if(confirm('Restore these settings and disable '+a.name+' until reviewed?'))run('restore',{},{backup_id:backup.id})
+    button(row,'Restore',async()=>{
+     if(await askFirst('Restore these settings and disable '+a.name+' until reviewed?'))run('restore',{},{backup_id:backup.id})
     })
    }
    if(!a.installed){button(card,'Install',()=>run('install'),'primary');return}
@@ -745,7 +745,7 @@ async function appStore(open=''){
      }
      const github=dest.hostname==='github.com'
      const recipient=github?'api.github.com':dest.host
-     if(!confirm('Verify '+dest.origin+dest.pathname+' and enable read-only access?'+(token.value.trim()?' The token will be sent to '+recipient+'.':'')))return
+     if(!await askFirst('Verify '+dest.origin+dest.pathname+' and enable read-only access?'+(token.value.trim()?' The token will be sent to '+recipient+'.':'')))return
      pending=true;connect.disabled=true
      result.textContent='Checking read access…'
      try{
@@ -838,7 +838,7 @@ async function appStore(open=''){
      const empty=(uni?[['the address of the console',endpoint],['a short name',cluster],['the API key',secret]]:[['the Proxmox HTTPS address',endpoint],['a cluster alias',cluster],['the token ID',token],['the token secret',secret]]).filter(([,field])=>!field.value.trim())
      if(empty.length){result.textContent='Still missing: '+empty.map(([name])=>name).join(', ')+'.';empty[0][1].focus();return}
      if(!/^[a-z0-9][a-z0-9_-]*$/.test(cluster.value.trim().toLowerCase())){result.textContent='Use only the letters a to z, numbers, - or _ in the '+(uni?'short name.':'cluster alias.');cluster.focus();return}
-     if(!confirm('Verify the '+(uni?'key':'token')+' with '+endpoint.value+' and enable this read-only connection?'))return
+     if(!await askFirst('Verify the '+(uni?'key':'token')+' with '+endpoint.value+' and enable this read-only connection?'))return
      pending=true;connect.disabled=true
      try{
       const more={same_cluster:false}
@@ -848,9 +848,9 @@ async function appStore(open=''){
        try{answer=await send();break}catch(e){
         const seen=uni&&!more.fingerprint&&e.message.match(/SHA-256 fingerprint: ([0-9A-F]{64})$/)?.[1]
         if(seen){
-         if(!confirm('This console uses its own certificate, which is normal for UniFi. Your key was not sent yet.\n\nFingerprint: '+seen.match(/.{2}/g).join(':')+'\n\nTrust exactly this certificate? You can compare it with the one your browser shows for this address.'))throw Error('Not connected. Nothing was saved.')
+         if(!await askFirst('This console uses its own certificate, which is normal for UniFi. Your key was not sent yet.\n\nFingerprint: '+seen.match(/.{2}/g).join(':')+'\n\nTrust exactly this certificate? You can compare it with the one your browser shows for this address.'))throw Error('Not connected. Nothing was saved.')
          more.fingerprint=seen
-        }else if(!more.same_cluster&&e.message.startsWith('None of the reviewed records')&&confirm(e.message+' Is this really the same '+(uni?'console':'cluster')+' as before?'))more.same_cluster=true
+        }else if(!more.same_cluster&&e.message.startsWith('None of the reviewed records')&&await askFirst(e.message+' Is this really the same '+(uni?'console':'cluster')+' as before?'))more.same_cluster=true
         else throw e
        }
       }
@@ -859,7 +859,7 @@ async function appStore(open=''){
      finally{pending=false;secret.value='';connect.disabled=false}
     },'primary')
     const forget=button(card,'Remove this connection',async()=>{
-     if(pending||!confirm('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? CIs in the inventory stay. Do not use this alias for another cluster later.'))return
+     if(pending||!await askFirst('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? CIs in the inventory stay. Do not use this alias for another cluster later.'))return
      pending=true;forget.disabled=true
      try{
       const answer=await api('/apps/'+a.id+'/connection',{cluster:pick.value,action:'disconnect',revision:a.revision})
@@ -968,13 +968,13 @@ async function appStore(open=''){
     button(actions,a.enabled?'Disable':'Enable',()=>run(a.enabled?'disable':'enable'),'primary').disabled=
      !a.enabled&&(!a.ready||a.fields.some(f=>!a.settings[f.name]))
    }
-   button(actions,'Remove',()=>{
-    if(confirm(a.id==='node64'?'Remove Node64 and forget its saved MCP key? History will remain.':'Remove '+a.name+'? The saved app key will be forgotten. History and environment settings remain.'))run('remove')
+   button(actions,'Remove',async()=>{
+    if(await askFirst(a.id==='node64'?'Remove Node64 and forget its saved MCP key? History will remain.':'Remove '+a.name+'? The saved app key will be forgotten. History and environment settings remain.'))run('remove')
    })
    if(a.enabled&&a.capabilities.includes('text.generate')){
     add(card,'p',data.sample,'decision')
-    button(card,'Send sample · may incur charges',()=>{
-     if(confirm('Send this fictional sample to '+a.name+' using '+a.settings.model+'? Provider charges may apply.'))run('sample')
+    button(card,'Send sample · may incur charges',async()=>{
+     if(await askFirst('Send this fictional sample to '+a.name+' using '+a.settings.model+'? Provider charges may apply.'))run('sample')
     }).disabled=!a.ready
    }
  }
@@ -1075,7 +1075,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    },'primary')
    const no=button(panel,'',async()=>{
     const chosen=ticks.filter(([t])=>!t.checked).map(([,id])=>id)
-    if(!confirm('Say that '+chosen.length+(chosen.length===1?' connection is':' connections are')+' not right? They are not suggested again. You can take it back here.'))return
+    if(!await askFirst('Say that '+chosen.length+(chosen.length===1?' connection is':' connections are')+' not right? They are not suggested again. You can take it back here.'))return
     try{await api('/inventory/apply-connections',{provider,connection,chosen,reason:'Not right',action:'refuse'});done(0,chosen.length+' left out. They are not suggested again.')}catch(e){said.textContent=e.message}
    })
    const count=()=>{const n=ticks.filter(([t])=>t.checked).length,rest=ticks.length-n;go.textContent='Confirm '+n+(n===1?' connection':' connections');go.disabled=!n;no.textContent='Not right: the other '+rest;no.hidden=!rest}
@@ -1158,8 +1158,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const b=button(box,label,async()=>{
    try{
     b.disabled=true
-    const body=build();if(!body)return
-    if(!confirm('Save this reviewed change to inventory?'))return
+    const body=await build();if(!body)return
     feedback.textContent='Checking…'
     await api('/inventory',{...body,revision:d.revision})
     go(page,'Saved · '+label)
@@ -1363,7 +1362,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      feedback.setAttribute('role','status')
      const apply=button(each,'Apply '+eligible+' eligible changes',async()=>{
       if(!reason.value.trim()){feedback.textContent='Enter a reason for the batch.';return}
-      if(!confirm('Apply all '+eligible+' eligible changes, including any hidden by the filter?'))return
+      if(!await askFirst('Apply all '+eligible+' eligible changes, including any hidden by the filter?'))return
       apply.disabled=true
       try{
        const result=await api('/inventory/apply-discovery',{provider,connection,proof:res.batch,reason:reason.value})
@@ -1396,9 +1395,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      target.onchange=updateFields;updateFields()
      const why=input(box,'Reason',pattern(row)?'Template, not a machine':'','Why does this matter?')
      if(pattern(row))target.parentElement.hidden=true
-     else save(box,'Accept reviewed record',()=>{
+     else save(box,'Accept reviewed record',async()=>{
       if(!target.value)throw Error('Choose a decision.')
-      if(target.value==='new'&&row.matches.length&&!confirm('Have you verified that this is distinct from every suggested match?'))throw Error('Check the existing matches.')
+      if(target.value==='new'&&row.matches.length&&!await askFirst('Have you verified that this is distinct from every suggested match?'))throw Error('Check the existing matches.')
       return {kind:'link',provider,connection,ref:row.ref,action:target.value==='new'?(row.matches.length?'distinct':'create'):'link',target:target.value,proof:row.proof,reason:why.value}
      })
      if(!row.linked)save(box,'Not needed here',()=>{
@@ -1575,7 +1574,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    if(d.ai){
     const answer=add(box,'p'), cost=add(box,'small')
     button(box,'Suggest questions with AI',async()=>{
-     if(!confirm('Send broad dependency categories only to OpenRouter? Charges may apply.'))return
+     if(!await askFirst('Send broad dependency categories only to OpenRouter? Charges may apply.'))return
      cost.textContent=''
      try{const r=await api('/inventory/service/'+id,{});answer.textContent=r.suggestion;cost.textContent=r.cost||''}
      catch(e){answer.textContent=e.message}
@@ -1783,7 +1782,6 @@ async function knowledgeView(focus){
    }
    async function accept(btn,decision){
     if(!decision.reason.trim()){msg.textContent='Explain this decision before saving.';msg.scrollIntoView();return}
-    if(!confirm('Save this reviewed decision? Inventory history is retained.'))return
     btn.disabled=true
     const generation=active
     try{
@@ -1815,9 +1813,9 @@ async function knowledgeView(focus){
      const why=field(box,'Review reason','What does this support?')
      const sync=()=>{const item=d.item[target.value];cls.disabled=place.disabled=!!item;cls.value=item?.category||row.category||'';place.value=item?.place||''}
      target.onchange=sync;sync()
-     const b=button(box,'Accept record',()=>{
+     const b=button(box,'Accept record',async()=>{
       if(!target.value||!cls.value){msg.textContent='Select a decision and local class.';msg.scrollIntoView();return}
-      if(target.value==='new'&&row.matches.length&&!confirm('Have you verified that this is distinct from every suggested match?'))return
+      if(target.value==='new'&&row.matches.length&&!await askFirst('Have you verified that this is distinct from every suggested match?'))return
       accept(b,{ref:row.ref,proof:row.proof,action:target.value==='new'?(row.matches.length?'distinct':'create'):'link',target:target.value,category:cls.value,place:place.value,reason:why.value})
      },'primary')
     }
@@ -1865,7 +1863,7 @@ async function knowledgeView(focus){
   const label=field(exp,'Export namespace','Reuse the same name for this installation')
   const status=add(exp,'p')
   button(exp,'Download inventory JSON',async()=>{
-   if(!confirm('Download this tenant’s inventory to this device?'))return
+   if(!await askFirst('Download this tenant’s inventory to this device?'))return
    try{download(await api(endpoint,{profile:'export',namespace:label.value.trim()}),'inventory');status.textContent='Export prepared.'}
    catch(e){status.textContent=e.message}
   })
@@ -1933,14 +1931,14 @@ async function showSessions(list){
   add(list,'strong',personName(p.subject,p.name)+(p.you?' (you)':''))
   add(list,'small',(p.sessions===1?'1 session':p.sessions+' sessions')+' · since '+date(p.since))
   if(!p.you)button(list,'End sessions',async()=>{
-   if(!confirm('Sign out '+personName(p.subject,p.name)+' everywhere in Rooksaga? To keep someone out, also remove their group at the identity provider.'))return
+   if(!await askFirst('Sign out '+personName(p.subject,p.name)+' everywhere in Rooksaga? To keep someone out, also remove their group at the identity provider.'))return
    try{await api('/auth/sessions/end',{subject:p.subject});await showSessions(list)}catch(e){list.textContent=e.message}
   })
  }
 }
 async function signOut(){
- if(articleEditor?.dirty&&!leaveArticle(true))return
- if(keptText.all().length&&!confirm('Unsaved article text in this browser is removed when you sign out. Sign out?'))return
+ if(!await dropArticle())return
+ if(keptText.all().length&&!await askFirst('Unsaved article text in this browser is removed when you sign out. Sign out?'))return
  leaveArticle()
  try{
   const done=await api('/auth/logout',{})

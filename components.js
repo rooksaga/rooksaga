@@ -12,7 +12,7 @@ async function componentsOf(box,id,name){
   if(s.removed.length)add(part,'p','No longer in the list · '+s.removed.join(', '))
   if(s.problem)add(part,'p',s.problem,'tag')
   add(part,'small','What Ansible is told to install · role '+s.role+' · changed '+date(s.read_at))
-  if(d.manager)button(add(part,'div','','tools'),'Do not use this list',run(async()=>{if(!confirm('Stop showing the components from “'+s.list+'”? Nothing changes in Ansible.'))return;await api('/components/stop',{id:s.id});await again('The list is not used any more.')}))
+  if(d.manager)button(add(part,'div','','tools'),'Do not use this list',run(async()=>{if(!await askFirst('Stop showing the components from “'+s.list+'”? Nothing changes in Ansible.'))return;await api('/components/stop',{id:s.id});await again('The list is not used any more.')}))
  }
  if(!d.sets.length)add(box,'p','No components recorded. That is fine.')
  if(!d.manager)return

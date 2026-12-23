@@ -91,6 +91,17 @@ function sidePanel(parent,title,fill){
  box.onclick=e=>{if(e.target===box)box.close()}
  return {box,body,open(){if(fill&&!body.children.length)fill(body);box.showModal();body.querySelector('input,select,textarea,summary')?.focus()}}
 }
+// A question before something that cannot simply be taken back. It is part of the page: a browser may suppress its own questions, and then a button seems to do nothing.
+function askFirst(text,answer=''){
+ return new Promise(done=>{
+  const box=add(document.body,'dialog','','asks'),[first,...rest]=text.split('\n').filter(Boolean);let yes=false
+  box.setAttribute('role','alertdialog');box.setAttribute('aria-label',first);add(box,'p',first,'ask');for(const line of rest)add(box,'p',line)
+  // With a name for the field it asks for words, and gives them back.
+  const words=answer&&add(add(box,'label',answer),'input');if(words)words.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();yes=true;box.close()}}
+  const tools=add(box,'div','','tools');button(tools,'Continue',()=>{yes=true;box.close()},'primary');const no=button(tools,'Cancel',()=>box.close())
+  box.onclose=()=>{box.remove();done(words?yes&&words.value:yes)};box.showModal();(words||no).focus()
+ })
+}
 // The usual way to add something: a button, and the form beside the page.
 function addPanel(parent,title,fill,{open=false,look='primary',row}={}){
  const panel=sidePanel(parent,title,fill);button(row||add(parent,'div','','tools'),title,()=>panel.open(),look);if(open)panel.open()
