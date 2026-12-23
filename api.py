@@ -315,6 +315,6 @@ def decide_identity(data: IdentityReview, user=Depends(identity)):
 
 @app.get("/about")
 def about(user=Depends(identity)):
-    return {"version": "0.2.0-dev", "revision": os.getenv("BUILD_REVISION", "local"),
+    return {"version": os.getenv("BUILD_VERSION", "local"), "revision": os.getenv("BUILD_REVISION", "local"),
             "branch": os.getenv("BUILD_BRANCH", "local"),
-            "auth": os.getenv("AUTH_PLUGIN", "basic"), "schema_target": "044"}
+            "auth": os.getenv("AUTH_PLUGIN", "basic")}
