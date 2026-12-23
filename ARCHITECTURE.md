@@ -117,7 +117,8 @@ a target design is complete.
   personal assistant needs both. The provider says who the person is, the key says
   which assistant asks, and both must belong to the same person (`personal.with_key`).
   A new key can be shown again for ten minutes. It is then in the memory of the process
-  and never in the database.
+  and never in the database. While it takes both, a key has no end of its own: the sign-in
+  runs out at the provider, and renewing it there is enough (`personal.key_days`).
 - **A card in the chat.** `/mcp` serves one page, `card.html`, by the open extension "MCP
   Apps". The chat program shows it in a closed frame. It loads nothing and knows only the
   answer of the tool. Its button calls `answer_card`, which only the card may call, and that
