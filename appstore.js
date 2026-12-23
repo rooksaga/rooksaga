@@ -12,7 +12,23 @@ function appState(a){
  return [n>1?n+' connections':a.discovery?'Connected':'Switched on','on']
 }
 const chip=(box,text,look='')=>add(box,'span',text,'chip '+look)
-function appList(view,data){
+// Whether the keys of the connected apps are encrypted. Only an administrator gets to see this.
+function keysLine(view,keys,refresh){
+ const box=add(view,'div','','keys'),again=keys.again.join(', '),text=add(box,'p')
+ const go=(label,ask,action)=>button(add(box,'div','','tools'),label,async()=>{
+  if(!await askFirst(ask))return
+  try{text.textContent='One moment…';const said=await api('/apps/keys/'+action,{method:'POST'});await refresh();toast(said.message)}catch(e){text.textContent=e.message}
+ },'quiet')
+ if(keys.state==='encrypted'||keys.state==='partly'){
+  text.textContent=keys.state==='encrypted'?'The keys of connected apps are encrypted.':(again?'These cannot be opened with the main key, connect them again: '+again+'.':'Some assistants have to be connected again.')
+  go('Change the main key','Change the main key?\nRooksaga makes a new one and encrypts everything again. Your connections stay. The old main key opens nothing any more, also not in a backup made from now on.','change')
+ }else if(keys.state==='waiting')text.textContent='The keys of connected apps are being encrypted. After an update this takes a few minutes.'
+ else if(keys.state==='missing'){
+  text.textContent='The main key is missing or cannot be read, so Rooksaga cannot open the keys of your apps. Put it back on the server.'+(again?' If it is lost, start with a new one and connect these again: '+again+'.':'')
+  go('Start with a new main key','Start with a new main key?\nDo this only if the old one is lost. You then have to connect these again: '+(again||'the apps')+'.','start')
+ }else text.textContent='The keys of connected apps are not encrypted yet, because this installation has no place for the main key. DEPLOY.md says which line to add.'
+}
+function appList(view,data,refresh){
  const live=data.apps.filter(a=>a.enabled&&a.live).length,sources=data.apps.filter(a=>a.enabled&&a.discovery).length
  add(view,'p',data.manager?(sources?sources+(sources===1?' source is':' sources are')+' connected'+(live?', '+live+' of them can also say how things are right now.':'.'):'Connect a first source, and Rooksaga finds what you have.'):'Only an administrator can connect apps.')
  const search=add(add(view,'div','','tools'),'input','','grow')
@@ -42,6 +58,7 @@ function appList(view,data){
   if(!list.children.length)add(list,'p','No app fits this search.')
  }
  search.oninput=draw;draw()
+ if(data.keys)keysLine(view,data.keys,refresh)
 }
 function appPage(view,a,data,settings){
  document.body.classList.add('wide')

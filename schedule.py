@@ -173,6 +173,7 @@ def worker(connect):
             import ends
             import public_names
             import used
+            import vault
             cleaned = None
             while not stop.wait(TICK):
                 try:
@@ -186,6 +187,7 @@ def worker(connect):
                     public_names.tick(connect)
                     applications.tick(connect)
                     catalogue.tick(connect)
+                    vault.tick()
                 except Exception as exc:
                     log.error("Schedule not checked: %s", type(exc).__name__)
 

@@ -7,8 +7,9 @@ import os
 from pathlib import Path
 import re
 import ssl
-import tempfile
 from urllib.parse import quote, urlsplit
+
+import vault
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
 MAX_FILE=262144
@@ -22,20 +23,17 @@ def key_path():
 
 
 def ready():
-    return bool(os.getenv("APP_STORE_TENANT") and os.getenv("APP_STORE_ADMIN") and key_path().is_file())
+    return bool(os.getenv("APP_STORE_TENANT") and os.getenv("APP_STORE_ADMIN") and vault.text(key_path()) is not None)
 
 
 def config():
     if not ready():
         raise ValueError()
-    return json.loads(key_path().read_text())
+    return json.loads(vault.read(key_path()))
 
 
 def save_key(settings):
-    dest=key_path()
-    with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False,mode="w") as f:
-        json.dump(settings,f)
-    os.replace(f.name,dest)
+    vault.write(key_path(),json.dumps(settings))
 
 
 def valid_path(s):

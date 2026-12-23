@@ -130,6 +130,19 @@
   },
   {
     "topic": "Rights and references",
+    "id": "how-the-keys-of-your-apps-are-kept",
+    "title": "How the keys of your apps are kept",
+    "intro": "Rooksaga needs a key for each system that you connect. It keeps these keys encrypted, so that a copied disk or a backup alone gives nobody the way into your systems.",
+    "sections": [
+      ["One main key","Rooksaga encrypts all of them with one main key. It makes this key itself and keeps it in another place on the server. Nobody sees it, and it stands in no backup that Rooksaga makes."],
+      ["Keep them apart","Think of a locked box and its key. A copy of the box is safe as long as the key is not beside it. A backup of the private folder should leave the main key out. A backup of the whole machine holds both, so encrypt that backup, and keep its password somewhere else."],
+      ["Change the main key","An administrator can do this at the end of the App Store, for example after somebody who had access to the server has left. All connections stay."],
+      ["If the main key is lost","Rooksaga still starts and tells an administrator which apps to connect again. Your CIs, relationships and articles are not affected, because they lie in the database."],
+      ["What it does not do","Rooksaga has to read the keys to do its work. Somebody who controls the server can do that too. So give each connection its own key that can only read, and end it at the system when you no longer need it."]
+    ]
+  },
+  {
+    "topic": "Rights and references",
     "id": "reuse-the-draft-responsibly",
     "title": "Reuse the draft responsibly",
     "intro": "The original specification text is available under CC BY 4.0. The catalog, schema, synthetic fixture, validator and conformance tests use Apache License 2.0.",

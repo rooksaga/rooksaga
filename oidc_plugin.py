@@ -5,7 +5,6 @@ import logging
 import os
 import re
 import secrets
-import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,6 +21,7 @@ import sessions
 from groups import decide, remember
 from personal import end_keys
 from auth import Principal, recovery
+import vault
 
 log = logging.getLogger("rooksaga.sign_in")
 
@@ -41,20 +41,19 @@ def stored():
     if not os.getenv("APP_STORE_TENANT"):
         return None
     try:
-        values = json.loads(store_path().read_text())
+        values = json.loads(vault.read(store_path()))
         return {name: str(values.get(name, "")) for name in FIELDS} | {"TENANT": os.environ["APP_STORE_TENANT"]}
     except FileNotFoundError:
         return None
+    except vault.Locked:
+        raise RuntimeError("The saved sign-in cannot be opened. " + vault.reason() +
+                           " Put the right main key back, or enter the sign-in again in the App Store.") from None
     except (OSError, ValueError, AttributeError):
         raise RuntimeError("The saved sign-in settings cannot be read. Enter them again in the App Store.") from None
 
 
 def save(values):
-    path = store_path()
-    # Created readable by the application's account only.
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w") as f:
-        json.dump({name: values.get(name, "") for name in FIELDS}, f)
-    os.replace(f.name, path)
+    vault.write(store_path(), json.dumps({name: values.get(name, "") for name in FIELDS}))
 
 
 def current():
@@ -151,7 +150,18 @@ def account(claims, cfg):
 LATER = "openid profile offline_access"
 
 
+def without_key(app):
+    """The application starts, and says why nobody can sign in. It never falls back to another sign-in by itself."""
+    def say(request: Request = None):
+        raise HTTPException(503, "Nobody can sign in, because the saved sign-in cannot be opened. " + vault.reason() +
+                            " Put the right main key back on the server and restart Rooksaga. If it is lost, SSO.md has the way back.")
+    app.get("/auth/login")(say)
+    return say
+
+
 def oidc_plugin(app, connect):
+    if os.getenv("APP_STORE_TENANT") and vault.closed(store_path()):
+        return without_key(app)
     cfg = configuration()
     issuer, origin = cfg.issuer, cfg.origin
     client = make_client(cfg)

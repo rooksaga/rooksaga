@@ -662,7 +662,7 @@ async function appStore(open=''){
   view.replaceChildren()
   const a=data.apps.find(a=>a.id===open)
   if(a)appPage(view,a,data,card=>settings(card,a))
-  else appList(view,data)
+  else appList(view,data,refresh)
  }
  // Everything an administrator can set. What the app does is explained in appstore.js.
  function settings(card,a){

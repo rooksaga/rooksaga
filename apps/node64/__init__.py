@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import re
 
+import vault
+
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
 
 
@@ -75,8 +77,9 @@ def check_mcp(client, token):
 
 def test_connection(settings):
     import httpx
-    if key_path().is_file():
-        return verify_key(key_path().read_text())
+    saved = vault.text(key_path()) if ready() else None
+    if saved is not None:
+        return verify_key(saved)
     if not ready():
         raise ValueError()
     with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=8) as client:
@@ -103,11 +106,7 @@ def key_path():
 
 
 def save_key(value):
-    import tempfile
-    dest = key_path()
-    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, mode="w") as f:
-        f.write(value)
-    os.replace(f.name, dest)
+    vault.write(key_path(), value)
 
 
 def verify_key(value):
@@ -175,7 +174,7 @@ def live(_, wanted):
     from live import answer, pick, recent
     from reconcile import signals
     import hashlib
-    token = key_path().read_text() if key_path().is_file() else os.getenv("NODE64_MCP_TOKEN", "")
+    token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
     if not token or not ready():
         raise ValueError()
 

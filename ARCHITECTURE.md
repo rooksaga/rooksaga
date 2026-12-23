@@ -138,9 +138,12 @@ a target design is complete.
   used twice ends the connection. The rights are looked up at each question, as with any key.
   Before each renewal, so at least once an hour, Rooksaga asks the access provider whether the
   person may still come in and with which groups (`renewed`). A no ends the connection. What it
-  shows there lies in the private folder and never in the database. If the provider cannot be
+  shows there lies encrypted in the private folder and never in the database. If the provider cannot be
   asked, a connection lasts seven days at most. A sign-in gate has to let `/mcp`, `/assistants/token`, `/assistants/register` and
   `/.well-known/oauth-*` through. `/assistants/authorize` can stay behind it.
+- **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
+  lies in a volume of its own. The database, exports and logs never hold a key or a private
+  file. APP_STORE.md, "Encrypted keys", has the states and the way back.
 - **A card in the chat.** `/mcp` serves one page, `card.html`, by the open extension "MCP
   Apps". The chat program shows it in a closed frame. It loads nothing and knows only the
   answer of the tool. Its button calls `answer_card`, which only the card may call, and that

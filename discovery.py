@@ -7,6 +7,7 @@ import httpx
 from apps import node64
 from attributes import accept
 from model.validate import CATALOG
+import vault
 
 TOOLS = {
     "node_status": ({}, "node"),
@@ -81,8 +82,7 @@ def through(call, data, batch):
 
 
 def discover():
-    key = node64.key_path()
-    token = key.read_text() if key.is_file() else os.getenv("NODE64_MCP_TOKEN")
+    token = vault.text(node64.key_path()) or os.getenv("NODE64_MCP_TOKEN")
     if not token or not node64.ready():
         raise ValueError()
     rows, status = {}, {}
