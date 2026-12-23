@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
 
 from attributes import LIST, agreed, gate
 from reconcile import signals
@@ -345,6 +346,51 @@ def summary(state, facts, key):
     return sorted(result.values(),key=lambda r:(r["glance"] or 99,r["attribute"],r["state"] != "seen"))
 
 
+def connections(state, facts):
+    """Relationships that the tools report and nobody confirmed or refused yet, from what is stored. state is resolved."""
+    from inventory import RELATION_LABELS, retired
+    said = {}         # attribute and value to the machines that have it, and per machine what it has
+    has = {}
+    for key,item in state["item"].items():
+        if retired(state,key):
+            continue
+        rows = [(k,f["value"],f["feed"]) for k,v in item["resolved"].items() for f in v["facts"]]+[(f["attribute"],f["value"],f["source"]) for f in facts.get(key,[]) if f["state"] == "seen"]
+        for name,value,source in rows:
+            has.setdefault(key,{}).setdefault(name,{}).setdefault(value,source)
+            said.setdefault((name,value),set()).add(key)
+    known = {}
+    for e in state["relation"].values():
+        if e["active"] or e.get("refused"):
+            known.setdefault((e["subject"],e["name"]),{})[e["target"]] = e["active"]
+    result = []
+    for name,entry in LIST.items():
+        link = entry.get("connects")
+        for key,own in has.items() if link else ():
+            for value,source in own.get(name,{}).items():
+                there = [k for k in said.get((link["to"],value),()) if k != key]
+                if len(there) > 1 and link.get("within"):
+                    there = [k for k in there if set(has[k].get(link["within"],{})) & set(own.get(link["within"],{}))]
+                before = known.get((key,link["as"]),{})
+                if len(there) == 1 and there[0] not in before:
+                    result.append(dict(subject=key,subject_name=state["item"][key]["name"],target=there[0],target_name=state["item"][there[0]]["name"],name=link["as"],
+                                       label=RELATION_LABELS.get(link["as"],link["as"]),source=source,why=f"{entry['label']} · {value}",
+                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on)))
+    return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
+
+
+class Pair(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    subject: str = Field(max_length=128)
+    target: str = Field(max_length=128)
+    name: str = Field(max_length=64)
+
+
+class Answered(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pairs: list[Pair] = Field(min_length=1,max_length=500)
+    accept: bool
+
+
 def more(facts):
     """What the tools see now, in the form that live answers are matched by."""
     result = {}
@@ -375,6 +421,40 @@ def register_dots(app, identity, connect):
             facts = stored(db,user.tenant)
             last = db.execute("SELECT sources,recorded_at FROM fact_reading WHERE tenant=%s ORDER BY id DESC LIMIT 1",(user.tenant,)).fetchone()
         resolve(state)
+        links = [c for c in connections(state,facts) if ref in (c["subject"],c["target"])]
         facts = open_to(facts,manager(user))
-        return dict(facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
+        return dict(connections=links,facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
                     unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])
+
+    @app.get("/inventory/connections")
+    def reported_connections(user=Depends(identity)):
+        """What waits for a decision, from the database. No tool is asked."""
+        from inventory import resolve, snapshot
+        from integrations import manager
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            resolve(state)
+            return dict(connections=connections(state,stored(db,user.tenant)),manager=manager(user))
+
+    @app.post("/inventory/connections")
+    def decide(a: Answered, user=Depends(identity)):
+        """Only what is reported right now can be confirmed or refused here. Each one is saved like any other relationship."""
+        from inventory import Change, change, resolve, snapshot
+        from integrations import manager
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
+            state = snapshot(db,user.tenant)
+            resolve(state)
+            open_ = {(c["subject"],c["target"],c["name"]):c for c in connections(state,stored(db,user.tenant))}
+            for p in a.pairs:
+                c = open_.get((p.subject,p.target,p.name))
+                if not c:
+                    raise HTTPException(409,"One of these is decided already, or no tool reports it any more. Look at the list again.")
+                for old in [e for e in state["relation"].values() if a.accept and e["active"] and e["subject"] == p.subject and e["name"] == p.name and p.name == "runs-on"]:
+                    # A machine runs on one host at a time. The earlier one ends, its history stays.
+                    change(db,user,state,Change(revision=state["revision"],kind="relation",action="undo",subject=p.subject,target=old["target"],name=p.name,reason=f"Moved, reported by {c['source']}"),None)
+                change(db,user,state,Change(revision=state["revision"],kind="relation",action="" if a.accept else "refuse",subject=p.subject,target=p.target,name=p.name,
+                                            reason=f"Reported by {c['source']}: {c['why']}" if a.accept else f"Not right, although {c['source']} reports it"),None)
+        return dict(done=len(a.pairs))

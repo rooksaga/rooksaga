@@ -5,6 +5,7 @@ from itertools import combinations
 import re
 import unicodedata
 
+from attributes import LIST
 from providers import APPS
 from discovery import digest
 
@@ -17,6 +18,13 @@ STATE={source:set(rule.get("state",[])) for app in APPS.values()
 def state_fields(source,names):
     """Names of the state attributes after the saved attribute mapping."""
     return {names.get(k,k) for k in STATE.get(source,())}-{"Skip"}
+
+
+def steady(state,row):
+    """The record still describes the thing that a person linked. New details, such as a version that is reported now, do not
+    change that. Another identity does: a number can be given to a new machine."""
+    old=(state["source"].get(row["ref"]) or {}).get("raw") or {}
+    return bool(row["linked"]) and (row["unchanged"] or all(k not in row["raw"] or row["raw"][k]==v for k,v in old.items() if LIST.get(k,{}).get("kind")=="identity"))
 
 
 def reviewed_part(row,names):

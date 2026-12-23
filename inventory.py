@@ -17,7 +17,7 @@ from providers import APPS, LABELS, connections, feeders, leader
 from attributes import LIST, agreed, gate, renamed
 import care
 import components
-from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported
+from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported, steady
 from usage import Meter
 import autopilot
 import runs
@@ -282,9 +282,9 @@ def preview(state, appstate,provider="node64",connection="",got=None):
                               saved={f:v for f,v in old.get("fields",{}).items() if linked and f in shown}))
     placements=[]
     if provider=="proxmox":
-        hosts={r["external"]:r["linked"] for r in proposals if r["source"]=="pve_nodes" and r["unchanged"]}
+        hosts={r["external"]:r["linked"] for r in proposals if r["source"]=="pve_nodes" and steady(state,r)}
         for row in proposals:
-            if row["source"] not in ("pve_qemu","pve_lxc") or not row["unchanged"]:
+            if row["source"] not in ("pve_qemu","pve_lxc") or not steady(state,row):
                 continue
             guest=row["linked"]
             host=hosts.get(row["fields"].get("virtualization_node"))

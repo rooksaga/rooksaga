@@ -334,7 +334,11 @@
         "target"
       ],
       "leads_to": "place",
-      "form": "place"
+      "form": "place",
+      "connects": {
+        "as": "depends-on",
+        "to": "address"
+      }
     },
     "redirects_to": {
       "label": "Sends visitors on to",
@@ -747,7 +751,12 @@
       "meaning": "Node that currently hosts the machine",
       "kind": "configuration",
       "since": "0.2.0",
-      "product": "Proxmox"
+      "product": "Proxmox",
+      "connects": {
+        "as": "runs-on",
+        "to": "node_name",
+        "within": "pve_cluster"
+      }
     },
     "pve_cluster": {
       "label": "Cluster",
