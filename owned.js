@@ -101,6 +101,19 @@ async function ownedView(root,page,inventory,opened='',note=''){
    if(/serial number already/.test(said.textContent)){const b=button(row,'They are two devices',()=>{two=true;b.remove();return save()})}
   },'primary')
  }
+ // The asset stays what was bought. The CI beside it says what it does, and keeps its history when the device is replaced.
+ function ciForm(box,a){
+  add(box,'p','The asset stays as it is. The CI says what it does and who needs it, and it stays when you replace the device.')
+  const name=input(box,'Name',a.name)
+  const kind=select(box,'Class',[['','Choose …'],...Object.entries(inventory.class).filter(([k])=>k!=='service-offering').map(([k,c])=>[k,c.name]).sort((x,y)=>x[1].localeCompare(y[1]))],d.class_of[a.kind]||'')
+  const purpose=input(box,'Purpose');purpose.placeholder='What does this support?'
+  const place=select(box,'Location',[['','Not said'],...places],a.place||''),since=input(box,'In use from',d.today,'date'),said=alertIn(box);since.max=d.today
+  button(box,'Create CI',run(box,said,async()=>{
+   need([name,kind,purpose])
+   const made=await api('/owned/assets/'+a.record+'/item',{use:a.use,name:name.value.trim(),category:kind.value,purpose:purpose.value.trim(),place:place.value,since:since.value})
+   show('Inventory','Items',made.item)
+  }),'primary')
+ }
  function useForms(part,a){
   const since=input(part,'From',d.today,'date'),said=alertIn(part)
   since.max=d.today
@@ -157,7 +170,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  // What can be done stands at the top of an opened line, and each form opens in the panel, also on a phone.
  const actions=(box,list)=>{if(!d.manager)return;const row=add(box,'div','','tools');for(const [label,title,fill,look] of list)button(row,label,()=>sidePanel(body,title,fill).open(),look)}
  function assetCard(box,a){
-  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]])])
+  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[...(a.item?[]:[['Create its CI','Create the CI of '+a.name,b=>ciForm(b,a)]]),[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]])])
   add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.model].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
   if(a.clues?.length)add(box,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
   const whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record)

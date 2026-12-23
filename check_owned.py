@@ -174,4 +174,19 @@ call("POST","/owned/suggested",dict(items=[switch]),403,"Robin"); call("POST","/
 assert call("POST","/owned/suggested",dict(items=[switch])) == dict(added=1); made = rows("assets")["Dome switch"]
 assert made["item"] == switch and made["state"] == "in use" and made["maker"] == "Acme" and call("GET","/owned/item/"+switch)["devices"][0]["name"] == "Dome switch"
 assert "Dome switch" not in {x["name"] for x in call("GET","/owned/suggested")["assets"]}; call("POST","/owned/suggested",dict(items=[switch]),409)
+# A device gets its CI in one step. Both are saved, or nothing.
+from owned import CLASS_OF, KINDS
+assert set(CLASS_OF) == set(KINDS)-{"Other"} and set(CLASS_OF.values()) <= set(call("GET","/inventory")["class"])
+card = asset("Picture card",kind="Part")["record"]
+fresh = dict(use=0,name="Picture unit",category="Hardware component",purpose="Draws the sky on the big screen",since=on(0))
+count = lambda: len(call("GET","/inventory")["item"])
+had = count()
+call("POST",f"/owned/assets/{card}/item",fresh,403,by="Robin"); call("POST",f"/owned/assets/{uuid4()}/item",fresh,404); call("POST",f"/owned/assets/{card}/item",fresh|dict(use=7),409)
+for bad in (dict(since=on(1)),dict(category="nonsense"),dict(purpose=" "),dict(place="none")):
+    call("POST",f"/owned/assets/{card}/item",fresh|bad,422)
+assert count() == had and rows("assets")["Picture card"]["item"] is None
+made = call("POST",f"/owned/assets/{card}/item",fresh)["item"]
+assert count() == had+1 and rows("assets")["Picture card"]["item"] == made and rows("assets")["Picture card"]["state"] == "in use" and call("GET","/owned/item/"+made)["devices"][0]["name"] == "Picture card"
+call("POST",f"/owned/assets/{card}/item",fresh|dict(use=rows("assets")["Picture card"]["use"],name="Second"),422)
+call("POST",f"/owned/assets/{asset('Other card',kind='Part')['record']}/item",fresh|dict(name="picture  UNIT"),409); assert count() == had+1
 print("PASS devices change, items stay, and nothing ends unnoticed")
