@@ -6,8 +6,8 @@ async function applicationsView(root,note=''){
  openHere(root,d.applications.length)
  const again=text=>{root.replaceChildren();return applicationsView(root,text)}
  const act=(box,work)=>async()=>{const b=[...box.querySelectorAll('button')];for(const x of b)x.disabled=true;try{await work()}catch(e){said.textContent=e.message;said.className='tag';for(const x of b)x.disabled=false}}
- if(!d.applications.length)add(root,'p',!d.manager?'An administrator decides about applications.':d.on?'No application waits for a decision.':'The app “Application versions” notices which applications run on your machines. It is not switched on.')
- if(d.manager&&!d.on&&d.applications.length)add(root,'p','Other applications are noticed by the app “Application versions”. It is not switched on.')
+ if(!d.applications.length)add(root,'p',!d.manager?'An administrator decides about applications.':d.on?'No application waits for a decision.':'The app “Find applications” notices which applications run on your machines. It is not switched on.')
+ if(d.manager&&!d.on&&d.applications.length)add(root,'p','Other applications are noticed by the app “Find applications”. It is not switched on.')
  if(d.manager&&!d.on)button(add(root,'div','','tools'),'Open it in the App Store',()=>show('App Store','appversions'))
  for(const p of d.applications){
   const el=add(root,'article');add(el,'h3',p.software+' runs on '+p.machine_name)

@@ -780,7 +780,7 @@ WiFi passwords, VPN and firewall rules are never requested. UniFi reports no ser
 or warranty. "Add the device you own" on the page of an item fills in maker and
 model, and you add the rest.
 
-## Application versions
+## Find applications
 Notices which applications answer behind a connected proxy, and in which version. It needs no account and no key.
 
 - **How it detects:** `apps/appversions/known.json` lists each application with the one page on which it tells its version to everybody, and what the answer has to look like. Only an answer that fits counts. A name that sounds like an application never does. A new application is a new entry in that file.
