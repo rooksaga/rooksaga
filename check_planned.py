@@ -58,7 +58,7 @@ def rows():
 store = save("item",name="Picture store",category="Storage system"); vault = save("item",name="Copy vault",category="Virtual machine"); album = save("item",name="Album",category="Business service"); lamp = save("item",name="Lamp",category="Host")
 save("relation",subject=vault,name="runs on",target=store); save("relation",subject=album,name="depends on",target=vault)
 # Before saving: whom it touches. Only administrators plan, and only what makes sense.
-look = call("POST","/planned/look",dict(starts=at(2),ends=at(4),items=[store])); assert look == dict(services=["Album"],others=["Copy vault"],rests=False)
+look = call("POST","/planned/look",dict(starts=at(2),ends=at(4),items=[store])); assert look == dict(services=["Album"],others=["Copy vault"],rests=False,allowed=None)
 for bad in (dict(ends=at(1)),dict(starts=at(-9),ends=at(-8)),dict(ends=at(24*40)),dict(items=["nothing"]),dict(items=[]),dict(why=" "),dict(starts="2027-01-01T10:00"),dict(party="nobody")):
     plan(2,4,[store],422,**bad)
 plan(2,4,[store],403,"visitor"); before = rows()
@@ -96,6 +96,18 @@ assert call("POST",f"/planned/{running['record']}/stop",dict(revision=2))["state
 assert call("POST",f"/planned/{one['record']}/stop",dict(revision=1))["state"] == "called off" and page()["windows"] == []
 call("POST",f"/planned/{one['record']}/stop",dict(revision=2),409); call("POST",f"/planned/{running['record']}/stop",dict(revision=3),409); call("POST",f"/planned/{uuid4()}/stop",dict(revision=1),404); call("POST",f"/planned/{one['record']}/stop",dict(revision=1),403,"far")
 assert [w["state"] for w in call("GET","/planned/item/"+vault,by="visitor")["windows"]] == ["over"] and [w["state"] for w in call("GET","/planned/item/"+store)["windows"]] == ["called off"]
+
+# A maintenance window is a permission. All that need the thing have to agree, it warns and forbids nothing, and it changes no state.
+begin = (now+timedelta(days=2)).replace(hour=2,minute=0,second=0); day = hours.DAYS[begin.weekday()]; o = lambda h:(begin+timedelta(hours=h)-now)/timedelta(hours=1)
+look = lambda a,b,ref=store:call("POST","/planned/look",dict(starts=at(a),ends=at(b),items=[ref]))["allowed"]
+assert look(2,3) is None; save("item",422,name="x",category="Host",fields=dict(maintenance_window="at night"))
+save("item",ref=vault,name="Copy vault",category="Virtual machine",fields=dict(maintenance_window=f"{day} 02:00-06:00 (UTC)")); save("item",ref=album,name="Album",category="Business service",fields=dict(maintenance_window=f"{day} 04:00-08:00 (UTC)"))
+assert look(o(2),o(4))["inside"] and {b["name"] for b in look(o(2),o(4))["by"]} == {"Copy vault","Album"}
+r = look(o(0),o(2)); assert not r["inside"] and datetime.fromisoformat(r["next"]) == begin+timedelta(hours=2), r
+assert look(o(2),o(5))["next"] is None and look(o(0),o(2),lamp) is None and look(o(5),o(6),album)["inside"], "too long, nobody said, and only what stands above counts"
+plan(o(0),o(2),[store]); w = page()["windows"][0]; assert w["allowed"]["inside"] is False, "outside of it is said, not refused"
+assert judge(o(3),vault,silent) == silent and "maintenance" not in {v["state"] for v in planned.should(seen(o(3)),now+timedelta(hours=o(3))).values()}, "an empty window is no outage"
+call("POST",f"/planned/{w['record']}/stop",dict(revision=1)); save("item",ref=vault,name="Copy vault",category="Virtual machine"); save("item",ref=album,name="Album",category="Business service")
 
 # The end is not known: somebody has to look again, it runs until it is ended, and on that day it is a task.
 plan(-2,24*10,[vault],422,open=True); plan(-2,24*400,[vault],422,open=True,party=str(find()["person"]))

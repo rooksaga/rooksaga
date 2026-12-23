@@ -520,6 +520,7 @@
    ],
    "see": [
     "lifecycle",
+    "maintenance-window",
     "planned-outage"
    ]
   },
@@ -532,8 +533,22 @@
     "scheduled maintenance"
    ],
    "see": [
+    "maintenance-window",
     "operating-times",
     "lifecycle"
+   ]
+  },
+  "maintenance-window": {
+   "name": "Maintenance window",
+   "says": "The time in which something may be interrupted, agreed once and valid every week. It is a permission, not an event: as long as no outage is planned, everything has to run.",
+   "example": "The picture store may be interrupted on Sundays from 02:00 to 04:00. This Sunday nobody planned anything, so silence at 03:00 is an outage.",
+   "also": [
+    "change window",
+    "service window"
+   ],
+   "see": [
+    "operating-times",
+    "planned-outage"
    ]
   }
  }
