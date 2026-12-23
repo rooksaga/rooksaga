@@ -113,7 +113,7 @@ async def main():
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(alone=True); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_together","propose_locations","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","propose_together","propose_locations","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","provider") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
@@ -308,6 +308,13 @@ async def main():
             page(SKY,"POST","/waiting/"+both_["proposal"],dict(outcome="accepted",seen=both_["seen"])); assert [p["kind"] for p in deals()["Rent"]["pays_for"]] == ["asset"]
             for wrong in ({k:v for k,v in hosting.items() if k != "renewal"},hosting|dict(renews_on=None),hosting|dict(currency=""),hosting|dict(price="about 100"),hosting|dict(also_pays_for=["nothing"]),hosting|dict(start="2030-01-01",end="2029-01-01"),hosting|dict(customer="K-1"),hosting|dict(website="http://x.invalid")):
                 assert isinstance(await deal(contract=wrong),str), wrong
+            # An assistant that looks for the tool by its name finds one. The introduction says it as well, and names no tool that somebody does not have.
+            can_ = (await ask(mine,"about"))["to_suggest"]; assert can_["a contract: something they pay for regularly"] == "propose_contract" and set(can_.values()) <= await tools(mine) and "to_suggest" not in await ask(small,"about")
+            alone_ = await ask(mine,"propose_contract",contract=hosting|dict(name="Star mail",provider="Letter house"),reason="We pay for it",evidence="Invoice in the talk"); assert alone_["what"] == "New contract: Star mail" and "Star mail" not in deals()
+            page(SKY,"POST","/waiting/"+alone_["proposal"],dict(outcome="accepted",seen=alone_["seen"])); assert deals()["Star mail"]["amount"] == 11988
+            thing_ = await ask(mine,"propose_asset",asset=dict(name="Desk lamp",kind="Other"),reason="Bought",evidence="Receipt in the talk"); assert thing_["what"] == "New asset: Desk lamp" and "Desk lamp" not in box()
+            for tool_ in ("propose_contract","propose_asset"): assert isinstance(await ask(mine,tool_,reason="x",evidence="x"),str) and "does not include" in await ask(small,tool_,reason="x",evidence="x",**({"contract":hosting} if tool_ == "propose_contract" else {"asset":dict(name="x",kind="Other")}))
+            assert "contract" in str((await ask(mine,"explain_term",term="contract"))["found"]).lower()
             # If one part cannot be saved any more, none of it is.
             whole_ = await ask(mine,"propose_together",**told|dict(new_ci=told["new_ci"]|dict(name="north/late"),asset=dict(name="Late box",kind="Storage",serial="S-88"),article=None)); page(SKY,"POST","/owned/assets",dict(name="Quicker",kind="Storage",serial="S-88"))
             page(SKY,"POST","/waiting/"+whole_["proposal"],dict(outcome="accepted",seen=whole_["seen"]),409); names_ = {i["name"] for i in call("GET","/inventory")["item"].values()}; assert "north/late" not in names_ and "Late box" not in box()

@@ -386,6 +386,20 @@
     "endoflife"
    ]
   },
+  "contract": {
+   "name": "Contract",
+   "says": "An agreement with somebody who is paid regularly or until a day, with how it renews and what it pays for.",
+   "example": "The club pays a provider each year for its website. The contract says until when it can be cancelled.",
+   "also": [
+    "subscription",
+    "licence",
+    "support contract"
+   ],
+   "see": [
+    "asset",
+    "service"
+   ]
+  },
   "lifecycle": {
    "name": "Lifecycle",
    "says": "The states a configuration item goes through, from planned through in use to retired.",
