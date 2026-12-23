@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -281,20 +281,24 @@ def whole(db, tenant, account, key):
     return dict(id=str(key),**shown,seen=seen), row
 
 
-def settle(connect, user, program, key, decision, seen, words):
-    """Accepts or rejects in a talk: only a suggestion of the own assistants, only what was shown, with the words of the person.
-    It is saved by the same functions as on the page, in the name of the person."""
-    import articles
-    if not manager(user):
-        refuse(403,"Administrator required")
+def in_talk(program, words):
+    """What the history says about a decision in a talk: the words of the person, and through which program."""
     said = " ".join(words.split())
     if not said:
         refuse(422,"Give the words with which your person decided.")
-    note = f"In a talk through {program}: “{said[:300]}”"
+    return f"In a talk through {program}: “{said[:300]}”"
+
+
+def settle(connect, user, note, key, decision, seen):
+    """Accepts or rejects a suggestion of the own assistants, and only what was shown, in a talk or behind its link.
+    It is saved by the same functions as everywhere, in the name of the person."""
+    import articles
+    if not manager(user):
+        refuse(403,"Administrator required")
     def same(db):
         shown, row = whole(db,user.tenant,user.subject,key)
         if shown["seen"] != seen:
-            refuse(409,"This is not what was shown. Read it with review_proposal and show it again.")
+            refuse(409,"This is not what was shown, because something changed. Look at it again. In a talk: read it with review_proposal and show it again.")
         return shown, row
     with connect() as db:
         shown, row = same(db)
@@ -310,7 +314,62 @@ def settle(connect, user, program, key, decision, seen, words):
     return dict(outcome=decision,ref=str(made["article"]))
 
 
+# An assistant gives its person a link that opens exactly one suggestion. It is worth nothing to anybody else: the page asks
+# for the sign-in first, and then finds only what the own assistants suggested. The cookie carries the way over the sign-in.
+OPENS = "rooksaga_open"
+
+
+def link(key):
+    from mcp_server import origin
+    return f"{origin()}/open/{key}" if origin() else None
+
+
+def one(db, user, key):
+    """One waiting suggestion of the own assistants, whatever it is about, as its person has to see it."""
+    import handover
+    from personal import actor
+    asked = next((r for r in handover.read(db,user.tenant) if r["id"] == key and r["actor"] == actor(user.subject)),None)
+    if asked and not asked["open"]:
+        refuse(409,"This was decided already.")
+    return handover.shown(db,user.tenant,asked) if asked else whole(db,user.tenant,user.subject,key)[0]
+
+
+class OneDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+    outcome: Literal["accepted","rejected"]
+    seen: str = Field(min_length=1,max_length=64)
+    reason: str = Field(default="",max_length=300,pattern=r"^[^\x00]*$")
+
+
 def register_proposals(app, identity, connect):
+    @app.get("/open/{what}")
+    def opens(what:Literal["tasks"]|UUID):
+        """Says nothing about whether it exists. The application asks for the sign-in and then looks."""
+        answer = RedirectResponse("/",303)
+        answer.set_cookie(OPENS,str(what),max_age=600,path="/",secure=True,samesite="lax")
+        return answer
+
+    @app.get("/waiting/{key}")
+    def look_at_one(key:UUID,user=Depends(identity)):
+        from articles import render
+        with connect() as db:
+            shown = one(db,user,key)
+        if shown["kind"] == "article":
+            old = shown["replaces"]
+            shown |= dict(html=render(shown["text"])[0],replaces=old and dict(title=old["title"],html=render(old["text"])[0]))
+        return shown | dict(may=manager(user))
+
+    @app.post("/waiting/{key}")
+    def decide_one(key:UUID,d:OneDecision,user=Depends(identity)):
+        import handover
+        with connect() as db:
+            kind = one(db,user,key)["kind"]
+        if kind == "care":
+            return handover.exactly(connect,user,key,d.seen,"yes" if d.outcome == "accepted" else "no",d.reason)
+        if d.outcome == "rejected" and not d.reason:
+            refuse(422,"Say why, so your assistant does not suggest it again.")
+        return settle(connect,user,d.reason or "Read and accepted in Rooksaga",key,d.outcome,d.seen)
+
     def administrator(user=Depends(identity)):
         if not manager(user):
             refuse(403,"Administrator required")

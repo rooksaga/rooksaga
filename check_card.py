@@ -93,6 +93,11 @@ async def main():
         assert "decided on the page" in (r := await press(first,by="Kim")) or "Somebody else" in r, r
         assert "Something changed" in await press(first,seen="x")
         assert not owner(dome)
+        # Behind its link the same: complete, only for the person who said it, and only what was shown.
+        see = call("GET","/waiting/"+first["id"]); assert see["kind"] == "care" and see["may"] and see["seen"] == first["seen"] and see["said"] == "I am responsible for both."
+        call("GET","/waiting/"+first["id"],by="Kim",code=404); call("POST","/waiting/"+first["id"],dict(outcome="accepted",seen=see["seen"]),by="Kim",code=404); call("POST","/waiting/"+first["id"],dict(outcome="accepted",seen="x"),code=409)
+        hut = item("Hut"); third = await use("look_after",items=[hut],said="And the hut"); see = call("GET","/waiting/"+third["id"]); call("POST","/waiting/"+third["id"],dict(outcome="accepted",seen=see["seen"])); assert owner(hut) == "Sky Bright" and not owner(dome)
+        call("GET","/waiting/"+third["id"],code=409)
         assert await press(first) == {"saved":True} and (owner(dome),owner(lamp)) == ("Sky Bright","Sky Bright") and not tasks()
         assert "answered already" in await press(first)
         assert (await use("look_after",items=[dome],said="Mine"))["status"] == "known"

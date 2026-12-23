@@ -230,6 +230,18 @@ async def main():
             assert "Tent" in d["what"] and (await decide(d))["outcome"] == "accepted" and "decided already" in await decide(d)
             edge = next(k for k,e in call("GET","/inventory")["relation"].items() if (e["subject"],e["target"]) == (tent,lens)); told = call("GET","/inventory/history/relation/"+edge)[0]
             assert (told["actor"],told["proposed_by"]) == (SKY,"assistant:"+SKY) and "through Claude-User" in (await ask(mine,"get_proposal",id=link["proposal"]))["proposals"][0]["answer"]
+            # Behind the link: exactly one suggestion, for the person of this assistant and nobody else. The address itself says nothing.
+            way = await ask(mine,"propose_change",action="add_link",item=lens,revision=rev(lens),relationship="depends on",target=dome,reason="It stands there",evidence="Seen"); key_ = way["proposal"]
+            assert way["page"] == "https://club.example.org/open/"+key_ and "link in page" in way["note"]
+            sent = [await client.get("/open/"+k) for k in (key_,str(uuid4()),"tasks")]; assert {r.status_code for r in sent} == {303} and {r.headers["location"] for r in sent} == {"/"} and all("rooksaga_open=" in r.headers["set-cookie"] for r in sent)
+            assert (await client.get("/open/https:%2F%2Fthief.example")).status_code in (404,422) and (await client.get("/waiting/"+key_)).status_code in (401,303)
+            see = page(SKY,"GET","/waiting/"+key_); assert see["may"] and see["evidence"] == "Seen" and see["seen"]
+            for other_ in (VEGA,HOME+"#404"): page(other_,"GET","/waiting/"+key_,None,404); page(other_,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),404)
+            page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),403,role="reader"); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen="x"),409); page(SKY,"POST","/waiting/"+key_,dict(outcome="rejected",seen=see["seen"]),422)
+            assert page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]))["outcome"] == "accepted"; page(SKY,"GET","/waiting/"+key_,None,409); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),409)
+            text_ = await ask(mine,"propose_article",items=[lens],title="Care of lenses",markdown="Use a **soft** cloth. <script>x</script>",reason="Asked for"); see = page(SKY,"GET","/waiting/"+text_["article"])
+            assert text_["page"].endswith("/open/"+text_["article"]) and "<strong>soft</strong>" in see["html"] and "<script>" not in see["html"]
+            page(SKY,"POST","/waiting/"+text_["article"],dict(outcome="accepted",seen=see["seen"])); assert public()[text_["article"]]["note"] == "Read and accepted in Rooksaga"
             # What changed meanwhile, retiring, and what somebody else suggested.
             lost = await ask(mine,"propose_change",action="undo_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="x",evidence="x"); d = await show(lost["proposal"]); save("item",ref=tent,name="Tent",category="Host",place="")
             assert "not what was shown" in await decide(d) and "changed since" in await decide(await show(lost["proposal"])) and call("GET","/inventory")["relation"][edge]["active"]
