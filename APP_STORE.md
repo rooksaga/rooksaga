@@ -395,7 +395,9 @@ access provider must allow the return address of that assistant.
 
 Inventory has pages for the things you own and for what you pay for. An asset is
 the device, an item is what it does. "Replace" retires the old device and gives
-its item to the new one, and the item keeps its history and connections. A
+its item to the new one, and the item keeps its history and connections. Each
+device has an asset of its own, also if you have several of the same model. "Add
+another of this model" fills in maker and model, and the rest is its own. A
 contract shows its cost per year, the last day to cancel, and which services stop
 without it. "Ending soon" lists all dates in one place, and what is due within a
 month becomes a task for the person responsible.
