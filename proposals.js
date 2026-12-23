@@ -13,7 +13,7 @@ async function proposalsView(root,note=''){
   if(p.purpose)add(el,'p','Purpose · '+p.purpose)
   if(p.place)add(el,'p','Place · '+p.place)
   for(const [k,v] of Object.entries(p.fields||{}))add(el,'p',measure.label(k)+' · '+measure.shown(k,v))
-  for(const [k,v] of p.rows||[])add(el,'p',k+' · '+v)
+  for(const [k,v,sum] of p.rows||[])add(el,'p',k+' · '+(sum?money(sum.amount,sum.currency):v))
   if(p.article){const text=add(el,'details','','invbox');add(text,'summary','The text of the article');markdownView(text,p.article.html)}
   if(p.reason)add(el,'p','Reason · '+p.reason)
   if(p.evidence)add(el,'p','Evidence · '+p.evidence)
@@ -61,7 +61,7 @@ async function oneDecision(root,key){
  if(care){fact('Your words','“'+d.said+'”');for(const i of d.items)fact(i.name,i.now?'Now: '+i.now:'Nobody yet')}
  else{
   fact('Reason',d.reason);fact('Evidence',d.evidence);fact('Purpose',d.purpose);fact('Place',d.place);for(const [k,v] of Object.entries(d.facts||{}))fact(measure.label(k),measure.shown(k,v))
-  for(const [k,v] of d.rows||[])fact(k,v)
+  for(const [k,v,sum] of d.rows||[])fact(k,sum?money(sum.amount,sum.currency):v)
   if(article){fact('About',d.linked_to.map(l=>l.name).join(', '));fact('Library',d.library);fact('Responsible',d.responsible)}
  }
  if(d.same_name?.length)add(box,'p','A CI with this name exists already. Is it the same?','tag')

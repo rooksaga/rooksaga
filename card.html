@@ -30,7 +30,7 @@ function draw(r){
  if(!d?.id||!d.items&&!d.rows)return note('Nothing to decide',d?.note||textOf(r)||'')
  root.replaceChildren();add(root,'h1',d.what);if(d.said)add(root,'small','You said: “'+d.said+'”')
  const list=add(root,'dl')
- for(const [k,v] of d.rows||[]){const row=add(list,'div');add(row,'dt',k);add(row,'dd',v)}
+ for(const [k,v,sum] of d.rows||[]){const row=add(list,'div');add(row,'dt',k);add(row,'dd',sum?(sum.amount/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+sum.currency:v)}
  for(const i of d.items||[]){const row=add(list,'div');add(row,'dt',i.name);add(row,'dd','Now: '+(i.now||'nobody')+' · Afterwards: '+d.person)}
  if(d.warn)add(root,'p',d.warn).className='warn'
  const tools=add(root,'div');tools.className='tools'

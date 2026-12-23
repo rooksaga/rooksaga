@@ -1,8 +1,8 @@
 """Several records that belong together, suggested in a talk and decided once: an asset, its CI, what the CI is related to,
 and an article about it. Each part is saved by the function that its page uses, all in one step: everything is saved, or nothing."""
+import re
 from contextlib import nullcontext
 from datetime import date
-from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 from typing import Literal
 
@@ -38,7 +38,7 @@ class Device(Strict):
     in_use_since: date | None = Field(default=None,description="Only if your person said it. Otherwise today")
     bought_on: date | None = Field(default=None,description="The day of the order or the receipt")
     seller: str = Field(default="",max_length=200)
-    price: str = Field(default="",max_length=20,description="As 1396.01, with a dot and without a currency")
+    price: str = Field(default="",max_length=30,description="Only the number, as it is written: 1396.01 or 1.396,01")
     currency: str = Field(default="",description="Such as EUR")
     warranty_until: date | None = None
     warranty_from: Literal["","receipt","maker","estimate"] = Field(default="",description="Where the warranty date comes from")
@@ -60,15 +60,14 @@ def refuse(status, text):
 
 
 def cents(price):
+    """"1396.01", "1.396,01", "1,396.01" or "1 396" to whole cents. A price has at most two decimals, so three digits after
+    a point or comma are thousands. owned.js has the same rule."""
     if not price:
         return None
-    try:
-        value = Decimal(price)*100
-    except InvalidOperation:
-        value = None
-    if value is None or not value.is_finite() or value != int(value) or value < 0:
-        refuse(422,"Give the price as 1396.01, with a dot and at most two decimals.")
-    return int(value)
+    m = re.fullmatch(r"([0-9]{1,9}|[1-9][0-9]{0,2}(?:([.,'’\s])[0-9]{3})(?:\2[0-9]{3}){0,2})(?:([.,])([0-9]{1,2}))?",price)
+    if not m or m[2] and m[2] == m[3]:
+        refuse(422,"Give only the number of the price, such as 1396.01 or 1.396,01. The currency has its own field.")
+    return int(re.sub(r"[^0-9]","",m[1]))*100+int((m[4] or "").ljust(2,"0"))
 
 
 def package(item, new, asset, links, article, reason):
@@ -114,9 +113,10 @@ def rows(state, c, responsible=True):
     result = [("New CI",f"{new['name']} · {label('class',new['category'])}"),("Purpose",new["reason"]),("Place",new["place"] and label("place",new["place"]))] if new else [("CI",me)] if c["item"] else []
     result += [(attributes.LIST.get(k,{}).get("label",k),readable(v,attributes.LIST.get(k,{}))) for k,v in new["fields"].items()] if new else []
     if a:
-        price = f"{a['amount']/100:,.2f} {a['currency']}" if a["amount"] is not None else ""
         result += [("New asset",f"{a['name']} · {a['kind']}"+(f" · {a['quantity']} of them" if a["quantity"] > 1 else "")),("Maker",a["maker"]),("Model",a["model"]),("Serial number",a["serial"]),
-                   ("Bought"," · ".join(x for x in (day(a["bought_on"]),a["supplier"],price) if x)),
+                   ("Bought"," · ".join(x for x in (day(a["bought_on"]),a["supplier"]) if x)),
+                   # The last part is for a page or card, which writes the number as its person does.
+                   *([("Price",f"{a['amount']/100:.2f} {a['currency']}",dict(amount=a["amount"],currency=a["currency"]))] if a["amount"] is not None else []),
                    ("Warranty until",a["warranty_until"] and day(a["warranty_until"])+(f" · {a['warranty_from']}" if a["warranty_from"] else "")),
                    ("Asset is","in use for this CI since "+(day(a["in_use_since"]) or "today") if c["item"] or new else a["state"])]
     for l in c["links"]:
@@ -124,7 +124,7 @@ def rows(state, c, responsible=True):
         result.append(("Relationship",f" {RELATION_LABELS.get(relation_key(l['name']),l['name'])} ".join(ends[::-1] if l["starts_there"] else ends)))
     if c["article"]:
         result.append(("Article",c["article"]["title"]+("" if responsible else " · kept as a draft, because nobody is responsible for it yet")))
-    return [[k,v] for k,v in result if v]
+    return [list(r) for r in result if r[1]]
 
 
 def warnings(db, tenant, state, c):

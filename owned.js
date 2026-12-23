@@ -1,12 +1,15 @@
 // Things we own, contracts we pay for, and what ends soon. The item stays when its device is replaced.
 const money=(cents,currency)=>cents==null?'':(cents/100).toLocaleString(measure.get().numbers||undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency
-// "12", "12.5" or "12,50" to whole cents. Anything else is asked again, never guessed.
+// The same number in a field, written as this person writes numbers.
+const plain=cents=>cents==null?'':(cents/100).toLocaleString(measure.get().numbers||undefined,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})
+// "12", "12,50", "1.396,01", "1,396.01" or "1 396" to whole cents. Anything else is asked again, never guessed.
+// A price has at most two decimals, so three digits after a point or comma are thousands. together.py has the same rule.
 function cents(text){
  const t=text.trim()
  if(!t)return null
- const m=t.match(/^(\d{1,9})(?:[.,](\d{1,2}))?$/)
- if(!m)throw Error('Write the amount like 12.50, without a thousands separator.')
- return +m[1]*100+ +(m[2]||'').padEnd(2,'0')
+ const m=t.match(/^(\d{1,9}|[1-9]\d{0,2}(?:([.,'’\s])\d{3})(?:\2\d{3}){0,2})(?:([.,])(\d{1,2}))?$/)
+ if(!m||m[2]&&m[2]===m[3])throw Error('Write only the number, such as 1396.01 or 1.396,01. The currency has its own field.')
+ return +m[1].replace(/\D/g,'')*100+ +(m[4]||'').padEnd(2,'0')
 }
 async function ownedView(root,page,inventory,opened='',note=''){
  const message=add(root,'p',note,'good'),body=add(root,'section')
@@ -80,7 +83,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   f.quantity=input(more,'How many equal ones',a?.quantity||1,'number');f.quantity.min=1
   add(more,'small','Keep 1 for a device with its own serial number or purchase date, also if you have more of the same model. Use a number only for things you do not tell apart, such as cables.')
   f.bought_on=input(more,'Bought on',a?.bought_on,'date');f.supplier=input(more,'Bought from',a?.supplier)
-  f.amount=input(more,'Price',a?.amount==null?'':(a.amount/100).toFixed(2));f.currency=input(more,'Currency, such as EUR',a?.currency);f.currency.maxLength=3
+  f.amount=input(more,'Price',plain(a?.amount));f.currency=input(more,'Currency, such as EUR',a?.currency);f.currency.maxLength=3
   f.warranty_until=input(more,'Warranty until',a?.warranty_until,'date');f.warranty_from=select(more,'Where the warranty date comes from',[['','Not said'],['receipt','Receipt'],['maker','Maker'],['estimate','Estimate']],a?.warranty_from||'')
   f.replace_on=input(more,'Planned replacement',a?.replace_on,'date')
   const up=fold(box,'Updates and how long',a?.updates)
@@ -141,7 +144,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   f.renewal=select(box,'How it goes on',[['automatic','Renews by itself'],['by hand','Must be renewed by hand'],['prepaid','Prepaid'],['none','Ends, or has no date']],c?.renewal||'automatic')
   f.renews_on=input(box,'Next renewal, or paid until',c?.renews_on,'date');f.renew_months=select(box,'Renews for',[['','Not said'],...Object.entries(d.periods)],c?.renew_months||'')
   f.notice_days=input(box,'Cancel how many days before',c?.notice_days||0,'number');f.notice_days.min=0
-  f.amount=input(box,'Fixed price',c?.amount==null?'':(c.amount/100).toFixed(2));f.currency=input(box,'Currency, such as EUR',c?.currency);f.currency.maxLength=3
+  f.amount=input(box,'Fixed price',plain(c?.amount));f.currency=input(box,'Currency, such as EUR',c?.currency);f.currency.maxLength=3
   f.period=select(box,'This price is per',[['','Once'],...Object.entries(d.periods)],c?.period||'')
   f.usage_based=input(box,'Part of the cost depends on use','','checkbox');f.usage_based.checked=!!c?.usage_based
   // What it pays for: a list that grows, so nothing chosen earlier gets lost.
