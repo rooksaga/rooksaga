@@ -1,5 +1,5 @@
 // Everything that waits for a decision, in one list. Each kind keeps its own rules and rights, the server checks them.
-const KINDS={Connections:'Connections',Proposals:'Proposals',Duplicates:'Reconciliation','From automation':'From automation','From articles':'From articles'}
+const KINDS={Connections:'Connections',Components:'Components',Proposals:'Proposals',Duplicates:'Reconciliation','From automation':'From automation','From articles':'From articles'}
 // A list tells the page around it how many entries are open, also after each decision.
 const openHere=(root,count)=>root.tell?.(count)
 async function duplicatesView(root){
@@ -34,7 +34,7 @@ async function connectionsView(root,note=''){
  }
  listHints(root)
 }
-const DECIDE={Connections:connectionsView,Proposals:proposalsView,Duplicates:duplicatesView,'From automation':installedView,'From articles':toldView}
+const DECIDE={Connections:connectionsView,Components:partsView,Proposals:proposalsView,Duplicates:duplicatesView,'From automation':installedView,'From articles':toldView}
 // The chosen kind stays after a decision.
 let deciding=''
 async function decideView(root,only=''){

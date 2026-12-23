@@ -82,6 +82,7 @@
 !046.sql
 !047.sql
 !048.sql
+!049.sql
 !planned.py
 !planned.js
 !own_report.py
@@ -140,6 +141,8 @@
 !schedule.py
 !findings.py
 !wiring.py
+!parts.py
+!parts.js
 !live.py
 !live.js
 !appstore.js

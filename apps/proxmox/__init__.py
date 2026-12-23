@@ -63,8 +63,31 @@ def resources(settings):
     return data
 
 
+def taken(told,host):
+    """The slots and ports of the host that this machine takes for itself. A shared slice of a card is not the whole card."""
+    found=set()
+    for key,value in told.items():
+        if not re.fullmatch(r"(?:hostpci|usb)[0-9]{1,2}",key) or not isinstance(value,str):
+            continue
+        parts=dict(p.split("=",1) if "=" in p else ("host",p) for p in value.split(","))
+        kind="PCI" if key.startswith("hostpci") else "USB"
+        if "mdev" in parts:
+            continue
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}",parts.get("mapping","")):
+            found.add(f"{host} · {kind} mapping {parts['mapping']}")
+        # Several slots can stand in one line. The function behind the dot is a part of the same card.
+        for one in parts.get("host","").lower().split(";"):
+            if kind=="PCI" and (m:=re.fullmatch(r"(?:([0-9a-f]{4}):)?([0-9a-f]{2}:[0-9a-f]{2})(?:\.[0-7])?",one)):
+                found.add(f"{host} · PCI "+(m[1]+":" if m[1] not in (None,"0000") else "")+m[2])
+            elif kind=="USB" and re.fullmatch(r"[0-9]{1,3}-[0-9]{1,3}(?:\.[0-9]{1,3})*",one):
+                found.add(f"{host} · USB port {one}")
+            elif kind=="USB" and re.fullmatch(r"(?:0x)?[0-9a-f]{4}:(?:0x)?[0-9a-f]{4}",one):
+                found.add(f"{host} · USB device {one.replace('0x','')}")
+    return ", ".join(sorted(found))
+
+
 def networks(settings,data):
-    """The network addresses of nodes and machines. They say which machine another tool talks about.
+    """The network addresses of nodes and machines, which say what another tool talks about, and the parts of the host a machine takes.
 
     Nothing else of the settings is kept. A node that does not answer is asked once, and what is known stays."""
     from concurrent.futures import ThreadPoolExecutor
@@ -102,7 +125,7 @@ def networks(settings,data):
             nets=[told[k] for k in sorted((k for k in told if re.fullmatch(r"net[0-9]+",k)),key=lambda k:int(k[3:]))]
             macs=[found[0].lower() for n in nets if (found:=re.search(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}",n))]
             fixed=addresses([v for n in nets for v in re.findall(r"(?:^|,)ip=([^,]+)",n)]) if kind=="lxc" else []
-            return dict(mac=", ".join(macs),address=fixed[0] if fixed else None)
+            return dict(mac=", ".join(macs),address=fixed[0] if fixed else None,uses_device=taken(told,settings["cluster"]+"/"+node) if kind=="qemu" else None)
         except httpx.HTTPStatusError as exc:
             # Refused is about the rights of the token. Another error is about the node, so it is left alone.
             if exc.response.status_code not in (401,403):
@@ -217,9 +240,14 @@ def live(settings,wanted):
 
 
 def dots(settings):
-    """The records, and the processor of each node. It often tells which computer it is."""
+    """The records, the parts of the host that machines take, and the processor of each node. It often tells which computer it is."""
     import httpx
-    rows,_=discover(settings)
+    data=resources(settings)
+    wires=networks(settings,data)
+    rows,_=normalize(data,settings["cluster"],wires)
+    for row in rows:
+        if row["source"]=="pve_qemu" and (parts:=(wires.get(("qemu",int(row["external"]))) or {}).get("uses_device")):
+            row["fields"]["uses_device"]=parts
     with opened(settings,6) as client:
         for row in rows:
             if row["source"]!="pve_nodes" or not re.fullmatch(r"[A-Za-z0-9-]{1,63}",row["name"]):

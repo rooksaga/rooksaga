@@ -96,6 +96,7 @@ for status,answer,expected in ((200,dict(data=dict(cpuinfo=dict(model="12th Gen 
     @contextmanager
     def opened(settings, seconds):
         yield httpx.Client(transport=httpx.MockTransport(lambda r:httpx.Response(status,json=answer) if r.url.path == "/api2/json/nodes/dome/status" else httpx.Response(500)))
-    with patch.object(proxmox,"opened",opened), patch.object(proxmox,"discover",lambda s:([dict(source="pve_nodes",name="dome",fields={}),dict(source="pve_qemu",name="x",fields={})],{})):
-        assert proxmox.dots(dict(endpoint="https://dome.invalid"))[0]["fields"].get("processor") == expected
+    with patch.object(proxmox,"opened",opened), patch.object(proxmox,"resources",lambda s:[]), patch.object(proxmox,"networks",lambda s,d:{}), \
+         patch.object(proxmox,"normalize",lambda d,c,w:([dict(source="pve_nodes",name="dome",fields={}),dict(source="pve_qemu",name="x",external="7",fields={})],{})):
+        assert proxmox.dots(dict(endpoint="https://dome.invalid",cluster="north"))[0]["fields"].get("processor") == expected
 print("PASS one name for each maker, and clues about the device behind a CI")
