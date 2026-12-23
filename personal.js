@@ -5,8 +5,8 @@ const ASSISTANTS={
   step('Copy this command into the terminal of your Mac or Linux computer and press Enter. It waits for your key.');give(box,'Command',`read -rs KEY && claude mcp add --transport http --scope user rooksaga ${address} --header "Authorization: Bearer $KEY"; unset KEY`)
   step('Paste the key and press Enter. You see nothing while you paste, so it does not stay in the history of the terminal.');step('Start Claude Code again and type /mcp. Rooksaga stands there as connected.')}},
  'claude':{name:'Claude',where:'on the web, phone or desktop',way:'key',after:(box,address,give,step)=>{
-  step('Open claude.ai on a computer and go to Customize, Connectors. Choose “Add”, then “Add custom connector”.');step('Enter the address from above and continue.');step('As sign-in method choose “API key”, send it as “Authorization: Bearer”, and paste the key.')
-  step('The connector belongs to your account, so you do not add it again on the phone.')}},
+  step('Open the connectors in Claude, on the web or in the app, and choose “Add custom connector”.');step('Enter the address from above and continue.');step('Claude selects “OAuth” as sign-in method. Change it to “API key”, send it as “Authorization: Bearer”, and paste the key. Then choose “Add”.')
+  step('The connector belongs to your account, so you add it only once for all your devices.')}},
  'codex':{name:'Codex',where:'on your computer',way:'key',after:(box,address,give,step)=>{
   step('Add these lines to the file ~/.codex/config.toml.');give(box,'Lines for the settings',`[mcp_servers.rooksaga]\nurl = "${address}"\nbearer_token_env_var = "ROOKSAGA_KEY"`)
   step('Put the key into the environment variable ROOKSAGA_KEY, for example in the settings of your shell, and start Codex again.')}},
