@@ -121,7 +121,7 @@ def view(r, state, user, you, entries):
             named.append(f"{state['item'][e['subject']]['name']} {RELATION_LABELS.get(relation_key(e['name']),e['name'])} {state['item'][e['target']]['name']}"+("" if e["active"] else ", which has ended"))
     return dict(question=str(r["id"]),seen=r["seen"],item=r["item"],name=item(r["item"])["name"],text=r["text"],why=r["why"],by=r["asked_by"],since=r["recorded_at"],state=r["state"],
                 you=you,decides=manager(user) or bool(you) and not r["party"],connection=named[0] if named else None,
-                paused=r["paused"],passed=dict(by=r["passed"]["actor"],note=r["passed"]["said"],to=entries[r["party"]]["name"] if r["party"] in entries else None) if r["passed"] else None,
+                paused=r["paused"],passed=dict(by=r["passed"]["actor"],note=r["passed"]["said"],to=entries[r["party"]]["name"] if r["party"] in entries else None) if r["passed"] and not offered(r) else None,offered=offered(r),
                 draft=draft_of(r,user) if you else None,
                 parts=[dict(ref=ref,name=item(ref)["name"] if item(ref) else "Gone",revision=item(ref)["revision"] if item(ref) else 0,
                             status="gone" if not item(ref) or retired(state,ref) else p["status"],unknown_by=p["unknown"],
@@ -144,8 +144,8 @@ def listed(db, user):
     state, finder, entries, rows = context(db,user.tenant)
     wait = waiting(rows,state)
     own = mine(db,user,wait,finder,entries)
-    asked = [view(r,state,user,own.get(str(r["id"])),entries) for r in wait if str(r["id"]) in own or manager(user)]
-    sent = [view(r,state,user,own.get(str(r["id"])),entries) for r in reversed(rows) if r["asked_by"] == user.subject and r["state"] != "withdrawn"][:20]
+    asked = [view(r,state,user,own.get(str(r["id"])),entries) for r in wait if str(r["id"]) in own or manager(user) and not offered(r)]
+    sent = [view(r,state,user,own.get(str(r["id"])),entries) for r in reversed(rows) if r["asked_by"] == user.subject and r["state"] != "withdrawn" and not offered(r)][:20]
     return asked, sent
 
 
@@ -191,6 +191,60 @@ def write_down(connect, user, via, key, seen, said, covers):
         if not before or (before["said"],before["covers"]) != (said,refs):
             add(db,key,"draft",personal.actor(user.subject),said,refs,via=via)
     return dict(status="draft",question=str(key),note="Written down, not saved. Your person confirms it on the page, under My tasks.")
+
+
+def put_aside(connect, user, via, key, seen, until):
+    """Not now. No record changes, and the person sees it on the page and can take it up again there."""
+    from questions import lock
+    with connect() as db:
+        lock(db,user.tenant)
+        r, you, _, _ = found(db,user,key)
+        if not you:
+            refuse(403,"This question is for somebody else.")
+        if r["state"] in CLOSED or r["seen"] != seen:
+            refuse(409,"This question changed. Read it again with my_questions.")
+        today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+        if not today < until <= today+timedelta(days=366):
+            refuse(422,"Choose a date within the next year.")
+        if r["paused"] != until:
+            add(db,key,"paused",personal.actor(user.subject),via=via,until=until)
+    return dict(status="put aside",question=str(key),until=until.isoformat(),note="It comes back on that day. Your person finds it under My tasks, Put aside.")
+
+
+OFFERED = "What should be known about this?"
+
+
+def offer(connect, user, via, item, said, covers):
+    """Something nobody asked for. It waits as a draft in the tasks of the person, and only they can save it."""
+    from questions import lock, waiting
+    said = said.strip()
+    if not said or len(said) > 2000 or "\0" in said:
+        refuse(422,"Write down what the person said, at most 2000 characters.")
+    with connect() as db:
+        lock(db,user.tenant)
+        state, _, _, rows = context(db,user.tenant)
+        if item not in state["item"]:
+            refuse(404,"No CI has this ID. Use search to find it.")
+        scope, me = scope_of(state,item,covers), people.person_of(db,user)
+        if not me:
+            refuse(403,"The sign-in of your person is not connected to a user record yet. An administrator does this on the People page.")
+        own = [r for r in waiting(rows,state) if r["asked_by"] == user.subject and offered(r)]
+        # The same words twice, for example after a lost answer, are one thing.
+        again = next((r for r in own if r["item"] == item and r["scope"] == scope and (draft_of(r,user) or {}).get("said") == said),None)
+        if again:
+            return dict(status="draft",question=str(again["id"]),note="This waits already under My tasks.")
+        if len(own) >= MOST_ASKED:
+            refuse(429,f"{MOST_ASKED} things your person said wait already. They have to save or drop some on the page first.")
+        key, at = uuid4(), state["item"][item]["revision"]
+        db.execute("INSERT INTO question(id,tenant,item,item_revision,keys,text,why,asked_by,about,scope) VALUES (%s,%s,%s,%s,'{}',%s,%s,%s,%s,%s)",
+                   (key,user.tenant,item,at,OFFERED,"You told it to your assistant. Is it right, and for all of these?",user.subject,Jsonb([dict(kind="item",ref=item,revision=at),dict(kind="offer",ref=item,revision=at)]),scope))
+        add(db,key,"passed",user.subject,party=me["id"])
+        add(db,key,"draft",personal.actor(user.subject),said,scope,via=via)
+    return dict(status="draft",question=str(key),note="Written down, not saved. Your person confirms it on the page, under My tasks.")
+
+
+def offered(r):
+    return any(a["kind"] == "offer" for a in r["about"])
 
 
 class Ask(BaseModel):
