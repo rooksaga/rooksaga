@@ -43,3 +43,41 @@ async function proposalsView(root,note=''){
   for(const p of d.done)card(box,p)
  }
 }
+// Behind the link that an assistant gave: exactly one suggestion, complete, and what the person says to it.
+const OPENS='rooksaga_open'
+function linkOpened(){const kept=document.cookie.split('; ').find(c=>c.startsWith(OPENS+'='));if(!kept)return '';document.cookie=OPENS+'=; Max-Age=0; Path=/; Secure; SameSite=Lax';return kept.slice(OPENS.length+1)}
+async function oneDecision(root,key){
+ const box=add(root,'section','','invbox'),tasks=()=>button(add(box,'div','','tools'),'Open My tasks',()=>show('My tasks'))
+ let d
+ try{d=await api('/waiting/'+encodeURIComponent(key))}catch(e){
+  add(box,'h2','Nothing to decide here');add(box,'p',e.message);add(box,'p','It was decided already, or it was suggested to somebody else. You are signed in as '+(profile?.name||'you')+'.','tag');tasks();return}
+ if(!root.isConnected)return
+ const care=d.kind==='care',article=d.kind==='article'
+ add(box,'h2',care?d.what:article?d.title:d.what);add(box,'p',care?'You said it to your assistant.':'Your assistant suggests '+(article?(d.replaces?'a new text for this article.':'this new article.'):'this change.'))
+ const facts=add(box,'dl','','factlist'),fact=(k,v)=>{if(v){add(facts,'dt',k);add(facts,'dd',v)}}
+ if(care){fact('Your words','“'+d.said+'”');for(const i of d.items)fact(i.name,i.now?'Now: '+i.now:'Nobody yet')}
+ else{
+  fact('Reason',d.reason);fact('Evidence',d.evidence);fact('Purpose',d.purpose);fact('Place',d.place);for(const [k,v] of Object.entries(d.facts||{}))fact(measure.label(k),measure.shown(k,v))
+  if(article){fact('About',d.linked_to.map(l=>l.name).join(', '));fact('Library',d.library);fact('Responsible',d.responsible)}
+ }
+ if(d.same_name?.length)add(box,'p','A CI with this name exists already. Is it the same?','tag')
+ if(d.changed_meanwhile)add(box,'p','The record changed since this was suggested, so it cannot be accepted any more.','tag')
+ if(article){
+  add(box,'h3','The text');markdownView(box,d.html)
+  if(d.replaces){const old=add(box,'details','','invbox');add(old,'summary','The text until now · '+d.replaces.title);markdownView(old,d.replaces.html)}
+ }
+ if(!d.may){add(box,'p','An administrator decides this.','tag');tasks();return}
+ // What needs more than a yes has its own page.
+ const elsewhere=d.note&&(article?['Choose who is responsible',()=>show('Knowledge',{article:d.id})]:['Open Decisions',()=>show('From automation')])
+ const why=care?null:add(add(box,'label','Why not, needed for “Reject”'),'input');if(why)why.maxLength=300
+ const said=add(box,'p');said.setAttribute('role','alert')
+ const act=add(box,'div','','tools'),decide=(outcome,text)=>async()=>{
+  if(outcome==='rejected'&&why&&!why.value.trim()){said.textContent='Say why, so your assistant does not suggest it again.';why.focus();return}
+  for(const b of act.children)b.disabled=true
+  try{await api('/waiting/'+d.id,{outcome,seen:d.seen,reason:why?.value||''});countTasks();box.replaceChildren();const done=add(box,'p',text,'good');done.setAttribute('role','status');add(box,'p','You can go back to your assistant.');tasks()}
+  catch(e){said.textContent=e.message;for(const b of act.children)b.disabled=false}
+ }
+ if(elsewhere){add(box,'p',article?'Nobody is responsible for this article yet. Choose somebody, and publish it there.':'Retiring is decided under Decisions. There you see what else hangs on it.','tag');button(act,...elsewhere,'primary')}
+ else if(!d.changed_meanwhile)button(act,'Accept',decide('accepted','Accepted and saved.'),'primary')
+ button(act,'Reject',decide('rejected','Rejected. Your assistant can read why.'))
+}
