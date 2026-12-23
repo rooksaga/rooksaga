@@ -209,7 +209,7 @@ def register_used(app, identity, connect):
                     refuse(422,"Choose an active person or group.")
                 state = snapshot(db,user.tenant) if s.kind == "item" else None
                 if state and (s.ref not in state["item"] or retired(state,s.ref)):
-                    refuse(422,"Choose an item that is not retired.")
+                    refuse(422,"Choose a CI that is not retired.")
             db.execute("INSERT INTO seat(tenant,contract,line,kind,ref,active,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",(user.tenant,record,line,s.kind,s.ref,s.active,user.subject))
         return dict(saved=True)
 

@@ -31,7 +31,6 @@ async function ownedView(root,page,inventory,opened='',note=''){
 
  if(page==='Ending soon'){
   const rows=[...d.assets,...d.contracts].flatMap(r=>r.dates.map(x=>({...x,r,asset:'uses' in r}))).sort((a,b)=>a.on.localeCompare(b.on))
-  add(body,'p','Warranties, updates, planned replacements and contracts, and the services that rely on them. A date that has passed stays until someone changes it.')
   let any=false
   for(const [title,from,to] of [['Passed',-1e9,-1],['Next 30 days',0,30],['Next 90 days',31,90],['Next 365 days',91,365]]){
    const part=rows.filter(x=>away(x.on)>=from&&away(x.on)<=to)
@@ -53,7 +52,6 @@ async function ownedView(root,page,inventory,opened='',note=''){
  }
 
  const asset=page==='Assets',all=asset?d.assets:d.contracts
- add(body,'p',asset?'The things you own. An item says what something does, an asset is the device behind it. When you replace the device, the item keeps its history. Everything here is optional.':'What you pay for, until when you can cancel, and which services stop without it. Never enter passwords, card numbers or bank details.')
  if(!d.manager)add(body,'small','Prices and numbers are visible to administrators only.')
  else if(asset&&!focus)assetsBehind(add(body,'div'),()=>show('Inventory','Assets'))
 
@@ -91,11 +89,11 @@ async function ownedView(root,page,inventory,opened='',note=''){
   },'primary')
  }
  function useForms(box,a){
-  const part=fold(box,a.item?'Replace it or end its use':'Use it for an item'),since=input(part,'From',d.today,'date'),said=alertIn(part)
+  const part=fold(box,a.item?'Replace it or end its use':'Use it for a CI'),since=input(part,'From',d.today,'date'),said=alertIn(part)
   since.max=d.today
   if(!a.item){
-   const pick=select(part,'Item',[['','Choose …'],...items])
-   button(part,'Use it',run(part,said,async()=>{if(!pick.value)throw Error('Choose an item.');await api('/owned/assets/'+a.record+'/use',{use:a.use,item:pick.value,since:since.value});await again(a.name+' is in use now.')}),'primary')
+   const pick=select(part,'CI',[['','Choose …'],...items])
+   button(part,'Use it',run(part,said,async()=>{if(!pick.value)throw Error('Choose a CI.');await api('/owned/assets/'+a.record+'/use',{use:a.use,item:pick.value,since:since.value});await again(a.name+' is in use now.')}),'primary')
    return
   }
   affected(part,a)
@@ -105,7 +103,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
    button(part,'Replace',run(part,said,async()=>{
     const by=free.find(x=>x.record===pick.value)
     if(!by)throw Error('Choose the new device.')
-    await api('/owned/assets/'+a.record+'/replace',{revision:a.revision,use:a.use,by:by.record,by_revision:by.revision,since:since.value});await again(by.name+' took over from '+a.name+'. The item stays as it was.',by.record)}),'primary')
+    await api('/owned/assets/'+a.record+'/replace',{revision:a.revision,use:a.use,by:by.record,by_revision:by.revision,since:since.value});await again(by.name+' took over from '+a.name+'. The CI stays as it was.',by.record)}),'primary')
   }else add(part,'p','Add the new device first, then replace this one here.')
   button(part,'Only end its use',run(part,said,async()=>{await api('/owned/assets/'+a.record+'/use',{use:a.use,item:null,since:since.value});await again(a.name+' is in stock again.')}))
  }
@@ -120,7 +118,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   f.usage_based=input(box,'Part of the cost depends on use','','checkbox');f.usage_based.checked=!!c?.usage_based
   // What it pays for: a list that grows, so nothing chosen earlier gets lost.
   const chosen=new Map((c?.pays||[]).map(p=>[p.kind+':'+p.ref,p.name||'Not there any more'])),list=add(box,'div')
-  const pick=select(box,'It pays for',[['','Add an item or a device …'],...items.map(([v,t])=>['item:'+v,t]),...d.assets.map(a=>['asset:'+a.record,a.name+' · device'])])
+  const pick=select(box,'It pays for',[['','Add a CI or a device …'],...items.map(([v,t])=>['item:'+v,t]),...d.assets.map(a=>['asset:'+a.record,a.name+' · device'])])
   const draw=()=>{list.replaceChildren();for(const [k,n] of chosen)button(list,n+' ×',()=>{chosen.delete(k);draw();pick.focus()}).setAttribute('aria-label','Remove '+n)}
   pick.onchange=()=>{if(pick.value){chosen.set(pick.value,pick.selectedOptions[0].textContent);pick.value='';draw()}};draw()
   const more=fold(box,'Dates, contact and lines',c)
@@ -179,7 +177,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
    for(const w of l.who)if(!w.there)add(el,'p',w.name+' has a place, but is not active any more.','tag')
    const more=add(el,'details');add(more,'summary',l.who.length?'Who has one · '+l.who.length:'Count them')
    for(const w of l.who){const row=add(more,'div','','tools');add(row,'span',w.name);button(row,'Take back',run(more,said,async()=>{await post('seat',{line:l.name,kind:w.kind,ref:w.ref,active:false});await again(w.name+' has no place any more, as recorded here. Change it at the provider too.',c.record)}))}
-   const has=new Set(l.who.map(w=>w.kind+':'+w.ref)),pick=select(more,'Give one to',[['','Choose a person, group or item …'],...parties.map(([v,t])=>['party:'+v,t]),...items.map(([v,t])=>['item:'+v,t])].filter(([v])=>!has.has(v)))
+   const has=new Set(l.who.map(w=>w.kind+':'+w.ref)),pick=select(more,'Give one to',[['','Choose a person, group or CI …'],...parties.map(([v,t])=>['party:'+v,t]),...items.map(([v,t])=>['item:'+v,t])].filter(([v])=>!has.has(v)))
    button(more,'Save',run(more,said,async()=>{if(!pick.value)throw Error('Choose who gets it.');const at=pick.value.indexOf(':');await post('seat',{line:l.name,kind:pick.value.slice(0,at),ref:pick.value.slice(at+1)});await again('Saved.',c.record)}))
    const n=input(more,'Or only the number you saw at the provider','','number');n.min=0
    button(more,'Save number',run(more,said,async()=>{if(!/^\d+$/.test(n.value))throw Error('Enter how many are in use.');await post('reading',{kind:'used',line:l.name,value:+n.value,on:d.today});await again('Saved.',c.record)}))

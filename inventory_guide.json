@@ -7,7 +7,7 @@
     ],
     "Host": [
       "A computer that runs an operating system and hosts workloads.",
-      "Choose Host for a physical computer or a monitored machine whose virtualization status is unknown. Reclassify the same item if you later confirm it is a virtual machine.",
+      "Choose Host for a physical computer or a monitored machine whose virtualization status is unknown. Reclassify the same CI if you later confirm it is a virtual machine.",
       "The mini PC beside the telescope controls the camera and runs the capture program."
     ],
     "Virtual machine": [
@@ -47,7 +47,7 @@
     ],
     "IP address": [
       "An individual network address that can be assigned or reassigned.",
-      "Create a separate item when the address has its own history or several records reference it. Otherwise keep it as an attribute. Matching addresses alone do not prove identity.",
+      "Create a separate CI when the address has its own history or several records reference it. Otherwise keep it as an attribute. Matching addresses alone do not prove identity.",
       "The club’s shared proxy address 192.0.2.10 serves both the gallery and booking site."
     ],
     "Software": [
@@ -166,32 +166,32 @@
   },
   "relationships": {
     "depends on": [
-      "The first item needs the second to deliver an intended function.",
-      "Start with what would be affected. Use this link when losing the second item would stop or materially degrade that function. Record the impact.",
+      "The first CI needs the second to deliver an intended function.",
+      "Start with what would be affected. Use this link when losing the second CI would stop or materially degrade that function. Record the impact.",
       "Telescope booking → depends on → Calendar database. Without the database, members cannot reserve a slot."
     ],
     "runs on": [
-      "The first item executes inside or on the second item.",
+      "The first CI executes inside or on the second CI.",
       "Start with the workload and select its actual execution environment. Use deployment evidence to confirm placement.",
       "Sky Album rehearsal instance → runs on → Mosaic virtual machine. The deployment record identifies Mosaic as its host."
     ],
     "supports": [
-      "The first item helps the second deliver an outcome.",
+      "The first CI helps the second deliver an outcome.",
       "Start with the contributor. Use this when the contribution is known but a strict dependency is unproven. This link never assigns a responsible person.",
       "Cloud forecast display → supports → Public observing night. Volunteers can still run the event using a manual forecast."
     ],
     "routes to": [
-      "The first item forwards requests or traffic to the second.",
+      "The first CI forwards requests or traffic to the second.",
       "Start with the forwarding rule or device and choose the receiving endpoint. Verify the destination in the routing configuration.",
       "Gallery proxy rule → routes to → Image server endpoint. The proxy sends gallery requests to port 8443."
     ],
     "monitors": [
-      "The first item checks the health or behavior of the second.",
-      "Start with the observing system or check. Select the item it tests. Monitoring gives no evidence of hosting or responsibility.",
+      "The first CI checks the health or behavior of the second.",
+      "Start with the observing system or check. Select the CI it tests. Monitoring gives no evidence of hosting or responsibility.",
       "Observatory health check → monitors → Gallery endpoint. The check requests the gallery page every five minutes."
     ],
     "part of": [
-      "The first item is a constituent of a larger whole.",
+      "The first CI is a constituent of a larger whole.",
       "Start with the component and select the whole it belongs to. Use Locations for physical placement and runs on for execution.",
       "RAW decoder plugin → part of → Sky Album. The plugin is one component of the application."
     ]

@@ -75,7 +75,7 @@ def look(connect, tenant, ref, minutes, who):
     with connect() as db:
         state = snapshot(db,tenant)
         if ref not in state["item"]:
-            raise HTTPException(404,"Unknown item")
+            raise HTTPException(404,"Unknown CI")
         if not any(s["provider"] == "loki" for s in live.sources(db,tenant,state,ref)):
             raise HTTPException(404,"No log server is connected.")
         names, want = known(db,tenant), live.about(state,"loki","",ref)
@@ -84,7 +84,7 @@ def look(connect, tenant, ref, minutes, who):
         settings = loki.config()
         host = loki.match(settings,{ref:want}).get(ref)
         if not host:
-            raise HTTPException(404,"The log server does not know this item.")
+            raise HTTPException(404,"The log server does not know this CI.")
         rows, full = loki.lines(settings,host,minutes)
         result, more, hidden = together(rows,names)
     except HTTPException:

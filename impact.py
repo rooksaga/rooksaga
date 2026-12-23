@@ -13,10 +13,10 @@ if set(SPREAD) != set(RELATION_LABELS) or not set(SPREAD.values()) <= {"yes","no
     raise RuntimeError("Failure rules and catalog disagree")
 
 NOTES = {
-    "affected": "These items depend on it, directly or through others. Check before acting.",
+    "affected": "These CIs depend on it, directly or through others. Check before acting.",
     "none recorded": "No confirmed link says that something depends on it. That is not proof that it can be switched off.",
-    "not modelled": "The inventory does not describe what relies on this kind of item. The list can be incomplete.",
-    "retired": "This item is retired. Its connections no longer count.",
+    "not modelled": "The inventory does not describe what relies on this kind of CI. The list can be incomplete.",
+    "retired": "This CI is retired. Its connections no longer count.",
 }
 
 
@@ -134,7 +134,7 @@ def register_impact(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
         if ref not in state["item"]:
-            raise HTTPException(404,"Unknown item")
+            raise HTTPException(404,"Unknown CI")
         return impact(state,ref)
 
     @app.get("/inventory/layers/{ref}")
@@ -142,5 +142,5 @@ def register_impact(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
         if ref not in state["item"]:
-            raise HTTPException(404,"Unknown item")
+            raise HTTPException(404,"Unknown CI")
         return layers(state,ref,way)

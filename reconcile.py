@@ -127,13 +127,13 @@ def plan_discovery(rows, state, complete):
             return "review", "You said this is not needed here. It has changed since."
         life = state["item"].get(row["linked"], {}).get("life", {}).get("state")
         if life == "retired":
-            return "review", "The item is retired here, but the source still reports it"
+            return "review", "The CI is retired here, but the source still reports it"
         if not complete:
             return "review", "Incomplete scan"
         if row["linked"] and row["raw"].get("template") and not state["source"][row["ref"]]["raw"].get("template"):
-            return "review", "This machine was turned into a template. Retire the item if it no longer runs."
+            return "review", "This machine was turned into a template. Retire the CI if it no longer runs."
         if row["renamed"] or row["matches"] and set(row["matches"]) != {row["linked"]}:
-            return "review", "Check the identity against existing items"
+            return "review", "Check the identity against existing CIs"
         keys = signals(row["name"], row["raw"])
         # A website and the name record that leads to it share a name. For a record that is linked already, only its own kind can be a twin.
         if not keys or any(len([ref for ref in seen[k] if not row["linked"] or kind[ref] == row["source"]]) > 1 for k in keys):
@@ -143,7 +143,7 @@ def plan_discovery(rows, state, complete):
             if old:
                 return "review", "Previously unlinked"
             if row["source"] in ("pve_qemu", "pve_lxc") and not row["raw"].get("template"):
-                return "create", "New Proxmox guest without a matching item"
+                return "create", "New Proxmox guest without a matching CI"
             if row["raw"].get("template"):
                 return "review", "A template for new machines, not a machine itself. It is not needed here."
             return "review", "Needs an explicit link or creation decision"
@@ -173,7 +173,7 @@ def plan_discovery(rows, state, complete):
             if any(f["ref"] != row["ref"] and f["value"] != row["fields"][key]
                    for f in item["resolved"].get(key,{"facts":[]})["facts"]):
                 return "review", "Conflicting evidence"
-        return "refresh", "Linked item with changes to primary fields only"
+        return "refresh", "Linked CI with changes to primary fields only"
 
     return {row["ref"]: decide(row) for row in rows}
 

@@ -144,7 +144,7 @@ class Copies:
         return found
 
     def name(self, key):
-        return self.state["item"][key]["name"] if key in self.state["item"] else "An item that is not there any more"
+        return self.state["item"][key]["name"] if key in self.state["item"] else "A CI that is not there any more"
 
     def of(self, key):
         """Every copy of an item with the way to it and the age it can have at most."""
@@ -213,7 +213,7 @@ class Copies:
         if not common and self.places([key,*(c["store"] for c in copies)]):
             said.append(("note","The original and every copy are in the same place."))
         if all(c["key"] == "only here" for c in copies):
-            said.append(("gap","The key for the copy exists only on the item itself. Keep it somewhere else too."))
+            said.append(("gap","The key for the copy exists only on the CI itself. Keep it somewhere else too."))
         for c in copies:
             for a,b in zip(c["steps"],c["steps"][1:]):
                 keep = self.plans[a["record"]]["keep_days"]
@@ -308,7 +308,7 @@ def register_backups(app, identity, connect):
         with connect() as db:
             state, copies, proven, today, keep = look(db,user)
         if ref not in state["item"]:
-            refuse(404,"Unknown item")
+            refuse(404,"Unknown CI")
         j = copies.judge(ref,proven,today,keep)
         return dict(j,said=[dict(level=l,text=t) for l,t in j["said"]],copies=[dict(what=WHAT[c["what"]],helps=HELPS[c["what"]],store=c["store"],name=c["name"],old=span(c["hours"]),again=c["again"],
                     inside=copies.name(c["inside"]) if c["inside"] else "",article=c["article"]) for c in j["copies"]],manager=manager(user))
@@ -327,9 +327,9 @@ def register_backups(app, identity, connect):
             if s.active:
                 c = Copies(state,{})
                 if not c.usable(s.target) or not c.usable(s.store):
-                    refuse(422,"Choose what is copied, and where to. Both must be items in use.")
+                    refuse(422,"Choose what is copied, and where to. Both must be CIs in use.")
                 if s.target == s.store and not s.group:
-                    refuse(422,"A copy on the item itself is lost together with it. Choose another place.")
+                    refuse(422,"A copy on the CI itself is lost together with it. Choose another place.")
                 if s.exceptions and not s.group or len({x.item for x in s.exceptions}) != len(s.exceptions) or not {x.item for x in s.exceptions} <= c.on.get(s.target,set()):
                     refuse(422,"Exceptions are single machines that run on this host.")
                 if s.rule and not rules.get(s.rule,{}).get("active"):

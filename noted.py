@@ -32,7 +32,7 @@ def add(connect, caller, observations):
                 refuse(422,f"Observation {n}: use item, saw, where, at, and optionally attribute with value.")
             saw, where = o.get("saw","").strip(), o.get("where","").strip()
             if o.get("item") not in items:
-                refuse(422,f"Observation {n}: use an item ID from search.")
+                refuse(422,f"Observation {n}: use a CI ID from search.")
             if not saw or not where or len(saw) > 1000 or len(where) > 300 or "\0" in json.dumps(o):
                 refuse(422,f"Observation {n}: say what you saw, and where you saw it.")
             try:

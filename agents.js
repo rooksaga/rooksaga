@@ -116,7 +116,7 @@ async function agentAccess(root,note='',fresh=null,changed=null){
  add(make,'summary','Create a token')
  if(!Object.keys(d.agents).length)add(make,'p','Add the agent first, under “New machine agent”.')
  else{
-  add(make,'p','It gets the role of the agent’s group. It sees all items and published articles of this organization.')
+  add(make,'p','It gets the role of the agent’s group. It sees all CIs and published articles of this organization.')
   const agent=add(add(make,'label','Agent'),'select')
   for(const [id,name] of agents)add(agent,'option',name+(d.members[id]?'':' · no group yet')).value=id
   const device=add(add(make,'label','Used on'),'input');device.maxLength=80;device.placeholder='For example: work laptop'

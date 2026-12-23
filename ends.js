@@ -10,7 +10,7 @@ async function endsBox(box){
  }
  const said=add(box,'p');said.setAttribute('role','status')
  const again=()=>{box.replaceChildren();return endsBox(box)}
- if(!d.rows.length)add(box,'p','No item has the name of its software yet. Proxmox reports it for its nodes with the next preview. For others, add “Software” and “Version” to the item.')
+ if(!d.rows.length)add(box,'p','No CI has the name of its software yet. Proxmox reports it for its nodes with the next preview. For others, add “Software” and “Version” to the CI.')
  const groups=new Map();for(const r of d.rows){const k=JSON.stringify([r.software,r.line||r.version,r.product]);groups.set(k,[...(groups.get(k)||[]),r])}
  for(const rows of groups.values()){
   const r=rows[0],el=add(box,'article'),services=[...new Set(rows.flatMap(x=>x.services))]

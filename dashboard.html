@@ -153,7 +153,6 @@ function item(panel,r,label,detail,cls='',action=()=>show('Evidence',r)){
 }
 function related(focus){
  button(main,'Relationship guide',()=>show('Inventory','Guide'))
- add(main,'p','Shared hosts suggest possible matches. Records stay separate. Host changes follow import order within a source and ID.')
  const links=relationships(rows)
  for(const {r,list,other,label,detail} of links){
   const panel=add(main,'article')
@@ -175,7 +174,7 @@ function card(parent,r){
   add(box,'p',r.observation.saw)
   if(r.observation.attribute)add(box,'p',measure.label(r.observation.attribute)+' · '+measure.shown(r.observation.attribute,r.observation.value))
   add(box,'small','Observed '+date(r.observation.at)+'. Evidence only, no fact was changed.')
-  button(box,'Open the item',()=>show('Inventory','Items',r.external_id))
+  button(box,'Open the CI',()=>show('Inventory','Items',r.external_id))
   return
  }
  add(box,'strong',openQuestion(r)?'Open question · Who normally helps?':'Confirmed contact · '+latest(r).proposal,'tag '+(openQuestion(r)?'':'good'))
@@ -186,7 +185,7 @@ function card(parent,r){
  for(const d of r.reviews){
   const block=add(box,'div','','decision')
   add(block,'strong',(d.confirmed?'Confirmed · ':'Rejected · ')+d.proposal,d.confirmed?'good':'tag')
-  add(block,'p','“'+d.answer+'”')
+  quote(block,d.answer)
   add(block,'small',personName(d.reviewer)+' · '+date(d.reviewed_at))
  }
  if(!canReview())return box
@@ -303,7 +302,6 @@ async function sourceFindings(box){
 }
 function catalogue(focus,filter){
  const interview=sub==='Interviews'
- add(main,'p',interview?'Who normally helps? A repair alone does not establish responsibility.':'Each observation keeps its original evidence and decision history.')
  const tools=add(main,'div','','tools'), search=add(tools,'input','','grow')
  search.type='search'
  search.placeholder='Search observations and contacts'
@@ -346,7 +344,7 @@ function groupsOf(area){
  const admin=myRole==='administrator'
  if(area==='Inventory')return [['',['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']]]
  if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
- if(area==='Knowledge')return [['',['Library','Articles','Quality','Dependencies','Reference model','Class guide']]]
+ if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Dependencies','Class guide','Reference model']]]
  if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Proposals','From articles',...(admin?['From automation']:[]),'Suggested relations','Duplicates']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations']]]
  return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
 }
@@ -378,6 +376,8 @@ function frame(){
  main.replaceChildren()
  add(main,'h1',pageTitle())
  pageRow()
+ add(main,'p','','about')
+ markPage(here)
 }
 function showMatches(root,rows,pairs){
  const byId=new Map(rows.map(r=>[r.id,r]))
@@ -593,7 +593,6 @@ function signInCheck(card){
 }
 async function usageView(){
  const root=add(main,'section')
- add(root,'p','Model calls made by Rooksaga. This does not cover subscriptions of coding assistants used to build or run it.')
  const tools=add(root,'div','','filters'), filters={}
  for(const [key,label] of [['start','From (UTC)'],['end','To (UTC)']]){
   const input=add(add(tools,'label',label),'input')
@@ -865,7 +864,7 @@ async function appStore(open=''){
      finally{pending=false;secret.value='';connect.disabled=false}
     },'primary')
     const forget=button(card,'Remove this connection',async()=>{
-     if(pending||!confirm('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? Items in the inventory stay. Do not use this alias for another cluster later.'))return
+     if(pending||!confirm('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? CIs in the inventory stay. Do not use this alias for another cluster later.'))return
      pending=true;forget.disabled=true
      try{
       const answer=await api('/apps/'+a.id+'/connection',{cluster:pick.value,action:'disconnect',revision:a.revision})
@@ -1188,12 +1187,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const place=select(box,'Location',locations,o.place)
   const reason=input(box,'Purpose',o.reason,'What does this support?')
   const read=fields(box,o.fields)
-  save(box,id?'Save item':'Create item',()=>({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
+  save(box,id?'Save CI':'Create CI',()=>({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
  }
  if(['Assets','Contracts','Ending soon'].includes(page))return ownedView(root,page,d,opened)
  if(page==='Backups')return backupsView(root,d,opened)
  if(page==='Guide'){
-  add(root,'p','Choose the most specific class the evidence supports. Read each relationship from the first item to the second.')
   const search=input(root,'Search the guide','','Try proxy, hosting or service')
   const results=add(root,'div'),groups=[]
   function group(title,rows){
@@ -1225,7 +1223,6 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  }
  if(page==='Classes'||page==='Locations'){
   const kind=page==='Classes'?'class':'place',tree=d[kind]
-  add(root,'p',kind==='place'?'Describe physical placement independently of network zones and groups.':'Field preferences pass down to child classes.')
   function node(box,id='',o={}){
    const name=input(box,'Name',o.name)
    const parent=select(box,'Parent',[['','Top level'],...paths(tree).filter(([k])=>k!==id)],o.parent)
@@ -1247,7 +1244,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    contextDocs(box,d,docs,kind,id)
    if(o.category)add(box,'small',o.category)
    const members=entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id)
-   add(box,'p',members.map(([,v])=>v.name).join(' · ')||'No directly assigned items')
+   add(box,'p',members.map(([,v])=>v.name).join(' · ')||'No directly assigned CIs')
    if(admin&&o.revision)node(box,id,o)
   }
   if(kind==='place')add(root,'p','Unassigned · '+entries(d.item).filter(([,v])=>!v.place).length)
@@ -1268,10 +1265,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   return
  }
  if(page==='Discovery'){
-  add(root,'p','Read all sources and accept what is clear, or look at one source on its own below. A matching name or address does not prove identity.')
   button(root,'Review existing identities',()=>show('Graph',{page:'Reconciliation'}))
   const mappings=fold(root,'Class, attribute and location mappings')
-  add(mappings,'p','Inventory overrides take precedence over App Store suggestions. Map a field to Skip to omit it from the displayed item. Original observations remain in reviewed evidence.')
+  add(mappings,'p','Inventory overrides take precedence over App Store suggestions. Map a field to Skip to omit it from the displayed CI. Original observations remain in reviewed evidence.')
   for(const [key,label] of entries(d.feeds)){
    const rule=d.mapping[key]||{},box=fold(mappings,label)
    const cat=select(box,'Target class',[['Skip','Skip'],...classes],rule.category||d.defaults[key])
@@ -1322,10 +1318,10 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     if(res.missing.length){
      const panel=fold(output,'No longer reported · '+res.missing.length)
      panel.open=true
-     add(panel,'p','These records are linked, but the source did not return them. Nothing changes by itself. If a machine is really gone, retire its item.')
+     add(panel,'p','These records are linked, but the source did not return them. Nothing changes by itself. If a machine is really gone, retire its CI.')
      for(const row of res.missing){
       add(panel,'strong',row.name+' · '+(d.feeds[row.source]||row.source))
-      add(panel,'p','Item · '+d.item[row.item].name+' · missing in '+row.missed+' complete '+(row.missed===1?'run':'runs')+' · last seen '+date(row.last_seen))
+      add(panel,'p','CI · '+d.item[row.item].name+' · missing in '+row.missed+' complete '+(row.missed===1?'run':'runs')+' · last seen '+date(row.last_seen))
      }
     }
     const past=fold(output,'Recent runs')
@@ -1360,7 +1356,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     add(each,together?'p':'h2',title+' · Simulation · '+count('create')+' to create · '+count('refresh')+' to refresh · '+count('review')+' for individual review · '+(res.rows.length-changes.length-declined.length)+' unchanged'+(declined.length?' · '+declined.length+' not needed':''))
     const asleep=changes.filter(r=>res.plan[r.ref][0]==='create'&&off(r))
     if(asleep.length)add(each,'p',(asleep.length===1?'1 new machine is':asleep.length+' new machines are')+' switched off: '+asleep.map(r=>r.name).join(', ')+'. If you no longer use '+(asleep.length===1?'it':'them')+', choose “Not needed here” below before applying the batch.','tag')
-    if(!together)add(each,'p','Only new Proxmox guests and eligible changes to linked items can be applied together. Other sources never create items in this batch. Connections are confirmed on their own above. Applying also saves the current state of reviewed records.')
+    if(!together)add(each,'p','Only new Proxmox guests and eligible changes to linked CIs can be applied together. Other sources never create CIs in this batch. Connections are confirmed on their own above. Applying also saves the current state of reviewed records.')
     if(eligible&&!together){
      const reason=input(each,'Reason for this batch')
      const feedback=add(each,'p')
@@ -1371,7 +1367,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
       apply.disabled=true
       try{
        const result=await api('/inventory/apply-discovery',{provider,connection,proof:res.batch,reason:reason.value})
-       go(page,'Applied '+result.applied+' changes from '+title+'. Preview again to review remaining items.')
+       go(page,'Applied '+result.applied+' changes from '+title+'. Preview again to review remaining CIs.')
       }catch(e){feedback.textContent=e.message;apply.disabled=false}
      },'primary')
     }
@@ -1391,7 +1387,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      add(raw,'small',row.external+' · '+JSON.stringify(row.raw))
      for(const id of row.matches)add(box,'p','Possible match · '+d.item[id].name+' · '+id.slice(0,6)+' · '+row.match_reasons[id].join(', '),'tag')
      const target=select(box,'Review decision',row.linked?items.filter(([id])=>id===row.linked):
-       [['','Choose a decision'],['new','Create a separate item'],...items])
+       [['','Choose a decision'],['new','Create a separate CI'],...items])
      const updateFields=()=>{
       priorities.replaceChildren()
       const chosen=row.match_priorities[target.value]||row.priorities
@@ -1433,18 +1429,18 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  }
  const root_=k=>{while(d.class[k].parent)k=d.class[k].parent;return k}
  if(opened&&d.item[opened])return itemPage(opened,d.item[opened])
- const head=add(root,'div','','tools listhead'),query=add(head,'input'),thing=page==='Services'?'service':'item'
+ const head=add(root,'div','','tools listhead'),query=add(head,'input'),thing=page==='Services'?'service':'CI'
  query.type='search';query.placeholder='Search '+thing+'s';query.setAttribute('aria-label',query.placeholder)
  // The form opens below the search. The button says that and closes it again.
  if(admin){
-  const form=add(root,'section','','sheet');form.hidden=true;add(form,'h2','Add '+(thing==='item'?'an item':'a service'))
+  const form=add(root,'section','','sheet');form.hidden=true;add(form,'h2','Add a '+(thing==='CI'?'configuration item (CI)':'service'))
   const open=button(head,'Add '+thing,()=>{form.hidden=!form.hidden;open.setAttribute('aria-expanded',!form.hidden);open.classList.toggle('primary',form.hidden);open.textContent=form.hidden?'Add '+thing:'Close';if(!form.hidden){if(form.children.length===1)editor(form);form.querySelector('input').focus()}},'primary')
   open.setAttribute('aria-expanded','false')
  }
  if(canReview()&&page==='Items')button(head,'Import',()=>dialog.showModal())
  if(admin&&page==='Services')starterList(add(root,'div'),n=>go('Services',n))
  const gone=entries(d.item).filter(([,o])=>life(o)==='retired').length
- const old=input(root,'Show retired items · '+gone);old.type='checkbox';old.parentElement.hidden=!gone
+ const old=input(root,'Show retired CIs · '+gone);old.type='checkbox';old.parentElement.hidden=!gone
  const list=add(root,'section','','panel items table'),none=add(root,'p','Nothing matches.')
  for(const [id,o] of entries(d.item).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
   if(page==='Services'&&root_(o.category)!=='Service')continue
@@ -1456,7 +1452,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   row.dataset.life=life(o)
   row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))])].join(' ').toLowerCase()
  }
- if(!list.children.length)none.textContent='No reviewed items yet.'
+ if(!list.children.length)none.textContent='No reviewed CIs yet.'
  old.onchange=query.oninput=()=>{
   for(const row of list.children)row.hidden=row.dataset.life==='retired'&&!old.checked||!row.dataset.text.includes(query.value.trim().toLowerCase())
   none.hidden=[...list.children].some(row=>!row.hidden)
@@ -1469,33 +1465,42 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const cat=root_(o.category),listed=page==='Services'?page:'Items'
   if(location.hash!=='#item='+id)window.history.pushState({item:id,page:listed},'','#item='+id)
   const head=add(root,'div','','itemhead')
-  const crumb=button(head,'← All '+(listed==='Items'?'items':'services'),()=>show('Inventory',listed),'quiet crumb')
+  const crumb=button(head,'← All '+(listed==='Items'?'CIs':'services'),()=>show('Inventory',listed),'quiet crumb')
   // The name is the title of the page.
-  const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove()}
+  const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
   add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',life(o)==='active'?'In use':stateName(o),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   add(head,'p',o.reason,'lead')
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
   if(o.life?.left?.length){const left=add(head,'details');add(left,'summary','Was open when it was retired · '+o.life.left.length);for(const t of o.life.left)add(left,'p',t)}
   for(const w of o.warnings||[])add(head,'p',w.text,w.level==='gap'?'tag':'')
   const bar=add(head,'div','','tools')
-  button(bar,'Explore connections',()=>show('Graph',{key:'item:'+id}))
-  button(bar,'Dependency map',()=>show('Knowledge',{item:id}))
+  button(bar,'Show on the map',()=>show('Graph',{key:'item:'+id}))
+  // Everything that can be changed is behind one button. Who may only read does not see it.
+  const change=add(root,'section','','sheet');change.hidden=true
+  if(admin){
+   add(change,'h2','Change '+o.name)
+   const toggle=button(bar,'Change',()=>{change.hidden=!change.hidden;toggle.setAttribute('aria-expanded',!change.hidden);toggle.classList.toggle('primary',change.hidden);toggle.textContent=change.hidden?'Change':'Close'},'primary')
+   toggle.setAttribute('aria-expanded','false')
+  }
   feedbackButton(bar,'item',id,o.revision)
+  // First what stops, then whom to ask.
+  const first=add(root,'div','','first'),left=add(first,'div'),right=add(first,'div')
+  const owner=add(right,'div'),said=add(right,'section'),ask=add(right,'section')
+  const top=(into,title,term)=>{const c=add(into,'article');headed(c,title,term,'h2');return c}
   if(life(o)!=='retired')liveView(add(root,'section'),id)
-  const grid=add(root,'div','','cockpit'),stacks=[1,2,3,4].slice(0,innerWidth>=1650?4:3).map(()=>add(grid,'div'))
-  const card=(n,title)=>{const c=add(stacks[Math.min(n,stacks.length-1)],'article');add(c,'h3',title);return c}
+  const grid=add(root,'div','','cockpit'),stacks=[1,2,3,4].slice(0,3).map(()=>add(grid,'div'))
+  const card=(n,title,term)=>{const c=add(stacks[Math.min(n,stacks.length-1)],'article');headed(c,title,term);return c}
   successors(add(root,'section'),id)
   toldBox(add(root,'section'),id)
-  if(canReview()&&life(o)!=='retired')askAbout(add(root,'section'),id,d)
-  saidBox(add(root,'section'),id)
-  let box=card(0,'Connections')
+  if(canReview()&&life(o)!=='retired')askAbout(ask,id,d)
+  let box=card(1,'Relationships','relationship')
   const name=k=>d.item[k].name,links=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&[r.subject,r.target].includes(id))
   for(const [title,mine,other] of [['It needs','subject','target'],['It is needed by','target','subject']]){
    const rows=links.filter(r=>r[mine]===id).sort((a,b)=>(a.ports?.[0]||0)-(b.ports?.[0]||0)||name(a[other]).localeCompare(name(b[other])))
    if(!rows.length)continue
    add(box,'small',title+' · '+rows.length)
    const panel=add(box,'div','','links'+(rows.length>4?' many':''))
-   for(const r of rows){const b=button(panel,'',()=>show('Inventory','Items',r[other]),'item');add(b,'strong',name(r[other]));add(b,'small',r.label+(mine==='subject'?'':' this')+onPort(r))}
+   for(const r of rows){const b=button(panel,'',()=>show('Inventory','Items',r[other]),'item');add(b,'strong',name(r[other]));sure(b,edgeSure({origin:'declared'}),r.label+(mine==='subject'?'':' this')+onPort(r))}
   }
   if(!links.length)add(box,'p','Nothing is connected yet.'+(admin?' A preview in Discovery suggests connections, or add one below.':''))
   if(links.length){const more=fold(box,'Evidence and changes');const inner=box;box=more
@@ -1510,7 +1515,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    for(const [,r] of paused)add(box,'p',d.item[r.subject].name+' → '+r.label+' → '+d.item[r.target].name+' · not counted, one side is retired')
 
    box=inner}
-  box=card(1,'What is known')
+  box=card(0,'Attributes','attribute')
   const facts=add(box,'dl','','factlist')
   for(const [k,v] of entries(o.resolved)){
    const say=measure.apart(k,v.facts.map(f=>f.value)),seen=measure.row(k)?.kind==='state',latest=v.facts.map(f=>f.observed).sort().at(-1)
@@ -1526,38 +1531,39 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    }
   }
   if(!facts.children.length)add(box,'p','No details recorded.')
-  explain(fold(box,'About this class'),classGuide(o.category))
+  explain(fold(box,'About the class '+d.class[o.category].name),classGuide(o.category))
   if(life(o)!=='retired'){
-   const hit=card(1,'If it fails')
+   const hit=top(left,'Impact','impact')
    add(hit,'p','Loading…')
    api('/inventory/impact/'+encodeURIComponent(id)).then(r=>{
-    hit.replaceChildren();add(hit,'h3','If it fails')
-    add(hit,'p',r.affected.length?r.affected.length+(r.affected.length===1?' item is':' items are')+' affected.':r.note,r.affected.length?'tag':'')
-    const near=r.affected.slice(0,8),rest=r.affected.slice(8)
+    hit.replaceChildren();headed(hit,'Impact','impact','h2')
+    add(hit,'p',r.affected.length?'If '+o.name+' fails, '+r.affected.length+(r.affected.length===1?' CI is':' CIs are')+' affected.':r.note,r.affected.length?'tag':'')
+    const few=innerWidth<=900?3:8,near=r.affected.slice(0,few),rest=r.affected.slice(few)
     const line=(into,x)=>{const b=button(into,'',()=>show('Inventory','Items',x.item),'item');add(b,'strong',x.name);add(b,'small',x.category+(x.path.length>1?' · through '+x.path.slice(0,-1).map(s=>name(s.subject)).join(', '):''))}
-    const panel=add(hit,'div','','links');for(const x of near)line(panel,x)
+    const panel=add(hit,'div','','links'+(near.length>4?' many':''));for(const x of near)line(panel,x)
     if(rest.length){const more=fold(hit,rest.length+' more');for(const x of rest)line(more,x)}
     if(r.unclear.length)add(hit,'small','Not sure about '+r.unclear.map(x=>x.name).join(', '))
     const deep=fold(hit,'What it needs, and what it affects, in layers');deep.ontoggle=()=>{if(deep.open&&!deep.loaded){deep.loaded=true;layersView(add(deep,'div'),id,ref=>show('Inventory','Items',ref),async(into,path,draw)=>{try{draw(await api(path))}catch(e){add(into,'p',e.message)}})}}
-   }).catch(e=>{hit.replaceChildren();add(hit,'h3','If it fails');add(hit,'p',e.message)})
+   }).catch(e=>{hit.replaceChildren();headed(hit,'Impact','impact','h2');add(hit,'p',e.message)})
   }
   box=stacks[1];portsOf(box,d,id)
-  if(life(o)!=='retired')looksAfterBox(card(2,'Who looks after it'),id)
-  box=card(2,'Knowledge')
+  if(life(o)!=='retired')looksAfterBox(top(owner,'Ownership','owner'),id)
+  saidBox(said,id)
+  box=card(2,'Knowledge','knowledge')
   const before=box.children.length
   contextDocs(box,d,docs,'item',id)
   if(box.children.length===before)add(box,'p','No published article explains it yet.')
-  box=card(2,'Parts, devices and contracts')
+  box=card(2,'Assets and contracts','asset')
   const parts=fold(box,'Components');parts.ontoggle=()=>{if(parts.open&&!parts.loaded){parts.loaded=true;componentsOf(parts,id,o.name)}}
   const owned=fold(box,'Devices and contracts');owned.ontoggle=()=>{if(owned.open&&!owned.loaded){owned.loaded=true;ownedBy(owned,id,admin&&o.resolved?.model?.value&&life(o)!=='retired'?{name:o.name,place:o.place,maker:o.resolved.maker?.value||'',model:o.resolved.model.value,kind:o.category==='Network device'?'Network device':'Other'}:null)}}
   if(o.plan&&life(o)!=='retired'){
-   box=card(2,'Care')
+   box=card(0,'Lifecycle and care','lifecycle')
    const says=p=>p.label+': '+d.care.words[p.value].toLowerCase()
    add(box,'p',(o.care?.use?d.care.uses[o.care.use].label:'Use not set, treated as production')+(o.care?.unique?' · holds something unique':''))
    add(box,'p',o.plan.map(says).join(' · '))
    for(const p of o.plan)if(p.reason)add(box,'p','Different on purpose · '+says(p)+' · '+p.reason)
   }
-  if(life(o)!=='retired'){box=card(2,'Copies');copiesOf(box,id)}
+  if(life(o)!=='retired'){box=card(2,'Backups');copiesOf(box,id)}
   if(cat==='Service'){
    box=card(2,'Questions worth asking')
    add(box,'p','What would stop working if this service failed? Which components are needed for recovery?')
@@ -1571,7 +1577,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     })
    }
   }
-  if(admin)box=card(3,'Change')
+  if(admin)box=change
   if(admin){
    const state=fold(box,'Lifecycle · '+stateName(o))
    const dated=k=>d.care?.dated.includes(k)
@@ -1614,7 +1620,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const use=select(care,'Used for',[['','Not set'],...entries(d.care.uses).map(([k,u])=>[k,u.label+' · '+u.meaning])])
    use.value=o.care?.use||''
    const unique=input(care,'Holds something that exists nowhere else');unique.type='checkbox';unique.checked=!!o.care?.unique
-   add(care,'p','The use decides the usual care. Change a part only if this item is different, and say why.')
+   add(care,'p','The use decides the usual care. Change a part only if this CI is different, and say why.')
    const parts=o.plan.filter(p=>p.part!=='runs').map(p=>{
     const own=o.care?.exceptions?.[p.part],s=select(care,p.label,[['','As usual'],['yes','Yes'],['no','No']]),why=input(care,'Why '+p.label.toLowerCase()+' is different',own?.reason||'')
     s.value=own?.value||''
@@ -1626,7 +1632,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(admin&&life(o)!=='retired'){
    const rel=fold(box,'Add relationship')
    const type=select(rel,'Relationship',choices(Object.keys(d.relations)))
-   const target=select(rel,'Related item',[['','Select item'],...items.filter(([k])=>k!==id&&life(d.item[k])!=='retired')])
+   const target=select(rel,'Related CI',[['','Select CI'],...items.filter(([k])=>k!==id&&life(d.item[k])!=='retired')])
    const sentence=add(rel,'p','','good')
    sentence.setAttribute('aria-live','polite')
    const readBack=()=>{sentence.textContent=o.name+' → '+type.value+' → '+(d.item[target.value]?.name||'…')}
@@ -1635,9 +1641,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    readBack()
    const reason=input(rel,'Evidence or reason')
    save(rel,'Save relationship',()=>({kind:'relation',subject:id,name:type.value,target:target.value,reason:reason.value}))
-   editor(fold(box,'Edit item'),id,o)
+   editor(fold(box,'Edit CI'),id,o)
   }
-  box=card(3,'Where this comes from')
+  box=card(1,'Sources and history','evidence')
   for(const [ref,r] of entries(d.link))if(r.target===id){
    const source=fold(box,d.source[ref].feed+' · '+d.source[ref].name)
    add(source,'p',r.reason)
@@ -1792,10 +1798,10 @@ async function knowledgeView(focus){
     for(const row of filtered.slice(offset,offset+20)){
      const box=details(list,row.name+' · '+(row.linked?'Changed':row.matches.length||row.similar?'Possible match':'New')+' · '+(row.category||'Review class'))
      add(box,'p','Source ID · '+row.external)
-     if(row.similar)add(box,'p','Another record in this file shares a name or identifier. Check both before creating a new item.','tag')
-     for(const id of row.matches)add(box,'p','Check existing item · '+d.item[id].name+' · '+id.slice(0,6),'tag')
+     if(row.similar)add(box,'p','Another record in this file shares a name or identifier. Check both before creating a new CI.','tag')
+     for(const id of row.matches)add(box,'p','Check existing CI · '+d.item[id].name+' · '+id.slice(0,6),'tag')
      add(box,'pre',JSON.stringify(row.raw,null,2))
-     const target=pick(box,'Decision',row.linked?targets.filter(([id])=>id===row.linked):[['','Choose a decision'],['new','Create separate item'],...targets])
+     const target=pick(box,'Decision',row.linked?targets.filter(([id])=>id===row.linked):[['','Choose a decision'],['new','Create separate CI'],...targets])
      const cls=pick(box,'Local class',[['','Choose a class'],...entries(d.class).map(([id])=>[id,path(d.class,id)])],row.category||'')
      const place=pick(box,'Local location',[['','Unassigned'],...entries(d.place).map(([id])=>[id,path(d.place,id)])])
      const why=field(box,'Review reason','What does this support?')
@@ -1816,7 +1822,7 @@ async function knowledgeView(focus){
     const box=details(out,e.raw.from+' → '+e.name+' → '+e.raw.to)
     add(box,'p',e.raw.reason)
     if(e.exists)add(box,'p','Already linked.')
-    else if(!e.subject||!e.target||e.subject===e.target)add(box,'p','Review both endpoints as distinct items first.')
+    else if(!e.subject||!e.target||e.subject===e.target)add(box,'p','Review both endpoints as distinct CIs first.')
     else{
      add(box,'p',d.item[e.subject].name+' → '+e.name+' → '+d.item[e.target].name)
      const reason=field(box,'Evidence for this link','Why does this relationship hold?')
@@ -1863,6 +1869,7 @@ async function knowledgeView(focus){
   if(['Articles','Quality','Dependencies','Service ownership'].includes(name))articleSpace(body,name,focus)
   else if(name==='Library')librariesView(add(body,'section'),library,focus)
   else if(name==='Reference model')model()
+  else if(name==='Glossary')glossary(body,focus?.term)
   else if(name==='Portability')portability()
   else inventoryView('Guide','','',body)
  }
@@ -1935,6 +1942,7 @@ async function signOut(){
   button(end,'Sign in',()=>location.assign('/auth/login'),'primary')
  }catch(e){$('#msg').textContent=e.message}
 }
+const worded=api('/words').then(w=>{WORDS=w}).catch(()=>{})
 const listed=api('/attributes').then(a=>measure.load(a.attributes,profile?.subject)).catch(()=>{})
 const signedIn=api('/auth/me').then(user=>{showProfile(user);return loadNames()}).catch(()=>{})
 document.addEventListener('click',e=>{if(!$('#user')?.contains(e.target))$('#user')?.removeAttribute('open')})
@@ -1953,6 +1961,6 @@ if(typeof back?.tab==='string')tab=back.tab
 if(!back&&!location.hash&&history.state?.tab){back=kept=history.state;tab=back.tab}
 // Open tasks come first, unless the address or an earlier page says where to go.
 const counted=signedIn.then(()=>countTasks())
-Promise.all([signedIn,listed,counted]).then(([,,open])=>{if(tab==='Overview'&&!back)tab=startPage()||(open?'My tasks':tab)}).then(load).then(()=>{if(back?.repeat)$('#msg').textContent='You were signed in again. Please repeat your last action.'})
+Promise.all([signedIn,listed,counted,worded]).then(([,,open])=>{if(tab==='Overview'&&!back)tab=startPage()||(open?'My tasks':tab)}).then(load).then(()=>{if(back?.repeat)$('#msg').textContent='You were signed in again. Please repeat your last action.'})
 </script>
 </html>

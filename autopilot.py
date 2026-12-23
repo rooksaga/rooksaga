@@ -17,8 +17,8 @@ from reconcile import signals
 
 WHO = "autopilot"
 RULES = {
-    "detail":"A new detail on an item that is already linked, and this source leads on it",
-    "link":"The record fits exactly one item by MAC address or serial number, and nothing contradicts it",
+    "detail":"A new detail on a CI that is already linked, and this source leads on it",
+    "link":"The record fits exactly one CI by MAC address or serial number, and nothing contradicts it",
     "connection":"The source reports a connection between two accepted devices",
     "create":"A new machine or network from the source that is responsible for it",
 }
@@ -199,7 +199,7 @@ def undo(db, user, state, row):
     kept = ([("relation",x["ref"]) for x in b["before"]] if row["rule"] == "connection" else
             [("link",b["ref"]),("source",b["ref"])]+([("item",b["item"])] if row["rule"] == "create" else []))
     if [saved(db,user.tenant,*k)["revision"] for k in kept] != b["written"]:
-        raise HTTPException(409,"“"+row["title"]+"” was changed since. Change it on the page of the item.")
+        raise HTTPException(409,"“"+row["title"]+"” was changed since. Change it on the page of the CI.")
     if row["rule"] == "connection":
         for x in b["before"]:
             now = saved(db,user.tenant,"relation",x["ref"])["body"]
@@ -209,7 +209,7 @@ def undo(db, user, state, row):
         write(db,user,"source",b["ref"],b["before"])
         return
     if row["rule"] == "create" and any(e["active"] and b["item"] in (e["subject"],e["target"]) for e in state["relation"].values()):
-        raise HTTPException(409,"“"+row["title"]+"” has connections. Take those back first, or retire the item on its page.")
+        raise HTTPException(409,"“"+row["title"]+"” has connections. Take those back first, or retire the CI on its page.")
     change(db,user,state,Change(revision=state["revision"],kind="link",ref=b["ref"],action="undo",reason="Taken back"),None)
     if row["rule"] == "create":
         change(db,user,state,Change(revision=state["revision"],kind="item",ref=b["item"],action="life",life="retired",anyway=True,reason="It was added automatically and taken back"),None)

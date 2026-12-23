@@ -343,7 +343,7 @@ def change(db, user, state, c, proposal, ports=None):
         return {"ref": ref}
     elif kind == "item" and c.action == "care":
         old = items.get(ref)
-        require(old and c.care is not None and not retired(state,ref), "Choose an item that is not retired.")
+        require(old and c.care is not None and not retired(state,ref), "Choose a CI that is not retired.")
         try:
             wanted = care.check_care(c.care)
         except ValueError as error:
@@ -377,9 +377,9 @@ def change(db, user, state, c, proposal, ports=None):
                                   (user.tenant,ref)).fetchone(),"This service has stewardship assignments.")
     elif kind == "relation":
         require(name and c.subject in items and c.target in items and c.subject != c.target and c.reason.strip(),
-                "Select two different items and explain the relationship")
+                "Select two different CIs and explain the relationship")
         require(c.action=="undo" or not retired(state,c.subject) and not retired(state,c.target),
-                "Restore the retired item before linking it.")
+                "Restore the retired CI before linking it.")
         key = relation_key(name)
         # The ref uses the label, as before keys were stored, so existing links keep theirs.
         ref = digest([c.subject, RELATION_LABELS.get(key, name).casefold(), c.target])
@@ -424,14 +424,14 @@ def change(db, user, state, c, proposal, ports=None):
         elif c.action == "skip":
             # Nothing is created or linked. The record comes back when the source reports something else.
             require(proposal and c.reason.strip(), "Say why this is not needed here.")
-            require(not old, "This record is linked. Retire the item or undo the link instead.")
+            require(not old, "This record is linked. Retire the CI or undo the link instead.")
             target = ""
         else:
             require(proposal and c.reason.strip(), "Explain why this record matters")
             require(old or not proposal["raw"].get("template"),
                     "This is a template, not a machine. Choose Not needed here.")
             if c.action in ("create","distinct"):
-                require(proposal["source"] not in LINK_ONLY,"This says more about a machine that is there. It cannot become an item.")
+                require(proposal["source"] not in LINK_ONLY,"This says more about a machine that is there. It cannot become a CI.")
                 require(not proposal.get("matches") or c.action=="distinct",
                         "Review matches before confirming a separate identity.")
                 require(not old and proposal["category"] in classes and proposal["category"]!="service-offering")
@@ -442,11 +442,11 @@ def change(db, user, state, c, proposal, ports=None):
                 require(c.action == "link" and c.target in items and (not old or old==c.target))
                 target = c.target
                 if proposal["provider"]=="Proxmox":
-                    require("Compute" in parents(classes,items[target]["category"]),"Link a compute item.")
+                    require("Compute" in parents(classes,items[target]["category"]),"Link a compute CI.")
                 if proposal["provider"] in ("Proxmox","UniFi"):
                     require(not any(k!=ref and link["target"]==target and
                         state["source"][k].get("provider")==proposal["provider"] for k,link in state["link"].items()),
-                        f"This item already has a {proposal['provider']} identity. Review the existing link first.")
+                        f"This CI already has a {proposal['provider']} identity. Review the existing link first.")
             write(db,user,"source",ref,{k:v for k,v in proposal.items() if k not in PREVIEW_ONLY})
         body = dict(target=target, action=c.action)
         if c.action == "skip":

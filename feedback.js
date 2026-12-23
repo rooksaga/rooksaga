@@ -38,7 +38,7 @@ async function feedbackView(root,note='',choice={}){
  const again=(text,next=choice)=>{root.replaceChildren();countTasks();return feedbackView(root,text,next)}
  const CLOSED=['applied','declined','duplicate'],closed=f=>CLOSED.includes(f.stage)||f.kind==='thanks'&&f.stage==='acknowledged'
  const word=s=>s[0].toUpperCase()+s.slice(1)
- add(body,'p',d.team?'What people say about records. It is what somebody said, not a checked fact, and it changes nothing by itself.':'What you sent, and what became of it. Use “Ideas or thanks” on any record to send more.')
+ if(!d.team)add(body,'p','What you sent, and what became of it. Use “Ideas or thanks” on any record to send more.')
  const tools=add(body,'div','','tools'),pick=add(add(tools,'label','Kind'),'select')
  for(const [k,v] of [['','All kinds'],...Object.entries(FEEDBACK)])add(pick,'option',v).value=k
  pick.value=choice.kind||'';pick.onchange=()=>again('',{...choice,kind:pick.value})
@@ -48,7 +48,7 @@ async function feedbackView(root,note='',choice={}){
   const el=add(box,'article'),old=!f.steps.length&&Date.now()-Date.parse(f.recorded_at)>14*864e5&&f.kind!=='thanks'
   add(el,'small',FEEDBACK[f.kind]+' · '+(f.you?'you':personName(f.by))+' · '+date(f.recorded_at)+(old&&d.team?' · waits for more than two weeks':''),old&&d.team?'bad':'')
   add(el,'h3',f.name&&f.target_kind==='library'?'Asked in “'+f.name+'”':f.name||'A record that is not there any more')
-  if(f.text)add(el,'p',f.text)
+  if(f.text)quote(el,f.text)
   else if(f.kind!=='thanks')add(el,'p','The words of a guest are removed after 12 months.')
   if(f.earlier)add(el,'small','Said about an earlier version of the record.','tag')
   add(el,'strong',d.team&&!f.you?word(f.stage)+(f.stage==='duplicate'?' · '+f.says:''):f.says,closed(f)?'good':'')

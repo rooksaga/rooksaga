@@ -49,11 +49,19 @@ async function question(text,open){
  const go=add(f,'button','Send','go'),said=add(page,'p');go.type='submit';said.setAttribute('role','status')
  f.onsubmit=async e=>{e.preventDefault();if(!t.value.trim())return;go.disabled=true;try{await api('/feedback',{kind:'question',target_kind:'library',target:to,revision:0,text:t.value});box.remove();said.textContent='Thank you. Somebody will look at it.'}catch(x){said.textContent=x.message;go.disabled=false}}
 }
+async function wordsIn(text){
+ let list;try{list=Object.values((await api('/words')).terms)}catch{return}
+ const low=' '+text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ')+' ',here=list.filter(t=>[t.name,...t.also].some(w=>low.includes(' '+w.toLowerCase()+' ')||low.includes(' '+w.toLowerCase()+'s ')))
+ if(!here.length)return
+ const box=add(page,'details');add(box,'summary','What some words here mean')
+ for(const t of here){add(box,'h2',t.name);add(box,'p',t.says);add(box,'p','Example: '+t.example,'soft')}
+}
 async function article(key){
  const a=await api(at('/reading/articles/'+key));start(a.title)
  // The server turns the text into safe HTML.
  add(page,'div','','text').innerHTML=a.html
  if(a.others?.length){const row=add(page,'p','Also in ','soft');for(const o of a.others){let n=o.language;try{n=new Intl.DisplayNames([navigator.language||'en'],{type:'language'}).of(o.language)||n}catch{}button(row,n||o.title,()=>open(o.article))}}
+ await wordsIn(a.html.replace(/<[^>]*>/g,' '))
  add(page,'p','Checked on '+new Date(a.checked).toLocaleDateString(),'soft')
  if(!as){
   const box=add(page,'div'),said=add(page,'p');said.setAttribute('role','status')
