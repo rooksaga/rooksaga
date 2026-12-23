@@ -59,7 +59,12 @@ async function ownedView(root,page,inventory,opened='',note=''){
  function assetForm(box,saved,from){
   const a=saved||from,f={}
   f.name=input(box,'Name',a?.name);f.kind=select(box,'Kind',d.kinds.map(k=>[k,k]),a?.kind||'Computer')
-  if(!a||!a.item)f.state=select(box,'State',d.states.filter(s=>s!=='in use'||a?.state===s).map(s=>[s,s[0].toUpperCase()+s.slice(1)]),a?.state||'in stock')
+  // Behind a CI it is in use, and that ends under “Use”. Otherwise a person says so, with or without a CI.
+  let usedFor=null
+  if(!a||!a.item){
+   f.state=select(box,'State',d.states.map(s=>[s,s[0].toUpperCase()+s.slice(1)]),a?.state||'in use')
+   if(!from){const spot=add(box,'div');usedFor=select(spot,'Used for, if it stands behind a CI',[['','Nothing chosen'],...items]);const show_=()=>{spot.hidden=f.state.value!=='in use'};f.state.onchange=show_;show_()}
+  }
   f.party=select(box,'Responsible',people,a?.party||'');f.place=select(box,'Place',[['','Not said'],...places],a?.place||'')
   const more=fold(box,'Maker, purchase and warranty',a)
   if(from)add(box,'p','Maker and model come from a connected source. Price, serial number and warranty are not known there. You can add them now or later.')
@@ -88,15 +93,16 @@ async function ownedView(root,page,inventory,opened='',note=''){
    need([f.name])
    const made=await api('/owned/assets',{state:a?.state,...v,quantity:+v.quantity||1,amount:cents(v.amount),currency:v.currency.toUpperCase(),two_devices:two,
     ...Object.fromEntries(['bought_on','warranty_until','replace_on','updates_until','party','part_of'].map(k=>[k,v[k]||null])),...(saved?{record:saved.record,revision:saved.revision}:{})})
-   if(from)await api('/owned/assets/'+made.record+'/use',{use:0,item:from.uses,since:d.today})
+   const behind=from?from.uses:f.state?.value==='in use'?usedFor?.value:''
+   if(behind)await api('/owned/assets/'+made.record+'/use',{use:a?.use||0,item:behind,since:d.today})
    await again('Saved: '+v.name,made.record)
   })()
   button(row,saved?'Save asset':'Add asset',async()=>{two=false;await save()
    if(/serial number already/.test(said.textContent)){const b=button(row,'They are two devices',()=>{two=true;b.remove();return save()})}
   },'primary')
  }
- function useForms(box,a){
-  const part=fold(box,a.item?'Replace it or end its use':'Use it for a CI'),since=input(part,'From',d.today,'date'),said=alertIn(part)
+ function useForms(part,a){
+  const since=input(part,'From',d.today,'date'),said=alertIn(part)
   since.max=d.today
   if(!a.item){
    const pick=select(part,'CI',[['','Choose …'],...items])
@@ -148,7 +154,10 @@ async function ownedView(root,page,inventory,opened='',note=''){
   }),'primary')
  }
  const clue=list=>list.map(c=>c.label+' '+c.value+' ('+c.source+')').join(' · ')
+ // What can be done stands at the top of an opened line, and each form opens in the panel, also on a phone.
+ const actions=(box,list)=>{if(!d.manager)return;const row=add(box,'div','','tools');for(const [label,title,fill,look] of list)button(row,label,()=>sidePanel(body,title,fill).open(),look)}
  function assetCard(box,a){
+  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]])])
   add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.model].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
   if(a.clues?.length)add(box,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
   const whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record)
@@ -170,7 +179,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
    button(row,'Look it up at '+a.maker,async()=>{
     // Copied first, because the new page takes the focus. It learns nothing about this one.
     const copied=navigator.clipboard?.writeText(a.serial)||Promise.reject();window.open(a.look_up,'_blank','noopener,noreferrer')
-    try{await copied;told.textContent='The serial number is copied. Paste it there. Then enter model and warranty under “Edit asset”, with “Maker” as the source.'}
+    try{await copied;told.textContent='The serial number is copied. Paste it there. Then enter model and warranty under “Edit”, with “Maker” as the source.'}
     catch{told.textContent='Enter the serial number there. Copying was not possible.'}
    })
   }
@@ -181,7 +190,6 @@ async function ownedView(root,page,inventory,opened='',note=''){
    const past=fold(box,'Earlier use')
    for(const u of a.uses)add(past,'p',day(u.since)+' · '+(u.name?'used for '+u.name:'use ended'))
   }
-  if(d.manager){if(!['retired','disposed'].includes(a.state))useForms(box,a);assetForm(fold(box,'Edit asset'),a)}
  }
  // What is paid against what is used. Who has a place is visible to administrators only.
  function usageOf(box,c){
@@ -214,6 +222,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   }
  }
  function contractCard(box,c){
+  actions(box,[['Edit','Change '+c.name,b=>contractForm(b,c),'primary']])
   add(box,'p',c.provider+(c.holder?' · in the name of '+c.holder:''))
   if(c.idle)add(box,'p','It pays for nothing that is still in use.','tag')
   add(box,'p',c.pays.length?'Pays for · '+c.pays.map(p=>p.name||'something that is not there any more').join(', '):'Nobody said yet what it pays for.');affected(box,c)
@@ -234,7 +243,6 @@ async function ownedView(root,page,inventory,opened='',note=''){
    const said=alertIn(box)
    button(box,'It goes on for another '+d.periods[c.renew_months],run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
   }
-  contractForm(fold(box,'Edit contract'),c)
  }
  if(asset&&d.manager)lookupBox(add(body,'section'),d.assets,text=>again(text))
  const from=asset&&opened?.uses?opened:null

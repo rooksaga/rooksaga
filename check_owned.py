@@ -77,6 +77,8 @@ assert "already" in asset("Small computer 2026",409,serial="sn-1")["detail"]
 twin = asset("Twin",serial="sn-1",two_devices=True)["record"]
 # Parts, without a circle.
 disk = asset("Disk 1",kind="Part",part_of=old)["record"]
+# Something can be in use without standing behind a CI, such as a part of another device.
+assert call("GET","/owned")["assets"] and asset("Fan",kind="Part",part_of=old,state="in use")["record"] and next(x for x in call("GET","/owned")["assets"] if x["name"] == "Fan")["state"] == "in use"
 body = {k:v for k,v in rows("assets")["Small computer 2021"].items() if k in ("name","kind","maker","serial","amount","currency","warranty_until","warranty_from","party","place","state")}
 call("POST","/owned/assets",dict(body,record=old,revision=a["revision"],part_of=disk),422)
 call("POST","/owned/assets",dict(body,record=old,revision=a["revision"],state="disposed"),422)
