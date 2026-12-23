@@ -51,7 +51,7 @@ function moveArticles(box){
   },'primary')
   const n=()=>[...picked.values()].filter(Boolean).length,act=()=>{go.textContent=n()?'Take over '+n()+' as drafts':'Nothing chosen';go.disabled=!n()};act()
  }
- button(form,'Look at it first',start,'primary')
+ button(form,'Look at it first',start)
  button(form,'Old addresses',async()=>{
   try{const d=await api('/knowledge/move');if(!d.moved.length){said.textContent='Nothing was taken over yet.';return}
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d.moved,null,1)],{type:'application/json'}));a.download='old-addresses.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);said.textContent=d.moved.length+' old addresses and what they lead to now.'

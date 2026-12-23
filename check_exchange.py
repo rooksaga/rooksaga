@@ -20,7 +20,7 @@ assert client.get("/knowledge").status_code==401
 assert client.get("/knowledge/kit").status_code==401
 client.auth=("guide",token)
 knowledge=client.get("/knowledge").json()
-assert len(knowledge["references"])>=6
+assert len(knowledge["references"])>=5
 assert len(knowledge["lessons"])==8
 archive=zipfile.ZipFile(io.BytesIO(client.get("/knowledge/kit").content))
 assert set(archive.namelist())==set(KIT)

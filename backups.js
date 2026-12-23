@@ -88,7 +88,7 @@ async function backupsView(root,inventory,opened='',note=''){
   for(const g of d.without){
    const el=add(body,'article');add(el,'strong',g.host?g.items.length+(g.items.length===1?' machine':' machines')+' on '+g.name:g.items.length+(g.items.length===1?' item':' items'))
    add(el,'p',g.items.slice(0,8).map(i=>inventory.item[i]?.name).join(', ')+(g.items.length>8?' and '+(g.items.length-8)+' more':''))
-   if(d.manager)button(add(el,'div','','tools'),g.host?'One plan for all of them':'Add a plan',()=>start(g.host?{target:g.host,group:true}:{target:g.items[0]}),'primary')
+   if(d.manager)button(add(el,'div','','tools'),g.host?'One plan for all of them':'Add a plan',()=>start(g.host?{target:g.host,group:true}:{target:g.items[0]}))
    add(el,'small','Is no copy needed? Say so under Care on the item, with a reason. Then it is not listed here.')
   }
  }

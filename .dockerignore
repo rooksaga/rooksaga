@@ -181,3 +181,7 @@
 !apps/endoflife/__init__.py
 !apps/endoflife/manifest.json
 !several.py
+!look.py
+!look.js
+!look.css
+!fonts/*

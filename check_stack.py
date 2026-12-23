@@ -29,7 +29,7 @@ for _ in range(40):
         break
     except (URLError, ConnectionError):
         time.sleep(1)
-assert b"Service evidence" in call("/")
+assert b"<title>Rooksaga</title>" in call("/")
 call("/observations", login=None, expected=401)
 if len(sys.argv) == 1:
     for batch, name in enumerate("ABA"):

@@ -1,0 +1,91 @@
+"""Keeps the look in one place. DESIGN.md says why, look.css is where."""
+import pathlib
+import re
+import unittest
+
+HERE = pathlib.Path(__file__).parent
+CSS = (HERE / "look.css").read_text()
+PAGES = [HERE / "dashboard.html", HERE / "read.html"]
+SCRIPTS = [p for p in HERE.glob("*.js") if not p.name.endswith(".test.js")]
+COLOUR = re.compile(r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b(?![-\w])|\b(?:rgb|hsl|oklch)a?\(", re.I)
+
+
+def tokens(side):
+    found = {}
+    for name, day, night in re.findall(r"--([\w-]+):light-dark\((#\w+),(#\w+)\)", CSS):
+        found[name] = (day, night)[side]
+    return found
+
+
+def light(colour):
+    raw = colour[1:7] if len(colour) > 4 else "".join(c * 2 for c in colour[1:4])
+    parts = [int(raw[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = (p / 12.92 if p <= .04045 else ((p + .055) / 1.055) ** 2.4 for p in parts)
+    return .2126 * r + .7152 * g + .0722 * b
+
+
+def contrast(a, b):
+    high, low = sorted((light(a), light(b)), reverse=True)
+    return (high + .05) / (low + .05)
+
+
+class Design(unittest.TestCase):
+    def test_colours_have_a_name(self):
+        """Only the list at the top of look.css names colours. Everything else uses the names."""
+        body = CSS[CSS.index(":root[data-look"):]
+        self.assertEqual(COLOUR.findall(body), [])
+        for path in PAGES + SCRIPTS:
+            for n, line in enumerate(path.read_text().splitlines(), 1):
+                self.assertIsNone(COLOUR.search(line), f"{path.name}:{n} names a colour")
+
+    def test_names_exist(self):
+        known = set(re.findall(r"--([\w-]+):", CSS))
+        self.assertEqual(set(re.findall(r"var\(--([\w-]+)", CSS)) - known, set())
+
+    def test_text_can_be_read(self):
+        for side, name in enumerate(("day", "night")):
+            t = tokens(side)
+            for ground in ("ground", "alt"):
+                for text in ("ink", "soft", "act", "bad", "care"):
+                    with self.subTest(name, text=text, on=ground):
+                        self.assertGreaterEqual(contrast(t[text], t[ground]), 4.5)
+                with self.subTest(name, line=ground):
+                    self.assertGreaterEqual(contrast(t["edge"], t[ground]), 3)
+                    self.assertGreaterEqual(contrast(t["line"], t[ground]), 3)
+            for text, ground in (("on-act", "act"), ("ink", "pick"), ("act", "pick"), ("ink", "said")):
+                with self.subTest(name, text=text, on=ground):
+                    self.assertGreaterEqual(contrast(t[text], t[ground]), 4.5)
+
+    def test_five_text_sizes(self):
+        self.assertEqual(re.findall(r"font-size:(?!var\(--(?:small|text|lead|head|title)\))[^;}]*", CSS), [])
+        for size in re.findall(r"--(?:small|text|lead|head|title):(?:clamp\()?(\d+)px", CSS):
+            self.assertGreaterEqual(int(size), 14)
+
+    def test_no_looks_in_pages(self):
+        """Pages and scripts use classes. Only positions are worked out while the page runs."""
+        for path in PAGES:
+            self.assertNotRegex(path.read_text(), r"<style|\sstyle=")
+        for path in SCRIPTS + PAGES:
+            for line in path.read_text().splitlines():
+                if ".style" in line and not re.search(r"\.style\.transform|Object\.assign\(box\.style", line):
+                    self.fail(f"{path.name}: {line.strip()[:80]}")
+
+    def test_nothing_from_another_server(self):
+        self.assertEqual([u for u in re.findall(r"url\(([^)]*)\)", CSS) if not u.startswith("/fonts/")], [])
+        self.assertNotIn("@import", CSS)
+        for path in PAGES:
+            self.assertEqual(re.findall(r"<(?:script|link|img)[^>]*(?:src|href)=\"(?!/)[^\"]*", path.read_text()), [])
+
+    def test_every_file_is_in_the_image(self):
+        docker, allowed = (HERE / "Dockerfile").read_text(), (HERE / ".dockerignore").read_text().split()
+        for path in PAGES:
+            for name in re.findall(r"(?:src|href)=\"/([\w.-]+\.(?:js|css))\"", path.read_text()):
+                self.assertIn(f" {name} ", docker, name)
+                self.assertIn("!" + name, allowed, name)
+        for name in re.findall(r"url\(/fonts/([\w.-]+)\)", CSS):
+            self.assertTrue((HERE / "fonts" / name).exists(), name)
+            self.assertIn(name, (HERE / "look.py").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

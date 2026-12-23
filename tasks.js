@@ -2,7 +2,7 @@
 async function countTasks(list){
  try{
   const open=(list||(await api('/tasks')).tasks||[]).filter(t=>t.mine&&!t.later).length
-  const tab=[...document.querySelectorAll('nav button')].find(b=>b.textContent==='My tasks')
+  const tab=menuAreas().find(b=>b.dataset.area==='My tasks')
   if(tab){if(open)tab.dataset.count=open;else delete tab.dataset.count}
   return open
  }catch{return 0}
@@ -106,7 +106,7 @@ async function tasksView(root,note='',choice={}){
    button(line,'Take it back',async()=>{try{await api('/handover/'+t.passed.id,{answer:'withdrawn'});await again('It is with you again.')}catch(e){message.textContent=e.message}})
   }
  }
- if(d.manager)button(body,'Who gets tasks that belong to nobody',()=>show('Tasks'))
+ if(d.manager)button(body,'Who gets tasks that belong to nobody',()=>show('Tasks'),'quiet')
 }
 // Settings: the group that gets tasks without a responsible person.
 async function fallbackView(root,note=''){

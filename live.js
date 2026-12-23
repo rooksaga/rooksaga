@@ -2,7 +2,7 @@
 const DOT={working:'●',warning:'▲',problem:'■',off:'○',noted:'≡',unknown:'?'}
 function liveView(box,ref){
  const head=add(box,'div','','live')
- add(head,'h3','Right now')
+ add(head,'h2','Right now')
  const list=add(head,'div','','livegrid'),foot=add(head,'p')
  foot.setAttribute('role','status')
  const readings=a=>Object.entries(a.readings).map(([k,v])=>measure.label(k)+' '+measure.shown(k,v))

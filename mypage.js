@@ -34,12 +34,13 @@ async function myPage(root,note=''){
  add(access,'p','Assistants such as Claude or ChatGPT can ask for you. They see what you see, never more. Look at which ones do, limit them or disconnect them.')
  button(add(access,'div','','tools'),'Open personal access',()=>show('Personal access'))
 
- const see=part('How you want to see things'),picks={},now={...measure.get(),overview:localStorage.getItem('overview:'+profile.subject)||'mine',start:startPage()}
- const extra={overview:['Overview opens with',Object.entries(VIEWS)],start:['Start page',[['','My tasks if something waits, otherwise Overview'],...['Overview','My tasks','Inventory','Map','Knowledge'].map(x=>[x,x])]]}
+ const see=part('How you want to see things'),picks={},now={...measure.get(),overview:localStorage.getItem('overview:'+profile.subject)||'mine',start:startPage(),look:worn()}
+ const extra={look:['Day or night',LOOKS],overview:['Overview opens with',Object.entries(VIEWS)],start:['Start page',[['','My tasks if something waits, otherwise Overview'],...['Overview','My tasks','Inventory','Map','Knowledge'].map(x=>[x,x])]]}
  for(const [key,[label,options]] of Object.entries({...measure.choices,...extra})){
   const s=picks[key]=add(add(see,'label',label),'select')
   for(const [v,text] of options)add(s,'option',text).value=v
   s.value=now[key]??''
+  if(key==='look')s.onchange=()=>wear(s.value)
  }
  add(see,'small',d.person?'Saved with your user record, so it is the same in every browser. It changes only what you see.':'Kept in this browser until your sign-in is connected to a user record. It changes only what you see.')
  const said=add(see,'p');said.setAttribute('role','alert')
@@ -59,6 +60,7 @@ function adopt(values){
  const kept=measure.choose(Object.fromEntries(Object.keys(measure.choices).filter(k=>k in values).map(k=>[k,values[k]])))
  try{
   if(values.overview)localStorage.setItem('overview:'+profile.subject,values.overview)
+  if('look' in values)wear(values.look)
   if('start' in values)localStorage.setItem('start:'+profile.subject,values.start)
  }catch{return false}
  return kept
@@ -67,5 +69,5 @@ function adopt(values){
 function settle(user){
  if(user.preferences)return adopt(user.preferences)
  if(user.person?.state!=='linked'||!measure.saved())return
- api('/me/preferences',{...measure.get(),start:startPage()}).catch(()=>{})
+ api('/me/preferences',{...measure.get(),start:startPage(),look:worn()}).catch(()=>{})
 }

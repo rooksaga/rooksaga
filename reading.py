@@ -15,7 +15,7 @@ from libraries import FIRST, homes, kept, libraries
 EVERY = "everyone"
 MOST = 10
 # Every other address refuses a guest, also one that is added later.
-ROUTES = {"GET":{"/","/read","/read.js","/reading","/reading/search","/reading/articles/{article}","/knowledge/images/{image}","/feedback"},
+ROUTES = {"GET":{"/","/look.css","/fonts/{name}","/read","/read.js","/reading","/reading/search","/reading/articles/{article}","/knowledge/images/{image}","/feedback"},
           "POST":{"/feedback","/feedback/{feedback}/answer"}}
 # Words that say nothing about the subject, in the languages of the first users.
 EMPTY = frozenset("""a an and are at be can do does for from how i in is it my no not of on or that the there this to was what when where which who why will with you

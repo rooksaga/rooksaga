@@ -1,5 +1,5 @@
 {
-  "name":"table export",
+  "name":"Table export with sys_id",
   "identity":"sys_id",
   "label":"name",
   "category":"sys_class_name",

@@ -3,7 +3,7 @@ function offersList(output,res,d,{provider,connection,title,done}){
  const rows=res.rows.filter(r=>res.offers?.[r.ref])
  if(!rows.length)return
  const panel=add(output,'section','','invbox'),lines=[]
- add(panel,'h3','Decide together · '+rows.length)
+ add(panel,'h2','Decide together · '+rows.length)
  add(panel,'p','Suggested from what '+title+' says. Untick what is wrong. Nothing is saved before you accept.')
  const says=r=>{const o=res.offers[r.ref];return o.action==='link'?'is “'+d.item[o.target].name+'”':o.action==='refresh'?'new details for “'+d.item[o.target].name+'”':'new · '+(d.class[r.category]?.name||r.category)+(o.leads?' · leads to “'+o.leads+'”':'')}
  function part(label,list,open){
