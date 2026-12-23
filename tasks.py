@@ -256,7 +256,7 @@ def found(db, tenant, user):
     for r,items in handover.asks(handover.read(db,tenant),state,entries):
         names = [state["item"][i]["name"] for i in items]
         task("care:"+str(r["id"]),1,"care"," and ".join(names) if len(names) < 3 else f"{names[0]} and {len(names)-1} more",
-             handover.name(entries,r["person"])+" asks: will you look after "+("it" if len(names) == 1 else "them")+"? You would get the questions and decisions about "+("it." if len(names) == 1 else "them."),
+             ("You told your assistant that you look after "+("it" if len(names) == 1 else "them")+". Is that right?" if r["person"] == r["party"] else handover.name(entries,r["person"])+" asks: will you look after "+("it" if len(names) == 1 else "them")+"?")+" You would get the questions and decisions about "+("it." if len(names) == 1 else "them."),
              clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=state["item"][i]["name"]) for i in items],care=str(r["id"]))
 
     old = lessons.outdated(db,tenant)

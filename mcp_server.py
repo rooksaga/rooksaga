@@ -3,7 +3,10 @@
 Every request is checked on its own. The caller comes from agents.py, the answers from agent_read.py."""
 import logging
 import os
+import re
 import time
+from hashlib import sha256
+from pathlib import Path
 from typing import Literal
 from contextlib import asynccontextmanager
 from datetime import date
@@ -23,6 +26,7 @@ import agent_read
 import clock
 import mypage
 import feedback
+import handover
 import interview
 import noted
 import operate
@@ -49,13 +53,17 @@ OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
 TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
          "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_article": SUGGEST, "propose_article_change": SUGGEST,
-         "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
+         "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "look_after": ("personal",), "answer_card": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
 
 
-SUGGESTS = {"propose_change","propose_article","propose_article_change"}
+SUGGESTS = {"propose_change","propose_article","propose_article_change","look_after"}
+# The page behind a card in a chat, by the open extension "MCP Apps". Its address changes with its content, so no client keeps an old one.
+HERE = Path(__file__).parent
+CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
+CARD_AT = "ui://rooksaga/card-"+sha256(CARD.encode()).hexdigest()[:12]+".html"
 
 
 def may(caller, tool):
@@ -69,7 +77,7 @@ def may(caller, tool):
     # Who only reads here cannot save an answer, so neither can their assistant prepare one.
     if tool in ("my_questions","write_down","put_aside","tell"):
         return caller.role in ("administrator","reviewer")
-    if tool == "decide_proposal":
+    if tool in ("decide_proposal","answer_card"):
         return caller.person and caller.accepts and caller.role == "administrator"
     # Only an administrator changes records and articles here, so only their assistant can suggest that.
     if caller.profile == "personal" and tool in SUGGESTS | {"list_choices","get_proposal","review_proposal"}:
@@ -155,9 +163,13 @@ def build(connect):
         note("answered")
         return result
 
-    def tool(name, title, description, writes=False, asks=False):
-        """asks: clients should ask their person before it runs."""
-        return server.tool(name=name,title=title,description=description,
+    @server.resource(CARD_AT,name="card",title="Card with buttons",mime_type="text/html;profile=mcp-app",meta={"ui":{"prefersBorder":True}})
+    def card() -> str:
+        return CARD
+
+    def tool(name, title, description, writes=False, asks=False, card=()):
+        """asks: clients should ask their person before it runs. card: shown as one, for the model, or only for the buttons."""
+        return server.tool(name=name,title=title,description=description,meta={"ui":{"resourceUri":CARD_AT,"visibility":list(card)}} if card else None,
                            annotations=ToolAnnotations(readOnlyHint=not writes,destructiveHint=asks,openWorldHint=False))
 
     async def run(ctx, name, target, work):
@@ -240,10 +252,22 @@ def build(connect):
         return await suggest(ctx,"put_aside",question[:64],lambda c:interview.put_aside(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,
             UUID(agent_read.identifier(question,True)),seen,until))
 
-    @tool("tell","Pass on something your person knows","Something about a CI that nobody asked for, in the words of your person. item: what it is about. true_for: IDs of the CIs it is true for, if that differs. "
+    @tool("tell","Pass on something your person knows","Something about a CI that nobody asked for, in the words of your person. If they say that they are responsible for it, use look_after instead. item: what it is about. true_for: IDs of the CIs it is true for, if that differs. "
           "where: a place or link where it can be looked up, only if they named one. First look with get_item whether it is known already. It is a draft only they see. They save it on the page, so say that it still waits there.",True)
     async def tell(ctx:Context, item:str, said:str, true_for:list[str]|None=None, where:str="") -> dict:
         return await suggest(ctx,"tell",item[:64],lambda c:interview.offer(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,agent_read.identifier(item,False),said,true_for or [],where))
+
+    @tool("look_after","Your person looks after something","Only if your person says that they themselves are responsible for CIs, never for somebody else. items: the IDs of 1 to 20 CIs. "
+          "said: their words. Nothing is saved yet. They get a card with buttons. If you cannot show one, show them each name and who looks after it now, and give them the link in page.",True,card=("model","app"))
+    async def look_after(ctx:Context, items:list[str], said:str) -> dict:
+        def work(c):
+            made = handover.offer_self(connect,Principal(c.tenant,c.subject,c.name,c.role),[agent_read.identifier(i,False) for i in items[:21]],said)
+            return made | (dict(card=may(c,"answer_card"),page=origin()+"/#tasks" if origin() else None,note="Not saved. Your person decides on the card or under My tasks.") if made["status"] == "waiting" else {})
+        return await suggest(ctx,"look_after",",".join(items)[:64],work)
+
+    @tool("answer_card","The button of a card","Only for the buttons of the card. Never call this yourself.",True,True,card=("app",))
+    async def answer_card(ctx:Context, id:str, seen:str, answer:Literal["yes","no"]) -> dict:
+        return await suggest(ctx,"answer_card",id[:64],lambda c:handover.on_card(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,UUID(agent_read.identifier(id,True)),seen,answer))
 
     @tool("find_path","How two things are connected","The shortest way between two CIs over recorded connections, each with its evidence. Without a way it says so, which is not proof that they are independent.")
     async def find_path(ctx:Context, start:str, end:str) -> dict:

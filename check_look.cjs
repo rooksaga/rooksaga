@@ -95,6 +95,35 @@ async function pages(b,kind){
  return list.length
 }
 // What a person does with the menu, the choice of day and night, and an impatient finger.
+// The card of a chat, in a frame without rights, with an invented chat program around it.
+async function card(b){
+ const css=fs.readFileSync(__dirname+'/look.css','utf8').match(/:root\{[\s\S]*?\}\n:root\[data-look=day\].*?\n/)[0],html=fs.readFileSync(__dirname+'/card.html','utf8').replace('/*LOOK*/',()=>css)
+ for(const theme of ['light','dark'])for(const width of [360,700]){
+  const c=await b.newContext({viewport:{width,height:640}}),p=await c.newPage();p.setDefaultTimeout(10000);p.on('pageerror',e=>say('Card',e.message))
+  await p.setContent('<body style="margin:0"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:600px"></iframe>')
+  await p.evaluate(([html,theme])=>{
+   const frame=document.querySelector('iframe');window.heard=[]
+   const items=[{id:'a',name:'Dome',now:'Kim'},{id:'b',name:'Lamp of the observatory with a long name',now:''}]
+   addEventListener('message',e=>{const m=e.data;heard.push(m);const reply=r=>frame.contentWindow.postMessage({jsonrpc:'2.0',id:m.id,...r},'*')
+    if(m.method==='ui/initialize')reply({result:{hostContext:{theme}}})
+    if(m.method==='ui/notifications/initialized')frame.contentWindow.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{content:[{type:'text',text:JSON.stringify({id:'1',seen:'s',status:'waiting',what:'Sky looks after these 2 CIs',person:'Sky',said:'<b>Both</b>',items,card:true,page:'https://club.example.org/#tasks'})}]}},'*')
+    if(m.method==='tools/call')reply(window.refuse?{result:{isError:true,content:[{type:'text',text:'Something changed since this was shown.'}]}}:{result:{content:[{type:'text',text:'{"saved":true}'}]}})
+    if(['ui/update-model-context','ui/open-link'].includes(m.method))reply({result:{}})
+   });frame.srcdoc=html
+  },[html,theme])
+  const f=p.frameLocator('iframe');await f.locator('h1:text-is("Sky looks after these 2 CIs")').waitFor()
+  const text=await f.locator('main').innerText();if(!text.includes('Now: Kim')||!text.includes('Now: nobody')||!text.includes('<b>Both</b>'))say('Card','does not show what will be saved')
+  if(await f.locator('html').evaluate(e=>e.scrollWidth>e.clientWidth))say('Card','is wider than the chat')
+  if((await f.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor))!==(theme==='dark'?'rgb(28, 26, 46)':'rgb(255, 255, 255)'))say('Card','does not follow day and night of the chat')
+  if(pictures)await p.screenshot({path:pictures+'/card-'+theme+'-'+width+'.png'})
+  await p.evaluate(()=>window.refuse=true);await f.locator('button:text-is("Accept")').click();await f.locator('[role=alert]:has-text("Something changed")').waitFor();if(!await f.locator('button:text-is("Accept")').isEnabled())say('Card','stays locked after an error')
+  await p.evaluate(()=>window.refuse=false);await f.locator('button:text-is("Accept")').click();await f.locator('h1:text-is("Saved")').waitFor()
+  const heard=await p.evaluate(()=>heard),call=heard.filter(m=>m.method==='tools/call').at(-1)?.params;if(JSON.stringify(call)!=='{"name":"answer_card","arguments":{"id":"1","seen":"s","answer":"yes"}}')say('Card','sends something else than it shows')
+  if(!heard.some(m=>m.method==='ui/update-model-context'))say('Card','does not tell the assistant what was decided')
+  if(!heard.some(m=>m.method==='ui/notifications/size-changed'&&m.params.height>100))say('Card','does not say how high it is')
+  await c.close()
+ }
+}
 async function habits(b){
  // A question belongs to the page, and only Continue is a yes.
  {const p=await open(b,'phone'),ask=(...a)=>p.evaluate(a=>{window.told=undefined;askFirst(...a).then(x=>window.told=x)},a),told=()=>p.evaluate(()=>window.told),box=p.locator('dialog.asks')
@@ -238,7 +267,7 @@ async function habits(b){
  const b=await chromium.launch({executablePath:process.env.CHROME})
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await habits(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b),card(b)]);await habits(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
