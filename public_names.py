@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 
+import dots
 from apps import publicnames
 from integrations import current, manager
 from inventory import lifecycle, snapshot
@@ -46,12 +47,12 @@ def fronts(db, tenant):
 
 
 def inside(db, tenant, state):
-    """Where the name service of the own network leads each name. A name that is known only there is never asked for outside."""
+    """Where the name service of the own network leads each name: the CIs, by ID. A name that is known only there is never asked for outside."""
     found = {}
     for r in db.execute("""SELECT DISTINCT ON (item,source,value) item,value,state FROM ci_fact
             WHERE tenant=%s AND attribute='local_names' ORDER BY item,source,value,id DESC""",(tenant,)).fetchall():
         if r["state"] != "gone" and r["item"] in state["item"]:
-            found.setdefault(host(str(r["value"])),set()).add(state["item"][r["item"]]["name"])
+            found.setdefault(host(str(r["value"])),set()).add(r["item"])
     return found
 
 
@@ -60,7 +61,7 @@ def told(db, tenant, state):
     to: the last public answer, or nothing if nobody asked."""
     (behind, able), within, (good, _) = fronts(db,tenant), inside(db,tenant,state), answers(db,tenant)
     return [dict(name=n,item=r["item"],item_name=state["item"][r["item"]]["name"],source=r["source"],cdn="yes" if n in behind else "no" if r["source"] in able else "",
-                 inside=sorted(within.get(n,())),to=good[n]["body"]["to"] if n in good else None)
+                 inside=sorted(state["item"][k]["name"] for k in within.get(n,())),to=good[n]["body"]["to"] if n in good else None)
             for n,r in sorted(known(db,tenant,state).items()) if r["answers"] and lifecycle(state["item"][r["item"]]) not in ("retired","archived")]
 
 
@@ -141,7 +142,13 @@ def register_public_names(app, identity, connect):
         with connect() as db:
             on = current(db,user.tenant,APP)["enabled"]
             state = snapshot(db,user.tenant)
-            return dict(on=on,rows=read(db,user.tenant,state) if on else [],names=told(db,user.tenant,state))
+            return dict(on=on,rows=read(db,user.tenant,state) if on else [],names=told(db,user.tenant,state),
+                        inside=[dict(name=n,items=[dict(id=k,name=state["item"][k]["name"]) for k in sorted(keys)]) for n,keys in sorted(inside(db,user.tenant,state).items())])
+
+    @app.get("/inventory/names/loose")
+    def without_a_ci(user=Depends(administrator)):
+        """Names inside that lead to a machine nobody has recorded. The tools are asked now, so a person has to want it."""
+        return dots.loose(connect,user.tenant,"local_names")
 
     @app.post("/inventory/names/refresh")
     def again(user=Depends(administrator)):

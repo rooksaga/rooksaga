@@ -317,6 +317,34 @@ def refresh(connect, tenant, wait=False):
     return True
 
 
+def loose(connect, tenant, name):
+    """Records that carry this attribute and lead to an address that no CI has, with what other tools call the machine there.
+    Asked when a person wants to know. Nothing is kept, because it belongs to nothing yet."""
+    from inventory import snapshot
+    with connect() as db:
+        state, asked, before = snapshot(db,tenant), feeds(db,tenant), stored(db,tenant)
+    told = []
+    if asked:
+        with ThreadPoolExecutor(max_workers=min(8,len(asked))) as pool:
+            told = list(zip(asked,pool.map(read,asked)))
+    known = {(f["value"],f["source"]) for rows in follow(state,told,before)["facts"].values() for f in rows if f["attribute"] == name}
+    calls = {}
+    for feed,rows in told:
+        for r in rows or []:
+            if feed["app"].manifest["dots"].get(r["source"]) not in (None,"leads_to"):
+                for sign in signs(IDENTIFIES,r["fields"]):
+                    calls.setdefault(sign,[]).append(dict(name=r["name"],source=feed["title"],provider=feed["provider"],connection=feed["connection"],ref=r["ref"],
+                                                          decided=bool(state["link"].get(r["ref"],{}).get("target") or state["link"].get(r["ref"],{}).get("action") == "skip")))
+    found = []
+    for feed,rows in told:
+        for r in rows or []:
+            value = r["fields"].get(name)
+            if value and (value,feed["title"]) not in known:
+                to = sorted(signs(LEADS_TO,r["fields"]))
+                found.append(dict(name=readable(value),source=feed["title"],to=[pretty(*s) for s in to],machines=[m for s in to for m in calls.get(s,[])]))
+    return dict(names=sorted(found,key=lambda r:r["name"]),silent=sorted(f["title"] for f,rows in told if rows is None))
+
+
 def later(connect, tenant):
     """The same without anybody waiting for it."""
     def work():
