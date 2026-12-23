@@ -119,8 +119,14 @@ def verify_key(value):
 def dots(_):
     """The same records. A machine can have many names, so each name says for itself whether a content network is in front."""
     from discovery import discover
-    rows = discover()[0]
+    from urllib.parse import urlsplit
+    rows, here = discover()[0], urlsplit(origin()).hostname
     for row in rows:
+        # The proxy is part of the server that was asked, so visitors arrive at its address.
+        if row["source"] == "routes" and row["fields"].get("backend") and here:
+            row["fields"]["arrives_at"] = here
+        if row["source"] == "records":
+            row["fields"]["local_names"] = row["name"]
         if row.get("behind"):
             row["fields"]["cdn_domains"] = row["behind"]
         if row.get("unread"):

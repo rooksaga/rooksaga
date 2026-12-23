@@ -12,7 +12,7 @@ async function namesBox(box){
    for(const [cdn,title] of [['yes','Through a content network'],['no','Without a content network'],['','Not known']]){
     const rows=d.names.filter(n=>n.cdn===cdn);if(!rows.length)continue
     if(d.names.some(n=>n.cdn))add(part,'h3',title+' · '+rows.length)
-    for(const n of rows){const row=add(part,'div','','tools');add(row,'span',n.name);button(row,n.item_name,()=>show('Inventory','Items',n.item))}
+    for(const n of rows){const row=add(part,'article');add(row,'strong',n.name);add(row,'p','Inside: '+(n.inside.length?'leads to '+n.inside.join(', '):'no name record known')+' · Outside: '+(n.cdn==='yes'?'through a content network':!n.to?'not asked':n.to.length?'leads to '+n.to.join(', '):'not public'));button(add(row,'div','','tools'),n.item_name,()=>show('Inventory','Items',n.item))}
    }
   }
  }

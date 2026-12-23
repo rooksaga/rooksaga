@@ -786,6 +786,12 @@ A reverse proxy knows which names it answers for. It does not know where everybo
 
 It needs no account and no key. It sends only names that a connected tool reported, and never one that is only for inside, such as a name ending in `.local`. It never changes a record, guesses a name or tries a port. A name that no tool reported is not found.
 
+### The way of a name
+
+Also without this app, "names in use" on the same page shows the way of every name that a connected proxy answers for: where the name records inside lead it, whether a content network (CDN) stands in front outside, and the machine that answers. With this app the public answer is added.
+
+From the same facts comes a suggestion for each machine behind the proxy, such as "north/gate routes to north/album", with the names as evidence. It waits under Evidence, Decisions. It is only made if exactly one CI has the address of the proxy. If the proxy fails, the machines behind it are listed as "to check": they still run, but their names do not lead there. A name does not become a CI of its own.
+
 ## Device catalogue
 
 This app knows about 18,000 devices by name. It needs no account and no key: install it, enable it, and the list is there about a minute later.
