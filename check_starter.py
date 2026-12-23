@@ -84,4 +84,10 @@ state = call("GET","/inventory"); fresh = {k for k,i in state["item"].items() if
 assert len(fresh) == 2 and not any(r["subject"] in fresh for r in state["relation"].values())
 # Retiring an added service is a decision too.
 save("item",ref=made["Photos"][0],action="life",life="retired",anyway=True,reason="Nobody used it"); assert "photos" not in offered()
+# Software that only a tool reports counts as well, although nobody accepted that record. A name that sounds alike is only a hint.
+import dots
+screen = item("room-7"); item("Media cable",category="Network device")
+assert not any(b["id"] == screen for p in offered().values() for b in p["because"])
+with patch.object(dots,"stored",lambda db,t:{screen:[dict(attribute="automation_roles",value="jellyfin",source="Automation",how="same IP address",state="seen"),dict(attribute="version",value="kodi",source="Automation",how="x",state="seen")]} if t == tenant else {}):
+    media = offered()["media"]; assert media["sure"] and media["because"][0] == dict(id=screen,name="room-7",what="Virtual machine",sign="jellyfin",strong=True) and [b["strong"] for b in media["because"]] == [True,False]
 print("PASS typical services are proposed with a reason, in one list, and never twice")

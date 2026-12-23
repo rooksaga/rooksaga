@@ -33,13 +33,16 @@ def evidence(db, tenant, state):
     from findings import waiting
     from inventory import parents, retired
     from providers import APPS, connections
-    rows = []
+    import dots
+    rows, facts = [], dots.stored(db,tenant)
     for key,item in state["item"].items():
         if retired(state,key) or "Service" in parents(state["class"],item["category"]):
             continue
         texts = [row["fields"][f] for ref,link in state["link"].items() if link["target"] == key
                  for row in [state["source"][ref]] for f in TELLING if row["fields"].get(f)]
         texts += [item["fields"][f] for f in TELLING if item["fields"].get(f)]
+        # What the tools report and nobody accepted yet, such as the software that automation puts on a machine.
+        texts += [f["value"] for f in facts.get(key,[]) if f["attribute"] in TELLING]
         named = tokens(item["name"])
         rows.append(dict(id=key,name=item["name"],what=item["category"],named=named,words=named.union(*(tokens(t) for t in texts))))
     for row in parts(db,tenant):
