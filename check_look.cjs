@@ -162,10 +162,15 @@ async function habits(b){
   // Several records with one yes: every line, the warning and the text of the article.
   const both='33333333-3333-4333-8333-333333333333';told=null
   await p.route('**/waiting/'+both,r=>r.request().method()==='POST'?(told=r.request().postDataJSON(),r.fulfill({json:{outcome:told.outcome}})):r.fulfill({json:{id:both,kind:'change',what:'New: north/store, with CI, asset, 1 relationship and article',reason:'Bought for the club',evidence:'Order confirmation in the talk',changed_meanwhile:false,
-   rows:[['New CI','north/store · Storage system'],['Purpose','Keeps the pictures'],['New asset','Shelf box 9 · Storage'],['Maker','Boxmaker'],['Model','B-9'],['Bought','2 June 2023 · Corner shop · 1,396.01 EUR'],['Asset is','in use for this CI since today'],['Relationship','north/store depends on Lens box'],['Article','Care of the store']],
+   rows:[['New CI','north/store · Storage system'],['Purpose','Keeps the pictures'],['New asset','Shelf box 9 · Storage'],['Maker','Boxmaker'],['Model','B-9'],['Bought','2 June 2023 · Corner shop'],['Price','1396.01 EUR',{amount:139601,currency:'EUR'}],['Asset is','in use for this CI since today'],['Relationship','north/store depends on Lens box'],['Article','Care of the store']],
    warn:['An asset like this exists already: Old shelf box. Is it the same?'],article:{title:'Care of the store',html:'<p>Dust it <strong>twice</strong> a year.</p>'},seen:'s2',may:true}}))
   await p.goto(url+'/open/'+both,{waitUntil:'networkidle'});await p.locator('h3:text-is("The article")').waitFor()
   const said=await p.locator('main').innerText();for(const w of ['1,396.01 EUR','depends on Lens box','Is it the same?','twice'])if(!said.includes(w))say('One decision','does not show '+w)
+  // Every usual way to write a price means the same, in the fields and with the number format of the person.
+  const wrong=await p.evaluate(()=>{const own=measure.get,bad=[];for(const [t,v] of [['',null],['0',0],['12,5',1250],['1396.01',139601],['1.396,01',139601],['1,396.01',139601],['1 396,01',139601],['1\u00a0396',139600],["1'396.01",139601],['12.345.678,90',1234567890]])try{if(cents(t)!==v)bad.push(t)}catch{bad.push(t)}
+   for(const t of ['-5','12 50','1.39601','1.396.01','0.500','12 EUR','1e3'])try{cents(t);bad.push('guessed '+t)}catch{}
+   for(const [n,want,field] of [['de-DE','1.396,01 EUR','1396,01'],['en-US','1,396.01 EUR','1396.01']]){measure.get=()=>({...own(),numbers:n});if(money(139601,'EUR')!==want||plain(139601)!==field||cents(plain(139601))!==139601)bad.push(n)}measure.get=own;return bad.join(' | ')})
+  if(wrong)say('Prices',wrong)
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('One decision','is wider than the phone')
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/both.png',fullPage:true})
   await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s2')say('One decision','does not send what was shown')

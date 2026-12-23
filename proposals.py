@@ -431,7 +431,7 @@ def for_card(shown):
         rows = [("About",", ".join(l["name"] for l in shown["linked_to"])),("Reason",shown["reason"]),("Begins with",text if len(text) <= 240 else text[:240].rstrip()+" …")]
     warn = "A CI with this name exists already. Is it the same?" if shown.get("same_name") else " ".join(shown.get("warn") or [])
     return dict(id=shown["id"],seen=shown["seen"],what=shown.get("what") or ("New text for the article “" if shown["replaces"] else "New article “")+shown["title"]+"”",
-                rows=[[k,str(v)] for k,v in rows if v not in (None,"")],warn=warn)
+                rows=[[k,str(v),*more] for k,v,*more in rows if v not in (None,"")],warn=warn)
 
 
 def register_proposals(app, identity, connect):
