@@ -310,6 +310,18 @@ async function habits(b){
   if(action){await line.locator('button').click();await p.locator('dialog.asks').waitFor();if(asked)say('App Store','changes the main key without asking');await p.click('dialog.asks button:text-is("Continue")');await p.waitForTimeout(300);if(asked!=='POST')say('App Store','does not change the main key')}
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('App Store','the line about keys is wider than the window');await p.unroute('**/apps');await p.unroute('**/apps/keys/*')
  }
+ // New details of many machines are one task that says what is new, with one button for all of them.
+ for(const [width,height] of [[1280,800],[390,844]]){
+  let sent=null;const machines=['north','south','a-machine-with-a-rather-long-name','west','east'];await p.setViewportSize({width,height})
+  await p.route('**/tasks',async r=>{const got=await r.fetch();r.fulfill({response:got,json:{...await got.json(),tasks:[{key:'details:x',version:'v7',kind:'finding',title:'New details of 5 CIs',ask:'Rack now says more about them than before. What you accepted stays as it is. Add the new details?',since:'2026-01-02',why:'Nobody is recorded for this',mine:true,services:1,count:5,
+   discovery:{provider:'proxmox',connection:'dome',ref:'a'},details:{provider:'proxmox',connection:'dome',refs:['a','b']},changes:machines.map((name,i)=>({item:'i'+i,name,values:[{attribute:'mac',before:null,after:'02:00:00:00:00:0'+i},...(i?[]:[{attribute:'memory_bytes',before:4294967296,after:8589934592}])]}))}]}})})
+  await p.route('**/inventory/details',r=>{sent=r.request().postDataJSON();r.fulfill({json:{applied:5,left:0}})})
+  await p.evaluate(()=>show('My tasks'));const card=p.locator('article:has-text("New details of 5 CIs")');await card.waitFor();const words=await card.innerText()
+  if(!words.includes('new for 5 CIs')||!/north · .*4 GB → 8 GB/.test(words)||words.includes('02:00'))say('My tasks','does not say what is new: '+words.slice(0,300))
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('My tasks','new details are wider than the window');if(process.env.LOOK_SHOTS)await card.screenshot({path:process.env.LOOK_SHOTS+'/details-'+width+'.png'})
+  await card.locator('button:text-is("Accept all 5")').click();await p.waitForTimeout(400);if(sent?.version!=='v7'||sent.refs?.length!==2)say('My tasks','does not accept what was shown')
+  await p.unroute('**/tasks');await p.unroute('**/inventory/details')
+ }
  // Names that lead to a machine stand on the map too, although they are no boxes.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))
  for(const [width,height] of [[1280,800],[390,844]]){

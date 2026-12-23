@@ -2,6 +2,9 @@
 
 A finding is stored when it first appears and when something about it changes, not on every run.
 Deciding happens in Inventory, where the source is read again first."""
+from hashlib import sha256
+import json
+
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 
@@ -74,6 +77,19 @@ def waiting(db, tenant, state, provider, connection):
             result.append(dict(row["body"],ref=ref,action=row["action"],reason=row["reason"],
                                first_seen=first[ref],changed=row["recorded_at"]))
     return sorted(result,key=lambda row:(row["name"].casefold(),row["ref"]))
+
+
+def differences(state, f):
+    """What this record says now and did not say when it was accepted, for a person. Readings that change all the time are left out."""
+    accepted = state["source"].get(f["ref"],{}).get("raw",{})
+    skip = STATE.get(f.get("source"),set())
+    return [dict(attribute=k,before=accepted.get(k),after=f["fields"].get(k)) for k in sorted((accepted.keys()|f.get("fields",{}).keys())-skip)
+            if accepted.get(k) != f["fields"].get(k)] if accepted else []
+
+
+def mark(rows):
+    """A short sign for exactly these records and values. What a person did not see is never accepted."""
+    return sha256(json.dumps(sorted([f["ref"],f["fields"]] for f in rows),sort_keys=True,default=str).encode()).hexdigest()[:32]
 
 
 def sources(db, user, state):
