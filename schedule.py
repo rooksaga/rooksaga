@@ -169,6 +169,7 @@ def worker(connect):
             import alerts
             import clock
             import ends
+            import public_names
             import used
             cleaned = None
             while not stop.wait(TICK):
@@ -180,6 +181,7 @@ def worker(connect):
                     ends.tick(connect)
                     used.tick(connect)
                     alerts.tick(connect)
+                    public_names.tick(connect)
                 except Exception as exc:
                     log.error("Schedule not checked: %s", type(exc).__name__)
 

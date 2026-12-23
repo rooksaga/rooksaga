@@ -85,9 +85,12 @@
 !049.sql
 !050.sql
 !051.sql
+!052.sql
 !planned.py
 !alerts.py
 !clock.py
+!public_names.py
+!public_names.js
 !planned.js
 !own_report.py
 !hours.py
@@ -206,6 +209,8 @@
 !apps/loki/manifest.json
 !apps/endoflife/__init__.py
 !apps/endoflife/manifest.json
+!apps/publicnames/__init__.py
+!apps/publicnames/manifest.json
 !several.py
 !look.py
 !look.js
