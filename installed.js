@@ -1,8 +1,9 @@
 // Which software a machine has, by the roles that automation gives it.
 async function installedView(root,note=''){
- const said=add(root,'p',note||'Loading…',note?'good':''),body=add(root,'div');said.setAttribute('role','status')
- let d;try{d=await api('/inventory/installed')}catch(e){said.textContent=e.message;said.className='tag';return}
+ const said=add(root,'p',note||'Loading…',note?'good':'wait'),body=add(root,'div');said.setAttribute('role','status')
+ let d;try{d=await api('/inventory/installed')}catch(e){failed(said,e);return}
  if(!root.isConnected)return
+ said.className=note?'good':'';said.textContent=note
  const again=text=>{root.replaceChildren();return installedView(root,text)}
  const act=(box,b,work)=>async()=>{b.disabled=true;let p=box.querySelector('[role=alert]');if(!p){p=add(box,'p','','tag');p.setAttribute('role','alert')}p.textContent='';try{await work()}catch(e){p.textContent=e.message;b.disabled=false}}
  const tick=(box,text,on)=>{const l=add(box,'label','','tick'),i=add(l,'input');i.type='checkbox';i.checked=on;add(l,'span',text);return i}

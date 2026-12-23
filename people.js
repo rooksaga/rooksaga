@@ -7,7 +7,7 @@ async function peopleView(root,note=''){
  try{
   ;[data,docs]=await Promise.all([api('/inventory'),api(docsURL)])
   if(data.manager||profile?.people)[accounts,rights]=await Promise.all([api('/people/accounts'),api('/people/access')])
- }catch(e){message.textContent=e.message;return}
+ }catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const entries=Object.values(docs.directory).sort((a,b)=>a.name.localeCompare(b.name)),me=profile?.person
  const can=data.manager||!!profile?.people,locked=x=>!data.manager&&(rights.locked.includes(x.id)||x.role||(x.purposes||[]).some(p=>rights.rights.includes(p)))
