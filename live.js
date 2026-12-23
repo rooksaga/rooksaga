@@ -37,7 +37,7 @@ const WORST=['problem','warning','off','noted','working','unknown']
 function liveView(box,ref){
  const head=add(box,'div','','live');add(head,'h2','Right now')
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
- let parts=[],wait=30,facts=[],meant=null
+ let parts=[],wait=30,facts=[],meant=null,window_=null
  const from=who=>[...new Set(who)].join(', ')
  const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+measure.words(a.says),a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
  function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
@@ -55,6 +55,7 @@ function liveView(box,ref){
    for(const x of says){const p=add(state,'p',x.text+' ','now '+x.state);add(p,'small',from(x.who))}
    for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+m+'” ');add(q,'small',p.source.title)}
   }else add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':parts.length?'No connected tool knows this CI. That does not mean that it works.':'No connected tool can answer for this CI.')
+  if(window_)add(state,'p',(lead?.answer.item.says?.startsWith('In maintenance')?'':measure.words(window_.says)+' · ')+window_.why+(window_.of.length?' · because of '+window_.of.join(', '):''),window_.running?'':'tag')
   // When it is meant to run, and who decides that: itself, or something that it needs.
   if(meant){
    // The first line says how it is. Here stand only the times, and whose they are.
@@ -99,7 +100,7 @@ function liveView(box,ref){
  function start(p){p.asked=Date.now();return ask(p)}
  ;(async()=>{
   try{
-   staticFacts(ref,d=>{facts=d.facts;meant=d.meant;draw()}).catch(()=>{})
+   staticFacts(ref,d=>{facts=d.facts;meant=d.meant;window_=d.window;draw()}).catch(()=>{})
    const {sources,seconds}=await api('/inventory/live/'+encodeURIComponent(ref))
    wait=seconds
    parts=sources.map(source=>({source,held:source.slow>0}))

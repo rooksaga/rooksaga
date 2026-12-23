@@ -3,6 +3,7 @@
 An empty list is easily read as "safe to switch off". So every answer says how much it knows."""
 from typing import Literal
 
+from care import state_of
 from inventory import GUIDE, RELATION_LABELS, parents, retired
 
 # yes: if the second item fails, the first one is affected. no: it is not. unclear: it depends, a person must check.
@@ -39,7 +40,7 @@ def impact(state, ref):
 
     def result(key, path):
         return dict(item=key,name=items[key]["name"],category=items[key]["category"],
-                    state=items[key].get("life",{}).get("state","active"),path=path)
+                    state=state_of(items[key]),path=path)
 
     # The first path found is the shortest. Sorting keeps the answer the same every time.
     paths, queue = {ref:[]}, [ref]
@@ -106,12 +107,12 @@ def layers(state, ref, way):
     if way == "affects":
         told = impact(state,ref)
         rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"])) for r in part]
-        rows += [dict(item=e["target"],name=items[e["target"]]["name"],category=items[e["target"]]["category"],state=items[e["target"]].get("life",{}).get("state","active"),effect="no",
+        rows += [dict(item=e["target"],name=items[e["target"]]["name"],category=items[e["target"]]["category"],state=state_of(items[e["target"]]),effect="no",
                       path=[dict(link=k,subject=ref,label=e["label"],target=e["target"])])
                  for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and SPREAD.get(e["name"]) == "no" and e["target"] not in {r["item"] for r in rows}]
         note = told["note"]
     else:
-        rows = [dict(item=k,name=items[k]["name"],category=items[k]["category"],state=items[k].get("life",{}).get("state","active"),effect=e,
+        rows = [dict(item=k,name=items[k]["name"],category=items[k]["category"],state=state_of(items[k]),effect=e,
                      path=[dict(link=key,subject=x["subject"],label=x["label"],target=x["target"]) for key,x in path])
                 for e,part in zip(("yes","unclear","no"),needs(state,ref)) for k,path in part.items()]
         note = "What it needs, as far as confirmed links say so." if any(r["effect"] == "yes" for r in rows) else "No confirmed link says what it needs. That is not proof that it needs nothing."

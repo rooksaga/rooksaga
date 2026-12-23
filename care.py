@@ -17,6 +17,12 @@ WORDS = {"yes": "Yes", "no": "No", "optional": "Not needed", "may": "May run", "
          "progress": "In progress", "muted": "Muted", "security": "Security updates only", "copy": "The copy only"}
 
 
+def state_of(item):
+    """The state that counts now. A CI in use is in maintenance while a window for it runs, and afterwards in use again, by itself."""
+    state = item.get("life",{}).get("state","active")
+    return "maintenance" if state == "active" and item.get("window") else state
+
+
 def usual(state, use, unique):
     """An item without a stated use counts as production, so a forgotten field hides no problem."""
     important = use in ("", "production")
@@ -39,7 +45,7 @@ def usual(state, use, unique):
 def plan(item, irreplaceable=False):
     """irreplaceable: a person said that something would be lost which nobody can make again."""
     care = item.get("care", {})
-    normal = usual(item.get("life", {}).get("state", "active"), care.get("use", ""), care.get("unique", False) or irreplaceable)
+    normal = usual(state_of(item), care.get("use", ""), care.get("unique", False) or irreplaceable)
     result = []
     for part,value in normal.items():
         own = care.get("exceptions", {}).get(part)
