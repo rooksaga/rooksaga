@@ -15,7 +15,7 @@ async function endsBox(box){
  for(const rows of groups.values()){
   const r=rows[0],el=add(box,'article'),services=[...new Set(rows.flatMap(x=>x.services))]
   add(el,'h3',r.software+(r.line||r.version?' '+(r.line||r.version):''))
-  const day=t=>date(t+'T12:00:00').split(',')[0]
+  const day=t=>measure.day(t)
   if(r.ended)add(el,'p','No more security updates'+(r.ends?' since '+day(r.ends):'')+'.','tag')
   else if(r.ends)add(el,'p','Security updates until '+day(r.ends)+'.',r.days<=90?'tag':'')
   else add(el,'p',r.known?'It still gets security updates. The list names no end.':!r.version?'The version is not known.':r.product===''?'The list has nothing about it.':r.product?'The list does not know this version.':'It is not clear which entry of the list this is.')

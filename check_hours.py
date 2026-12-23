@@ -52,10 +52,10 @@ state = call("GET","/inventory"); assert state["item"][store]["resolved"]["opera
 off, starting, missed, running = (at(f"2026-12-23T{t}+01:00") for t in ("15:00","17:10","17:20","18:00"))
 # What needs the store follows it, over any number of steps and for every class. What only watches it does not.
 for ref in (store,vault,copies):
-    m = hours.meant(state,ref,off); assert not m["on"] and m["says"] == "Off as planned, starts at 17:00" and [b["item"] for b in m["by"]] == [store], ref
-    assert hours.meant(state,ref,missed)["missed"] == "Should be running since 17:00" and hours.meant(state,ref,missed)["late"] and not hours.meant(state,ref,starting)["late"]
+    m = hours.meant(state,ref,off); assert not m["on"] and m["says"] == "Off as planned, starts 2026-12-23T16:00Z" and [b["item"] for b in m["by"]] == [store], ref
+    assert hours.meant(state,ref,missed)["missed"] == "Should be running since 2026-12-23T16:00Z" and hours.meant(state,ref,missed)["late"] and not hours.meant(state,ref,starting)["late"]
 assert hours.meant(state,desk,off) is None and hours.meant(state,lamp,off) is None
-assert hours.meant(state,vault,at("2026-12-23T23:30+01:00"))["says"] == "Off as planned, starts tomorrow at 17:00" and hours.meant(state,vault,at("2026-12-25T23:30+01:00"))["says"] == "Off as planned, starts tomorrow at 04:00"
+assert hours.meant(state,vault,at("2026-12-23T23:30+01:00"))["says"] == "Off as planned, starts 2026-12-24T16:00Z" and hours.meant(state,vault,at("2026-12-25T23:30+01:00"))["says"] == "Off as planned, starts 2026-12-26T03:00Z"
 # Times of its own: available only while both run.
 save("item",ref=copies,name="Night copies",category="Technical service",fields=dict(operating_times="Daily 22:00-02:00 (Europe/Copenhagen)")); state = call("GET","/inventory")
 m = hours.meant(state,copies,at("2026-12-23T22:30+01:00")); assert m["on"] and m["until"] == at("2026-12-23T23:00+01:00"); m = hours.meant(state,copies,at("2026-12-23T23:30+01:00")); assert not m["on"] and m["off"] == [store]
@@ -64,12 +64,12 @@ save("item",ref=copies,name="Night copies",category="Technical service")
 # Any tool: silent or off is compared, a problem on something that runs stays one.
 silent, broken, works = live.answer("problem",says="No answer",silent=True), live.answer("problem",says="Disk full"), live.answer("working")
 state = call("GET","/inventory")
-assert hours.compared(state,store,silent,off)["state"] == "off" and hours.compared(state,store,silent,off)["says"].startswith("Off as planned") and hours.compared(state,store,live.answer("off"),missed) ["says"] == "Should be running since 17:00"
-assert hours.compared(state,store,broken,off) == broken and hours.compared(state,store,works,off) == works and hours.compared(state,lamp,silent,off) == silent and hours.compared(state,store,silent,starting)["says"] == "Starting since 17:00"
+assert hours.compared(state,store,silent,off)["state"] == "off" and hours.compared(state,store,silent,off)["says"].startswith("Off as planned") and hours.compared(state,store,live.answer("off"),missed) ["says"] == "Should be running since 2026-12-23T16:00Z"
+assert hours.compared(state,store,broken,off) == broken and hours.compared(state,store,works,off) == works and hours.compared(state,lamp,silent,off) == silent and hours.compared(state,store,silent,starting)["says"] == "Starting since 2026-12-23T16:00Z"
 # Countable: silent since last Thursday night, through five times of operation. Resting now does not make that good.
 gone = live.answer("problem",since="2026-12-17T22:02:33Z",says="No answer",silent=True); r = hours.compared(state,store,gone,off)
 assert (r["state"],r["says"],r["missed_hours"]) == ("problem","Did not run when it should, 56 operating hours missed",56) and hours.weekly(WEEK) == 68, r
-assert hours.compared(state,store,gone,running)["says"] == "Should be running since 17:00, 57 operating hours missed" and hours.compared(state,store,gone,running)["missed_hours"] == 57 and hours.compared(state,vault,gone,off)["missed_hours"] == 56
+assert hours.compared(state,store,gone,running)["says"] == "Should be running since 2026-12-23T16:00Z, 57 operating hours missed" and hours.compared(state,store,gone,running)["missed_hours"] == 57 and hours.compared(state,vault,gone,off)["missed_hours"] == 56
 # Silent since last night at 23:00 is as it should be, and so is a tool that does not say since when, or something without times.
 for since in ("2026-12-22T22:00:40Z","soon",None):
     assert hours.compared(state,store,live.answer("problem",since=since,silent=True),off)["planned"] is True, since
@@ -78,7 +78,7 @@ assert hours.missed(state,lamp,at("2026-01-01T00:00+00:00"),off) == timedelta(0)
 save("item",ref=store,name="Picture store",category="Storage system",fields=dict(operating_times=WEEK,startup_seconds=900)); save("item",ref=vault,name="Copy vault",category="Virtual machine",fields=dict(startup_seconds=600))
 side = save("item",name="Side lamp",category="Host",fields=dict(startup_seconds=60)); save("relation",subject=copies,name="depends on",target=side); state = call("GET","/inventory")
 assert [hours.startup(state,k) for k in (store,vault,copies,side,lamp)] == [timedelta(minutes=15),timedelta(minutes=25),timedelta(minutes=25),timedelta(minutes=1),None]
-assert hours.compared(state,vault,silent,missed)["says"] == "Starting, ready about 17:25" and hours.compared(state,store,silent,missed)["says"] == "Should be running since 17:00" and hours.compared(state,vault,silent,at("2026-12-23T17:26+01:00"))["planned"] is False
+assert hours.compared(state,vault,silent,missed)["says"] == "Starting, ready about 2026-12-23T16:25Z" and hours.compared(state,store,silent,missed)["says"] == "Should be running since 2026-12-23T16:00Z" and hours.compared(state,vault,silent,at("2026-12-23T17:26+01:00"))["planned"] is False
 ring = dict(item={k:dict(name=k,fields=dict(startup_seconds=60)) for k in "ab"},relation={n:dict(active=True,name="depends-on",subject=x,target=y) for n,(x,y) in enumerate(("ab","ba"))}); assert hours.startup(ring,"a") == timedelta(minutes=2), "a circle ends"
 save("item",422,name="Slow",category="Host",fields=dict(startup_seconds=-5)); save("item",ref=vault,name="Copy vault",category="Virtual machine"); save("item",ref=store,name="Picture store",category="Storage system",fields=dict(operating_times=WEEK)); state = call("GET","/inventory")
 source, keys, said = dict(provider="node64",connection="",title="Any tool"), [store,vault,copies,desk,lamp], {store:silent,vault:silent,lamp:silent}
@@ -87,7 +87,7 @@ for now,expected in ((off,(2,[("Dome lamp",[])])),(missed,(0,[("Dome lamp",[]),(
     with patch.object(live,"question",lambda t,s,w:(now,said,"")), patch.object(hours,"meant",lambda s,r,n=None:real(s,r,now)):
         r = live.whole(tenant,state,keys,source); assert (r["expected"],sorted((x["name"],x["along"]) for x in r["rows"])) == expected, r
         if now == missed:
-            row = next(x for x in r["rows"] if x["item"] == store); assert row["says"] == "Should be running since 17:00" and "Night copies" in row["services"]
+            row = next(x for x in r["rows"] if x["item"] == store); assert row["says"] == "Should be running since 2026-12-23T16:00Z" and "Night copies" in row["services"]
         # A machine with a trouble of its own stands for itself, also if the store under it is silent.
         with patch.object(live,"question",lambda t,s,w:(now,said | {vault:broken},"")):
             assert "Copy vault" in {x["name"] for x in live.whole(tenant,state,keys,source)["rows"]}

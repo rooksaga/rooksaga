@@ -100,13 +100,13 @@ async function backupsView(root,inventory,opened='',note=''){
  for(const p of d.plans){
   const el=add(body,'article');add(el,'strong',p.title)
   add(el,'p',[p.rule_name?'Rule “'+p.rule_name+'”':'','every '+p.every.replace(/^1 /,''),p.keep_days?'kept '+p.keep_days+' days':'',p.group?p.members+(p.members===1?' machine':' machines')+(p.exceptions.length?', '+p.exceptions.length+' left out':''):''].filter(Boolean).join(' · '))
-  const last=p.tests[0];add(el,'p',last?(last.worked?'Brought back on ':'Failed on ')+measure.date(last.on+'T12:00:00').split(',')[0]+' · '+last.item+(last.minutes!=null?' · '+last.minutes+' minutes':'')+(last.note?' · '+last.note:''):'Nobody has tried to bring it back yet.',last?(last.worked?'good':'bad'):'tag')
+  const last=p.tests[0];add(el,'p',last?(last.worked?'Brought back on ':'Failed on ')+measure.day(last.on)+' · '+last.item+(last.minutes!=null?' · '+last.minutes+' minutes':'')+(last.note?' · '+last.note:''):'Nobody has tried to bring it back yet.',last?(last.worked?'good':'bad'):'tag')
   const row=add(el,'div','','tools');if(d.manager)button(row,'Change',()=>start(p))
   if(d.can_test)button(row,'I tried to bring it back',()=>{
    if(el.querySelector('form'))return
    const f=add(el,'form');f.onsubmit=e=>e.preventDefault()
    const members=p.group?Object.values(inventory.relation).filter(r=>r.active&&r.name==='runs-on'&&r.target===p.target&&!p.exceptions.some(x=>x.item===r.subject)).map(r=>[r.subject,inventory.item[r.subject].name]):[[p.target,inventory.item[p.target]?.name]]
-   const item=choose(f,'What came back',members,members[0]?.[0]),on=type(f,'When','date',new Date().toISOString().slice(0,10)),worked=choose(f,'Did it work',[['yes','Yes'],['no','No']],'yes'),minutes=type(f,'Minutes until it was usable, if you know','number'),text=type(f,'What to remember','text');text.maxLength=1000
+   const item=choose(f,'What came back',members,members[0]?.[0]),on=type(f,'When','date',measure.today()),worked=choose(f,'Did it work',[['yes','Yes'],['no','No']],'yes'),minutes=type(f,'Minutes until it was usable, if you know','number'),text=type(f,'What to remember','text');text.maxLength=1000
    const said=alertIn(f);button(f,'Save',run(f,said,async()=>{if(!on.value)throw Error('Choose the day.');await api('/backups/tested',{record:p.record,item:item.value,tested_on:on.value,worked:worked.value==='yes',minutes:minutes.value?+minutes.value:null,note:text.value});await again(worked.value==='yes'?'Thank you. This copy is proven now.':'Noted. It counts as a weakness until it works.')}),'primary');item.focus()
   })
   if(p.record===opened){open=el;el.classList.add('chosen')}
@@ -120,6 +120,6 @@ async function copiesOf(box,id){
  const [text,cls]=COPYSAYS[d.status];add(box,'p',text,cls)
  for(const s of d.said)add(box,'p',s.text,s.level==='gap'?'bad':'')
  for(const c of d.copies){const b=button(box,'',()=>show('Inventory','Items',c.store),'item');add(b,'strong',(c.again?'Copied again · ':'')+c.what+' → '+c.name);add(b,'small',(c.inside?'Inside the copy of '+c.inside+' · ':'')+'at most '+c.old+' old · '+c.helps)}
- if(d.last)add(box,'small',(d.last.worked?'Brought back':'Tried')+(d.last.same?'':', as '+d.last.item)+' on '+measure.date(d.last.on+'T12:00:00').split(',')[0]+(d.last.minutes!=null?' in '+d.last.minutes+' minutes':''))
+ if(d.last)add(box,'small',(d.last.worked?'Brought back':'Tried')+(d.last.same?'':', as '+d.last.item)+' on '+measure.day(d.last.on)+(d.last.minutes!=null?' in '+d.last.minutes+' minutes':''))
  if(d.manager&&d.status!=='not needed')button(box,d.status==='gap'?'Say how it is copied':'All copies',()=>show('Inventory','Backups'))
 }

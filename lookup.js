@@ -2,7 +2,7 @@
 async function lookupBox(box,assets,again){
  let d;try{d=await api('/lookups')}catch{return}
  if(!box.isConnected||!d.rows)return
- const day=t=>measure.date(t+'T12:00:00').split(',')[0],says={full:'Gets all updates',security:'Gets security updates only',ended:'Gets no more updates'}
+ const day=t=>measure.day(t),says={full:'Gets all updates',security:'Gets security updates only',ended:'Gets no more updates'}
  const said=document.createElement('p');said.setAttribute('role','alert')
  const run=work=>async()=>{const all=[...box.querySelectorAll('button')];for(const b of all)b.disabled=true;said.textContent='';try{await work()}catch(e){said.textContent=e.message;for(const b of all)b.disabled=false}}
  const decide=(rows,outcome,reason='')=>api('/lookups/decide',{chosen:Object.fromEntries(rows.map(r=>[r.id,r.seen])),outcome,reason})

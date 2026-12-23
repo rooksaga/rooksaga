@@ -998,7 +998,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  const classes=paths(d.class),locations=[['','Unassigned'],...paths(d.place)]
  const life=o=>o.life?.state||'active',stateName=o=>d.care?.states[life(o)]?.label||word(life(o))
  const word=k=>d.care?.states[k]?.label||k[0].toUpperCase()+k.slice(1)
- const day=t=>measure.date(t+'T12:00:00').split(',')[0]
+ const day=t=>measure.day(t)
  const items=itemChoices(d,undefined,o=>life(o)==='active'?'':' · '+life(o))
  const choices=list=>list.map(x=>[x,x])
  function classGuide(id){
@@ -1890,7 +1890,7 @@ api('/about').then(info=>{
  add(installed,'p','Authentication: '+info.auth+' · Schema target: '+info.schema_target+' · Commit: '+info.revision)
 }).catch(()=>{})
 const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
-const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+const clock=t=>measure.clock(t*1000)
 function showProfile(user){
  // Another person signed in from this browser. Never send the first person's text in their name.
  if(profile&&profile.subject!==user.subject){if(articleEditor)articleEditor.dirty=false;return location.reload()}
