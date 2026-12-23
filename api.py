@@ -43,6 +43,7 @@ from dots import register_dots
 from own_report import register_own_report
 from talk import register_talk
 from follow import register_follow
+from purpose import register_purpose
 from door import register_door
 from personal import register_personal
 from interview import register_interview
@@ -120,6 +121,7 @@ register_dots(app, identity, connect)
 register_own_report(app, identity, connect)
 register_talk(app, identity, connect)
 register_follow(app, identity, connect)
+register_purpose(app, identity, connect)
 register_door(app)
 register_personal(app, identity, connect)
 register_interview(app, identity, connect)

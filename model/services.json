@@ -1,6 +1,15 @@
 {
   "$comment": "Typical services of a house, a club or a small organization, in plain words. Written for this project. Signs are names of public products and general words. Nothing here is created without a person.",
   "version": "0.1.0",
+  "spelled": {"n8n": "n8n", "homeassistant": "Home Assistant", "hass": "Home Assistant", "openhab": "openHAB", "wordpress": "WordPress", "photoprism": "PhotoPrism", "librephotos": "LibrePhotos", "openwebui": "Open WebUI", "litellm": "LiteLLM", "librechat": "LibreChat", "gitlab": "GitLab", "nodered": "Node-RED", "freeipa": "FreeIPA", "opnsense": "OPNsense", "pfsense": "pfSense", "openwrt": "OpenWrt", "unifi": "UniFi", "mikrotik": "MikroTik", "pihole": "Pi-hole", "adguard": "AdGuard Home", "powerdns": "PowerDNS", "bind9": "BIND 9", "uptimekuma": "Uptime Kuma", "rocketchat": "Rocket.Chat", "freepbx": "FreePBX", "3cx": "3CX", "fusionpbx": "FusionPBX", "typo3": "TYPO3", "owncloud": "ownCloud", "iobroker": "ioBroker", "zigbee2mqtt": "Zigbee2MQTT", "pbs": "Proxmox Backup Server", "urbackup": "UrBackup", "keeweb": "KeeWeb", "paperless": "Paperless-ngx", "checkmk": "Checkmk", "sogo": "SOGo", "davical": "DAViCal"},
+  "capabilities": {
+    "pictures": {"name": "Keep and enjoy pictures, films and music", "purpose": "People find what they recorded or like, wherever it is stored", "services": ["photos", "media"]},
+    "contact": {"name": "Reach each other", "purpose": "People can write, call and meet without knowing which program does it", "services": ["email", "calendar", "chat", "telephone"]},
+    "papers": {"name": "Find and share documents", "purpose": "People find a document again and give it to others", "services": ["files", "documents"]},
+    "making": {"name": "Build and run our own tools", "purpose": "Ideas become something that runs, and changes are kept", "services": ["code", "automation", "assistants"]},
+    "safe": {"name": "Decide who comes in, and lose nothing", "purpose": "Only the right people get in, and what matters can be brought back", "services": ["sign-in", "passwords", "backup"]},
+    "running": {"name": "Keep network and machines running", "purpose": "Problems are seen before people notice them", "services": ["network", "name-service", "monitoring"]}
+  },
   "services": {
     "files": {"name": "File storage", "class": "business-service", "purpose": "People keep files in one place and share them", "needs": ["sign-in", "backup"], "signs": ["nextcloud", "owncloud", "seafile", "syncthing", "samba", "fileserver", "sharepoint", "dropbox"], "words": ["file", "files", "cloud", "share"], "questions": ["Who may use it?", "What happens if it is gone for a day?"], "articles": ["How to get access", "How to restore a file"]},
     "photos": {"name": "Photos", "class": "business-service", "purpose": "People collect and look at pictures together", "needs": ["backup"], "signs": ["immich", "photoprism", "lychee", "piwigo", "librephotos"], "words": ["photo", "photos", "pictures", "gallery"], "questions": ["Do these pictures exist anywhere else?"], "articles": ["How to add pictures from a phone"]},

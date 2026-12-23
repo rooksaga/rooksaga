@@ -84,6 +84,8 @@
 !own_report.js
 !talk.py
 !follow.py
+!purpose.py
+!purpose.js
 !follow.js
 !talk.js
 !computer.sh
