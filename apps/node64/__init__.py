@@ -124,6 +124,26 @@ def dots(_):
 HEALTH = {"ok":"working", "warn":"warning", "crit":"problem"}
 
 
+def judged(host, by, problems):
+    """What Monitor64 says about one host."""
+    from live import answer
+    if host.get("paused"):
+        return answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
+    open_ = sorted((p for p in problems if p.get("host_id") == host["id"]), key=lambda p: (p["state"] != "crit", p.get("since") or "~"))
+    silent = any(p.get("unreachable") for p in open_)
+    # Not every problem says since when. The others still count.
+    since = min((p["since"] for p in open_ if p.get("since")), default=None)
+    notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
+    if any(p.get("acknowledged") for p in open_):
+        notes.append("Somebody is on it")
+    if any(p.get("in_maintenance") for p in open_):
+        notes.append("In maintenance")
+    texts = [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
+    return answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
+        k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
+        notes, texts, by, silent)
+
+
 def live(_, wanted):
     """What Monitor64 says about each item, from one overview."""
     import httpx
@@ -146,19 +166,9 @@ def live(_, wanted):
         host, by = pick(want, hosts, rows, ("hosts",))
         if not host:
             continue
-        if host.get("paused"):
-            said[key] = answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
-            continue
-        open_ = sorted((p for p in data.get("problems") or [] if p["host_id"] == host["id"]), key=lambda p: (p["state"] != "crit", p["since"]))
-        silent = any(p.get("unreachable") for p in open_)
-        since = min((p["since"] for p in open_), default=None)
-        notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
-        if any(p.get("acknowledged") for p in open_):
-            notes.append("Somebody is on it")
-        if any(p.get("in_maintenance") for p in open_):
-            notes.append("In maintenance")
-        texts = [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
-        said[key] = answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
-            k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
-            notes, texts, by, silent)
+        try:
+            said[key] = judged(host, by, data.get("problems") or [])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            # One host that is told in another way must not hide all the others.
+            said[key] = answer("unknown", says="Its answer was not understood", by=by)
     return said

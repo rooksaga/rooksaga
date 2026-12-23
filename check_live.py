@@ -197,4 +197,13 @@ with patch.object(node64,"session",lambda c,t:lambda *_:dict(structuredContent=o
     said = node64.live(None,dict(a=want(address="192.0.2.50"),b=want([("hosts","h2")]),c=want(name="spare"),d=want(name="other")))
 assert said["a"]["state"] == "problem" and said["a"]["says"] == "No answer" and not said["a"]["readings"] and said["a"]["notes"] == ["Somebody is on it"] and trap in said["a"]["messages"][0]
 assert said["b"]["readings"] == dict(cpu_percent=4,memory_percent=50) and said["c"]["says"] == "Not watched" and said["c"]["state"] == "unknown" and "d" not in said
+# Some problems come without a time, and one host is told in a way that nobody expected. All others still have their answer.
+overview["problems"] += [dict(host_id="h1",state="unknown",unreachable=True,untrusted=dict(service="Disk",detail="no data")),dict(host_id="h1",state="crit",unreachable=False,untrusted=dict(service="Fan")),dict(state="crit")]
+overview["hosts"].append(dict(id="h4",name="odd",address="192.0.2.53"))
+live._lists.clear()
+with patch.object(node64,"session",lambda c,t:lambda *_:dict(structuredContent=overview)), patch.object(node64,"ready",lambda:True), \
+     patch.object(node64,"origin",lambda:"https://node.invalid"), patch.dict(os.environ,NODE64_MCP_TOKEN="x"*20):
+    said = node64.live(None,dict(a=want(address="192.0.2.50"),b=want(address="192.0.2.51"),odd=want(address="192.0.2.53")))
+assert said["a"]["since"] == "2026-12-20T09:00:00Z" and said["a"]["silent"] and len(said["a"]["messages"]) == 3 and said["b"]["state"] == "working"
+assert said["odd"]["state"] == "unknown" and said["odd"]["says"] == "Its answer was not understood"
 print("PASS live answers come from the tools, one by one, and nothing of them stays")
