@@ -410,6 +410,14 @@
         "redirect_target"
       ]
     },
+    "cdn_domains": {
+      "label": "Through a content network (CDN)",
+      "type": "string",
+      "meaning": "Those of the domains where a content network receives visitors first. The others lead to the own connection directly",
+      "kind": "configuration",
+      "glance": 3,
+      "list": true
+    },
     "cdn": {
       "label": "Content network (CDN)",
       "type": "string",
