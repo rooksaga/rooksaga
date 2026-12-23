@@ -380,13 +380,19 @@ def connections(state, facts):
         link = entry.get("connects")
         for key,own in has.items() if link else ():
             for value,source in own.get(name,{}).items():
-                there = [k for k in said.get((link["to"],value),()) if k != key]
+                # The first attribute that somebody has decides, so a weaker sign never overrules a stronger one.
+                there = [k for k in next((said[a,value] for a in ([link["to"]] if isinstance(link["to"],str) else link["to"]) if (a,value) in said),()) if k != key]
                 if len(there) > 1 and link.get("within"):
                     there = [k for k in there if set(has[k].get(link["within"],{})) & set(own.get(link["within"],{}))]
-                before = known.get((key,link["as"]),{})
-                if len(there) == 1 and there[0] not in before and not any((r["subject"],r["target"],r["name"]) == (key,there[0],link["as"]) for r in result):
-                    result.append(dict(subject=key,subject_name=state["item"][key]["name"],target=there[0],target_name=state["item"][there[0]]["name"],name=link["as"],
-                                       label=RELATION_LABELS.get(link["as"],link["as"]),source=source,why=f"{entry['label']} · {value}",
+                if len(there) != 1:
+                    continue
+                start, end = (there[0],key) if link.get("starts_there") else (key,there[0])
+                before = known.get((start,link["as"]),{})
+                if end not in before and not any((r["subject"],r["target"],r["name"]) == (start,end,link["as"]) for r in result):
+                    shown = sorted(readable(v) for v,who in own.get(link.get("shows"),{}).items() if who == source)
+                    result.append(dict(subject=start,subject_name=state["item"][start]["name"],target=end,target_name=state["item"][end]["name"],name=link["as"],
+                                       label=RELATION_LABELS.get(link["as"],link["as"]),source=source,
+                                       why=", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "") if shown else f"{entry['label']} · {value}",
                                        instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list"))))
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 

@@ -419,6 +419,30 @@
       "glance": 7,
       "list": true
     },
+    "arrives_at": {
+      "label": "Visitors arrive at",
+      "type": "string",
+      "meaning": "Address of the proxy that receives the visitors of its domains and forwards them",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "glance": 8,
+      "list": true,
+      "connects": {
+        "as": "routes-to",
+        "to": ["address", "domains", "local_names"],
+        "starts_there": true,
+        "shows": "domains"
+      }
+    },
+    "local_names": {
+      "label": "Names inside",
+      "type": "string",
+      "meaning": "Names that the name service of the own network leads to it. Outside, the same name can lead somewhere else",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "glance": 9,
+      "list": true
+    },
     "cdn": {
       "label": "Content network (CDN)",
       "type": "string",
