@@ -159,6 +159,16 @@ async function habits(b){
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one.png',fullPage:true})
   await p.click('button:text-is("Reject")');if(told||!/Say why/.test(await p.locator('main').innerText()))say('One decision','rejects without a reason')
   await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s1'||told.outcome!=='accepted')say('One decision','does not send what was shown')
+  // Several records with one yes: every line, the warning and the text of the article.
+  const both='33333333-3333-4333-8333-333333333333';told=null
+  await p.route('**/waiting/'+both,r=>r.request().method()==='POST'?(told=r.request().postDataJSON(),r.fulfill({json:{outcome:told.outcome}})):r.fulfill({json:{id:both,kind:'change',what:'New: north/store, with CI, asset, 1 relationship and article',reason:'Bought for the club',evidence:'Order confirmation in the talk',changed_meanwhile:false,
+   rows:[['New CI','north/store · Storage system'],['Purpose','Keeps the pictures'],['New asset','Shelf box 9 · Storage'],['Maker','Boxmaker'],['Model','B-9'],['Bought','2 June 2023 · Corner shop · 1,396.01 EUR'],['Asset is','in use for this CI since today'],['Relationship','north/store depends on Lens box'],['Article','Care of the store']],
+   warn:['An asset like this exists already: Old shelf box. Is it the same?'],article:{title:'Care of the store',html:'<p>Dust it <strong>twice</strong> a year.</p>'},seen:'s2',may:true}}))
+  await p.goto(url+'/open/'+both,{waitUntil:'networkidle'});await p.locator('h3:text-is("The article")').waitFor()
+  const said=await p.locator('main').innerText();for(const w of ['1,396.01 EUR','depends on Lens box','Is it the same?','twice'])if(!said.includes(w))say('One decision','does not show '+w)
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('One decision','is wider than the phone')
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/both.png',fullPage:true})
+  await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s2')say('One decision','does not send what was shown')
   await p.goto(url+'/open/22222222-2222-4222-8222-222222222222',{waitUntil:'networkidle'});await p.locator('h2:text-is("Nothing to decide here")').waitFor()
   await p.goto(url+'/open/tasks',{waitUntil:'networkidle'});await p.locator('h1:text-is("My tasks")').waitFor()
   await p.context().close()}

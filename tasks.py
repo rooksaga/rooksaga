@@ -251,7 +251,7 @@ def found(db, tenant, user):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]
         party, why = finder.item(items[0]) if items else (None,"New records belong to nobody yet")
         task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
-             clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note=p["reason"],page="Proposals")
+             clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals")
 
     for r,items in handover.asks(handover.read(db,tenant),state,entries):
         names = [state["item"][i]["name"] for i in items]

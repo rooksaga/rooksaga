@@ -331,6 +331,82 @@ class Chosen(Strict):
     items: list[str] = Field(min_length=1,max_length=500)
 
 
+def lock(db, tenant):
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('owned'))",(tenant,))
+
+
+def current(db, user, key, kind, revision):
+    row = records(db,user.tenant).get(str(key))
+    if not row or row["type"] != kind:
+        refuse(404,"Unknown record")
+    if row["revision"] != revision:
+        refuse(409,"Someone changed this meanwhile. Reload before saving.")
+    return row
+
+
+def write(db, user, key, kind, revision, body):
+    db.execute("INSERT INTO owned_revision(tenant,record,kind,revision,body,actor) VALUES (%s,%s,%s,%s,%s,%s)",
+               (user.tenant,key,kind,revision,Jsonb(body),user.subject))
+    return dict(record=key,revision=revision)
+
+
+def check(db, user, state, everything, new, before):
+    """Rules for both kinds. A person or place that was there before may stay, also when it is closed today."""
+    from articles import directory
+    entries = directory(db,user.tenant)
+    if new.party and str(new.party) != (before or {}).get("party") and not entries.get(str(new.party),{}).get("active"):
+        refuse(422,"Choose an active person or group.")
+    if (new.amount is None) != (not new.currency):
+        refuse(422,"An amount needs a currency, such as EUR.")
+
+
+def new_use(db, user, asset, item, since, steps):
+    today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+    if since > today or steps and since < steps[-1]["since"]:
+        refuse(422,"Choose a day that is not in the future and not before its last change.")
+    db.execute("INSERT INTO asset_use(tenant,asset,item,since,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,asset,item,since,user.subject))
+
+
+def save(db, user, a):
+    """One asset under all rules, in a step of its own or as a part of a bigger one."""
+    lock(db,user.tenant)
+    state, everything = snapshot(db,user.tenant), records(db,user.tenant)
+    a.maker = agreed("maker",a.maker) or a.maker
+    before = current(db,user,a.record,"asset",a.revision) if a.record else None
+    if not a.record and a.revision:
+        refuse(409,"Reload before saving.")
+    check(db,user,state,everything,a,before)
+    if a.place and a.place not in state["place"]:
+        refuse(422,"Choose a place from the list.")
+    if a.warranty_until and not a.warranty_from:
+        refuse(422,"Say where the warranty date comes from: receipt, maker or estimate.")
+    if a.updates_until and not (a.updates and a.updates_from):
+        refuse(422,"Say which updates it gets, and add the page this date comes from.")
+    at, seen = str(a.part_of) if a.part_of else None, {str(a.record)}
+    while at:
+        if at in seen or everything.get(at,{}).get("type") != "asset":
+            refuse(422,"Choose another device that this one is a part of.")
+        seen.add(at)
+        at = everything[at]["part_of"]
+    if a.serial and not a.two_devices and (not before or before["serial"].casefold() != a.serial.casefold()):
+        same = next((r for k,r in everything.items() if r["type"] == "asset" and k != str(a.record) and r["serial"].casefold() == a.serial.casefold()),None)
+        if same:
+            refuse(409,f"“{same['name']}” has this serial number already. Is it the same device?")
+    steps = uses(db,user.tenant).get(str(a.record),[])
+    if a.state in GONE and steps and steps[-1]["item"]:
+        refuse(422,"End its use first, or replace it.")
+    body = a.model_dump(mode="json",exclude={"record","revision","two_devices"})
+    same = before and all(before[k] == body[k] for k in ("updates","updates_until","updates_from"))
+    # The day somebody looked. Other changes to the record do not count as looking.
+    body["updates_checked"] = (before["updates_checked"] if same else str(db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"])) if a.updates else None
+    return write(db,user,a.record or uuid4(),"asset",a.revision+1,body)
+
+
+def in_place(everything, used, item):
+    """The device that stands behind this CI now. Parts, such as a memory module, do not count."""
+    return next((everything[k] for k,steps in used.items() if steps and steps[-1]["item"] == item and everything.get(k,{}).get("kind","Part") != "Part"),None)
+
+
 def register_owned(app, identity, connect):
     from articles import directory
     from used import Usage
@@ -340,32 +416,8 @@ def register_owned(app, identity, connect):
             refuse(403,"Administrator required")
         return user
 
-    def lock(db, tenant):
-        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('owned'))",(tenant,))
-
-    def current(db, user, key, kind, revision):
-        row = records(db,user.tenant).get(str(key))
-        if not row or row["type"] != kind:
-            refuse(404,"Unknown record")
-        if row["revision"] != revision:
-            refuse(409,"Someone changed this meanwhile. Reload before saving.")
-        return row
-
-    def write(db, user, key, kind, revision, body):
-        db.execute("INSERT INTO owned_revision(tenant,record,kind,revision,body,actor) VALUES (%s,%s,%s,%s,%s,%s)",
-                   (user.tenant,key,kind,revision,Jsonb(body),user.subject))
-        return dict(record=key,revision=revision)
-
     def body_of(row, model):
         return {k:row[k] for k in model.model_fields}
-
-    def check(db, user, state, everything, new, before):
-        """Rules for both kinds. A person or place that was there before may stay, also when it is closed today."""
-        entries = directory(db,user.tenant)
-        if new.party and str(new.party) != (before or {}).get("party") and not entries.get(str(new.party),{}).get("active"):
-            refuse(422,"Choose an active person or group.")
-        if (new.amount is None) != (not new.currency):
-            refuse(422,"An amount needs a currency, such as EUR.")
 
     @app.get("/owned.js")
     def script(user=Depends(identity)):
@@ -423,37 +475,7 @@ def register_owned(app, identity, connect):
     @app.post("/owned/assets")
     def save_asset(a:SaveAsset,user=Depends(administrator)):
         with connect() as db:
-            lock(db,user.tenant)
-            state, everything = snapshot(db,user.tenant), records(db,user.tenant)
-            a.maker = agreed("maker",a.maker) or a.maker
-            before = current(db,user,a.record,"asset",a.revision) if a.record else None
-            if not a.record and a.revision:
-                refuse(409,"Reload before saving.")
-            check(db,user,state,everything,a,before)
-            if a.place and a.place not in state["place"]:
-                refuse(422,"Choose a place from the list.")
-            if a.warranty_until and not a.warranty_from:
-                refuse(422,"Say where the warranty date comes from: receipt, maker or estimate.")
-            if a.updates_until and not (a.updates and a.updates_from):
-                refuse(422,"Say which updates it gets, and add the page this date comes from.")
-            at, seen = str(a.part_of) if a.part_of else None, {str(a.record)}
-            while at:
-                if at in seen or everything.get(at,{}).get("type") != "asset":
-                    refuse(422,"Choose another device that this one is a part of.")
-                seen.add(at)
-                at = everything[at]["part_of"]
-            if a.serial and not a.two_devices and (not before or before["serial"].casefold() != a.serial.casefold()):
-                same = next((r for k,r in everything.items() if r["type"] == "asset" and k != str(a.record) and r["serial"].casefold() == a.serial.casefold()),None)
-                if same:
-                    refuse(409,f"“{same['name']}” has this serial number already. Is it the same device?")
-            steps = uses(db,user.tenant).get(str(a.record),[])
-            if a.state in GONE and steps and steps[-1]["item"]:
-                refuse(422,"End its use first, or replace it.")
-            body = a.model_dump(mode="json",exclude={"record","revision","two_devices"})
-            same = before and all(before[k] == body[k] for k in ("updates","updates_until","updates_from"))
-            # The day somebody looked. Other changes to the record do not count as looking.
-            body["updates_checked"] = (before["updates_checked"] if same else str(db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"])) if a.updates else None
-            return write(db,user,a.record or uuid4(),"asset",a.revision+1,body)
+            return save(db,user,a)
 
     @app.post("/owned/assets/{record}/checked")
     def checked(record:UUID,k:Keep,user=Depends(administrator)):
@@ -464,12 +486,6 @@ def register_owned(app, identity, connect):
                 refuse(422,"First say which updates this device gets.")
             today = str(db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"])
             return write(db,user,record,"asset",row["revision"]+1,kept(row)|dict(updates_checked=today))
-
-    def new_use(db, user, asset, item, since, steps):
-        today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
-        if since > today or steps and since < steps[-1]["since"]:
-            refuse(422,"Choose a day that is not in the future and not before its last change.")
-        db.execute("INSERT INTO asset_use(tenant,asset,item,since,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,asset,item,since,user.subject))
 
     @app.get("/owned/suggested")
     def suggested(user=Depends(administrator)):
