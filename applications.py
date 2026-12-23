@@ -47,11 +47,11 @@ def answers(db, tenant):
 
 def running(db, tenant, state):
     """What answers on which machine: (machine, software) to its names, versions and the tool that reported the way."""
-    if not current(db,tenant,APP)["enabled"]:
-        return {}
+    # Rooksaga knows itself without the app. Everything else is asked, so an administrator has to want that.
+    on, here = current(db,tenant,APP)["enabled"], own()[0]
     good, found = answers(db,tenant)[0], {}
     for name,r in sorted(public_names.known(db,tenant,state).items()):
-        said = good.get(name)
+        said = good.get(name) if on or name == here else None
         if r["answers"] and said and said["software"] and not retired(state,r["item"]):
             row = found.setdefault((r["item"],said["software"]),dict(names=[],versions=[],source=r["source"],read_at=said["recorded_at"]))
             row["names"].append(name)
@@ -103,24 +103,25 @@ def open_ones(db, tenant, state):
 
 def feed(db, tenant):
     """The versions of the applications that have a CI, in the form of every other source. None if there is nothing to tell."""
-    if not current(db,tenant,APP)["enabled"]:
-        return None
     state = snapshot(db,tenant)
     have = recorded(state)
     rows = [dict(ref=f"app:{k}",item=k,how="told by the application",source="application",external=k,name="",fields=dict(software=software,version=r["versions"][0]))
             for (machine,software),r in running(db,tenant,state).items() if (k := have.get((machine,software.casefold()))) and len(r["versions"]) == 1]
+    if not rows and not current(db,tenant,APP)["enabled"]:
+        return None
     return dict(provider=APP,connection="",title=appversions.manifest["name"],app=SimpleNamespace(manifest={"dots":{"application":"is"}},discover=lambda _:(rows,{})))
 
 
 def refresh(connect, tenant, force=False):
     """Asks a name with an application once a day, and any other one once a week. A failure is noted, and the answer before it stays."""
+    here, self = own()
     with connect() as db:
-        if not current(db,tenant,APP)["enabled"]:
+        on = current(db,tenant,APP)["enabled"]
+        if not on and not here:
             return 0
-        names = [n for n,r in public_names.known(db,tenant,snapshot(db,tenant)).items() if r["answers"]]
+        names = [n for n,r in public_names.known(db,tenant,snapshot(db,tenant)).items() if r["answers"] and (on or n == here)]
         good, last = answers(db,tenant)
         now = db.execute("SELECT now() AS at").fetchone()["at"]
-    here, self = own()
     wait = lambda n:AGAIN if last[n]["problem"] else FRESH if last[n]["software"] else SELDOM
     due = [n for n in sorted(names,key=lambda n:(n in last,last[n]["recorded_at"] if n in last else now,n)) if n not in last or force or n == here and (last[n]["software"],last[n]["version"]) != self or now-last[n]["recorded_at"] > wait(n)][:MOST]
     changed = False
