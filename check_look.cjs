@@ -126,13 +126,13 @@ async function habits(b){
  await p.click('dialog[open] button:has-text("Plan an outage")');await p.waitForSelector('dialog[open] >> text=What is done, and why');if(!await p.locator('dialog[open] button:has-text("Rack host lyra")').count())say('Lifecycle','the planned outage forgot the CI')
  await p.click('dialog[open] button:text-is("Close")')
  // A device is added as in use for a CI in one form, and its line begins with “Edit”. The same on a phone.
- const lens='Spare lens '+Date.now();await p.evaluate(()=>show('Inventory','Assets'));await p.click('main button:has-text("Add asset")');const form=p.locator('dialog[open]');await form.locator('input').first().fill(lens);if(await form.locator('label:has-text("State") select').inputValue()!=='in use')say('Assets','a new device cannot be in use')
+ const lens='Spare lens '+Date.now();await p.evaluate(()=>show('Inventory','Assets'));await p.click('main button:has-text("Add asset"):visible');const form=p.locator('dialog[open]');await form.locator('input').first().fill(lens);if(await form.locator('label:has-text("State") select').inputValue()!=='in use')say('Assets','a new device cannot be in use')
  await form.locator('label:has-text("Used for") select').selectOption({label:'Rack host lyra · Host'});await form.locator('.primary').click();await p.waitForSelector('main details[open] summary:has-text("'+lens+' · in use")')
  const firstButton=await p.evaluate(()=>[...document.querySelectorAll('main details[open] button')][0]?.textContent);if(firstButton!=='Edit')say('Assets','an opened device does not begin with Edit but '+firstButton)
  // Another device of the same model shares maker and model, and nothing that belongs to one device only.
  if(await p.locator('main details[open] button:text-is("Add another of this model")').count())say('Assets','offers another of a model that nobody recorded')
  const field=(label,kind='input')=>form.locator('label:has-text("'+label+'") '+kind).first()
- const roof='Roof radio '+Date.now(),yard='Yard radio '+Date.now();await p.click('main button:has-text("Add asset")');await field('Name').fill(roof);await field('Kind','select').selectOption('Network device')
+ const roof='Roof radio '+Date.now(),yard='Yard radio '+Date.now();await p.click('main button:has-text("Add asset"):visible');await field('Name').fill(roof);await field('Kind','select').selectOption('Network device')
  await form.locator('summary:has-text("Maker, purchase")').click();await field('Maker').fill('Skylink');await field('Model').fill('Radio Pro');await field('Serial number').fill('SN '+roof);await field('Bought on').fill('2024-05-06');await field('Price').fill('90.00');await field('Currency').fill('EUR');await form.locator('.primary').click()
  await p.waitForSelector('main details[open] summary:has-text("'+roof+'")');await p.click('main details[open] button:text-is("Add another of this model")')
  const copied=[];for(const l of ['Name','Maker','Model','Serial number','How many equal ones','Bought on','Price'])copied.push(await field(l).inputValue());copied.push(await field('Kind','select').inputValue())
@@ -140,8 +140,14 @@ async function habits(b){
  if(!await form.locator('text=Keep 1 for a device with its own serial number').isVisible())say('Assets','does not say when to use a number')
  await field('Name').fill(yard);await field('Serial number').fill('SN '+yard);await form.locator('.primary').click();await p.waitForSelector('main details[open] summary:has-text("'+yard+'")')
  if(await p.locator('main summary:has-text("'+roof+'")').count()!==1)say('Assets','the first device of the model is gone')
+ // While typing the model, one tap fills in maker and model. Nothing is filled in before.
+ await p.route('**/owned/models?*',r=>r.fulfill({json:{on:true,rows:[{maker:'Skylink',model:'Sky-Radio-5',source:'list'},{maker:'Skylink',model:'Sky-Radio-5-Max',source:'list'}]}}))
+ await p.click('main button:has-text("Add asset"):visible');await form.locator('summary:has-text("Maker, purchase")').click();await field('Model').pressSequentially('radio 5');const offer=form.locator('button:text-is("Skylink Sky-Radio-5")');await offer.waitFor()
+ if(await field('Maker').inputValue()||await field('Model').inputValue()!=='radio 5')say('Assets','fills in a model before somebody chose it')
+ await offer.click();if(await field('Maker').inputValue()+'|'+await field('Model').inputValue()!=='Skylink|Sky-Radio-5'||await offer.count())say('Assets','a suggested model does not fill in both fields')
+ await form.locator('button:text-is("Close")').click();await p.waitForLoadState('networkidle');await p.unroute('**/owned/models?*')
  // A device without a CI gets one from its own line, with the name and a fitting class filled in.
- const card='Star card '+Date.now();await p.click('main button:has-text("Add asset")');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main details[open] summary:has-text("'+card+' · in use")')
+ const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main details[open] summary:has-text("'+card+' · in use")')
  await p.click('main details[open] button:text-is("Create its CI")');if(await form.locator('input').first().inputValue()!==card||await form.locator('label:has-text("Class") select').inputValue()!=='Hardware component')say('Assets','the CI of a part does not start with its name and class')
  await form.locator('label:has-text("Purpose") input').fill('Draws the sky');await form.locator('.primary').click();await p.waitForSelector('main .itemhead');if(!(await p.innerText('main')).includes(card)||await p.locator('main button:text-is("Create its CI")').count())say('Assets','the new CI did not open')
  // A part that two machines take is named once, and a component that moved is offered first.

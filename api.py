@@ -23,6 +23,7 @@ from leaving import register_leaving
 from used import register_used
 from ends import register_ends
 from public_names import register_public_names
+from catalogue import register_catalogue
 from compared import register_compared
 from handover import register_handover
 from successor import register_successor
@@ -108,6 +109,7 @@ register_told(app, identity, connect)
 register_said(app, identity, connect)
 register_ends(app, identity, connect)
 register_public_names(app, identity, connect)
+register_catalogue(app, identity, connect)
 register_move(app, identity, connect)
 register_compared(app, identity, connect)
 register_attributes(app, identity)

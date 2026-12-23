@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import owned
-from attributes import maker
+from catalogue import called, chosen, fold, made
 from integrations import manager
 
 STATUS = {"full":"All updates","security":"Security updates only","ended":"No more updates"}
@@ -30,15 +30,6 @@ AGAIN = owned.UNCONFIRMED-timedelta(days=30)
 
 def refuse(status, text):
     raise HTTPException(status,text)
-
-
-def fold(text):
-    return re.sub(r"[\W_]+","",text).casefold()
-
-
-def made(text):
-    """One maker, however it is written."""
-    return fold(maker(text) or text)
 
 
 def words(text):
@@ -97,18 +88,18 @@ def sure(row, known):
 
 def read(db, tenant):
     """Every question with its last state. Finished ones stay readable."""
-    rows = {}
+    rows, choices = {}, chosen(db,tenant)
     for r in db.execute("""SELECT l.*,e.action,e.body,e.actor,e.id AS seen,e.recorded_at AS changed FROM lookup l
             LEFT JOIN LATERAL (SELECT * FROM lookup_event WHERE lookup=l.id ORDER BY id DESC LIMIT 1) e ON true
             WHERE l.tenant=%s ORDER BY l.recorded_at,l.id""",(tenant,)):
-        rows[str(r["id"])] = dict(id=str(r["id"]),maker=r["maker"],model=r["model"],asked_by=r["asked_by"],since=r["recorded_at"],seen=r["seen"] or 0,
+        rows[str(r["id"])] = dict(id=str(r["id"]),maker=r["maker"],model=called(choices,r["maker"],r["model"]),asked_by=r["asked_by"],since=r["recorded_at"],seen=r["seen"] or 0,
                                   action=r["action"],found=r["body"] if r["action"] == "found" else None,by=r["actor"],changed=r["changed"],
                                   open=r["action"] in (None,"found"))
     return rows
 
 
 def key_of(r):
-    return made(r["maker"]), fold(r["model"])
+    return made(r["maker"]), fold(r.get("called") or r["model"])
 
 
 def devices(everything):
@@ -153,7 +144,7 @@ def for_agent(connect, c):
         lock(db,c.tenant)
         rows, group = read(db,c.tenant), devices(owned.records(db,c.tenant))
         for r in again(rows,group,day_of(db)):
-            ask(db,c.tenant,"rooksaga",r["maker"],r["model"])
+            ask(db,c.tenant,"rooksaga",r["maker"],r["called"])
         rows, known = read(db,c.tenant), sites(db,c.tenant)
         wanted = [r for r in rows.values() if r["open"] and not r["found"] and key_of(r) in group]
         return dict(questions=[dict(id=r["id"],maker=r["maker"],model=r["model"],pages_of_the_maker=sorted(known.get(made(r["maker"]),()))) for r in wanted[:20]],
@@ -281,7 +272,7 @@ def register_lookup(app, identity, connect):
             if len(wanted) > free:
                 refuse(422,"Too many questions are open. Decide about the answers first.")
             for r in wanted:
-                ask(db,user.tenant,user.subject,r["maker"],r["model"])
+                ask(db,user.tenant,user.subject,r["maker"],r["called"])
         return dict(asked=len(wanted))
 
     @app.post("/lookups/decide")

@@ -113,6 +113,11 @@ a target design is complete.
   lead. What it says is kept as an answer with its time, never as a CI or a fact
   of one. The usual address is the one that most names share. A failure keeps the
   answer before it.
+- **One name for each model, without rules.** `catalogue.py` compares names without
+  spaces, signs and case. For the rest a public list offers names, and a person
+  says once which one it is. The answer is data by maker and text. The text on the
+  asset is never changed: `called` is worked out when it is read, and what groups
+  equal devices uses it. The list is always downloaded as a whole.
 - **Rest, planned outage, outage.** Operating times and the time to start are
   facts like every other (`hours.py`). Outside of them something rests. A
   maintenance belongs to one change and is a planned outage. Silence inside of the
