@@ -348,18 +348,28 @@ def summary(state, facts, key):
     return sorted(result.values(),key=lambda r:(r["glance"] or 99,r["attribute"],r["state"] != "seen"))
 
 
-def connections(state, facts):
-    """Relationships that the tools report and nobody confirmed or refused yet, from what is stored. state is resolved."""
-    from inventory import RELATION_LABELS, retired
-    said = {}         # attribute and value to the machines that have it, and per machine what it has
+def held(state, facts):
+    """What each item has: attribute, value and who says it. The values of a list count one by one. state is resolved."""
+    from inventory import retired
     has = {}
     for key,item in state["item"].items():
         if retired(state,key):
             continue
         rows = [(k,f["value"],f["feed"]) for k,v in item["resolved"].items() for f in v["facts"]]+[(f["attribute"],f["value"],f["source"]) for f in facts.get(key,[]) if f["state"] == "seen"]
         for name,value,source in rows:
-            has.setdefault(key,{}).setdefault(name,{}).setdefault(value,source)
-            said.setdefault((name,value),set()).add(key)
+            for one in value.split(", ") if isinstance(value,str) and LIST.get(name,{}).get("list") else [value]:
+                has.setdefault(key,{}).setdefault(name,{}).setdefault(one,source)
+    return has
+
+
+def connections(state, facts):
+    """Relationships that the tools report and nobody confirmed or refused yet, from what is stored. state is resolved."""
+    from inventory import RELATION_LABELS
+    has, said = held(state,facts), {}         # per machine what it has, and attribute and value to the machines that have it
+    for key,own in has.items():
+        for name,values in own.items():
+            for value in values:
+                said.setdefault((name,value),set()).add(key)
     known = {}
     for e in state["relation"].values():
         if e["active"] or e.get("refused"):
@@ -373,10 +383,10 @@ def connections(state, facts):
                 if len(there) > 1 and link.get("within"):
                     there = [k for k in there if set(has[k].get(link["within"],{})) & set(own.get(link["within"],{}))]
                 before = known.get((key,link["as"]),{})
-                if len(there) == 1 and there[0] not in before:
+                if len(there) == 1 and there[0] not in before and not any((r["subject"],r["target"],r["name"]) == (key,there[0],link["as"]) for r in result):
                     result.append(dict(subject=key,subject_name=state["item"][key]["name"],target=there[0],target_name=state["item"][there[0]]["name"],name=link["as"],
                                        label=RELATION_LABELS.get(link["as"],link["as"]),source=source,why=f"{entry['label']} · {value}",
-                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on)))
+                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list"))))
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 
 
