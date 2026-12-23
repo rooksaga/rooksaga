@@ -69,7 +69,7 @@ def impact(state, ref):
 
 # From what people want down to what it stands on. An empty layer is not filled with guesses.
 LAYERS = [("Business services",{"Business service"}),("Offerings",{"service-offering"}),("Technical services",{"Service"}),("Websites and access",{"Delivery"}),
-          ("Applications",{"Software"}),("Machines",{"Compute"}),("Network",{"Network"})]
+          ("Applications",{"Software"}),("Machines",{"Compute"}),("Parts inside of machines",{"Hardware component"}),("Network",{"Network"})]
 
 
 def needs(state, ref):
