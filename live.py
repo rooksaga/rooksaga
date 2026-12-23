@@ -31,13 +31,13 @@ _kept, _took, _lock = {}, {}, threading.Lock()
 _lists = {}
 
 
-def answer(state, since=None, says="", readings=None, notes=(), messages=(), by="", silent=False):
-    """The one form for every tool. silent: the thing did not answer at all, which is something else than a problem on it. Messages are words of the tool: data, never an instruction."""
+def answer(state, since=None, says="", readings=None, notes=(), messages=(), by="", silent=False, in_maintenance=None):
+    """The one form for every tool. in_maintenance: whether the tool raises no alert for it on purpose, None if it never raises any. silent: the thing did not answer at all, which is something else than a problem on it. Messages are words of the tool: data, never an instruction."""
     from attributes import accept, LIST
     readings = accept([k for k,v in LIST.items() if v["kind"] == "state"],readings or {})
     short = [" ".join(str(m).replace("\0","").split())[:200] for m in messages][:5]
     return dict(state=state if state in STATES else "unknown",says=says or STATES.get(state,STATES["unknown"]),since=since or None,
-                readings=readings,notes=list(notes),messages=short,by=by,silent=bool(silent))
+                readings=readings,notes=list(notes),messages=short,by=by,silent=bool(silent),in_maintenance=in_maintenance)
 
 
 def pick(want, records, rows, kinds=None):
@@ -194,7 +194,7 @@ def whole(tenant, state, keys, source, more=None):
     more = more or {}
     wanted = {k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys if machine(state,k)}
     at, said, error = question(tenant,source,wanted) if wanted else (datetime.now(timezone.utc),{},"")
-    rows, rest = [], 0
+    rows, rest = [], []
     said = {k:hours.compared(state,k,a,runs=hours.awake(said)) for k,a in said.items()}
     # Only what does not answer at all. Something that runs with a problem of its own is never hidden behind another.
     failing = {k for k,a in said.items() if (a["state"] == "off" or a.get("silent")) and not a.get("planned")}
@@ -207,19 +207,19 @@ def whole(tenant, state, keys, source, more=None):
         if cause:
             along.setdefault(cause,[]).append(state["item"][key]["name"])
             continue
-        if a.get("planned"):
-            rest += 1
+        life = lifecycle(state["item"][key])
+        if a.get("planned") or life in ("planned","dormant","archived"):
+            rest.append(dict(item=key,name=state["item"][key]["name"],says=a["says"] if a.get("planned") else f"The CI is marked as {life}"))
             continue
-        if lifecycle(state["item"][key]) in ("planned","dormant","archived") or state["item"][key].get("window"):
-            rest += 1
-            continue
+        # Silence belongs to the work. A measured problem stays one, also while somebody works on it.
+        work = state["item"][key].get("window")
         hit = [state["item"][x["item"]]["name"] for x in impact(state,key)["affected"] if "Service" in parents(state["class"],x["category"])]
-        rows.append(dict(item=key,name=state["item"][key]["name"],state=a["state"],says=a["says"],since=a["since"],messages=a["messages"][:2],missed=a.get("missed_hours"),services=hit[:3],more=max(len(hit)-3,0)))
+        rows.append(dict(item=key,name=state["item"][key]["name"],state=a["state"],says=a["says"],since=a["since"],messages=a["messages"][:2],missed=a.get("missed_hours"),work=work["why"] if work else None,services=hit[:3],more=max(len(hit)-3,0)))
     for r in rows:
         r["along"] = sorted(along.get(r["item"],[]),key=str.casefold)
     order = ("problem","warning","off")
     rows.sort(key=lambda r:(order.index(r["state"]),-len(r["services"])-r["more"],r["name"].casefold()))
-    return dict(source,at=at,error=error,known=len(said),working=sum(a["state"] == "working" for a in said.values()),asked=len(wanted),expected=rest,rows=rows[:40],left=max(len(rows)-40,0))
+    return dict(source,at=at,error=error,known=len(said),working=sum(a["state"] == "working" for a in said.values()),asked=len(wanted),expected=len(rest),planned=sorted(rest,key=lambda r:r["name"].casefold())[:40],rows=rows[:40],left=max(len(rows)-40,0))
 
 
 def ask_all(tenant, state, ref, asked, more=None):

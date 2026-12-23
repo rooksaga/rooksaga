@@ -115,14 +115,16 @@ async function rightNow(box,view){
  const services=r=>r.services.length?'affects '+r.services.join(', ')+(r.more?' and '+r.more+' more':''):''
  const parts=d.sources.map(source=>({source,box:add(box,'div','','now-part'),slow:source.slow>0}))
  function draw(p,r){
+  const open=!!p.box.querySelector('details[data-calm]')?.open
   p.box.replaceChildren()
   if(r.error)return add(p.box,'p',r.title+' · '+r.error,'tag')
   const bad=r.rows.filter(x=>x.state!=='off'),off=r.rows.filter(x=>x.state==='off')
   if(!r.known)return add(p.box,'p',r.title+' knows none of these machines.')
-  add(p.box,'p',r.title+' · '+(bad.length?bad.length+(bad.length===1?' needs a look · ':' need a look · '):'')+r.working+' working'+(r.expected?' · '+r.expected+' at rest on purpose':''),bad.length?'':'good')
+  add(p.box,'p',r.title+' · '+(bad.length?bad.length+(bad.length===1?' needs a look · ':' need a look · '):'')+r.working+' working',bad.length?'':'good')
   if(bad.length){const list=add(p.box,'div','','panel')
-   for(const x of bad){const b=button(list,'',()=>show('Inventory','Items',x.item),'item now '+x.state);add(b,'strong',DOT[x.state]+' '+x.name);add(b,'small',[measure.words(x.says),x.since&&!/ since \S+$/.test(x.says)&&'since '+date(x.since),services(x),x.along?.length&&'takes along '+x.along.join(', '),...x.messages.map(m=>'“'+m+'”')].filter(Boolean).join(' · '))}}
+   for(const x of bad){const b=button(list,'',()=>show('Inventory','Items',x.item),'item now '+x.state);add(b,'strong',DOT[x.state]+' '+x.name);add(b,'small',[measure.words(x.says),x.since&&!/ since \S+$/.test(x.says)&&'since '+date(x.since),x.work&&'somebody works on it: '+x.work,services(x),x.along?.length&&'takes along '+x.along.join(', '),...x.messages.map(m=>'“'+m+'”')].filter(Boolean).join(' · '))}}
   if(r.left)add(p.box,'small','And '+r.left+' more.')
+  if(r.planned?.length){const calm=add(p.box,'details');calm.open=open;calm.dataset.calm='1';add(calm,'summary',r.expected+' expected, nothing to do');for(const x of r.planned){const b=button(calm,'',()=>show('Inventory','Items',x.item),'item');add(b,'strong',x.name);add(b,'small',measure.words(x.says))}}
   if(off.length){const more=add(p.box,'details');add(more,'summary',off.length+' switched off, although in use here');for(const x of off)button(more,x.name+(services(x)?' · '+services(x):''),()=>show('Inventory','Items',x.item),'item')}
  }
  async function ask(p){

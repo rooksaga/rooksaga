@@ -166,6 +166,7 @@ def worker(connect):
         stop = threading.Event()
 
         def loop():
+            import alerts
             import ends
             import used
             cleaned = None
@@ -177,6 +178,7 @@ def worker(connect):
                     tick(connect)
                     ends.tick(connect)
                     used.tick(connect)
+                    alerts.tick(connect)
                 except Exception as exc:
                     log.error("Schedule not checked: %s", type(exc).__name__)
 
