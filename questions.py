@@ -236,7 +236,7 @@ def about(db, tenant, item, state=None):
                             by=known[(item,k)]["by"],at=known[(item,k)]["at"]) for k in SET if (item,k) in known],
                 notes=[dict(asked=r["text"],said=e["said"],by=e["actor"],at=e["recorded_at"]) for r in rows if not r["keys"] and not r["scope"] for e in r["events"] if e["action"] == "answered"]+[
                        # Only what was said about this item. For the item that was asked about, all of it, with what it is true for.
-                       dict(asked=r["text"],said=c["said"],by=c["actor"],at=c["recorded_at"],about=ref,name=state["item"][ref]["name"] if state and ref in state["item"] else None,
+                       dict(asked=r["text"],said=c["said"],by=c["actor"],at=c["recorded_at"],about=ref,question=str(r["id"]),name=state["item"][ref]["name"] if state and ref in state["item"] else None,
                             differs=p["status"] == "conflict")
                        for r in rows if r["scope"] and r["state"] not in interview.CLOSED for ref,p in r["parts"].items() if item in (ref,r["item"]) for c in p["claims"]],
                 gaps=[dict(asked=r["text"],about=ref,name=state["item"][ref]["name"] if state and ref in state["item"] else None,status=p["status"])
@@ -303,7 +303,7 @@ def register_questions(app, identity, connect):
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
                 refuse(404,"Unknown CI")
-            return about(db,user.tenant,ref,state)
+            return dict(about(db,user.tenant,ref,state),ai=manager(user) and bool(talk.ready(db,user.tenant)))
 
     @app.post("/questions")
     def answer(a:Answer,user=Depends(identity)):

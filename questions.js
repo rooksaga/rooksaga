@@ -55,12 +55,14 @@ async function questionsBox(root,after=()=>{}){
  }
 }
 // What people said about one item, on its page.
-async function toldBox(root,item){
+async function toldBox(root,item,done){
  let d
  try{d=await api('/questions/item/'+encodeURIComponent(item))}catch{return}
  if(!root.isConnected||!d.known?.length&&!d.notes?.length&&!d.gaps?.length)return
  add(root,'h3','What people told us')
  for(const k of d.known){add(root,'p',k.label+' · '+k.shown);add(root,'small',(k.said&&k.said!==k.shown?'“'+k.said+'” · ':'')+personName(k.by)+' · '+date(k.at)+(k.key==='help'?' · A hint, not a responsibility':''))}
- for(const n of d.notes){add(root,'p',n.asked);quote(root,n.said,(n.about&&n.about!==item?n.name+' · ':'')+personName(n.by)+' · '+date(n.at)+(n.differs?' · People say different things':''))}
+ const last={};for(const n of d.notes)if(n.question)last[n.question]=n
+ for(const n of d.notes){add(root,'p',n.asked);quote(root,n.said,(n.about&&n.about!==item?n.name+' · ':'')+personName(n.by)+' · '+date(n.at)+(n.differs?' · People say different things':''))
+  if(last[n.question]===n&&!n.differs&&myRole==='administrator'){if(d.ai)whatFollows(root,n.question,done);else button(root,'Write an article about it',()=>show('Knowledge',{page:'Articles',write:n.asked}),'quiet')}}
  for(const g of d.gaps||[])add(root,'p',(g.about!==item?g.name+' · ':'')+g.asked+' · '+(g.status==='unknown'?'Nobody asked so far knows it':'Not answered yet'),'tag')
 }
