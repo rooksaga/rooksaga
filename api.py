@@ -39,6 +39,7 @@ from look import register_look
 from mypage import register_mypage
 from words import register_words
 from find import register_find
+from dots import register_dots
 from door import register_door
 from personal import register_personal
 from interview import register_interview
@@ -112,6 +113,7 @@ register_mypage(app, identity, connect)
 register_look(app, identity)
 register_words(app, identity)
 register_find(app, identity, connect)
+register_dots(app, identity, connect)
 register_door(app)
 register_personal(app, identity, connect)
 register_interview(app, identity, connect)

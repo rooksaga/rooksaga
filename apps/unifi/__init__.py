@@ -237,11 +237,13 @@ def live(settings,wanted):
             devices={("unifi_devices",plain(d["macAddress"])):d for d in pages(get,place+"/devices") if d["state"] not in NOT_OURS}
             own=[(signals("",dict(mac=d["macAddress"],address=d.get("ipAddress"))),d) for d in devices.values()]
             cables=[(signals("",dict(mac=c["macAddress"],address=c.get("ipAddress"))),c) for c in pages(get,place+"/clients",filter=WIRED)]
+            clients={("unifi_clients",plain(c["macAddress"])):c for _,c in cables}
             for key,want in wanted.items():
-                device,by=pick(want,devices,own)
+                device,by=pick(want,devices,own,("unifi_devices",))
                 if not device:
-                    cable,by=pick(dict(want,records=[]),{},cables)
-                    if cable and not want["records"]:
+                    linked={tuple(r) for r in want["records"]}
+                    cable,by=pick(want,clients,cables,("unifi_clients",))
+                    if cable and not any(kind=="unifi_devices" for kind,_ in linked):
                         on=next((d["name"] for d in devices.values() if d["id"]==cable["uplinkDeviceId"]),"")
                         said[key]=answer("working",cable.get("connectedAt"),"On the network",notes=(["Connected by cable to "+on] if on else [])+(["Address "+str(cable["ipAddress"])] if cable.get("ipAddress") else []),by=by)
                     continue

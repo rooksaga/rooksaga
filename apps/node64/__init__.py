@@ -138,7 +138,7 @@ def live(_, wanted):
     rows = [(signals(str(h["name"]), {"address": h.get("address")}), h) for h in hosts.values()]
     said = {}
     for key, want in wanted.items():
-        host, by = pick(want, hosts, rows)
+        host, by = pick(want, hosts, rows, ("hosts",))
         if not host:
             continue
         if host.get("paused"):
