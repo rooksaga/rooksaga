@@ -79,7 +79,7 @@ async function graphView(parent,focus={}){
  }
  function portfolio(){
   const row=add(body,'div','','tools')
-  button(row,'Manage offerings',()=>show('Knowledge',{page:'Service ownership'}))
+  if(g.manager)button(row,'Manage offerings',()=>show('Knowledge',{page:'Service ownership'}))
   button(row,'Open services',()=>show('Inventory','Services'))
   if(!services.length)add(body,'p','Create a service in Inventory first.')
   for(const [key,n] of services){
@@ -108,7 +108,8 @@ async function graphView(parent,focus={}){
     form(panel(body,caption),type,{})
    for(const r of records.filter(r=>org?r.type==='entity'&&r.kind!=='Agent':agents?r.kind==='Agent'||r.type==='delegation':['assignment','relationship','verification'].includes(r.type))){
     const state=!r.active?'Retired':r.until&&r.until<=g.as_of?'Expired':r.start&&r.start>g.as_of?'Scheduled':'Current'
-    const box=panel(body,state+' · '+title(r))
+    const box=panel(body,state+' · '+title(r)),edge=edges.find(e=>e.record===r.id)
+    if(edge&&edgeSure(edge))sure(add(box.querySelector('summary')||box,'small'),edgeSure(edge))
     details(box,r)
     if(r.type==='entity')jump(box,'entity:'+r.id)
     if(r.active)form(panel(box,'Review or retire'),r.type,r)
@@ -141,9 +142,10 @@ async function graphView(parent,focus={}){
  }
  function activity(){
   add(body,'h2','Agent proposals')
-  if(!g.drafts.length)add(body,'p','No agent submissions.')
+  if(!g.drafts.length)add(body,'p','No agent proposed anything yet.')
   for(const d of g.drafts)add(body,'p',date(d.recorded_at)+' · '+personName(d.author)+' · '+d.title+' v'+d.revision+' · '+d.note+' · delegation '+d.delegation.slice(0,8)+' v'+d.delegation_revision)
-  add(body,'h2','Recent graph changes')
+  add(body,'h2','Recent changes on the map')
+  if(!g.history.length)add(body,'p','No changes yet.')
   for(const h of g.history){
    const box=panel(body,date(h.recorded_at)+' · '+title(h.body)+' · v'+h.revision)
    add(box,'p',personName(h.actor)+' · '+(h.body.active?'Saved':'Retired'))

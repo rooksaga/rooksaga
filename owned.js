@@ -78,7 +78,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   let two=false
   const save=()=>run(box,said,async()=>{
    const v=Object.fromEntries(Object.entries(f).map(([k,el])=>[k,el.value.trim()]))
-   if(!v.name)throw Error('Enter a name.')
+   need([f.name])
    const made=await api('/owned/assets',{state:a?.state,...v,quantity:+v.quantity||1,amount:cents(v.amount),currency:v.currency.toUpperCase(),two_devices:two,
     ...Object.fromEntries(['bought_on','warranty_until','replace_on','updates_until','party','part_of'].map(k=>[k,v[k]||null])),...(saved?{record:saved.record,revision:saved.revision}:{})})
    if(from)await api('/owned/assets/'+made.record+'/use',{use:0,item:from.uses,since:d.today})
@@ -131,7 +131,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   const said=alertIn(box)
   button(add(box,'div','','tools'),c?'Save contract':'Add contract',run(box,said,async()=>{
    const v=Object.fromEntries(Object.entries(f).map(([k,el])=>[k,el.value.trim()]))
-   if(!v.name||!v.provider)throw Error('Enter a title and the provider.')
+   need([f.name,f.provider])
    if(/\d[\d ]{11,}\d/.test([v.payment,v.note,v.customer].join('\n'))&&!confirm('One of these looks like a card or account number. Never store those here. Save anyway?'))return
    const made=await api('/owned/contracts',{...v,usage_based:f.usage_based.checked,counts:ownTick.checked?'ai':'',notice_days:+v.notice_days||0,amount:cents(v.amount),currency:v.currency.toUpperCase(),
     ...Object.fromEntries(['party','start','end','renews_on','payment_ends'].map(k=>[k,v[k]||null])),renew_months:+v.renew_months||null,period:+v.period||null,
@@ -220,7 +220,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  }
  if(asset&&d.manager)lookupBox(add(body,'section'),d.assets,text=>again(text))
  const from=asset&&opened?.uses?opened:null
- if(d.manager)(asset?assetForm:contractForm)(fold(body,from?'Add asset for '+from.name:asset?'Add asset':'Add contract',from),undefined,from)
+ if(d.manager)addPanel(body,from?'Add asset for '+from.name:asset?'Add asset':'Add contract',box=>(asset?assetForm:contractForm)(box,undefined,from),{open:!!from})
  if(!asset&&d.manager){
   const sums={};for(const c of all)if(c.state==='active'&&c.cost)sums[c.cost.currency]=(sums[c.cost.currency]||0)+c.cost.year
   if(Object.keys(sums).length)add(body,'p','Fixed cost per year · '+Object.entries(sums).map(([k,v])=>money(v,k)).join(' and ')+(all.some(c=>c.state==='active'&&c.usage_based)?', plus what varies with use':''))
@@ -233,7 +233,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(r.record===opened)requestAnimationFrame(()=>el.scrollIntoView())
  }
  for(const r of all.filter(r=>!closed(r)))card(list,r)
- if(!all.length)add(list,'p',asset?'Nothing recorded yet.':'No contract recorded yet.')
+ if(!all.length)add(list,'p',asset?'No device yet. Add one when it has a price, a warranty or a serial number worth keeping.':'No contract yet. Start with one that a service would stop without, such as a domain name or a mailbox.')
  if(old.length){const box=fold(list,(asset?'Retired and disposed':'Ended')+' · '+old.length,old.some(r=>r.record===opened));for(const r of old)card(box,r)}
  query.oninput=()=>{const q=query.value.trim().toLowerCase();for(const el of list.children)el.hidden=!!q&&!el.textContent.toLowerCase().includes(q)}
 }

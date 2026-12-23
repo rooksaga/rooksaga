@@ -84,12 +84,25 @@ function sidePanel(parent,title,fill){
  box.onclick=e=>{if(e.target===box)box.close()}
  return {body,open(){if(fill&&!body.children.length)fill(body);box.showModal();body.querySelector('input,select,textarea,summary')?.focus()}}
 }
+// The usual way to add something: a button, and the form beside the page.
+function addPanel(parent,title,fill,{open=false,look='primary',row}={}){
+ const panel=sidePanel(parent,title,fill);button(row||add(parent,'div','','tools'),title,()=>panel.open(),look);if(open)panel.open()
+ return panel
+}
 // Says at the field itself what is missing, and goes there. The other entries stay.
 function missing(fields){
  for(const f of fields){f.removeAttribute('aria-invalid');f.parentElement.querySelector('.wrong')?.remove()}
  const empty=fields.filter(f=>!f.disabled&&!f.value.trim())
  for(const f of empty){const w=add(f.parentElement,'span','Please fill this in.','wrong');w.id='wrong-'+Math.random().toString(36).slice(2);f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',w.id)}
  empty[0]?.focus();return empty.length>0
+}
+function need(fields){if(missing(fields))throw Error('Please fill in what is marked.')}
+
+// Nothing here yet: what belongs here, and the first step for those who may take it. All others learn whom to ask.
+function nothing(box,text,step,go){
+ const el=add(box,'div','','nothing');add(el,'p',text)
+ if(step&&myRole==='administrator')button(el,step,go);else if(step)add(el,'p','An administrator can add it.')
+ return el
 }
 
 // Something could not be loaded. Says what happened, that nothing was changed, and offers to try again.
