@@ -1,4 +1,5 @@
 """What an agent can read: reviewed records and published articles, with what is not known."""
+from types import SimpleNamespace
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -116,9 +117,11 @@ def item(db, tenant, key):
     unknown = []
     if not party:
         unknown.append("Responsible person: "+why)
-    if not docs:
+    import lessons
+    own = lessons.shown(db,SimpleNamespace(tenant=tenant)) if lessons.about(row) else []
+    if not docs and not own:
         unknown.append("No published article covers it")
-    elif all(d["expired"] or d["review_due"] for d in docs):
+    elif docs and all(d["expired"] or d["review_due"] for d in docs):
         unknown.append("Every article about it is due for a check")
     if not links:
         unknown.append("No confirmed connection to another CI")
@@ -157,6 +160,7 @@ def item(db, tenant, key):
                             for s in shown(db,tenant,key)],
                 responsible=dict(name=people[party]["name"],why=why) if party else None,
                 support=helpers,facts=facts,connections=links[:100],connections_total=len(links),articles=docs[:MOST],articles_total=len(docs),
+                **(dict(comes_with_it=[dict(title=l["title"],about=l["intro"]) for l in own]) if own else {}),
                 if_it_fails=dict(status=reach["status"],note=reach["note"],affected_total=len(reach["affected"]),
                                  affected=[dict(id=a["item"],name=a["name"]) for a in reach["affected"][:MOST]],
                                  unclear=[dict(id=a["item"],name=a["name"]) for a in reach["unclear"][:MOST]]),

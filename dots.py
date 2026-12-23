@@ -63,8 +63,8 @@ def feeds(db, tenant):
             result += [dict(provider=provider,connection=n,title=LABELS.get(provider,app.manifest["name"])+(" · "+n if n else ""),app=app)
                        for n,saved in names.items() if not saved.get("paused")]
     from own_report import feed
-    own = feed(db,tenant)
-    return result+([own] if own else [])
+    from applications import feed as versions
+    return result+[f for f in (feed(db,tenant),versions(db,tenant)) if f]
 
 
 def read(feed):
@@ -129,7 +129,10 @@ def follow(state, told, before=None):
     switched off, but only after everything that is seen now. Returns signs and facts by machine."""
     from live import machine
     from reconcile import STATE
-    items = [k for k in state["item"] if machine(state,k)]
+    from inventory import retired
+    # Machines are recognized by what is reported. Anything else only if the record names its CI, such as the version of an application.
+    named = {row["item"] for _,rows in told for row in rows or [] if row.get("item")}
+    items = [k for k in state["item"] if machine(state,k) or k in named and not retired(state,k)]
     known, facts = {k:{} for k in items}, {k:[] for k in items}
 
     def learn(key, found, source, how, **more):
@@ -470,7 +473,7 @@ def register_dots(app, identity, connect):
         resolve(state)
         links = [c for c in connections(state,facts) if ref in (c["subject"],c["target"])]
         facts = open_to(facts,manager(user))
-        return dict(meant=hours.meant(state,ref),demand=[dict(item=k,name=state["item"][k]["name"]) for k in hours.on_demand(state,ref)],window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
+        return dict(meant=hours.meant(state,ref),demand=[dict(item=k,name=state["item"][k]["name"]) for k in hours.on_demand(state,ref)],window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) or ref in facts else [],reading=bool(old),read_at=last and last["recorded_at"],
                     unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])
 
     @app.get("/inventory/connections")

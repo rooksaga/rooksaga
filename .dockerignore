@@ -92,6 +92,9 @@
 !alerts.py
 !clock.py
 !public_names.py
+!applications.py
+!applications.js
+!055.sql
 !public_names.js
 !catalogue.py
 !catalogue.js
@@ -219,6 +222,9 @@
 !apps/endoflife/manifest.json
 !apps/publicnames/__init__.py
 !apps/publicnames/manifest.json
+!apps/appversions/__init__.py
+!apps/appversions/manifest.json
+!apps/appversions/known.json
 !apps/devicecatalogue/__init__.py
 !apps/devicecatalogue/manifest.json
 !several.py

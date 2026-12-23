@@ -269,7 +269,7 @@ function detailPanel(parent,g,actions){
   if(!['item','class','place'].includes(kind))return render([])
   later(into,'/inventory',data=>{
    if(!data[kind][ref]||data.revision!==g.inventory_revision)return add(into,'p','Inventory changed. Reopen the map.')
-   later(into,docsURL,library=>render(documentationFor(data,library.published,kind,ref)))
+   later(into,docsURL,library=>{render(documentationFor(data,library.published,kind,ref));ownLibrary(into,kind,ref)})
   })
  }
  function history(into,key){
