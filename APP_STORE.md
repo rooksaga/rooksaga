@@ -683,6 +683,14 @@ pasted. A token is made for one computer, can only report for it, and ends with
 one click. This helps where a network tool sees only a network card, which can
 belong to a dock.
 
+**Asking back.** With a connected language model, somebody who answers a question
+under My tasks can choose "Help me say it exactly". The model asks one short
+question at a time, at most four, and says what it understood and for which of
+the things it is true. The exact text is shown before the first sending. Names
+of CIs leave as letters, names of people and machines, addresses and secrets are
+hidden. Nothing of the model is saved. The person checks their own words and the
+ticks, and saves. Without a model, or if it fails, the form works as before.
+
 **One gate for values.** Everything that enters passes `attributes.gate`: typed
 values, apps, reports of computers, suggestions of assistants and imported
 files. The rules are in the model: the type, the form of a MAC address, an IP

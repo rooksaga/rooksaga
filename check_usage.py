@@ -226,8 +226,8 @@ assert view(feature="article_draft")["totals"]["calls"] == 1
 assert view(integration="openrouter")["totals"]["calls"] == sum(r["feature"] == "sample" for r in rows())
 assert view(model="club/sun")["totals"] == dict(calls=0, input_tokens=None, output_tokens=None,
                                                 calls_without_tokens=0, unknown_calls=0)
-# Explaining a log is checked in check_loki, with the model replaced.
-assert set(data["choices"]["feature"]) == set(usage.FEATURES)-{"log_explained"}
+# Explaining a log is checked in check_loki, asking back in check_talk, both with the model replaced.
+assert set(data["choices"]["feature"]) == set(usage.FEATURES)-{"log_explained","interview"}
 
 
 def insert(at, number=None, request=None, revision=1, currency="USD", charge="1", state="confirmed",
