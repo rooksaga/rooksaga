@@ -318,7 +318,8 @@ function catalogue(focus,filter){
  }
  const source=select('All sources',[...new Set(rows.map(r=>r.source))].sort())
  const status=select('All statuses',['Open','Confirmed','Rejected'])
- status.value=filter||(interview?'Open':'')
+ // What is decided needs nobody any more. A record that somebody asked for is shown in any case.
+ status.value=filter||(focus&&!interview?'':'Open')
  const count=add(main,'p'),list=add(main,'div')
  function draw(){
   list.replaceChildren()
@@ -1894,8 +1895,8 @@ $('#send').onclick=()=>submit($('#err'),async()=>{
  return result.added+(result.added===1?' new observation':' new observations')
 })
 api('/about').then(info=>{
- add(installed,'summary','Rooksaga '+info.version+' · '+info.branch+' · '+info.revision.slice(0,8))
- add(installed,'p','Authentication: '+info.auth+' · Schema target: '+info.schema_target+' · Commit: '+info.revision)
+ add(installed,'summary','Rooksaga '+info.version)
+ add(installed,'p','Sign-in: '+info.auth+' · Branch: '+info.branch+' · Commit: '+info.revision)
 }).catch(()=>{})
 const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
 const clock=t=>measure.clock(t*1000)

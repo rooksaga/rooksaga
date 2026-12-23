@@ -14,7 +14,8 @@ COPY fonts/ ./fonts/
 COPY model/ ./model/
 ARG REVISION=local
 ARG BRANCH=local
-ENV BUILD_REVISION=$REVISION BUILD_BRANCH=$BRANCH
+ARG VERSION=local
+ENV BUILD_REVISION=$REVISION BUILD_BRANCH=$BRANCH BUILD_VERSION=$VERSION
 LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.source="https://github.com/rooksaga/rooksaga"
 RUN install -d -m 700 -o 10001 /var/lib/muninn-private
 USER 10001

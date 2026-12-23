@@ -186,7 +186,7 @@ def build(connect):
             **(dict(how_to=ways.words(way,"what the person told you")) if way in ways_for(c) else {}),
             you=c.name,acting_as="assistant of a person" if c.person else "agent",signed_in_with=c.way,
             profile=c.profile,may=text_for(c),
-            revision=os.getenv("BUILD_REVISION","unknown"),note=agent_read.NOTE))
+            version=os.getenv("BUILD_VERSION","local"),revision=os.getenv("BUILD_REVISION","unknown"),note=agent_read.NOTE))
 
     @tool("explain_term","What a word means","Plain meaning and an example of a term of configuration or service management, the same words people see on the pages. Leave term empty for all names.")
     async def explain_term(ctx:Context, term:str="") -> dict:
