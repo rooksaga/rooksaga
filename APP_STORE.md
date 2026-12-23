@@ -794,7 +794,9 @@ It needs no account and no key. It sends only names that a connected tool report
 
 Also without this app, "names in use" on the same page shows the way of every name that a connected proxy answers for: where the name records inside lead it, whether a content network (CDN) stands in front outside, and the machine that answers. With this app the public answer is added.
 
-From the same facts comes a suggestion for each machine behind the proxy, such as "north/gate routes to north/album", with the names as evidence. It waits under Evidence, Decisions. It is only made if exactly one CI has the address of the proxy. If the proxy fails, the machines behind it are listed as "to check": they still run, but their names do not lead there. A name does not become a CI of its own.
+"Names in your own name service" lists what the records inside lead to. On demand it also shows the names that lead to a machine without a CI, and what other tools call this machine.
+
+From the same facts comes a suggestion for each machine behind the proxy, such as "north/gate routes to north/album", with the names as evidence. They wait together as one entry under My tasks and can be accepted all at once. A suggestion is only made if exactly one CI has the address of the proxy. If the proxy fails, the machines behind it are listed as "to check": they still run, but their names do not lead there. A name does not become a CI of its own.
 
 ## Device catalogue
 

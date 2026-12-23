@@ -12,12 +12,32 @@ async function namesBox(box){
    for(const [cdn,title] of [['yes','Through a content network'],['no','Without a content network'],['','Not known']]){
     const rows=d.names.filter(n=>n.cdn===cdn);if(!rows.length)continue
     if(d.names.some(n=>n.cdn))add(part,'h3',title+' · '+rows.length)
-    for(const n of rows){const row=add(part,'article');add(row,'strong',n.name);add(row,'p','Inside: '+(n.inside.length?'leads to '+n.inside.join(', '):'no name record known')+' · Outside: '+(n.cdn==='yes'?'through a content network':!n.to?'not asked':n.to.length?'leads to '+n.to.join(', '):'not public'));button(add(row,'div','','tools'),n.item_name,()=>show('Inventory','Items',n.item))}
+    for(const n of rows){const row=add(part,'article');add(row,'strong',n.name);add(row,'p','Inside: '+(n.inside.length?'leads to '+n.inside.join(', '):d.inside.length?'no record of its own, so the same way as outside':'no name record known')+' · Outside: '+(n.cdn==='yes'?'through a content network':!n.to?'not asked':n.to.length?'leads to '+n.to.join(', '):'not public'));button(add(row,'div','','tools'),n.item_name,()=>show('Inventory','Items',n.item))}
    }
   }
  }
+ // What the name service of the own network says, and which of its machines nobody has recorded yet.
+ const within=()=>{
+  if(!d.inside.length)return
+  const part=add(box,'details','','invbox');add(part,'summary',d.inside.length+(d.inside.length===1?' name':' names')+' in your own name service')
+  add(part,'p','Devices in your network ask it first. It can lead them another way than visitors from outside.')
+  const by={};for(const n of d.inside)for(const i of n.items)(by[i.id]||(by[i.id]={name:i.name,names:[]})).names.push(n.name)
+  for(const [id,i] of Object.entries(by).sort((a,b)=>a[1].name.localeCompare(b[1].name))){const row=add(part,'article');add(row,'strong','Leads to '+i.name);add(row,'p',i.names.join(', '));button(add(row,'div','','tools'),'Open '+i.name,()=>show('Inventory','Items',id))}
+  const said=add(part,'p');said.setAttribute('role','status');const act=add(part,'div','','tools')
+  const look=button(act,'Look for names without a CI',async()=>{
+   look.disabled=true;said.textContent='Asking your tools. This takes a few seconds.'
+   let r;try{r=await api('/inventory/names/loose')}catch(e){said.textContent=e.message;look.disabled=false;return}
+   if(!box.isConnected)return
+   act.remove();said.textContent=(r.names.length?r.names.length+(r.names.length===1?' name leads':' names lead')+' to a machine that no CI stands for yet. As soon as there is one, the name appears there by itself.':'Every name leads to a CI.')+(r.silent.length?' No answer from '+r.silent.join(', ')+'.':'')
+   for(const n of r.names){
+    const row=add(part,'article'),open=n.machines.find(m=>!m.decided);add(row,'strong',n.name)
+    add(row,'p','Leads to '+(n.to.join(', ')||'nothing known')+(n.machines.length?' · '+n.machines.map(m=>m.source+' calls it '+m.name).join(', '):' · No other tool knows this machine.'))
+    if(open)button(add(row,'div','','tools'),'Decide about '+open.name,()=>show('Inventory','Discovery',{provider:open.provider,connection:open.connection,ref:open.ref}))
+   }
+  })
+ }
  if(!d.on){
-  inUse()
+  inUse();within()
   add(box,'p','The public name service can say where the names of your websites lead, and which ones are left over. It learns only the names, never a machine or an inside address.')
   button(box,'Open “Public names” in the App Store',()=>show('App Store','publicnames'))
   return
@@ -41,7 +61,7 @@ async function namesBox(box){
   const part=add(box,'details','','invbox');part.open=what==='left';add(part,'summary',title(rows.length));add(part,'p',text)
   for(const r of rows)line(part,r)
  }
- inUse()
+ inUse();within()
  if(!d.rows.length)add(box,'p','No tool reported a public name yet. A connected reverse proxy does.')
  else button(box,'Ask again now',async e=>{said.textContent='Asking …';try{await api('/inventory/names/refresh',{});box.replaceChildren();await namesBox(box)}catch(x){said.textContent=x.message}})
 }
