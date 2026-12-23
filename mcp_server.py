@@ -5,6 +5,7 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
+from datetime import date
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -43,9 +44,9 @@ READ, PROPOSE = ("consult","maintain","personal"), ("maintain",)
 SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
-TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
+TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
          "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_article": SUGGEST, "propose_article_change": SUGGEST,
-         "get_proposal": SUGGEST, "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
+         "get_proposal": SUGGEST, "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
@@ -60,10 +61,10 @@ def may(caller, tool):
         return False
     if tool == "read_log":
         return caller.role == "administrator" if caller.person else "logs" in caller.rights
-    if caller.person and caller.limited and tool in SUGGESTS | {"send_feedback","write_down"}:
+    if caller.person and caller.limited and tool in SUGGESTS | {"send_feedback","write_down","put_aside","tell"}:
         return False
     # Who only reads here cannot save an answer, so neither can their assistant prepare one.
-    if tool in ("my_questions","write_down"):
+    if tool in ("my_questions","write_down","put_aside","tell"):
         return caller.role in ("administrator","reviewer")
     # Only an administrator changes records and articles here, so only their assistant can suggest that.
     if caller.profile == "personal" and tool in SUGGESTS | {"list_choices","get_proposal"}:
@@ -226,6 +227,20 @@ def build(connect):
     async def write_down(ctx:Context, question:str, seen:int, said:str, true_for:list[str]) -> dict:
         return await suggest(ctx,"write_down",question[:64],lambda c:interview.write_down(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,
             UUID(agent_read.identifier(question,True)),seen,said,true_for))
+
+    @tool("put_aside","Put a question aside","Only if your person wants to answer later. until: a day such as 2026-01-31, within a year. seen: from my_questions.",True)
+    async def put_aside(ctx:Context, question:str, seen:int, until:date) -> dict:
+        return await suggest(ctx,"put_aside",question[:64],lambda c:interview.put_aside(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,
+            UUID(agent_read.identifier(question,True)),seen,until))
+
+    @tool("tell","Pass on something your person knows","Something about a CI that nobody asked for, in the words of your person. item: what it is about. true_for: IDs of the CIs it is true for, if that differs. "
+          "First look with get_item whether it is known already. It is a draft only they see. They save it on the page, so say that it still waits there.",True)
+    async def tell(ctx:Context, item:str, said:str, true_for:list[str]|None=None) -> dict:
+        return await suggest(ctx,"tell",item[:64],lambda c:interview.offer(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,agent_read.identifier(item,False),said,true_for or []))
+
+    @tool("find_path","How two things are connected","The shortest way between two CIs over recorded connections, each with its evidence. Without a way it says so, which is not proof that they are independent.")
+    async def find_path(ctx:Context, start:str, end:str) -> dict:
+        return await run(ctx,"find_path",start[:64],lambda db,c:agent_read.path(db,c.tenant,agent_read.identifier(start,False),agent_read.identifier(end,False)))
 
     @tool("search","Search","Find CIs and published articles by words in their name or text. Returns IDs for the other tools.")
     async def search(ctx:Context, text:str, limit:int=10) -> dict:
