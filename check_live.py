@@ -186,7 +186,7 @@ with patch.object(unifi,"opened",console):
     said = unifi.live({},dict(a=want([("unifi_devices","02:00:00:00:00:02")]),b=want(mac="02:00:00:00:00:03"),c=want(address="192.0.2.50"),d=want(address="192.0.2.99")))
 assert said["a"]["readings"] == dict(cpu_percent=8,memory_percent=30,uptime_seconds=90) and said["a"]["notes"] == ["1 of 2 ports in use","Newer firmware is available"]
 assert said["b"]["state"] == "problem" and said["b"]["by"] == "MAC" and "no longer supports" in said["b"]["notes"][0]
-assert said["c"]["says"] == "On the network" and said["c"]["notes"] == ["Connected by cable to Dome switch","Address 192.0.2.50"] and "d" not in said
+assert said["c"]["says"] == "On the network" and not said["c"]["notes"] and "d" not in said
 
 overview = dict(hosts=[dict(id="h1",name="dome",address="192.0.2.50",state="crit",paused=False,cpu_percent=3.4,ram_percent=50,services=12),
                        dict(id="h2",name="camera",address="192.0.2.51",state="ok",paused=False,cpu_percent=3.6,ram_percent=50,services=12),

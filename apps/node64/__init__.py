@@ -116,6 +116,11 @@ def verify_key(value):
         return check_mcp(client, value)
 
 
+def dots(_):
+    from discovery import discover
+    return discover()[0]
+
+
 HEALTH = {"ok":"working", "warn":"warning", "crit":"problem"}
 
 

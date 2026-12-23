@@ -206,7 +206,8 @@
       "aliases": [
         "host_name",
         "fqdn"
-      ]
+      ],
+      "identifies": "place"
     },
     "address": {
       "label": "Address",
@@ -218,7 +219,9 @@
         "ip_address",
         "ipaddress",
         "ipv4"
-      ]
+      ],
+      "identifies": "place",
+      "glance": 1
     },
     "serial": {
       "label": "Serial number",
@@ -229,7 +232,9 @@
         "serial_number",
         "serialnumber",
         "sn"
-      ]
+      ],
+      "identifies": "number",
+      "glance": 5
     },
     "mac": {
       "label": "MAC address",
@@ -240,7 +245,9 @@
         "mac_address",
         "macaddress",
         "hwaddr"
-      ]
+      ],
+      "identifies": "mac",
+      "glance": 6
     },
     "software": {
       "label": "Software",
@@ -311,7 +318,9 @@
       "kind": "configuration",
       "aliases": [
         "server_names"
-      ]
+      ],
+      "glance": 2,
+      "list": true
     },
     "backend": {
       "label": "Forwards to",
@@ -321,7 +330,8 @@
       "aliases": [
         "upstream",
         "target"
-      ]
+      ],
+      "leads_to": "place"
     },
     "redirects_to": {
       "label": "Sends visitors on to",
@@ -370,6 +380,31 @@
         "vlan_tag"
       ]
     },
+    "plugged_into": {
+      "label": "Switch port",
+      "type": "string",
+      "meaning": "Device and socket at the other end of the network cable",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "switch_port",
+        "uplink_port"
+      ],
+      "glance": 3,
+      "through_host": true
+    },
+    "network": {
+      "label": "Network",
+      "type": "string",
+      "meaning": "Name of the network that an address belongs to",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "network_name",
+        "subnet_name"
+      ],
+      "glance": 4
+    },
     "address_range": {
       "label": "Address range",
       "type": "string",
@@ -393,7 +428,8 @@
       "label": "Record value",
       "type": "string",
       "meaning": "Published record value",
-      "kind": "configuration"
+      "kind": "configuration",
+      "leads_to": "place"
     },
     "ttl": {
       "label": "Cache lifetime",
@@ -456,7 +492,8 @@
       "since": "0.2.0",
       "aliases": [
         "inventory_groups"
-      ]
+      ],
+      "list": true
     },
     "automation_roles": {
       "label": "Automation roles",
@@ -466,7 +503,8 @@
       "since": "0.2.0",
       "aliases": [
         "roles"
-      ]
+      ],
+      "list": true
     },
     "capacity_bytes": {
       "label": "Capacity",
@@ -710,7 +748,8 @@
       "meaning": "Nodes that can use the storage",
       "kind": "configuration",
       "since": "0.2.0",
-      "product": "Proxmox"
+      "product": "Proxmox",
+      "list": true
     },
     "shared": {
       "label": "Shared",

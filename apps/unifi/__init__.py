@@ -223,6 +223,20 @@ def discover(settings):
     return [r for r in rows if r["source"] != "unifi_clients"], status
 
 
+def dots(settings):
+    """The records with what this console knows about the cable: the other end, and the network of the address."""
+    from attributes import accept
+    rows,_,wired=read(settings)
+    by_ref,by_mac={r["ref"]:r for r in rows},{c["mac"]:c for c in wired}
+
+    def add(row):
+        cable=by_mac.get(row["external"],{}) if row["source"]=="unifi_clients" else row
+        above,network=by_ref.get(cable.get("uplink")),by_ref.get(cable.get("network"))
+        more=dict(plugged_into=above["name"]+(f", port {cable['port']}" if cable.get("port") else "") if above else "",network=network["name"] if network else "")
+        return dict(row,fields=row["fields"]|accept(more,more))
+    return [add(r) for r in rows if r["source"]!="unifi_networks"]
+
+
 CONDITION={"ONLINE":"working","OFFLINE":"problem","CONNECTION_INTERRUPTED":"problem","ISOLATED":"problem"}
 
 
@@ -244,8 +258,7 @@ def live(settings,wanted):
                     linked={tuple(r) for r in want["records"]}
                     cable,by=pick(want,clients,cables,("unifi_clients",))
                     if cable and not any(kind=="unifi_devices" for kind,_ in linked):
-                        on=next((d["name"] for d in devices.values() if d["id"]==cable["uplinkDeviceId"]),"")
-                        said[key]=answer("working",cable.get("connectedAt"),"On the network",notes=(["Connected by cable to "+on] if on else [])+(["Address "+str(cable["ipAddress"])] if cable.get("ipAddress") else []),by=by)
+                        said[key]=answer("working",cable.get("connectedAt"),"On the network",by=by)
                     continue
                 readings,notes={},[]
                 if device["state"]=="ONLINE" and closer<CLOSER:

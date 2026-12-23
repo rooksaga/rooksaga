@@ -181,10 +181,13 @@ with patch.dict(os.environ,OPENROUTER_API_KEY=""), patch.object(httpx.HTTPTransp
 # Every app explains itself, and only with what it really does.
 from attributes import problems, unexplained
 from providers import APPS as SOURCES
+import dots
 import integrations
 for key,installed in integrations.REGISTRY.items():
-    assert not problems(installed.manifest) + unexplained(installed.manifest), key
+    assert not problems(installed.manifest) + unexplained(installed.manifest) + dots.wrong(installed.manifest), key
     assert hasattr(installed,"live") == ("live" in installed.manifest), key
     assert (key in SOURCES) == ("discovery" in installed.manifest), key
 wrong = json.loads(json.dumps(SOURCES["unifi"].manifest)); wrong["about"]["examples"][0]["fields"]["colour"] = "red"; wrong["about"]["connects"][0]["how"] = "likes"; wrong["about"]["never"] = []
 assert len(unexplained(wrong)) == 3, unexplained(wrong)
+wrong["dots"] = dict(unifi_devices="is",unifi_networks="leads_to",visitors="is",unifi_clients="maybe"); assert len(dots.wrong(wrong)) == 3, dots.wrong(wrong)
+del wrong["dots"]; assert len(dots.wrong(wrong)) == 1
