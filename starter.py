@@ -44,7 +44,7 @@ def evidence(db, tenant, state):
         # What the tools report and nobody accepted yet, such as the software that automation puts on a machine.
         texts += [f["value"] for f in facts.get(key,[]) if f["attribute"] in TELLING]
         named = tokens(item["name"])
-        rows.append(dict(id=key,name=item["name"],what=item["category"],named=named,words=named.union(*(tokens(t) for t in texts))))
+        rows.append(dict(id=key,name=item["name"],what=item["category"],kinds=set(parents(state["class"],item["category"])),named=named,words=named.union(*(tokens(t) for t in texts))))
     for row in parts(db,tenant):
         if row["item"] in state["item"] and not retired(state,row["item"]):
             rows.append(dict(id=row["item"],name=state["item"][row["item"]]["name"],what="part of it",named=set(),words=set().union(set(),*(tokens(n) for n in row["entries"]))))
@@ -76,7 +76,13 @@ def propose(db, tenant, state):
     for key,row in SET.items():
         because, signs = [], set()
         for strong,words in ((True,set(row["signs"])),(False,set(row["words"]))):
+            # A product that was found needs no guess beside it.
+            if not strong and because:
+                break
             for e in known:
+                # A cable or a switch is named after the room or the thing it serves. That says nothing about a service, except the network itself.
+                if not strong and "Network" in e.get("kinds",()) and row.get("made_of") != "Network":
+                    continue
                 hit = sorted(words & e["words"])
                 if hit and not any(b["id"] == e["id"] and b["name"] == e["name"] for b in because):
                     because.append(dict(id=e["id"],name=e["name"],what=e["what"],sign=hit[0],strong=strong))

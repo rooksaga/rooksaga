@@ -88,6 +88,8 @@ save("item",ref=made["Photos"][0],action="life",life="retired",anyway=True,reaso
 import dots
 screen = item("room-7"); item("Media cable",category="Network device")
 assert not any(b["id"] == screen for p in offered().values() for b in p["because"])
+# A switch called "Media" serves the screen in that room. It is part of the network and no sign of a service with films.
+assert not any(b["name"] == "Media cable" for key,p in offered().items() if key != "network" for b in p["because"])
 with patch.object(dots,"stored",lambda db,t:{screen:[dict(attribute="automation_roles",value="jellyfin",source="Automation",how="same IP address",state="seen"),dict(attribute="version",value="kodi",source="Automation",how="x",state="seen")]} if t == tenant else {}):
-    media = offered()["media"]; assert media["sure"] and media["because"][0] == dict(id=screen,name="room-7",what="Virtual machine",sign="jellyfin",strong=True) and [b["strong"] for b in media["because"]] == [True,False]
+    media = offered()["media"]; assert media["sure"] and media["because"][0] == dict(id=screen,name="room-7",what="Virtual machine",sign="jellyfin",strong=True) and len(media["because"]) == 1
 print("PASS typical services are proposed with a reason, in one list, and never twice")
