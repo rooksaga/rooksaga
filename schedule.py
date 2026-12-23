@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import autopilot
 import components
+import dots
 import findings
 import runs
 from providers import APPS, connections
@@ -128,6 +129,7 @@ def run_due(connect, tenant, provider, connection):
                 findings.keep(db,tenant,provider,connection,run_id,outcome,result["rows"],result["plan"],result["moved"])
         if outcome != "failed":
             components.after_run(connect,tenant,WORKER,provider)
+            dots.later(connect,tenant)
         return outcome
 
 
