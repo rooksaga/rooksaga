@@ -234,7 +234,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert list(proxmox.connections())==["club"] and store()["enabled"]
     assert len(state()["item"])==4 and post(scan,{})["rows"][1]["unchanged"]
     # A file saved before several connections were possible.
-    proxmox.key_path().write_text(json.dumps(dict(cfg,ca="")))
+    import vault; vault.write(proxmox.key_path(),json.dumps(dict(cfg,ca="")))
     assert store()["connections"]==[dict(cluster="club",endpoint=cfg["endpoint"],paused=False)] and post(scan,{})["rows"][1]["unchanged"]
     link(second)
     assert list(proxmox.connections())==["club","harbor"]

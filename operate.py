@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 import runs
 import schedule
 from providers import APPS, LABELS, connections
+import vault
 
 PER_HOUR = 12
 MOST = 200
@@ -33,7 +34,7 @@ def private(provider):
             found |= {str(v) for k,v in row.items() if k in SECRET and v}
         if provider == "node64":
             found |= {app.origin(),app.origin().split("//")[-1]}
-            found |= {app.key_path().read_text()} if app.key_path().is_file() else set()
+            found |= {vault.text(app.key_path()) or ""}
     except (OSError,ValueError,KeyError):
         pass
     found |= {part.split("=",1)[1] for part in list(found) if part.count("=") == 1}

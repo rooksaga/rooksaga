@@ -8,6 +8,12 @@ Run bash mac-sync.sh once from the Mac. Verify the About footer. If your server 
 
 Under the update lock the updater saves a private dump in .migration-backups, restores it into an isolated PostgreSQL container, compares data and rehearses the incoming migration. A failure stops deployment. If writes coincided with the dump, run again when quiet. Ensure space for backups and the in-memory rehearsal database. Preserve private backups off-host and review retention manually. The dump excludes deployment settings and the credential volume. Application rollback leaves additive schema changes in place. Incompatible upgrades require manual review.
 
+# Place for the main key
+
+Rooksaga encrypts the keys of connected apps with a main key that lies in a volume of its own. An installation from before does not have it. Update the application first, then add two lines to compose.release.yaml, `- app_key:/var/lib/rooksaga-key` under the volumes of the app and `app_key:` in the list of volumes at the end, and recreate the app. Five minutes later the App Store says that the keys are encrypted. From then on an earlier version cannot read them, so do not go back behind this one.
+
+Leave the volume app_key out of every backup that holds app_private.
+
 # Optional registry channel
 
 Only pushes to develop publish the tested Linux amd64 application image. The sha tag identifies the build. The moving develop tag advances only after tests pass. Verify the GHCR package is private. Treat develop write access as deployment authority. Protect it before enabling polling.

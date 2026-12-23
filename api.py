@@ -1,6 +1,8 @@
 """Private development API. Credentials identify an installation and reviewer."""
 import json
 import os
+from fastapi.responses import JSONResponse
+import vault
 from auth import install_auth, role
 from sessions import register_sessions
 from sign_in_check import register_check
@@ -81,6 +83,14 @@ from evidence import required
 # The generated API pages would answer without a sign-in.
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan(connect, worker(connect)))
 identity = protected(install_auth(app, connect))
+
+
+@app.exception_handler(vault.Locked)
+def locked(request, why):
+    """Something cannot be saved or opened because of the main key. The text names no key."""
+    return JSONResponse({"detail": str(why)}, 409)
+
+
 register_check(app, identity, connect)
 register_sessions(app, identity, connect)
 register_graph(app,identity,connect)

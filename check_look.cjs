@@ -300,6 +300,16 @@ async function habits(b){
  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Sources','the names are wider than the window');if(process.env.LOOK_SHOTS)await used.locator('xpath=..').screenshot({path:process.env.LOOK_SHOTS+'/names-'+p.viewportSize().width+'.png'})
  await p.waitForLoadState('networkidle');await p.unroute('**/inventory/names')
  // One tap walks to a neighbour, a second one opens its details, and Back returns. What a source said is not a box of its own.
+ // The App Store says whether the keys are encrypted, and what to do if they cannot be opened.
+ for(const [width,height] of [[1280,800],[390,844]])for(const [state,again,words,action] of [['encrypted',[],'are encrypted.','Change the main key'],['none',[],'not encrypted yet',''],['waiting',[],'are being encrypted',''],
+  ['partly',['UniFi','Sign-in'],'connect them again: UniFi, Sign-in','Change the main key'],['missing',['UniFi'],'main key is missing','Start with a new main key']]){
+  let asked='';await p.setViewportSize({width,height});await p.route('**/apps',async r=>{const got=await r.fetch();r.fulfill({response:got,json:{...await got.json(),keys:{state,again}}})});await p.route('**/apps/keys/*',r=>{asked=r.request().method();r.fulfill({json:{message:'There is a new main key.'}})})
+  await p.evaluate(()=>show('App Store'));const line=p.locator('.keys');await line.waitFor();if(!(await line.textContent()).includes(words))say('App Store','says about keys that are '+state+': '+await line.textContent())
+  const buttons=await line.locator('button').allTextContents();if(buttons.join()!==action)say('App Store','offers for keys that are '+state+': '+buttons.join())
+  if(process.env.LOOK_SHOTS&&width<900)await line.screenshot({path:process.env.LOOK_SHOTS+'/keys-'+state+'.png'})
+  if(action){await line.locator('button').click();await p.locator('dialog.asks').waitFor();if(asked)say('App Store','changes the main key without asking');await p.click('dialog.asks button:text-is("Continue")');await p.waitForTimeout(300);if(asked!=='POST')say('App Store','does not change the main key')}
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('App Store','the line about keys is wider than the window');await p.unroute('**/apps');await p.unroute('**/apps/keys/*')
+ }
  // Names that lead to a machine stand on the map too, although they are no boxes.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))
  for(const [width,height] of [[1280,800],[390,844]]){

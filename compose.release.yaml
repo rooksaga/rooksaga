@@ -24,6 +24,8 @@ services:
   app:
     volumes:
       - app_private:/var/lib/muninn-private
+      # The main key, apart from what it encrypts. A backup must not hold both.
+      - app_key:/var/lib/rooksaga-key
     image: ${ROOKSAGA_IMAGE:?Use the release updater}
     ports: ["127.0.0.1:8080:8080"]
     environment:
@@ -55,4 +57,5 @@ services:
         condition: service_completed_successfully
 volumes:
   app_private:
+  app_key:
   records:
