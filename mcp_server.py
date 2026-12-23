@@ -317,17 +317,18 @@ def build(connect):
         return await suggest(ctx,"propose_change",item[:64],lambda c:linked(c,"proposal",proposals.propose(connect,c.tenant,c.agent,c.key,action,reason,evidence,revision,person=c.subject if c.person else "",
             item=item,name=name,category=class_id,place=place_id,purpose=purpose,fields=facts or {},relationship=relationship,target=target)))
 
-    @tool("propose_together","Propose an asset, its CI, relationships and an article at once",
+    @tool("propose_together","Propose an asset, its CI, a contract, relationships and an article at once",
           "For what your person tells you about one thing. One yes saves all of it. Only what they said or showed you: leave out the parts and fields you do not know, or ask. "
           "asset: a device they own, with where and when it was bought. It is a record of its own, so a device in use needs both, the asset and its CI. This is the only way to suggest an asset. "
+          "contract: something they pay for again and again or until a day, such as hosting, a domain or support, with who is paid and how it renews. A single purchase is no contract. It can stand alone, or pay for the CI. This is the only way to suggest a contract. "
           "Look for the CI with search first: if it exists, give ci with its revision, otherwise new_ci. links: how this CI is related to others that exist. "
           "article: only if there is something worth knowing next time. Never put a price, serial number, address or payment detail into a name, purpose, reason, evidence or article.",True,card=("model","app"))
     async def propose_together(ctx:Context, reason:str, evidence:str, ci:str="", revision:int=0, new_ci:together.NewCI|None=None, asset:together.Device|None=None,
-                               links:list[together.Link]|None=None, article:together.Text|None=None) -> dict:
+                               links:list[together.Link]|None=None, article:together.Text|None=None, contract:together.Deal|None=None) -> dict:
         def work(c):
             if len(links or []) > 20:
                 raise HTTPException(422,"At most 20 relationships at once.")
-            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links or [],article,reason,evidence))
+            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links or [],article,reason,evidence,contract))
         return await suggest(ctx,"propose_together",ci[:64],work)
 
     @tool("propose_locations","Propose locations, and which CIs are there",
