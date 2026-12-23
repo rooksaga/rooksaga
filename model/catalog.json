@@ -80,6 +80,10 @@
       "label": "Connected device",
       "parent": "compute"
     },
+    "hardware-component": {
+      "label": "Hardware component",
+      "parent": null
+    },
     "network": {
       "label": "Network",
       "parent": null
