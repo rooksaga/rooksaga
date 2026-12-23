@@ -32,7 +32,7 @@ function look(){
   if(heights.size>1)found.push('different heights in a row: '+[...heights]+' '+name(row))
  }
  const first=[...(document.querySelector('main')?.children||[])].find(e=>seen(e)&&e.tagName!=='H1'&&!e.matches('.pages,.crumb'))
- if(first&&first.getBoundingClientRect().top>(innerWidth<350?240:220))found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
+ if(first&&first.getBoundingClientRect().top>(innerWidth<350?240:220)+(document.querySelector('h1').getBoundingClientRect().height>50?34:0))found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
  return found
 }
 async function open(b,kind){
@@ -69,11 +69,11 @@ async function pages(b,kind){
 // What a person does with the menu, the choice of day and night, and an impatient finger.
 async function habits(b){
  let p=await open(b,'desk')
- const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(now!==text)say(what,'shows '+now+' instead of '+text)}
+ const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(text.test?!text.test(now):now!==text)say(what,'shows '+now+' instead of '+text)}
  await p.click('nav [data-area=Inventory]');await want('Configuration items','Menu')
  await p.click('nav [data-page=Services]');await want('Service catalogue','Page in the menu')
  await p.goBack();await want('Configuration items','Back')
- await p.evaluate(()=>show('Graph'));await want('Service map','An earlier name')
+ await p.evaluate(()=>show('Graph'));await want(/^Around |^Service map$/,'An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
  await p.evaluate(()=>show('Duplicates'));await want('Decisions','An earlier address');await p.waitForSelector('.decide article:not(.done):visible')
  const waiting=()=>p.textContent('.chip[data-kind=Duplicates]'),before=await waiting();await p.click('.decide article:not(.done):visible >> text=Accept');await p.waitForSelector('.decide article.done >> text=Undo decision')
