@@ -30,6 +30,11 @@
       "Choose it for a camera, a remote control box or a protocol gateway, such as a bridge from Zigbee to the network, and note which kind it is. What sits behind a gateway depends on it. A computer that runs programs of its own is a Host. A device that passes on the traffic of others is a Network device.",
       "The gateway in the dome translates for the wind sensors, so each sensor depends on it. A remote control box shows the screen of the telescope computer, and the computer keeps running without it."
     ],
+    "Hardware component": [
+      "A part inside of a machine that matters on its own.",
+      "Choose it only if something depends on exactly this part, if several share it, or if it moves between machines or is replaced on its own. Then it is part of the machine it sits in. A processor or memory is an attribute of the machine and no CI. What it cost and its warranty belong to an asset.",
+      "Two machines of the club use the same graphics card, but never at the same time. Both depend on it, and it is part of the dome host."
+    ],
     "Network": [
       "Resources that connect devices and carry traffic.",
       "Use this parent to group connectivity resources or define shared field preferences. Choose a more specific class for known devices, segments and addresses.",

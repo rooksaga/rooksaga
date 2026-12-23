@@ -128,4 +128,13 @@ with patch.object(integrations,"REGISTRY",dict(setup=tool)), patch.object(integr
         script.append(openrouter.BudgetExhausted()); ask(["starbook"],402)
         q = call("POST",f"/purpose/{room}/unknown",dict(words=["starbook"])); n = len(sent)
         call("POST",f"/purpose/{room}/unknown",dict(words=["starbook"],prompt=q["prompt"]+" more",seal=q["seal"],revision=3),409); assert len(sent) == n
+# A part inside of a machine is a CI only where it matters on its own. It is no machine: nothing asks it, and it has no purpose of its own.
+card = save("item",name="Graphics card",category="Hardware component"); play = save("item",name="Game corner",category="Virtual machine")
+save("relation",subject=card,name="part of",target=host); save("relation",subject=room,name="depends on",target=card); save("relation",subject=play,name="depends on",target=card)
+assert {a["name"] for a in call("GET","/inventory/impact/"+card)["affected"]} >= {"room-7","Game corner"} and "Dome host" not in {a["name"] for a in call("GET","/inventory/impact/"+card)["affected"]}
+import live
+from inventory import snapshot
+with connect() as db:
+    state = snapshot(db,tenant); assert not live.machine(state,card) and live.machine(state,room)
+look(card,code=404); assert "Graphics card" not in json.dumps(call("GET","/owned/suggested"))
 print("PASS a machine says what it is for, with a reason for each line, and a person accepts once")
