@@ -9,3 +9,5 @@ Use the common terms of ITIL and CMDB practice, and explain every one in plain l
 Keep deployment state on the operator's VM. Git contains generic code, schemas,
 documentation and synthetic fixtures only. Never commit live settings, service
 addresses, account identities, credentials, evidence, exports or backups.
+
+The application is licensed under AGPL v3 only, `model/` keeps its own licences. Never merge code or texts from outside before the agreement for contributors in [CONTRIBUTING.md](CONTRIBUTING.md) exists and the author accepted it. Before you add a library, a font or data from others, check that its licence fits AGPL v3, and keep its notice.
