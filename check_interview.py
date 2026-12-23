@@ -192,6 +192,16 @@ async def assistant():
         assert "No CI" in await use("Robin","tell",item=str(uuid4()),said="x") and "in use" in await use("Robin","tell",item=gallery,said="x",true_for=["nothing"]) and "does not include" in await use("Altair","tell",item=gallery,said="x")
         turn(first["question"],"answer",said=said,covers=[old]); assert said in json.dumps(await use("Robin","get_item",id=old)) and first["question"] not in json.dumps(await use("Robin","my_questions"))
         drop = (await use("Robin","tell",item=other,said="Not so sure"))["question"]; turn(drop,"useless"); assert "Not so sure" not in json.dumps(await use("Robin","get_item",id=other))
+        # Where it can be looked up travels with the words: first only for the person, then with the saved answer.
+        spot = "https://handbook.example.org/lens/care"
+        noted = (await use("Robin","tell",item=gallery,said="Clean it with the blue cloth only",where=spot))["question"]; assert one(noted)["draft"]["where"] == spot and spot not in json.dumps([seen("chair"),call("GET",f"/questions/item/{gallery}")])
+        turn(noted,"answer",said="Clean it with the blue cloth only",covers=[gallery],where=spot)
+        n = next(n for n in call("GET",f"/questions/item/{gallery}")["notes"] if "blue cloth" in n["said"]); assert n["where"] == spot and spot in json.dumps(await use("Robin","get_item",id=gallery))
+        noted = (await use("Robin","tell",item=gallery,said="The cloth hangs in the shed",where="Red folder, page 4"))["question"]
+        for bad in ("https://box.example.org/f?token=abc","https://robin:owl@box.example.org/","x"*301):
+            assert "Say in" in (r_ := await use("Robin","tell",item=gallery,said="y",where=bad)) or "key" in r_, bad
+            turn(noted,"answer",422,said="The cloth hangs in the shed",covers=[gallery],where=bad)
+        turn(noted,"answer",said="The cloth hangs in the shed",covers=[gallery],where="Red folder, page 4")
         # How two things are connected, with the evidence. No way is no proof.
         shelf = save("item",name="Picture shelf",category="Host")
         for thing in (old,shelf):

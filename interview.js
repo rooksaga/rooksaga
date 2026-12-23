@@ -24,7 +24,7 @@ function talkCard(box,q,write,after,ai){
   for(const c of p.claims){
    const line=add(part,p.status==='conflict'&&q.decides&&write?'label':'p','',p.status==='conflict'&&q.decides&&write?'tick':'')
    if(p.status==='conflict'&&q.decides&&write){const r=add(line,'input');r.type='radio';r.name=q.question+p.ref;r.onchange=()=>{keep[p.ref]=c.id}}
-   add(line,'span','“'+c.said+'”');add(line,'small',' '+personName(c.by)+(c.via?', written down by '+c.via:'')+' · '+date(c.at)+(c.changed?' · the record changed since':''))
+   add(line,'span','“'+c.said+'”');add(line,'small',' '+personName(c.by)+(c.via?', written down by '+c.via:'')+' · '+date(c.at)+(c.changed?' · the record changed since':''));lookedUp(part,c.where)
   }
  }
  const alert=document.createElement('p');alert.setAttribute('role','alert')
@@ -42,6 +42,7 @@ function talkCard(box,q,write,after,ai){
  }
  if(q.draft?.via)add(el,'p','Your assistant '+q.draft.via+' wrote this down for you. It counts after you save it.','tag')
  const words=add(add(el,'label','In your own words'),'textarea');words.rows=3;words.className='own';words.maxLength=2000;words.value=q.draft?.said||'';words.setAttribute('aria-label','In your own words')
+ const spot=add(el,'details');spot.open=!!q.draft?.where;add(spot,'summary','Say where it can be looked up');const where=add(add(spot,'label','A place or a link'),'input');where.maxLength=300;where.value=q.draft?.where||''
  const helper=add(el,'div')
  const ticks={},use=q.parts.filter(p=>p.status!=='gone')
  if(several){
@@ -61,7 +62,7 @@ function talkCard(box,q,write,after,ai){
   const refs=chosen();if(!refs.length){alert.textContent='Tick for which ones.';return}
   if(action==='answer'&&!words.value.trim()){alert.textContent='Write an answer, or choose “I don’t know”.';words.focus();return}
   const rest=use.filter(p=>!refs.includes(p.ref)&&['open','conflict'].includes(p.status)).length
-  send(row,{action,said:action==='answer'?words.value:'',covers:refs,base:base(refs)},action==='answer'?'Thank you. Saved.'+(rest?' '+rest+(rest===1?' is':' are')+' still open.':''):'Noted as not known.')
+  send(row,{action,said:action==='answer'?words.value:'',where:action==='answer'?where.value:'',covers:refs,base:base(refs)},action==='answer'?'Thank you. Saved.'+(rest?' '+rest+(rest===1?' is':' are')+' still open.':''):'Noted as not known.')
  }
  button(row,'Save',()=>covered('answer'),'primary')
  button(row,'I don’t know',()=>covered('unknown'))
