@@ -206,4 +206,21 @@ with patch.object(node64,"session",lambda c,t:lambda *_:dict(structuredContent=o
     said = node64.live(None,dict(a=want(address="192.0.2.50"),b=want(address="192.0.2.51"),odd=want(address="192.0.2.53")))
 assert said["a"]["since"] == "2026-12-20T09:00:00Z" and said["a"]["silent"] and len(said["a"]["messages"]) == 3 and said["b"]["state"] == "working"
 assert said["odd"]["state"] == "unknown" and said["odd"]["says"] == "Its answer was not understood"
+# In its own maintenance the tool lists every value as unknown and says "unreachable" and since when elsewhere. A host with one measured value is not silent.
+quiet = [dict(host_id="h5",state="unknown",unreachable=False,in_maintenance=True,untrusted=dict(service=f"Disk {n}",detail="no data")) for n in range(9)]
+overview["hosts"] += [dict(id="h5",name="store",address="192.0.2.54",state="crit",paused=False,services=10,maintenance=dict(reason="off")),dict(id="h6",name="half",address="192.0.2.55",state="crit",paused=False,services=10)]
+overview["problems"] += quiet+[dict(p,host_id="h6") for p in quiet[:4]]+[dict(host_id="h6",state="crit",untrusted=dict(service="Fan",detail="stopped"))]
+listed = dict(problems=[dict(host_id="h5",state="unreachable",opened="2026-12-17T22:02:33Z"),dict(host_id="h5",state="warn",opened="2026-12-01T00:00:00Z"),dict(state="unreachable")])
+for broken in (False,True):
+    live._lists.clear()
+    def tool(c, t):
+        def call_(method, what, n):
+            if what["name"] == "monitor64_problems" and broken:
+                raise KeyError("x")
+            return dict(structuredContent=listed if what["name"] == "monitor64_problems" else overview)
+        return call_
+    with patch.object(node64,"session",tool), patch.object(node64,"ready",lambda:True), patch.object(node64,"origin",lambda:"https://node.invalid"), patch.dict(os.environ,NODE64_MCP_TOKEN="x"*20):
+        said = node64.live(None,dict(store=want(address="192.0.2.54"),half=want(address="192.0.2.55")))
+    assert said["store"]["silent"] and said["store"]["says"] == "No answer" and said["store"]["messages"] == [] and said["store"]["since"] == (None if broken else "2026-12-17T22:02:33Z") and "In maintenance there" in said["store"]["notes"][0]
+    assert not said["half"]["silent"] and any("Fan" in m for m in said["half"]["messages"])
 print("PASS live answers come from the tools, one by one, and nothing of them stays")

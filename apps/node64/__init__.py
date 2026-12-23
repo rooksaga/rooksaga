@@ -124,21 +124,31 @@ def dots(_):
 HEALTH = {"ok":"working", "warn":"warning", "crit":"problem"}
 
 
-def judged(host, by, problems):
+def nothing_measured(host, problems):
+    """In its own maintenance Monitor64 does not say that a host is unreachable. Then every single value is unknown instead."""
+    count = host.get("services")
+    return type(count) is int and count > 0 and len(problems) >= .9*count and all(p.get("state") == "unknown" for p in problems) \
+        and not any(type(host.get(k)) in (int, float) for k in ("cpu_percent", "ram_percent"))
+
+
+def judged(host, by, problems, opened=None):
     """What Monitor64 says about one host."""
     from live import answer
     if host.get("paused"):
         return answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
     open_ = sorted((p for p in problems if p.get("host_id") == host["id"]), key=lambda p: (p["state"] != "crit", p.get("since") or "~"))
-    silent = any(p.get("unreachable") for p in open_)
+    silent = bool(host.get("unreachable")) or any(p.get("unreachable") for p in open_) or nothing_measured(host, open_)
     # Not every problem says since when. The others still count.
     since = min((p["since"] for p in open_ if p.get("since")), default=None)
+    if silent and opened and opened.get(host["id"]):
+        since = opened[host["id"]]
     notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
     if any(p.get("acknowledged") for p in open_):
         notes.append("Somebody is on it")
-    if any(p.get("in_maintenance") for p in open_):
-        notes.append("In maintenance")
-    texts = [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
+    if host.get("maintenance") or any(p.get("in_maintenance") for p in open_):
+        notes.append("In maintenance there, so it sends no alert")
+    # A list of values that are all unknown says nothing more than that there is no answer.
+    texts = [] if silent and not any(p.get("unreachable") for p in open_) else [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
     return answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
         k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
         notes, texts, by, silent)
@@ -161,13 +171,24 @@ def live(_, wanted):
     data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
     hosts = {("hosts", str(h["id"])): h for h in data["hosts"] or []}
     rows = [(signals(str(h["name"]), {"address": h.get("address")}), h) for h in hosts.values()]
-    said = {}
-    for key, want in wanted.items():
-        host, by = pick(want, hosts, rows, ("hosts",))
+    said, picked = {}, {key: pick(want, hosts, rows, ("hosts",)) for key, want in wanted.items()}
+    problems, opened = data.get("problems") or [], {}
+    if any(host and not host.get("paused") and nothing_measured(host, [p for p in problems if p.get("host_id") == host.get("id")]) for host, _ in picked.values()):
+        # Since when it is silent stands in another list. Without it everything else is still true.
+        def listed():
+            with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
+                return session(client, token)("tools/call", {"name": "monitor64_problems", "arguments": {}}, 3)
+        try:
+            more = recent(("node64-problems", origin(), hashlib.sha256(token.encode()).hexdigest()), listed)
+            more = more.get("structuredContent") or json.loads(more["content"][0]["text"])
+            opened = {p["host_id"]: p["opened"] for p in more.get("problems") or [] if p.get("state") == "unreachable" and p.get("host_id") and p.get("opened")}
+        except (httpx.HTTPError, OSError, KeyError, TypeError, ValueError, AttributeError, IndexError):
+            pass
+    for key, (host, by) in picked.items():
         if not host:
             continue
         try:
-            said[key] = judged(host, by, data.get("problems") or [])
+            said[key] = judged(host, by, problems, opened)
         except (KeyError, TypeError, ValueError, AttributeError):
             # One host that is told in another way must not hide all the others.
             said[key] = answer("unknown", says="Its answer was not understood", by=by)
