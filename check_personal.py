@@ -264,6 +264,14 @@ async def main():
             leave("key","Desk","read"); names_ = {t["name"] for t in (await rpc(mine,"tools/list",key=key)).json()["result"]["tools"]}; assert "propose_change" not in names_ and "search" in names_
             leave("key","Desk","off"); assert (await rpc(mine,name="about",arguments={},key=key)).status_code == 401; leave("key","Desk","suggest")
             assert next(p for p in mine_page()["programs"] if p["program"] == "Desk")["used"]
+            # Next to the sign-in a key has no end of its own: after 30 days it is enough to sign in again. Alone it has one.
+            old = personal.PREFIX+uuid4().hex
+            with connect() as db:
+                db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at,recorded_at) SELECT tenant,%s,account,name,'Attic',now()-interval '10 days',now()-interval '40 days' FROM personal_key WHERE key_hash=%s",(agents.digest(old),agents.digest(key)))
+            attic = lambda:next(p for p in mine_page()["programs"] if p["program"] == "Attic")
+            assert made["until"] and (attic()["over"],attic()["until"]) == (False,None) and (await rpc(mine,name="about",arguments={},key=old)).status_code == 200 and await ask(old,"about") == 401
+            with patch.object(personal,"pair",lambda settings:False): assert attic()["over"] and await ask(old,"about") == 401
+            page(SKY,"POST",f"/me/assistants/keys/{attic()['key']}/end",{}); assert (await rpc(mine,name="about",arguments={},key=old)).status_code == 403
             # An administrator may let those in that cannot send a key. Changing the days does not touch that.
             rules(alone=True); assert (await ask(mine,"about"))["you"] == "sky"; rules(); assert mine_page()["alone"] and (await rpc(mine,name="about",arguments={},key=other)).status_code == 403
             # From here on the key alone again, as without a provider, next to those that sign in without a key.

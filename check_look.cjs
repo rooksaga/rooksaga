@@ -125,6 +125,16 @@ async function card(b){
  }
 }
 async function habits(b){
+ // With an access provider everything an assistant asks for can be copied, before the key and after it. Without the client ID the page says so.
+ {const p=await open(b,'phone');let more={pair:true,provider:true,client_id:'club-assistants',on:true}
+  await p.route('**/me/assistants',async r=>r.fulfill({json:{...await (await r.fetch()).json(),...more}}));await p.route('**/me/assistants/keys',r=>r.fulfill({json:{program:'Desk',kind:'claude',token:'example-key-0000',until:'2027-01-22T12:00:00Z',shown_until:'2026-12-23T12:10:00Z'}}))
+  const has=async(when,...names)=>{for(const n of names)if(!await p.locator('input[aria-label="'+n+'"]').isVisible()||!await p.locator('button[aria-label="Copy: '+n+'"]').isVisible())say('Personal access',when+' nobody can copy: '+n)},all=['Address (server URL)','Client ID','Name of the extra header']
+  await p.evaluate(()=>show('Personal access'));const pick=p.locator('select[aria-label="Which assistant?"]');await pick.waitFor();for(const [way,...names] of [['claude-code','Command'],['other',...all],['claude',...all]]){await pick.selectOption(way);await has(way+': before the key',...names)}
+  await pick.selectOption('codex');if(!/club-assistants/.test(await p.locator('textarea[aria-label="Lines for the settings"]').inputValue()))say('Personal access','codex: the client ID is missing')
+  await pick.selectOption('claude');if(!/Your key stays valid until you end it/.test(await p.locator('main').innerText()))say('Personal access','does not say what happens later')
+  await p.click('button:text-is("Create key")');await p.locator('input[aria-label="Key"]').waitFor();await has('after the key',...all,'Key')
+  more={pair:false,provider:true,client_id:null,rules:{ready:true,revision:1,days:30}};await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Personal access'));await p.locator('button:text-is("Enter the client ID")').waitFor()
+  await p.context().close()}
  // A question belongs to the page, and only Continue is a yes.
  {const p=await open(b,'phone'),ask=(...a)=>p.evaluate(a=>{window.told=undefined;askFirst(...a).then(x=>window.told=x)},a),told=()=>p.evaluate(()=>window.told),box=p.locator('dialog.asks')
   for(const [how,want] of [[()=>box.locator('button:text-is("Continue")').click(),true],[()=>box.locator('button:text-is("Cancel")').click(),false],[()=>p.keyboard.press('Escape'),false]]){
@@ -184,7 +194,7 @@ async function habits(b){
  await form.locator('button:text-is("Close")').click();await p.waitForLoadState('networkidle');await p.unroute('**/owned/models?*')
  // Personal access says how each assistant is connected, and allows it in one step when it is not allowed yet.
  await p.evaluate(()=>show('Personal access'));const kind=p.locator('select[aria-label="Which assistant?"]');await kind.waitFor()
- if(!(await p.locator('input[aria-label="Address of Rooksaga for assistants"]').inputValue()).endsWith('/mcp'))say('Personal access','does not show the address')
+ if(!(await p.locator('input[aria-label="Address (server URL)"]').inputValue()).endsWith('/mcp'))say('Personal access','does not show the address')
  for(const way of await kind.locator('option').evaluateAll(o=>o.map(x=>x.value))){
   await kind.selectOption(way);const ready=await p.locator('button:text-is("Create key")').count(),why=await p.locator('text=cannot send a key').count(),id=await p.locator('input[aria-label="Client ID"]').count()
   if(ready+why+id!==1)say('Personal access','does not say how to connect '+way)

@@ -130,15 +130,21 @@ def signed_in(db, tenant, account, name, last):
     return None if left == "off" else left
 
 
-KEY_ROWS = """SELECT k.id,k.account,k.name,k.program,LEAST(k.expires_at,k.recorded_at+make_interval(days=>%(days)s)) AS until,
-        LEAST(k.expires_at,k.recorded_at+make_interval(days=>%(days)s))<=now() AS over
+# Without days a key has no end of its own: next to it a person signs in, and that sign-in runs out at the access provider.
+KEY_ROWS = """SELECT k.id,k.account,k.name,k.program,CASE WHEN %(days)s::int IS NOT NULL THEN LEAST(k.expires_at,k.recorded_at+make_interval(days=>%(days)s::int)) END AS until,
+        COALESCE(LEAST(k.expires_at,k.recorded_at+make_interval(days=>%(days)s::int))<=now() AND %(days)s::int IS NOT NULL,false) AS over
     FROM personal_key k WHERE k.tenant=%(tenant)s AND NOT EXISTS (SELECT 1 FROM personal_key_end e WHERE e.key=k.id) """
 
 
-def keys(db, tenant, last, account=None):
+def key_days(settings):
+    """How long a key lasts, or None. When it takes both, renewing the sign-in is enough, and the key stays as it is."""
+    return None if pair(settings) else days(settings)
+
+
+def keys(db, tenant, settings, account=None):
     """Keys that nobody ended. A shorter validity counts for them at once, a longer one never extends them."""
     return db.execute(KEY_ROWS+("AND k.account=%(account)s " if account else "")+"ORDER BY k.id DESC LIMIT 500",
-                      dict(tenant=tenant,days=last,account=account)).fetchall()
+                      dict(tenant=tenant,days=key_days(settings),account=account)).fetchall()
 
 
 def end_keys(db, tenant, account, by, name=None):
@@ -170,7 +176,7 @@ def person_now(db, tenant, account, name):
 def with_key(db, tenant, account, token, settings):
     """Which assistant asks for somebody who signed in, and what it may do. A key of somebody else is worth nothing."""
     from agents import digest
-    row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant,days=days(settings),hash=digest(token))).fetchone() if token.startswith(PREFIX) and len(token) < 200 else None
+    row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant,days=key_days(settings),hash=digest(token))).fetchone() if token.startswith(PREFIX) and len(token) < 200 else None
     if not row or row["over"] or row["account"] != account or not person_now(db,tenant,account,row["name"]):
         raise KeyMissing()
     return row["program"], smaller(chosen(db,tenant,account),"key",row["program"])
@@ -183,7 +189,7 @@ def by_key(connect, token, settings):
     if not allowed(settings) or pair(settings):
         return None
     with connect() as db:
-        row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant(),days=days(settings),hash=digest(token))).fetchone()
+        row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant(),days=key_days(settings),hash=digest(token))).fetchone()
         user = person_now(db,tenant(),row["account"],row["name"]) if row and not row["over"] else None
         left = user and smaller(chosen(db,tenant(),user.subject),"key",row["program"])
         if not user or left == "off":
@@ -193,15 +199,15 @@ def by_key(connect, token, settings):
                       audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read",accepts=left == "accept")
 
 
-def connections(db, tenant, last, account=None):
+def connections(db, tenant, settings, account=None):
     """Every connection with its end, the newest first. The tokens of a provider are not known here, only who used them."""
     used = {(r["caller"],r["way"],r["program"]):r["at"] for r in db.execute("""SELECT caller,way,program,max(recorded_at) AS at FROM agent_call
         WHERE tenant=%s AND program<>'' GROUP BY caller,way,program""",(tenant,))}
     now = db.execute("SELECT now() AS at").fetchone()["at"]
-    found = [dict(way="key",key=k["id"],account=k["account"],program=k["program"],until=k["until"],over=k["over"]) for k in keys(db,tenant,last,account)]
+    found = [dict(way="key",key=k["id"],account=k["account"],program=k["program"],until=k["until"],over=k["over"]) for k in keys(db,tenant,settings,account)]
     for r in db.execute("""SELECT DISTINCT ON (account,program) account,program,state,since FROM personal_access
             WHERE tenant=%s AND way='provider' AND (%s::text IS NULL OR account=%s) ORDER BY account,program,id DESC LIMIT 500""",(tenant,account,account)):
-        until = r["since"]+timedelta(days=last)
+        until = r["since"]+timedelta(days=days(settings))
         found.append(dict(way="provider",key=None,account=r["account"],program=r["program"],until=until,over=until <= now))
     return [dict(f,used=used.get((caller(f["account"]),f["way"],f["program"]))) for f in found]
 
@@ -251,7 +257,7 @@ def register_personal(app, identity, connect):
         settings = switched_on(connect)
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
-            mine = connections(db,user.tenant,days(settings),user.subject)
+            mine = connections(db,user.tenant,settings,user.subject)
             state = current(db,user.tenant,"mcp")
         every = said.get(("",""),dict(state="suggest",revision=0))
         web = bool(settings and settings.get("client_id") and connected_provider())
@@ -277,7 +283,7 @@ def register_personal(app, identity, connect):
         with connect() as db:
             lock(db,user.tenant,user.subject)
             said, key = chosen(db,user.tenant,user.subject), (c.way,c.program)
-            here = c.way == "key" and any(k["program"] == c.program for k in keys(db,user.tenant,USUAL,user.subject))
+            here = c.way == "key" and any(k["program"] == c.program for k in keys(db,user.tenant,{},user.subject))
             if bool(c.way) != bool(c.program) or c.renew and c.way != "provider" or c.way and key not in said and not here:
                 raise HTTPException(404,"This assistant is not connected.")
             now = said.get(key,dict(state="suggest",revision=0,since=None))
@@ -305,7 +311,7 @@ def register_personal(app, identity, connect):
             if said.get(("",""),{}).get("state") == "off":
                 raise HTTPException(409,"You chose “Nothing” for all of your assistants. Change that first.")
             end_keys(db,user.tenant,user.subject,user.subject,new.program)
-            if sum(not k["over"] for k in keys(db,user.tenant,days(settings),user.subject)) >= KEYS:
+            if sum(not k["over"] for k in keys(db,user.tenant,settings,user.subject)) >= KEYS:
                 raise HTTPException(409,f"You have {KEYS} keys already. End one that you do not need.")
             if said.get(("key",new.program),{}).get("state") == "off":
                 db.execute("INSERT INTO personal_access(tenant,account,way,program,state) VALUES (%s,%s,'key',%s,'suggest')",(user.tenant,user.subject,new.program))
@@ -313,7 +319,7 @@ def register_personal(app, identity, connect):
                 VALUES (%s,%s,%s,%s,%s,now()+%s) RETURNING id,expires_at""",
                 (user.tenant,digest(token),user.subject,shown(user.display_name),new.program,timedelta(days=days(settings)))).fetchone()
         remember(user.tenant,user.subject,row["id"],token,new.kind)
-        return look(row["id"],new.program,row["expires_at"],user)
+        return look(row["id"],new.program,row["expires_at"] if key_days(settings) else None,user)
 
     def look(key, program, until, user):
         kept = still_shown(user.tenant,user.subject,key)
@@ -325,7 +331,7 @@ def register_personal(app, identity, connect):
         from agents import switched_on
         settings = switched_on(connect)
         with connect() as db:
-            row = next((k for k in keys(db,user.tenant,days(settings),user.subject) if k["id"] == token and not k["over"]),None)
+            row = next((k for k in keys(db,user.tenant,settings,user.subject) if k["id"] == token and not k["over"]),None)
         if not allowed(settings) or not row or not still_shown(user.tenant,user.subject,token):
             raise HTTPException(410,"This key can no longer be shown. Create a new one.")
         return look(token,row["program"],row["until"],user)
@@ -354,7 +360,7 @@ def register_personal(app, identity, connect):
             state = current(db,user.tenant,"mcp")
             return dict(installed=state["installed"],enabled=state["enabled"],revision=state["revision"],on=allowed(state["settings"]),days=days(state["settings"]),
                         choices=DAYS,pair=pair(state["settings"]),alone=alone(state["settings"]),sign_in=bool(state["settings"].get("client_id") and connected_provider()),
-                        connections=connections(db,user.tenant,days(state["settings"])))
+                        connections=connections(db,user.tenant,state["settings"]))
 
     @app.post("/agents/personal")
     def rules(r:Rules,user=Depends(administrator)):
