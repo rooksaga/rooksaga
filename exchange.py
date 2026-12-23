@@ -9,6 +9,7 @@ import zipfile
 from fastapi import Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from model.validate import CATALOG, SCHEMA, validate, unique
+from attributes import gate
 from discovery import digest
 from integrations import manager
 from reconcile import signals, index_inventory, candidates
@@ -123,8 +124,10 @@ def assess(state, payload):
     resolve(state)
     def identity(key):
         return digest(["exchange",profile,ns,key])
-    index, batch = index_inventory(state), {}
+    index, batch, left_out = index_inventory(state), {}, {}
     for obj in data["items"]:
+        obj["attributes"], refused = gate(obj["attributes"],own=True)
+        left_out[obj["id"]] = [why for _,why in refused]
         for value in signals(obj["name"],obj["attributes"]):
             batch[value]=batch.get(value,0)+1
     proposals = []
@@ -137,7 +140,7 @@ def assess(state, payload):
         proof = digest(obj)
         proposals.append(dict(ref=ref,provider=profile,instance=ns,source=profile,feed=feed,
             external=obj["id"],name=obj["name"],fields=obj["attributes"],raw=obj,category=selected,
-            linked=target,proof=proof,matches=matches,similar=any(batch[v]>1 for v in values),
+            linked=target,left_out=left_out[obj["id"]],proof=proof,matches=matches,similar=any(batch[v]>1 for v in values),
             unchanged=bool(target and state["source"].get(ref,{}).get("proof")==proof)))
     edges = []
     for e in data["relationships"]:

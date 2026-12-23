@@ -221,7 +221,8 @@
         "ipv4"
       ],
       "identifies": "place",
-      "glance": 1
+      "glance": 1,
+      "form": "place"
     },
     "serial": {
       "label": "Serial number",
@@ -247,7 +248,8 @@
         "hwaddr"
       ],
       "identifies": "mac",
-      "glance": 6
+      "glance": 6,
+      "form": "mac"
     },
     "software": {
       "label": "Software",
@@ -331,7 +333,8 @@
         "upstream",
         "target"
       ],
-      "leads_to": "place"
+      "leads_to": "place",
+      "form": "place"
     },
     "redirects_to": {
       "label": "Sends visitors on to",
@@ -366,7 +369,9 @@
       "label": "Port",
       "type": "integer",
       "meaning": "Transport port number",
-      "kind": "configuration"
+      "kind": "configuration",
+      "least": 1,
+      "most": 65535
     },
     "vlan": {
       "label": "VLAN",
@@ -378,7 +383,9 @@
         "vlan_id",
         "vlanid",
         "vlan_tag"
-      ]
+      ],
+      "least": 1,
+      "most": 4094
     },
     "plugged_into": {
       "label": "Switch port",
@@ -416,7 +423,8 @@
         "cidr",
         "prefix",
         "ip_range"
-      ]
+      ],
+      "form": "range"
     },
     "type": {
       "label": "Record type",
@@ -436,7 +444,8 @@
       "type": "integer",
       "meaning": "Cache lifetime in seconds",
       "kind": "configuration",
-      "unit": "second"
+      "unit": "second",
+      "least": 0
     },
     "cpu_count": {
       "label": "Processors",
@@ -450,7 +459,8 @@
         "vcpus",
         "maxcpu",
         "ncpu"
-      ]
+      ],
+      "least": 0
     },
     "processor": {
       "label": "Processor",
@@ -478,7 +488,8 @@
         "memory_mb",
         "mem_total",
         "maxmem"
-      ]
+      ],
+      "least": 0
     },
     "disk_bytes": {
       "label": "Disk",
@@ -493,7 +504,8 @@
         "disk_size",
         "disk_gb",
         "maxdisk"
-      ]
+      ],
+      "least": 0
     },
     "automation_groups": {
       "label": "Automation groups",
@@ -528,7 +540,8 @@
       "aliases": [
         "capacity",
         "total_size"
-      ]
+      ],
+      "least": 0
     },
     "cpu_percent": {
       "label": "Processor use",
@@ -541,7 +554,8 @@
         "cpu",
         "cpu_usage",
         "cpuutilizationpct"
-      ]
+      ],
+      "least": 0
     },
     "memory_percent": {
       "label": "Memory use",
@@ -554,7 +568,8 @@
         "ram_percent",
         "mem_percent",
         "memoryutilizationpct"
-      ]
+      ],
+      "least": 0
     },
     "uptime_seconds": {
       "label": "Running for",
@@ -566,7 +581,8 @@
       "aliases": [
         "uptime",
         "uptimesec"
-      ]
+      ],
+      "least": 0
     },
     "power_state": {
       "label": "Power",
@@ -623,7 +639,8 @@
       "unit": "millimetre",
       "aliases": [
         "width"
-      ]
+      ],
+      "least": 0
     },
     "height_mm": {
       "label": "Height",
@@ -634,7 +651,8 @@
       "unit": "millimetre",
       "aliases": [
         "height"
-      ]
+      ],
+      "least": 0
     },
     "depth_mm": {
       "label": "Depth",
@@ -645,7 +663,8 @@
       "unit": "millimetre",
       "aliases": [
         "depth"
-      ]
+      ],
+      "least": 0
     },
     "weight_grams": {
       "label": "Weight",
@@ -657,7 +676,8 @@
       "aliases": [
         "weight",
         "weight_kg"
-      ]
+      ],
+      "least": 0
     },
     "power_watts": {
       "label": "Power use",
@@ -669,7 +689,8 @@
       "aliases": [
         "watts",
         "power_consumption"
-      ]
+      ],
+      "least": 0
     },
     "link_speed_bits": {
       "label": "Connection speed",
@@ -681,7 +702,8 @@
       "aliases": [
         "link_speed",
         "speed_mbps"
-      ]
+      ],
+      "least": 0
     },
     "max_temperature_millicelsius": {
       "label": "Highest temperature",
@@ -716,7 +738,8 @@
       "meaning": "Number of a machine, unique within one cluster",
       "kind": "identity",
       "since": "0.2.0",
-      "product": "Proxmox"
+      "product": "Proxmox",
+      "least": 0
     },
     "virtualization_node": {
       "label": "Runs on node",

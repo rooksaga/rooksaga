@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 
-from attributes import LIST, agreed
+from attributes import LIST, agreed, gate
 from reconcile import signals
 from websites import host
 
@@ -59,7 +59,9 @@ def feeds(db, tenant):
             names = app.connections() if hasattr(app,"connections") else {"":{}}
             result += [dict(provider=provider,connection=n,title=LABELS.get(provider,app.manifest["name"])+(" · "+n if n else ""),app=app)
                        for n,saved in names.items() if not saved.get("paused")]
-    return result
+    from own_report import feed
+    own = feed(db,tenant)
+    return result+([own] if own else [])
 
 
 def read(feed):
@@ -67,7 +69,15 @@ def read(feed):
     app = feed["app"]
     try:
         settings = app.config(feed["connection"]) if hasattr(app,"connections") else app.config() if hasattr(app,"config") else None
-        return app.dots(settings) if hasattr(app,"dots") else app.discover(settings)[0]
+        rows = app.dots(settings) if hasattr(app,"dots") else app.discover(settings)[0]
+        odd = 0
+        for i,row in enumerate(rows):
+            good, refused = gate(row["fields"])
+            odd += len(refused)
+            rows[i] = dict(row,fields=good)
+        if odd:
+            log.info("%s reported %s values that do not fit the model",feed["provider"],odd)
+        return rows
     except Exception as exc:
         # Only the type. A message can repeat an address or an answer.
         log.warning("Reading %s to connect the dots failed: %s",feed["provider"],type(exc).__name__)
@@ -133,7 +143,7 @@ def follow(state, told, before=None):
         for row in rows or []:
             how = feed["app"].manifest["dots"].get(row["source"])
             if how:
-                left.append((feed,row,how == "leads_to",None if how == "leads_to" else state["link"].get(row["ref"])))
+                left.append((feed,row,how == "leads_to",None if how == "leads_to" else {"target":row["item"]} if row.get("item") else state["link"].get(row["ref"])))
 
     def take(key, feed, row, points, how):
         if points:
@@ -143,7 +153,8 @@ def follow(state, told, before=None):
             learn(key,signs(IDENTIFIES,row["fields"]),feed["title"],how)
         for field,value in row["fields"].items():
             glance = "glance" in LIST[field]
-            if field not in IDENTIFIES and field not in LEADS_TO and field not in STATE.get(row["source"],()) and LIST[field]["kind"] != "state" and (glance or not points):
+            # A number is compared without case, but kept as the device writes it.
+            if IDENTIFIES.get(field,"number") == "number" and field not in LEADS_TO and field not in STATE.get(row["source"],()) and LIST[field]["kind"] != "state" and (glance or not points):
                 facts[key].append(dict(attribute=field,value=value,source=feed["title"],how=how))
 
     def owner(sign):
@@ -167,7 +178,7 @@ def follow(state, told, before=None):
     # A record that a person confirmed needs no search. One that belongs to something else is not searched for either.
     for feed,row,points,link in left:
         if link and link["target"] in known:
-            take(link["target"],feed,row,points,"confirmed record")
+            take(link["target"],feed,row,points,row.get("how") or "confirmed record")
     left = [x for x in left if not x[3]]
 
     def rounds():
@@ -207,7 +218,7 @@ def reported(found):
     result = {}
     for key,rows in found["signs"].items():
         for sign,who in rows.items():
-            if sign[0] != "dns" and not who.get("own") and not who.get("old"):
+            if sign[0] not in ("dns","number") and not who.get("own") and not who.get("old"):
                 name, value = attribute(sign)
                 result[key,name,value,who["source"]] = who["how"]
     for key,rows in found["facts"].items():
@@ -215,6 +226,13 @@ def reported(found):
             for value in f["value"].split(", ") if LIST[f["attribute"]].get("list") else [f["value"]]:
                 result.setdefault((key,f["attribute"],value,f["source"]),f["how"])
     return result
+
+
+PRIVATE = {"serial"}      # Shown to administrators only.
+
+
+def open_to(facts, boss):
+    return facts if boss else {k:[f for f in rows if f["attribute"] not in PRIVATE] for k,rows in facts.items()}
 
 
 def stored(db, tenant):
@@ -342,6 +360,7 @@ def register_dots(app, identity, connect):
     def dots(ref: str, user=Depends(identity)):
         from inventory import resolve, snapshot
         from live import machine
+        from integrations import manager
         with connect() as db:
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
@@ -356,5 +375,6 @@ def register_dots(app, identity, connect):
             facts = stored(db,user.tenant)
             last = db.execute("SELECT sources,recorded_at FROM fact_reading WHERE tenant=%s ORDER BY id DESC LIMIT 1",(user.tenant,)).fetchone()
         resolve(state)
+        facts = open_to(facts,manager(user))
         return dict(facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
                     unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])

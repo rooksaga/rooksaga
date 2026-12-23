@@ -35,6 +35,8 @@ Some entries also say how records from different sources find each other. The ca
 - `leads_to` marks a value that points at another thing, such as the address that a forwarding rule sends its visitors to.
 - `glance` orders the few attributes that a person wants to see first. All others follow.
 - `through_host` marks what a virtual machine shares with the machine it runs on, such as a switch port.
+- `form` says what a text has to look like: `mac` for MAC addresses, `place` for an IP address or a host name, `range` for a network such as 192.0.2.0/24.
+- `least` and `most` are the limits of a number.
 - `known` names a list of agreed names, such as makers.json for makers. Other spellings of the same maker count as the same value. What a source wrote stays in its record.
 - `list` marks a text with several values, separated by a comma and a space.
 

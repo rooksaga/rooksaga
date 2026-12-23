@@ -2,7 +2,8 @@
 from fastapi import Depends, HTTPException
 
 from agent_read import lineage, published
-from dots import readable, stored
+from integrations import manager
+from dots import open_to, readable, stored
 from inventory import lifecycle, resolve, snapshot
 
 EACH = 6
@@ -22,7 +23,7 @@ def score(words, text, name, rest):
     return 4 if all(w in name or w in rest.casefold() for w in words) else None
 
 
-def find(db, tenant, text):
+def find(db, tenant, text, boss=False):
     from articles import directory
     text = " ".join(text.casefold().split())
     words, found = text.split(), dict(items=[],articles=[],people=[])
@@ -33,7 +34,7 @@ def find(db, tenant, text):
             found[group].append((rank,name.casefold(),row))
     state = snapshot(db,tenant)
     resolve(state)
-    facts = stored(db,tenant)
+    facts = open_to(stored(db,tenant),boss)
     for key,item in state["item"].items():
         kind, rests = lineage(state,item["category"]), lifecycle(item)
         offer("items",item["name"]," ".join([item["reason"],*kind,*(str(v["value"]) for v in item["resolved"].values() if v.get("value") is not None),*(readable(str(f["value"])) for f in facts.get(key,[]))]),
@@ -52,4 +53,4 @@ def register_find(app, identity, connect):
         if not text.strip() or len(text) > 100:
             raise HTTPException(422,"Type up to 100 characters.")
         with connect() as db:
-            return find(db,user.tenant,text)
+            return find(db,user.tenant,text,manager(user))

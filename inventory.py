@@ -14,7 +14,7 @@ import wiring
 from discovery import discover, DEFAULTS, digest, FEEDS
 from apps import ansible, openrouter, proxmox, unifi
 from providers import APPS, LABELS, connections, feeders, leader
-from attributes import renamed, wrong_type, agreed
+from attributes import LIST, agreed, gate, renamed
 import care
 import components
 from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported
@@ -227,6 +227,13 @@ def preview(state, appstate,provider="node64",connection="",got=None):
         raise HTTPException(502, str(exc)) from None
     except (ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError, httpx.HTTPError):
         raise HTTPException(502, "Cannot read the provider. Check connection, certificate and access.") from None
+    # An app cannot bring values that the model does not know. What does not fit is left out and counted.
+    odd = []
+    for row in rows:
+        row["fields"], refused = gate(row["fields"])
+        odd += [k for k,_ in refused]
+    if odd:
+        status = dict(status,**{"Values that do not fit, left out":f"{len(odd)} ({', '.join(sorted({LIST[k]['label'] if k in LIST else k for k in odd}))})"})
     # What a device is plugged into suggests a connection. It is no attribute of the record.
     uplinks={row["ref"]:row.pop("uplink") for row in rows if "uplink" in row}
     ports={row["ref"]:[port] for row in rows if (port:=row.pop("port",None))}
@@ -359,9 +366,12 @@ def change(db, user, state, c, proposal, ports=None):
         require(name and (not c.ref or ref in items) and c.category in classes and
                 (not c.place or c.place in places) and c.reason.strip(), "Add a name, class and purpose")
         require(all(k.strip()==k and 0<len(k)<=64 and len(str(v))<=512 for k,v in c.fields.items()))
-        wrong = wrong_type(c.fields, items.get(ref,{}).get("fields",{}))
-        require(not wrong, f"The value of “{wrong}” does not fit. A quantity is a whole number in the unit of the attribute list.")
-        body = dict(name=name, category=c.category, place=c.place, fields=renamed(c.fields))
+        before = items.get(ref,{}).get("fields",{})
+        # Values saved earlier may stay. Everything new passes the gate of the model.
+        kept = {k:v for k,v in c.fields.items() if k in before and before[k] == v}
+        good, refused = gate({k:v for k,v in c.fields.items() if k not in kept},own=True)
+        require(not refused, " ".join(why for _,why in refused))
+        body = dict(name=name, category=c.category, place=c.place, fields=renamed(kept|good))
         existing=items.get(ref,{})
         if c.category=="service-offering" or existing.get("service"):
             require(existing.get("service") and c.category=="service-offering" and name==existing["name"],
@@ -509,7 +519,7 @@ def register_inventory(app, identity, connect):
             import ends
             software = ends.warnings(ends.read(db,user.tenant,state))
             import dots
-            facts = dots.stored(db,user.tenant)
+            facts = dots.open_to(dots.stored(db,user.tenant),manager(user))
         import leaving
         warned = leaving.warnings(state,software)
         for key,item in state["item"].items():

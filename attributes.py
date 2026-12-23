@@ -1,6 +1,7 @@
 """Names, types and units of attributes come from model/catalog.json. An app translates, it never names.
 
 A new attribute is a reviewed change to the catalog, see model/GOVERNANCE.md."""
+from ipaddress import ip_network
 import json
 import re
 import unicodedata
@@ -104,16 +105,63 @@ def unexplained(manifest):
     return found
 
 
+# What devices and programs say when nobody filled it in.
+BLANK = {"none","unknown","n/a","null","default string","to be filled by oem","to be filled by o.e.m.","system serial number","system product name","system manufacturer","not specified","0123456789","123456789"}
+LONGEST = 512
+
+
+def shaped(form, text):
+    """The value in its usual way of writing, or None if it is something else."""
+    from websites import host
+    if form == "mac":
+        parts = [re.sub("[-:.]","",p).lower() for p in text.replace(","," ").split()]
+        return ", ".join(":".join(p[i:i+2] for i in range(0,12,2)) for p in parts) if parts and all(re.fullmatch("[0-9a-f]{12}",p) for p in parts) else None
+    if form == "range":
+        try:
+            return str(ip_network(text,strict=False))
+        except ValueError:
+            return None
+    return text if host(text) else None
+
+
+def gate(values, names=None, own=False):
+    """The one gate for attribute values. Everything passes here: what a person types, what an app or a computer reports, what
+    an assistant suggests and what a file brings. The rules are in the model and nowhere else.
+
+    names: what this source may report. own: a person may keep a detail under a name of their own.
+    Returns what fits, and for the rest the attribute with a sentence why not."""
+    good, refused = {}, []
+    for key,value in values.items():
+        row = LIST.get(key)
+        if not row and own and names is None:
+            good[key] = value
+            continue
+        if not row or names is not None and key not in names:
+            refused.append((key,"is not in the model" if not row else "is not reported by this source"))
+            continue
+        label = row["label"]
+        if type(value) is not TYPES[row["type"]]:
+            refused.append((key,f"{label} needs "+{"string":"a text","integer":"a whole number","boolean":"yes or no"}[row["type"]]+"."))
+        elif row["type"] == "integer" and not row.get("least",-2**53) <= value <= row.get("most",2**53):
+            refused.append((key,f"{label} is outside of what is possible."))
+        elif row["type"] == "string":
+            text = " ".join(value.split())
+            if len(text) > LONGEST or not text.isprintable():
+                refused.append((key,f"{label} is too long or has signs that cannot be shown."))
+            elif text.casefold() in BLANK or not text:
+                refused.append((key,f"{label} says nothing."))
+            elif row.get("form") and (shape := shaped(row["form"],text)) is None:
+                refused.append((key,f"{label} is not "+{"mac":"a MAC address such as 02:00:00:00:00:01","place":"an IP address or a host name","range":"a network such as 192.0.2.0/24"}[row["form"]]+"."))
+            else:
+                good[key] = shape if row.get("form") else text
+        else:
+            good[key] = value
+    return good, refused
+
+
 def accept(names, values):
-    """What an app may report for one record: agreed names, the right type, nothing empty."""
-    return {k:v for k,v in values.items() if k in names and k in LIST and type(v) is TYPES[LIST[k]["type"]]
-            and v != "" and len(str(v)) <= 512 and "\0" not in str(v)}
-
-
-def wrong_type(fields, before):
-    """Name of a value entered by hand that does not fit the catalog. Values saved earlier may stay."""
-    return next((LIST[k]["label"] for k,v in fields.items() if k in LIST and
-                 type(v) is not TYPES[LIST[k]["type"]] and (k not in before or before[k] != v)), None)
+    """What an app may report for one record. The rest is left out."""
+    return gate({k:v for k,v in values.items() if v is not None and v != ""},names)[0]
 
 
 def register_attributes(app, identity):
