@@ -6,7 +6,7 @@ Basic is the default for existing private installations. Selecting oidc disables
 
 Your current sign-in stays active during all of this. Open the App Store as administrator, find **Authentik sign-in (OpenID Connect)** and choose **Set up and check**. Enter the address, issuer, client ID, client secret and groups there and choose **Save and check**.
 
-- The settings are data of this installation. They are kept in the private app volume, readable by the application's account only, and never belong in the code or its repository. The secret is not shown again. An empty secret field keeps the saved one, unless the issuer or client ID changes.
+- The settings are data of this installation. They are kept encrypted in the private app volume, readable by the application's account only, and never belong in the code or its repository. The secret is not shown again. An empty secret field keeps the saved one, unless the issuer or client ID changes.
 - The history records who saved or forgot the settings, without any value. **Forget** removes them.
 - Saved settings replace the OIDC_ variables below as a whole. The variables remain for installations that prefer them.
 - Database backups do not contain the private volume. Keep the provider at hand to issue a new secret after a loss.
@@ -37,7 +37,7 @@ A passed test uses the same rules as the real sign-in. It cannot see whether a p
 
 4. Check the setup as described above, with an account in the administrator group. Then set AUTH_PLUGIN=oidc. This one switch stays on the server on purpose, so that a mistake in the App Store cannot lock everyone out. If you also change APP_STORE_ADMIN, enter the stored app keys again, because they belong to the previous administrator setting.
 5. Recreate the application after the database migration succeeds. Test a new browser session, a denied account and a recorded review. GET /auth/me returns the display name and stable issuer#subject. It also returns the role. Older basic reviews keep their original names. Do not rewrite them automatically.
-6. Way back: restore AUTH_PLUGIN=basic, the previous APP_STORE_ADMIN and the previous ACCOUNTS securely, then recreate the app. The saved sign-in settings can stay. They have no effect until the next switch. Keep upstream access controls active.
+6. Way back: restore AUTH_PLUGIN=basic, the previous APP_STORE_ADMIN and the previous ACCOUNTS securely, then recreate the app. The same way helps if nobody can sign in because the main key is lost: sign in with the local account, start with a new main key in the App Store and enter the sign-in again. The saved sign-in settings can stay. They have no effect until the next switch. Keep upstream access controls active.
 
 ## Roles
 

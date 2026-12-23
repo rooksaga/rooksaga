@@ -22,7 +22,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import tempfile
 import time
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -33,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from auth import role
 import personal
+import vault
 
 log = logging.getLogger("uvicorn.error")
 ACCESS, RENEWAL = "oma_", "omr_"
@@ -162,14 +162,12 @@ def folder():
 
 
 def keep(key, renewal):
-    with tempfile.NamedTemporaryFile(dir=folder(),delete=False,mode="w") as f:
-        json.dump(dict(renewal=renewal),f)
-    os.replace(f.name,folder()/f"assistant-{int(key)}")
+    vault.write(folder()/f"assistant-{int(key)}",json.dumps(dict(renewal=renewal)))
 
 
 def kept(key):
     try:
-        return json.loads((folder()/f"assistant-{int(key)}").read_text())["renewal"]
+        return json.loads(vault.read(folder()/f"assistant-{int(key)}"))["renewal"]
     except (OSError,ValueError,KeyError,TypeError):
         return None
 
@@ -180,7 +178,7 @@ def tidy(db):
     live = {r["id"] for r in db.execute("""SELECT id FROM personal_key k WHERE id=ANY(%s) AND expires_at>now()
         AND NOT EXISTS (SELECT 1 FROM personal_key_end e WHERE e.key=k.id)""",(list(here),))}
     for key in here.keys()-live:
-        here[key].unlink(missing_ok=True)
+        vault.remove(here[key])
 
 
 def give(db, key, client, ends):

@@ -13,6 +13,7 @@ from apps import official_registry
 from auth import auth_apps, role
 from usage import Meter
 from several import register_several
+import vault
 
 REGISTRY = official_registry()
 SAMPLE = "Suggest one neutral question about looking after a fictional astronomy club telescope."
@@ -86,6 +87,14 @@ SIGN_IN = {"basic":"M9.500 7.500a3.200 3.200 0 1 1-6.400 0 3.200 3.200 0 0 1 6.4
            "oidc":"M10 2.500L16.500 5v5c0 4-3 6.500-6.500 7.500C6.500 16.500 3.500 14 3.500 10V5zM7.300 10l2 2.100 3.600-4.200"}
 
 
+def keys(registry):
+    """Whether the keys are encrypted, and which apps have to be connected again. Names only."""
+    from oidc_plugin import store_path
+    broken = [app.manifest["name"] for app in registry.values()
+              if hasattr(app,"key_path") and os.getenv("APP_STORE_ADMIN") and vault.closed(app.key_path())]
+    return {"state": vault.status(), "again": broken+(["Sign-in"] if vault.closed(store_path()) else [])}
+
+
 def register(store, identity, connect):
     register_several(store,identity,connect)
 
@@ -99,7 +108,7 @@ def register(store, identity, connect):
                 if admin:
                     if key == "node64" and app.ready():
                         state["endpoint"] = app.origin() + "/mcp"
-                        state["has_key"] = app.key_path().is_file()
+                        state["has_key"] = vault.text(app.key_path()) is not None
                     if key in ("proxmox","unifi") and app.ready():
                         state["connections"]=[dict(cluster=c["cluster"],endpoint=c["endpoint"],paused=c.get("paused",False)) for c in app.connections().values()]
                     if key == "loki" and app.ready():
@@ -128,7 +137,22 @@ def register(store, identity, connect):
                 "enabled": key == os.getenv("AUTH_PLUGIN", "basic"),
                 "setup": "Server managed · Change AUTH_PLUGIN at startup. See SSO.md.",
             })
-        return {"apps": apps, "manager": admin, "sample": SAMPLE}
+        return {"apps": apps, "manager": admin, "sample": SAMPLE} | ({"keys": keys(REGISTRY)} if admin else {})
+
+    @store.post("/apps/keys/{action}")
+    def main_key(action: Literal["change","start"], user=Depends(identity)):
+        """A new main key for everything in the private folder. Nobody ever sees one."""
+        if not manager(user):
+            raise HTTPException(403, "App Store administrator required")
+        with connect() as db:
+            db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
+                VALUES (%s,'keys',%s,%s,true,true,'{}')""",(user.tenant,user.subject,action))
+            try:
+                vault.change() if action == "change" else vault.start_over()
+            except vault.Locked as why:
+                raise HTTPException(409,str(why)) from None
+        return {"message": "Everything is encrypted with a new main key." if action == "change" else
+                "There is a new main key. Connect the apps again."}
 
     @store.get("/apps/icons")
     def icons(user=Depends(identity)):
@@ -350,7 +374,7 @@ def register(store, identity, connect):
                     VALUES (%s,%s,%s,%s,%s,%s,%s)
                 """, (user.tenant, key, user.subject, action, installed, enabled, Jsonb(config)))
                 if key in ("node64","openrouter","proxmox","unifi","ansible","loki") and action == "remove":
-                    app.key_path().unlink(missing_ok=True)
+                    vault.remove(app.key_path())
                 return {"message": "App Store updated"}
             if body.settings or not state["installed"] or not app.ready():
                 raise HTTPException(409, "Install and supply credentials first")

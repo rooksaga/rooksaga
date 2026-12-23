@@ -22,6 +22,7 @@ from groups import decide
 from integrations import manager
 from oidc_plugin import (FIELDS, account, configuration, current, https, make_client,
                          origin_url, role_groups, save, setting, store_path, stored)
+import vault
 
 COOKIE = "__Host-rooksaga-check"
 LIFETIME = 600
@@ -225,7 +226,7 @@ def register_check(app, identity, connect):
     def forget(user=Depends(administrator)):
         if active == "oidc":
             raise HTTPException(409, "This sign-in is active. Switch to another one first.")
-        record(user, "remove", lambda: store_path().unlink(missing_ok=True))
+        record(user, "remove", lambda: vault.remove(store_path()))
         return state(user)
 
     if active == "oidc":

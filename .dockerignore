@@ -6,6 +6,7 @@
 !002.sql
 !migrate.py
 !auth.py
+!vault.py
 !oidc_plugin.py
 !sign_in_check.py
 !sessions.py

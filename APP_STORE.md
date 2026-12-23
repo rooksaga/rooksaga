@@ -210,8 +210,8 @@ only version, uptime and the count of enabled modules. No inventory records
 are created. The approved origin is pinned by NODE64_URL.
 
 Browser-entered keys are stored in a private file (0600) on the app_private
-volume, scoped to the origin, administrator and tenant. They are not encrypted
-at rest by the app. Protect the volume like the private environment. Settings
+volume, scoped to the origin, administrator and tenant. They are encrypted, as
+[Encrypted keys](#encrypted-keys) describes. Settings
 snapshots and database dumps exclude these keys. Removing the app forgets
 the current saved key. Revoke old keys on Node64 after changes to the admin,
 origin or tenant. A separately configured environment token is independent.
@@ -886,3 +886,18 @@ aliases and vault data are rejected. Counts for dynamic content are approximate.
 
 See [Forgejo token scopes](https://forgejo.org/docs/v17.0/user/authentication/token-scope/)
 and [GitHub trees](https://docs.github.com/en/rest/git/trees).
+
+## Encrypted keys
+
+Everything in the private folder is encrypted: the keys of connected apps, the
+sign-in, and what Rooksaga needs to ask the access provider. `vault.py` is the
+one place that reads and writes these files.
+
+- **How:** AES-256-GCM with one main key. The name of the file is part of the check, so a changed file or one that was swapped with another is refused. A temporary file holds the same encrypted bytes.
+- **Where the main key is:** in a volume of its own, `app_key`, in a file that only the application can read. Rooksaga creates it once. It is in no database, export, log or page.
+- **Changing it:** the App Store has a button for administrators. Rooksaga encrypts everything anew, and the old main key opens nothing any more. If it stops in the middle, both open their files, and it goes on by itself.
+- **If it is missing or wrong:** Rooksaga starts, and the App Store names the apps to connect again. Nothing is ever saved unencrypted instead. Put the file back, or start with a new main key.
+- **After an update from a version without encryption:** existing files are encrypted five minutes after the start, so an update that fails can still go back. Nothing has to be entered again. After that, an unencrypted file is refused.
+- **An installation without the volume** goes on as before, with files that are not encrypted. The App Store says so. DEPLOY.md has the lines to add.
+- **Backups:** `backup-local.sh` holds neither the private folder nor the main key. A backup of the volumes must leave out `app_key`. A backup of the whole machine holds both, so encrypt that one, and keep its key somewhere else.
+- **What it does not do:** it does not help against somebody who controls the running application, because that has to read the keys. Keys that can only read, one for each connection, stay the first protection.

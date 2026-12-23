@@ -3,7 +3,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import tempfile
+
+import vault
 
 
 class Saved:
@@ -15,13 +16,16 @@ class Saved:
         return Path(os.getenv(self.folder,"/var/lib/muninn-private")) / hashlib.sha256(json.dumps(binding).encode()).hexdigest()
 
     def ready(self):
-        return bool(os.getenv("APP_STORE_TENANT") and os.getenv("APP_STORE_ADMIN") and self.key_path().is_file())
+        return bool(os.getenv("APP_STORE_TENANT") and os.getenv("APP_STORE_ADMIN") and vault.text(self.key_path()) is not None)
 
     def connections(self):
         """Every saved connection by its alias. A file from before several were possible holds just one."""
-        if not self.ready():
+        if not (os.getenv("APP_STORE_TENANT") and os.getenv("APP_STORE_ADMIN")):
             return {}
-        saved=json.loads(self.key_path().read_text())
+        try:
+            saved=json.loads(vault.read(self.key_path()))
+        except (FileNotFoundError,vault.Locked):
+            return {}
         rows=saved["connections"] if "connections" in saved else [saved]
         return {row["cluster"]:row for row in rows}
 
@@ -59,14 +63,11 @@ class Saved:
         if saved:
             self.store(saved)
         else:
-            self.key_path().unlink()
+            vault.remove(self.key_path())
         return bool(saved)
 
     def store(self, saved):
-        path=self.key_path()
-        with tempfile.NamedTemporaryFile(dir=path.parent,delete=False,mode="w") as f:
-            json.dump({"connections":list(saved.values())},f)
-        os.replace(f.name,path)
+        vault.write(self.key_path(),json.dumps({"connections":list(saved.values())}))
 
     def test(self, discover):
         import httpx

@@ -9,6 +9,8 @@ from pathlib import Path
 import os
 import re
 
+import vault
+
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
 # A 403 with one of these limit sources is a spent budget, like a 402.
 # https://openrouter.ai/docs/api/reference/limits
@@ -28,16 +30,12 @@ def key_path():
 
 
 def save_key(value):
-    import tempfile
-    dest = key_path()
-    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, mode="w") as f:
-        f.write(value)
-    os.replace(f.name, dest)
+    vault.write(key_path(), value)
 
 
 def credential():
-    path = key_path()
-    return path.read_text().strip() if path.is_file() else os.getenv("OPENROUTER_API_KEY", "").strip()
+    saved = vault.text(key_path())
+    return (os.getenv("OPENROUTER_API_KEY", "") if saved is None else saved).strip()
 
 
 def ready():

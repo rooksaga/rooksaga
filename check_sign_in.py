@@ -198,6 +198,8 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         working()
         return response.json()
 
+    import vault
+
     def files():
         return list(Path(private.name).iterdir())
 
@@ -217,7 +219,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     assert answer["source"] == "app" and answer["has_secret"] and answer["problems"] == [] and answer["can_sign_in"]
     assert "client_secret" not in answer["settings"] and answer["settings"]["admin_group"] == "board"
     file, = files()
-    assert file.stat().st_mode & 0o777 == 0o600 and json.loads(file.read_text())["CLIENT_SECRET"] == saved_secret
+    assert file.stat().st_mode & 0o777 == 0o600 and json.loads(vault.read(file))["CLIENT_SECRET"] == saved_secret
     assert sign_in(groups=["board"])["role"] == "administrator"
     assert "none of the configured" in sign_in(groups=["observers"])["message"]
     # Another administrator changes the settings. The first one's green result must not stay.
@@ -235,7 +237,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     finish = StarletteOAuth2App.authorize_access_token
     async def overtaken(self, request, **kwargs):
         token_data = await finish(self, request, **kwargs)
-        file.write_text(json.dumps(dict(json.loads(file.read_text()), ADMIN_GROUP="board")))
+        vault.write(file, json.dumps(dict(json.loads(vault.read(file)), ADMIN_GROUP="board")))
         return token_data
     with patch.object(StarletteOAuth2App, "authorize_access_token", overtaken):
         assert client.get("/auth/callback", params=dict(state=query["state"][0], code=code), auth=None).status_code == 303
@@ -243,7 +245,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     enter()
     # An empty field keeps the secret.
     enter(client_secret="", reader_group="visitors")
-    assert json.loads(file.read_text())["CLIENT_SECRET"] == saved_secret
+    assert json.loads(vault.read(file))["CLIENT_SECRET"] == saved_secret
     # The real plugin starts from the same data, without any OIDC_ variable, and survives a new administrator.
     from oidc_plugin import configuration
     with patch.dict(os.environ, {k: "" for k in os.environ if k.startswith("OIDC_")} | dict(APP_STORE_ADMIN="oidc:x")):
@@ -251,11 +253,11 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         assert (cfg.client_secret, cfg.tenant, cfg.names) == (saved_secret, "club", dict(administrator="board", reader="visitors"))
     for path in ("settings", "forget"):
         assert client.post("/auth/check/"+path, headers=headers, json=form, auth=("helper", token)).status_code == 403
-    good_file = file.read_text()
-    file.write_text("{")
+    good_file = vault.read(file)
+    vault.write(file, "{")
     answer = check()
     assert "cannot be read" in answer["problems"][0] and not answer["can_sign_in"]
-    file.write_text(good_file)
+    vault.write(file, good_file)
     forgotten = client.post("/auth/check/forget", headers=headers, json={}).json()
     assert forgotten["source"] == "server" and files() == []
     working()
