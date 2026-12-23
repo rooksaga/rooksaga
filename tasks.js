@@ -17,6 +17,15 @@ function openTask(t,boss){
  if(t.page==='Graph')return show('Graph',{page:'Reconciliation'})
  if(t.page)return show(t.page)
 }
+// What a source says now and did not say before. What is new for many stands in one line, a changed value with both.
+function changesOf(el,changes){
+ const list=add(el,'ul','','plain'),more={},moved=[]
+ for(const c of changes)for(const v of c.values){if(v.before==null)(more[v.attribute]||=[]).push([c,v]);else moved.push([c,v])}
+ const say=([c,v],named)=>(named?c.name+' · ':'')+measure.label(v.attribute)+' '+(v.before==null?measure.shown(v.attribute,v.after)+' (new)':measure.shown(v.attribute,v.before)+' → '+(v.after==null?'no longer reported':measure.shown(v.attribute,v.after)))
+ const lines=[...Object.entries(more).map(([k,rows])=>rows.length===1?say(rows[0],changes.length>1):measure.label(k)+' · new for '+rows.length+' CIs'),...moved.slice(0,4).map(x=>say(x,changes.length>1)),...(moved.length>4?['and '+(moved.length-4)+' more']:[])]
+ for(const line of lines)add(list,'li',line)
+ if(changes.length>1){const all=add(el,'details');add(all,'summary','Show all '+changes.length);const rows=add(all,'ul','','plain');for(const c of changes)add(rows,'li',c.name+' · '+c.values.map(v=>say([c,v])).join(', '))}
+}
 async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
@@ -56,6 +65,7 @@ async function tasksView(root,note='',choice={}){
   add(el,'h2',t.title,'small')
   add(el,'p',t.ask)
   if(t.note)add(el,'p','Note · '+t.note)
+  if(t.changes?.some(c=>c.values.length))changesOf(el,t.changes)
   if(t.offer)add(el,'p',t.offer.by+' thinks that this is yours'+(t.offer.lasting?', from now on':'')+(t.offer.note?': '+t.offer.note:'.'),'tag')
   if(t.refused)add(el,'p',t.refused+'.','tag')
   if(!t.offer)add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
@@ -73,7 +83,8 @@ async function tasksView(root,note='',choice={}){
    return
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||['feedback','owned','restore'].includes(t.kind)
-  if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
+  if(t.details&&d.manager)button(row,t.count===1?'Accept':'Accept all '+t.count,act('Saved.',()=>api('/inventory/details',{...t.details,version:t.version})),'primary')
+  if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':t.details?'Look at each':'Decide',()=>openTask(t,d.manager),t.details?'':'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only administrators can open drafts for now.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
