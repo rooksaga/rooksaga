@@ -121,7 +121,8 @@ who said them, for which parts, at which revision and through which assistant. T
   the question is passed on.
 - Each turn names the last turn and the revisions that were on the screen. A stale one is refused. A request that is sent
   twice counts once.
-- An assistant reads with `my_questions` and prepares with `write_down`. Only the page saves.
+- An assistant reads with `my_questions` and prepares with `write_down`. With `tell` it passes on what nobody
+  asked for, and with `put_aside` a question waits until a day. Only the page saves an answer.
 
 ## How long devices get updates
 

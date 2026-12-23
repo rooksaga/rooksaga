@@ -178,6 +178,27 @@ async def assistant():
         q, = (await use("Robin","my_questions"))["questions"]; assert {t["name"]:t["status"] for t in q["things"]} == {"Gallery":"open","Old camera":"answered"} and q["written_down"] is None
         own = call("GET","/me/assistants",by="Robin")["programs"][0]; call("POST","/me/assistants",dict(way="key",program="Desk",state="read",revision=own["revision"]),by="Robin")
         assert "does not include" in await use("Robin","write_down",question=key,seen=q["seen"],said="x",true_for=[gallery]) and (await use("Robin","my_questions"))["questions"]
+        call("POST","/me/assistants",dict(way="key",program="Desk",state="suggest",revision=call("GET","/me/assistants",by="Robin")["programs"][0]["revision"]),by="Robin")
+        # Later: the assistant puts it aside, and the page shows until when. Only a day within a year.
+        q = (await use("Robin","my_questions"))["questions"][0]; day = str(date.today()+timedelta(days=7))
+        assert (await use("Robin","put_aside",question=q["question"],seen=q["seen"],until=day))["until"] == day and one(q["question"])["paused"] == day
+        q = (await use("Robin","my_questions"))["questions"][0]; assert q["put_aside_until"] == day and "within the next year" in await use("Robin","put_aside",question=q["question"],seen=q["seen"],until=str(date.today()))
+        assert "no such question" in await use("Kim","put_aside",question=q["question"],seen=q["seen"],until=day) and "changed" in await use("Robin","put_aside",question=q["question"],seen=99,until=day)
+        # Something nobody asked for. It waits for the person alone, counts after they saved it, and twice is once.
+        said = "The lens cap of the old one sticks in winter"
+        first = await use("Robin","tell",item=gallery,said=said,true_for=[old]); assert first["status"] == "draft" and (await use("Robin","tell",item=gallery,said=said,true_for=[old]))["question"] == first["question"]
+        mine_ = one(first["question"]); assert mine_["offered"] and mine_["draft"]["said"] == said and mine_["draft"]["covers"] == [old] and mine_["passed"] is None and [t for t in task() if "should be known" in t["title"]+t["ask"]]
+        assert said not in json.dumps([seen("chair"),seen("Kim"),call("GET",f"/questions/item/{gallery}")]) and first["question"] not in json.dumps([seen("chair"),seen("Kim")])
+        assert "No CI" in await use("Robin","tell",item=str(uuid4()),said="x") and "in use" in await use("Robin","tell",item=gallery,said="x",true_for=["nothing"]) and "does not include" in await use("Altair","tell",item=gallery,said="x")
+        turn(first["question"],"answer",said=said,covers=[old]); assert said in json.dumps(await use("Robin","get_item",id=old)) and first["question"] not in json.dumps(await use("Robin","my_questions"))
+        drop = (await use("Robin","tell",item=other,said="Not so sure"))["question"]; turn(drop,"useless"); assert "Not so sure" not in json.dumps(await use("Robin","get_item",id=other))
+        # How two things are connected, with the evidence. No way is no proof.
+        shelf = save("item",name="Picture shelf",category="Host")
+        for thing in (old,shelf):
+            save("relation",subject=gallery,name="depends on",target=thing)
+        alone = save("item",name="Lonely lamp",category="Host")
+        way = await use("Robin","find_path",start=old,end=shelf); assert way["connected"] and [s_["says"] for s_ in way["steps"]] == ["Gallery depends on Old camera","Gallery depends on Picture shelf"] and way["steps"][0]["evidence"] == "Checked"
+        none = await use("Robin","find_path",start=old,end=alone); assert none["connected"] is False and none["steps"] == [] and "nobody recorded it" in none["unknown"] and "no CI" in await use("Robin","find_path",start=old,end=str(uuid4()))
         # Whoever loses the right to save loses this too, at the next question.
         less = {n:dict(p,role="reader") if n == "Robin" else p for n,p in people.items()}
         with patch.dict(os.environ,ACCOUNTS=json.dumps(less)):

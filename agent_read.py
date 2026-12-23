@@ -219,6 +219,39 @@ def context(db, tenant, key):
                          live_state="Not included. This describes what is recorded, not what is happening right now. Ask get_live_state for that.")
 
 
+FAR = 6
+
+
+def path(db, tenant, start, end):
+    """How two things are connected: the shortest way over recorded, current connections, in either direction."""
+    state = snapshot(db,tenant)
+    for key in (start,end):
+        if key not in state["item"]:
+            raise Refused("There is no CI with this ID. Use search to find it.")
+    near = {}
+    for ref,e in sorted(state["relation"].items()):
+        if e["active"]:
+            near.setdefault(e["subject"],[]).append((e["target"],ref))
+            near.setdefault(e["target"],[]).append((e["subject"],ref))
+    came, front = {start:None}, [start]
+    for _ in range(FAR):
+        front = [far for at in front for far,ref in near.get(at,[]) if far not in came and not came.update({far:(at,ref)})]
+        if end in came or not front:
+            break
+    name = lambda key:dict(id=key,name=state["item"][key]["name"])
+    if end not in came:
+        return dict(note=NOTE,start=name(start),end=name(end),connected=False,steps=[],
+                    unknown=f"No way of up to {FAR} recorded connections. That can mean that they are independent, or that nobody recorded it.")
+    steps, at = [], end
+    while came[at]:
+        before, ref = came[at]
+        e = state["relation"][ref]
+        steps.insert(0,dict(says=f"{state['item'][e['subject']]['name']} {e['label']} {state['item'][e['target']]['name']}",subject=name(e["subject"]),target=name(e["target"]),
+                            evidence=e["reason"],revision=e["revision"],recorded=e["observed"],by=e["actor"]))
+        at = before
+    return dict(note=NOTE,start=name(start),end=name(end),connected=True,steps=steps,unknown=None)
+
+
 KINDS = {"reviews":"Articles to review","missing":"CIs without guidance","conflicts":"Sources that disagree","unmapped":"Services without dependencies"}
 
 

@@ -12,7 +12,7 @@ const partState={open:'Nobody said yet',unknown:'Not known',conflict:'People say
 
 function talkCard(box,q,write,after,ai){
  const el=add(box,'article'),several=q.parts.length>1,day=t=>date(t+'T12:00:00').split(',')[0]
- add(el,'small',q.name+' · asked by '+personName(q.by)+' on '+date(q.since).split(',')[0])
+ add(el,'small',q.name+(q.offered?' · from your assistant on ':' · asked by '+personName(q.by)+' on ')+date(q.since).split(',')[0])
  add(el,'h3',q.text)
  add(el,'p','Why it matters: '+q.why)
  if(q.connection)add(el,'p','About the connection: '+q.connection)
@@ -76,7 +76,7 @@ function talkCard(box,q,write,after,ai){
  const last=add(more,'div','','tools')
  button(last,'Pass it on',()=>{if(!who.value){alert.textContent='Choose who might know it.';return}send(row,{action:'pass',party:who.value,said:note.value},who.selectedOptions[0].textContent+' is asked now.')})
  if(q.passed?.to&&q.you)button(last,'I am the wrong person',()=>send(row,{action:'pass',party:null,said:note.value},'It goes back to whoever looks after it.'))
- button(last,'This helps nobody',()=>send(row,{action:'useless'},'Thank you. This is not asked again.'))
+ button(last,q.offered?'Drop it':'This helps nobody',()=>send(row,{action:'useless'},q.offered?'Dropped.':'Thank you. This is not asked again.'))
  button(last,'Open the CI',()=>show('Inventory','Items',q.item))
 }
 
