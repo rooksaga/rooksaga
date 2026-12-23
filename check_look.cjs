@@ -99,7 +99,7 @@ async function pages(b,kind){
 async function card(b){
  const css=fs.readFileSync(__dirname+'/look.css','utf8').match(/:root\{[\s\S]*?\}\n:root\[data-look=day\].*?\n/)[0],html=fs.readFileSync(__dirname+'/card.html','utf8').replace('/*LOOK*/',()=>css)
  for(const theme of ['light','dark'])for(const width of [360,700]){
-  const c=await b.newContext({viewport:{width,height:640}}),p=await c.newPage();p.setDefaultTimeout(10000);p.on('pageerror',e=>say('Card',e.message))
+  const c=await b.newContext({viewport:{width,height:640}}),p=await c.newPage();p.setDefaultTimeout(10000);p.on('pageerror',e=>say('Card',e.message));p.on('crash',()=>console.log('Card '+theme+' '+width+': the page crashed'))
   await p.setContent('<body style="margin:0"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:600px"></iframe>')
   await p.evaluate(([html,theme])=>{
    const frame=document.querySelector('iframe');window.heard=[]
@@ -264,10 +264,10 @@ async function habits(b){
 }
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
- const b=await chromium.launch({executablePath:process.env.CHROME})
+ const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b),card(b)]);await habits(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await card(b);await habits(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
