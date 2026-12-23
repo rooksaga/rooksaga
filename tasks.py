@@ -3,6 +3,7 @@
 Only what people did with a task is stored. A task gives no right. It says who gets it and why, and the
 closest recorded responsibility wins. Without one, the fallback group gets it, or the administrators."""
 from datetime import date, timedelta
+from hashlib import sha256
 from typing import Literal
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import alerts
 import clock
+import dots
 import feedback
 import owned
 import backups
@@ -246,6 +248,12 @@ def found(db, tenant, user):
             party, why = None, "Nobody is recorded for a "+kind
         task("feedback:"+str(f["id"]),f["seen"],"feedback",now[0],{"idea":"Someone has an idea.","problem":"Someone reports a problem.","question":"Someone asks a question."}[f["kind"]]
              +(" The sender did not answer for 30 days. Decide without it." if f["silent"] else " Answer it or plan it."),clock.day_of(f["recorded_at"]),party,why,**more)
+
+    if waits := dots.connections(state,dots.stored(db,tenant)):
+        n, says = len(waits), sorted({c["source"] for c in waits})
+        task("connections",sha256(repr(sorted((c["subject"],c["name"],c["target"]) for c in waits)).encode()).hexdigest()[:16],"connection","1 suggested relationship" if n == 1 else f"{n} suggested relationships",
+             ", ".join(says)+(" reports" if len(says) == 1 else " report")+(" how two CIs belong together. Is it right?" if n == 1 else " how your CIs belong together. Accept them all at once, or one by one."),
+             today,None,"New records belong to nobody yet",page="Connections")
 
     for p in proposals.waiting(db,tenant):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]

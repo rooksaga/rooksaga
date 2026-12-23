@@ -65,10 +65,20 @@ with patch.object(integrations,"REGISTRY",dict(desk=desk)), patch.object(integra
     assert "attic.example.org" not in asked and "attic.example.org" not in told and "club.example.org" in asked, "a name that is recorded only inside stays inside"
     facts = {(f["attribute"],f["value"]) for f in call("GET","/inventory/dots/"+plans,by="visitor")["facts"]}; assert {("local_names","attic.example.org"),("arrives_at",HERE)} <= facts, facts
 
+    # One task for all of them, for whoever decides, and its page accepts them at once.
+    job = lambda:[t for t in call("GET","/tasks")["tasks"] if t["kind"] == "connection"]
+    [one] = job(); assert one["title"] == "3 suggested relationships" and one["page"] == "Connections" and one["mine"] and "Front desk reports" in one["ask"], one
+    # Names inside that nobody recorded a machine for, with what another tool calls it. Only when asked, and nothing is kept.
+    club_desk = desk.rows; desk.manifest["dots"]["seen"] = "is"
+    desk.rows = [*club_desk,record("9","shelf.example.org","192.0.2.44"),row("seen","s1","Shelf 69:1a",address="192.0.2.44"),record("10","moon-base.example.org","192.0.2.45")]
+    lost = call("GET","/inventory/names/loose"); assert [(n["name"],n["to"],[(m["name"],m["decided"]) for m in n["machines"]]) for n in lost["names"]] == [("moon-base.example.org",["192.0.2.45"],[]),("shelf.example.org",["192.0.2.44"],[("Shelf 69:1a",False)])] and not lost["silent"], lost
+    call("GET","/inventory/names/loose",code=403,by="visitor"); assert "shelf.example.org" not in {n["name"] for n in call("GET","/inventory/names")["inside"]}
+    desk.rows = club_desk; del desk.manifest["dots"]["seen"]; assert {n["name"]:[i["name"] for i in n["items"]] for n in call("GET","/inventory/names")["inside"]} == {HERE:["north/gate"],"club.example.org":["north/gate"],"attic.example.org":["north/plans"]}
+
     pair = lambda c:{k:c[k] for k in ("subject","target","name")}
     call("POST","/inventory/connections",dict(pairs=[pair(first)],accept=True),403,"visitor")
     call("POST","/inventory/connections",dict(pairs=[pair(first),pair(got["north/gate","routes to","north/music"])],accept=True)); call("POST","/inventory/connections",dict(pairs=[pair(got["north/gate","routes to","north/plans"])],accept=False))
-    again(); assert not waiting(), "a decision is not asked for again"
+    again(); assert not waiting() and not job(), "a decision is not asked for again"
     [edge] = [e for e in call("GET","/inventory")["relation"].values() if e["active"] and e["target"] == album]; assert (edge["subject"],edge["name"]) == (gate,"routes-to")
     # The machines behind the proxy still run when it fails, so a person has to check them.
     fails = call("GET","/inventory/impact/"+gate); assert {x["name"] for x in fails["unclear"]} == {"north/album","north/music"} and not fails["affected"]
