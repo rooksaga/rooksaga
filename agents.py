@@ -625,7 +625,7 @@ def register_agents(app, identity, connect):
                 from articles import directory
                 from people import links
                 linked, entries = links(db,user.tenant), directory(db,user.tenant)
-                stops = sorted({k["program"]+" · "+entries.get(str(linked.get(k["account"],{}).get("person")),{}).get("name",k["name"]) for k in personal.keys(db,user.tenant,personal.days(state["settings"])) if not k["over"]})
+                stops = sorted({k["program"]+" · "+entries.get(str(linked.get(k["account"],{}).get("person")),{}).get("name",k["name"]) for k in personal.keys(db,user.tenant,state["settings"]) if not k["over"]})
                 if stops:
                     return {"saved":False,"stops":stops}
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
