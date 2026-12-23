@@ -146,6 +146,21 @@ async function habits(b){
  if(await field('Maker').inputValue()||await field('Model').inputValue()!=='radio 5')say('Assets','fills in a model before somebody chose it')
  await offer.click();if(await field('Maker').inputValue()+'|'+await field('Model').inputValue()!=='Skylink|Sky-Radio-5'||await offer.count())say('Assets','a suggested model does not fill in both fields')
  await form.locator('button:text-is("Close")').click();await p.waitForLoadState('networkidle');await p.unroute('**/owned/models?*')
+ // Personal access says how each assistant is connected, and allows it in one step when it is not allowed yet.
+ await p.evaluate(()=>show('Personal access'));const kind=p.locator('select[aria-label="Which assistant?"]');await kind.waitFor()
+ if(!(await p.locator('input[aria-label="Address of Rooksaga for assistants"]').inputValue()).endsWith('/mcp'))say('Personal access','does not show the address')
+ for(const way of await kind.locator('option').evaluateAll(o=>o.map(x=>x.value))){
+  await kind.selectOption(way);const ready=await p.locator('button:text-is("Create key")').count(),why=await p.locator('text=cannot send a key').count(),id=await p.locator('input[aria-label="Client ID"]').count()
+  if(ready+why+id!==1)say('Personal access','does not say how to connect '+way)
+ }
+ await p.route('**/me/assistants/keys',r=>r.fulfill({json:{program:'Desk',token:'example-key-0000',until:'2027-01-22T12:00:00Z'}}));await kind.selectOption('claude-code')
+ const make=p.locator('button:text-is("Create key")')
+ if(await make.isEnabled()){
+  p.once('dialog',d=>d.accept());await make.click();const cmd=p.locator('input[aria-label="Command"]');await cmd.waitFor()
+  if((await cmd.inputValue()).includes('example-key'))say('Personal access','puts the key into the command, where the terminal keeps it')
+  await p.click('button:text-is("Done")');await kind.waitFor();if(await p.locator('input[aria-label="Key"]').count())say('Personal access','shows the key a second time')
+ }
+ await p.unroute('**/me/assistants/keys');await p.click('button:text-is("Read how it works")');await p.locator('h2:text-is("Connect your assistant"),h1:text-is("Connect your assistant")').first().waitFor();await p.evaluate(()=>show('Inventory','Assets'));await p.waitForLoadState('networkidle')
  // A device without a CI gets one from its own line, with the name and a fitting class filled in.
  const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main details[open] summary:has-text("'+card+' · in use")')
  await p.click('main details[open] button:text-is("Create its CI")');if(await form.locator('input').first().inputValue()!==card||await form.locator('label:has-text("Class") select').inputValue()!=='Hardware component')say('Assets','the CI of a part does not start with its name and class')

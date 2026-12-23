@@ -6,7 +6,7 @@ async function librariesView(root,lessons,focus){
  if(!root.isConnected)return
  if(!d?.libraries)return lessons(root,focus?.lesson)
  const key='library:'+profile?.subject,remember=v=>{try{localStorage.setItem(key,v)}catch{}}
- let now=focus?.library
+ let now=focus?.lesson?'rooksaga':focus?.library
  if(now===undefined){try{now=localStorage.getItem(key)}catch{}}
  const own=d.libraries,any=own.some(l=>l.count)
  if(now!=='rooksaga'&&!own.some(l=>l.library===now))now=any?(own.find(l=>l.count)).library:'rooksaga'
