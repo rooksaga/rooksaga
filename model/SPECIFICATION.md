@@ -29,6 +29,16 @@ An attribute is a string, integer or boolean. For a registered attribute its typ
 
 The catalog governs attributes. Each entry has a name, label, type, meaning and kind, and a unit when the value is a quantity. A quantity is always an integer in the unit of its entry. Producers convert before they write. Consumers may show another unit, but compare and export the stored integer. `aliases` lists names other products use. They help a person or an adapter author find the entry and never translate a value on their own. `product` marks an entry that only one product has. `since` gives the first version with the entry: files of version 0.1.0 may hold these names with any type. An integration must not add names, change units or use the prefix of an organization.
 
+Some entries also say how records from different sources find each other. The catalog says this once, and an application only maps its data to the entries.
+
+- `identifies` marks what can recognize a thing: `mac`, `number` or `place`. A place is an IP address or a full domain name. A plain name never identifies anything. Two network cards with different MAC addresses are different, even with the same IP address.
+- `leads_to` marks a value that points at another thing, such as the address that a forwarding rule sends its visitors to.
+- `glance` orders the few attributes that a person wants to see first. All others follow.
+- `through_host` marks what a virtual machine shares with the machine it runs on, such as a switch port.
+- `list` marks a text with several values, separated by a comma and a space.
+
+An example: one source knows the MAC address of a camera computer, a second the MAC and IP address, a third a website that forwards to this IP address. Together they say which website the camera computer answers for. A counterexample: two records are both called "camera". Nothing follows from that.
+
 A consumer may apply a local priority per class and field. Prefer the nearest ancestor rule. Without a rule prefer reviewed manual data. If the primary is absent, mark fallback values provisional. If the highest available rank disagrees, leave the selection unresolved. Authority does not transfer across systems with the file. Preserve user review, correction and undo history locally.
 
 ## An example to read in both directions

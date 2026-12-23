@@ -652,6 +652,28 @@ An app lists its live questions under `live` in its manifest. To add them to an
 app, write a function `live(settings, wanted)` that only reads, and return the
 form of `answer` in `live.py`.
 
+## One picture from several tools
+
+Rooksaga has one model, and every app maps to it. `model/catalog.json` says what
+a fact is called, its unit, whether it can recognize a machine, whether it
+points at one, and what a person wants to see first. An app never brings names
+of its own. If it knows something new, the model gets an entry first, see
+`model/GOVERNANCE.md`.
+
+To take part, an app says one word for each kind of record in its manifest:
+
+    "dots": {"machines": "is", "website_rules": "leads_to"}
+
+- `is`: the record describes the machine itself. It is matched by its MAC
+  address, serial number or IP address, and tells everything it reports.
+- `leads_to`: the record is something else and points at the machine, such as a
+  website that forwards to its address.
+
+Nothing else is needed. `dots.py` joins the records of all connected apps, and
+the box "Right now" shows the result with source and reason. An app that knows
+more than its discovery list can offer `dots(settings)`, which returns the same
+kind of records. A build fails if a mapping does not fit the model.
+
 ## UniFi Network
 
 Reads network devices, networks with their VLAN, and what is connected by cable

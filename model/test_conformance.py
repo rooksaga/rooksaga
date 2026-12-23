@@ -33,6 +33,12 @@ class Exchange(unittest.TestCase):
                 new = CATALOG["attributes"][row["replaced_by"]]
                 self.assertNotIn("replaced_by", new, name)
                 self.assertEqual((row["type"], row.get("unit")), (new["type"], new.get("unit")), name)
+        for name, row in CATALOG["attributes"].items():
+            for word in ("identifies", "leads_to"):
+                self.assertIn(row.get(word, "place"), ("mac", "number", "place"), name)
+                self.assertTrue(word not in row or row["type"] == "string" and row["kind"] != "state", name)
+        glance = [row["glance"] for row in CATALOG["attributes"].values() if "glance" in row]
+        self.assertEqual(sorted(glance), list(range(1, len(glance) + 1)))
         labels = [row["label"].casefold() for row in CATALOG["attributes"].values()]
         self.assertEqual(len(labels), len(set(labels)))
 
