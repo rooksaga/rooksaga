@@ -223,10 +223,10 @@ def build(connect):
         return await run(ctx,"my_questions","",work)
 
     @tool("write_down","Write down an answer of your person","What your person said, in their words, and for which things of the question it is true (IDs). Leave out things they were not sure about. "
-          "seen: from my_questions. It is a draft only they see. They save it on the page, so say that it still waits there.",True)
-    async def write_down(ctx:Context, question:str, seen:int, said:str, true_for:list[str]) -> dict:
+          "seen: from my_questions. where: a place or link where it can be looked up, only if they named one. It is a draft only they see. They save it on the page, so say that it still waits there.",True)
+    async def write_down(ctx:Context, question:str, seen:int, said:str, true_for:list[str], where:str="") -> dict:
         return await suggest(ctx,"write_down",question[:64],lambda c:interview.write_down(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,
-            UUID(agent_read.identifier(question,True)),seen,said,true_for))
+            UUID(agent_read.identifier(question,True)),seen,said,true_for,where))
 
     @tool("put_aside","Put a question aside","Only if your person wants to answer later. until: a day such as 2026-01-31, within a year. seen: from my_questions.",True)
     async def put_aside(ctx:Context, question:str, seen:int, until:date) -> dict:
@@ -234,9 +234,9 @@ def build(connect):
             UUID(agent_read.identifier(question,True)),seen,until))
 
     @tool("tell","Pass on something your person knows","Something about a CI that nobody asked for, in the words of your person. item: what it is about. true_for: IDs of the CIs it is true for, if that differs. "
-          "First look with get_item whether it is known already. It is a draft only they see. They save it on the page, so say that it still waits there.",True)
-    async def tell(ctx:Context, item:str, said:str, true_for:list[str]|None=None) -> dict:
-        return await suggest(ctx,"tell",item[:64],lambda c:interview.offer(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,agent_read.identifier(item,False),said,true_for or []))
+          "where: a place or link where it can be looked up, only if they named one. First look with get_item whether it is known already. It is a draft only they see. They save it on the page, so say that it still waits there.",True)
+    async def tell(ctx:Context, item:str, said:str, true_for:list[str]|None=None, where:str="") -> dict:
+        return await suggest(ctx,"tell",item[:64],lambda c:interview.offer(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,agent_read.identifier(item,False),said,true_for or [],where))
 
     @tool("find_path","How two things are connected","The shortest way between two CIs over recorded connections, each with its evidence. Without a way it says so, which is not proof that they are independent.")
     async def find_path(ctx:Context, start:str, end:str) -> dict:

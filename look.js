@@ -124,6 +124,15 @@ function quote(parent,words,from){
  return box
 }
 
+// Where something can be looked up. A link opens only when a person clicks it, and only an encrypted one is a link.
+function lookedUp(parent,where){
+ if(!where)return
+ const p=add(parent,'small','Where it stands · ')
+ let safe=null;try{const u=new URL(where);if(u.protocol==='https:'&&!u.username&&!/\s/.test(where))safe=u}catch{}
+ if(!safe){p.append(where);return}
+ const a=add(p,'a',safe.hostname+(safe.pathname.length>1?safe.pathname.slice(0,40)+(safe.pathname.length>40?'…':''):''));a.href=safe.href;a.target='_blank';a.rel='noopener noreferrer';a.title=safe.href
+}
+
 // The menu. The pages of the current area stand below it, on small screens in a row above the content.
 let here='',pageList=[]
 const menuAreas=()=>[...document.querySelectorAll('nav [data-area]')]
