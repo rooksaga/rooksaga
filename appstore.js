@@ -45,7 +45,7 @@ function appList(view,data){
 }
 function appPage(view,a,data,settings){
  document.body.classList.add('wide')
- button(view,'← All apps',()=>show('App Store'))
+ button(view,'← All apps',()=>show('App Store'),'quiet')
  const head=add(view,'div','','apphead'),[state,look]=appState(a)
  add(head,'span',a.name[0],'mark').setAttribute('aria-hidden','true')
  const top=add(head,'div')

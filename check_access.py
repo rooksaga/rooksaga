@@ -22,7 +22,7 @@ from auth import basic_plugin
 
 client = TestClient(app)
 OPEN = {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-known/oauth-protected-resource/mcp"}
-example = dict(question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox")
+example = dict(question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox", name="newsreader-italic.woff2")
 routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)
           for method in route.methods if route.path not in OPEN]
 writes = [r for r in routes if r[0] not in ("GET", "HEAD") and r[1] not in ("/me/preferences", "/me/sessions/end", "/me/assistants", "/me/assistants/keys", "/me/assistants/keys/{token}/end", "/feedback", "/feedback/{feedback}/answer", "/knowledge/lessons/{key}")]

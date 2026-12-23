@@ -30,11 +30,11 @@ function logLines(parent,ref){
    try{
     const q=await api(at,{minutes:+minutes});if(!part.isConnected)return
     ask.hidden=true;const form=add(part,'div');add(form,'p',(q.left?'The first '+q.messages+' messages go':q.messages===1?'This message goes':'These '+q.messages+' messages go')+' to '+q.model+'. Names of machines and addresses are taken out. This is the exact text:')
-    const see=add(form,'pre',q.prompt);see.tabIndex=0;see.style.whiteSpace='pre-wrap';const row=add(form,'div','','tools')
+    const see=add(form,'pre',q.prompt);see.tabIndex=0;see.className='way';const row=add(form,'div','','tools')
     const send=button(row,'Send',async()=>{
      send.disabled=true;told.textContent='Waiting for the answer…'
      try{const r=await api(at,{prompt:q.prompt,seal:q.seal,revision:q.revision});if(!part.isConnected)return
-      form.remove();told.textContent='';add(part,'h4','What the AI says');const p=add(part,'p',r.text);p.style.whiteSpace='pre-wrap';add(part,'small','An explanation, not a finding. It knows only the lines above. It is not saved. '+(r.cost||''))
+      form.remove();told.textContent='';add(part,'h4','What the AI says');const p=add(part,'p',r.text);p.className='asis';add(part,'small','An explanation, not a finding. It knows only the lines above. It is not saved. '+(r.cost||''))
      }catch(e){told.textContent=e.message;send.disabled=false}
     },'primary')
     button(row,'Cancel',()=>{form.remove();ask.hidden=false;ask.disabled=false;ask.focus()});send.focus()

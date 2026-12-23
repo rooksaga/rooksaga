@@ -1,0 +1,35 @@
+# How Rooksaga looks
+
+The look says what matters: what something is, how sure we are, and what to do next.
+`look.css` holds all of it, `look.js` the menu and the lines. No other file names a colour or a size.
+
+## Rules
+
+1. **Colours have a job, not a hue.** `--act` is for what a person can press, `--care` and `--bad` for what needs a look, `--said` for words of people. Each name has a value for the day and one for the night.
+2. **One main button per page.** It is filled. The others have an outline. Actions that repeat in a list are never main buttons.
+3. **Quiet and stop.** `quiet` is a link-like button for side ways. `stop` is for actions that end, remove or reject something.
+4. **Everything in a row has one height:** buttons, search, choices and fields are 44 px, with the same corner and text size.
+5. **Five text sizes:** `--small` 14, `--text` 16, `--lead` 18, `--head` 22 and `--title`. Nothing is smaller than 14.
+6. **Lines, not boxes.** Lists are separated by thin lines. Only things that stand on their own get a tinted card.
+7. **How sure something is** is a line in front of the statement, so it also works without seeing colours:
+
+   | Line | Word | Meaning |
+   | --- | --- | --- |
+   | solid | Confirmed | A person checked it |
+   | long dashes | Observed | A system reported it |
+   | short dashes | Reported | Somebody told us |
+   | dots | Inferred | Concluded, to be checked |
+   | gaps | Unknown | Missing, or sources disagree |
+
+   Use `sure(parent, kind, text)`. The map draws connections with the same patterns.
+8. **The menu has eight areas.** Pages of the current area stand below it. On small screens four areas stay at the bottom and the rest is behind More.
+9. **Works from 320 px to a wall screen**, by day and night, with the keyboard, and with reduced movement.
+10. **Nothing comes from another server.** Fonts are in `fonts/`, with their licences.
+
+## Checks
+
+`python3 -m unittest test_design` reads the files: names of colours, contrast, text sizes, no outside addresses.
+
+`node check_look.cjs` opens every page in a real browser in six windows. It finds a second main button, uneven heights, targets that are too small, sideways scrolling, and problems for people who use a screen reader. Give it a folder to keep the pictures.
+
+A clickable proposal from the start of this work is in [design/app-look.html](design/app-look.html).

@@ -535,12 +535,12 @@ async function articleSpace(parent,page,focus){
    const route='/knowledge/analysis'
    const result=await api(route,{articles})
    const request=add(preview,'article')
-   add(request,'pre',result.prompt).style.whiteSpace='pre-wrap'
+   add(request,'pre',result.prompt,'way')
    const send=button(request,'Send to '+result.model,run(async()=>{
     send.disabled=true
     const response=await api(route,{...result,articles,confirmed:true})
     add(request,'h4','Unverified suggestions · check against the sources')
-    add(request,'p',response.suggestion).style.whiteSpace='pre-wrap'
+    add(request,'p',response.suggestion,'asis')
     if(response.cost)add(request,'small',response.cost)
    }))
   }))

@@ -35,6 +35,7 @@ from people import register_people
 from reconcile import collisions
 from tasks import register_tasks
 from overview import register_overview
+from look import register_look
 from mypage import register_mypage
 from personal import register_personal
 from interview import register_interview
@@ -105,6 +106,7 @@ register_people(app, identity, connect)
 register_tasks(app, identity, connect)
 register_overview(app, identity, connect)
 register_mypage(app, identity, connect)
+register_look(app, identity)
 register_personal(app, identity, connect)
 register_interview(app, identity, connect)
 register_quality(app, identity, connect)

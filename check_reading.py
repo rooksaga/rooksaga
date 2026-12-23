@@ -90,7 +90,7 @@ assert len(sum(sees("Altair").values(),[])) == 7 == len(sum(sees("Robin").values
 
 # Every address, also a new one: what is not named for guests is refused.
 open_routes = {"/health","/ready","/auth/me","/auth/callback","/.well-known/oauth-protected-resource/mcp"}
-example = dict(question=uuid4(),record=uuid4(),proposal=uuid4(),feedback=uuid4(),article=uuid4(),image=uuid4(),target=1,token=1,ref="none",kind="item",key="openrouter",action="test",provider="proxmox")
+example = dict(question=uuid4(),record=uuid4(),proposal=uuid4(),feedback=uuid4(),article=uuid4(),image=uuid4(),target=1,token=1,ref="none",kind="item",key="openrouter",action="test",provider="proxmox",name="newsreader-italic.woff2")
 refused = 0
 for route in app.routes:
     if isinstance(route,APIRoute) and route.path not in open_routes:

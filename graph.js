@@ -10,22 +10,20 @@ async function graphView(parent,focus={}){
  const services=active.filter(([,n])=>n.service)
  const name=k=>nodes[k]?.name||'Unavailable'
  const label=k=>(nodes['class:'+nodes[k]?.category]?.name||nodes[k]?.kind)+' · '+name(k)
- const nav=add(root,'div','','tools'),status=add(root,'p',focus.notice||'','good'),body=add(root,'section')
+ const status=add(root,'p',focus.notice||'','good'),body=add(root,'section')
  status.setAttribute('role','status')
- const pages=focus.bare?[]:['Explore','Portfolio','Organization','Relationships']
  let page=focus.page||'Explore'
  function go(p,key){
   // This view stands alone on another page. Everything else is on the map.
   if(focus.bare&&p!==page)return show('Map',{page:p,key})
   page=p;body.replaceChildren()
-  for(const b of nav.children)b.classList.toggle('primary',b.textContent===p)
+  if(!focus.bare)markPage(p)
   if(p==='Explore')explore(key)
   else if(p==='Portfolio')portfolio()
   else if(p==='Activity')activity()
   else if(p==='Reconciliation')reconcile()
   else manage(p)
  }
- for(const p of pages)button(nav,p,()=>go(p))
  function field(parent,title,value='',type='text'){
   const el=add(add(parent,'label',title),'input')
   el.type=type;el.value=value||value===0?value:''
@@ -142,10 +140,10 @@ async function graphView(parent,focus={}){
   }
  }
  function activity(){
-  add(body,'h3','Agent proposals')
+  add(body,'h2','Agent proposals')
   if(!g.drafts.length)add(body,'p','No agent submissions.')
   for(const d of g.drafts)add(body,'p',date(d.recorded_at)+' · '+personName(d.author)+' · '+d.title+' v'+d.revision+' · '+d.note+' · delegation '+d.delegation.slice(0,8)+' v'+d.delegation_revision)
-  add(body,'h3','Recent graph changes')
+  add(body,'h2','Recent graph changes')
   for(const h of g.history){
    const box=panel(body,date(h.recorded_at)+' · '+title(h.body)+' · v'+h.revision)
    add(box,'p',personName(h.actor)+' · '+(h.body.active?'Saved':'Retired'))

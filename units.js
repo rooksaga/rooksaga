@@ -137,7 +137,7 @@ const measure=(()=>{
  }
  function date(t){
   const d=new Date(t)
-  if(want.dates!=='iso')return d.toLocaleString(want.dates||undefined)
+  if(want.dates!=='iso')return d.toLocaleString(want.dates||undefined,{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
   const two=n=>String(n).padStart(2,'0')
   return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+':'+two(d.getMinutes())
  }

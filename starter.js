@@ -38,7 +38,7 @@ async function starterList(box,done){
    const x=await api('/starter',{revision:d.revision,choices})
    done([x.added&&x.added+' added',x.connected&&x.connected+' recognized',x.declined&&x.declined+' declined'].filter(Boolean).join(', ')+'. Next: say who looks after them, under People.')
   }catch(e){said.textContent=e.message;go.disabled=false}
- },'primary')
+ })
  function count(){
   const yes=rows.filter(r=>r.tick.checked).length,no=rows.filter(r=>r.no.dataset.no).length
   go.textContent=[yes&&'Accept '+yes,no&&'decline '+no].filter(Boolean).join(', ')||'Nothing chosen'
