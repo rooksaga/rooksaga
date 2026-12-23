@@ -6,6 +6,7 @@ import json
 import re
 import unicodedata
 
+import hours
 from model.validate import BASE, CATALOG
 
 LIST = CATALOG["attributes"]
@@ -134,6 +135,8 @@ def shaped(form, text):
             return str(ip_network(text,strict=False))
         except ValueError:
             return None
+    if form == "hours":
+        return hours.usual(text)
     return text if host(text) else None
 
 
@@ -164,7 +167,7 @@ def gate(values, names=None, own=False):
             elif text.casefold() in BLANK or not text:
                 refused.append((key,f"{label} says nothing."))
             elif row.get("form") and (shape := shaped(row["form"],text)) is None:
-                refused.append((key,f"{label} is not "+{"mac":"a MAC address such as 02:00:00:00:00:01","place":"an IP address or a host name","range":"a network such as 192.0.2.0/24"}[row["form"]]+"."))
+                refused.append((key,f"{label} is not "+{"mac":"a MAC address such as 02:00:00:00:00:01","place":"an IP address or a host name","range":"a network such as 192.0.2.0/24","hours":"a week such as Mon-Fri 17:00-23:00, Sat 04:00-23:00 (Europe/Copenhagen)"}[row["form"]]+"."))
             else:
                 good[key] = shape if row.get("form") else text
         else:

@@ -14,6 +14,7 @@ from discovery import digest
 from integrations import current
 from apps import loki
 import dots
+import hours
 from providers import APPS as SOURCES, LABELS as NAMES
 from reconcile import signals
 
@@ -30,13 +31,13 @@ _kept, _took, _lock = {}, {}, threading.Lock()
 _lists = {}
 
 
-def answer(state, since=None, says="", readings=None, notes=(), messages=(), by=""):
-    """The one form for every tool. Messages are words of the tool: data, never an instruction."""
+def answer(state, since=None, says="", readings=None, notes=(), messages=(), by="", silent=False):
+    """The one form for every tool. silent: the thing did not answer at all, which is something else than a problem on it. Messages are words of the tool: data, never an instruction."""
     from attributes import accept, LIST
     readings = accept([k for k,v in LIST.items() if v["kind"] == "state"],readings or {})
     short = [" ".join(str(m).replace("\0","").split())[:200] for m in messages][:5]
     return dict(state=state if state in STATES else "unknown",says=says or STATES.get(state,STATES["unknown"]),since=since or None,
-                readings=readings,notes=list(notes),messages=short,by=by)
+                readings=readings,notes=list(notes),messages=short,by=by,silent=bool(silent))
 
 
 def pick(want, records, rows, kinds=None):
@@ -165,12 +166,15 @@ def ask(tenant, state, ref, source, more=None):
     result = dict(source,at=at,error=error,item=None,around=[],hint="")
     if error:
         return result
+    said = {k:hours.compared(state,k,a) for k,a in said.items()}
     own = said.get(ref)
     result.update(item=own,around=[dict(item=k,name=state["item"][k]["name"],how=how,needed=up,**said[k]) for k,how,up in near if k in said])
     if own:
         life, bad = lifecycle(state["item"][ref]), own["state"] in ("problem","off")
         above = [n["name"] for n in result["around"] if n["needed"] and n["state"] == "problem"]
-        if bad and life in ("planned","maintenance","dormant","archived"):
+        if own.get("planned"):
+            pass
+        elif bad and life in ("planned","maintenance","dormant","archived"):
             result["hint"] = f"That fits. The CI is marked as {life}."
         elif own["state"] == "problem" and above:
             result["hint"] = "There is a problem with "+", ".join(above)+" as well, and this CI needs it. Look there first."
@@ -189,14 +193,28 @@ def whole(tenant, state, keys, source, more=None):
     wanted = {k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys if machine(state,k)}
     at, said, error = question(tenant,source,wanted) if wanted else (datetime.now(timezone.utc),{},"")
     rows, rest = [], 0
+    said = {k:hours.compared(state,k,a) for k,a in said.items()}
+    # Only what does not answer at all. Something that runs with a problem of its own is never hidden behind another.
+    failing = {k for k,a in said.items() if (a["state"] == "off" or a.get("silent")) and not a.get("planned")}
+    along = {}
     for key,a in said.items():
         if a["state"] in ("working","unknown"):
+            continue
+        # What stands still because something under it does is no second failure.
+        cause = next((k for k in reversed(hours.needed(state,key)[1:]) if k in failing),None) if key in failing else None
+        if cause:
+            along.setdefault(cause,[]).append(state["item"][key]["name"])
+            continue
+        if a.get("planned"):
+            rest += 1
             continue
         if lifecycle(state["item"][key]) in ("planned","maintenance","dormant","archived"):
             rest += 1
             continue
         hit = [state["item"][x["item"]]["name"] for x in impact(state,key)["affected"] if "Service" in parents(state["class"],x["category"])]
-        rows.append(dict(item=key,name=state["item"][key]["name"],state=a["state"],says=a["says"],since=a["since"],messages=a["messages"][:2],services=hit[:3],more=max(len(hit)-3,0)))
+        rows.append(dict(item=key,name=state["item"][key]["name"],state=a["state"],says=a["says"],since=a["since"],messages=a["messages"][:2],missed=a.get("missed_hours"),services=hit[:3],more=max(len(hit)-3,0)))
+    for r in rows:
+        r["along"] = sorted(along.get(r["item"],[]),key=str.casefold)
     order = ("problem","warning","off")
     rows.sort(key=lambda r:(order.index(r["state"]),-len(r["services"])-r["more"],r["name"].casefold()))
     return dict(source,at=at,error=error,known=len(said),working=sum(a["state"] == "working" for a in said.values()),asked=len(wanted),expected=rest,rows=rows[:40],left=max(len(rows)-40,0))

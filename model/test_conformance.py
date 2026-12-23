@@ -39,7 +39,7 @@ class Exchange(unittest.TestCase):
                 self.assertTrue(word not in row or row["type"] == "string" and row["kind"] != "state", name)
             link = row.get("connects")
             self.assertTrue(link is None or link["as"] in CATALOG["relationships"] and {link["to"], link.get("within", link["to"])} <= set(CATALOG["attributes"]), name)
-            self.assertIn(row.get("form", "mac"), ("mac", "place", "range"), name)
+            self.assertIn(row.get("form", "mac"), ("mac", "place", "range", "hours"), name)
             self.assertTrue("form" not in row or row["type"] == "string", name)
             self.assertTrue(not {"least", "most"} & set(row) or row["type"] == "integer", name)
         glance = [row["glance"] for row in CATALOG["attributes"].values() if "glance" in row]
