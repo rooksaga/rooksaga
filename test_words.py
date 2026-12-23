@@ -63,7 +63,7 @@ class Words(unittest.TestCase):
 
     def test_no_words_of_one_vendor(self):
         """The usual words of the trade belong to everybody. Names of products and tables do not."""
-        vendor = re.compile(r"service.?now|\bcsdm\b|cmdb_ci|service graph|service mapping|now platform|technology management", re.I)
+        vendor = re.compile(r"service.?n[o]w|\bcsdm\b|cmdb_ci|service graph|service mapping|now platform|technology management", re.I)
         texts = {p.name: p.read_text() for p in [*HERE.glob("*.md"), *(HERE / "model").glob("*.md"), *(HERE / "adapters").glob("*.md")]}
         for name, text in (texts | {"words.json": json.dumps(WORDS), "knowledge.json": (HERE / "knowledge.json").read_text()}).items():
             self.assertIsNone(vendor.search(text), name)
