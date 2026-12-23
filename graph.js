@@ -211,7 +211,7 @@ async function graphView(parent,focus={}){
    async function save(active){
     const values=Object.fromEntries(Object.entries(inputs).map(([k,el])=>[k,el.value]))
     if(!values.authority.trim()||!values.evidence.trim()){msg.textContent='Provide a source and evidence.';return}
-    if(!confirm(active?'Confirm this reviewed graph change?':'Retire this record and preserve its history?'))return
+    if(!active&&!await askFirst('Retire this record and preserve its history?'))return
     box.inert=true
     try{
      await api('/graph/records',{...fixed,...values,active,start:values.start||null,until:values.until||null,confidence:Number(values.confidence)})

@@ -160,7 +160,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   button(add(box,'div','','tools'),c?'Save contract':'Add contract',run(box,said,async()=>{
    const v=Object.fromEntries(Object.entries(f).map(([k,el])=>[k,el.value.trim()]))
    need([f.name,f.provider])
-   if(/\d[\d ]{11,}\d/.test([v.payment,v.note,v.customer].join('\n'))&&!confirm('One of these looks like a card or account number. Never store those here. Save anyway?'))return
+   if(/\d[\d ]{11,}\d/.test([v.payment,v.note,v.customer].join('\n'))&&!await askFirst('One of these looks like a card or account number. Never store those here. Save anyway?'))return
    const made=await api('/owned/contracts',{...v,usage_based:f.usage_based.checked,counts:ownTick.checked?'ai':'',notice_days:+v.notice_days||0,amount:cents(v.amount),currency:v.currency.toUpperCase(),
     ...Object.fromEntries(['party','start','end','renews_on','payment_ends'].map(k=>[k,v[k]||null])),renew_months:+v.renew_months||null,period:+v.period||null,
     lines:lines.value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d{1,5})\s*[x×]\s+(.+)$/i);return m?{quantity:+m[1],name:m[2]}:{quantity:1,name:l}}),
