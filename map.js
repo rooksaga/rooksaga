@@ -13,7 +13,8 @@ function mapModel(nodes,edges,s){
  }
  for(const e of usable){touch(e.source,e.target,e,true);touch(e.target,e.source,e,false)}
  const near=key=>[...new Set((touching.get(key)||[]).map(x=>x.other))]
-  .sort((a,b)=>nodes[a].name.localeCompare(nodes[b].name)||a.localeCompare(b))
+  // The class stands in each box already, so as a neighbour it comes last.
+  .sort((a,b)=>(nodes[a].kind==='class')-(nodes[b].kind==='class')||nodes[a].name.localeCompare(nodes[b].name)||a.localeCompare(b))
  const open=new Set(s.open),seen=new Set([s.centre]),queue=[s.centre],parent={},grouped=[]
  for(const key of queue){
   if(!open.has(key))continue
@@ -63,6 +64,26 @@ function mapPlaces(model,s){
  })
  return {placed,more}
 }
+// On a phone or in a small window there is room for one column. What needs the centre stands above it, what it needs stands below, each step a little further in.
+const STEP=78,INDENT=22
+function mapColumn(model,s){
+ const placed={},more=[],children={}
+ for(const key of model.keys){const p=model.parent[key];if(p)(children[p.key]||=[]).push(key)}
+ const hidden=Object.fromEntries(model.more.map(m=>[m.key,m]))
+ placed[s.centre]=[0,0]
+ for(const side of [1,-1]){
+  let y=0
+  const walk=(key,depth)=>{
+   for(const k of children[key]||[]){
+    if(key===s.centre&&(model.parent[k].out?1:-1)!==side)continue
+    placed[k]=[depth*INDENT,y+=side*STEP];walk(k,depth+1)
+   }
+   if(hidden[key]&&(key!==s.centre||side===1))more.push({...hidden[key],at:[depth*INDENT,y+=side*STEP]})
+  }
+  walk(s.centre,1)
+ }
+ return {placed,more}
+}
 // Short stable fingerprints: for links that must not carry names, and to notice changed records.
 function fingerprint(text){
  let a=0x811c9dc5,b=0x01000193
@@ -77,7 +98,8 @@ const selectionToken=x=>x.type==='node'?nodeToken(x.id):'e'+fingerprint(x.id)
 const freshState=centre=>({centre,open:[centre],limit:{},pos:{},last:[],selected:null,direction:'',relation:'',view:null,seen:{},changed:[]})
 
 function mapExplorer(body,g,requested,parts){
- const {nodes,edges}=g
+ // What a source said stands with the fact it belongs to. As a box of its own it would hide what depends on what.
+ const nodes=Object.fromEntries(Object.entries(g.nodes).filter(([,n])=>n.kind!=='Observation')),edges=g.edges.filter(e=>nodes[e.source]&&nodes[e.target])
  const name=k=>nodes[k]?.name||'Unavailable record'
  const label=k=>typeName(g,nodes[k])+' · '+name(k)
  const keys=Object.keys(nodes).sort((a,b)=>label(a).localeCompare(label(b)))
@@ -93,7 +115,7 @@ function mapExplorer(body,g,requested,parts){
  const sign=(parent,text,label,action)=>{const b=button(parent,text,action,'sign');b.title=label;b.setAttribute('aria-label',label);return b}
  const back=sign(tools,'←','Back',()=>history.back())
  sign(tools,'→','Forward',()=>history.forward())
- button(tools,'Reset map',reset)
+ const again=button(tools,'Reset map',reset)
  const refresh=button(tools,'Refresh',reload)
  refresh.dataset.pick='tool:refresh'
  const notice=add(root,'p','','tag')
@@ -115,8 +137,10 @@ function mapExplorer(body,g,requested,parts){
  const more=add(filterRow,'details','','mapmore'),moreText=add(more,'summary','Filter');into=add(more,'div','','mapfilters')
  const direction=choice('Direction',[['','Both directions'],['out','Outgoing only'],['in','Incoming only']])
  const relation=choice('Relationship',[['','All relationships'],...[...new Set(edges.map(e=>e.relation))].sort().map(r=>[r,r])])
+ // On a phone the way back and the search stay in sight, everything else is behind one line, so that the map has the room.
+ if(matchMedia('(max-width:900px)').matches)into.append(picker.parentElement)
  const split=add(root,'div','','explore'),main=add(split,'div','','grow chartbox')
- const drawer=detailPanel(split,g,{close,select:choose,node:actions})
+ const drawer=detailPanel(split,g,{close,select:x=>x.type==='node'&&nodes[x.id]?visit(x.id):choose(x),node:actions})
  function svg(parent,tag,attributes={},text){
   const el=document.createElementNS('http://www.w3.org/2000/svg',tag)
   for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v)
@@ -124,6 +148,7 @@ function mapExplorer(body,g,requested,parts){
   parent.append(el)
   return el
  }
+ const slim=matchMedia('(max-width:900px)')
  const chart=svg(main,'svg',{class:'map',role:'group',tabindex:0,'aria-label':'Service map. Arrow keys move the view, plus and minus zoom, 0 fits everything.'})
  const marker=svg(svg(chart,'defs'),'marker',{id:'arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'})
  svg(marker,'path',{d:'M0 0L10 5L0 10z',class:'head'})
@@ -137,8 +162,25 @@ function mapExplorer(body,g,requested,parts){
  for(const kind of ['confirmed','observed','reported','inferred'])sure(legend,kind)
  summary.setAttribute('role','status')
  const list=add(main,'section')
- // On a phone the list says the same and is easier to read. The drawing is one step away.
- const swap=button(tools,'Show the drawing',()=>{const on=main.classList.toggle('drawn');swap.textContent=on?'Show the list':'Show the drawing';if(on)fit()},'phoneonly')
+ // The list says the same in words. On a phone it is one step away.
+ // Three columns and the details need a wide window. In less room names would be cut off or too small to read.
+ const column=()=>split.clientWidth<1060
+ main.classList.add('drawn')
+ const swap=button(tools,'Show the list',()=>{const on=main.classList.toggle('drawn');swap.textContent=on?'Show the list':'Show the drawing';if(on)fit()},'phoneonly')
+ if(slim.matches)add(into,'div','','tools').append(swap,again,refresh)
+ // The arrangement of a phone does not fit a wide window, and the other way round.
+ const resized=()=>{
+  if(!chart.isConnected)return removeEventListener('resize',resized)
+  if(!s||s.slim===column()&&s.phone===slim.matches)return
+  rearrange();render();drawer.open(s.selected);mark();store(false)
+ }
+ addEventListener('resize',resized)
+ function rearrange(){
+  // Details that stood beside the map would cover it on a phone.
+  if(s.phone===false&&slim.matches)s.selected=null
+  if(s.slim===column()&&s.phone===slim.matches)return
+  s.slim=column();s.phone=slim.matches;s.pos={};s.view=null
+ }
  let s,model,places,origin=null,depth=0
 
  // History. The address carries only record identifiers or fingerprints, never names.
@@ -179,6 +221,7 @@ function mapExplorer(body,g,requested,parts){
    s={...freshState(start()),direction:s.direction,relation:s.relation}
   }
   if(![...relation.options].some(o=>o.value===s.relation))s.relation=''
+  rearrange()
   render()
   drawer.open(s.selected);mark()
  }
@@ -199,7 +242,7 @@ function mapExplorer(body,g,requested,parts){
  function render(){
   const active=document.activeElement,held=root.contains(active)?active.dataset?.pick:null
   model=mapModel(nodes,edges,s)
-  places=mapPlaces(model,s)
+  places=s.slim?mapColumn(model,s):mapPlaces(model,s)
   Object.assign(s.pos,places.placed)
   s.last=model.keys
   changes()
@@ -224,6 +267,24 @@ function mapExplorer(body,g,requested,parts){
   return el
  }
  const short=(text,max)=>text.length>max?text.slice(0,max-1)+'…':text
+ // In one column a line leaves its record at the left and ends beside the next one, with its word in the gap above.
+ function lineDown(e,index,lines,labels){
+  const words=marks(e),inner=model.parent[e.target]?.key===e.source?e.target:model.parent[e.source]?.key===e.target?e.source:null
+  const outer=inner===e.target?e.source:e.target,[ax,ay]=places.placed[outer],[bx,by]=places.placed[inner||e.source]
+  const pick=()=>choose({type:'edge',id:edgeID(e)}),beside=!inner||index
+  const x=ax-WIDTH/2+10,from=[x,ay+Math.sign(by-ay)*26],to=[bx-WIDTH/2,by]
+  // Drawn from the same end, so that dashes of neighbouring lines fall on each other.
+  let d='M'+from+'V'+by+'H'+to[0]
+  if(beside){
+   const [sx,sy]=places.placed[e.source],[tx,ty]=places.placed[e.target]
+   d='M'+[sx+WIDTH/2,sy]+'Q'+[Math.max(sx,tx)+WIDTH/2+22,(sy+ty)/2]+' '+[tx+WIDTH/2,ty]
+  }
+  svg(lines,'path',{d,class:'line '+(edgeSure(e)||'plain'),[!beside&&inner===e.source?'marker-start':'marker-end']:'url(#arrow)','data-sel':'edge:'+edgeID(e)})
+  svg(lines,'path',{d,class:'hit'}).onclick=pick
+  if(beside)return
+  const tag=control(labels,'map:edge:'+edgeID(e),sentence(g,e)+(words.length?' '+words.join(', ')+'.':''),pick,{class:'label','data-sel':'edge:'+edgeID(e)})
+  svg(tag,'text',{x:to[0]+12,y:by-33},short([e.relation,...words].join(' · '),30))
+ }
  function drawMap(){
   world.replaceChildren()
   const lines=svg(world,'g'),boxes=svg(world,'g'),labels=svg(world,'g')
@@ -233,6 +294,7 @@ function mapExplorer(body,g,requested,parts){
    const index=pairs.get(pair)||0
    pairs.set(pair,index+1)
    const [ax,ay]=places.placed[e.source],[bx,by]=places.placed[e.target]
+   if(s.slim){lineDown(e,index,lines,labels);continue}
    const side=Math.abs(bx-ax)<WIDTH?0:Math.sign(bx-ax)
    const from=[ax+side*WIDTH/2,ay],to=[bx-side*WIDTH/2,by]
    if(!side){from[0]=ax+WIDTH/2;to[0]=bx+WIDTH/2}
@@ -255,9 +317,9 @@ function mapExplorer(body,g,requested,parts){
   }
   for(const key of model.keys){
    const n=nodes[key],[x,y]=places.placed[key]
-   const state=[shortStatus(n),s.changed.includes(key)?'Changed':'',key===s.centre?'Centre':''].filter(Boolean)
+   const state=[shortStatus(n),s.changed.includes(key)?'Changed':'',key===s.centre?'Details':''].filter(Boolean)
    const group=svg(boxes,'g',{transform:'translate('+x+' '+y+')'})
-   const node=control(group,'map:node:'+key,[n.name,typeName(g,n),...state].join(', '),()=>choose({type:'node',id:key}),
+   const node=control(group,'map:node:'+key,[n.name,typeName(g,n),...state].join(', '),()=>visit(key),
     {class:'node'+(shortStatus(n)?' off':'')+(key===s.centre?' centre':''),'data-sel':'node:'+key})
    svg(node,'title',{},n.name)
    svg(node,'rect',{x:-WIDTH/2,y:-26,width:WIDTH,height:52,rx:10})
@@ -301,7 +363,8 @@ function mapExplorer(body,g,requested,parts){
     for(const edge of matches.slice(count,count+=20)){
      const card=add(rows,'article')
      const relation=[edge.relation,...marks(edge),...(edge.include_descendants?['includes descendants']:[])].join(' · ')
-     pick(card,{type:'node',id:incoming?edge.source:edge.target},label(incoming?edge.source:edge.target))
+     const other=incoming?edge.source:edge.target,go=button(card,label(other),()=>visit(other),'item')
+     go.dataset.pick='list:node:'+other;go.dataset.sel='node:'+other
      pick(card,{type:'edge',id:edgeID(edge)},incoming?relation+' →':'→ '+relation)
      parts.review(card,edge)
     }
@@ -324,7 +387,15 @@ function mapExplorer(body,g,requested,parts){
   for(const el of root.querySelectorAll('[data-sel]'))el.setAttribute('aria-current',String(el.dataset.sel===chosen))
  }
 
- // Selecting, expanding and recentring are separate actions.
+ // One tap goes there. A tap on the record in the centre opens its details. Beside a wide map the details follow by themselves.
+ function visit(key){
+  if(key===s.centre)return choose({type:'node',id:key})
+  origin='map:node:'+key
+  centre(key,slim.matches?null:{type:'node',id:key})
+  drawer.open(s.selected);mark()
+  // The details take room from the map, so what is around the centre is fitted into what is left.
+  if(!slim.matches){fit(false);store(false)}
+ }
  function choose(next){
   const from=document.activeElement
   if(root.contains(from)&&!from.closest('.detail'))origin=from.dataset.pick
@@ -349,12 +420,14 @@ function mapExplorer(body,g,requested,parts){
   })
   drawer.open(s.selected)
  }
- function centre(key){
+ function centre(key,selected=s.selected){
   if(!nodes[key])return
   change(()=>{
+   s.selected=selected;s.pos={}
    s.centre=key;s.open=[key];s.limit={}
    render()
-   s.view={x:s.pos[key][0],y:s.pos[key][1],k:s.view.k}
+   if(s.slim)fit(false)
+   else s.view={x:s.pos[key][0],y:s.pos[key][1],k:s.view.k}
    apply(true)
   })
  }
@@ -369,7 +442,7 @@ function mapExplorer(body,g,requested,parts){
    act(s.open.includes(key)?'Hide connections':'Show connections','panel:toggle',()=>toggle(key))
  }
  function reset(){
-  change(()=>{s=freshState(s.centre);notice.textContent='';render()})
+  change(()=>{s={...freshState(s.centre),slim:column(),phone:slim.matches};notice.textContent='';render()})
   drawer.open(null);mark()
  }
  async function reload(){
@@ -388,9 +461,18 @@ function mapExplorer(body,g,requested,parts){
  function fit(save=true){
   const points=[...model.keys.map(k=>places.placed[k]),...places.more.map(m=>m.at)]
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),[w,h]=size()
+  if(s.slim){
+   // Readable first. What does not fit is reached by moving, and the record in the centre is always in sight.
+   const across=Math.min(1.15,w/(Math.max(...xs)-Math.min(...xs)+WIDTH+48)),tall=h/(Math.max(...ys)-Math.min(...ys)+100)
+   const k=save?Math.min(across,tall):across,half=h/2/k,low=Math.min(...ys)-50+half,high=Math.max(...ys)+50-half
+   s.view={x:(Math.min(...xs)+Math.max(...xs))/2+6,y:low>high?(low+high)/2:Math.min(high,Math.max(low,places.placed[s.centre][1])),k}
+   apply(save)
+   if(save)store(false)
+   return
+  }
   const whole=Math.min(1,w/(Math.max(...xs)-Math.min(...xs)+WIDTH+50),h/(Math.max(...ys)-Math.min(...ys)+100))
   // The first view stays readable; the Fit button may shrink further to show everything.
-  const k=Math.max(whole,save?.1:.6),middle=k>whole?places.placed[s.centre]:null
+  const k=Math.max(whole,save?.1:.7),middle=k>whole?places.placed[s.centre]:null
   s.view={x:middle?middle[0]:(Math.min(...xs)+Math.max(...xs))/2,y:middle?middle[1]:(Math.min(...ys)+Math.max(...ys))/2,k}
   apply(save)
   if(save)store(false)
@@ -445,9 +527,7 @@ function mapExplorer(body,g,requested,parts){
   if(!found.length)add(results,'div','No matching records.','item')
   for(const key of found.slice(0,8))button(results,label(key)+(shortStatus(nodes[key])?' · '+shortStatus(nodes[key]):''),()=>{
    search.value='';results.hidden=true
-   if(!model.keys.includes(key))centre(key)
-   origin='map:node:'+key
-   choose({type:'node',id:key})
+   visit(key)
   },'item')
   if(found.length>8)add(results,'div',(found.length-8)+' more. Keep typing to narrow the list.','item')
  }
@@ -463,12 +543,14 @@ function mapExplorer(body,g,requested,parts){
  // Arriving from another page: an explicit record wins, then this history entry, then the last map.
  const entry=history.state
  if(requested&&nodes[requested]){
-  s=freshState(requested)
+  s={...freshState(requested),slim:column(),phone:slim.matches}
   depth=entry?.map?entry.n:0
   render();drawer.open(null)
   store(!!(entry?.map||entry?.tab))
  }else{
   depth=entry?.n||0
+  // On a phone the details would cover the map that was asked for.
+  if(!entry?.map&&mapState&&slim.matches)mapState={...mapState,selected:null}
   restore(entry?.map)
   store(false)
  }

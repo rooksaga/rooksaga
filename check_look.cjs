@@ -143,6 +143,20 @@ async function habits(b){
  // The map gets most of the space beside the menu.
  await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map');await p.waitForTimeout(400);const part=await p.evaluate(()=>{const r=document.querySelector('svg.map').getBoundingClientRect(),side=document.querySelector('.side').getBoundingClientRect().right;return r.width*(Math.min(r.bottom,innerHeight)-r.top)/((innerWidth-side)*innerHeight)})
  if(part<.6)say('Map','fills only '+Math.round(part*100)+' percent of the space beside the menu')
+ // One tap walks to a neighbour, a second one opens its details, and Back returns. What a source said is not a box of its own.
+ let wrote=0;const watch=r=>{if(r.method()==='POST')wrote++};p.on('request',watch)
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map .node.centre');await p.waitForTimeout(400)
+  const at=()=>p.evaluate(()=>document.querySelector('svg.map .node.centre title').textContent),open=()=>p.evaluate(()=>document.querySelector('.detail.open h2')?.textContent||''),near='svg.map .node:not(.centre):not(.more)',began=await at(),next=await p.locator(near+' title').first().textContent()
+  const cut=await p.evaluate(()=>{const m=document.querySelector('svg.map').getBoundingClientRect();return {out:[...document.querySelectorAll('svg.map .node rect')].filter(r=>{const b=r.getBoundingClientRect();return b.left<m.left||b.right>m.right}).length,small:Math.min(...[...document.querySelectorAll('svg.map .node text:not(.kind)')].map(t=>parseFloat(getComputedStyle(t).fontSize)*new DOMMatrix(getComputedStyle(document.querySelector('svg.map .world')).transform).a)),seen:document.querySelector('svg.map').textContent.includes('Observation')}})
+  if(width<900&&(cut.out||cut.small<13))say('Map',cut.out+' boxes are cut off on a phone, the smallest name is '+cut.small.toFixed(1)+' high');if(cut.seen)say('Map','draws applied evidence as a box')
+  await p.locator(near).first().click();await p.waitForTimeout(400);if(await at()!==next)say('Map','one tap does not walk to '+next+' at '+width)
+  if(width<900){if(await open())say('Map','one tap opens the details on a phone');await p.locator('svg.map .node.centre').click();await p.waitForTimeout(300)}
+  if(await open()!==next)say('Map','the details of '+next+' are not open at '+width);if(width<900)await p.click('.detail button:text-is("Close")')
+  await p.goBack();if(width<900)await p.goBack().then(()=>p.waitForTimeout(300)).then(()=>p.goBack());await p.waitForTimeout(400);if(await at()!==began)say('Map','Back does not return to '+began+' at '+width)
+  await p.locator(near).first().focus();await p.keyboard.press('Enter');await p.waitForTimeout(400);if(await at()===began)say('Map','Enter does not walk at '+width)
+ }
+ p.off('request',watch);if(wrote)say('Map','a tap wrote something')
  // A person types what runs on a machine. Known programs join at once, the unknown one gets its questions with the only service chosen.
  const corner='Play corner '+Date.now(),cornerId=await p.evaluate(async n=>{const d=await api('/inventory');return (await api('/inventory',{kind:'item',name:n,category:'Virtual machine',reason:'Games',revision:d.revision})).ref},corner)
  await p.evaluate(id=>show('Inventory','Items',id),cornerId);await p.click('main button:has-text("What is this for?")');const why=p.locator('dialog[open]');await why.locator('label:has-text("What else runs here?") input').fill('Sunshine, Lutris, Rocks & Comets');await why.locator('button:text-is("Add to the chain")').click()

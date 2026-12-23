@@ -186,7 +186,8 @@ function detailPanel(parent,g,actions){
   }
  }
  function connections(into,key){
-  const own=g.edges.filter(e=>e.source===key||e.target===key)
+  // Which source says what stands beside the facts.
+  const own=g.edges.filter(e=>(e.source===key||e.target===key)&&e.relation!=='evidence for')
   if(!own.length)add(into,'p',g.nodes[key].life==='retired'?'Connections of a retired CI are not counted, so none are listed.':'No connections recorded.')
   for(const [title,list] of [['From this record',own.filter(e=>e.source===key)],['To this record',own.filter(e=>e.target===key)]]){
    if(!list.length)continue
