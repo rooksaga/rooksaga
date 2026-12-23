@@ -1,5 +1,6 @@
 """An invented observatory with invented tools: one knows the MAC address, the next one the IP address and the port, the third
-the names. A fourth one comes later, and nothing in the program is changed for it."""
+the names. A fourth one comes later, and nothing in the program is changed for it.
+What they report is kept, so it is still there when a machine is switched off or a tool is silent."""
 import json
 import os
 from unittest.mock import patch
@@ -13,7 +14,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
 import dots
 import integrations
 import live
-from api import app
+from api import app, connect
 from apps import unifi
 
 client = TestClient(app)
@@ -86,6 +87,16 @@ def linked(db, who):
 with patch.object(integrations,"REGISTRY",tools), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)), patch.object(inventory,"snapshot",linked):
     before = call("GET","/inventory")["revision"]
 
+    def rows():
+        with connect() as db:
+            return [db.execute(f"SELECT count(*) AS n FROM {x} WHERE tenant=%s",(tenant,)).fetchone()["n"] for x in ("fact_reading","ci_fact")]
+
+    def again():
+        assert dots.refresh(connect,tenant)
+
+    def seen(ref, attribute):
+        return {f["value"]:f["state"] for f in call("GET","/inventory/dots/"+ref,by="visitor")["facts"] if f["attribute"] == attribute}
+
     def facts(ref, by="visitor"):
         d = call("GET","/inventory/dots/"+ref,by=by)
         found = {}
@@ -101,14 +112,15 @@ with patch.object(integrations,"REGISTRY",tools), patch.object(integrations,"cur
     f, _ = facts(gallery)
     assert f["mac"] == [mac(3)] and f["address"] == ["192.0.2.3"] and len(f["domains"]) == 1 and "xn--" not in f["domains"][0] and f["cpu_count"] == [2]
     assert f["plugged_into"] == ["Dome switch, port 4 (the cable of its host)"] and [x.asked for x in tools.values()] == [1,1,1], "each tool is asked once for everybody"
+    n = rows(); assert n[0] == 1 and n[1] > 8; again(); assert rows() == [2,n[1]], "nothing changed, so nothing is written again"
     # Two machines claim one address, so it leads nowhere. The same address on another card is another machine.
     assert "domains" not in facts(twin_a)[0] and "plugged_into" not in facts(moved)[0]
 
     # A new integration is connected. Nothing is changed for it, and what it knows appears.
-    assert "software" not in facts(clock)[0]; tools["workshop"] = workshop
-    f, _ = facts(clock); assert f["software"] == ["Star tracker"] and f["version"] == ["4.2"] and f["location"] == ["Shelf 3"] and f["serial"] == ["ab-1234"]
-    d = call("GET","/inventory/dots/"+clock)["facts"]; assert [x for x in d if x["attribute"] == "software"][0]["source"] == "Workshop" and all(not x["glance"] for x in d if x["attribute"] in ("software","version"))
-    del tools["workshop"]; assert "software" not in facts(clock)[0]
+    assert "software" not in facts(clock)[0]; tools["workshop"] = workshop; again()
+    f, _ = facts(clock); assert f["software"] == ["Star tracker"] and f["version"] == ["4.2"] and f["location"] == ["Shelf 3"] and f["serial"] == ["AB-1234"]
+    d = call("GET","/inventory/dots/"+clock)["facts"]; assert [x for x in d if x["attribute"] == "software"][0]["source"] == "Workshop" and all(not x["glance"] and x["last_seen"] for x in d if x["attribute"] in ("software","version"))
+    del tools["workshop"]; again(); assert "software" not in facts(clock)[0]
     # A service has no cable. Rights are those of the inventory.
     assert call("GET","/inventory/dots/"+page)["facts"] == []
     call("GET","/inventory/dots/"+camera,code=404,by="far"); call("GET","/inventory/dots/"+camera,code=403,by="Kim"); call("GET","/inventory/dots/none",code=404)
@@ -120,16 +132,57 @@ with patch.object(integrations,"REGISTRY",tools), patch.object(integrations,"cur
         live._kept.clear(); call("GET",f"/inventory/live/{camera}/unifi?connection=dome")
     assert ["IP address","192.0.2.2"] in wanted[camera]["signs"], "the inventory knows only its MAC address"
 
-    # A tool that fails breaks the chain there and is named. Nothing of its message is shown.
-    dots._told.clear(); wires.rows = ValueError("secret address")
-    f, unread = facts(camera); assert unread == ["Cable plan"] and "address" not in f and "mac" in f and "secret" not in json.dumps(call("GET","/inventory/dots/"+camera))
-    assert call("GET","/inventory")["revision"] == before, "connecting the dots stored something"
+    # Everything is in the database: it is found by an address, stands in the list, and an agent gets it. No tool is asked for that.
+    asked = [x.asked for x in tools.values()]
+    assert [r["name"] for r in call("GET","/find?text=sky.example.org")["items"]["rows"]] == ["Camera computer"] and ["address","192.0.2.2"] in call("GET","/inventory")["reported"][camera]
+    import agent_read
+    with connect() as db:
+        told = {f["name"]:f for f in agent_read.item(db,tenant,camera)["tools_report"]}
+    assert told["plugged_into"]["note"] == "the cable of Rack host" and told["domains"]["source"] == "Name board" and "mac" not in told and [x.asked for x in tools.values()] == asked
+    # What the inventory has already is not listed a second time.
+    cabinet.rows = (dict(cabinet.rows[0],fields=dict(cabinet.rows[0]["fields"],cpu_count=2)),*cabinet.rows[1:]); save("item",ref=gallery,name="Gallery machine",category="Virtual machine",fields=dict(cpu_count=2))
+    assert [f["recorded"] for f in call("GET","/inventory/dots/"+gallery)["facts"] if f["attribute"] == "cpu_count"] == [True]; before = call("GET","/inventory")["revision"]
+    # No reading of how a machine is right now is kept.
+    with connect() as db:
+        assert not {r["attribute"] for r in db.execute("SELECT DISTINCT attribute FROM ci_fact WHERE tenant=%s",(tenant,)).fetchall()} & {k for k,v in dots.LIST.items() if v["kind"] == "state"}
+
+    # The gallery machine is switched off. Its address, port and name stay, and it says that they are not seen now.
+    everything = wires.rows; wires.rows = [r for r in everything if r["external"] != mac(3)]; again()
+    assert seen(gallery,"address") == {"192.0.2.3":"unseen"} and list(seen(gallery,"plugged_into").values()) == ["unseen"] and list(seen(gallery,"domains").values()) == ["seen"]
+    with connect() as db:
+        assert gallery not in {k for k,v in dots.more(dots.stored(db,tenant)).items() if ("IP address","192.0.2.3") in v}, "an old address recognizes nothing"
+    # It comes back with another address, and the old one is gone.
+    wires.rows = [r if r["external"] != mac(3) else dict(r,fields=dict(r["fields"],address="192.0.2.33")) for r in everything]; again(); assert seen(gallery,"address") == {"192.0.2.33":"seen"}
+    # Its old address goes to another machine, together with the name that leads there.
+    wires.rows = [r for r in everything if r["external"] != mac(3)]; again(); assert seen(gallery,"address") == {"192.0.2.33":"unseen"}
+    wires.rows = [r if r["external"] != mac(2) else dict(r,fields=dict(r["fields"],address="192.0.2.33")) for r in wires.rows]; again()
+    assert seen(gallery,"address") == {} and seen(camera,"address") == {"192.0.2.33":"seen"} and seen(camera,"domains") == {}, "a name that no longer leads here is gone"
+    wires.rows = everything; again(); assert seen(camera,"address") == {"192.0.2.2":"seen"} and len(seen(camera,"domains")) == 2
+
+    # A tool that does not answer changes nothing and is named. Nothing of its message is shown.
+    n = rows()[1]; wires.rows = ValueError("secret address"); again(); f, unread = facts(camera)
+    assert unread == ["Cable plan"] and f["address"] == ["192.0.2.2"] and len(f["domains"]) == 2 and rows()[1] == n and "secret" not in json.dumps(call("GET","/inventory/dots/"+camera))
+    # A tool that is disconnected takes its facts with it.
+    del tools["wires"]; again(); assert seen(camera,"address") == {} and seen(camera,"plugged_into") == {}; tools["wires"] = wires; wires.rows = everything; again(); assert seen(camera,"address") == {"192.0.2.2":"seen"}
+
+    # Read again by itself only when somebody looks and the last reading is old. Nobody waits for it.
+    with connect() as db:
+        feeds = dots.feeds(db,tenant); assert dots.due(db,tenant,feeds) is False
+        with patch.object(dots,"HOUR",dots.timedelta(0)):
+            assert dots.due(db,tenant,feeds) is True
+    started = []
+    with patch.object(dots,"HOUR",dots.timedelta(0)), patch.object(dots,"later",lambda c,t:started.append(t)):
+        assert call("GET","/inventory/dots/"+camera)["reading"] is True and started == [tenant]
+    assert call("GET","/inventory/dots/"+camera)["reading"] is False
+    with connect() as db:
+        assert not dots.stored(db,"far-"+tenant), "each organization has its own"
+    assert call("GET","/inventory")["revision"] == before, "the inventory itself was changed"
 
 # A confirmed record of a connected machine does not hide the machine itself.
 records = [["unifi_clients",mac(3)],["routes","1"]]
 assert live.pick(dict(records=records,signs=[]),{("unifi_clients",mac(3)):"here"},[],("unifi_clients",)) == ("here","")
 assert live.pick(dict(records=[["routes","1"]],signs=[["IP address","192.0.2.3"]]),{},[({("IP address","192.0.2.3")},"host")],("hosts",)) == ("host","IP address")
-print("PASS from MAC address to IP address, port and domain names, each with its source, nothing stored")
+print("PASS from MAC address to IP address, port and domain names, each with its source, kept while a machine is off")
 
 # No tool has a name in the part that connects them, on the server and on the page.
 for name in ("dots.py","live.js"):

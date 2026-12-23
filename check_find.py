@@ -48,11 +48,12 @@ call("Kim","GET","/find?text=gallery",code=403); call("chair","GET","/find?text=
 one = call("chair","GET","/inventory")["item"][gallery]
 many = {str(n):dict(one,name=f"Sensor {n}",resolved={}) for n in range(5000)}
 state = dict(item=many,**{"class":call("chair","GET","/inventory")["class"]})
-real = (find.snapshot,find.resolve,find.published)
+real = (find.snapshot,find.resolve,find.published,find.stored)
+find.stored = lambda db,t:{}
 find.snapshot, find.resolve, find.published = (lambda db,t:state), (lambda s:None), (lambda db,t:[])
 import articles
 kept, articles.directory = articles.directory, lambda db,t:{}
 began = time.monotonic(); r = find.find(None,tenant,"sensor 49"); took = time.monotonic()-began
-find.snapshot, find.resolve, find.published = real; articles.directory = kept
+find.snapshot, find.resolve, find.published, find.stored = real; articles.directory = kept
 assert r["items"]["rows"][0]["name"] == "Sensor 49" and r["items"]["total"] == 199 and took < .5, (r["items"]["total"],took)
 print("PASS one search for CIs, articles and people, in",round(took*1000),"ms for 5000")

@@ -2,6 +2,7 @@
 from fastapi import Depends, HTTPException
 
 from agent_read import lineage, published
+from dots import readable, stored
 from inventory import lifecycle, resolve, snapshot
 
 EACH = 6
@@ -32,9 +33,10 @@ def find(db, tenant, text):
             found[group].append((rank,name.casefold(),row))
     state = snapshot(db,tenant)
     resolve(state)
+    facts = stored(db,tenant)
     for key,item in state["item"].items():
         kind, rests = lineage(state,item["category"]), lifecycle(item)
-        offer("items",item["name"]," ".join([item["reason"],*kind,*(str(v["value"]) for v in item["resolved"].values() if v.get("value") is not None)]),
+        offer("items",item["name"]," ".join([item["reason"],*kind,*(str(v["value"]) for v in item["resolved"].values() if v.get("value") is not None),*(readable(str(f["value"])) for f in facts.get(key,[]))]),
               dict(id=key,name=item["name"],about=kind[0]+("" if rests == "active" else " · "+rests)))
     for row in published(db,tenant):
         offer("articles",row["title"],row["markdown"],dict(id=str(row["article"]),name=row["title"],about="Article"+(" · needs a check" if row["expired"] or row["overdue"] else "")))

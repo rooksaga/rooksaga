@@ -7,28 +7,29 @@ Its manifest says under "dots" for each kind of record whether it "is" the machi
 An app that knows more than its discovery list offers `dots(settings)`, with the same kind of records.
 
 Only a MAC address, a serial number or an address leads on, never a plain name. An address that two machines claim leads nowhere.
-Everything is read when somebody looks, kept in memory for a few minutes and never written: what belongs in the inventory is
-accepted in Discovery."""
-from collections import defaultdict
+What stays the same for a while is kept in the database with its source, the reason and the time: a machine that is switched off
+keeps its address and its port. How a machine is right now is asked live and never kept (live.py). The model knows which is which.
+Nothing here changes the inventory. The tools are read after each check of a source, and when somebody opens a machine and the
+last reading is older than an hour."""
 from concurrent.futures import ThreadPoolExecutor
 from ipaddress import ip_address
 import logging
 import threading
-import time
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException
+from psycopg.types.json import Jsonb
 
 from attributes import LIST
 from reconcile import signals
 from websites import host
 
 log = logging.getLogger("rooksaga.dots")
-KEEP, AGAIN = 300, 60     # Seconds: an answer, and a tool that did not answer.
+HOUR, AGAIN = timedelta(hours=1), timedelta(minutes=5)     # After a complete reading, and after a tool that did not answer.
 ROUNDS = 6                # Steps from one tool to the next.
 FOUND = {"mac":"MAC address", "number":"serial number", "address":"IP address", "dns":"domain name"}
 IDENTIFIES = {k:v["identifies"] for k,v in LIST.items() if "identifies" in v}
 LEADS_TO = {k:v["leads_to"] for k,v in LIST.items() if "leads_to" in v}
-_told, _locks, _lock = {}, defaultdict(threading.Lock), threading.Lock()
 
 
 def wrong(manifest):
@@ -61,24 +62,16 @@ def feeds(db, tenant):
     return result
 
 
-def read(tenant, feed):
-    """Asked once for everybody who looks in the next minutes. A tool that fails is left out, and that is said."""
-    mark, app = (tenant,feed["provider"],feed["connection"]), feed["app"]
-    with _lock:
-        mine = _locks[mark]
-    with mine:
-        until, rows = _told.get(mark,(0,None))
-        if time.monotonic() >= until:
-            try:
-                settings = app.config(feed["connection"]) if hasattr(app,"connections") else app.config() if hasattr(app,"config") else None
-                rows = app.dots(settings) if hasattr(app,"dots") else app.discover(settings)[0]
-                until = time.monotonic()+KEEP
-            except Exception as exc:
-                # Only the type. A message can repeat an address or an answer.
-                log.warning("Reading %s to connect the dots failed: %s",feed["provider"],type(exc).__name__)
-                rows, until = None, time.monotonic()+AGAIN
-            _told[mark] = (until,rows)
-        return rows
+def read(feed):
+    """All records of one tool. None if it did not answer, which says nothing about the machines."""
+    app = feed["app"]
+    try:
+        settings = app.config(feed["connection"]) if hasattr(app,"connections") else app.config() if hasattr(app,"config") else None
+        return app.dots(settings) if hasattr(app,"dots") else app.discover(settings)[0]
+    except Exception as exc:
+        # Only the type. A message can repeat an address or an answer.
+        log.warning("Reading %s to connect the dots failed: %s",feed["provider"],type(exc).__name__)
+        return None
 
 
 def signs(words, fields):
@@ -116,23 +109,24 @@ def readable(value):
         return value
 
 
-def follow(state, told):
+def follow(state, told, before=None):
     """Everything known about each machine, step by step, with who said it and how it was found.
 
-    told: (feed, rows or None). Returns signs and facts by machine."""
+    told: (feed, rows or None). before: what was known earlier, by machine. It helps where a tool is silent or a machine is
+    switched off, but only after everything that is seen now. Returns signs and facts by machine."""
     from live import machine
     from reconcile import STATE
     items = [k for k in state["item"] if machine(state,k)]
     known, facts = {k:{} for k in items}, {k:[] for k in items}
 
-    def learn(key, found, source, how):
+    def learn(key, found, source, how, **more):
         for sign in sorted(found):
-            known[key].setdefault(sign,dict(source=source,how=how))
+            known[key].setdefault(sign,dict(source=source,how=how,**more))
     for key in items:
-        learn(key,signs(IDENTIFIES,state["item"][key]["fields"]),"Inventory","recorded")
+        learn(key,signs(IDENTIFIES,state["item"][key]["fields"]),"Inventory","recorded",own=True)
     for ref,link in state["link"].items():
         if link["target"] in known and ref in state["source"]:
-            learn(link["target"],signs(IDENTIFIES,state["source"][ref]["fields"]),state["source"][ref]["feed"],"confirmed record")
+            learn(link["target"],signs(IDENTIFIES,state["source"][ref]["fields"]),state["source"][ref]["feed"],"confirmed record",own=True)
 
     left = []
     for feed,rows in told:
@@ -149,7 +143,7 @@ def follow(state, told):
             learn(key,signs(IDENTIFIES,row["fields"]),feed["title"],how)
         for field,value in row["fields"].items():
             glance = "glance" in LIST[field]
-            if field not in IDENTIFIES and field not in LEADS_TO and field not in STATE.get(row["source"],()) and (glance or not points):
+            if field not in IDENTIFIES and field not in LEADS_TO and field not in STATE.get(row["source"],()) and LIST[field]["kind"] != "state" and (glance or not points):
                 facts[key].append(dict(attribute=field,value=value,source=feed["title"],how=how))
 
     def owner(sign):
@@ -175,54 +169,169 @@ def follow(state, told):
         if link and link["target"] in known:
             take(link["target"],feed,row,points,"confirmed record")
     left = [x for x in left if not x[3]]
-    # Each round can open the way for the next one: the address that one tool adds is what another is looked up with.
-    for _ in range(ROUNDS):
-        rest = []
-        for feed,row,points,link in left:
-            hit = match(row,points)
-            if hit:
-                take(hit[0],feed,row,points,hit[1])
-            else:
-                rest.append((feed,row,points,link))
-        if len(rest) == len(left):
-            break
-        left = rest
+
+    def rounds():
+        # Each round can open the way for the next one: the address that one tool adds is what another is looked up with.
+        for _ in range(ROUNDS):
+            rest = []
+            for feed,row,points,link in left:
+                hit = match(row,points)
+                if hit:
+                    take(hit[0],feed,row,points,hit[1])
+                else:
+                    rest.append((feed,row,points,link))
+            if len(rest) == len(left):
+                break
+            left[:] = rest
+    rounds()
+    seen = {sign for own in known.values() for sign in own}
+    for key,rows in (before or {}).items():
+        if key in known:
+            # The same tool names another one now, so the old one no longer counts.
+            fresh = {(attribute(sign)[0],who["source"]) for sign,who in known[key].items()}
+            for f in rows:
+                if f["attribute"] in IDENTIFIES and (f["attribute"],f["source"]) not in fresh:
+                    learn(key,signs(IDENTIFIES,{f["attribute"]:f["value"]})-seen,f["source"],f["how"],old=True)
+    rounds()
     return dict(signs=known,facts=facts)
 
 
-def summary(state, found, key):
-    """The facts about one machine, for a person or an agent. Those that the model puts first come first."""
+def attribute(sign):
+    """How the model calls a sign, and its value in the usual way of writing."""
+    kind, value = sign
+    return tuple(value.split(":",1)) if kind == "number" else (kind,pretty(kind,value))
+
+
+def reported(found):
+    """What the tools say now: (machine, attribute, value, source) to the reason. Without what the inventory says itself."""
+    result = {}
+    for key,rows in found["signs"].items():
+        for sign,who in rows.items():
+            if sign[0] != "dns" and not who.get("own") and not who.get("old"):
+                name, value = attribute(sign)
+                result[key,name,value,who["source"]] = who["how"]
+    for key,rows in found["facts"].items():
+        for f in rows:
+            for value in f["value"].split(", ") if LIST[f["attribute"]].get("list") else [f["value"]]:
+                result.setdefault((key,f["attribute"],value,f["source"]),f["how"])
+    return result
+
+
+def stored(db, tenant):
+    """What is known about each machine from the database, newest state of each fact, without those that are gone."""
+    result, last = {}, {}
+    for r in db.execute("""SELECT source,max(recorded_at) AS at FROM fact_reading,jsonb_each(sources) AS s(source,n)
+            WHERE tenant=%s AND n<>'null'::jsonb GROUP BY source""",(tenant,)).fetchall():
+        last[r["source"]] = r["at"]
+    for r in db.execute("""SELECT DISTINCT ON (item,attribute,source,value) item,attribute,value,source,how,state,recorded_at
+            FROM ci_fact WHERE tenant=%s ORDER BY item,attribute,source,value,id DESC""",(tenant,)).fetchall():
+        if r["state"] != "gone":
+            result.setdefault(r["item"],[]).append(dict(r,last_seen=last.get(r["source"],r["recorded_at"]) if r["state"] == "seen" else r["recorded_at"]))
+    return result
+
+
+def changes(state, found, before, titles, unread):
+    """Only what is new or different since the last reading."""
+    now, result = reported(found), []
+    owner = {}
+    for key,rows in found["signs"].items():
+        for sign,who in rows.items():
+            if not who.get("old"):
+                owner.setdefault(attribute(sign),key)
+    one = {(key,name,source) for key,name,_,source in now if not LIST[name].get("list")}
+    known = {(key,f["attribute"],f["value"],f["source"]):f for key,rows in before.items() for f in rows}
+    for fact,how in now.items():
+        if fact not in known or (known[fact]["state"],known[fact]["how"]) != ("seen",how):
+            result.append((*fact,how,"seen"))
+    for fact,f in known.items():
+        key, name, value, source = fact
+        if fact in now or source in unread:
+            continue
+        # Gone: the tool is disconnected, something else took its place, or the setting that led here was removed.
+        gone = (source not in titles or key not in found["signs"] or (key,name,source) in one or f["how"].startswith("leads ")
+                or owner.get((name,value),key) != key)
+        if gone or f["state"] == "seen":
+            result.append((*fact,f["how"],"gone" if gone else "unseen"))
+    return result
+
+
+def due(db, tenant, asked):
+    """True if the tools should be read again. None if they never were."""
+    last = db.execute("SELECT sources,recorded_at FROM fact_reading WHERE tenant=%s ORDER BY id DESC LIMIT 1",(tenant,)).fetchone()
+    if not last:
+        return None
+    age = datetime.now(timezone.utc)-last["recorded_at"]
+    return set(last["sources"]) != {f["title"] for f in asked} or age > (AGAIN if None in last["sources"].values() else HOUR)
+
+
+def refresh(connect, tenant, wait=False):
+    """Reads every connected tool once and keeps what changed. Two readings never run at the same time."""
+    from inventory import snapshot
+    with connect() as lease:
+        # The lock belongs to this database session. If the worker dies, it is free again.
+        lease.autocommit = True
+        if not lease.execute("SELECT pg_try_advisory_lock(hashtext(%s),hashtext('dots')) AS ok",(tenant,)).fetchone()["ok"]:
+            if not wait:
+                return False
+            lease.execute("SELECT pg_advisory_lock(hashtext(%s),hashtext('dots'))",(tenant,))
+        with connect() as db:
+            state, asked, before = snapshot(db,tenant), feeds(db,tenant), stored(db,tenant)
+            if wait and due(db,tenant,asked) is False:
+                return True          # Somebody else has just done it.
+        # No transaction is open while the tools are read.
+        told = []
+        if asked:
+            with ThreadPoolExecutor(max_workers=min(8,len(asked))) as pool:
+                told = list(zip(asked,pool.map(read,asked)))
+        unread = {f["title"] for f,rows in told if rows is None}
+        found = follow(state,told,before)
+        news = changes(state,found,before,{f["title"] for f in asked},unread)
+        with connect() as db:
+            reading = db.execute("INSERT INTO fact_reading(tenant,sources) VALUES (%s,%s) RETURNING id",
+                (tenant,Jsonb({f["title"]:None if rows is None else len(rows) for f,rows in told}))).fetchone()["id"]
+            for key,name,value,source,how,seen in news:
+                db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                           (tenant,key,name,Jsonb(value),source,how,seen,reading))
+    return True
+
+
+def later(connect, tenant):
+    """The same without anybody waiting for it."""
+    def work():
+        try:
+            refresh(connect,tenant)
+        except Exception as exc:
+            log.error("Connecting the dots failed: %s",type(exc).__name__)
+    threading.Thread(target=work,daemon=True,name="dots").start()
+
+
+def summary(state, facts, key):
+    """The facts about one machine, for a person or an agent: what the inventory says and what the tools report. state is resolved.
+    Those that the model puts first come first."""
     from inventory import parents
     hosts = [state["item"][e["target"]]["name"] for e in state["relation"].values() if e["active"] and e["name"] == "runs-on" and e["subject"] == key]
     guest = hosts or {"Virtual machine","Container"} & set(parents(state["class"],state["item"][key]["category"]))
-    rows = [dict(attribute=value.split(":",1)[0] if kind == "number" else kind,value=value.split(":",1)[1] if kind == "number" else pretty(kind,value),**who)
-            for (kind,value),who in found["signs"][key].items() if kind != "dns"]+found["facts"][key]
-    recorded = {k:v.get("value") for k,v in state["item"][key].get("resolved",{}).items()}
+    rows = [dict(attribute=k,value=v["value"],source=v["priority"] if not v["provisional"] else v["facts"][0]["feed"],how="recorded",state="seen",last_seen=None,recorded=True)
+            for k,v in state["item"][key]["resolved"].items() if v["value"] is not None and k in LIST]
+    rows += [dict({k:f[k] for k in ("attribute","value","source","how","state","last_seen")},recorded=False) for f in facts.get(key,[])]
     result = {}
     for row in rows:
         entry = LIST[row["attribute"]]
-        # What the inventory says already stands under Attributes.
-        if "glance" not in entry and recorded.get(row["attribute"]) == row["value"]:
-            continue
-        for value in [readable(v) for v in row["value"].split(", ")] if entry.get("list") else [row["value"]]:
-            result.setdefault((row["attribute"],value),dict(row,value=value,glance=entry.get("glance",0),
-                note="the cable of "+(hosts[0] if hosts else "its host") if entry.get("through_host") and guest else ""))
-    return sorted(result.values(),key=lambda r:(r["glance"] or 99,r["attribute"]))
+        value = readable(row["value"]) if isinstance(row["value"],str) else row["value"]
+        same = attribute(next(iter(signs(IDENTIFIES,{row["attribute"]:value})),("",str(value))))[1]
+        result.setdefault((row["attribute"],same),dict(row,value=value,glance=entry.get("glance",0),
+            note="the cable of "+(hosts[0] if hosts else "its host") if entry.get("through_host") and guest else ""))
+    return sorted(result.values(),key=lambda r:(r["glance"] or 99,r["attribute"],r["state"] != "seen"))
 
 
-def known(tenant, state, asked):
-    """Everything that is connected now, and the tools that could not be read. Never raises."""
-    if not asked:
-        return follow(state,[]), []
-    with ThreadPoolExecutor(max_workers=min(8,len(asked))) as pool:
-        told = list(zip(asked,pool.map(lambda f:read(tenant,f),asked)))
-    return follow(state,told), [f["title"] for f,rows in told if rows is None]
-
-
-def more(found):
-    """The same signs in the form that live answers are matched by."""
-    names = {"mac":"MAC","address":"IP address"}
-    return {k:{(names[kind],v) for kind,v in rows if kind in names} for k,rows in found["signs"].items()}
+def more(facts):
+    """What the tools see now, in the form that live answers are matched by."""
+    result = {}
+    for key,rows in facts.items():
+        for f in rows:
+            if f["state"] == "seen" and f["attribute"] in IDENTIFIES:
+                result.setdefault(key,set()).update({"mac":("MAC",v),"address":("IP address",v)}[k] for k,v in signs(IDENTIFIES,{f["attribute"]:f["value"]}) if k in ("mac","address"))
+    return result
 
 
 def register_dots(app, identity, connect):
@@ -235,8 +344,14 @@ def register_dots(app, identity, connect):
             if ref not in state["item"]:
                 raise HTTPException(404,"Unknown CI")
             asked = feeds(db,user.tenant) if machine(state,ref) else []
-        if not asked:
-            return dict(facts=[],unread=[])
+            old = due(db,user.tenant,asked) if asked else False
+        if old is None:
+            refresh(connect,user.tenant,wait=True)
+        elif old:
+            later(connect,user.tenant)
+        with connect() as db:
+            facts = stored(db,user.tenant)
+            last = db.execute("SELECT sources,recorded_at FROM fact_reading WHERE tenant=%s ORDER BY id DESC LIMIT 1",(user.tenant,)).fetchone()
         resolve(state)
-        found, unread = known(user.tenant,state,asked)
-        return dict(facts=summary(state,found,ref),unread=unread)
+        return dict(facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
+                    unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])

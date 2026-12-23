@@ -68,7 +68,7 @@ jobs:
           docker compose build migrate
           docker compose run --rm --no-deps migrate
           docker compose run --rm --no-deps migrate
-          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 44
+          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 45
           test "$before" = "$(query -c 'SELECT to_jsonb(d) FROM decision d')"
           echo 'SELECT 1;' > changed.sql
           if docker compose run --rm --no-deps -v "$PWD/changed.sql:/app/001.sql:ro" migrate; then
