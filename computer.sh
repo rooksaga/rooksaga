@@ -60,5 +60,12 @@ if [ ! -s "$keep/report-token" ]; then
   mkdir -p "$keep"; printf '%s\n' "$token" > "$keep/report-token"
 fi
 # The token goes in through a file, so that no other program sees it in the list of processes.
-printf 'header = "Authorization: Bearer %s"\n' "$(cat "$keep/report-token")" |
-  curl -sS --config - --max-time 20 -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' --data-binary "$report" -w '\n' "${1%/}/report"
+answer=$(printf 'header = "Authorization: Bearer %s"\n' "$(cat "$keep/report-token")" |
+  curl -sS --config - --max-time 20 -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' --data-binary "$report" -w '\n%{http_code}' "${1%/}/report")
+code=$(printf '%s\n' "$answer" | tail -1)
+case "$code" in
+  200) echo "Saved. $(printf '%s\n' "$answer" | sed '$d')" >&2;;
+  401) rm -f "$keep/report-token"; echo "The token is not valid any more. Create a new one on the page of this computer." >&2; exit 1;;
+  30?|404|405) echo "Rooksaga was not reached (answer $code). A sign-in gate may stand in front of it. It has to let /report through. You can paste the report on the page instead." >&2; exit 1;;
+  *) echo "Not saved (answer $code). $(printf '%s\n' "$answer" | sed '$d' | cut -c1-300)" >&2; exit 1;;
+esac
