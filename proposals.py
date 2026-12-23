@@ -186,10 +186,10 @@ def propose_locations(connect, tenant, person, caller, places, there, reason, ev
     return propose_pack(connect,tenant,person,caller,reason,evidence,lambda state,why:locations.package(state,places,there,why))
 
 
-def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence):
+def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence, contract=None):
     """What a person told their assistant about one thing, as one suggestion."""
     def package(state, why):
-        c = together.package(item,new,asset,links,article,why)
+        c = together.package(item,new,asset,links,article,why,contract)
         if any(k not in state["item"] for k in involved(c)):
             refuse(422,"Use the IDs from search.")
         if item and revision != state["item"][item]["revision"]:

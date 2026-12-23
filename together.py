@@ -1,5 +1,5 @@
-"""Several records that belong together, suggested in a talk and decided once: an asset, its CI, what the CI is related to,
-and an article about it. Each part is saved by the function that its page uses, all in one step: everything is saved, or nothing."""
+"""Several records that belong together, suggested in a talk and decided once: an asset, its CI, a contract that pays for it,
+what the CI is related to, and an article about it. Each part is saved by the function that its page uses, all in one step: everything is saved, or nothing."""
 import re
 from contextlib import nullcontext
 from datetime import date
@@ -44,6 +44,23 @@ class Device(Strict):
     warranty_from: Literal["","receipt","maker","estimate"] = Field(default="",description="Where the warranty date comes from")
 
 
+class Deal(Strict):
+    name: str = Field(min_length=1,max_length=120,description="What your person calls it, such as Web hosting")
+    provider: str = Field(min_length=1,max_length=120,description="Who sends the invoice")
+    renewal: Literal["automatic","by hand","none","prepaid"] = Field(description="automatic: it goes on until somebody cancels. by hand: somebody must renew it. none: it ends or is open. prepaid: paid until a day. Ask if you do not know")
+    renews_on: date | None = Field(default=None,description="The next day it renews, or the day it is paid until")
+    renew_months: Literal[tuple(owned.PERIODS)] | None = Field(default=None,description="For how many months it renews")
+    notice_days: int = Field(default=0,ge=0,le=730,description="How many days before that day it must be cancelled")
+    start: date | None = None
+    end: date | None = None
+    price: str = Field(default="",max_length=30,description="Only the number, as it is written: 1396.01 or 1.396,01")
+    currency: str = Field(default="",description="Such as EUR")
+    price_covers_months: Literal[tuple(owned.PERIODS)] | None = Field(default=None,description="How many months one price pays for: 1 for a monthly price, 12 for a yearly one")
+    usage_based: bool = Field(default=False,description="True if the price changes with the use")
+    website: str = Field(default="",max_length=500,description="Page of the provider, with https")
+    also_pays_for: list[str] = Field(default_factory=list,max_length=20,description="IDs of other CIs that it pays for, from search. The CI of this suggestion is included already")
+
+
 class Link(Strict):
     relationship: str = Field(max_length=80,description="A name from list_choices, such as runs on")
     ci: str = Field(max_length=128,description="ID of the other CI, from search")
@@ -70,11 +87,11 @@ def cents(price):
     return int(re.sub(r"[^0-9]","",m[1]))*100+int((m[4] or "").ljust(2,"0"))
 
 
-def package(item, new, asset, links, article, reason):
+def package(item, new, asset, links, article, reason, contract=None):
     """The suggestion as it is kept, with the fields that every suggestion has."""
     if item and new:
         refuse(422,"Name a CI that exists, or describe a new one, not both.")
-    if not (new or asset or links or article):
+    if not (new or asset or links or article or contract):
         refuse(422,"Nothing to suggest.")
     if (links or article) and not (item or new):
         refuse(422,"Relationships and articles belong to a CI. Name one, or describe a new one.")
@@ -83,25 +100,30 @@ def package(item, new, asset, links, article, reason):
         kept = asset.model_dump(mode="json",exclude={"seller","price"}) | dict(supplier=asset.seller,amount=cents(asset.price))
         if (item or new) and asset.quantity != 1:
             refuse(422,"One device stands behind a CI. Suggest the others without a CI.")
-    return dict(kind=KIND,ref="",action="",reason=reason,item=item,asset=kept,
+    # Named only if there is one, so that a suggestion from before is still recognised as the same.
+    more = {}
+    if contract:
+        ids = list(dict.fromkeys(k for k in contract.also_pays_for if k != item))
+        more["contract"] = contract.model_dump(mode="json",exclude={"price","price_covers_months","also_pays_for"}) | dict(amount=cents(contract.price),period=contract.price_covers_months,others=ids)
+    return more | dict(kind=KIND,ref="",action="",reason=reason,item=item,asset=kept,
                 new=dict(kind="item",name=new.name,category=new.class_id,place=new.place_id,reason=new.purpose,fields=new.facts) if new else None,
                 links=[dict(name=l.relationship,ci=l.ci,starts_there=l.starts_there) for l in links],article=article.model_dump() if article else None)
 
 
 def involved(c):
-    return list(dict.fromkeys([*([c["item"]] if c["item"] else []),*(l["ci"] for l in c["links"])]))
+    return list(dict.fromkeys([*([c["item"]] if c["item"] else []),*(l["ci"] for l in c["links"]),*c.get("contract",{}).get("others",[])]))
 
 
 def name_of(state, c):
-    return c["new"]["name"] if c["new"] else state["item"][c["item"]]["name"] if c["item"] else c["asset"]["name"]
+    return c["new"]["name"] if c["new"] else state["item"][c["item"]]["name"] if c["item"] else (c["asset"] or c["contract"])["name"]
 
 
 def title(state, c):
     n = len(c["links"])
-    parts = [w for w,on in (("CI",c["new"]),("asset",c["asset"]),("1 relationship" if n == 1 else f"{n} relationships",n),("article",c["article"])) if on]
+    parts = [w for w,on in (("CI",c["new"]),("asset",c["asset"]),("contract",c.get("contract")),("1 relationship" if n == 1 else f"{n} relationships",n),("article",c["article"])) if on]
     listed = " and ".join([", ".join(parts[:-1]),parts[-1]] if len(parts) > 1 else parts)
     if not c["item"] and not c["new"]:
-        return "New asset: "+c["asset"]["name"]
+        return " · ".join(f"New {w}: {x['name']}" for w,x in (("asset",c["asset"]),("contract",c.get("contract"))) if x)
     return (f"Add to {name_of(state,c)}: " if c["item"] else f"New: {name_of(state,c)}, with ")+listed if c["item"] or len(parts) > 1 else "New CI: "+name_of(state,c)
 
 
@@ -119,6 +141,16 @@ def rows(state, c, responsible=True):
                    *([("Price",f"{a['amount']/100:.2f} {a['currency']}",dict(amount=a["amount"],currency=a["currency"]))] if a["amount"] is not None else []),
                    ("Warranty until",a["warranty_until"] and day(a["warranty_until"])+(f" · {a['warranty_from']}" if a["warranty_from"] else "")),
                    ("Asset is","in use for this CI since "+(day(a["in_use_since"]) or "today") if c["item"] or new else a["state"])]
+    if k := c.get("contract"):
+        months = lambda n:owned.PERIODS.get(n,"")
+        result += [("New contract",f"{k['name']} · {k['provider']}"),
+                   *([("Contract price",f"{k['amount']/100:.2f} {k['currency']}",dict(amount=k["amount"],currency=k["currency"]))] if k["amount"] is not None else []),
+                   ("Paid for each",months(k["period"])),("The price","changes with the use" if k["usage_based"] else ""),
+                   ("Runs"," · ".join(x for x in ("since "+day(k["start"]) if k["start"] else "","until "+day(k["end"]) if k["end"] else "") if x)),
+                   ("Renewal",{"automatic":"by itself","by hand":"somebody must renew it","none":"none","prepaid":"paid in advance"}[k["renewal"]]+(" · "+day(k["renews_on"]) if k["renews_on"] else "")
+                    +(" · for "+(months(k["renew_months"]) if k["renew_months"] in (3,6,24,36) else "1 "+months(k["renew_months"])) if k["renew_months"] else "")),
+                   ("Cancel before",f"{k['notice_days']} days ahead" if k["notice_days"] else ""),("Website",k["website"]),
+                   ("Contract pays for",", ".join([*([me] if c["item"] or new or a else []),*(label("item",x) for x in k["others"])]) or "nothing yet")]
     for l in c["links"]:
         ends = [me,label("item",l["ci"])]
         result.append(("Relationship",f" {RELATION_LABELS.get(relation_key(l['name']),l['name'])} ".join(ends[::-1] if l["starts_there"] else ends)))
@@ -137,6 +169,10 @@ def warnings(db, tenant, state, c):
                      and (same(r["name"],a["name"]) or a["model"] and same(r["model"],a["model"]))),None)
         if twin:
             found.append(f"An asset like this exists already: {twin['name']}. Is it the same?")
+    if k := c.get("contract"):
+        twin = next((r for r in owned.records(db,tenant).values() if r["type"] == "contract" and r["state"] == "active" and (same(r["name"],k["name"]) or same(r["provider"],k["provider"]))),None)
+        if twin:
+            found.append(f"There is a contract with {twin['provider']} already: {twin['name']}. Is it the same?")
     return found
 
 
@@ -148,7 +184,7 @@ def apply(db, user, c, author, account, note):
     """Saves every part, or raises and nothing is saved. author: the assistant. account: the person whose assistant it is."""
     import articles
     from proposals import steward_of
-    state, first = snapshot(db,user.tenant), None
+    state, first, device = snapshot(db,user.tenant), None, None
     item = c["item"]
     if item and retired(state,item):
         refuse(422,"This CI is retired.")
@@ -171,10 +207,17 @@ def apply(db, user, c, author, account, note):
             a |= dict(state="in use",place=state["item"][item]["place"] or "")
         elif a["state"] == "in use":
             refuse(422,"Say for which CI it is in use, or choose another state.")
-        record = owned.save(db,user,owned.SaveAsset(**a))["record"]
+        record = device = owned.save(db,user,owned.SaveAsset(**a))["record"]
         if item:
             today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
             owned.new_use(db,user,record,item,date.fromisoformat(since) if since else today,[])
+    if k := dict(c.get("contract") or {}):
+        others = k.pop("others"); state = snapshot(db,user.tenant)
+        if any(retired(state,x) for x in others):
+            refuse(422,"The contract would pay for a CI that is retired.")
+        # The CI is what lasts. Without one it pays for the device itself.
+        first_of = [dict(kind="item",ref=item)] if item else [dict(kind="asset",ref=str(device))] if device else []
+        owned.save_contract(db,user,owned.SaveContract(**k,pays_for=[*first_of,*(dict(kind="item",ref=x) for x in others)]))
     if c["article"]:
         # The same connection, so the text is saved in this step too. First what the assistant wrote, then what the person accepted.
         here, text = lambda:nullcontext(db), dict(c["article"],links=[dict(kind="item",ref=item)])
