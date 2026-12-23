@@ -366,7 +366,7 @@ there gets the role, whatever its group here is, and loses it when it is removed
 there, after one hour at most. The role Read only
 reads. The role Propose also suggests changes, for the part a delegation names
 under Settings, Agents. An administrator accepts or rejects each one under
-Evidence, Proposals. Machine agents see all items and all published
+Evidence, Decisions. Machine agents see all items and all published
 articles of the organization, not only some. Each call is recorded with who,
 which tool and which record, without the question's text or the answer.
 

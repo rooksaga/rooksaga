@@ -187,6 +187,9 @@ pre.way{padding:16px;border-radius:10px;background:var(--alt);font:var(--text)/1
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.chip[aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}.decide.all :is(.invbox,.done){display:none}.decide>section+section{margin-top:32px}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px;margin:12px 0}.pair small{display:block}.pair dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0}.pair dt{color:var(--soft)}.pair dd{margin:0;overflow-wrap:anywhere}
 .hint{margin:0 0 16px;color:var(--soft)}
 h2.small{margin:6px 0 8px;font-size:var(--lead)}
+/* Loading shows only when it takes a moment, and holds its place from the start. */
+.wait{animation:appear 0s .5s both}@keyframes appear{from{visibility:hidden}to{visibility:visible}}
+.failed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 18px;border-radius:12px;background:var(--alt);color:var(--ink)}
 /* What a word means, where it stands. */
 .about{margin:-10px 0 22px;font-size:var(--lead)}.about:empty{display:none}main>.pages~.about{margin-top:0}
 .headed{display:flex;align-items:center;gap:2px;margin-bottom:10px}.headed :is(h2,h3){margin:0}
@@ -218,7 +221,7 @@ nav [data-count]::after{position:absolute;top:3px;left:calc(50% + 11px);margin:0
 
 /* The page for guests: one column, larger text, no menu. */
 .guest{font-size:var(--lead)}.guest main{max-width:760px;margin:auto;padding:28px 20px 72px;overflow-wrap:anywhere}
-.guest h1{margin:16px 0 22px}.guest h2{margin:34px 0 8px}.guest p{color:var(--ink)}.guest .soft,.guest small{color:var(--soft);font-size:var(--text)}
+.guest>header{max-width:760px;margin:auto;padding:24px 20px 0}.guest .brand{padding:0}.guest h1{margin:16px 0 22px}.guest h2{margin:34px 0 8px}.guest p{color:var(--ink)}.guest .soft,.guest small{color:var(--soft);font-size:var(--text)}
 .guest form{display:flex;gap:10px;margin:0 0 24px}.guest form>:is(input,textarea){flex:1}.guest form:has(textarea){flex-direction:column;align-items:flex-start}
 .guest .go{background:var(--act);border-color:var(--act);color:var(--on-act)}
 .guest .row{display:block;width:100%;padding:14px 0;border:0;border-top:1px solid var(--rule);border-radius:0;text-align:left}.guest .row:hover{color:var(--act)}.guest .row small{display:block;font-weight:400}

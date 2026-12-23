@@ -2,7 +2,7 @@
 async function myPage(root,note=''){
  const message=add(root,'p',note,'good');message.setAttribute('role','status')
  let d
- try{d=await api('/me')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/me')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const word=r=>r?r[0].toUpperCase()+r.slice(1):'No role',time=t=>date(t)
  const part=title=>{const box=add(root,'section','','invbox');add(box,'h2',title);return box}

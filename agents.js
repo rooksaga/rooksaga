@@ -5,7 +5,7 @@ async function agentAccess(root,note='',fresh=null,changed=null){
  const message=add(box,'p',note,'good'),body=add(box,'section')
  message.setAttribute('role','status')
  let d
- try{d=await api('/agents/access')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/agents/access')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=(text,made)=>{root.replaceChildren();return agentAccess(root,text,made,changed)}
  // The card above knows the state of the app. It has to be drawn again when that changes.

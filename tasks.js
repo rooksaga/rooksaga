@@ -21,7 +21,7 @@ async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
  let d
- try{d=await api('/tasks')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/tasks')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
