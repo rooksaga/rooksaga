@@ -1,20 +1,27 @@
 {
   "id": "appversions",
-  "name": "Application versions",
+  "name": "Find applications",
   "icon": "M3 4h14v12H3zM3 7.500h14M6 11l1.500 1.500L6 14M10 14h4",
   "publisher": "Rooksaga",
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
   "capabilities": ["versions.read"],
-  "description": "Notices which applications answer behind your proxy, and which version runs. It knows Nextcloud, Immich and Jellyfin.",
+  "description": "Finds which applications run on your machines, and which version. It knows Nextcloud, Immich and Jellyfin.",
   "access": "Asks names that your own tools reported for the one page on which such an application tells its version to everybody, over an encrypted connection. It needs no account and sends no key. It never follows to another address and keeps only the name of the software and its version.",
   "fields": [],
   "setup": "Install and enable it. No account and no key is needed. The names come from your connected tools, such as a reverse proxy.",
   "about": {
     "group": "sources",
-    "headline": "Says which applications run, and in which version.",
+    "headline": "Finds which applications run on your machines, and their version.",
     "answers": ["Which application runs on this machine?", "Which version is it?", "Which service depends on it?"],
+    "steps": [
+      ["A tool knows the way", "Your proxy, for example, told Rooksaga that the name album.example.org leads to the machine “north”. What runs on north, nobody has said yet."],
+      ["This app asks at the end of it", "It opens album.example.org like a browser, on the one page where such an application shows its version to everybody. If the answer is the one of Nextcloud, it must be Nextcloud."],
+      ["Rooksaga suggests", "“Nextcloud runs on north. Does the service Shared files depend on it?” It stands under My tasks."],
+      ["You decide", "After your yes, Rooksaga knows that Shared files needs Nextcloud, and Nextcloud needs north. If north fails, it can say that Shared files fails too."],
+      ["It looks again every day", "A new version appears on the CI by itself. An application that does not answer changes nothing."]
+    ],
     "connects": [],
     "examples": [],
     "never": ["Signs in or sends a key", "Guesses an application from its name", "Asks an address that no tool reported"]

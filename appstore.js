@@ -58,6 +58,7 @@ function appPage(view,a,data,settings){
  const list=(box,rows)=>{const ul=add(box,'ul','','plain');for(const x of rows)add(ul,'li',x)}
  if(a.about){
   const what=card(0,'What it helps you to answer');list(what,a.about.answers)
+  if(a.about.steps){const way=card(0,'How it works, step by step');const steps=add(way,'ol');for(const [title,text] of a.about.steps){const one=add(steps,'li');add(one,'strong',title+'. ');add(one,'span',text)}}
  }
  if(a.discovery){
   const maps=card(0,'What it finds, and what that becomes here')
