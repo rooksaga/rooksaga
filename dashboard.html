@@ -318,7 +318,8 @@ function catalogue(focus,filter){
  }
  const source=select('All sources',[...new Set(rows.map(r=>r.source))].sort())
  const status=select('All statuses',['Open','Confirmed','Rejected'])
- status.value=filter||(interview?'Open':'')
+ // What is decided needs nobody any more. A record that somebody asked for is shown in any case.
+ status.value=filter||(focus&&!interview?'':'Open')
  const count=add(main,'p'),list=add(main,'div')
  function draw(){
   list.replaceChildren()
