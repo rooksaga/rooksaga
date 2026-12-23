@@ -14,6 +14,22 @@ Rooksaga encrypts the keys of connected apps with a main key that lies in a volu
 
 Leave the volume app_key out of every backup that holds app_private.
 
+# Smaller rights and passwords from files
+
+The application cannot change its own program files, has no special right of the system and cannot get one. The passwords of the database come from files, because every program in a container can read its environment. check_rights.sh starts the installation file and tries all of this.
+
+An installation from before moves over by hand, once. Update the application first, then make a verified backup of the database. In the folder of the installation, copy the new compose.release.yaml beside the old one, and then:
+
+    cp -p compose.release.yaml compose.before-rights.yaml
+    mkdir -m 700 secrets
+    sed -n 's/^DB_PASSWORD=//p' .env | tr -d '\n' > secrets/db_password
+    sed -n 's/^APP_DB_PASSWORD=//p' .env | tr -d '\n' > secrets/app_password
+    chmod 444 secrets/db_password secrets/app_password
+    mv compose.new.yaml compose.release.yaml
+    docker compose -f compose.release.yaml up -d --no-build --pull never
+
+The folder can be opened by its owner only, the files in it are readable because the programs in the containers have users of their own. ROOKSAGA_IMAGE has to name the image that runs now. The way back is the old file: move it back and run the last line again. When everything works, take the two passwords out of .env. After that the way back needs them there again.
+
 # Optional registry channel
 
 Only pushes to develop publish the tested Linux amd64 application image. The sha tag identifies the build. The moving develop tag advances only after tests pass. Verify the GHCR package is private. Treat develop write access as deployment authority. Protect it before enabling polling.
