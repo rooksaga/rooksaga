@@ -154,20 +154,15 @@ function item(panel,r,label,detail,cls='',action=()=>show('Evidence',r)){
  add(b,'small',detail)
  add(b,'small',ref(r))
 }
-function related(focus){
- button(main,'Relationship guide',()=>show('Inventory','Guide'))
- const links=relationships(rows)
+// What imported lists hint at: the same host, or a dependency that somebody wrote down. Nothing here can be accepted with one click.
+function listHints(box){
+ const links=relationships(rows),deps=rows.filter(r=>r.observation.dependency||r.observation.depends_on);if(!links.length&&!deps.length)return
+ const part=add(box,'details','','invbox');add(part,'summary','Hints from imported lists · '+(links.length+deps.length))
  for(const {r,list,other,label,detail} of links){
-  const panel=add(main,'article')
-  add(panel,'strong',label,'blue')
-  add(panel,'p',detail)
-  for(const record of list||[other,r])button(panel,title(record)+' · '+ref(record),()=>show('Evidence',record),'item')
-  if(r===focus)requestAnimationFrame(()=>panel.scrollIntoView())
+  const el=add(part,'article');add(el,'strong',label);add(el,'p',detail)
+  for(const record of list||[other,r])button(el,title(record)+' · '+ref(record),()=>show('Evidence',record),'item')
  }
- add(main,'h2','Reported dependencies')
- const deps=rows.filter(r=>r.observation.dependency||r.observation.depends_on)
- if(!deps.length)nothing(main,'No imported record names a machine or a service that it depends on. When one does, the suggestion appears here.')
- const panel=add(main,"div","","panel"); for(const r of deps)item(panel,r,"Depends on "+(r.observation.dependency||r.observation.depends_on),"",'blue')
+ const panel=add(part,'div','','panel');for(const r of deps)item(panel,r,'Depends on '+(r.observation.dependency||r.observation.depends_on),'','')
 }
 function card(parent,r){
  const box=add(parent,'article')
@@ -349,11 +344,11 @@ function groupsOf(area){
  if(area==='Inventory')return [['',['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']]]
  if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
  if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Dependencies','Class guide','Reference model']]]
- if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Decisions']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations','Suggested relations']]]
+ if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Decisions']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations']]]
  return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
 }
 const openPage=(area,page)=>['Map','Knowledge'].includes(area)?show(area,{page}):area==='Inventory'?show(area,page):show(page)
-const EARLIER={Graph:'Map',Relationships:'Suggested relations','Identity review':'Duplicates'}
+const EARLIER={Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates'}
 const MOVED={
  Map:{Reconciliation:'Duplicates',Activity:'Activity',Agents:'Agents'},
  Inventory:{Discovery:'Discovery',Classes:'Classes','Field sources':'Field sources'},
@@ -477,7 +472,6 @@ function show(next,focus,filter){
  if(sub==='Feedback')return feedbackView(add(main,'div'))
  if(sub==='Decisions')return decideView(add(main,'div'),focus in KINDS?focus:'')
  if(sub==='From people')return saidView(add(main,'div'))
- if(sub==='Suggested relations')return related(focus)
  catalogue(focus,filter)
 }
 async function load(){
@@ -1490,6 +1484,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(canReview()&&life(o)!=='retired')askAbout(ask,id,d)
   let box=card(1,'Relationships','relationship')
   const name=k=>d.item[k].name,links=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&[r.subject,r.target].includes(id))
+  // What a tool reports and nobody confirmed stands here too, so that it is not missing without a word.
+  const reportedLinks=add(box,'div');staticFacts(id,x=>{if(!reportedLinks.isConnected)return;reportedLinks.replaceChildren();if(!x.connections?.length)return;add(reportedLinks,'small','Reported, not confirmed yet · '+x.connections.length);for(const c of x.connections){const line=add(reportedLinks,'div','','reported');add(line,'strong',c.subject===id?c.label+' '+c.target_name:c.subject_name+' '+c.label+' this');sure(line,'observed',c.source);const said=add(line,'small');said.setAttribute('role','alert');if(admin){const row=add(line,'div','','tools'),run=accept=>async()=>{try{await api('/inventory/connections',{pairs:[{subject:c.subject,target:c.target,name:c.name}],accept});staticFacts.forget();go(page,accept?'Added: '+c.subject_name+' '+c.label+' '+c.target_name:'Noted. It is not suggested again.')}catch(e){said.textContent=e.message}};button(row,'Accept',run(true));button(row,'Not this',run(false))}}}).catch(()=>{})
   for(const [title,mine,other] of [['It needs','subject','target'],['It is needed by','target','subject']]){
    const rows=links.filter(r=>r[mine]===id).sort((a,b)=>(a.ports?.[0]||0)-(b.ports?.[0]||0)||name(a[other]).localeCompare(name(b[other])))
    if(!rows.length)continue

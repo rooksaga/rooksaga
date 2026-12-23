@@ -86,7 +86,11 @@
   },
   "Decisions": {
    "title": "Decisions",
-   "says": "Everything that waits for somebody to decide: proposals of agents, records that may be the same, and what articles and automation suggest. Nothing changes until you accept it."
+   "says": "Everything that waits for somebody to decide: connections and records of your tools, proposals of agents, and what articles suggest. Nothing changes until you accept it."
+  },
+  "Connections": {
+   "title": "Connections",
+   "says": "Relationships that your tools report, such as the host a machine runs on. They count for impact and the map after you accept them."
   },
   "Proposals": {
    "title": "Proposals",
@@ -99,10 +103,6 @@
   "From automation": {
    "title": "From automation",
    "says": "Your automation knows what it installs. Say once what a role installs, and every machine with that role gets the same suggestion."
-  },
-  "Suggested relations": {
-   "title": "Suggested relationships",
-   "says": "Relationships that shared hosts or reported dependencies suggest. You decide whether they are true."
   },
   "Duplicates": {
    "title": "Reconciliation",

@@ -1,5 +1,5 @@
 // Everything that waits for a decision, in one list. Each kind keeps its own rules and rights, the server checks them.
-const KINDS={Proposals:'Proposals',Duplicates:'Reconciliation','From automation':'From automation','From articles':'From articles'}
+const KINDS={Connections:'Connections',Proposals:'Proposals',Duplicates:'Reconciliation','From automation':'From automation','From articles':'From articles'}
 // A list tells the page around it how many entries are open, also after each decision.
 const openHere=(root,count)=>root.tell?.(count)
 async function duplicatesView(root){
@@ -13,7 +13,28 @@ async function duplicatesView(root){
  ])
  all()
 }
-const DECIDE={Proposals:proposalsView,Duplicates:duplicatesView,'From automation':installedView,'From articles':toldView}
+// Relationships that tools report, such as the host a machine runs on. They come from the database, no tool is asked.
+async function connectionsView(root,note=''){
+ const said=add(root,'p',note,note?'good':'');said.setAttribute('role','status')
+ let d;try{d=await api('/inventory/connections')}catch(e){failed(said,e,()=>{root.replaceChildren();return connectionsView(root)});root.tell?.(null);return}
+ if(!root.isConnected)return
+ const all=d.connections;openHere(root,all.length)
+ if(!all.length){add(root,'p','No reported connection waits.');listHints(root);return}
+ const send=async(list,accept)=>{const n=list.length;await api('/inventory/connections',{pairs:list.map(({subject,target,name})=>({subject,target,name})),accept});root.replaceChildren();return connectionsView(root,accept?n+(n===1?' relationship was':' relationships were')+' added.':'Noted. It is not suggested again.')}
+ const run=(list,accept)=>async()=>{try{await send(list,accept)}catch(e){said.textContent=e.message;said.className='tag'}}
+ const clear=all.filter(c=>!c.instead_of.length)
+ if(d.manager&&clear.length>1)button(add(root,'div','','tools'),'Accept all '+clear.length,run(clear,true),'primary')
+ for(const c of all){
+  const el=add(root,'article');add(el,'h3',c.subject_name+' '+c.label+' '+c.target_name,'')
+  sure(add(el,'p'),'observed',c.source+' · '+c.why)
+  if(c.instead_of.length)add(el,'p','Recorded now: '+c.instead_of.join(', ')+(c.name==='runs-on'?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
+  const row=add(el,'div','','tools')
+  if(d.manager){button(row,'Accept',run([c],true));button(row,'Not this',run([c],false))}
+  button(row,'Open '+c.subject_name,()=>show('Inventory','Items',c.subject),'quiet')
+ }
+ listHints(root)
+}
+const DECIDE={Connections:connectionsView,Proposals:proposalsView,Duplicates:duplicatesView,'From automation':installedView,'From articles':toldView}
 // The chosen kind stays after a decision.
 let deciding=''
 async function decideView(root,only=''){

@@ -192,6 +192,7 @@ h2.small{margin:6px 0 8px;font-size:var(--lead)}
 .wide .page:has(.map) .about{max-width:none}
 details>div>h4:not(:first-child){margin-top:26px}
 textarea.own{font:500 var(--lead)/1.45 var(--serif)}.talk{margin:12px 0 18px;padding:16px 20px;border-radius:14px;background:var(--pick)}.talk p{color:var(--ink)}
+.reported{padding:10px 0 14px;border-bottom:1px solid var(--rule)}.reported strong{display:block;margin-bottom:4px}.reported .tools{margin-top:8px}
 /* Loading shows only when it takes a moment, and holds its place from the start. */
 .wait{animation:appear 0s .5s both}@keyframes appear{from{visibility:hidden}to{visibility:visible}}
 .failed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 18px;border-radius:12px;background:var(--alt);color:var(--ink)}
