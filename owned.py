@@ -402,6 +402,26 @@ def save(db, user, a):
     return write(db,user,a.record or uuid4(),"asset",a.revision+1,body)
 
 
+def save_contract(db, user, c):
+    """One contract under all rules, in a step of its own or as a part of a bigger one."""
+    lock(db,user.tenant)
+    state, everything = snapshot(db,user.tenant), records(db,user.tenant)
+    before = current(db,user,c.record,"contract",c.revision) if c.record else None
+    if not c.record and c.revision:
+        refuse(409,"Reload before saving.")
+    check(db,user,state,everything,c,before)
+    if c.start and c.end and c.end < c.start:
+        refuse(422,"The end must follow the start.")
+    if c.renewal in ("automatic","by hand") and not (c.renews_on and c.renew_months):
+        refuse(422,"Enter when it renews next and for how long.")
+    kept = (before or {}).get("pays_for",[])
+    for p in c.pays_for:
+        there = p.ref in state["item"] if p.kind == "item" else everything.get(p.ref,{}).get("type") == "asset"
+        if not there and p.model_dump() not in kept:
+            refuse(422,"Choose what it pays for from the list.")
+    return write(db,user,c.record or uuid4(),"contract",c.revision+1,c.model_dump(mode="json",exclude={"record","revision"}))
+
+
 def in_place(everything, used, item):
     """The device that stands behind this CI now. Parts, such as a memory module, do not count."""
     return next((everything[k] for k,steps in used.items() if steps and steps[-1]["item"] == item and everything.get(k,{}).get("kind","Part") != "Part"),None)
@@ -569,24 +589,9 @@ def register_owned(app, identity, connect):
             return write(db,user,r.by,"asset",new["revision"]+1,kept(new)|dict(state="in use"))
 
     @app.post("/owned/contracts")
-    def save_contract(c:SaveContract,user=Depends(administrator)):
+    def contract_saved(c:SaveContract,user=Depends(administrator)):
         with connect() as db:
-            lock(db,user.tenant)
-            state, everything = snapshot(db,user.tenant), records(db,user.tenant)
-            before = current(db,user,c.record,"contract",c.revision) if c.record else None
-            if not c.record and c.revision:
-                refuse(409,"Reload before saving.")
-            check(db,user,state,everything,c,before)
-            if c.start and c.end and c.end < c.start:
-                refuse(422,"The end must follow the start.")
-            if c.renewal in ("automatic","by hand") and not (c.renews_on and c.renew_months):
-                refuse(422,"Enter when it renews next and for how long.")
-            kept = (before or {}).get("pays_for",[])
-            for p in c.pays_for:
-                there = p.ref in state["item"] if p.kind == "item" else everything.get(p.ref,{}).get("type") == "asset"
-                if not there and p.model_dump() not in kept:
-                    refuse(422,"Choose what it pays for from the list.")
-            return write(db,user,c.record or uuid4(),"contract",c.revision+1,c.model_dump(mode="json",exclude={"record","revision"}))
+            return save_contract(db,user,c)
 
     @app.post("/owned/contracts/{record}/keep")
     def keep(record:UUID,k:Keep,user=Depends(administrator)):

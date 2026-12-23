@@ -292,6 +292,22 @@ async def main():
                           dict(new_ci=told["new_ci"]),dict(revision=99),dict(ci="nothing"),dict(links=[dict(relationship="is friends with",ci=lens)]),dict(links=[dict(relationship="depends on",ci="nothing")]),dict(asset=dict(name="x",kind="Storage",address="Home"))):
                 assert isinstance(await add(**wrong),str), wrong
             assert "does not include" in await ask(small,"propose_together",reason="x",evidence="x",asset=dict(name="x",kind="Other"))
+            # A contract: alone, or together with what it pays for. The renewal has to be known, and the price stays with administrators.
+            deals = lambda:{r["name"]:r for r in page(SKY,"GET","/owned")["contracts"]}
+            hosting = dict(name="Star pages",provider="Cloud corner",renewal="automatic",renews_on="2030-03-01",renew_months=12,notice_days=30,price="119,88",currency="EUR",price_covers_months=12)
+            deal = lambda **v:ask(mine,"propose_together",**(dict(reason="We pay for it",evidence="Invoice in the talk",contract=hosting) | v))
+            paid = await deal(ci=tent,revision=rev(tent),contract=hosting|dict(also_pays_for=[lens])); assert isinstance(paid,dict) and paid["what"] == "Add to Tent: contract" and not deals(), paid
+            lines = {r[0]:r[1] for r in paid["rows"]}; assert lines["New contract"] == "Star pages · Cloud corner" and lines["Contract price"] == "119.88 EUR" and lines["Paid for each"] == "year" and lines["Renewal"] == "by itself · 1 March 2030 · for 1 year" and lines["Contract pays for"].startswith("Tent, "), lines
+            for path in ("/proposals","/tasks","/waiting/"+paid["proposal"]):
+                seen_ = json.dumps(page(SKY,"GET",path,role="reader")); assert not any(w in seen_ for w in ("119.88","11988","Cloud corner")), (path,seen_)
+            page(SKY,"POST","/waiting/"+paid["proposal"],dict(outcome="accepted",seen=paid["seen"])); got_ = deals()["Star pages"]
+            assert (got_["amount"],got_["currency"],got_["period"],got_["renewal"],got_["renews_on"]) == (11988,"EUR",12,"automatic","2030-03-01") and [p["ref"] for p in got_["pays_for"]] == [tent,lens], got_
+            again_ = await deal(contract=dict(name="Star names",provider="cloud corner",renewal="none")); assert again_["what"] == "New contract: Star names" and "contract with Cloud corner already" in again_["warn"] and again_["card"] is False
+            page(SKY,"POST","/waiting/"+again_["proposal"],dict(outcome="accepted",seen=again_["seen"])); assert deals()["Star names"]["pays_for"] == [] and deals()["Star names"]["amount"] is None
+            both_ = await deal(asset=dict(name="Rented box",kind="Storage"),contract=dict(name="Rent",provider="Box rental",renewal="none")); assert both_["what"] == "New asset: Rented box · New contract: Rent", both_
+            page(SKY,"POST","/waiting/"+both_["proposal"],dict(outcome="accepted",seen=both_["seen"])); assert [p["kind"] for p in deals()["Rent"]["pays_for"]] == ["asset"]
+            for wrong in ({k:v for k,v in hosting.items() if k != "renewal"},hosting|dict(renews_on=None),hosting|dict(currency=""),hosting|dict(price="about 100"),hosting|dict(also_pays_for=["nothing"]),hosting|dict(start="2030-01-01",end="2029-01-01"),hosting|dict(customer="K-1"),hosting|dict(website="http://x.invalid")):
+                assert isinstance(await deal(contract=wrong),str), wrong
             # If one part cannot be saved any more, none of it is.
             whole_ = await ask(mine,"propose_together",**told|dict(new_ci=told["new_ci"]|dict(name="north/late"),asset=dict(name="Late box",kind="Storage",serial="S-88"),article=None)); page(SKY,"POST","/owned/assets",dict(name="Quicker",kind="Storage",serial="S-88"))
             page(SKY,"POST","/waiting/"+whole_["proposal"],dict(outcome="accepted",seen=whole_["seen"]),409); names_ = {i["name"] for i in call("GET","/inventory")["item"].values()}; assert "north/late" not in names_ and "Late box" not in box()
