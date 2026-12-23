@@ -80,7 +80,7 @@ function windowForm(root,inventory,w,done){
   const why=field('What is done, and why','text',w.why||'');why.maxLength=200;why.placeholder='Replace a disk'
   const base=measure.today(),from=field('From','datetime-local',w.starts?measure.typed(w.starts):base+'T20:00'),to=field('Until','datetime-local',w.ends?measure.typed(w.open?w.look:w.ends):base+'T22:00')
   const unsure=add(box,'label','','tick'),open=add(unsure,'input'),label=to.parentElement.firstChild;open.type='checkbox';open.checked=!!w.open;add(unsure,'span','The end is not known yet')
-  const name=()=>{label.textContent=open.checked?'Look again on':'Until'};name();open.onchange=()=>{name();if(open.checked&&!w.open){const later=new Date(Date.parse(measure.today())+7*864e5).toISOString().slice(0,10);to.value=later+'T09:00'}look()}
+  const name=()=>{label.textContent=open.checked?'Look again on':'Until'};name();open.onchange=()=>{name();if(open.checked&&!w.open){const later=measure.dayIn(7);to.value=later+'T09:00'}look()}
   from.disabled=w.state==='running';add(box,'small','Times are in your time zone, '+measure.zone().replaceAll('_',' ')+'.')
   const chosen=new Map((w.items||[]).map(i=>[i.item,i.name])),list=add(box,'div','','links'),pick=add(add(box,'label','What is interrupted'),'select')
   add(pick,'option',chosen.size?'Add another CI …':'Choose a CI …').value='';for(const [k,o] of Object.entries(inventory.item).filter(([,o])=>o.life?.state!=='retired').sort((a,b)=>a[1].name.localeCompare(b[1].name)))add(pick,'option',o.name+' · '+inventory.class[o.category].name).value=k

@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import clock
 import dots
 from attributes import LIST, MAKERS, agreed
 from impact import impact
@@ -260,8 +261,8 @@ def waiting(db, tenant, today):
             known = relies(state,everything,used,r,cache)[0]
             if r["state"] == "active":
                 near += usage.urgent(key,r)
-            if not near and r["state"] == "active" and today-r["confirmed"].date() >= UNCONFIRMED:
-                near = [dict(what="Not confirmed for a year. Are dates and price still right",on=r["confirmed"].date()+UNCONFIRMED)]
+            if not near and r["state"] == "active" and today-clock.day_of(r["confirmed"]) >= UNCONFIRMED:
+                near = [dict(what="Not confirmed for a year. Are dates and price still right",on=clock.day_of(r["confirmed"])+UNCONFIRMED)]
         if near:
             first = min(near,key=lambda d:d["on"])
             yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,**first)

@@ -101,7 +101,7 @@ function button(parent,text,action,cls=''){
 // The version this page came from. An answer from another one means that the server was updated.
 let running=''
 async function api(path,data){
- const response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1'},body:JSON.stringify(data)}:{})
+ const zone={'X-Rooksaga-Zone':measure.zone()},response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1',...zone},body:JSON.stringify(data)}:{headers:zone})
  const version=response.headers.get('X-Rooksaga-Revision')
  let result;try{result=await response.json()}catch{throw Error('Rooksaga did not give a proper answer ('+response.status+').')}
  if(version){
@@ -1598,7 +1598,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     affected.replaceChildren()
     again.hidden=!dated(next.value);if(!next.value)return
     if(d.care)add(affected,'p',d.care.states[next.value].meaning)
-    if(!again.hidden)until.value=new Date(Date.now()+({archived:365}[next.value]||90)*864e5).toISOString().slice(0,10)
+    if(!again.hidden)until.value=measure.dayIn({archived:365}[next.value]||90)
     anyway=null
     const coming=next.value==='active'&&['dormant','archived','retired'].includes(kept)
     if(!coming&&next.value!=='retired')return

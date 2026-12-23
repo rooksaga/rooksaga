@@ -7,7 +7,7 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 
 from fastapi import Depends, HTTPException
@@ -167,14 +167,15 @@ def worker(connect):
 
         def loop():
             import alerts
+            import clock
             import ends
             import used
             cleaned = None
             while not stop.wait(TICK):
                 try:
-                    if cleaned != date.today():
+                    if cleaned != clock.today():
                         forget(connect)
-                        cleaned = date.today()
+                        cleaned = clock.today()
                     tick(connect)
                     ends.tick(connect)
                     used.tick(connect)

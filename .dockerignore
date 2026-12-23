@@ -87,6 +87,7 @@
 !051.sql
 !planned.py
 !alerts.py
+!clock.py
 !planned.js
 !own_report.py
 !hours.py

@@ -80,7 +80,7 @@ async function tasksView(root,note='',choice={}){
   if(t.kind==='alerts')button(row,'Leave it so',act('You are not asked about this again.',()=>api('/tasks/alerts',{key:t.key})))
   if(t.kind==='review'&&!t.expired){
    if(d.manager){
-    const start=new Date(Date.now()+365*864e5).toISOString().slice(0,10)
+    const start=measure.dayIn(365)
     let next
     if(!t.cadence){next=add(add(row,'label','Check again on'),'input');next.type='date';next.value=start}
     button(row,'Still correct',act('“'+t.title+'” is confirmed.',()=>api('/tasks/still-correct',{article:t.article,revision:t.revision,review_on:next?.value||null})))
@@ -94,7 +94,7 @@ async function tasksView(root,note='',choice={}){
   if(!['sign-in','identity','lookup'].includes(t.kind))button(row,'Not me',()=>handoverForm(el,{task:t,done:again}))
   const wait=add(row,'select');wait.setAttribute('aria-label','Later')
   for(const [text,days] of [['Later …',0],['Tomorrow',1],['In a week',7],['In a month',30]])add(wait,'option',text).value=days
-  wait.onchange=()=>{if(+wait.value)act('Hidden until then. A due date does not move.',()=>send('later',new Date(Date.now()+wait.value*864e5).toISOString().slice(0,10)))()}
+  wait.onchange=()=>{if(+wait.value)act('Hidden until then. A due date does not move.',()=>send('later',measure.dayIn(+wait.value)))()}
  }
  for(const t of shown.slice(0,choice.all?undefined:10))card(body,t)
  if(shown.length>10&&!choice.all)button(body,'Show all '+shown.length,()=>again('',{...choice,all:true}))

@@ -20,6 +20,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 import agent_read
+import clock
+import mypage
 import feedback
 import interview
 import noted
@@ -464,6 +466,9 @@ class Endpoint:
             where = f' resource_metadata="{origin()}{METADATA}"' if settings.get("issuer") and origin() else ""
             return await say(401,"Access refused",**{"WWW-Authenticate":"Bearer"+where})
         scope["rooksaga.caller"] = caller
+        if caller.subject:
+            # The assistant of a person has the day of this person.
+            clock.use(await run_in_threadpool(mypage.zone_of,self.connect,caller.tenant,caller.subject))
         await manager.handle_request(scope,receive,send)
 
 
