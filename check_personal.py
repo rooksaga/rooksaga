@@ -111,13 +111,13 @@ async def main():
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal"}
+            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","provider") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
-            # No tool accepts, publishes, gives a right or answers in the place of a person.
+            # No tool publishes, gives a right or answers in the place of a person. The one that decides does not exist until the person wants it.
             import mcp_server
-            assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine)
+            assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine) | {"decide_proposal"}
             assert not any(w in t for t in await tools(mine) for w in ("accept","decide","publish","grant","token","key","answer"))
 
             # Log messages: the assistant of an administrator, as long as this person is one.
@@ -180,8 +180,8 @@ async def main():
                 page(SKY,"POST","/me/assistants",dict(way=way,program=program,state=state,revision=row["revision"] if revision is None else revision,**more),code)
             claude = ("provider","Claude-User")
             leave(*claude,"read"); narrow = await tools(mine)
-            assert narrow == reads | {"my_questions","read_log","list_choices","get_proposal"} and "Only reads" in (await ask(mine,"about"))["may"]
-            for tool,values in (("propose_change",dict(action="retire_item",item=dome,reason="x",evidence="x")),("propose_article",dict(item=dome,title="x",markdown="x",reason="x")),("send_feedback",dict(kind="idea",id=dome,revision=1,text="x"))):
+            assert narrow == reads | {"my_questions","read_log","list_choices","get_proposal","review_proposal"} and "Only reads" in (await ask(mine,"about"))["may"]
+            for tool,values in (("propose_change",dict(action="retire_item",item=dome,reason="x",evidence="x")),("propose_article",dict(items=[dome],title="x",markdown="x",reason="x")),("send_feedback",dict(kind="idea",id=dome,revision=1,text="x"))):
                 assert "does not include" in await ask(mine,tool,**values), tool
             assert "propose_change" in await tools(mine,"openai-mcp/1.0")
             leave(*claude,"off"); assert await ask(mine,"about") == 401 and (await ask(mine,"about",program="openai-mcp/1.0"))["you"] == "sky"
@@ -190,6 +190,49 @@ async def main():
             leave("","","off"); leave(*claude,"suggest"); page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             assert [await ask(mine,"about",program=p) for p in ("Claude-User/1.0","openai-mcp/1.0","New one/2","")] == [401]*4 and (await ask(small,"about"))["you"] == "vega"
             leave("","","read"); assert "propose_change" not in await tools(mine); leave("","","suggest"); assert "propose_change" in await tools(mine)
+
+            # Review and accept in the talk. Off until an administrator chooses it for one assistant that has a name.
+            leave("","","accept",422); assert "does not include" in await ask(mine,"decide_proposal",id=dome,decision="accepted",seen="x",words="Yes")
+            page(VEGA,"POST","/me/assistants",dict(way="provider",program="Claude-User",state="accept",revision=mine_page(VEGA,"reader")["programs"][0]["revision"]),403,role="reader")
+            leave(*claude,"accept"); assert await tools(mine) == {t for t,p in mcp_server.TOOLS.items() if "personal" in p} and "decide_proposal" not in await tools(mine,"openai-mcp/1.0")
+            assert "after the person accepted" in (await ask(mine,"about"))["may"]
+            listed = next(t for t in (await rpc(mine,"tools/list")).json()["result"]["tools"] if t["name"] == "decide_proposal"); assert listed["annotations"]["destructiveHint"], "clients ask before it runs"
+            tent, lens = save("item",name="Tent",category="Host"), save("item",name="Lens box",category="Host")
+            decide = lambda d,token=mine,**v:ask(token,"decide_proposal",**(dict(id=d["id"],decision="accepted",seen=d["seen"],words="Yes, save it") | v))
+            show = lambda id_,token=mine,**v:ask(token,"review_proposal",id=id_,**v)
+            public = lambda:{a["article"]:a for a in call("GET","/knowledge/articles")["published"]}
+            # One article for several CIs: suggested, shown whole, changed because the person wants it, shown again, accepted.
+            assert "1 to 20" in await ask(mine,"propose_article",items=[],title="x",markdown="x",reason="x") and "1 to 20" in await ask(mine,"propose_article",items=[dome]*21,title="x",markdown="x",reason="x")
+            new = await ask(mine,"propose_article",items=[dome,tent,dome],title="One lamp for two",markdown="Only one of them has the lamp.",reason="Asked for"); art = new["article"]
+            first = await show(art); assert "review_proposal" in new["note"] and (first["title"],first["text"],first["replaces"],first["responsible"]) == ("One lamp for two","Only one of them has the lamp.",None,"Sky Bright")
+            assert [l["name"] for l in first["linked_to"]] == ["Dome","Tent"] and art not in public()
+            better = await ask(mine,"propose_article_change",id=art,revision=first["revision"],markdown="Only one of them has the lamp at a time.",reason="Clearer",title="One lamp for three",items=[dome,tent,lens]); assert better["status"] == "waiting", better
+            assert "not what was shown" in await decide(first) and "not what was shown" in await decide(first,seen="") and art not in public()
+            second = await show(art); assert second["seen"] != first["seen"] and [l["name"] for l in second["linked_to"]] == ["Dome","Tent","Lens box"]
+            assert "words" in await decide(second,words="  ") and "does not include" in await decide(second,token=small) and "does not include" in await ask(mine,"decide_proposal",program="openai-mcp/1.0",id=art,decision="accepted",seen=second["seen"],words="Yes")
+            done = await decide(second); assert done == dict(outcome="accepted",ref=art), done
+            row = public()[art]; assert (row["author"],row["approved_by"],row["steward"]) == (SKY,SKY,sky) and "through Claude-User" in row["note"] and "Yes, save it" in row["note"] and {l["ref"] for l in row["links"]} == {dome,tent,lens}
+            assert "waits under this ID" in await decide(second) and "waits under this ID" in await show(art)
+            # A change to a published one shows both texts. "No" leaves the published one alone, and a new one that is rejected is put away.
+            await ask(mine,"propose_article_change",id=art,revision=row["revision"],markdown="Shorter.",reason="Shorter"); both = await show(art)
+            assert both["replaces"]["text"].endswith("at a time.") and "stays as it is" in await decide(both,decision="rejected") and public()[art]["revision"] == row["revision"]
+            other = await ask(mine,"propose_article",items=[lens],title="Not needed",markdown="x",reason="x"); assert (await decide(await show(other["article"]),decision="rejected",words="No"))["outcome"] == "rejected" and other["article"] not in public()
+            # A relationship and a new CI the same way. The history names the person, and who suggested it.
+            rev = lambda k:call("GET","/inventory")["item"][k]["revision"]
+            link = await ask(mine,"propose_change",action="add_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="Needs it",evidence="Sky said so"); d = await show(link["proposal"])
+            assert "Tent" in d["what"] and (await decide(d))["outcome"] == "accepted" and "decided already" in await decide(d)
+            edge = next(k for k,e in call("GET","/inventory")["relation"].items() if (e["subject"],e["target"]) == (tent,lens)); told = call("GET","/inventory/history/relation/"+edge)[0]
+            assert (told["actor"],told["proposed_by"]) == (SKY,"assistant:"+SKY) and "through Claude-User" in (await ask(mine,"get_proposal",id=link["proposal"]))["proposals"][0]["answer"]
+            # What changed meanwhile, retiring, and what somebody else suggested.
+            lost = await ask(mine,"propose_change",action="undo_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="x",evidence="x"); d = await show(lost["proposal"]); save("item",ref=tent,name="Tent",category="Host",place="")
+            assert "not what was shown" in await decide(d) and "changed since" in await decide(await show(lost["proposal"])) and call("GET","/inventory")["relation"][edge]["active"]
+            gone = await ask(mine,"propose_change",action="retire_item",item=lens,revision=rev(lens),reason="Gone",evidence="Sold"); d = await show(gone["proposal"])
+            assert "on the page" in await decide(d) and (await decide(d,decision="rejected",words="No"))["outcome"] == "rejected"
+            foreign = call("POST","/knowledge/articles",dict(revision=0,status="draft",title="Of a person",markdown="x",links=[]))["article"]
+            assert "waits under this ID" in await show(foreign) and "waits under this ID" in await show(str(uuid4())) and "does not include" in await show(art,token=small)
+            # Smaller for all of them counts at once, and so does a smaller role of the person.
+            leave("","","read"); assert "decide_proposal" not in await tools(mine); leave("","","suggest"); assert "decide_proposal" in await tools(mine)
+            assert "decide_proposal" not in await tools(bearer(groups=["visitors"])); leave(*claude,"suggest"); assert "decide_proposal" not in await tools(mine)
 
             # A connection lasts as long as the administrator said. Limiting it does not extend it, renewing does.
             page(SKY,"POST","/me/assistants",dict(way="key",program="x",state="read",revision=0,renew=True),404)

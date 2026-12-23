@@ -331,7 +331,10 @@ There are two types of agents. The way of signing in decides which one it is.
 - **Personal agent:** the assistant of one person. It sees what this person sees,
   checked at each request, and never more. The assistant of an administrator can
   also suggest changes, read filtered log messages and see the open tasks of its
-  person. It never saves, accepts, publishes or gives a right.
+  person. It never gives a right. It saves nothing, unless its person chose for exactly
+  this assistant that it saves what they accept in a talk. Then it shows the whole
+  suggestion first, and the history names the person and the assistant. Retiring a CI
+  is accepted on the page only.
 - **Machine agent:** works without a person behind it. It has the role of its group
   and never the rights of a person. Reading log messages is a right of its own and
   off at first. A new token needs a person or group that is responsible.

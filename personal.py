@@ -1,6 +1,7 @@
 """Personal access: the assistants a person connected for themselves, and what the person leaves them.
 
-An assistant of a person sees what the person sees and suggests in their name. It never saves, accepts or gives a right.
+An assistant of a person sees what the person sees and suggests in their name. It never gives a right. It saves nothing,
+except what its person accepts in a talk, if an administrator left exactly this one that much (proposals.settle).
 An administrator allows this and says how long a connection lasts. There are two ways in: a personal key from the
 profile, or signing in at the connected access provider. The person can narrow each one. Nothing here can widen it."""
 from datetime import timedelta
@@ -18,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from auth import Principal, role
 
 PREFIX = "omp_"
-ORDER = ("off","read","suggest")
+ORDER = ("off","read","suggest","accept")
 UNNAMED = "Unnamed program"
 MOST = 20
 KEYS = 10
@@ -62,7 +63,9 @@ def chosen(db, tenant, account):
 
 def smaller(said, way, name):
     """The smaller of what the person said about this one and about all of them."""
-    return min((said[k]["state"] if k in said else "suggest" for k in (("",""),(way,name))),key=ORDER.index)
+    every, own = (said[k]["state"] if k in said else "suggest" for k in (("",""),(way,name)))
+    # "Suggest" for all of them is what new ones get. It takes nothing from one that was left more on purpose.
+    return own if every == "suggest" else min(every,own,key=ORDER.index)
 
 
 def signed_in(db, tenant, account, name, last):
@@ -133,7 +136,7 @@ def by_key(connect, token, settings):
             return None
         guest = user.role == "guest"
         return Caller(tenant(),caller(user.subject),user.display_name,"key","guest" if guest else "personal",True,
-                      audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read")
+                      audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read",accepts=left == "accept")
 
 
 def connections(db, tenant, last, account=None):
@@ -154,7 +157,7 @@ class Choice(BaseModel):
     # Both empty means every assistant, also those that come later.
     way: Literal["","provider","key"] = ""
     program: str = Field(max_length=40,pattern=r"^[^\x00-\x1f]*$")
-    state: Literal["suggest","read","off"]
+    state: Literal["accept","suggest","read","off"]
     revision: int = Field(ge=0)
     # Begins the time of a connection anew. A key is replaced by a new one instead.
     renew: bool = False
@@ -202,6 +205,12 @@ def register_personal(app, identity, connect):
     @app.post("/me/assistants")
     def choose(c:Choice,user=Depends(identity)):
         """Only for the own assistants. It can take something away, and give back at most what the person has."""
+        if c.state == "accept":
+            from integrations import manager
+            if not manager(user):
+                raise HTTPException(403,"Only an administrator can accept suggestions, so only their assistant can save them.")
+            if not c.way or c.program == UNNAMED:
+                raise HTTPException(422,"Choose this for one assistant that you know, not for all of them.")
         with connect() as db:
             lock(db,user.tenant,user.subject)
             said, key = chosen(db,user.tenant,user.subject), (c.way,c.program)

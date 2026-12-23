@@ -187,13 +187,14 @@ async def main():
         with connect() as db:
             row = db.execute("SELECT * FROM knowledge_revision WHERE article=%s ORDER BY revision DESC LIMIT 1",(guide,)).fetchone()
         assert row["author"] == "agent:"+helper["id"] and row["delegation"] and "not enough" in row["note"] and row["status"] == "draft" and not row["approved_by"]
-        assert "No current delegation" in await ask(client,key,"propose_article",item=lamp,title="Lamp",markdown="x",reason="Gap")
-        fresh = said(await ask(client,key,"propose_article",item=host,title="Host guide",markdown="Back up first.",reason="No guide yet"))
+        assert "No current delegation" in await ask(client,key,"propose_article",items=[lamp],title="Lamp",markdown="x",reason="Gap")
+        assert "No current delegation" in await ask(client,key,"propose_article",items=[host,lamp],title="Both",markdown="x",reason="Gap"), "all of them have to be in reach"
+        fresh = said(await ask(client,key,"propose_article",items=[host],title="Host guide",markdown="Back up first.",reason="No guide yet"))
         assert said(await ask(client,key,"get_proposal",id=fresh["article"]))["proposals"][0]["status"] == "waiting"
         assert "no published article" in await ask(client,key,"get_article",id=fresh["article"])
         call("POST","/knowledge/articles",dict(article=fresh["article"],revision=1,status="published",title="Host guide",markdown="Back up first.",steward=robin,links=[dict(kind="item",ref=host)]))
         assert said(await ask(client,key,"get_proposal",id=fresh["article"]))["proposals"][0]["status"].startswith("accepted")
-        assert "Unexpected" in str(await ask(client,key,"propose_article",item=host,title="x",markdown="x",reason="x",status="published")) or \
+        assert "Unexpected" in str(await ask(client,key,"propose_article",items=[host],title="x",markdown="x",reason="x",status="published")) or \
             next(d for d in call("GET","/knowledge/articles")["latest"] if d["title"] == "x")["status"] == "draft"
 
         # An ended delegation and a retired agent stop at once.

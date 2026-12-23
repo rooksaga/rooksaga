@@ -392,21 +392,28 @@ def published_title(db,tenant,article):
     return row and row["title"]
 
 
-def suggest_change(user,article,body,connect,grant):
-    """A draft for a published article. The one way for agents, over the web address and over MCP."""
+def suggest_change(user,article,body,connect,grant,title="",items=None):
+    """A draft for a published article, or a better one in place of the own draft that still waits. The one way for agents,
+    over the web address and over MCP. items: the CIs it is about from now on. None leaves them as they are."""
     if not body.rationale.strip():
         raise HTTPException(422,"Describe the proposed change.")
     with connect() as db:
         grant(db,article)
         row=db.execute("""SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s
                     ORDER BY revision DESC LIMIT 1""",(user.tenant,article)).fetchone()
-    if not row or row["status"]!="published" or row["revision"]!=body.revision:
+    mine=bool(row) and row["status"]=="draft" and row["author"]==user.subject
+    if not row or not mine and row["status"]!="published" or row["revision"]!=body.revision:
         raise HTTPException(409,"Choose a current publication without a pending draft.")
     _,images=render(body.markdown)
     if not images.issubset(row["images"]):
         raise HTTPException(422,"Only existing article images may be used.")
     fields={key:row[key] for key in ("article","revision","title","links","review_on","decision_id",
                                      "scope","steward","cadence","expires")}
+    if title.strip():
+        fields["title"]=title.strip()[:200]
+    if items is not None:
+        old={l["ref"]:l for l in row["links"] if l["kind"]=="item"}
+        fields["links"]=[l for l in row["links"] if l["kind"]!="item"]+[old.get(k) or dict(kind="item",ref=k) for k in dict.fromkeys(items)]
     return record(user,Article(**fields,status="draft",markdown=body.markdown,
                   note="Agent suggestion · "+body.rationale),connect,grant)
 

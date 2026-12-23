@@ -2,6 +2,8 @@
 
 Two things limit an agent: the role of its group, and a delegation that says for which part. Accepting runs the
 normal save function with the person as the one responsible, so no rule is weaker here than on the page."""
+import hashlib
+import json
 from types import SimpleNamespace
 from typing import Literal
 from uuid import UUID, uuid4
@@ -64,16 +66,18 @@ def reach(state, given):
     return found
 
 
-def for_article(tenant, agent, item=None):
-    """Used by the function that saves articles. Finds the delegation, or refuses."""
+def for_article(tenant, agent, items=()):
+    """Used by the function that saves articles. Finds the delegation, or refuses. items: all of them have to be in reach."""
     def grant(db, key):
         given = delegations(db,tenant,agent)
         direct = next((d for d in given if d["target"] == "article:"+str(key)),None)
+        part = reach(snapshot(db,tenant),given) if items or not direct else {}
+        if any(ref not in part for ref in items):
+            refuse(403,"No current delegation covers this. Ask the administrator for one.")
         if direct:
             return direct["id"], direct["revision"]
-        part = reach(snapshot(db,tenant),given)
-        if item:
-            about = [item]
+        if items:
+            about = items
         else:
             row = db.execute("""SELECT links FROM knowledge_revision WHERE tenant=%s AND article=%s AND status='published'
                                 ORDER BY revision DESC LIMIT 1""",(tenant,key)).fetchone()
@@ -208,6 +212,104 @@ class Decision(BaseModel):
     reason: str = Field(default="",max_length=500,pattern=r"^[^\x00]*$")
 
 
+def decided(connect, user, proposal, d, check=None):
+    """The one way to accept or reject a proposed change. check: looks again under the lock, before anything is saved."""
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(user.tenant,))
+        row = db.execute(ROWS+"AND p.id=%s",(user.tenant,proposal)).fetchone()
+        if not row:
+            refuse(404,"Unknown proposal")
+        if row["outcome"]:
+            refuse(409,"Someone already decided this.")
+        if d.outcome == "rejected" and not d.reason.strip():
+            refuse(422,"Say why, so the agent does not propose it again.")
+        if check:
+            check(db)
+        made, ref = None, None
+        if d.outcome == "accepted":
+            state, c = snapshot(db,user.tenant), row["change"]
+            if base_of(state,c) != row["base"]:
+                refuse(409,"The record changed since this was proposed. Reject it, and the agent can propose again.")
+            before = state["revision"]
+            ref = change(db,user,state,Change(revision=before,**c),None)["ref"]
+            made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,ref)).fetchone()["r"]
+        db.execute("INSERT INTO proposal_end(proposal,outcome,reason,change,actor) VALUES (%s,%s,%s,%s,%s)",
+                   (proposal,d.outcome,d.reason.strip(),made,user.subject))
+        from feedback import follow
+        follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
+        return dict(outcome=d.outcome,ref=ref)
+
+
+def whole(db, tenant, account, key):
+    """One waiting suggestion of the own assistants, as a person has to see it before deciding, and the row behind it.
+    seen stands for exactly this content. What anybody else suggested does not exist here."""
+    import libraries
+    import personal
+    from articles import PUBLIC, directory
+    from people import links
+    who, state = personal.actor(account), snapshot(db,tenant)
+    row = db.execute(ROWS+f"AND {WHO}=%s AND p.id=%s",(tenant,who,key)).fetchone()
+    if row:
+        if row["outcome"]:
+            refuse(409,"This was decided already.")
+        c = row["change"]
+        new = c["kind"] == "item" and not c["ref"]
+        shown = dict(kind="change",what=title(state,c),reason=row["reason"],evidence=row["evidence"],changed_meanwhile=base_of(state,c) != row["base"])
+        if new:
+            shown |= dict(purpose=c["reason"],facts=c["fields"],place=state["place"].get(c["place"],{}).get("name"),
+                          same_name=[k for k,i in state["item"].items() if not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()])
+        if c["action"] == "life":
+            shown["note"] = "Retiring is decided on the page, under Evidence, Decisions. There you see what else hangs on it."
+    else:
+        row = db.execute("SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(tenant,key)).fetchone()
+        if not row or row["author"] != who or row["status"] != "draft":
+            refuse(404,"No suggestion of yours waits under this ID.")
+        public = db.execute(f"SELECT title,markdown,status FROM ({PUBLIC}) a WHERE article=%s",(tenant,key)).fetchone()
+        public = public if public and public["status"] == "published" else None
+        entries, link = directory(db,tenant), links(db,tenant).get(account)
+        # Somebody has to look after it. For a new one that is the person who accepts it.
+        steward = row["steward"] or (str(link["person"]) if link and link["state"] == "linked" and entries.get(str(link["person"]),{}).get("active") else "")
+        shelf = libraries.libraries(db,tenant).get(libraries.homes(db,tenant).get(str(key),libraries.FIRST),{})
+        about = lambda l:state[l["kind"]].get(l["ref"],{}).get("name","is gone")
+        shown = dict(kind="article",title=row["title"],text=row["markdown"],revision=row["revision"],linked_to=[dict(id=l["ref"],name=about(l)) for l in row["links"]],
+                     reason=row["note"],replaces=dict(title=public["title"],text=public["markdown"]) if public else None,library=shelf.get("name"),
+                     responsible=entries.get(steward,{}).get("name"))
+        if not steward:
+            shown["note"] = "Nobody is responsible for it yet. Your person chooses that on the page and publishes it there."
+        row = dict(row,steward=steward,public=bool(public))
+    seen = hashlib.sha256(json.dumps(shown,sort_keys=True,default=str).encode()).hexdigest()[:24]
+    return dict(id=str(key),**shown,seen=seen), row
+
+
+def settle(connect, user, program, key, decision, seen, words):
+    """Accepts or rejects in a talk: only a suggestion of the own assistants, only what was shown, with the words of the person.
+    It is saved by the same functions as on the page, in the name of the person."""
+    import articles
+    if not manager(user):
+        refuse(403,"Administrator required")
+    said = " ".join(words.split())
+    if not said:
+        refuse(422,"Give the words with which your person decided.")
+    note = f"In a talk through {program}: “{said[:300]}”"
+    def same(db):
+        shown, row = whole(db,user.tenant,user.subject,key)
+        if shown["seen"] != seen:
+            refuse(409,"This is not what was shown. Read it with review_proposal and show it again.")
+        return shown, row
+    with connect() as db:
+        shown, row = same(db)
+    if shown["kind"] == "change":
+        if decision == "accepted" and row["change"]["action"] == "life":
+            refuse(403,shown["note"])
+        return decided(connect,user,key,Decision(outcome=decision,reason=note),same)
+    if decision == "rejected" and row["public"]:
+        refuse(409,"The published article stays as it is. Suggest a better text with propose_article_change, or leave the draft for the page.")
+    # A newer revision in between is refused while saving.
+    keep = {k:row[k] for k in ("article","revision","title","markdown","links","review_on","decision_id","scope","steward","cadence","expires")}
+    made = articles.record(user,articles.Article(**keep,status="published" if decision == "accepted" else "archived",note=note),connect)
+    return dict(outcome=decision,ref=str(made["article"]))
+
+
 def register_proposals(app, identity, connect):
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -249,25 +351,4 @@ def register_proposals(app, identity, connect):
 
     @app.post("/proposals/{proposal}")
     def decide(proposal:UUID,d:Decision,user=Depends(administrator)):
-        with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(user.tenant,))
-            row = db.execute(ROWS+"AND p.id=%s",(user.tenant,proposal)).fetchone()
-            if not row:
-                refuse(404,"Unknown proposal")
-            if row["outcome"]:
-                refuse(409,"Someone already decided this.")
-            if d.outcome == "rejected" and not d.reason.strip():
-                refuse(422,"Say why, so the agent does not propose it again.")
-            made, ref = None, None
-            if d.outcome == "accepted":
-                state, c = snapshot(db,user.tenant), row["change"]
-                if base_of(state,c) != row["base"]:
-                    refuse(409,"The record changed since this was proposed. Reject it, and the agent can propose again.")
-                before = state["revision"]
-                ref = change(db,user,state,Change(revision=before,**c),None)["ref"]
-                made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,ref)).fetchone()["r"]
-            db.execute("INSERT INTO proposal_end(proposal,outcome,reason,change,actor) VALUES (%s,%s,%s,%s,%s)",
-                       (proposal,d.outcome,d.reason.strip(),made,user.subject))
-            from feedback import follow
-            follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
-            return dict(outcome=d.outcome,ref=ref)
+        return decided(connect,user,proposal,d)

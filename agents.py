@@ -67,6 +67,8 @@ class Caller:
     role: str = ""
     program: str = ""
     limited: bool = False
+    # The person left it to save what they accept in a talk.
+    accepts: bool = False
     # For a machine agent: what its group has on top of the role.
     rights: tuple = ()
 
@@ -284,7 +286,7 @@ def by_provider(connect, token, settings, program=""):
             leaves = personal.allowed(settings) and personal.signed_in(db,tenant(),user.subject,program or personal.UNNAMED,personal.days(settings))
             if not leaves:
                 return None
-            who = dict(subject=user.subject,role=user.role,program=program or personal.UNNAMED,limited=leaves == "read")
+            who = dict(subject=user.subject,role=user.role,program=program or personal.UNNAMED,limited=leaves == "read",accepts=leaves == "accept")
             key = personal.caller(user.subject)
             if user.role == "guest":
                 from reading import audience_groups
