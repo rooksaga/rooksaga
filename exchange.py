@@ -18,7 +18,7 @@ from inventory import CLASS_IDS, snapshot, write, resolve, require, change, Chan
 
 BASE = Path(__file__).parent
 VERSION = CATALOG["version"]
-PROFILES = {k:json.loads((BASE/"adapters"/(k+".json")).read_text()) for k in ("generic","servicenow")}
+PROFILES = {k:json.loads((BASE/"adapters"/(k+".json")).read_text()) for k in ("generic","table")}
 EXAMPLE = json.loads((BASE/"model/examples/astronomy.json").read_text())
 
 

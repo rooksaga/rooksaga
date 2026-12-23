@@ -73,7 +73,7 @@ for name in ("needs","depends on","x-borrows"):
     edge=dict(example["relationships"][0],type=name)
     call(dict(request,file=json.dumps(dict(example,relationships=[edge]))),422)
 csv="sys_id,name,sys_class_name,host_name,unused\n7,Observing calendar,cmdb_ci_server,moon,omitted"
-sn={"profile":"servicenow","namespace":"club","file":csv}
+sn={"profile":"table","namespace":"club","file":csv}
 row=call(sn)["rows"][0]
 assert row["matches"] and row["category"]=="Host" and "omitted" not in str(row)
 assert call(dict(sn,namespace="other"))["rows"][0]["ref"]!=row["ref"]
