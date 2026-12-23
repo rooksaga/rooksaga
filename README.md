@@ -2,6 +2,8 @@
 
 **Know why it runs.** Rooksaga remembers what runs, who depends on it and why, and it says where every fact came from. It runs on your own server and is still in development.
 
+Website: [rooksaga.com](https://rooksaga.com)
+
 Read the [product vision](VISION.md) and [foundation decisions](ARCHITECTURE.md).
 
 ## Standalone 0.1 demo
