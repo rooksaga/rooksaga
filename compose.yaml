@@ -29,6 +29,7 @@ services:
       args:
         REVISION: ${BUILD_REVISION:-local}
         BRANCH: ${BUILD_BRANCH:-local}
+        VERSION: ${BUILD_VERSION:-local}
     ports: ["127.0.0.1:8080:8080"]
     environment:
       PGHOST: db
