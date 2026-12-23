@@ -210,7 +210,7 @@ nav.open>ul>li:nth-child(n+5):not(#more){display:block;grid-column:1/-1;order:-1
 nav [data-count]::after{position:absolute;top:2px;right:6px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--act);color:var(--on-act);text-align:center}
 .pages{display:flex!important;gap:20px;margin:0 -18px 20px;padding:0 18px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
 .first,.reading,.explore,.edit-grid,.map-grid,.explore .map-grid,.board.n2{grid-template-columns:minmax(0,1fr)}.reading .panel{max-height:260px;overflow:auto}.columns{display:block}.stats{grid-template-columns:1fr 1fr}
-.mapfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.map{height:min(520px,66vh)}.maprow{display:block}.maprow .tools{margin-bottom:12px}.phoneonly{display:block}.chartbox:not(.drawn)>:is(.map,.zooms,.legend),.chartbox.drawn>section{display:none}.preview{min-height:100px}.knowledge .tools label,.tools input[type=search]{flex-basis:100%}
+.mapfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.map{height:min(520px,66vh)}.maprow{display:block}.maprow .tools{margin-bottom:12px}.first>div:nth-child(2){order:-1}.first>div:nth-child(2) section{display:none}.first article{padding:16px 20px}.phoneonly{display:block}.chartbox:not(.drawn)>:is(.map,.zooms,.legend),.chartbox.drawn>section{display:none}.preview{min-height:100px}.knowledge .tools label,.tools input[type=search]{flex-basis:100%}
 .detail{display:none}.detail.open{display:block;position:fixed;inset:0;z-index:9;max-height:none;border-radius:0}.sheet-open{overflow:hidden}}
 
 /* The page for guests: one column, larger text, no menu. */
