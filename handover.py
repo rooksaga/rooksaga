@@ -189,17 +189,17 @@ def offer_self(connect, user, items, said):
         return dict(status="waiting",**shown(db,user.tenant,again))
 
 
-def on_card(connect, user, program, record, seen, answer):
-    """The button of a card in a chat. Only for what the own assistant asked, and only for exactly what was shown."""
+def exactly(connect, user, record, seen, answer, note):
+    """An answer for what the own assistant asked, and only for exactly what was shown, on a card in a chat or behind its link."""
     from personal import actor
     def same(db, r):
         if r["actor"] != actor(user.subject) or r["person"] != r["party"]:
             refuse(403,"This is decided on the page.")
         if shown(db,user.tenant,r)["seen"] != seen:
-            refuse(409,"Something changed since this was shown. Ask your assistant again, or decide it under My tasks.")
+            refuse(409,"Something changed since this was shown. Look at it again, or decide it under My tasks.")
     if not manager(user):
         refuse(403,"Administrator required")
-    return answered(connect,user,record,Answer(answer=answer,note=f"On a card in {program}"),same)
+    return answered(connect,user,record,Answer(answer=answer,note=note),same)
 
 
 class New(BaseModel):

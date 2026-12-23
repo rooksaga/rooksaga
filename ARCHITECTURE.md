@@ -119,6 +119,10 @@ a target design is complete.
   A new key can be shown again for ten minutes. It is then in the memory of the process
   and never in the database. While it takes both, a key has no end of its own: the sign-in
   runs out at the provider, and renewing it there is enough (`personal.key_days`).
+- **A link to one decision.** A suggestion of a person's assistant comes with `/open/<id>`. The
+  address says nothing and works for nobody else: it leads through the sign-in to one page that
+  shows only what the own assistants suggested (`proposals.one`). Here Rooksaga itself knows that
+  the person decided. It saves only exactly what was shown (`seen`).
 - **An assistant that knows only the address.** With an access provider for people and no
   client ID for assistants, Rooksaga gives out the access itself (`connecting.py`, OAuth 2.1
   with PKCE, RFC 9728, 8414, 7591). The assistant introduces itself, and that stores nothing:

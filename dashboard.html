@@ -374,7 +374,7 @@ function place(next,focus){
   if(pages().includes(next))return {area,page:next,focus}
   if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
  }
- return {area:[...AREAS,'You','Personal access','Connect','Wall'].includes(next)?next:'Overview',focus}
+ return {area:[...AREAS,'You','Personal access','Connect','One decision','Wall'].includes(next)?next:'Overview',focus}
 }
 // Title and pages. Views call it to draw themselves again.
 function frame(){
@@ -461,6 +461,7 @@ function show(next,focus,filter){
  if(tab==='You')return myPage(add(main,'div'))
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
+ if(tab==='One decision')return oneDecision(add(main,'div'),focus)
  if(tab==='My tasks')return tasksView(add(main,'div'))
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
  if(tab==='Map')return graphView(add(main,'div'),focus)
@@ -1970,6 +1971,9 @@ sessionStorage.removeItem('return')
 if(typeof back?.tab==='string')tab=back.tab
 // A page that is loaded again stays where it was.
 if(!back&&!location.hash&&history.state?.tab){back=kept=history.state;tab=back.tab}
+// Behind a link that an assistant gave to its person.
+const opened=linkOpened()
+if(opened){back=null;kept=opened==='tasks'?{tab:'My tasks'}:{tab:'One decision',focus:opened};tab=kept.tab}
 // An assistant sent the person here to be allowed.
 if(askedToConnect()){back=kept=null;tab='Connect'}
 // Open tasks come first, unless the address or an earlier page says where to go.

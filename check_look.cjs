@@ -147,6 +147,15 @@ async function habits(b){
    await p.click('button:text-is("'+press+'")');await p.waitForURL('**/health?'+to);if(to==='yes'?sent?.query!=='a=1&b=2'||sent.program!=='Pen'||sent.state!=='suggest':sent)say('Connect',press+' sends something else');sent=null
   }
   await p.goto(url,{waitUntil:'networkidle'});if(await p.locator('h2:text-is("Pen wants to connect")').count())say('Connect','asks again after the answer')
+  // The link of an assistant opens exactly one suggestion, also after the page was loaded anew, and says when nothing waits there.
+  const one='11111111-1111-4111-8111-111111111111';let told=null
+  await p.route('**/waiting/'+one,r=>r.request().method()==='POST'?(told=r.request().postDataJSON(),r.fulfill({json:{outcome:told.outcome}})):r.fulfill({json:{id:one,kind:'article',title:'One lamp for two',reason:'Two people asked for it',linked_to:[{id:'a',name:'Dome'},{id:'b',name:'Tent'}],library:'House',responsible:'Mira',html:'<p>Only one of them has the lamp.</p>',replaces:{title:'The lamp',html:'<p>Look in the dome.</p>'},seen:'s1',may:true}}))
+  await p.goto(url+'/open/'+one,{waitUntil:'networkidle'});await p.locator('h2:text-is("One lamp for two")').waitFor();await p.reload({waitUntil:'networkidle'});await p.locator('h2:text-is("One lamp for two")').waitFor()
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one.png',fullPage:true})
+  await p.click('button:text-is("Reject")');if(told||!/Say why/.test(await p.locator('main').innerText()))say('One decision','rejects without a reason')
+  await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s1'||told.outcome!=='accepted')say('One decision','does not send what was shown')
+  await p.goto(url+'/open/22222222-2222-4222-8222-222222222222',{waitUntil:'networkidle'});await p.locator('h2:text-is("Nothing to decide here")').waitFor()
+  await p.goto(url+'/open/tasks',{waitUntil:'networkidle'});await p.locator('h1:text-is("My tasks")').waitFor()
   await p.context().close()}
  // A question belongs to the page, and only Continue is a yes.
  {const p=await open(b,'phone'),ask=(...a)=>p.evaluate(a=>{window.told=undefined;askFirst(...a).then(x=>window.told=x)},a),told=()=>p.evaluate(()=>window.told),box=p.locator('dialog.asks')

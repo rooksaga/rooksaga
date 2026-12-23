@@ -184,6 +184,10 @@
    "title": "Connect an assistant",
    "says": "An assistant asks for access in your name. You decide whether it gets it."
   },
+  "One decision": {
+   "title": "Accept or reject",
+   "says": "Your assistant suggested this. Nothing is saved until you accept it."
+  },
   "Personal access": {
    "title": "Personal access",
    "says": "Let an assistant such as Claude or ChatGPT ask Rooksaga for you."
