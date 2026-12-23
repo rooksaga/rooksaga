@@ -10,6 +10,7 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps import openrouter
@@ -99,6 +100,39 @@ def named(state, title, text, known=(), also=()):
                 rank=(not n["title"],not t["service"],-n["text"],-len(t["name"]),t["name"].casefold(),ref)))
     rows.sort(key=lambda r:r.pop("rank"))
     return rows[:MOST]
+
+
+def naming(db, tenant, name):
+    """Published articles that name something, with the reason. One with a newer draft is left out, its author decides there."""
+    want = tuple(words(name))
+    if not want:
+        return []
+    rows = []
+    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (article) article,revision,title,markdown,status,links FROM knowledge_revision
+            WHERE tenant=%s ORDER BY article,revision DESC) a WHERE status='published' ORDER BY title,article""",(tenant,)).fetchall():
+        title, text = (sum(1 for _ in scan(words(t),{want},{want[0]:{len(want)}})) for t in (r["title"],PICTURE.sub(r"\1",r["markdown"])))
+        if title or text and not weak(want):
+            rows.append(dict(article=str(r["article"]),title=r["title"],links=r["links"],
+                why="named in the title" if title else "named once in the text" if text == 1 else f"named {text} times in the text"))
+    return rows
+
+
+def attach(db, user, article, ref, note):
+    """Links a published article to one more CI. Only the link is new: text, approval, steward and review date stay as they are."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,str(article)))
+    last = db.execute("SELECT revision,status,links FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(user.tenant,article)).fetchone()
+    if not last or last["status"] != "published":
+        raise HTTPException(409,"The article changed meanwhile. Look at it again.")
+    if any((l["kind"],l["ref"]) == ("item",ref) for l in last["links"]):
+        return
+    if len(last["links"]) >= 50:
+        raise HTTPException(422,"The article has 50 links already. Remove one there first.")
+    db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
+            steward,cadence,expires,approved_by,scope,delegation,delegation_revision)
+        SELECT tenant,article,revision+1,title,markdown,status,links||%s,images,review_on,%s,%s,decision_id,
+            steward,cadence,expires,approved_by,scope,delegation,delegation_revision
+        FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
+        (Jsonb([dict(kind="item",ref=ref,inherit=False,origin="name")]),note[:500],user.subject,user.tenant,article,last["revision"]))
 
 
 def refused(db, tenant, article, text):

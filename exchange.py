@@ -193,8 +193,8 @@ def register_exchange(app,identity,connect):
     @app.get("/knowledge")
     def knowledge(user=Depends(identity)):
         with connect() as db:
-            library, editor = lessons.shown(db,user), lessons.may_write(db,user)
-        return dict(lessons=[dict(l,editor=editor) for l in library],catalog=CATALOG,schema=SCHEMA,example=EXAMPLE,
+            library, editor, state = lessons.shown(db,user), lessons.may_write(db,user), snapshot(db,user.tenant)
+        return dict(lessons=[dict(l,editor=editor) for l in library],about=[k for k,i in state["item"].items() if lessons.about(i) and not retired(state,k)],catalog=CATALOG,schema=SCHEMA,example=EXAMPLE,
                     manager=manager(user),profiles=PROFILES,
                     references=re.findall(r"^\| \[([^\]]+)\]\((https://[^)]+)\) \| (.+?) \|",
                                           (BASE/"model/REFERENCES.md").read_text(),re.M))

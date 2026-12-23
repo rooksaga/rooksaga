@@ -1,0 +1,22 @@
+{
+  "id": "appversions",
+  "name": "Application versions",
+  "icon": "M3 4h14v12H3zM3 7.500h14M6 11l1.500 1.500L6 14M10 14h4",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "capabilities": ["versions.read"],
+  "description": "Notices which applications answer behind your proxy, and which version runs. It knows Nextcloud, Immich and Jellyfin.",
+  "access": "Asks names that your own tools reported for the one page on which such an application tells its version to everybody, over an encrypted connection. It needs no account and sends no key. It never follows to another address and keeps only the name of the software and its version.",
+  "fields": [],
+  "setup": "Install and enable it. No account and no key is needed. The names come from your connected tools, such as a reverse proxy.",
+  "about": {
+    "group": "sources",
+    "headline": "Says which applications run, and in which version.",
+    "answers": ["Which application runs on this machine?", "Which version is it?", "Which service depends on it?"],
+    "connects": [],
+    "examples": [],
+    "never": ["Signs in or sends a key", "Guesses an application from its name", "Asks an address that no tool reported"]
+  }
+}

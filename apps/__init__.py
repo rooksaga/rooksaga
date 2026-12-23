@@ -1,12 +1,12 @@
 """Reviewed first-party packages shipped with this build only."""
 from attributes import icon_problems, problems
 
-from . import mcp, openrouter, node64, proxmox, ansible, unifi, endoflife, publicnames, devicecatalogue, loki
+from . import mcp, openrouter, node64, proxmox, ansible, unifi, endoflife, publicnames, appversions, devicecatalogue, loki
 
 
 def official_registry():
     registry = {}
-    for package in (openrouter, node64, proxmox, unifi, ansible, loki, endoflife, publicnames, devicecatalogue, mcp):
+    for package in (openrouter, node64, proxmox, unifi, ansible, loki, endoflife, publicnames, appversions, devicecatalogue, mcp):
         meta = package.manifest
         key = meta["id"]
         if (key in registry or key in {"basic", "oidc"} or

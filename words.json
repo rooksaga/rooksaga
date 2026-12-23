@@ -96,6 +96,10 @@
    "title": "Connections",
    "says": "Relationships that your tools report, such as the host a machine runs on. They count for impact and the map after you accept them."
   },
+  "Applications": {
+   "title": "Applications",
+   "says": "Programs that answer on your machines, such as a photo or file application. Each one becomes a CI between its service and its machine, with its version."
+  },
   "Components": {
    "title": "Components",
    "says": "Parts of a host that machines take for themselves, such as a graphics card or a stick in a port. You say what it is, and the machines depend on it."
