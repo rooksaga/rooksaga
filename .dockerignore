@@ -86,11 +86,14 @@
 !050.sql
 !051.sql
 !052.sql
+!053.sql
 !planned.py
 !alerts.py
 !clock.py
 !public_names.py
 !public_names.js
+!catalogue.py
+!catalogue.js
 !planned.js
 !own_report.py
 !hours.py
@@ -211,6 +214,8 @@
 !apps/endoflife/manifest.json
 !apps/publicnames/__init__.py
 !apps/publicnames/manifest.json
+!apps/devicecatalogue/__init__.py
+!apps/devicecatalogue/manifest.json
 !several.py
 !look.py
 !look.js

@@ -74,7 +74,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   // Agreed names are offered while typing. Any other name can be entered as well.
   if(!document.getElementById('makers')){const names=add(document.body,'datalist');names.id='makers'}
   const names=document.getElementById('makers');names.replaceChildren();for(const m of d.makers||[])add(names,'option').value=m
-  f.maker.setAttribute('list','makers')
+  f.maker.setAttribute('list','makers');modelHelp(add(more,'div'),f.maker,f.model)
   if(a?.clues?.length)add(more,'small','Your tools say · '+clue(a.clues))
   f.serial=input(more,'Serial number',a?.serial)
   f.quantity=input(more,'How many equal ones',a?.quantity||1,'number');f.quantity.min=1
@@ -172,8 +172,12 @@ async function ownedView(root,page,inventory,opened='',note=''){
  // What can be done stands at the top of an opened line, and each form opens in the panel, also on a phone.
  const actions=(box,list)=>{if(!d.manager)return;const row=add(box,'div','','tools');for(const [label,title,fill,look] of list)button(row,label,()=>sidePanel(body,title,fill).open(),look)}
  function assetCard(box,a){
-  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[...(a.item?[]:[['Create its CI','Create the CI of '+a.name,b=>ciForm(b,a)]]),[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]]),...(a.model?[['Add another of this model','Add another '+[a.maker,a.model].filter(Boolean).join(' '),b=>assetForm(b,undefined,undefined,{kind:a.kind,maker:a.maker,model:a.model})]]:[])])
-  add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.model].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
+  actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[...(a.item?[]:[['Create its CI','Create the CI of '+a.name,b=>ciForm(b,a)]]),[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]]),...(a.model?[['Add another of this model','Add another '+[a.maker,a.called].filter(Boolean).join(' '),b=>assetForm(b,undefined,undefined,{kind:a.kind,maker:a.maker,model:a.called})]]:[])])
+  add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.called].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
+  if(a.called!==a.model){
+   const p=add(box,'p','Entered as “'+a.model+'” '),said=alertIn(box)
+   if(d.manager)button(p,'It is not '+a.called,run(p,said,async()=>{await api('/owned/models',{maker:a.maker,model:a.model,name:null});await again(a.model+' has its own name again.',a.record)}))
+  }
   if(a.clues?.length)add(box,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
   const whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record)
   if(whole)add(box,'p','Part of · '+whole.name)
@@ -259,6 +263,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
    button(box,'It goes on for another '+d.periods[c.renew_months],run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
   }
  }
+ if(asset&&d.manager)modelQuestions(add(body,'section'),d.models,text=>again(text))
  if(asset&&d.manager)lookupBox(add(body,'section'),d.assets,text=>again(text))
  const from=asset&&opened?.uses?opened:null
  if(d.manager)addPanel(body,from?'Add asset for '+from.name:asset?'Add asset':'Add contract',box=>(asset?assetForm:contractForm)(box,undefined,from),{open:!!from})

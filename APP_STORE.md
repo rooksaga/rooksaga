@@ -774,6 +774,16 @@ A reverse proxy knows which names it answers for. It does not know where everybo
 
 It needs no account and no key. It sends only names that a connected tool reported, and never one that is only for inside, such as a name ending in `.local`. It never changes a record, guesses a name or tries a port. A name that no tool reported is not found.
 
+## Device catalogue
+
+This app knows about 18,000 devices by name. It needs no account and no key: install it, enable it, and the list is there about a minute later.
+
+- While you type a model under Inventory, Assets, it suggests devices. Unfinished words are enough, "ac pro" also finds "UAP-AC-Pro", and one tap fills in maker and model.
+- A model that is written in another way becomes one small question with up to five names, and "None of them". The answer counts for every device with this model. What you entered stays, and the answer can be taken back.
+- A model without a similar name stays as it is, and nobody is asked.
+
+The names come from the [NetBox device type library](https://github.com/netbox-community/devicetype-library), which is free to use under the licence CC0. The whole list is downloaded once a month, so nobody outside learns which devices you have. It knows servers and network devices, but few things of a smart home.
+
 ## Ansible from Git
 
 Install the app as an administrator. Paste the HTTPS repository URL

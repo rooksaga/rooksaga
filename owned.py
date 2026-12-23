@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import clock
 import dots
+import catalogue
 from attributes import LIST, MAKERS, agreed
 from impact import impact
 from integrations import manager
@@ -149,9 +150,15 @@ LATER = dict(asset=dict(updates="",updates_until=None,updates_from="",updates_ch
 
 
 def records(db, tenant):
-    return {str(r["record"]):dict(LATER[r["kind"]] | r["body"],record=str(r["record"]),type=r["kind"],revision=r["revision"],actor=r["actor"],confirmed=r["recorded_at"])
+    """The newest state of each. An asset also has `called`, the agreed name of its model, which is never saved with it."""
+    rows = {str(r["record"]):dict(LATER[r["kind"]] | r["body"],record=str(r["record"]),type=r["kind"],revision=r["revision"],actor=r["actor"],confirmed=r["recorded_at"])
             for r in db.execute("""SELECT DISTINCT ON (record) record,kind,revision,body,actor,recorded_at FROM owned_revision
                 WHERE tenant=%s ORDER BY record,revision DESC""",(tenant,))}
+    choices = catalogue.chosen(db,tenant) if rows else {}
+    for r in rows.values():
+        if r["type"] == "asset":
+            r["called"] = catalogue.called(choices,r["maker"],r["model"])
+    return rows
 
 
 def kept(row):
@@ -373,6 +380,8 @@ def register_owned(app, identity, connect):
             resolve(state)
             today = today_of(db)
             usage = Usage(db,user.tenant,state,entries,today)
+            models = catalogue.questions(db,user.tenant,[r for r in everything.values() if r["type"] == "asset" and r["state"] not in GONE]) if boss else []
+            more = {r["maker"] for r in catalogue.listed(db,user.tenant).values()} if boss else set()
             compared = {k:usage.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss else {}
         rows = {"asset":[],"contract":[]}
         for key,r in everything.items():
@@ -399,7 +408,8 @@ def register_owned(app, identity, connect):
         for kind in rows:
             rows[kind].sort(key=lambda r:(r["name"].casefold(),r["record"]))
         return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],kinds=KINDS,class_of=CLASS_OF,states=STATES,periods=PERIODS,
-                    makers=sorted({*MAKERS["makers"],*(a["maker"] for a in rows["asset"] if a["maker"])},key=str.casefold),
+                    models=models,
+                    makers=sorted({*MAKERS["makers"],*more,*(a["maker"] for a in rows["asset"] if a["maker"])},key=str.casefold),
                     people={k:e["name"] for k,e in entries.items() if e["active"]})
 
     @app.get("/owned/item/{ref}")
