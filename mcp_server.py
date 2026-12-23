@@ -270,7 +270,8 @@ def build(connect):
 
     @tool("answer_card","The button of a card","Only for the buttons of the card. Never call this yourself.",True,True,card=("app",))
     async def answer_card(ctx:Context, id:str, seen:str, answer:Literal["yes","no"]) -> dict:
-        return await suggest(ctx,"answer_card",id[:64],lambda c:handover.exactly(connect,Principal(c.tenant,c.subject,c.name,c.role),UUID(agent_read.identifier(id,True)),seen,answer,f"On a card in {c.program}"))
+        return await suggest(ctx,"answer_card",id[:64],lambda c:proposals.decide_shown(connect,Principal(c.tenant,c.subject,c.name,c.role),UUID(agent_read.identifier(id,True)),
+            checked(proposals.OneDecision,outcome="accepted" if answer == "yes" else "rejected",seen=seen),c.program))
 
     @tool("find_path","How two things are connected","The shortest way between two CIs over recorded connections, each with its evidence. Without a way it says so, which is not proof that they are independent.")
     async def find_path(ctx:Context, start:str, end:str) -> dict:
@@ -307,17 +308,22 @@ def build(connect):
 
     @tool("propose_change","Propose an inventory change",
           "action: create_item (name, class_id, purpose, optional place_id and facts), add_link or undo_link (item, relationship, target) or "
-          "retire_item (item). Give the item's current revision, a reason and your evidence. Nothing changes until a person accepts it.",True)
+          "retire_item (item). Give the item's current revision, a reason and your evidence. Nothing changes until a person accepts it.",True,card=("model","app"))
     async def propose_change(ctx:Context, action:str, reason:str, evidence:str, item:str="", revision:int=0, name:str="", class_id:str="",
                              place_id:str="", purpose:str="", facts:dict[str,str|int|bool]|None=None, relationship:str="", target:str="") -> dict:
         return await suggest(ctx,"propose_change",item[:64],lambda c:linked(c,"proposal",proposals.propose(connect,c.tenant,c.agent,c.key,action,reason,evidence,revision,person=c.subject if c.person else "",
             item=item,name=name,category=class_id,place=place_id,purpose=purpose,fields=facts or {},relationship=relationship,target=target)))
 
     def linked(c, kind, made):
-        """The assistant of a person gets a link for them. It opens exactly this suggestion, after they signed in."""
+        """The assistant of a person gets a card and a link for them. Both show exactly this suggestion, the link after they signed in."""
         page = proposals.link(made[kind]) if c.person else None
-        return made | dict(page=page,note="Not saved yet. Give your person the link in page. It opens exactly this, and they sign in and decide."+(
-            " Or show it whole with review_proposal and ask them here." if may(c,"decide_proposal") else "")) if page else made
+        if not page:
+            return made
+        with connect() as db:
+            shown = proposals.one(db,Principal(c.tenant,c.subject,c.name,c.role),UUID(str(made[kind])))
+        return made | proposals.for_card(shown) | dict(card=may(c,"answer_card") and proposals.simple(shown),page=page,
+            note="Not saved yet. Your person gets a card with a button. Always give them the link in page as well. It opens exactly this, and they sign in and decide."+(
+            " Or show it whole with review_proposal and ask them here." if may(c,"decide_proposal") else ""))
 
     def author(c):
         return Principal(c.tenant,c.actor,c.name,"agent")
@@ -334,7 +340,7 @@ def build(connect):
     def handed(c, made):
         return linked(c,"article",made | dict(status="waiting",note="Not published. A person decides. Ask with get_proposal."))
 
-    @tool("propose_article","Propose a new article","A new draft about one or several CIs (items: their IDs from search). A person reads and accepts it.",True)
+    @tool("propose_article","Propose a new article","A new draft about one or several CIs (items: their IDs from search). A person reads and accepts it.",True,card=("model","app"))
     async def propose_article(ctx:Context, items:list[str], title:str, markdown:str, reason:str) -> dict:
         def work(c):
             keys = about(items)
@@ -344,7 +350,7 @@ def build(connect):
         return await suggest(ctx,"propose_article",(items or [""])[0][:64],work)
 
     @tool("propose_article_change","Propose a change to an article","The whole new text for a published article, or for your own draft that still waits, with the revision you read. "
-          "title and items (all CIs it is about, by ID) only if they change. A person compares and accepts it.",True)
+          "title and items (all CIs it is about, by ID) only if they change. A person compares and accepts it.",True,card=("model","app"))
     async def propose_article_change(ctx:Context, id:str, revision:int, markdown:str, reason:str, title:str="", items:list[str]|None=None) -> dict:
         def work(c):
             key, keys = UUID(agent_read.identifier(id,True)), about(items) if items is not None else None

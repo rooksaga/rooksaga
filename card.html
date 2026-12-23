@@ -12,7 +12,7 @@ dl{margin:12px 0;border-top:1px solid var(--rule)}dl div{padding:10px 0;border-b
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 button{min-height:44px;padding:8px 18px;border:1px solid var(--edge);border-radius:12px;background:var(--ground);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 button.primary{border-color:var(--act);background:var(--act);color:var(--on-act)}button:disabled{opacity:.5;cursor:default}
-button:focus-visible{outline:3px solid var(--line);outline-offset:2px}[role=alert]:empty{display:none}[role=alert]{margin-top:10px;color:var(--bad)}
+button:focus-visible{outline:3px solid var(--line);outline-offset:2px}.warn{font-weight:700;color:var(--care)}[role=alert]:empty{display:none}[role=alert]{margin-top:10px;color:var(--bad)}
 </style>
 <main></main>
 <script>
@@ -22,28 +22,30 @@ const add=(to,tag,text='')=>{const el=document.createElement(tag);el.textContent
 const send=m=>parent.postMessage({jsonrpc:'2.0',...m},'*')
 const ask=(method,params)=>new Promise((yes,no)=>{const id=++last;open.set(id,[yes,no]);send({id,method,params})})
 const look=c=>{if(c?.theme)document.documentElement.dataset.look=c.theme==='dark'?'night':'day'}
-const read=r=>{let d=r?.structuredContent;if(!d||!d.items&&!d.result)try{d=JSON.parse(r.content[0].text)}catch{return null}return d?.result||d}
+const read=r=>{let d=r?.structuredContent;if(!d||!d.items&&!d.rows&&!d.result)try{d=JSON.parse(r.content[0].text)}catch{return null}return d?.result||d}
 const textOf=r=>(r?.content||[]).map(c=>c.text||'').join(' ')
 function note(title,text){root.replaceChildren();add(root,'h1',title);if(text)add(root,'p',text)}
 function draw(r){
  const d=r?.isError?null:read(r)
- if(!d?.id||!d.items)return note('Nothing to decide',d?.note||textOf(r)||'')
+ if(!d?.id||!d.items&&!d.rows)return note('Nothing to decide',d?.note||textOf(r)||'')
  root.replaceChildren();add(root,'h1',d.what);if(d.said)add(root,'small','You said: “'+d.said+'”')
  const list=add(root,'dl')
- for(const i of d.items){const row=add(list,'div');add(row,'dt',i.name);add(row,'dd','Now: '+(i.now||'nobody')+' · Afterwards: '+d.person)}
+ for(const [k,v] of d.rows||[]){const row=add(list,'div');add(row,'dt',k);add(row,'dd',v)}
+ for(const i of d.items||[]){const row=add(list,'div');add(row,'dt',i.name);add(row,'dd','Now: '+(i.now||'nobody')+' · Afterwards: '+d.person)}
+ if(d.warn)add(root,'p',d.warn).className='warn'
  const tools=add(root,'div');tools.className='tools'
  const said=add(root,'p');said.setAttribute('role','alert')
  const press=(label,run,first)=>{const b=add(tools,'button',label);b.type='button';if(first)b.className='primary';b.onclick=async()=>{for(const x of tools.children)x.disabled=true;said.textContent='';try{await run()}catch(e){said.textContent=e.message||'This did not work.'}for(const x of tools.children)x.disabled=false}}
  const decide=answer=>async()=>{
   const done=await ask('tools/call',{name:'answer_card',arguments:{id:d.id,seen:d.seen,answer}})
   if(done?.isError)throw Error(textOf(done))
-  const names=d.items.map(i=>i.name).join(', '),text=answer==='yes'?d.person+' looks after '+names+' now.':'Nothing was changed.'
+  const text=answer!=='yes'?'Nothing was changed.':d.items?d.person+' looks after '+d.items.map(i=>i.name).join(', ')+' now.':d.what
   note(answer==='yes'?'Saved':'Rejected',text)
   ask('ui/update-model-context',{content:[{type:'text',text:'The person pressed '+(answer==='yes'?'Accept':'Reject')+' on the card. '+text}]}).catch(()=>{})
  }
  if(d.card){press('Accept',decide('yes'),true);press('Reject',decide('no'))}
- if(d.page)press(d.card?'Open in Rooksaga':'Decide in Rooksaga',()=>ask('ui/open-link',{url:d.page}),!d.card)
- if(!d.card)add(root,'small','It waits under My tasks.')
+ if(d.page)press(d.card?'Open in Rooksaga':'Sign in and decide',()=>ask('ui/open-link',{url:d.page}),!d.card)
+ if(!d.card)add(root,'small','Nothing is saved yet. Rooksaga opens, checks that it is you, and shows exactly this.')
 }
 addEventListener('message',e=>{
  if(e.source!==parent||e.data?.jsonrpc!=='2.0')return
