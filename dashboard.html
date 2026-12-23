@@ -68,6 +68,7 @@
 <script src="/personal.js"></script>
 <script src="/agents.js"></script>
 <script src="/decide.js"></script>
+<script src="/wall.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -369,7 +370,7 @@ function place(next,focus){
   if(pages().includes(next))return {area,page:next,focus}
   if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
  }
- return {area:[...AREAS,'You','Personal access'].includes(next)?next:'Overview',focus}
+ return {area:[...AREAS,'You','Personal access','Wall'].includes(next)?next:'Overview',focus}
 }
 // Title and pages. Views call it to draw themselves again.
 function frame(){
@@ -446,12 +447,13 @@ function show(next,focus,filter){
  remember(to,next,focus,filter)
  // A details sheet on a phone stops the page behind it from scrolling. The next page must scroll again.
  document.body.classList.remove('sheet-open')
- document.body.classList.remove('wide')
+ document.body.classList.remove('wide','wall')
  tab=to.area;sub=to.page||'';focus=to.focus
  openArea(tab,groupsOf(tab),sub||(tab==='Inventory'?focus||'Items':focus?.page)||'')
  scrollTo(0,0)
  frame()
  if(tab==='Overview')return overviewView(add(main,'div'))
+ if(tab==='Wall')return wallView(add(main,'div'))
  if(tab==='You')return myPage(add(main,'div'))
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='My tasks')return tasksView(add(main,'div'))
@@ -1150,7 +1152,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const b=button(box,label,async()=>{
    try{
     b.disabled=true
-    const body=build()
+    const body=build();if(!body)return
     if(!confirm('Save this reviewed change to inventory?'))return
     feedback.textContent='Checking…'
     await api('/inventory',{...body,revision:d.revision})
@@ -1177,7 +1179,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const place=select(box,'Location',locations,o.place)
   const reason=input(box,'Purpose',o.reason,'What does this support?')
   const read=fields(box,o.fields)
-  save(box,id?'Save CI':'Create CI',()=>({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
+  save(box,id?'Save CI':'Create CI',()=>missing([name,reason])?null:({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
  }
  if(['Assets','Contracts','Ending soon'].includes(page))return ownedView(root,page,d,opened)
  if(page==='Backups')return backupsView(root,d,opened)
@@ -1421,11 +1423,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  if(opened&&d.item[opened])return itemPage(opened,d.item[opened])
  const head=add(root,'div','','tools listhead'),query=add(head,'input'),thing=page==='Services'?'service':'CI'
  query.type='search';query.placeholder='Search '+thing+'s';query.setAttribute('aria-label',query.placeholder)
- // The form opens below the search. The button says that and closes it again.
  if(admin){
-  const form=add(root,'section','','sheet');form.hidden=true;add(form,'h2','Add a '+(thing==='CI'?'configuration item (CI)':'service'))
-  const open=button(head,'Add '+thing,()=>{form.hidden=!form.hidden;open.setAttribute('aria-expanded',!form.hidden);open.classList.toggle('primary',form.hidden);open.textContent=form.hidden?'Add '+thing:'Close';if(!form.hidden){if(form.children.length===1)editor(form);form.querySelector('input').focus()}},'primary')
-  open.setAttribute('aria-expanded','false')
+  const form=sidePanel(root,'Add a '+(thing==='CI'?'configuration item (CI)':'service'),box=>editor(box))
+  button(head,'Add '+thing,()=>form.open(),'primary')
  }
  if(canReview()&&page==='Items')button(head,'Import',()=>dialog.showModal())
  if(admin&&page==='Services')starterList(add(root,'div'),n=>go('Services',n))
@@ -1457,6 +1457,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const head=add(root,'div','','itemhead')
   const crumb=button(head,'← All '+(listed==='Items'?'CIs':'services'),()=>show('Inventory',listed),'quiet crumb')
   // The name is the title of the page.
+  if(parent===main&&matchMedia(ROOMY).matches)rail(main,entries(d.item).filter(([k,x])=>k===id||life(x)!=='retired'&&(page!=='Services'||root_(x.category)==='Service')).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,x])=>[k,x.name,d.class[x.category].name]),id,k=>show('Inventory',listed,k))
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
   add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',life(o)==='active'?'In use':stateName(o),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   add(head,'p',o.reason,'lead')
@@ -1466,12 +1467,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const bar=add(head,'div','','tools')
   button(bar,'Show on the map',()=>show('Graph',{key:'item:'+id}))
   // Everything that can be changed is behind one button. Who may only read does not see it.
-  const change=add(root,'section','','sheet');change.hidden=true
-  if(admin){
-   add(change,'h2','Change '+o.name)
-   const toggle=button(bar,'Change',()=>{change.hidden=!change.hidden;toggle.setAttribute('aria-expanded',!change.hidden);toggle.classList.toggle('primary',change.hidden);toggle.textContent=change.hidden?'Change':'Close'},'primary')
-   toggle.setAttribute('aria-expanded','false')
-  }
+  const panel=admin&&sidePanel(root,'Change '+o.name),change=panel.body
+  if(admin)button(bar,'Change',()=>panel.open(),'primary')
   feedbackButton(bar,'item',id,o.revision)
   // First what stops, then whom to ask.
   const first=add(root,'div','','first'),left=add(first,'div'),right=add(first,'div')

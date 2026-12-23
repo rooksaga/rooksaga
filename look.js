@@ -77,6 +77,21 @@ function icon(b,name){
  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);svg.append(line);b.prepend(svg)
 }
 
+// Forms open in a panel at the side, on a phone on the whole screen. Closing keeps what was typed, so nothing is lost by looking behind it.
+function sidePanel(parent,title,fill){
+ const box=add(parent,'dialog','','sheet'),head=add(box,'div','','sheethead'),body=add(box,'div');box.setAttribute('aria-label',title)
+ add(head,'h2',title);button(head,'Close',()=>box.close())
+ box.onclick=e=>{if(e.target===box)box.close()}
+ return {body,open(){if(fill&&!body.children.length)fill(body);box.showModal();body.querySelector('input,select,textarea,summary')?.focus()}}
+}
+// Says at the field itself what is missing, and goes there. The other entries stay.
+function missing(fields){
+ for(const f of fields){f.removeAttribute('aria-invalid');f.parentElement.querySelector('.wrong')?.remove()}
+ const empty=fields.filter(f=>!f.disabled&&!f.value.trim())
+ for(const f of empty){const w=add(f.parentElement,'span','Please fill this in.','wrong');w.id='wrong-'+Math.random().toString(36).slice(2);f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',w.id)}
+ empty[0]?.focus();return empty.length>0
+}
+
 // Something could not be loaded. Says what happened, that nothing was changed, and offers to try again.
 function failed(box,e,again=load){
  box.textContent='';box.className='';const el=add(box,'span','','failed');el.setAttribute('role','alert')

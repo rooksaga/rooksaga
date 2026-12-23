@@ -218,6 +218,10 @@ def register_proposals(app, identity, connect):
     def decide_script(user=Depends(identity)):
         return FileResponse("decide.js",media_type="text/javascript")
 
+    @app.get("/wall.js")
+    def wall_script(user=Depends(identity)):
+        return FileResponse("wall.js",media_type="text/javascript")
+
     @app.get("/proposals.js")
     def script(user=Depends(identity)):
         return FileResponse("proposals.js",media_type="text/javascript")
