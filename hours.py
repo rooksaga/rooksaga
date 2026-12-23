@@ -14,7 +14,7 @@ from datetime import datetime, time, timedelta, timezone
 import re
 from zoneinfo import ZoneInfo
 
-NAME, STARTUP = "operating_times", "startup_seconds"
+NAME, STARTUP, WINDOW = "operating_times", "startup_seconds", "maintenance_window"
 DAYS = ("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
 DAY = 1440
 PART = re.compile(r"(?i)(daily|mon|tue|wed|thu|fri|sat|sun)(?:\s*-\s*(mon|tue|wed|thu|fri|sat|sun))?\s+(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)")
