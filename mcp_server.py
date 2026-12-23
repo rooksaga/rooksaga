@@ -347,7 +347,7 @@ def build(connect):
         return await together_as(ctx,"propose_asset",ci,revision,None,asset,[],None,reason,evidence,None)
 
     @tool("propose_contract","Propose a contract",
-          "A contract is something that your person pays for again and again or until a day, such as from an invoice for hosting, a domain, a subscription, insurance or support: who is paid, how it renews, until when it can be cancelled, and the price. "
+          "A contract is something that your person pays for again and again or until a day, such as from an invoice for hosting, a domain, a subscription, insurance or support: who is paid, how it renews, until when it can be cancelled, what is included, and the price with tax. "
           "One yes saves it. A single purchase is no contract, that is an asset. ci: what it pays for, from search, with its revision. It can stand alone too. "
           "Ask how it renews if you do not know. Never put a price, customer number, address or payment detail into a name, reason or evidence.",True,card=("model","app"))
     async def propose_contract(ctx:Context, contract:together.Deal, reason:str, evidence:str, ci:str="", revision:int=0) -> dict:

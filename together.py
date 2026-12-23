@@ -58,6 +58,7 @@ class Deal(Strict):
     price_covers_months: Literal[tuple(owned.PERIODS)] | None = Field(default=None,description="How many months one price pays for: 1 for a monthly price, 12 for a yearly one")
     usage_based: bool = Field(default=False,description="True if the price changes with the use")
     website: str = Field(default="",max_length=500,description="Page of the provider, with https")
+    includes: list[owned.Line] = Field(default_factory=list,max_length=40,description="What the price covers, with how many: name Mail account, quantity 9")
     also_pays_for: list[str] = Field(default_factory=list,max_length=20,description="IDs of other CIs that it pays for, from search. The CI of this suggestion is included already")
 
 
@@ -104,7 +105,7 @@ def package(item, new, asset, links, article, reason, contract=None):
     more = {}
     if contract:
         ids = list(dict.fromkeys(k for k in contract.also_pays_for if k != item))
-        more["contract"] = contract.model_dump(mode="json",exclude={"price","price_covers_months","also_pays_for"}) | dict(amount=cents(contract.price),period=contract.price_covers_months,others=ids)
+        more["contract"] = contract.model_dump(mode="json",exclude={"price","price_covers_months","includes","also_pays_for"}) | dict(lines=[l.model_dump() for l in contract.includes],amount=cents(contract.price),period=contract.price_covers_months,others=ids)
     return more | dict(kind=KIND,ref="",action="",reason=reason,item=item,asset=kept,
                 new=dict(kind="item",name=new.name,category=new.class_id,place=new.place_id,reason=new.purpose,fields=new.facts) if new else None,
                 links=[dict(name=l.relationship,ci=l.ci,starts_there=l.starts_there) for l in links],article=article.model_dump() if article else None)
@@ -145,7 +146,7 @@ def rows(state, c, responsible=True):
         months = lambda n:owned.PERIODS.get(n,"")
         result += [("New contract",f"{k['name']} · {k['provider']}"),
                    *([("Contract price",f"{k['amount']/100:.2f} {k['currency']}",dict(amount=k["amount"],currency=k["currency"]))] if k["amount"] is not None else []),
-                   ("Paid for each",months(k["period"])),("The price","changes with the use" if k["usage_based"] else ""),
+                   ("Paid for each",months(k["period"])),("Includes",", ".join(f"{l['quantity']} × {l['name']}" for l in k.get("lines",[]))),("The price","changes with the use" if k["usage_based"] else ""),
                    ("Runs"," · ".join(x for x in ("since "+day(k["start"]) if k["start"] else "","until "+day(k["end"]) if k["end"] else "") if x)),
                    ("Renewal",{"automatic":"by itself","by hand":"somebody must renew it","none":"none","prepaid":"paid in advance"}[k["renewal"]]+(" · "+day(k["renews_on"]) if k["renews_on"] else "")
                     +(" · for "+(months(k["renew_months"]) if k["renew_months"] in (3,6,24,36) else "1 "+months(k["renew_months"])) if k["renew_months"] else "")),
