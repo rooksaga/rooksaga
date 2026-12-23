@@ -8,11 +8,13 @@ async function personalAccess(root,note='',fresh=null){
  const part=title=>{const box=add(root,'section','','invbox');add(box,'h2',title);return box}
  const alertIn=el=>{const p=add(el,'p');p.setAttribute('role','alert');return p}
  const words={suggest:d.suggests?'See what I see, and suggest':'See what I see, and send feedback',read:'Only read',off:'Nothing'}
+ // Only for one assistant that somebody chose on purpose, never for all of them.
+ const trusted={accept:'Suggest, and save what I accept',...words}
  const address=d.address||location.origin+d.path
 
  const what=part('Assistants that ask for you')
  add(what,'p','An assistant such as Claude or ChatGPT can ask Rooksaga for you. It sees what you see, never more. If you lose a right, it loses it too.')
- add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under Evidence, Decisions, or publish the article. It never accepts, publishes or gives a right.':'It can send feedback for you if you want that. It changes nothing.')
+ add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under Evidence, Decisions, or publish the article. For an assistant that you know you can choose that it saves what you accept in your talk. It never gives a right.':'It can send feedback for you if you want that. It changes nothing.')
  add(what,'small','The company behind the assistant gets to see what the assistant reads here. So connect only one that you trust with it.')
  if(!d.on)add(what,'p','Not possible at the moment. An administrator has to allow personal agents under Settings, Agents.','tag')
 
@@ -33,10 +35,12 @@ async function personalAccess(root,note='',fresh=null){
  }
  function choose(box,label,now,way,program,text){
   const pick=add(add(box,'label',label),'select');pick.setAttribute('aria-label',label)
-  for(const [v,t] of Object.entries(words))add(pick,'option',t).value=v
+  for(const [v,t] of Object.entries(program&&d.suggests?trusted:words))add(pick,'option',t).value=v
   pick.value=now.state
   const said=alertIn(box)
-  pick.onchange=async()=>{try{await api('/me/assistants',{way,program,state:pick.value,revision:now.revision});await again(text[pick.value])}catch(e){said.textContent=e.message;pick.value=now.state}}
+  pick.onchange=async()=>{
+   if(pick.value==='accept'&&!confirm('Let '+program+' save what you accept? Rooksaga cannot see your talk. It relies on '+program+' to show you everything and to wait for your yes. The history names you and '+program+'.')){pick.value=now.state;return}
+   try{await api('/me/assistants',{way,program,state:pick.value,revision:now.revision});await again(text[pick.value])}catch(e){said.textContent=e.message;pick.value=now.state}}
   return said
  }
  const list=part('Connected')
@@ -44,7 +48,7 @@ async function personalAccess(root,note='',fresh=null){
  for(const p of d.programs){
   const row=add(list,'div','','decision'),key=p.way==='key';add(row,'strong',p.program)
   add(row,'p',(key?'With a personal key':'Signed in at the access provider')+' · '+(p.over?'ended '+date(p.until):'valid until '+date(p.until))+' · '+(p.used?'last asked '+date(p.used):'has not asked yet'),p.over?'tag':'')
-  const said=p.over?alertIn(row):choose(row,'What '+p.program+' may do',p,p.way,p.program,{suggest:p.program+' has its access back.',read:p.program+' can only read now.',off:p.program+' gets nothing from its next question on.'})
+  const said=p.over?alertIn(row):choose(row,'What '+p.program+' may do',p,p.way,p.program,{accept:p.program+' can save what you accept in your talk.',suggest:p.program+' can suggest. You accept on the page.',read:p.program+' can only read now.',off:p.program+' gets nothing from its next question on.'})
   const tools=add(row,'div','','tools')
   if(d.on&&key)button(tools,p.over?'Connect again':'New key',()=>{if(p.over||confirm('Create a new key for '+p.program+'? The one it uses now ends.'))makeKey(p.program,said)}).setAttribute('aria-label',(p.over?'Connect again: ':'New key: ')+p.program)
   if(d.on&&!key)button(tools,p.over?'Connect again':'Renew',async()=>{try{await api('/me/assistants',{way:p.way,program:p.program,state:p.over&&p.state==='off'?'suggest':p.state,revision:p.revision,renew:true});await again(p.program+' is connected for '+d.days+' days.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label',(p.over?'Connect again: ':'Renew: ')+p.program)

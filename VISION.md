@@ -111,9 +111,11 @@ answer the same open questions directly.
 Rooksaga should automatically link both contributions to the gallery, show
 which claims they support or contradict, and draft or update a recovery
 guide for review. An authorised person confirms a claim on the page in
-Rooksaga, not through the connected tool, where nobody could tell the
-person from the agent. Rooksaga then records that decision and closes the
-matching question. Conflicts stay open for review.
+Rooksaga. An administrator can also let one of their own assistants save
+what they accept in the talk. Nobody can tell the person from the agent
+there, so this is off at first, covers only what that assistant suggested
+and showed, and the history names both. Rooksaga then records that decision
+and closes the matching question. Conflicts stay open for review.
 
 The next day the volunteer can ask, “Which ones are still untested?”
 Rooksaga should resume from the linked records, check what changed overnight
