@@ -122,7 +122,8 @@ async function habits(b){
  // A state is chosen by a person. Nothing is chosen in advance, and a maintenance with a known end leads to a planned outage.
  await p.evaluate(async()=>{const d=await api('/inventory');await show('Inventory','Items',Object.entries(d.item).find(([,o])=>o.name==='Rack host lyra')[0])});await p.click('main button:text-is("Change")');await p.click('dialog[open] summary:has-text("Lifecycle")')
  const chosen=p.locator('dialog[open] label:has-text("New state") select');if(await chosen.inputValue())say('Lifecycle','a state is chosen in advance: '+await chosen.inputValue())
- await chosen.selectOption('maintenance');await p.click('dialog[open] button:has-text("Plan an outage")');await p.waitForSelector('dialog[open] >> text=What is done, and why');if(!await p.locator('dialog[open] button:has-text("Rack host lyra")').count())say('Lifecycle','the planned outage forgot the CI')
+ if((await chosen.textContent()).includes('aintenance'))say('Lifecycle','maintenance follows from the clock and is no state of it')
+ await p.click('dialog[open] button:has-text("Plan an outage")');await p.waitForSelector('dialog[open] >> text=What is done, and why');if(!await p.locator('dialog[open] button:has-text("Rack host lyra")').count())say('Lifecycle','the planned outage forgot the CI')
  await p.click('dialog[open] button:text-is("Close")')
  // The map gets most of the space beside the menu.
  await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map');await p.waitForTimeout(400);const part=await p.evaluate(()=>{const r=document.querySelector('svg.map').getBoundingClientRect(),side=document.querySelector('.side').getBoundingClientRect().right;return r.width*(Math.min(r.bottom,innerHeight)-r.top)/((innerWidth-side)*innerHeight)})

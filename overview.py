@@ -9,6 +9,7 @@ from fastapi import Depends
 from fastapi.responses import FileResponse
 
 import care
+import planned
 import ends
 import leaving
 import people
@@ -109,12 +110,13 @@ class Page:
                     others=sum(not t["mine"] for t in self.tasks) if self.boss else 0)
 
     def look_after(self):
-        rows = []
+        rows, meant = [], planned.should(self.state)
         for key in self.scope():
             item, state = self.items[key], lifecycle(self.items[key])
             who = self.who[key]
             rows.append(dict(type="item",id=key,name=item["name"],service=self.service(key),tasks=self.open.get(key,0),
                              kind=self.state["class"][item["category"]]["name"],state=care.STATES[state]["label"],resting=state != "active",
+                             now=meant[key]["says"] if key in meant and meant[key]["state"] != "running" else "",
                              who=sorted(self.entries[p]["name"] for p in who),through=self.mine(who) or None,
                              article=key in self.covered))
         if self.view == "mine":

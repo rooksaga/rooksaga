@@ -48,7 +48,7 @@ def care(ref, by="Robin"):
 def rest(ref, days=1):
     """A state whose day to look again has come is a task for the one who looks after the item."""
     due = str(date.today()+timedelta(days=30))
-    call("POST","/inventory",dict(kind="item",action="life",ref=ref,life="maintenance",until=due,party=robin,reason="Repair",revision=call("GET","/inventory")["revision"]))
+    call("POST","/inventory",dict(kind="item",action="life",ref=ref,life="dormant",until=due,party=robin,reason="Repair",revision=call("GET","/inventory")["revision"]))
     with connect() as db:
         db.execute("""INSERT INTO inventory_revision(tenant,kind,ref,body,actor) SELECT tenant,kind,ref,jsonb_set(body,'{life,until}',to_jsonb((CURRENT_DATE-%s)::text)),actor
             FROM inventory_revision WHERE tenant=%s AND ref=%s ORDER BY revision DESC LIMIT 1""",(days,tenant,ref))

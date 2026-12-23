@@ -12,6 +12,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 import hours
 
+NEVER = datetime(9999,1,1,tzinfo=timezone.utc)    # The end of an outage whose end nobody knows yet.
 LONGEST, FAR, BACK = timedelta(days=31), timedelta(days=366), timedelta(days=hours.LONG)
 MOST = 50
 
@@ -23,12 +24,16 @@ def refuse(status, text):
 def read(db, tenant, since=None):
     """The newest state of each window that ends after since."""
     rows = db.execute("""SELECT * FROM (SELECT DISTINCT ON (record) * FROM outage_window WHERE tenant=%s ORDER BY record,revision DESC) w
-        WHERE ends>%s ORDER BY starts,id""",(tenant,since or datetime.now(timezone.utc)-BACK)).fetchall()
-    return [dict(record=str(r["record"]),revision=r["revision"],starts=r["starts"],ends=r["ends"],why=r["why"],party=r["party"],items=list(r["items"]),off=r["called_off"],actor=r["actor"],at=r["recorded_at"]) for r in rows]
+        WHERE ends>%s OR open_end AND NOT called_off ORDER BY starts,id""",(tenant,since or datetime.now(timezone.utc)-BACK)).fetchall()
+    return [dict(record=str(r["record"]),revision=r["revision"],starts=r["starts"],ends=NEVER if r["open_end"] and not r["called_off"] else r["ends"],look=r["ends"],open=r["open_end"],why=r["why"],party=r["party"],items=list(r["items"]),off=r["called_off"],actor=r["actor"],at=r["recorded_at"]) for r in rows]
 
 
 def state_of(w, now):
     return "called off" if w["off"] else "planned" if now < w["starts"] else "running" if now < w["ends"] else "over"
+
+
+def words(w):
+    return "In maintenance, the end is not known" if w["open"] else "In maintenance until "+hours.iso(w["ends"])
 
 
 def attach(state, windows, now=None):
@@ -39,7 +44,7 @@ def attach(state, windows, now=None):
         if state_of(w,now) == "running":
             for key in w["items"]:
                 if key in state["item"]:
-                    state["item"][key]["window"] = dict(record=w["record"],why=w["why"],until=w["ends"])
+                    state["item"][key]["window"] = dict(record=w["record"],why=w["why"],until=None if w["open"] else w["ends"],says=words(w))
     return state
 
 
@@ -57,7 +62,7 @@ def nearest(state, ref, now=None):
         return None
     others = [state["item"][k]["name"] for k in w["items"] if k in state["item"] and k != ref]
     return dict(record=w["record"],why=w["why"],running=state_of(w,now) == "running",of=[] if ref in w["items"] else others,
-                says="In maintenance until "+hours.iso(w["ends"]) if state_of(w,now) == "running" else "Maintenance starts "+hours.iso(w["starts"])+", until "+hours.iso(w["ends"]))
+                says=words(w) if state_of(w,now) == "running" else "Maintenance starts "+hours.iso(w["starts"])+("" if w["open"] else ", until "+hours.iso(w["ends"])))
 
 
 def should(state, now=None):
@@ -79,7 +84,7 @@ def should(state, now=None):
     for key in reached:
         w = next(iter(about(state,key,now)),None)
         if w:
-            found[key] = dict(state="maintenance",until=w["ends"],says="In maintenance until "+hours.iso(w["ends"]))
+            found[key] = dict(state="maintenance",until=None if w["open"] else w["ends"],says=words(w))
             continue
         m = hours.meant(state,key,now)
         if m:
@@ -106,8 +111,8 @@ def effect(state, items, starts, ends):
 
 def shown(state, w, now, entries):
     named = [dict(item=k,name=state["item"][k]["name"]) for k in w["items"] if k in state["item"]]
-    return dict(record=w["record"],revision=w["revision"],starts=w["starts"],ends=w["ends"],why=w["why"],state=state_of(w,now),items=named,party=w["party"],
-                who=entries.get(w["party"],{}).get("name"),by=w["actor"],**effect(state,[i["item"] for i in named],w["starts"],w["ends"]))
+    return dict(record=w["record"],revision=w["revision"],starts=w["starts"],ends=w["ends"],look=w["look"],open=w["open"],why=w["why"],state=state_of(w,now),items=named,party=w["party"],
+                who=entries.get(w["party"],{}).get("name"),by=w["actor"],**effect(state,[i["item"] for i in named],w["starts"],min(w["ends"],w["starts"]+LONGEST)))
 
 
 class Window(BaseModel):
@@ -116,6 +121,8 @@ class Window(BaseModel):
     revision: int = Field(default=0,ge=0)
     starts: AwareDatetime
     ends: AwareDatetime
+    # The end is not known. Then "ends" is the day on which somebody looks again.
+    open: bool = False
     why: str = Field(min_length=1,max_length=200,pattern=r"^[^\x00-\x1f]*$")
     party: str = Field(default="",max_length=64)
     items: list[str] = Field(min_length=1,max_length=MOST)
@@ -152,8 +159,8 @@ def register_planned(app, identity, connect):
 
     def add(db, user, record, revision, w, **more):
         w = w | more
-        db.execute("""INSERT INTO outage_window(tenant,record,revision,starts,ends,why,party,items,called_off,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                   (user.tenant,record,revision,w["starts"],w["ends"],w["why"],w["party"],w["items"],w.get("off",False),user.subject))
+        db.execute("""INSERT INTO outage_window(tenant,record,revision,starts,ends,why,party,items,called_off,open_end,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                   (user.tenant,record,revision,w["starts"],w["look"],w["why"],w["party"],w["items"],w.get("off",False),w["open"],user.subject))
 
     def in_use(state, items):
         items = list(dict.fromkeys(items))
@@ -182,7 +189,7 @@ def register_planned(app, identity, connect):
         for key in own | {k for w in inside for k in w["items"] if k in state["item"]}:
             follow = sorted(state["item"][k]["name"] for k in state["item"] if k not in own and k != key and key in hours.needed(state,k)) if key in own else []
             lanes.append(dict(item=key,name=state["item"][key]["name"],follow=follow[:6],more=max(0,len(follow)-6),times=hours.plan_of(state["item"][key]) if key in own else None,
-                              runs=hours.spans(state,key,start,end),windows=[dict(record=w["record"],starts=w["starts"],ends=w["ends"],why=w["why"],state=state_of(w,now)) for w in inside if key in w["items"]]))
+                              runs=hours.spans(state,key,start,end),windows=[dict(record=w["record"],starts=w["starts"],ends=w["ends"],open=w["open"],why=w["why"],state=state_of(w,now)) for w in inside if key in w["items"]]))
         return dict(now=now,manager=manager(user),windows=coming,lanes=sorted(lanes,key=lambda l:l["name"].casefold()))
 
     @app.get("/planned/item/{ref}")
@@ -210,8 +217,10 @@ def register_planned(app, identity, connect):
     @app.post("/planned")
     def save(w: Window, user=Depends(administrator)):
         now = datetime.now(timezone.utc)
-        if not w.starts < w.ends <= w.starts+LONGEST:
-            refuse(422,"The end comes after the start, and at most a month later. For longer, use the state “In maintenance”.")
+        if not w.starts < w.ends <= w.starts+(FAR if w.open else LONGEST):
+            refuse(422,"Choose a day to look again within a year." if w.open else "The end comes after the start, and at most a month later. If you do not know it, say so.")
+        if w.open and not w.party:
+            refuse(422,"Choose who looks again, or it could rest forever.")
         if w.ends <= now or w.starts > now+FAR:
             refuse(422,"Choose a time that is not over and starts within a year.")
         with connect() as db:
@@ -230,7 +239,7 @@ def register_planned(app, identity, connect):
                 if state_of(old,now) == "running" and w.starts != old["starts"]:
                     refuse(422,"It runs already, so the start stays. You can change the end.")
                 revision = old["revision"]+1
-            add(db,user,record,revision,dict(starts=w.starts,ends=w.ends,why=w.why,party=w.party,items=items))
+            add(db,user,record,revision,dict(starts=w.starts,look=w.ends,open=w.open,why=w.why,party=w.party,items=items))
         return dict(record=str(record),revision=revision)
 
     @app.post("/planned/{record}/stop")
@@ -245,5 +254,5 @@ def register_planned(app, identity, connect):
             was = state_of(old,now)
             if was not in ("planned","running"):
                 refuse(409,"This window is closed already.")
-            add(db,user,record,old["revision"]+1,old,**(dict(off=True) if was == "planned" else dict(ends=now)))
+            add(db,user,record,old["revision"]+1,old,**(dict(off=True) if was == "planned" else dict(look=now,open=False)))
         return dict(state="called off" if was == "planned" else "over")

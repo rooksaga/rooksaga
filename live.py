@@ -174,7 +174,9 @@ def ask(tenant, state, ref, source, more=None):
         above = [n["name"] for n in result["around"] if n["needed"] and n["state"] == "problem"]
         if own.get("planned"):
             pass
-        elif bad and life in ("planned","maintenance","dormant","archived"):
+        elif bad and state["item"][ref].get("window"):
+            result["hint"] = "Somebody works on it. This can belong to the planned outage."
+        elif bad and life in ("planned","dormant","archived"):
             result["hint"] = f"That fits. The CI is marked as {life}."
         elif own["state"] == "problem" and above:
             result["hint"] = "There is a problem with "+", ".join(above)+" as well, and this CI needs it. Look there first."
@@ -208,7 +210,7 @@ def whole(tenant, state, keys, source, more=None):
         if a.get("planned"):
             rest += 1
             continue
-        if lifecycle(state["item"][key]) in ("planned","maintenance","dormant","archived"):
+        if lifecycle(state["item"][key]) in ("planned","dormant","archived") or state["item"][key].get("window"):
             rest += 1
             continue
         hit = [state["item"][x["item"]]["name"] for x in impact(state,key)["affected"] if "Service" in parents(state["class"],x["category"])]

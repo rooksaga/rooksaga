@@ -8,11 +8,7 @@
     },
     "active": {
       "label": "Active",
-      "meaning": "In use. It should run."
-    },
-    "maintenance": {
-      "label": "Maintenance",
-      "meaning": "Someone works on it. It is interrupted and expected back soon."
+      "meaning": "In use. When it runs is said by its operating times."
     },
     "phasing-out": {
       "label": "Phasing out",
@@ -29,6 +25,20 @@
     "retired": {
       "label": "Retired",
       "meaning": "Gone for good. Only the record stays."
+    }
+  },
+  "now": {
+    "running": {
+      "label": "Running",
+      "meaning": "It is meant to run now."
+    },
+    "resting": {
+      "label": "Resting",
+      "meaning": "Off as usual, outside of its operating times. That is no outage."
+    },
+    "maintenance": {
+      "label": "In maintenance",
+      "meaning": "Someone works on it. A planned outage, with an end or a day to look again."
     }
   },
   "uses": {

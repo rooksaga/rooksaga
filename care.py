@@ -9,7 +9,7 @@ STATES = CATALOG["states"]
 USES = CATALOG["uses"]
 OPEN = tuple(STATES)
 # Nothing may rest forever without anybody looking again.
-DATED = ("maintenance", "phasing-out", "dormant", "archived")
+DATED = ("phasing-out", "dormant", "archived")
 LONGEST = timedelta(days=3*366)
 PARTS = {"runs": "Runs", "updates": "Updates", "monitored": "Monitoring", "backup": "Backup"}
 CHANGEABLE = ("updates", "monitored", "backup")
@@ -18,18 +18,19 @@ WORDS = {"yes": "Yes", "no": "No", "optional": "Not needed", "may": "May run", "
 
 
 def state_of(item):
-    """The state that counts now. A CI in use is in maintenance while a window for it runs, and afterwards in use again, by itself."""
+    """The lifecycle, which a person chose. What the clock says stands beside it, see planned.should."""
     state = item.get("life",{}).get("state","active")
-    return "maintenance" if state == "active" and item.get("window") else state
+    # Maintenance was a state of the lifecycle in the first builds.
+    return "active" if state == "maintenance" else state
 
 
-def usual(state, use, unique):
+def usual(state, use, unique, works=False):
     """An item without a stated use counts as production, so a forgotten field hides no problem."""
     important = use in ("", "production")
     copy = "yes" if important or unique else "optional"
     if state == "planned":
         return dict(runs="may", updates="optional", monitored="optional", backup="yes" if unique else "optional")
-    if state == "maintenance":
+    if works and state in ("active", "phasing-out"):
         return dict(runs="interrupted", updates="progress", monitored="muted", backup=copy)
     if state == "dormant":
         return dict(runs="no", updates="no", monitored="no", backup=copy)
@@ -45,7 +46,7 @@ def usual(state, use, unique):
 def plan(item, irreplaceable=False):
     """irreplaceable: a person said that something would be lost which nobody can make again."""
     care = item.get("care", {})
-    normal = usual(state_of(item), care.get("use", ""), care.get("unique", False) or irreplaceable)
+    normal = usual(state_of(item), care.get("use", ""), care.get("unique", False) or irreplaceable, bool(item.get("window")))
     result = []
     for part,value in normal.items():
         own = care.get("exceptions", {}).get(part)

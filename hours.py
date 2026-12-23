@@ -217,7 +217,7 @@ def compared(state, ref, answer, now=None):
     now = now or datetime.now(timezone.utc)
     window = next(iter(planned.about(state,ref,now)),None)
     if window:
-        return dict(answer,silent=True,state="off",says="In maintenance until "+iso(window["ends"]),since=None,planned=True)
+        return dict(answer,silent=True,state="off",says=planned.words(window),since=None,planned=True)
     plan = meant(state,ref,now)
     if not plan:
         return answer

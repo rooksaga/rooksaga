@@ -256,10 +256,14 @@ def project(db,tenant,review=False):
     records=latest(db,tenant)
     day=today(db)
     graph.update(as_of=day,version=1)
+    import planned
+    meant=planned.should(state)
     for key,item in state["item"].items():
         node=nodes["item:"+key]
         node.update(category=item["category"],service="Service" in parents(state["class"],item["category"]),
                     purpose=item["reason"],observed=item["observed"],life=lifecycle(item),use=item.get("care",{}).get("use",""),active=not retired(state,key))
+        if key in meant:
+            node["now"]=meant[key]
         node["fields"]={field:{k:v[k] for k in ("priority","conflict","provisional")}
                         for field,v in item["resolved"].items()}
         if item.get("service"):
