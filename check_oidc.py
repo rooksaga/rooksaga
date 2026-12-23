@@ -48,6 +48,9 @@ async def respond(self, request, **kwargs):
             asked.append(form["refresh_token"][0])
             if claims.get("gone"):
                 return httpx.Response(claims["gone"], json={"error": "invalid_grant" if claims["gone"] == 400 else "server_error"}, request=request)
+            # Some providers renew only if the request names the permission again that the renewal was given for.
+            if "offline_access" not in form.get("scope", [""])[0].split():
+                return httpx.Response(400, json={"error": "invalid_scope"}, request=request)
         else:
             assert "code_verifier" in form
         data = dict(access_token="example", token_type="Bearer", **({"refresh_token": f"renewal-{len(asked)}"} if "scopes_supported" in meta else {}),

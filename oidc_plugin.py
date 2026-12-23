@@ -1,7 +1,9 @@
 """Confidential OIDC client for a single HTTPS development instance."""
 import hashlib
 import json
+import logging
 import os
+import re
 import secrets
 import tempfile
 import time
@@ -20,6 +22,8 @@ import sessions
 from groups import decide, remember
 from personal import end_keys
 from auth import Principal, recovery
+
+log = logging.getLogger("rooksaga.sign_in")
 
 
 FIELDS = ("ORIGIN", "ISSUER", "CLIENT_ID", "CLIENT_SECRET", "READER_GROUP", "REVIEWER_GROUP",
@@ -143,6 +147,10 @@ def account(claims, cfg):
     return sub, str(claims.get("preferred_username") or claims.get("name") or sub), until
 
 
+# To ask later, without the person. The sign-in asks for it, and each renewal has to name it again: some providers refuse without.
+LATER = "openid profile offline_access"
+
+
 def oidc_plugin(app, connect):
     cfg = configuration()
     issuer, origin = cfg.issuer, cfg.origin
@@ -184,7 +192,7 @@ def oidc_plugin(app, connect):
             if meta["issuer"] != issuer or any(not meta[k].startswith("https://") for k in
                     ("authorization_endpoint", "token_endpoint", "jwks_uri")):
                 raise ValueError()
-            more = {"scope": "openid profile offline_access"} if ticket and await asks() else {}
+            more = {"scope": LATER} if ticket and await asks() else {}
             answer = await client.authorize_redirect(request, origin + "/auth/callback", **more)
             if ticket:
                 request.session["assistant"] = ticket
@@ -207,10 +215,13 @@ def oidc_plugin(app, connect):
         """Asks the provider whether this person may still come in, and with which groups. Gives the next renewal,
         or None for no. An answer that says neither raises, and then nothing is decided."""
         try:
-            token = await client.fetch_access_token(grant_type="refresh_token", refresh_token=renewal)
+            more = {"scope": LATER} if await asks() else {}
+            token = await client.fetch_access_token(grant_type="refresh_token", refresh_token=renewal, **more)
         except OAuthError as why:
             if why.error == "invalid_grant":
                 return None
+            # Neither yes nor no: the provider does not accept the question. The name of the reason is no secret.
+            log.warning("The access provider refuses to renew: %s", re.sub(r"[^a-z_]", "", str(why.error))[:40])
             raise
         if token.get("id_token"):
             claims = await client.parse_id_token(token, None)
