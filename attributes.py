@@ -105,6 +105,8 @@ def unexplained(manifest):
     about = manifest.get("about", {})
     if not all(about.get(k) for k in ("group","headline","answers","never")):
         found.append("about: say what the app is for, which questions it answers and what it never does")
+    if any(len(step) != 2 or not all(step) for step in about.get("steps", [])):
+        found.append("about: each step needs a title and a text")
     for example in about.get("examples", []):
         rule = manifest.get("discovery", {}).get(example["source"])
         if not rule or not set(example["fields"]) <= set(rule["attributes"]) or accept(rule["attributes"], example["fields"]) != example["fields"]:

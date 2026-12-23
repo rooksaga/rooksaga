@@ -112,7 +112,7 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         # The machine reaches the service through the application now, and the version stands on the CI.
         assert {"Sky Album","Photos"} <= {x["name"] for x in call("GET","/inventory/impact/"+box)["affected"]}
         facts = lambda:{f["attribute"]:(f["value"],f["source"],f["how"]) for f in call("GET","/inventory/dots/"+key)["facts"] if not f["recorded"]}
-        assert facts()["version"] == ("2.1.0","Application versions","told by the application"), facts()
+        assert facts()["version"] == ("2.1.0","Find applications","told by the application"), facts()
         # A new version comes by itself. No answer changes nothing, and its reason stays in the log.
         PAGES["album.example.org","/version"]["release"] = "2.2.0"; asked.clear(); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0" and ("album.example.org","/api/v") not in asked, "asks first what answered the last time"
         down.add("album.example.org"); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0"; down.clear()
