@@ -310,8 +310,8 @@ async def main():
                 assert isinstance(await deal(contract=wrong),str), wrong
             # An assistant that looks for the tool by its name finds one. The introduction says it as well, and names no tool that somebody does not have.
             can_ = (await ask(mine,"about"))["to_suggest"]; assert can_["a contract: something they pay for regularly"] == "propose_contract" and set(can_.values()) <= await tools(mine) and "to_suggest" not in await ask(small,"about")
-            alone_ = await ask(mine,"propose_contract",contract=hosting|dict(name="Star mail",provider="Letter house"),reason="We pay for it",evidence="Invoice in the talk"); assert alone_["what"] == "New contract: Star mail" and "Star mail" not in deals()
-            page(SKY,"POST","/waiting/"+alone_["proposal"],dict(outcome="accepted",seen=alone_["seen"])); assert deals()["Star mail"]["amount"] == 11988
+            alone_ = await ask(mine,"propose_contract",contract=hosting|dict(name="Star mail",provider="Letter house",includes=[dict(name="Mail account",quantity=9)]),reason="We pay for it",evidence="Invoice in the talk"); assert alone_["what"] == "New contract: Star mail" and alone_["card"] is True and ["Includes","9 × Mail account"] in alone_["rows"] and "Star mail" not in deals()
+            assert (await press(alone_))["outcome"] == "accepted" and deals()["Star mail"]["amount"] == 11988 and deals()["Star mail"]["lines"] == [dict(name="Mail account",quantity=9)]
             thing_ = await ask(mine,"propose_asset",asset=dict(name="Desk lamp",kind="Other"),reason="Bought",evidence="Receipt in the talk"); assert thing_["what"] == "New asset: Desk lamp" and "Desk lamp" not in box()
             for tool_ in ("propose_contract","propose_asset"): assert isinstance(await ask(mine,tool_,reason="x",evidence="x"),str) and "does not include" in await ask(small,tool_,reason="x",evidence="x",**({"contract":hosting} if tool_ == "propose_contract" else {"asset":dict(name="x",kind="Other")}))
             assert "contract" in str((await ask(mine,"explain_term",term="contract"))["found"]).lower()
