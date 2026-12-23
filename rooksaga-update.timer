@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for tested Rooksaga development builds
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=5min
+Unit=rooksaga-update.service
+[Install]
+WantedBy=timers.target

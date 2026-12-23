@@ -1,0 +1,40 @@
+# Default channel: private Actions artifact
+
+The Mac downloads the successful develop push artifact and streams it to rootless Docker over SSH. GHCR is opt-in via ENABLE_GHCR=true after package write access is available. Use only one channel. Do not enable the VM timer with the Mac channel.
+
+For initial enrolment follow DEVELOPMENT.md first, including verified backup and schema upgrade to 004 using this checkout. Confirm the original Compose project name, app and db, existing environment and access controls. Place update-dev.sh and compose.release.yaml in /opt/rooksaga. Keep mac-sync.sh on the Mac. Requires an amd64 VM, existing gh login with Actions read access, noninteractive SSH and a verified host key. Protect develop before enabling automation. Changes to trusted code can execute on this host.
+
+Run bash mac-sync.sh once from the Mac. Verify the About footer. If your server or its folder has another name, put ROOKSAGA_HOST and ROOKSAGA_FOLDER in the file settings in ~/Library/Application Support/Rooksaga. To automate run the included LaunchAgent with bash install-sync.sh (every five minutes while logged in). Pause with launchctl bootout "gui/$(id -u)/com.rooksaga.sync". Keep the Mac online with the SSH key available. The artifact expires after seven days. The local last marker skips previously installed revisions. Pause before rollback. For the gated development artifact channel, install the current update-dev.sh on the VM. Each eligible build compares the database history to the incoming image. New consecutive migrations must begin with the exact comment `-- development-additive`. Only mark backward-compatible additions after review. This convention requires trusted reviewers. It does not parse SQL.
+
+Under the update lock the updater saves a private dump in .migration-backups, restores it into an isolated PostgreSQL container, compares data and rehearses the incoming migration. A failure stops deployment. If writes coincided with the dump, run again when quiet. Ensure space for backups and the in-memory rehearsal database. Preserve private backups off-host and review retention manually. The dump excludes deployment settings and the credential volume. Application rollback leaves additive schema changes in place. Incompatible upgrades require manual review.
+
+# Optional registry channel
+
+Only pushes to develop publish the tested Linux amd64 application image. The sha tag identifies the build. The moving develop tag advances only after tests pass. Verify the GHCR package is private. Treat develop write access as deployment authority. Protect it before enabling polling.
+
+## One-time VM enrolment
+
+Use the existing rootless Compose directory and project name. Do not copy .env from a checkout. Require an existing verified database backup. Follow DEVELOPMENT.md to add APP_DB_PASSWORD if upgrading the original preview. Keep the existing authentication gate. Do not change the SSO mode during deployment. Set account roles before upgrading from a version without them, as described in SSO.md. Configure GHCR read-only credentials in the development user's Docker credential store privately. Do not put credentials in the repository or service files.
+
+Copy compose.release.yaml, update-dev.sh and the two unit files to /opt/rooksaga. On the existing dedicated development stack, verify the db container ID matches before starting. Ensure the actual project has the original records volume. Stop if anything differs.
+
+    cd /opt/rooksaga
+    export ROOKSAGA_IMAGE=ghcr.io/rooksaga/rooksaga:sha-REPLACE_WITH_TESTED_COMMIT
+    docker compose -f compose.release.yaml config --quiet
+    docker compose -f compose.release.yaml ps
+    docker pull "$ROOKSAGA_IMAGE"
+    docker compose -f compose.release.yaml run --rm --no-deps migrate
+    docker compose -f compose.release.yaml up -d --no-deps app
+    curl -fsS http://127.0.0.1:8080/ready
+    bash update-dev.sh
+
+Check the authenticated About footer and existing data. The first upgrade is manual. For unattended polling verify user lingering, the rootless socket, flock, curl and the user service environment. Run as the development user.
+
+    mkdir -p ~/.config/systemd/user
+    cp rooksaga-update.{service,timer} ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user start rooksaga-update.service
+    systemctl --user enable --now rooksaga-update.timer
+    journalctl --user -u rooksaga-update.service -n 20
+
+The timer replaces only the app. It checks SQL files and schema version and attempts rollback on readiness failure. Future schema, environment or Compose changes require manual review and updated deployment files. The readiness check does not exercise external SSO. To pause, disable the timer with systemctl --user disable --now rooksaga-update.timer and wait for any active service. To revert a compatible build, set ROOKSAGA_IMAGE to the previous tested sha tag and repeat the app-only step. Never remove the database volume.

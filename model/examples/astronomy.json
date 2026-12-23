@@ -1,0 +1,53 @@
+{
+  "version": "0.1.0",
+  "namespace": "example:stars",
+  "classes": [],
+  "locations": [
+    {
+      "id": "hill",
+      "name": "Hill Observatory",
+      "kind": "Site"
+    },
+    {
+      "id": "dome",
+      "name": "Dome",
+      "parent": "hill"
+    }
+  ],
+  "items": [
+    {
+      "id": "book",
+      "name": "Telescope booking",
+      "class": "business-service",
+      "purpose": "Members reserve observing time.",
+      "attributes": {}
+    },
+    {
+      "id": "calendar",
+      "name": "Observing calendar",
+      "class": "software-instance",
+      "purpose": "Prevents double bookings.",
+      "location": "dome",
+      "attributes": {
+        "version": "2.1"
+      },
+      "evidence": [
+        {
+          "field": "version",
+          "value": "2.1",
+          "source": "example:roster",
+          "sourceId": "7",
+          "observed": "2026-03-01T10:00:00Z"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "from": "book",
+      "type": "depends-on",
+      "to": "calendar",
+      "reason": "Reservations require a free time slot."
+    }
+  ]
+}

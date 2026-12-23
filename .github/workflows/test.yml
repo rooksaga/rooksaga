@@ -1,0 +1,147 @@
+name: Evidence tests
+# A branch is tested with its pull request, develop after each merge. Testing both would use the minutes twice.
+on:
+  push:
+    branches: [develop]
+  pull_request:
+permissions:
+  contents: read
+env:
+  APP_DB_PASSWORD: 'abababababababababababababababababababababababababababababababab'
+  BUILD_REVISION: ${{ github.sha }}
+  BUILD_BRANCH: ${{ github.ref_name }}
+  DB_PASSWORD: disposable-ci-only
+  ACCOUNTS: '{"guide":{"tenant":"a","token":"guideguideguideguideguideguide","role":"reviewer"},"guest":{"tenant":"b","token":"guestguestguestguestguestguest","role":"reviewer"}}'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v && python3 -m unittest discover -s model -v && node test.cjs && node test_identity.cjs && node --test name-records.test.cjs
+      - run: docker compose up -d --build
+      - run: docker compose exec -T app python < check_roles.py
+      - run: docker compose exec -T app python < check_access.py
+      - run: docker compose exec -T app python < check_apps.py
+      - run: python3 check_stack.py
+      - run: docker compose restart app && python3 check_stack.py verify
+      - name: Switch the sign-in and go back
+        env:
+          OIDC_ORIGIN: https://gallery.example.org
+          OIDC_ISSUER: https://login.example.org/
+          OIDC_CLIENT_ID: gallery
+          OIDC_CLIENT_SECRET: disposable-ci-only
+          OIDC_GROUP: observers
+          OIDC_TENANT: a
+        run: |
+          set -eu
+          records() { curl -s -o "$1" -w '%{http_code}' -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/observations; }
+          restart() {
+            docker compose up -d --no-deps app
+            curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/ready
+          }
+          test "$(records before.json)" = 200
+          AUTH_PLUGIN=oidc restart
+          test "$(records blocked.json)" = 401
+          restart
+          test "$(records after.json)" = 200
+          cmp before.json after.json
+      - name: Check SSO with an offline test issuer
+        run: |
+          docker compose run --rm --no-deps -T --user 0 app sh -ec 'pip install -q "PyJWT>=2.10,<3"; python -' < check_oidc.py
+          docker compose run --rm --no-deps -T --user 0 app sh -ec 'pip install -q "PyJWT>=2.10,<3"; python -' < check_sign_in.py
+      - name: Upgrade a separate populated preview database
+        env:
+          COMPOSE_PROJECT_NAME: upgrade
+        run: |
+          set -eu
+          docker compose up -d --wait db
+          query() { docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U postgres "$@"; }
+          query < 001.sql
+          query <<'SQL'
+          INSERT INTO collection(tenant,source,batch,payload) VALUES ('club','garden','1','[]');
+          INSERT INTO sighting(tenant,source,batch,external_id,observation) VALUES ('club','garden','1','7','{}');
+          INSERT INTO decision(target,reviewer,answer,proposal,question,confirmed)
+          VALUES (1,'guide','Ask volunteers','volunteers','Who helps?',true);
+          SQL
+          before=$(query -c 'SELECT to_jsonb(d) FROM decision d')
+          docker compose build migrate
+          docker compose run --rm --no-deps migrate
+          docker compose run --rm --no-deps migrate
+          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 44
+          test "$before" = "$(query -c 'SELECT to_jsonb(d) FROM decision d')"
+          echo 'SELECT 1;' > changed.sql
+          if docker compose run --rm --no-deps -v "$PWD/changed.sql:/app/001.sql:ro" migrate; then
+            exit 1
+          fi
+          test "$before" = "$(query -c 'SELECT to_jsonb(d) FROM decision d')"
+      - name: Check image metadata and deployment scripts
+        run: |
+          bash -n update-dev.sh
+          bash -n mac-sync.sh
+          bash check_update.sh
+          ROOKSAGA_IMAGE=local:test docker compose -f compose.release.yaml config --quiet
+          curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" '.revision == $rev'
+      - name: Save tested app image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: |
+          docker tag "$(docker compose images -q app)" "ghcr.io/rooksaga/rooksaga:sha-$GITHUB_SHA"
+          docker save -o /tmp/preview.tar "ghcr.io/rooksaga/rooksaga:sha-$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        with:
+          name: preview
+          path: /tmp/preview.tar
+          retention-days: 7
+      - if: failure()
+        run: docker compose logs --tail 60
+  # The parts of the application, in groups at the same time, each with a database of its own.
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        parts:
+          - inventory proxmox ansible ansible_hosts components installed unifi devices live loki starter autopilot
+          - reading offers operate questions interview backups lookup ends leaving used impact schedule attributes people
+          - tasks handover mcp personal proposals feedback owned libraries groups keepers overview exchange articles mentions told move lessons usage
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Check each part
+        # Every part runs, so one look shows all that is wrong.
+        run: |
+          failed=""
+          for part in ${{ matrix.parts }}
+          do
+            echo "== $part"
+            docker compose exec -T app python < "check_$part.py" || failed="$failed $part"
+          done
+          test -z "$failed" || { echo "Failed:$failed"; exit 1; }
+      - if: failure()
+        run: docker compose logs --tail 60
+  publish:
+    needs: [verify, features]
+    if: vars.ENABLE_GHCR == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    concurrency: publish-development
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview
+      - name: Publish only the current tested development head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=ghcr.io/rooksaga/rooksaga
+          docker load -i preview.tar
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$repo:sha-$GITHUB_SHA"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/develop --jq .sha)" = "$GITHUB_SHA" || exit 0
+          docker tag "$repo:sha-$GITHUB_SHA" "$repo:develop"
+          docker push "$repo:develop"

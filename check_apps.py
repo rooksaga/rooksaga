@@ -1,0 +1,190 @@
+"""Run inside a disposable app container with a migrated test database."""
+import json
+import os
+from unittest.mock import patch
+from uuid import uuid4
+
+import tempfile
+private = tempfile.TemporaryDirectory()
+os.environ["NODE64_PRIVATE_DIR"] = private.name
+import httpx
+from fastapi.testclient import TestClient
+
+tenant = uuid4().hex
+token = uuid4().hex
+accounts = {name: {"tenant": tenant if name != "guest" else "other", "token": token, "role": "reviewer"}
+            for name in ("guide", "guest", "viewer")}
+os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:guide", APP_STORE_TENANT=tenant,
+                  ACCOUNTS=json.dumps(accounts), OPENROUTER_API_KEY="fixture-secret")
+from api import app
+
+client = TestClient(app)
+assert client.get("/apps").status_code == 401
+client.auth = ("guide", token)
+
+
+def catalog():
+    response = client.get("/apps")
+    assert response.status_code == 200 and "fixture-secret" not in response.text
+    return {entry["id"]: entry for entry in response.json()["apps"]}
+
+
+def send(action, status=200, settings=None, key="openrouter", revision=None):
+    if revision is None:
+        revision = catalog()["openrouter"]["revision"]
+    response = client.post("/apps/" + key + "/" + action, headers={"X-Rooksaga": "1"},
+                           json={"revision": revision, "settings": settings or {}})
+    assert response.status_code == status, (action, response.text)
+    assert "fixture-secret" not in response.text
+    return response.json()
+
+
+assert catalog()["basic"]["enabled"] and not catalog()["oidc"]["enabled"]
+assert "Authentik" in catalog()["oidc"]["name"]
+assert client.post("/apps/openrouter/install", json={"revision": 0}).status_code == 403
+send("disable", 404, key="basic")
+send("install")
+send("install", 409, revision=0)
+send("enable", 409)
+send("configure", 422, {"model": "club/moon", "api_key": "blocked"})
+send("configure", 422, {"model": "https://example.org"})
+send("configure", settings={"model": "club/moon"})
+with patch.dict(os.environ, OPENROUTER_API_KEY=""):
+    send("enable", 409)
+send("sample", 409)
+send("enable")
+send("backup")
+saved = catalog()["openrouter"]
+assert saved["enabled"] and len(saved["backups"]) == 1
+snapshot_id = saved["backups"][0]["id"]
+
+
+def restore(status, backup_id=snapshot_id):
+    response = client.post("/apps/openrouter/restore", headers={"X-Rooksaga": "1"},
+                           json={"revision": catalog()["openrouter"]["revision"],
+                                 "backup_id": backup_id})
+    assert response.status_code == status, response.text
+
+
+client.auth = ("viewer", token)
+assert "settings" not in catalog()["openrouter"]
+assert "backups" not in catalog()["openrouter"]
+restore(403)
+send("sample", 403)
+client.auth = ("guest", token)
+assert not catalog()["openrouter"]["installed"]
+send("install", 403)
+client.auth = ("guide", token)
+
+
+def offline(self, request, **kwargs):
+    assert request.headers["authorization"] == "Bearer fixture-secret"
+    assert request.url.host == "openrouter.ai"
+    if request.method == "GET":
+        assert request.url.path == "/api/v1/key"
+        return httpx.Response(200, json={"data": {}}, request=request)
+    assert request.url.path == "/api/v1/chat/completions"
+    body = json.loads(request.content)
+    assert body["model"] == "club/moon" and "fictional" in body["messages"][0]["content"]
+    return httpx.Response(200, json={"choices": [{"message": {"content": "Who helps?"}}]},
+                          request=request)
+
+
+# Mock only outbound transport, leaving the in-process FastAPI client intact.
+with patch.object(httpx.HTTPTransport, "handle_request", offline):
+    send("test")
+    assert send("sample")["message"] == "Who helps?"
+with patch("apps.openrouter.request", side_effect=httpx.ConnectError("fixture-secret")):
+    send("test", 502)
+send("disable")
+send("sample", 409)
+send("remove")
+assert not catalog()["openrouter"]["installed"]
+restore(404, snapshot_id + 1000)
+restore(200)
+restored = catalog()["openrouter"]
+assert restored["settings"] == {"model": "club/moon"} and not restored["enabled"]
+send("sample", 409)
+print("App lifecycle, permissions, isolation and offline provider passed")
+
+# Fictional observatory node. No outbound traffic or real credentials.
+with patch.dict(os.environ, NODE64_URL="https://observatory.invalid", NODE64_MCP_TOKEN=""):
+    def node(action, status=200):
+        return send(action, status, key="node64", revision=catalog()["node64"]["revision"])
+
+    node("install")
+    node("enable")
+    node("sample", 409)
+    mapping = {"node":"Software instance","modules":"Skip","hosts":"Host","routes":"Proxy route","records":"Skip"}
+    send("configure", 422, {"node":"Unknown"}, key="node64", revision=catalog()["node64"]["revision"])
+    send("configure", settings=mapping, key="node64", revision=catalog()["node64"]["revision"])
+    assert catalog()["node64"]["enabled"]
+    def observatory(_, request):
+        assert request.url.host == "observatory.invalid"
+        if request.url.path == "/api/health":
+            assert request.method == "GET" and "authorization" not in request.headers
+            return httpx.Response(200, json={"status":"ok","version":"1.2.3"})
+        assert request.url.path == "/mcp" and request.method == "POST"
+        assert "authorization" in request.headers
+        body = json.loads(request.content)
+        if body["method"] == "notifications/initialized":
+            return httpx.Response(202)
+        if body["method"] == "initialize":
+            result = {"protocolVersion":"2025-06-18"}
+        else:
+            assert body["method"] == "tools/call" and body["params"]["name"] == "node_status"
+            result = {"content":[{"type":"text","text":json.dumps({"node":{"version":"1.2.3","name":"private observatory details","uptime_seconds":7200},"modules":[{"enabled":True}]})}]}
+        return httpx.Response(200, json={"id":body["id"],"result":result})
+
+    with patch.object(httpx.HTTPTransport, "handle_request", observatory):
+        assert "1.2.3" in node("test")["message"]
+        with patch.dict(os.environ, NODE64_MCP_TOKEN=uuid4().hex):
+            message = node("test")["message"]
+            assert "verified" in message and "private" not in message
+        def link(url):
+            return client.post("/apps/node64/connect", headers={"X-Rooksaga":"1"},
+                               json={"endpoint":url,"token":token,"revision":catalog()["node64"]["revision"]})
+        assert link("https://elsewhere.invalid/mcp").status_code == 422
+        address = "http://observatory.invalid/mcp"
+        client.auth = ("viewer", token)
+        assert link(address).status_code == 403
+        client.auth = ("guide", token)
+        linked = link(address)
+        assert linked.status_code == 200 and "2h" in linked.text and token not in linked.text
+        assert token not in str(catalog()) and catalog()["node64"]["has_key"]
+        assert catalog()["node64"]["settings"] == mapping
+        assert "1 modules enabled" in node("test")["message"]
+        with patch.object(httpx.HTTPTransport, "handle_request", lambda *_: httpx.Response(403)):
+            denied = link(address)
+            assert denied.status_code == 502 and token not in denied.text
+        assert "connected" in node("test")["message"]
+    with patch.dict(os.environ, NODE64_URL="http://observatory.invalid"):
+        assert not catalog()["node64"]["ready"]
+        node("test", 409)
+    node("remove")
+
+def register_router():
+    return client.post("/apps/openrouter/connect",headers={"X-Rooksaga":"1"},
+                       json={"revision":catalog()["openrouter"]["revision"],"token":"fixture-secret"})
+
+
+client.auth = ("viewer",token)
+assert register_router().status_code==403
+client.auth = ("guide",token)
+with patch.dict(os.environ,OPENROUTER_API_KEY=""), patch.object(httpx.HTTPTransport,"handle_request",offline):
+    assert register_router().status_code==200
+    assert catalog()["openrouter"]["ready"] and not catalog()["openrouter"]["enabled"]
+    send("test")
+    send("remove")
+    assert not catalog()["openrouter"]["ready"]
+
+# Every app explains itself, and only with what it really does.
+from attributes import problems, unexplained
+from providers import APPS as SOURCES
+import integrations
+for key,installed in integrations.REGISTRY.items():
+    assert not problems(installed.manifest) + unexplained(installed.manifest), key
+    assert hasattr(installed,"live") == ("live" in installed.manifest), key
+    assert (key in SOURCES) == ("discovery" in installed.manifest), key
+wrong = json.loads(json.dumps(SOURCES["unifi"].manifest)); wrong["about"]["examples"][0]["fields"]["colour"] = "red"; wrong["about"]["connects"][0]["how"] = "likes"; wrong["about"]["never"] = []
+assert len(unexplained(wrong)) == 3, unexplained(wrong)

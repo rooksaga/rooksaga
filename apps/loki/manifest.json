@@ -1,0 +1,26 @@
+{
+  "id": "loki",
+  "name": "Loki logs",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "capabilities": ["logs.read"],
+  "description": "Shows on a machine how many errors its log had in the last hour. Administrators can read the messages, with private things taken out.",
+  "access": "Reads counts and messages from the Loki log server that is set up here, at the moment somebody looks. Nothing is stored. If an administrator asks for an explanation, the filtered messages go to the connected language model, after the exact text was shown.",
+  "fields": [],
+  "setup": "Enter the address of the log server.",
+  "live": {
+    "about": "Asks the log server when somebody opens a machine.",
+    "answers": ["How many errors and warnings the log had in the last hour", "Whether anything arrived from this machine at all"],
+    "attributes": []
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Says what the logs of a machine complain about.",
+    "answers": ["Does this machine report errors?", "Which program complains, and since when?", "Did its log stop arriving?"],
+    "connects": [],
+    "examples": [],
+    "never": ["Stores a log line", "Shows a message to anyone but an administrator", "Gives a message to an assistant", "Sends a message to a language model before you saw the exact text and agreed", "Says that a machine is healthy because its log is quiet"]
+  }
+}

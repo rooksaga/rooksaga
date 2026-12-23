@@ -1,0 +1,98 @@
+"""One invented gallery. Every client must get this same answer about a failure."""
+import json
+import os
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+tenant, token = uuid4().hex, uuid4().hex
+os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:nobody", APP_STORE_TENANT=tenant,
+                  ACCOUNTS=json.dumps({"guide":dict(tenant=tenant,token=token,role="administrator"),
+                                       "visitor":dict(tenant=tenant,token=token,role="reader"),
+                                       "guest":dict(tenant="other-"+tenant,token=token,role="administrator")}))
+from api import app
+client = TestClient(app)
+client.auth = ("guide",token)
+
+
+def save(kind, expected=200, **values):
+    revision = client.get("/inventory").json()["revision"]
+    response = client.post("/inventory",headers={"X-Rooksaga":"1"},json=dict(revision=revision,kind=kind,reason="Checked",**values))
+    assert response.status_code == expected, response.text
+    return response.json().get("ref")
+
+
+def item(name, category):
+    return save("item",name=name,category=category)
+
+
+def link(subject, name, target, **values):
+    return save("relation",subject=subject,name=name,target=target,**values)
+
+
+def ask(ref):
+    response = client.get("/inventory/impact/"+ref)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def names(rows):
+    return [row["name"] for row in rows]
+
+
+host, machine = item("Rack host","Host"), item("Gallery machine","Virtual machine")
+album, booking = item("Star album","Technical service"), item("Booking","Technical service")
+watcher, proxy, helper = item("Watcher","Software instance"), item("Front door","Software instance"), item("Helper","Software instance")
+segment, lonely, old = item("Dome network","Network segment"), item("Spare host","Host"), item("Old album","Technical service")
+link(machine,"runs on",host)
+link(album,"depends on",machine)
+link(booking,"depends on",album)
+link(album,"depends on",booking)  # a circle
+link(old,"depends on",machine)
+link(watcher,"monitors",machine)
+link(helper,"supports",album)
+link(proxy,"routes to",album)
+gone = link(lonely,"depends on",host)
+link(lonely,"depends on",host,action="undo")
+link(host,"part of",segment)
+save("item",action="life",ref=old,life="retired",anyway=True)
+
+answer = ask(host)
+assert answer["status"] == "affected" and names(answer["affected"]) == ["Gallery machine","Star album","Booking"]
+assert [step["name"] for step in answer["affected"][2]["path"]] == ["runs-on","depends-on","depends-on"]
+assert all(step["revision"] and step["link"] for row in answer["affected"] for step in row["path"])
+assert names(answer["unclear"]) == ["Dome network","Front door"] or names(answer["unclear"]) == ["Front door","Dome network"]
+assert ask(host) == answer
+assert names(ask(album)["affected"]) == ["Booking"]
+# The same links in layers, in both directions. Every record appears once, and help is not mistaken for a need.
+def around(ref, way, code=200):
+    r = client.get(f"/inventory/layers/{ref}?way={way}"); assert r.status_code == code, r.text
+    return {l["name"]:[(x["name"],x["effect"]) for x in l["rows"]] for l in r.json()["layers"]} if code == 200 else None
+assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Machines":[("Gallery machine","yes"),("Rack host","yes")],"Network":[("Dome network","unclear")]}, around(booking,"needs")
+assert ("Helper","no") in around(album,"needs")["Applications"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
+assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Applications":[("Front door","unclear")],"Machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
+path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Rack host")["path"]
+assert [s["label"] for s in path] == ["depends on","depends on","runs on"]
+assert "not proof" in client.get(f"/inventory/layers/{lonely}?way=needs").json()["note"] and around(lonely,"needs") == {}
+around(host,"sideways",422); around("unknown","needs",404)
+# Nothing here may sound like permission to switch something off.
+assert ask(lonely)["status"] == "none recorded" and "not proof" in ask(lonely)["note"] and not ask(lonely)["affected"]
+network = ask(segment)
+assert network["status"] == "not modelled" and not network["affected"] and names(network["unclear"]) == ["Rack host"]
+child = save("class",name="Guest network",parent="Network segment")
+assert ask(item("Visitor network",child))["status"] == "not modelled"
+assert ask(old)["status"] == "retired" and not ask(old)["affected"]
+link(watcher,"x-reads-from",lonely)
+assert names(ask(lonely)["unclear"]) == ["Watcher"]
+planned = save("item",name="New album",category="Technical service",life="planned")
+link(planned,"depends on",lonely)
+assert ask(lonely)["affected"][0]["state"] == "planned"
+
+client.auth = ("visitor",token)
+assert ask(host)["affected"] == answer["affected"]
+client.auth = ("guest",token)
+assert client.get("/inventory/impact/"+host).status_code == client.get("/inventory/impact/unknown").status_code == 404
+around(host,"needs",404)
+client.auth = None
+assert client.get("/inventory/impact/"+host).status_code == 401
+print("PASS impact is calculated once and never calls an unknown safe")

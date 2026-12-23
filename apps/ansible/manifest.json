@@ -1,0 +1,69 @@
+{
+  "id": "ansible",
+  "name": "Ansible from Git",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.2.0",
+  "category": "Infrastructure",
+  "fields": [],
+  "capabilities": [
+    "repository.read",
+    "inventory.read"
+  ],
+  "description": "Find the hosts of your Ansible inventories and the roles that playbooks give them, from GitHub or Forgejo. Nothing is executed.",
+  "access": "GET requests only. Reads inventories and playbooks. From variables only the address of a host is used. For a role you choose, lists of plain names can be read. AI is only asked when you send a question, and you see its text first.",
+  "setup": "Paste the repository URL and a read-only token for private access. If the URL field is missing, sign in again and reload this page.",
+  "mappings": [
+    {
+      "source": "ansible_hosts",
+      "label": "Hosts",
+      "targets": [
+        "Host",
+        "Virtual machine",
+        "Container",
+        "Skip"
+      ],
+      "attributes": "Name, address, groups and roles"
+    }
+  ],
+  "discovery": {
+    "ansible_hosts": {
+      "feed": "Hosts",
+      "class": "host",
+      "attributes": [
+        "hostname",
+        "address",
+        "automation_groups",
+        "automation_roles"
+      ]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Finds the machines you set up by automation, and what each one is meant to do.",
+    "answers": [
+      "Which machines are managed by automation?",
+      "What is this machine meant to be?",
+      "Which parts belong to an application?"
+    ],
+    "connects": [],
+    "examples": [
+      {
+        "source": "ansible_hosts",
+        "said": "camera ansible_host=192.0.2.51 in group dome, role photo_archive",
+        "becomes": "Camera computer",
+        "fields": {
+          "hostname": "camera",
+          "address": "192.0.2.51",
+          "automation_groups": "dome",
+          "automation_roles": "photo_archive"
+        }
+      }
+    ],
+    "never": [
+      "Runs a playbook or anything else",
+      "Reads passwords, encrypted values or variable folders",
+      "Asks an AI model without showing you the exact text first"
+    ]
+  }
+}

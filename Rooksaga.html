@@ -1,0 +1,84 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Rooksaga • Service knowledge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#142d37;font:15px/1.5 system-ui}header{background:#102d38;color:white}nav,main{max-width:1180px;margin:auto;padding:20px 4%}nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav strong{font-size:21px;letter-spacing:-.7px}small,.label{font-size:12px;font-weight:600;letter-spacing:.5px;color:#57717b}nav small{color:#92ddce}button,select,input,textarea{font:inherit;border:1px solid #c9d6d9;border-radius:8px;padding:10px 14px;background:white;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#008775}button.primary{background:#006c5f;color:white;border-color:#006c5f}nav button{background:transparent;border-color:#52717c}h1{font-size:34px;letter-spacing:-1.3px;margin:6px 0}h2{font-size:19px;margin:0 0 15px}p{margin:8px 0 16px}.push{margin-left:auto}.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin-top:22px}section,dialog{background:white;border:1px solid #dce4e6;padding:24px;border-radius:15px;min-width:0;overflow-wrap:anywhere}section{margin-bottom:18px}article{padding:14px 0;border-top:1px solid #e6ebed}article:last-child{padding-bottom:0}aside{background:#e8f6f1;border-left:3px solid #168670;padding:16px;border-radius:6px;margin:16px 0}.gap{color:#934e09;background:#fff2db}.ok{background:#def4eb;color:#16634e}span{font-size:12px;font-weight:650;padding:5px 10px;border-radius:20px}textarea,input{width:100%;margin:7px 0 12px}textarea{resize:vertical}dialog{width:min(580px,95vw)}dialog::backdrop{background:#102d3899}pre{white-space:pre-wrap;font-size:12px}summary{cursor:pointer}#notice{color:#954c0b}main{padding-top:32px}progress{width:100%;accent-color:teal;height:10px} @media(max-width:750px){.grid{display:block}section{padding:18px}h1{font-size:27px}nav small{display:none}}
+</style>
+<header><nav><svg width="35" height="34" viewBox="0 0 124 120" aria-hidden="true"><path fill="#e6edf5" d="M8 120C4 88 9 58 23 38C33 23 48 14 61 16C71 17.5 78 24 81 35L83 60C79 70 74 74 75 84C76 97 83 107 91 120Z"/><path fill="#8fa6bd" d="M78 27C93 30 107 41 116 58C103 59 91 62 80 67C75 58 73 40 78 27Z"/><circle cx="62" cy="38" r="6" fill="#0d1722"/><path d="M91 94L110 18" stroke="#69e4c6" stroke-width="8" stroke-linecap="round"/><circle cx="91" cy="94" r="10" fill="#69e4c6"/><circle cx="110" cy="18" r="10" fill="#69e4c6"/></svg><strong>Rooksaga</strong><small>LOCAL • 0.1</small><button class=push onclick="el('modal').showModal()">+ Import JSON</button><button onclick="download()">Export evidence</button></nav></header>
+<main><div class=row><small>SERVICE KNOWLEDGE</small><select class=push id=picker aria-label="Select service" onchange="current=this.value;render()"></select></div>
+<div id=notice role=status></div><div id=app></div>
+<small>Offline prototype · Synthetic examples · Changes stay in this browser when storage is available. Export before closing.</small></main>
+<dialog id=modal><h2>Import observations</h2><p>Paste a JSON array from a trusted source. Use the same service ID to link records. Different values remain visible for review.</p>
+<textarea id=data rows=10 aria-label="JSON observations">[
+  {
+    "service_id": "SKY-01",
+    "source": "Operations handbook",
+    "name": "Night Sky Gallery",
+    "documentation": "If photos are missing, check the camera upload log."
+  }
+]</textarea><p id=err role=alert></p><div class=row><button onclick="el('modal').close()">Cancel</button><button class=primary onclick="ingest()">Import observations</button></div></dialog>
+<script>
+const el=id=>document.getElementById(id)
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const sample=[
+{service_id:'SKY-01',source:'Application catalogue',name:'Starlight Photo Archive',depends_on:'Image storage'},
+{serviceId:'SKY-01',source:'Deployment inventory',hostname:'skybox-01',dependency:'Image storage'},
+{service_id:'SKY-01',source:'Support notes',name:'Night Sky Gallery',documentation:'The telescope uploads photos every 15 minutes. A volunteer restarted the uploader last night.'},
+{service_id:'WEB-02',source:'Gateway inventory',name:'Garden bird camera',depends_on:'Video relay'},
+{serviceId:'WEB-02',source:'Infrastructure inventory',host:'birdcam-02',dependency:'Wireless bridge'}]
+const fields=[['first','First contact','Who do users normally contact when something goes wrong?','People usually contact the club volunteers.'],['next','Escalation','If that team cannot resolve it, who takes over?','We escalate to the equipment coordinator.'],['impact','Service impact','What stops working if this service is unavailable?','Visitors cannot see new images.']]
+function validate(rows){
+ if(!Array.isArray(rows)||!rows.length)throw Error('Expected a non-empty array.')
+ return rows.map(r=>{
+ if(!r||typeof r!=='object'||Array.isArray(r)||Object.values(r).some(x=>typeof x!=='string'||!x.trim())||!r.source||!(r.service_id||r.serviceId)||!Object.keys(r).some(k=>['name','hostname','host','dependency','depends_on','documentation'].includes(k)))throw Error('Each row needs a source, service_id and at least one name, host, dependency or documentation field. Use non-empty strings.')
+ for(let [a,b] of [['service_id','serviceId'],['host','hostname'],['dependency','depends_on']])if(r[a]&&r[b]&&r[a]!==r[b])throw Error('Conflicting fields in one row: '+a+' and '+b)
+ return r})
+}
+function id(r){return (r.service_id||r.serviceId).trim()}
+function propose(answer,key){
+ if(key==='impact')return answer
+ const m=answer.match(/(?:contact|ask|call|escalate to|go to|reach out to|forward (?:it|this) to)\s+(?:the )?([^.,;!?]+)/i)
+ return m?m[1].trim():answer
+}
+let db={rows:sample,history:[]},current='SKY-01',draft=null
+const key='rooksaga-fictional-v02'
+try{db=JSON.parse(localStorage.getItem(key))||db}catch{el('notice').textContent='Storage unavailable. Export to keep changes.'}
+function save(){try{localStorage.setItem(key,JSON.stringify(db))}catch{el('notice').textContent='Unable to save. Export to keep changes.'}render()}
+function ingest(){try{
+ const rows=validate(JSON.parse(el('data').value))
+ db.rows=[...new Map([...db.rows,...rows].map(r=>[JSON.stringify(r),r])).values()]
+ current=id(rows[0]);el('modal').close();save()
+}catch(e){el('err').textContent=e.message}}
+function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='rooksaga-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function render(){
+ draft=null
+ const ids=[...new Set(db.rows.map(id))]
+ el('picker').innerHTML=ids.map(x=>'<option '+(x===current?'selected':'')+'>'+esc(x)+'</option>').join('')
+ const rows=db.rows.filter(r=>id(r)===current),history=db.history.filter(r=>r.id===current)
+ const names=[...new Set(rows.map(r=>r.name).filter(Boolean))]
+ const facts=fields.map(([k])=>history.filter(h=>h.field===k).pop())
+ const n=facts.filter(Boolean).length
+ const next=fields.findIndex((f,i)=>!facts[i])
+ el('app').innerHTML='<h1>'+esc(names[0]||current)+'</h1><div class=row>'+esc(new Set(rows.map(r=>r.source)).size)+' sources · '+rows.length+' observations <span class='+(n===3?'ok':'gap')+'>'+(3-n)+' support gaps</span></div>'+
+ '<div class=grid><div><section><h2>Source evidence</h2>'+
+ (names.length>1?'<p class=gap>Names differ for this ID. Verify whether “'+names.map(esc).join('” and “')+'” refer to the same service.</p>':'')+
+ rows.map(r=>'<article><small>'+esc(r.source)+'</small><div>'+[r.name,r.host||r.hostname,(r.dependency||r.depends_on)?'Depends on '+(r.dependency||r.depends_on):'',r.documentation].filter(Boolean).map(esc).join('<br>')+'</div><details><summary>Original record</summary><pre>'+esc(JSON.stringify(r,null,2))+'</pre></details></article>').join('')+
+ '</section></div><div><section><div class=row><h2>Support interview</h2><small class=push>'+n+' / 3 confirmed</small></div><progress max=3 value='+n+'></progress><div id=conversation></div></section><section><h2>Support model</h2>'+
+ fields.map(([k,label],i)=>'<article><div class=row><b>'+label+'</b><button class=push onclick="ask('+i+')">'+(facts[i]?'Revise':'Answer')+'</button></div>'+(facts[i]?esc(facts[i].value):'Unknown')+'</article>').join('')+
+ (history.length?'<details><summary>Interview history ('+history.length+')</summary>'+history.slice().reverse().map(h=>'<article>'+esc(h.question)+'<p>“'+esc(h.answer)+'”</p>Confirmed as '+esc(h.value)+'<br><small>'+esc(h.time)+'</small></article>').join('')+'</details>':'')+'</section></div></div>'
+ if(next>=0)ask(next);else el('conversation').innerHTML='<aside>Three answers confirmed. Review the support model below or export the evidence.</aside>'
+}
+function ask(i){
+ const [field,label,q,hint]=fields[i]
+ draft={id:current,field,question:q}
+ el('conversation').innerHTML='<aside>'+esc(q)+'</aside><label>Your answer<textarea id=answer rows=3 placeholder="'+esc(hint)+'"></textarea></label><div class=row><button class=primary onclick="review()">Review answer</button><button onclick="ask('+((i+1)%3)+')">Next question</button></div>'
+}
+function review(){
+ const a=el('answer').value.trim();if(!a)return el('answer').focus()
+ draft.answer=a
+ el('conversation').innerHTML='<p>“'+esc(a)+'”</p><label>Proposed '+fields.find(f=>f[0]===draft.field)[1].toLowerCase()+'<input id=value value="'+esc(propose(a,draft.field))+'"></label><p>Check the wording and any exceptions before confirming.</p><div class=row><button class=primary onclick="approve()">Confirm update</button><button onclick="render()">Discard</button></div>'
+}
+function approve(){
+ const value=el('value').value.trim();if(!value)return el('value').focus()
+ db.history.push({...draft,value,time:new Date().toISOString()});save()
+}
+render()
+</script></html>

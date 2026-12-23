@@ -1,0 +1,9 @@
+{
+  "name":"ServiceNow export",
+  "identity":"sys_id",
+  "label":"name",
+  "category":"sys_class_name",
+  "fields":{"host_name":"hostname","ip_address":"address","serial_number":"serial","version":"version"},
+  "classes":{"cmdb_ci_server":"host","cmdb_ci_linux_server":"host","cmdb_ci_win_server":"host","cmdb_ci_vm_instance":"virtual-machine","cmdb_ci_business_app":"application","cmdb_ci_appl":"software-instance","cmdb_ci_service_business":"business-service","cmdb_ci_service_technical":"technical-service"},
+  "review":["cmdb_ci_service_auto"]
+}

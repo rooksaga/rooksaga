@@ -1,0 +1,199 @@
+{
+  "classes": {
+    "Compute": [
+      "Resources that run workloads or store data.",
+      "Group computing resources here. Choose a child class once you know how a resource is provisioned.",
+      "The astronomy club inventories a new processing resource as Compute until it confirms whether it is a physical host or a virtual machine."
+    ],
+    "Host": [
+      "A computer that runs an operating system and hosts workloads.",
+      "Choose Host for a physical computer or a monitored machine whose virtualization status is unknown. Reclassify the same item if you later confirm it is a virtual machine.",
+      "The mini PC beside the telescope controls the camera and runs the capture program."
+    ],
+    "Virtual machine": [
+      "A guest computer with its own operating system and virtual hardware.",
+      "Choose this when a virtualization platform identifies a distinct guest. Record its allocated memory here and connect it to its host with runs on.",
+      "The club allocates four virtual CPUs to the image-processing guest called Mosaic."
+    ],
+    "Container": [
+      "An isolated workload that shares the operating system kernel of its host.",
+      "Use it when the running environment itself matters for deployment, restart or recovery. Track the application separately if it has its own lifecycle.",
+      "The gallery web container can be recreated independently of the database container."
+    ],
+    "Storage system": [
+      "A managed resource that provides persistent storage.",
+      "Choose it when several workloads rely on the same storage or when you need to plan capacity or recovery. Keep free space as a measurement.",
+      "The Sky Archive storage appliance holds the club’s original telescope images."
+    ],
+    "Connected device": [
+      "A device on the network that does a single job.",
+      "Choose it for a camera, a remote control box or a protocol gateway, such as a bridge from Zigbee to the network, and note which kind it is. What sits behind a gateway depends on it. A computer that runs programs of its own is a Host. A device that passes on the traffic of others is a Network device.",
+      "The gateway in the dome translates for the wind sensors, so each sensor depends on it. A remote control box shows the screen of the telescope computer, and the computer keeps running without it."
+    ],
+    "Network": [
+      "Resources that connect devices and carry traffic.",
+      "Use this parent to group connectivity resources or define shared field preferences. Choose a more specific class for known devices, segments and addresses.",
+      "The club groups its dome switch, camera subnet and fixed addresses under Network."
+    ],
+    "Network device": [
+      "Equipment that forwards traffic or provides network access.",
+      "Use it for a router, switch or access point whose configuration or failure matters. A device that merely uses the network keeps its own class.",
+      "The dome switch connects three cameras to the processing computer."
+    ],
+    "Network segment": [
+      "A logical portion of a network, such as a subnet or VLAN.",
+      "Use it to describe a shared addressing or traffic boundary. Record physical placement separately under Locations.",
+      "The camera VLAN connects equipment in two buildings even though the devices have different physical locations."
+    ],
+    "IP address": [
+      "An individual network address that can be assigned or reassigned.",
+      "Create a separate item when the address has its own history or several records reference it. Otherwise keep it as an attribute. Matching addresses alone do not prove identity.",
+      "The club’s shared proxy address 192.0.2.10 serves both the gallery and booking site."
+    ],
+    "Software": [
+      "Programs, deployed copies, components and the functions they provide.",
+      "Use this parent to group software. Choose a child according to whether you mean a product, a running copy, a part or a function.",
+      "The club groups its Sky Album application, its deployment and its thumbnail module under Software."
+    ],
+    "Software instance": [
+      "One specific installation or running copy of a program.",
+      "Choose it when the version, configuration, environment or host can differ between deployments of the same application.",
+      "Sky Album in the clubroom runs version 2.1 while a separate rehearsal instance runs version 2.2."
+    ],
+    "Application": [
+      "A named software product or program considered across its deployments.",
+      "Choose it for features and documentation shared by all installations. Use Software instance for the copy that runs in one environment.",
+      "Sky Album is the photo application the club uses for both practice nights and public exhibitions."
+    ],
+    "Software component": [
+      "An identifiable module, library or plugin within a larger program.",
+      "Choose it when the part has a version, configuration or failure mode worth tracking separately. Link it to the larger program with part of.",
+      "The RAW decoder plugin inside Sky Album needs its own upgrade before a new camera can be used."
+    ],
+    "Capability": [
+      "A function that a system can perform.",
+      "Choose it when you care about what is possible even if the implementation changes. Use Software component for the code that provides it.",
+      "Automatic star alignment remains a capability of the gallery even after the club replaces the alignment plugin."
+    ],
+    "Delivery": [
+      "The resources that let someone find, reach or establish trust in an application.",
+      "Use this parent to organize the access path. Choose a child to distinguish name resolution, traffic forwarding, connection addresses and certificates.",
+      "The club groups the records, routes and certificates for its public gallery under Delivery."
+    ],
+    "Proxy route": [
+      "A forwarding rule that directs matching requests to a destination.",
+      "Use it when a proxy configuration identifies an incoming name or path and the backend that receives the request. DNS resolution alone cannot establish this link.",
+      "The gallery rule forwards requests for gallery.example to the image server on port 8443."
+    ],
+    "DNS record": [
+      "A published or local DNS entry with a name, record type and value.",
+      "Use it to track how a name resolves. Keep different names separate even when they share an address.",
+      "The A record for gallery.example points to 192.0.2.10, the club’s shared proxy."
+    ],
+    "Endpoint": [
+      "A specific address where a client can contact a program or service.",
+      "Use it when the protocol, host, port or path matters for access or testing. A proxy route can point to an endpoint.",
+      "The gallery proxy sends requests to https://images.example:8443 on the club network."
+    ],
+    "Certificate": [
+      "A digital credential that binds a public key to an identity.",
+      "Track one when expiry, renewal or use across several endpoints matters. Record public details such as issuer and expiry. Never store private keys here.",
+      "The certificate for gallery.example needs renewal before the club’s annual exhibition."
+    ],
+    "Service": [
+      "An outcome or ongoing function that someone relies on.",
+      "Use this parent to group services. Choose Business service for a member-facing outcome or Technical service for a function used by other systems.",
+      "The club groups both member photo sharing and the image storage it relies on under Service."
+    ],
+    "Business service": [
+      "An outcome delivered to people, including members of a volunteer group.",
+      "Choose it when you can explain what users would lose in everyday language, even if the underlying technology changes.",
+      "Members can reserve telescope time. The booking service continues to exist if the club changes scheduling applications."
+    ],
+    "Technical service": [
+      "An operational function that applications or other services consume.",
+      "Use it to describe infrastructure by the function it delivers. Connect it to the actual equipment or software that provides it.",
+      "Image storage provides durable access to photographs even when the club replaces the storage appliance."
+    ]
+  },
+  "failure": {
+    "relationships": {
+      "depends-on": "yes",
+      "runs-on": "yes",
+      "routes-to": "unclear",
+      "part-of": "unclear",
+      "supports": "no",
+      "monitors": "no"
+    },
+    "not_modelled": [
+      "Network segment",
+      "IP address",
+      "DNS record",
+      "Certificate"
+    ]
+  },
+  "excluded_endpoints": {
+    "runs-on": {
+      "from": [
+        "IP address",
+        "Network segment",
+        "DNS record",
+        "Certificate"
+      ],
+      "to": [
+        "IP address",
+        "Network segment",
+        "DNS record",
+        "Certificate"
+      ]
+    },
+    "routes-to": {
+      "from": [
+        "Certificate"
+      ],
+      "to": [
+        "Certificate"
+      ]
+    },
+    "monitors": {
+      "from": [
+        "IP address",
+        "Network segment",
+        "DNS record",
+        "Certificate"
+      ]
+    }
+  },
+  "relationships": {
+    "depends on": [
+      "The first item needs the second to deliver an intended function.",
+      "Start with what would be affected. Use this link when losing the second item would stop or materially degrade that function. Record the impact.",
+      "Telescope booking → depends on → Calendar database. Without the database, members cannot reserve a slot."
+    ],
+    "runs on": [
+      "The first item executes inside or on the second item.",
+      "Start with the workload and select its actual execution environment. Use deployment evidence to confirm placement.",
+      "Sky Album rehearsal instance → runs on → Mosaic virtual machine. The deployment record identifies Mosaic as its host."
+    ],
+    "supports": [
+      "The first item helps the second deliver an outcome.",
+      "Start with the contributor. Use this when the contribution is known but a strict dependency is unproven. This link never assigns a responsible person.",
+      "Cloud forecast display → supports → Public observing night. Volunteers can still run the event using a manual forecast."
+    ],
+    "routes to": [
+      "The first item forwards requests or traffic to the second.",
+      "Start with the forwarding rule or device and choose the receiving endpoint. Verify the destination in the routing configuration.",
+      "Gallery proxy rule → routes to → Image server endpoint. The proxy sends gallery requests to port 8443."
+    ],
+    "monitors": [
+      "The first item checks the health or behavior of the second.",
+      "Start with the observing system or check. Select the item it tests. Monitoring gives no evidence of hosting or responsibility.",
+      "Observatory health check → monitors → Gallery endpoint. The check requests the gallery page every five minutes."
+    ],
+    "part of": [
+      "The first item is a constituent of a larger whole.",
+      "Start with the component and select the whole it belongs to. Use Locations for physical placement and runs on for execution.",
+      "RAW decoder plugin → part of → Sky Album. The plugin is one component of the application."
+    ]
+  }
+}

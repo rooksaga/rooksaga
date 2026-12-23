@@ -1,0 +1,284 @@
+"""Two types of agents in an invented stargazing club. A personal one has the rights of its person and only suggests. A machine has those of its group."""
+import asyncio
+import json
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+from uuid import uuid4
+
+import httpx
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+tenant, login = uuid4().hex, uuid4().hex
+os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
+from fastapi.testclient import TestClient
+import agents
+import groups
+import logs
+import people
+import personal
+from api import app, connect, identity
+from auth import Principal
+
+web = TestClient(app)
+HOME, ISSUER = "https://login.example.org/application/o/web/", "https://login.example.org/application/o/agents/"
+KEY = rsa.generate_private_key(public_exponent=65537,key_size=2048)
+PUBLIC = jwt.algorithms.RSAAlgorithm.to_jwk(KEY.public_key(),as_dict=True) | dict(kid="demo",use="sig")
+ENV = dict(AUTH_PLUGIN="oidc",OIDC_ISSUER=HOME,OIDC_ORIGIN="https://club.example.org",OIDC_CLIENT_ID="web",OIDC_CLIENT_SECRET="fixture",
+           OIDC_GROUP="observers",OIDC_READER_GROUP="visitors",OIDC_ADMIN_GROUP="board",OIDC_AGENT_GROUP="robots",OIDC_TENANT=tenant)
+SKY, VEGA = HOME+"#7", HOME+"#8"
+
+
+def call(method, path, body=None, code=200):
+    r = web.request(method,path,auth=("chair",login),json=body,headers={"X-Rooksaga":"1"})
+    assert r.status_code == code, (path,r.status_code,r.text[:400])
+    return r.json()
+
+
+def page(account, method, path, body=None, code=200, role="administrator"):
+    """The same page as this person sees it after signing in at the provider."""
+    app.dependency_overrides[identity] = lambda:Principal(tenant,account,"sky",role)
+    try:
+        return call(method,path,body,code)
+    finally:
+        app.dependency_overrides.pop(identity)
+
+
+def store(action):
+    call("POST","/apps/mcp/"+action,dict(revision=next(a for a in call("GET","/apps")["apps"] if a["id"] == "mcp")["revision"]))
+
+
+def save(kind, **v):
+    return call("POST","/inventory",dict(revision=call("GET","/inventory")["revision"],kind=kind,reason="Checked",**v)).get("ref")
+
+
+def bearer(sub="7", groups=("board",), age=0, name="sky@club.example"):
+    now = int(time.time())-age
+    return jwt.encode(dict(iss=ISSUER,sub=sub,aud="agents",azp="agents",scope="openid profile",groups=list(groups),iat=now,exp=now+3000,preferred_username=name),
+                      KEY,algorithm="RS256",headers={"kid":"demo"})
+
+
+def provider(self, request):
+    return httpx.Response(200,json={"keys":[PUBLIC]} if str(request.url).endswith("keys") else dict(issuer=ISSUER,jwks_uri=ISSUER+"keys"),request=request)
+
+
+# What a program calls itself is cut to a harmless label.
+for said,label in {"Claude-User/1.0 (x)":"Claude-User","openai-mcp/1.0.0":"openai-mcp","python":"python","Mozilla/5.0 (X)":personal.UNNAMED,"":personal.UNNAMED,"<img src=x>/1":personal.UNNAMED,
+                   "a"*200:personal.UNNAMED,"x\ny/1":personal.UNNAMED}.items():
+    assert personal.program(said) == label, said
+
+store("install"); store("enable")
+dome = save("item",name="Dome",category="Host")
+robin, sky = (call("POST","/directory",dict(kind="user",name=n))["id"] for n in ("Robin","Sky Bright"))
+guide = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Dome guide",markdown="Close it.",steward=robin,links=[dict(kind="item",ref=dome)]))["article"]
+comet = call("POST","/graph/records",dict(type="entity",kind="Agent",name="Comet",evidence="Club decision",authority="Club"))["id"]
+with connect() as db:
+    people.write(db,tenant,SKY,"sky","linked",sky,"chair")
+
+
+async def main():
+    shown = dict(host="dome",minutes=60,read=1,full=False,rows=[dict(text="Disk is full",where="app",level="error",count=1,last=datetime.now(timezone.utc))],more=0,hidden=0)
+    asked = []
+    def look(connect, tenant, ref, minutes, who):
+        asked.append((ref,minutes,who)); return shown, None
+    async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.ASGITransport(app),base_url="http://localhost") as client:
+        with patch.dict(os.environ,ENV), patch.object(httpx.HTTPTransport,"handle_request",provider), patch.object(logs,"look",look):
+            call("POST","/agents/provider",dict(revision=call("GET","/agents/access")["revision"],client_id="agents",issuer=ISSUER))
+
+            rules = lambda **v:call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | v)
+
+            async def rpc(token, method="tools/call", program="Claude-User/1.0", **params):
+                return await client.post("/mcp",json=dict(jsonrpc="2.0",id=1,method=method,params=params),
+                                         headers={"Accept":"application/json, text/event-stream","Authorization":"Bearer "+token,"User-Agent":program})
+
+            async def ask(token, name, /, program="Claude-User/1.0", **arguments):
+                r = await rpc(token,name=name,arguments=arguments,program=program)
+                if r.status_code != 200:
+                    return r.status_code
+                result = r.json()["result"]; text = result["content"][0]["text"]
+                return text if result.get("isError") else json.loads(text)
+
+            async def tools(token, program="Claude-User/1.0"):
+                return {t["name"] for t in (await rpc(token,"tools/list",program=program)).json()["result"]["tools"]}
+
+            # Each person's assistant has what this person has, by the role of this moment.
+            # Off until an administrator allows it, and off again at once.
+            assert await ask(bearer(),"about") == 401 and not page(SKY,"GET","/me/assistants")["on"]
+            page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
+            for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
+            call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
+            reads = {"about","search","get_item","get_article","get_context","list_gaps","browse","get_live_state","my_tasks"}
+            mine, small = bearer(), bearer("8",["visitors"],name="vega")
+            assert await tools(mine) == reads | {"my_questions","write_down","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal"}
+            assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down"}
+            hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","provider") and "suggests" in hello["may"]
+            assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
+            # No tool accepts, publishes, gives a right or answers in the place of a person.
+            import mcp_server
+            assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine)
+            assert not any(w in t for t in await tools(mine) for w in ("accept","decide","publish","grant","token","key","answer"))
+
+            # Log messages: the assistant of an administrator, as long as this person is one.
+            assert (await ask(mine,"read_log",id=dome,minutes=1440))["rows"][0]["text"] == "Disk is full" and asked == [(dome,1440,"assistant:"+SKY)]
+            assert "does not include" in await ask(small,"read_log",id=dome) and len(asked) == 1
+            assert "does not include" in await ask(bearer(groups=["visitors"]),"read_log",id=dome) and len(asked) == 1
+            # A later sign-in on the web with a smaller role counts at once. It can never make the role bigger.
+            old = bearer(age=600)
+            with connect() as db:
+                groups.remember(db,Principal(tenant,SKY,"sky","reader"),"reader",[])
+            assert "does not include" in await ask(old,"read_log",id=dome) and "read_log" not in await tools(old)
+            with connect() as db:
+                groups.remember(db,Principal(tenant,VEGA,"vega","administrator"),"administrator",[])
+            assert "read_log" not in await tools(bearer("8",["visitors"],age=600))
+            with connect() as db:
+                groups.remember(db,Principal(tenant,SKY,"sky","administrator"),"administrator",[])
+
+            # The own tasks, found by the account of the web sign-in, and only those of this person.
+            due = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Mirror care",markdown="Wipe it.",steward=sky,links=[],cadence=30))
+            with patch("articles.may_be_steward",lambda e:True):
+                told = await ask(mine,"my_tasks"); assert told["known"] and all(set(t) <= {"kind","title","ask","why","since","overdue","later","shared","taken_name"} for t in told["tasks"])
+            seen_on_page = [t["title"] for t in page(SKY,"GET","/tasks")["tasks"] if t["mine"]]
+            assert [t["title"] for t in told["tasks"]] == seen_on_page and not (await ask(small,"my_tasks"))["known"]
+
+            # It suggests in the name of its person, without a delegation. Nothing changes until the person accepts.
+            before = call("GET","/inventory")["revision"]; item = await ask(mine,"get_item",id=dome)
+            made = await ask(mine,"propose_change",action="retire_item",item=dome,revision=call("GET","/inventory")["item"][dome]["revision"],reason="Gone",evidence="Sold in May")
+            assert made["status"] == "waiting" and call("GET","/inventory")["revision"] == before, made
+            waits, = call("GET","/proposals")["open"]; assert waits["by"] == "assistant:"+SKY and waits["part"] is None
+            assert call("GET","/people/names")["assistant:"+SKY] == "Sky Bright, through an assistant"
+            assert "waits already" in await ask(mine,"propose_change",action="retire_item",item=dome,revision=call("GET","/inventory")["item"][dome]["revision"],reason="Gone",evidence="Sold in May")
+            assert "does not include" in await ask(small,"propose_change",action="retire_item",item=dome,revision=1,reason="x",evidence="x")
+            assert [p["proposal"] for p in (await ask(mine,"get_proposal"))["proposals"]] == [made["proposal"]]
+            page(SKY,"POST","/proposals/"+made["proposal"],dict(outcome="rejected",reason="Still in use"))
+            assert (await ask(mine,"get_proposal"))["proposals"][0]["answer"] == "Still in use"
+            again = await ask(mine,"propose_change",action="create_item",name="Lamp",class_id=next(c["id"] for c in (await ask(mine,"list_choices"))["classes"] if c["name"].endswith("Host")),purpose="Light",reason="Seen",evidence="In the shed")
+            ref = page(SKY,"POST","/proposals/"+again["proposal"],dict(outcome="accepted"))["ref"]
+            told = call("GET","/inventory/history/item/"+ref)[0]; assert (told["actor"],told["proposed_by"]) == (SKY,"assistant:"+SKY)
+            draft = await ask(mine,"propose_article_change",id=guide,revision=1,markdown="Close it slowly.",reason="It squeaks")
+            assert draft["status"] == "waiting" and (await ask(mine,"get_article",id=guide))["article_text"]["markdown"].strip().endswith("Close it.")
+            with connect() as db:
+                assert db.execute("SELECT author,status FROM knowledge_revision WHERE article=%s ORDER BY revision DESC LIMIT 1",(guide,)).fetchone() == dict(author="assistant:"+SKY,status="draft")
+            # The database itself allows no suggestion from both or from nobody.
+            for agent,person in ((comet,SKY),(None,None)):
+                try:
+                    with connect() as db:
+                        db.execute("""INSERT INTO proposal(id,tenant,agent,person,caller,change,base,reason,evidence,delegation,delegation_revision)
+                            VALUES (%s,%s,%s,%s,'x','{}','{}','x','x',%s,1)""",(uuid4(),tenant,agent,person,uuid4()))
+                    raise SystemExit("accepted")
+                except Exception as wrong:
+                    assert "proposal_from_one" in str(wrong)
+
+            # Personal access: what the person leaves each assistant, and all of them.
+            mine_page = lambda who=SKY,role="administrator":page(who,"GET","/me/assistants",role=role)
+            names = lambda d:[(p["way"],p["program"]) for p in d["programs"]]
+            d = mine_page(); assert d["on"] and d["days"] == 30 and d["address"] == "https://club.example.org/mcp" and d["client_id"] == "agents" and d["suggests"] and names(d) == [("provider","Claude-User")]
+            assert names(mine_page(VEGA,"reader")) == [("provider","Claude-User")] and mine_page(HOME+"#9","reader")["programs"] == []
+            def leave(way, program, state, code=200, revision=None, **more):
+                now = mine_page(); row = now["all"] if not program else next((p for p in now["programs"] if (p["way"],p["program"]) == (way,program)),dict(revision=0))
+                page(SKY,"POST","/me/assistants",dict(way=way,program=program,state=state,revision=row["revision"] if revision is None else revision,**more),code)
+            claude = ("provider","Claude-User")
+            leave(*claude,"read"); narrow = await tools(mine)
+            assert narrow == reads | {"my_questions","read_log","list_choices","get_proposal"} and "Only reads" in (await ask(mine,"about"))["may"]
+            for tool,values in (("propose_change",dict(action="retire_item",item=dome,reason="x",evidence="x")),("propose_article",dict(item=dome,title="x",markdown="x",reason="x")),("send_feedback",dict(kind="idea",id=dome,revision=1,text="x"))):
+                assert "does not include" in await ask(mine,tool,**values), tool
+            assert "propose_change" in await tools(mine,"openai-mcp/1.0")
+            leave(*claude,"off"); assert await ask(mine,"about") == 401 and (await ask(mine,"about",program="openai-mcp/1.0"))["you"] == "sky"
+            leave(*claude,"suggest",409,revision=0); leave("provider","Somebody else","off",404); leave("key","Claude-User","off",404); leave("","Claude-User","off",404); leave(*claude,"everything",422)
+            # Nothing for all of them wins, also over a new name and over a later "suggest" for one.
+            leave("","","off"); leave(*claude,"suggest"); page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
+            assert [await ask(mine,"about",program=p) for p in ("Claude-User/1.0","openai-mcp/1.0","New one/2","")] == [401]*4 and (await ask(small,"about"))["you"] == "vega"
+            leave("","","read"); assert "propose_change" not in await tools(mine); leave("","","suggest"); assert "propose_change" in await tools(mine)
+
+            # A connection lasts as long as the administrator said. Limiting it does not extend it, renewing does.
+            page(SKY,"POST","/me/assistants",dict(way="key",program="x",state="read",revision=0,renew=True),404)
+
+            # A personal key: shown once, kept as a hash, with the rights of its person.
+            made = page(SKY,"POST","/me/assistants/keys",dict(program="Desk")); key = made["token"]
+            assert key.startswith(personal.PREFIX) and key not in json.dumps(mine_page()) and set(await tools(key)) == await tools(mine)
+            hello = await ask(key,"about",program="anything/1"); assert (hello["you"],hello["signed_in_with"],hello["profile"]) == ("sky","key","personal")
+            with connect() as db:
+                assert key not in json.dumps(db.execute("SELECT * FROM personal_key").fetchall(),default=str)
+            for wrong in (key+"x",personal.PREFIX+"x",personal.PREFIX): assert await ask(wrong,"about") == 401
+            for wrong in ("",  "   ","x"*41,"a\nb"): page(SKY,"POST","/me/assistants/keys",dict(program=wrong),422)
+            leave("key","Desk","read"); assert "propose_change" not in await tools(key) and "propose_change" in await tools(mine); leave("key","Desk","suggest")
+            # The same name again replaces it. Somebody else cannot end it.
+            new = page(SKY,"POST","/me/assistants/keys",dict(program="Desk"))["token"]; assert await ask(key,"about") == 401 and (await ask(new,"about"))["you"] == "sky"
+            at = next(p["key"] for p in mine_page()["programs"] if p["way"] == "key"); page(VEGA,"POST",f"/me/assistants/keys/{at}/end",{},404,role="reader")
+            # The role of the last sign-in counts, and nobody without one gets a key.
+            with connect() as db:
+                groups.remember(db,Principal(tenant,SKY,"sky","reader"),"reader",[])
+            assert await tools(new) == reads | {"send_feedback"}
+            with connect() as db:
+                groups.remember(db,Principal(tenant,SKY,"sky","administrator"),"administrator",[])
+            assert "read_log" in await tools(new); page(HOME+"#9","POST","/me/assistants/keys",dict(program="Desk"),409,role="reader")
+            with patch.dict(os.environ,OIDC_ISSUER="https://new.example.org/"):
+                assert await ask(new,"about") == 401
+            assert await ask(new,"about") != 401
+            # Stopped for everybody, and allowed again.
+            rules(on=False); assert [await ask(t,"about") for t in (new,mine)] == [401,401] and mine_page()["on"] is False; rules()
+            assert (await ask(new,"about"))["you"] == "sky"
+            # What the administrator sees, and ending all keys of a person. A refused sign-in does the same.
+            seen = call("GET","/agents/personal"); assert {(c["account"],c["way"],c["program"]) for c in seen["connections"]} >= {(SKY,"key","Desk"),(SKY,"provider","Claude-User"),(VEGA,"provider","Claude-User")} and new not in json.dumps(seen)
+            page(SKY,"POST","/agents/personal/end",dict(account=SKY),403,role="reviewer"); assert call("POST","/agents/personal/end",dict(account=SKY)) == {"ended":1} and await ask(new,"about") == 401
+            last = page(SKY,"POST","/me/assistants/keys",dict(program="Desk"))["token"]; assert (await ask(last,"about"))["you"] == "sky"
+            with connect() as db:
+                assert personal.end_keys(db,tenant,SKY,SKY) == 1 and personal.end_keys(db,tenant,SKY,SKY) == 0
+            assert await ask(last,"about") == 401
+            for n in range(personal.KEYS): page(VEGA,"POST","/me/assistants/keys",dict(program=f"Lamp {n}"),role="administrator")
+            page(VEGA,"POST","/me/assistants/keys",dict(program="One more"),409)
+
+            # The time that a connection lasts, without waiting for it.
+            with connect() as db:
+                now = db.execute("SELECT now() AS at").fetchone()["at"]
+                def since(program, age, days):
+                    db.execute("INSERT INTO personal_access(tenant,account,way,program,state,since) VALUES (%s,%s,'provider',%s,'read',%s)",(tenant,SKY,program,now-timedelta(days=age)))
+                    return personal.signed_in(db,tenant,SKY,program,days)
+                assert [since("Clock",*v) for v in ((29,30),(31,30),(31,90),(8,7))] == ["read",None,"read",None]
+                for name,age,left in (("old",31,30),("short",10,30),("long",10,365)):
+                    db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at,recorded_at) VALUES (%s,%s,%s,'sky',%s,%s,%s)",
+                               (tenant,agents.digest(personal.PREFIX+name+tenant),SKY,name,now+timedelta(days=left-age),now-timedelta(days=age)))
+            use = lambda n:ask(personal.PREFIX+n+tenant,"about")
+            assert await use("old") == 401 and await use("short") != 401 and await use("long") != 401
+            rules(days=7); assert await use("short") == 401 and await use("long") == 401
+            rules(days=365); assert await use("short") != 401 and await use("old") == 401; rules()
+            leave("provider","Clock","suggest"); assert next(p for p in mine_page()["programs"] if p["program"] == "Clock")["over"] is False
+            with connect() as db:
+                db.execute("INSERT INTO personal_access(tenant,account,way,program,state,since) VALUES (%s,%s,'provider','Clock','read',%s)",(tenant,SKY,now-timedelta(days=40)))
+            leave("provider","Clock","suggest"); assert await ask(mine,"about",program="Clock/1") == 401
+            leave("provider","Clock","suggest",renew=True); assert (await ask(mine,"about",program="Clock/1"))["you"] == "sky"
+            # Somebody who left has no assistants, whatever the last role was.
+            with patch("people.links",lambda db,t:{SKY:dict(state="linked",person=sky)}), patch("articles.directory",lambda db,t:{sky:dict(active=False)}), connect() as db:
+                assert personal.person_now(db,tenant,SKY,"sky") is None
+
+            # A machine agent has the role of its group. Log messages are a right of their own, and off at first.
+            group = call("POST","/agents/groups",dict(name="Night watch",profile="consult"))["group"]
+            call("POST","/agents/members",dict(agent=comet,group=group)); call("POST","/agents/tokens",dict(agent=comet,device="shed",days=1),422)
+            # A new one gets its record, somebody responsible and its group in one step, or nothing at all.
+            for wrong in (dict(party=str(uuid4())),dict(group=str(uuid4())),dict(name=" "),dict(name="Comet")):
+                call("POST","/agents/new",dict(name="Halley",party=robin,group=group) | wrong,422)
+            halley = call("POST","/agents/new",dict(name="Halley",party=robin,group=group))["agent"]; d = call("GET","/agents/access")
+            assert sorted(d["agents"].values()) == ["Comet","Halley"] and d["members"][halley] == group and [c["name"] for c in d["charge"][halley]] == ["Robin"]
+            page(SKY,"POST","/agents/new",dict(name="Lyra",party=robin,group=group),403,role="reviewer")
+            call("POST","/agents/charge",dict(agent=comet,party=robin)); key = call("POST","/agents/tokens",dict(agent=comet,device="shed",days=1))["token"]
+            assert "read_log" not in await tools(key) and "does not include" in await ask(key,"read_log",id=dome) and "does not include" in await ask(key,"my_tasks")
+            revision = lambda:next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == group)
+            for wrong in (dict(profile="consult",rights=["everything"]),dict(profile="guest",rights=["logs"])):
+                call("POST","/agents/groups",dict(group=group,revision=revision(),name="Night watch",**wrong),422)
+            call("POST","/agents/groups",dict(group=group,revision=revision(),name="Night watch",profile="consult",rights=["logs"]))
+            assert (await ask(key,"read_log",id=dome))["read"] == 1 and asked[-1][2] == "agent:"+comet and "log messages" in (await ask(key,"about"))["may"]
+            assert "does not include" in await ask(key,"my_tasks")
+            call("POST","/agents/groups",dict(group=group,revision=revision(),name="Night watch",profile="consult")); assert "does not include" in await ask(key,"read_log",id=dome)
+            # An account of an agent never becomes a person, in either form of the account.
+            with connect() as db:
+                db.execute("INSERT INTO agent_account(tenant,account,name,agent,actor) VALUES (%s,%s,'x',%s,'chair')",(tenant,HOME+"#21",comet))
+                people.write(db,tenant,HOME+"#21","x","waiting",None,"chair")
+            assert await ask(bearer("21"),"about") == 401 and await ask(bearer(groups=["board","robots"]),"about") == 401
+
+            # Both types are told apart, with names and without a question or an answer.
+            d = call("GET","/agents/access"); calls = d["calls"]
+            assert {bool(c["program"]) for c in calls if c["profile"] == "personal"} == {True} and {c["program"] for c in calls if c["name"].startswith("Comet")} == {""} and "Disk is full" not in json.dumps(d)
+
+asyncio.run(main())
+print("PASS a personal agent has the rights of its person and only suggests, a machine agent has those of its group")

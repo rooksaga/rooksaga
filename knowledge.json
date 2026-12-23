@@ -1,0 +1,93 @@
+[
+  {
+    "topic":"Shared graph",
+    "id":"who-can-act-for-a-service","title":"Who can act for a service?",
+    "intro":"Open Map to connect people, teams, services, offerings and reviewable evidence. These records describe this signed-in organization. They do not create new login credentials.",
+    "sections":[
+      ["Organization and organizational unit","Create an Organization for a stargazing club and an Organizational unit for its outreach department. Use belongs to for the reporting hierarchy. An organization record remains within the current tenant."],
+      ["Person, user and user account","Create Person for a volunteer and User account for their login. Link the person with signs in as. A directory user can represent that person through represents and participate in groups. Create a group for the weekend guides."],
+      ["Role and assignment","A Role describes a duty such as observing coordinator. Assign a person or group to that role for a service until the end of a season. A duty alone never authorizes a login or an agent action."],
+      ["Service and offering","Create Telescope booking under Inventory → Services. Under People → Responsibilities, choose a steward and add a Weekend offering. Open Map → Portfolio to document its outcome, support arrangements, criticality and commitments."],
+      ["Accountability and support","Use accountable for when a person accepts responsibility for the booking service. Use supports when a group provides assistance. Use consumes when a school club uses the Weekend offering. Record who confirmed each claim."],
+      ["Agent and service account","Register an Agent for a camera assistant and a Service account for its automation identity. Use uses account to document that link and supervises for the human reviewer. Only the configured identity binding controls agent access."],
+      ["Verify a connection","Select a connection in Explore and record its authoritative source, evidence, origin, dates and confidence. Confidence is a reviewer estimate. An inferred connection requires human review. Recheck a connection when the source has changed."],
+      ["Draft delegation","An active, bound agent can read published articles and the organization graph. Grant Propose draft for a specific article with an exclusive end date. A proposal becomes a draft. An administrator reviews and publishes it. Check Activity for changes and retire an assignment to end it early."]]
+  },
+  {
+    "topic":"Start here",
+    "id":"what-would-stop-working","title":"What would stop working?",
+    "intro":"Begin with an outcome that matters to someone. A longer list of machines rarely answers that question on its own.",
+    "sections":[
+      ["Start with one service","Members of a fictional astronomy club want to reserve time at the telescope. Create a Business service called Telescope booking. For its purpose, write “Members reserve observing time without overlapping sessions.”"],
+      ["Follow one dependency","The club’s booking page checks an observing calendar before confirming a reservation. Add the calendar as a Software instance. Link Telescope booking → depends on → Observing calendar. Record how you verified the link."],
+      ["Leave room for doubt","A volunteer fixed the calendar once. That tells us who helped that night. Ask who normally maintains the service before making an assignment."],
+      ["Try it","Open the exchange example in Portability. Preview the two items and their dependency. You can inspect the whole example without saving anything."]]
+  },
+  {
+    "topic":"Modeling",
+    "id":"choose-a-class-and-read-a-relationship-both-ways","title":"Choose a class and read a relationship both ways",
+    "intro":"A class describes a kind of thing. A relationship connects two particular things. Use the Guide for definitions and examples for every built-in class and relationship.",
+    "sections":[
+      ["Application or software instance?","Sky Album is the application the club chose. Sky Album rehearsal is one installation with its own version and host. Create both when you need to answer questions at both levels."],
+      ["Outcome or component?","Sharing images is a business service. Image storage is a technical service. A particular storage appliance is a storage system. Replacing the appliance need not change the service."],
+      ["Read the arrow","The gallery depends on storage. Read backwards, storage is required by the gallery. Use supports when a contribution is known but the impact of its loss is uncertain."],
+      ["Keep location separate","A site can contain a room and a rack. A network group can span two sites. Only assign a physical location when the evidence supports it."]]
+  },
+  {
+    "topic":"Evidence",
+    "id":"resolve-duplicate-records-without-losing-the-source","title":"Resolve duplicate records without losing the source",
+    "intro":"A name or an address can suggest a match. Several unrelated sites can share one proxy address.",
+    "sections":[
+      ["Identity stays local to the source","The camera log and the equipment register can both have record 7. Use a different namespace for each source and reuse that namespace for later exports from it."],
+      ["Review before linking","Compare the serial number, location and purpose. Link two observations to one item only after review. Undoing a link keeps the item and history. A repeated file does not create another copy of an already accepted record."],
+      ["Choose authority by field","A virtualization platform may know allocated memory. The monitoring system may see memory in use. These are different fields. Under Field sources choose the primary for each exact field name. A parent rule passes down unless a child overrides it."],
+      ["Review a possible match","Evidence → Duplicates explains shared identity signals. A shared IP can belong to a gateway. Check another source before declaring the same identity or distinct identities. Both records and their history remain available."],
+      ["Connect Proxmox VE","Install Proxmox VE in App Store and expand the permission guide. Use the same cluster alias after moving to another API node. Preview in Evidence → Discovery. A guest ID is stable across a move but can be reused after deletion. Review a changed name before accepting."],
+      ["Choose the correct source","Proxmox leads on compute capacity, guest IDs, placement and power state. Manual entries lead on purpose and ownership. Settings → Field sources lets an administrator override an attribute for a class. A secondary observation remains visible."],
+      ["Read provisional values carefully","Manual data normally takes priority. Node64 is secondary unless a field rule gives it priority. Missing primaries leave provisional values. Equally ranked conflicting values remain unresolved. Expand a field to inspect the observations."]]
+  },
+  {
+    "topic":"Interoperability",
+    "id":"understand-the-open-model-and-its-boundaries","title":"Understand the open model and its boundaries",
+    "intro":"The Open Service Knowledge Model is a versioned draft. The goal is for independent tools to read and produce service knowledge without requiring this application.",
+    "sections":[
+      ["A small shared vocabulary","The catalog assigns stable keys to classes, attributes and directed relationships. The exchange schema describes a portable document. The reference validator checks identifiers, tree cycles and relationship endpoints."],
+      ["What stays local","A deployment keeps its own credentials, decisions, field priorities and history. The exchange shares current reviewed inventory and evidence. It does not replace a database backup."],
+      ["Where mappings live","Adapters describe source fields and candidate classes. The inventory reviewer can override the proposed class, location and field mapping. Provider terminology stays outside the common vocabulary."],
+      ["How to contribute","Propose an original definition, a useful example, a counterexample and tests. Explain the effect on older files and existing implementations. An independent implementation and public review are milestones still ahead."]]
+  },
+  {
+    "topic":"Migration",
+    "id":"move-records-from-another-platform","title":"Move records from another platform",
+    "intro":"Use an authorized, minimized export. Keep the original file safe. The migration assistant needs no credentials for your previous platform.",
+    "sections":[
+      ["Start small","Choose a service with known dependencies. Export a small batch using stable identifiers and raw reference values. Remove secrets, personal notes and unrelated columns before choosing a file. Preview sends the file to this installation for processing."],
+      ["Review the profile","The optional ServiceNow file profile suggests classes for selected records. A portfolio application may map to Application. A deployed service stack may cover several instances. Review that case manually. The profile does not certify equivalence or affiliation."],
+      ["Compare the result","Check source counts, possible matches, unrecognized classes and omitted columns. Review each proposed record. For exchange files, map both endpoints before accepting a relationship. Inspect the result in Inventory and rerun the preview."],
+      ["Plan for reversal","You can undo a source link or a relationship from the item. Undo does not delete created items or restore an entire system. Keep backups for full recovery."]]
+  },
+  {
+    "topic":"AI and privacy",
+    "id":"use-ai-to-ask-better-questions","title":"Use AI to ask better questions",
+    "intro":"Manual modeling works without an AI provider. A proposed question is an invitation to investigate.",
+    "sections":[
+      ["Ask about a gap","If booking only has a link to the calendar, ask how people sign in and what happens during an outage. Confirm the answer with someone who knows the service."],
+      ["What leaves this installation","When an administrator confirms a service question request, the configured model receives a prompt with broad built-in categories of outgoing connections. It excludes names, raw evidence, addresses and custom labels. The provider may charge for generation."],
+      ["Draft an article","Review the exact prompt before sending a confirmed interview to the configured model. Interview text can contain sensitive details. Check the proposed Markdown and images before publishing. The provider may charge for generation."],
+      ["Publish a procedure","Write Markdown and paste a screenshot with descriptive alt text. Save a draft for administrators or publish for everyone in the organization. Each save preserves a revision. Restore an earlier version as a draft."],
+      ["Share guidance","Attach a recovery procedure to a service or application. For a common policy, attach it to a class or location and include descendants. Check Quality for review dates, gaps and conflicting observations. Explore Dependencies to trace service impact."],
+      ["Choose review responsibility","Add a user or group on the People page. Set a service knowledge steward under People → Responsibilities. A weekend telescope booking offering can follow the same team or use a different steward. Select Follow when editing its guidance. An independent safety procedure can have a direct steward."],
+      ["Trace the reason","Open Map to trace an article to its offering, service, team and members. Use Dependencies to explore possible change impact. Coverage counts current dated guidance on a service and its direct dependencies. It cannot certify that a procedure is correct."],
+      ["Review agent contributions","Treat generated text as a draft. Check the original evidence, applicability, review date and impact before publishing. Article text is reference material and never grants permission to run an action. In Quality you can preview the text sent for gap analysis or comparison."],
+      ["Keep control","Enable a provider in App Store only after reviewing its terms. Never put access keys in inventory fields. AI suggestions cannot accept a proposal or change a relationship."]]
+  },
+  {
+    "topic":"Rights and references",
+    "id":"reuse-the-draft-responsibly","title":"Reuse the draft responsibly",
+    "intro":"The original specification text is available under CC BY 4.0. The catalog, schema, synthetic fixture, validator and conformance tests use Apache License 2.0.",
+    "sections":[
+      ["Credit the authors","When sharing adapted specification text, credit the Rooksaga contributors, include the license link, identify the draft and describe changes. Keep applicable notices when sharing the tools."],
+      ["Check the scope","These permissions apply to the identified original files only. They do not cover the surrounding application, third-party specifications, external brands or another organization’s data. Check your rights to export and reuse material."],
+      ["Read the reference register","JSON Schema defines the exchange dialect. W3C provenance and validation work informs parts of the design. Other models are comparison points. The project claims no endorsement or formal standards status."]]
+  }
+]

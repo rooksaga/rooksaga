@@ -1,0 +1,232 @@
+"""An invented stargazing club. Each person sees what waits for them and why, and nothing they should not."""
+import json
+import os
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
+from uuid import uuid4
+
+tenant, token = uuid4().hex, uuid4().hex
+roles = {"chair":"administrator","Robin":"reviewer","Kim":"reviewer","Vega":"reviewer","Altair":"reader","helper":"agent"}
+accounts = {n:dict(tenant=tenant,token=token,role=r) for n,r in roles.items()}
+accounts["elsewhere"] = dict(tenant="other-"+tenant,token=token,role="administrator")
+os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
+                  ACCOUNTS=json.dumps(accounts),GRAPH_AGENTS=json.dumps({"camera":"basic:helper"}))
+from fastapi.testclient import TestClient
+from api import app, connect
+
+client = TestClient(app)
+today, now = date.today(), datetime.now(timezone.utc)
+
+
+def call(name, method, path, body=None, code=200):
+    r = client.request(method,path,auth=(name,token),headers={"X-Rooksaga":"1"},json=body)
+    assert r.status_code == code, (name,path,r.status_code,r.text)
+    return r.json()
+
+
+def post(path, body, code=200, by="chair"):
+    return call(by,"POST",path,body,code)
+
+
+def every(name):
+    return call(name,"GET","/tasks")["tasks"]
+
+
+def mine(name):
+    return {t["key"]:t for t in every(name) if t["mine"] and not t["later"]}
+
+
+def titles(name):
+    return sorted(t["title"] for t in mine(name).values())
+
+
+def save(kind, **values):
+    revision = call("chair","GET","/inventory")["revision"]
+    return post("/inventory",dict(revision=revision,kind=kind,reason="Checked",**values)).get("ref")
+
+
+def item(name, category):
+    return save("item",name=name,category=category)
+
+
+def link(a, name, b, **k):
+    return save("relation",subject=a,name=name,target=b,**k)
+
+
+def owner(person, ref, origin="declared", **k):
+    return post("/graph/records",dict(type="relationship",name="accountable for",source="directory:"+person,target="item:"+ref,
+                                      evidence="Agreed at the club evening",authority="Club",origin=origin,**k))
+
+
+def retire(record, person, ref, origin="declared"):
+    post("/graph/records",dict(type="relationship",name="accountable for",source="directory:"+person,target="item:"+ref,origin=origin,
+                               evidence="No longer",authority="Club",id=record["id"],revision=record["revision"],active=False))
+
+
+def article(title, steward="", status="published", links=(), **k):
+    made = post("/knowledge/articles",dict(revision=0,status=status,title=title,markdown="Steps for "+title,steward=steward,
+                links=[dict(kind="item",ref=r) for r in links],**k))
+    return made["article"]
+
+
+def age(key, days):
+    """The calendar moves on: the same revision content, due some days ago."""
+    with connect() as db:
+        db.execute("""INSERT INTO knowledge_revision(tenant,article,revision,title,markdown,status,links,images,review_on,note,author,steward,cadence,approved_by,scope)
+            SELECT tenant,article,revision+1,title,markdown,status,links,images,CURRENT_DATE-%s,note,author,steward,cadence,approved_by,scope
+            FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1""",(days,tenant,key))
+
+
+people = {n:call(n,"GET","/auth/me")["person"]["id"] for n in ("chair","Robin","Kim","Vega","Altair")}
+assert not every("chair") and not every("Robin")
+
+# An overdue article reaches its steward and nobody else.
+guide = article("Setting up the telescope",people["Robin"],cadence=90)
+other = article("Cleaning mirrors",people["Kim"],cadence=90)
+age(guide,3); age(other,2)
+assert titles("Robin") == ["Setting up the telescope"] and titles("Kim") == ["Cleaning mirrors"]
+assert not every("Vega") and not every("elsewhere") and not mine("chair")
+assert {t["title"] for t in every("chair")} == {"Setting up the telescope","Cleaning mirrors"}
+key = "article:"+guide
+t = mine("Robin")[key]
+assert t["overdue"] and t["since"] == (today-timedelta(days=3)).isoformat() and "Robin keeps this article up to date" in t["why"]
+call("helper","GET","/tasks",code=403); call("helper","POST","/tasks/still-correct",dict(article=guide,revision=2),403)
+
+# Robin says it is correct. That is a statement; an administrator saves it, on exactly this revision.
+post("/tasks/still-correct",dict(article=guide,revision=2),403,"Robin")
+agree = dict(key=key,version="2",action="agree")
+post("/tasks",agree,409,"Kim"); post("/tasks",dict(agree,version="1"),409,"Robin"); post("/tasks",agree,by="Robin")
+assert key not in mine("Robin") and "Robin checked it" in mine("chair")[key]["why"]
+post("/tasks/still-correct",dict(article=guide,revision=1),409)
+post("/tasks/still-correct",dict(article=guide,revision=2))
+assert not mine("chair") and key not in {t["key"] for t in every("chair")}
+latest = next(a for a in call("chair","GET","/knowledge/articles")["published"] if a["article"] == guide)
+assert latest["revision"] == 3 and latest["review_on"] == (today+timedelta(days=90)).isoformat() and latest["approved_by"] == "chair"
+assert call("chair","GET","/knowledge/articles/"+guide)["markdown"] == "Steps for Setting up the telescope"
+# A change after the statement brings the question back.
+age(guide,1); post("/tasks",dict(agree,version="4"),by="Robin"); age(guide,1)
+assert key in mine("Robin")
+post("/tasks/still-correct",dict(article=guide,revision=5))
+
+# Without an interval the next date must be chosen.
+once = article("Winter opening",people["Robin"],review_on=today.isoformat())
+age(once,1)
+post("/tasks/still-correct",dict(article=once,revision=2),422)
+post("/tasks/still-correct",dict(article=once,revision=2,review_on=today.isoformat()),422)
+post("/tasks/still-correct",dict(article=once,revision=2,review_on=(today+timedelta(days=30)).isoformat()))
+assert not mine("Robin")
+
+# Later hides it for one person until then. It stays due.
+k2 = "article:"+other
+later = dict(key=k2,version="2",action="later")
+for until in (None,today.isoformat(),(today+timedelta(days=400)).isoformat()):
+    post("/tasks",dict(later,until=until),422,"Kim")
+post("/tasks",dict(later,until=(today+timedelta(days=7)).isoformat()),by="Kim")
+assert not mine("Kim") and [t["later"] for t in every("Kim")] == [(today+timedelta(days=7)).isoformat()]
+assert next(a for a in call("chair","GET","/knowledge/articles")["published"] if a["article"] == other)["overdue"]
+call("Altair","POST","/tasks",dict(later,until=(today+timedelta(days=7)).isoformat()),403)
+post("/tasks/still-correct",dict(article=other,revision=2))
+
+# Without a steward: the administrators, then the fallback group once one is chosen.
+draft = article("Star party",status="draft")
+dk = "article:"+draft
+assert "no active steward" in mine("chair")[dk]["why"] and not every("Vega")
+empty = post("/directory",dict(kind="group",name="Empty team"))["id"]
+stranger = post("/directory",dict(kind="user",name="Never here"))["id"]
+team = post("/directory",dict(kind="group",name="Night team",members=[people["Vega"],stranger]))["id"]
+post("/tasks/fallback",dict(group=empty),422); post("/tasks/fallback",dict(group=people["Vega"]),422)
+post("/tasks/fallback",dict(group=team),403,"Vega"); post("/tasks/fallback",dict(group=team))
+assert titles("Vega") == ["Star party"] and not mine("chair") and mine("Vega")[dk]["for"] == "Night team"
+# The last person who can sign in cannot leave the fallback group, in any way.
+vega = dict(id=people["Vega"],revision=1,kind="user",name="Vega")
+post("/directory",dict(vega,active=False),422)
+post("/directory",dict(id=team,revision=1,kind="group",name="Night team",members=[stranger]),422)
+post("/directory",dict(id=team,revision=1,kind="group",name="Night team",members=[people["Vega"]],active=False),422)
+link_row = next(a for a in call("chair","GET","/people/accounts") if a["account"] == "Vega")
+post("/people/accounts",dict(account="Vega",revision=link_row["id"],action="unlink"),422)
+assert titles("Vega") == ["Star party"]
+post("/directory",dict(id=team,revision=1,kind="group",name="Night team",members=[people["Vega"],people["Kim"],stranger]))
+# In a group, the first to take it is shown.
+take = dict(key=dk,version="1",action="take")
+post("/tasks",take,by="Vega"); post("/tasks",take,409,"Kim")
+assert mine("Kim")[dk]["taken_name"] == "Vega" and mine("Vega")[dk]["you_took"] and not mine("Kim")[dk]["you_took"]
+post("/tasks",dict(take,action="release"),by="Kim"); post("/tasks",take,by="Kim")
+# A steward who never signed in would never see it.
+silent = article("Old charts",stranger,status="draft")
+assert "cannot sign in here" in mine("Vega")["article:"+silent]["why"]
+for a in (draft,silent):
+    row = next(x for x in call("chair","GET","/knowledge/articles")["latest"] if x["article"] == a)
+    post("/knowledge/articles",dict(article=a,revision=row["revision"],status="archived",title=row["title"],markdown="x"))
+assert not mine("Vega") and not mine("Kim")
+
+# Discovery results follow the services. The reasons say how.
+server, machine = item("Dome server","Host"), item("Camera computer","Virtual machine")
+booking, album, shop = (item(n,"Technical service") for n in ("Telescope booking","Star album","Club shop"))
+link(machine,"runs on",server); needs = link(booking,"depends on",machine)
+reported = [dict(provider="proxmox",connection="dome",run=None,findings=[],
+                 missing=[dict(ref="r1",item=server,item_name="Dome server",missed=2,last_seen=now-timedelta(days=1))])]
+first = owner(people["Robin"],booking)
+with patch("findings.sources",return_value=reported):
+    assert not mine("Vega") and "Robin looks after Telescope booking, which relies on Dome server" in mine("Robin")["missing:r1"]["why"]
+    assert mine("Robin")["missing:r1"]["services"] == 1
+    # A suggestion is not an owner. A confirmed owner of the item itself comes first.
+    hint = owner(people["Kim"],server,"inferred")
+    assert "missing:r1" in mine("Robin") and not mine("Kim")
+    retire(hint,people["Kim"],server,"inferred")
+    own = owner(people["Kim"],server)
+    assert "missing:r1" in mine("Kim") and not mine("Robin")
+    retire(own,people["Kim"],server)
+    assert "missing:r1" in mine("Robin")
+    # Three services with different owners: one task for the fallback group.
+    link(album,"depends on",machine); link(shop,"depends on",machine)
+    second, third = owner(people["Kim"],album), owner(people["chair"],shop)
+    assert "different owners: Club shop, Star album, Telescope booking" in mine("Vega")["missing:r1"]["why"]
+    assert not mine("Robin") and sum(t["key"] == "missing:r1" for t in every("chair")) == 1
+    retire(second,people["Kim"],album); retire(third,people["chair"],shop)
+    assert "missing:r1" in mine("Robin")
+    link(booking,"depends on",machine,action="undo")
+    assert "Nobody is recorded" in mine("Vega")["missing:r1"]["why"] and not mine("Robin")
+    # Waiting too long reaches the fallback group as well.
+    link(booking,"depends on",machine)
+    reported[0]["missing"][0]["last_seen"] = now-timedelta(days=20)
+    assert "missing:r1" in mine("Robin") and "more than two weeks" in mine("Vega")["missing:r1"]["why"]
+    post("/tasks",dict(key="missing:r1",version="2",action="take"),by="Robin")
+    assert "missing:r1" in mine("Robin") and not mine("Vega")
+    # New records are one task, however many there are.
+    reported[0]["missing"] = []
+    reported[0]["findings"] = [dict(ref=f"n{i}",name=f"Guest {i}",reason="New",first_seen=now,changed=now) for i in range(24)]
+    fresh = mine("Vega")
+    assert len(fresh) == 1 and next(iter(fresh.values()))["count"] == 24
+assert not mine("Vega")
+
+# A resting item comes back to the person who promised to look again.
+
+save("item",action="life",ref=shop,life="dormant",until=(today+timedelta(days=30)).isoformat(),party=people["Kim"])
+assert not mine("Kim")
+with connect() as db:
+    db.execute("""INSERT INTO inventory_revision(tenant,kind,ref,body,actor) SELECT tenant,kind,ref,
+        jsonb_set(body,'{life,until}',to_jsonb((CURRENT_DATE)::text)),actor FROM inventory_revision
+        WHERE tenant=%s AND kind='item' AND ref=%s ORDER BY revision DESC LIMIT 1""",(tenant,shop))
+rest = mine("Kim")["state:"+shop]
+assert rest["title"] == "Club shop" and rest["ask"].startswith("Dormant until now") and "Kim was chosen" in rest["why"]
+save("item",action="life",ref=shop,life="dormant",until=(today+timedelta(days=30)).isoformat(),party=people["Kim"])
+assert not mine("Kim") and not mine("Vega")
+
+# Two records with one local ID, and a sign-in that needs a decision.
+for source in ("Club list","Door list"):
+    post("/collections",dict(source=source,batch="1",rows=[dict(service_id="7",name="Gallery")]))
+assert mine("Vega")["same:evidence"]["count"] == 1
+pair = call("chair","GET","/identity")[0]
+post("/identity",dict(first=pair["first"],second=pair["second"],previous_id=0,outcome="separate"))
+assert "same:evidence" not in mine("Vega")
+accounts["robin.star"] = dict(tenant=tenant,token=token,role="reader")
+with patch.dict(os.environ,ACCOUNTS=json.dumps(accounts)):
+    from people import arrive
+    from auth import Principal
+    arrive(connect,Principal(tenant,"robin.star","robin.star","reader",None),"reader")
+assert mine("chair")["sign-ins"]["count"] == 1 and "sign-ins" not in mine("Vega")
+assert not any("robin" in json.dumps(t).lower() for t in mine("chair").values())
+post("/tasks/fallback",dict(group=None))
+with connect() as db:
+    assert db.execute("SELECT count(*) AS n FROM task_event WHERE tenant=%s",(tenant,)).fetchone()["n"] == 7
+print("PASS tasks reach the closest responsible person, say why, and disappear with their reason")

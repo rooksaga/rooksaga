@@ -1,0 +1,21 @@
+{
+  "id": "endoflife",
+  "name": "End dates of software",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Public information",
+  "capabilities": ["dates.read"],
+  "description": "Shows until when the software you use gets security updates, from the free public list endoflife.date.",
+  "access": "Asks endoflife.date for its list of products and for the ones you use. It sends the public name of a product and nothing else: no version, no machine, no address.",
+  "fields": [],
+  "setup": "Install and enable it. No account is needed.",
+  "about": {
+    "group": "sources",
+    "headline": "Says when software stops getting security updates.",
+    "answers": ["Does this version still get security updates?", "Until when?", "Which services rely on it?"],
+    "connects": [],
+    "examples": [],
+    "never": ["Sends which version or machine you have", "Changes an item", "Shows an unknown date as fine"]
+  }
+}

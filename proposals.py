@@ -1,0 +1,265 @@
+"""Agents propose, people decide. A proposal is kept apart from the records until an administrator accepts it.
+
+Two things limit an agent: the role of its group, and a delegation that says for which part. Accepting runs the
+normal save function with the person as the one responsible, so no rule is weaker here than on the page."""
+from types import SimpleNamespace
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+import leaving
+from integrations import manager
+from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
+
+MOST_OPEN = 30
+ACTIONS = ("create_item","add_link","undo_link","retire_item")
+
+
+def refuse(status, text):
+    raise HTTPException(status,text)
+
+
+def actor(agent):
+    return "agent:"+str(agent)
+
+
+def delegations(db, tenant, agent, policy="Propose draft"):
+    """Current delegations of an active agent, by default those that allow proposing."""
+    from shared_graph import latest, live, today
+    records, day = latest(db,tenant), today(db)
+    own = records.get(str(agent))
+    if not own or own["type"] != "entity" or own["kind"] != "Agent" or not live(own,day):
+        refuse(403,"This agent is not active.")
+    return [r for r in records.values() if r["type"] == "delegation" and r["source"] == "entity:"+str(agent)
+            and r["policy"] == policy and live(r,day)]
+
+
+def reach(state, given):
+    """Delegated part of the inventory: item to delegation. An item includes what it relies on."""
+    from quality import USES
+    uses, found = {}, {}
+    for e in state["relation"].values():
+        if e["active"] and e["name"] in USES:
+            uses.setdefault(e["subject"],[]).append(e["target"])
+    for d in given:
+        kind,_,ref = d["target"].partition(":")
+        if kind == "item" and ref in state["item"]:
+            queue, seen = [ref], {ref}
+            while queue:
+                key = queue.pop()
+                found.setdefault(key,d)
+                for other in uses.get(key,[]):
+                    if other not in seen:
+                        seen.add(other)
+                        queue.append(other)
+        elif kind in ("class","place"):
+            field = "category" if kind == "class" else "place"
+            for key,item in state["item"].items():
+                if ref in parents(state[kind],item[field]):
+                    found.setdefault(key,d)
+    return found
+
+
+def for_article(tenant, agent, item=None):
+    """Used by the function that saves articles. Finds the delegation, or refuses."""
+    def grant(db, key):
+        given = delegations(db,tenant,agent)
+        direct = next((d for d in given if d["target"] == "article:"+str(key)),None)
+        if direct:
+            return direct["id"], direct["revision"]
+        part = reach(snapshot(db,tenant),given)
+        if item:
+            about = [item]
+        else:
+            row = db.execute("""SELECT links FROM knowledge_revision WHERE tenant=%s AND article=%s AND status='published'
+                                ORDER BY revision DESC LIMIT 1""",(tenant,key)).fetchone()
+            about = [l["ref"] for l in row["links"] if l["kind"] == "item"] if row else []
+        d = next((part[ref] for ref in about if ref in part),None)
+        if not d:
+            refuse(403,"No current delegation covers this. Ask the administrator for one.")
+        return d["id"], d["revision"]
+    return grant
+
+
+def title(state, c):
+    items = state["item"]
+    if c["kind"] == "relation":
+        say = f"{items[c['subject']]['name']} {RELATION_LABELS.get(relation_key(c['name']),c['name'])} {items[c['target']]['name']}"
+        return "Remove link: "+say if c["action"] == "undo" else "New link: "+say
+    if c["action"] == "life":
+        return "Retire "+items[c["ref"]]["name"]
+    return f"New item: {c['name']} · {state['class'][c['category']]['name'] if c['category'] in state['class'] else 'class is gone'}"
+
+
+def involved(c):
+    if c["kind"] == "relation":
+        return [c["subject"],c["target"]]
+    return [c["ref"]] if c["ref"] else []
+
+
+def base_of(state, c):
+    """Current revision of every record the change is about."""
+    base = {"item:"+k:state["item"][k]["revision"] for k in involved(c) if k in state["item"]}
+    if c["kind"] == "relation":
+        base |= {"relation:"+k:e["revision"] for k,e in state["relation"].items()
+                 if (e["subject"],e["target"]) == (c["subject"],c["target"]) and e["name"] == relation_key(c["name"])}
+    return base
+
+
+# The assistant of a person is told apart from an agent with a record of its own.
+WHO = "COALESCE('agent:'||p.agent,'assistant:'||p.person)"
+ROWS = f"""SELECT p.*,{WHO} AS who,e.outcome,e.reason AS answer,e.actor AS decided_by,e.recorded_at AS decided_at
+    FROM proposal p LEFT JOIN proposal_end e ON e.proposal=p.id WHERE p.tenant=%s """
+
+
+def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0, person="", **v):
+    """Checks everything now, also that the change could be saved, and stores only the proposal.
+    With person, the assistant of this administrator suggests. It needs no delegation, because the person may change all of it."""
+    import personal
+    who = personal.actor(person) if person else actor(agent)
+    if action not in ACTIONS:
+        refuse(422,"Choose one of: "+", ".join(ACTIONS)+".")
+    reason, evidence = reason.strip(), evidence.strip()
+    if not reason or not evidence or len(reason) > 1000 or len(evidence) > 2000 or "\0" in reason+evidence:
+        refuse(422,"Give a reason and the evidence for it, at most 1000 and 2000 characters.")
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(tenant,))
+        state, given = snapshot(db,tenant), [] if person else delegations(db,tenant,agent)
+        part = reach(state,given)
+        if action == "create_item":
+            c = dict(kind="item",name=v["name"],category=v["category"],place=v["place"],reason=v["purpose"],fields=v["fields"])
+            above = {("class",k) for k in parents(state["class"],v["category"])} if v["category"] in state["class"] else set()
+            above |= {("place",k) for k in parents(state["place"],v["place"])} if v["place"] in state["place"] else set()
+            d = next((d for d in given if tuple(d["target"].split(":",1)) in above),None)
+        else:
+            key = v["item"]
+            if key not in state["item"] or action != "retire_item" and v["target"] not in state["item"]:
+                refuse(422,"Use the IDs from search.")
+            if revision != state["item"][key]["revision"]:
+                refuse(409,f"The item is at revision {state['item'][key]['revision']} now. Read it again before you propose.")
+            if action == "retire_item":
+                c = dict(kind="item",ref=key,action="life",life="retired",reason=reason,anyway=True)
+            else:
+                c = dict(kind="relation",name=v["relationship"],subject=key,target=v["target"],reason=reason,
+                         action="undo" if action == "undo_link" else "")
+                current = [e for e in state["relation"].values() if e["active"] and (e["subject"],e["target"]) == (key,v["target"])
+                           and e["name"] == relation_key(v["relationship"])]
+                if bool(current) != (action == "undo_link"):
+                    refuse(422,"This link does not exist." if action == "undo_link" else "This link already exists.")
+            d = part.get(key)
+        if person:
+            d = dict(id=None,revision=None)
+        if not d:
+            refuse(403,"No current delegation covers this. Ask the administrator for one.")
+        try:
+            request = Change(revision=state["revision"],**c)
+        except ValueError:
+            refuse(422,"Check the values. Facts are text, whole numbers or yes and no.")
+        # A dry run under the same rules as the page. Nothing of it stays.
+        with db.transaction(force_rollback=True):
+            change(db,SimpleNamespace(tenant=tenant,subject=who),state,request,None)
+        body, base = request.model_dump(mode="json",exclude={"revision"}), base_of(state,c | dict(ref=c.get("ref","")))
+        earlier = db.execute(ROWS+f"AND {WHO}=%s ORDER BY p.recorded_at DESC",(tenant,who)).fetchall()
+        if sum(not r["outcome"] for r in earlier) >= MOST_OPEN:
+            refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first.")
+        said = {k:x for k,x in body.items() if k != "reason"}
+        for r in earlier:
+            if {k:x for k,x in r["change"].items() if k != "reason"} == said and r["base"] == base:
+                if not r["outcome"]:
+                    refuse(409,f"This waits already as proposal {r['id']}.")
+                if r["outcome"] == "rejected":
+                    refuse(409,"This was rejected: "+r["answer"])
+        key = uuid4()
+        db.execute("""INSERT INTO proposal(id,tenant,agent,person,caller,change,base,reason,evidence,delegation,delegation_revision)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(key,tenant,None if person else agent,person or None,caller,Jsonb(body),Jsonb(base),reason,evidence,d["id"],d["revision"]))
+        return dict(proposal=str(key),what=title(state,body),status="waiting",note="Nothing changed yet. A person decides. Ask with get_proposal.")
+
+
+def own(db, tenant, who, key):
+    """What became of the own proposals of an agent or assistant. Others do not exist for it."""
+    state = snapshot(db,tenant)
+    rows = db.execute(ROWS+f"AND {WHO}=%s"+(" AND p.id=%s" if key else "")+" ORDER BY p.recorded_at DESC LIMIT 50",
+                      (tenant,who,*([key] if key else []))).fetchall()
+    result = [dict(proposal=str(r["id"]),what=title(state,r["change"]),status=r["outcome"] or "waiting",answer=r["answer"],
+                   proposed=r["recorded_at"],decided=r["decided_at"]) for r in rows]
+    drafts = db.execute("""SELECT DISTINCT ON (article) article,revision,title,recorded_at FROM knowledge_revision
+        WHERE tenant=%s AND author=%s"""+(" AND article=%s" if key else "")+" ORDER BY article,revision DESC LIMIT 50",
+        (tenant,who,*([key] if key else []))).fetchall()
+    for r in drafts:
+        after = db.execute("""SELECT status,note,recorded_at FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision>%s
+            ORDER BY (status='published') DESC,revision DESC LIMIT 1""",(tenant,r["article"],r["revision"])).fetchone()
+        status = {None:"waiting","draft":"being edited by a person","published":"accepted, possibly with changes","archived":"rejected"}[after and after["status"]]
+        result.append(dict(article=str(r["article"]),revision=r["revision"],what="Article: "+r["title"],status=status,
+                           answer=after and after["note"] or None,proposed=r["recorded_at"],decided=after and after["recorded_at"]))
+    return result
+
+
+def waiting(db, tenant):
+    return db.execute(ROWS+"AND e.proposal IS NULL ORDER BY p.recorded_at,p.id",(tenant,)).fetchall()
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outcome: Literal["accepted","rejected"]
+    reason: str = Field(default="",max_length=500,pattern=r"^[^\x00]*$")
+
+
+def register_proposals(app, identity, connect):
+    def administrator(user=Depends(identity)):
+        if not manager(user):
+            refuse(403,"Administrator required")
+        return user
+
+    @app.get("/proposals.js")
+    def script(user=Depends(identity)):
+        return FileResponse("proposals.js",media_type="text/javascript")
+
+    @app.get("/proposals")
+    def show(user=Depends(identity)):
+        from shared_graph import latest
+        with connect() as db:
+            state, records = snapshot(db,user.tenant), latest(db,user.tenant)
+            done = db.execute(ROWS+"AND e.proposal IS NOT NULL ORDER BY e.recorded_at DESC LIMIT 50",(user.tenant,)).fetchall()
+            def row(r):
+                c = r["change"]
+                d = records.get(str(r["delegation"]),{}).get("target","")
+                kind,_,ref = d.partition(":")
+                return dict(id=r["id"],by=r["who"],what=title(state,c),reason=r["reason"],evidence=r["evidence"],
+                            recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)],
+                            purpose=c["reason"] if c["kind"] == "item" and not c["ref"] else None,fields=c["fields"],
+                            place=state["place"].get(c["place"],{}).get("name"),part=state.get(kind,{}).get(ref,{}).get("name"),
+                            similar=[dict(id=k,name=i["name"]) for k,i in state["item"].items() if c["kind"] == "item" and not c["ref"]
+                                     and not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()],
+                            left=[p["text"] for p in leaving.points(db,user.tenant,state,c["ref"])] if c["action"] == "life" and not r["outcome"] and not retired(state,c["ref"]) else [],
+                            changed=not r["outcome"] and base_of(state,c) != r["base"],
+                            outcome=r["outcome"],answer=r["answer"],decided_by=r["decided_by"],decided_at=r["decided_at"])
+            return dict(open=[row(r) for r in waiting(db,user.tenant)],done=[row(r) for r in done],manager=manager(user))
+
+    @app.post("/proposals/{proposal}")
+    def decide(proposal:UUID,d:Decision,user=Depends(administrator)):
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(user.tenant,))
+            row = db.execute(ROWS+"AND p.id=%s",(user.tenant,proposal)).fetchone()
+            if not row:
+                refuse(404,"Unknown proposal")
+            if row["outcome"]:
+                refuse(409,"Someone already decided this.")
+            if d.outcome == "rejected" and not d.reason.strip():
+                refuse(422,"Say why, so the agent does not propose it again.")
+            made, ref = None, None
+            if d.outcome == "accepted":
+                state, c = snapshot(db,user.tenant), row["change"]
+                if base_of(state,c) != row["base"]:
+                    refuse(409,"The record changed since this was proposed. Reject it, and the agent can propose again.")
+                before = state["revision"]
+                ref = change(db,user,state,Change(revision=before,**c),None)["ref"]
+                made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,ref)).fetchone()["r"]
+            db.execute("INSERT INTO proposal_end(proposal,outcome,reason,change,actor) VALUES (%s,%s,%s,%s,%s)",
+                       (proposal,d.outcome,d.reason.strip(),made,user.subject))
+            from feedback import follow
+            follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
+            return dict(outcome=d.outcome,ref=ref)

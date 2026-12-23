@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the Rooksaga development app
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/rooksaga
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/bin/bash /opt/rooksaga/update-dev.sh
+TimeoutStartSec=10min

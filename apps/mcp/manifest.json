@@ -1,0 +1,31 @@
+{
+  "id": "mcp",
+  "name": "Agent access (MCP)",
+  "version": "0.1.0",
+  "category": "Agent access",
+  "capabilities": [
+    "agents.read"
+  ],
+  "description": "Let assistants such as Claude, Codex or ChatGPT ask Rooksaga, for a person or on their own as a machine.",
+  "access": "Opens the address /mcp of this application. Every request needs a personal key, a token of a machine agent, or a sign-in at the connected access provider. The assistant of a person sees what this person sees. A machine agent has the role of its group. A person approves every change.",
+  "fields": [],
+  "setup": "Install and enable it. Set up machine agents here. Allow the assistants of people under Settings, Agents.",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "about": {
+    "group": "assistants",
+    "headline": "Lets assistants such as Claude, Codex or ChatGPT ask Rooksaga.",
+    "answers": [
+      "How does this work, and who looks after it?",
+      "What is affected if it fails?",
+      "How is it right now?"
+    ],
+    "connects": [],
+    "examples": [],
+    "never": [
+      "Gives access without a group and a role",
+      "Lets an assistant approve or publish",
+      "Gives the assistant of a person more than the person has", "Lets one assistant act for another"
+    ]
+  }
+}
