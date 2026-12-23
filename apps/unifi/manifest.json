@@ -1,6 +1,7 @@
 {
   "id": "unifi",
   "name": "UniFi Network",
+  "icon": "M2.500 6.500h15v7h-15zM5.500 9v2M8.500 9v2M11.500 9v2M14.500 9v2",
   "publisher": "Rooksaga",
   "api_version": 1,
   "version": "0.2.0",

@@ -72,10 +72,17 @@ const ICONS={'My tasks':'M3.5 10.5l4.300 4.500 8.700-10',Overview:'M3 3h5.500v5.
  Inventory:'M3 6.500L10 3l7 3.500v7L10 17l-7-3.500zM3 6.500l7 3.500 7-3.500M10 10v7',Map:'M7 9l6-3.200M7 11l6 3.200M7 10a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 4.700a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 15.300a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z',
  Knowledge:'M10 5.500C8 4 5.500 3.500 2.500 3.500v12c3 0 5.500.500 7.500 2 2-1.500 4.500-2 7.500-2v-12c-3 0-5.500.500-7.500 2zM10 5.500v12',Evidence:'M4.500 2.500h7.500l3.500 3.500v11.500h-11zM7.500 9.500h5M7.500 13h5',
  People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',More:'M3.500 5.500h13M3.500 10h13M3.500 14.500h13',Find:'M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM13.500 13.500l4 4'}
-function icon(b,name){
+function icon(b,name,path=ICONS[name]){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path')
- svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);svg.append(line);b.prepend(svg)
+ svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);b.prepend(svg)
 }
+
+// The icon of an app, or its first letter. The name stands beside it, so a screen reader does not need it.
+function appMark(parent,name,path){
+ const mark=add(parent,'span',path?'':name[0],'mark');mark.setAttribute('aria-hidden','true');if(path)icon(mark,'',path);return mark
+}
+let appIcons=null
+const withAppIcon=(el,id,name)=>{appIcons||=api('/apps/icons').catch(()=>({}));appIcons.then(all=>{if(el.isConnected&&all[id])el.prepend(appMark(el,name,all[id]))})}
 
 // Forms open in a panel at the side, on a phone on the whole screen. Closing keeps what was typed, so nothing is lost by looking behind it.
 function sidePanel(parent,title,fill){

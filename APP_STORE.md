@@ -11,6 +11,10 @@ sign-in decides who gets in. A click opens the page of an app. It shows what the
 app helps to answer, which records it finds and what they become here, examples,
 the connections it suggests, its live answers, and what it never does.
 
+An app brings its icon as `icon`: one line on a grid of 20 by 20, in the form of an
+SVG path, without colors. It is our own drawing of what the app is for. The logo of
+a product is used only after the rules of its maker were read.
+
 An app declares all of this in its `manifest.json`, under `about`, `mappings`,
 `discovery` and `live`. The build fails if an example shows something that the app
 does not report, or if live answers are promised and not built.

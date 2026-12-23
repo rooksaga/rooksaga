@@ -29,7 +29,7 @@ function appList(view,data){
    const grid=add(list,'div','','appcards')
    for(const a of found.sort((x,y)=>y.enabled-x.enabled||x.name.localeCompare(y.name))){
     const card=button(grid,'',()=>show('App Store',a.id),'appcard'),[state,look]=appState(a)
-    add(card,'span',a.name[0],'mark').setAttribute('aria-hidden','true')
+    appMark(card,a.name,a.icon)
     add(card,'strong',a.name)
     add(card,'span',a.about?.headline||a.description)
     const chips=add(card,'span','','chips')
@@ -45,9 +45,9 @@ function appList(view,data){
 }
 function appPage(view,a,data,settings){
  document.body.classList.add('wide')
- button(view,'← All apps',()=>show('App Store'),'quiet')
+ button(view,'← All apps',()=>show('App Store'),'quiet crumb')
  const head=add(view,'div','','apphead'),[state,look]=appState(a)
- add(head,'span',a.name[0],'mark').setAttribute('aria-hidden','true')
+ appMark(head,a.name,a.icon)
  const top=add(head,'div')
  add(top,'h2',a.name);add(top,'p',a.about?.headline||a.description)
  const chips=add(top,'div','','chips')

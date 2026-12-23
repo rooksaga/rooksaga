@@ -151,7 +151,7 @@ dialog::backdrop{background:var(--veil)}
 /* App Store */
 .appgrid,.appcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px;align-items:start}.appgrid select,.tools>select{width:auto}.appgrid h2{margin-top:12px}
 .appcard{display:grid;grid-template-columns:46px minmax(0,1fr);align-content:start;gap:6px 14px;height:100%;padding:18px;border-color:transparent;border-radius:14px;background:var(--alt);text-align:left;font-weight:400}
-.appcard .mark{grid-row:1/4}.appcard strong{font-size:var(--lead)}.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--pick);font-weight:700;font-size:var(--lead)}
+.appcard .mark{grid-row:1/4}.appcard strong{font-size:var(--lead)}.mark{display:grid;flex:none;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--pick);font-weight:700;font-size:var(--lead)}.mark svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}:is(h2,h3,strong,summary)>.mark{display:inline-grid;width:30px;height:30px;margin-right:10px;border-radius:9px;vertical-align:-8px}:is(h2,h3,strong,summary)>.mark svg{width:19px;height:19px;stroke-width:1.6}
 .apphead{display:flex;gap:16px;align-items:flex-start;margin:14px 0}.apphead h2{margin:0 0 4px;font-size:var(--title)}article.aboutbox{margin-top:16px}
 pre.way{padding:16px;border-radius:10px;background:var(--alt);font:var(--text)/1.5 var(--sans)}
 /* Reading and writing */
