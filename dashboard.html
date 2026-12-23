@@ -8,6 +8,7 @@
 <div class="app">
 <header class="side">
 <div class="brand"><svg viewBox="0 0 124 120" aria-hidden="true"><path class="rook" d="M8 120C4 88 9 58 23 38C33 23 48 14 61 16C71 17.5 78 24 81 35L83 60C79 70 74 74 75 84C76 97 83 107 91 120Z"/><path class="bill" d="M78 27C93 30 107 41 116 58C103 59 91 62 80 67C75 58 73 40 78 27Z"/></svg><span>Rooksaga</span></div>
+<button id="find" type="button"></button>
 <nav aria-label="Main"></nav>
 <details id="user" hidden><summary></summary><div></div></details>
 </header>
@@ -16,9 +17,6 @@
 <div id="expired" class="guidance" role="alert" hidden><p>Your session has ended. What you typed is still here.</p><p><a href="/auth/login" target="_blank" rel="noopener">Sign in again in a new tab</a>, then return to this one.</p></div>
 <div id="msg" role="status"></div>
 <main>Loading observations…</main>
-<footer>
-<details><summary id="version">About Rooksaga</summary><p id="build"></p></details>
-</footer>
 </div>
 </div>
 <dialog>
@@ -1877,6 +1875,8 @@ async function knowledgeView(focus){
  focus=null
 }
 buildMenu()
+// Which version runs here. It stands in the menu of the person.
+const installed=document.createElement('details')
 $('#close').onclick=()=>dialog.close()
 $('#send').onclick=()=>submit($('#err'),async()=>{
  const result=await api('/collections',JSON.parse($('#payload').value))
@@ -1885,8 +1885,8 @@ $('#send').onclick=()=>submit($('#err'),async()=>{
  return result.added+(result.added===1?' new observation':' new observations')
 })
 api('/about').then(info=>{
- $('#version').textContent='Rooksaga '+info.version+' · '+info.branch+' · '+info.revision.slice(0,8)
- $('#build').textContent='Authentication: '+info.auth+' · Schema target: '+info.schema_target+' · Commit: '+info.revision
+ add(installed,'summary','Rooksaga '+info.version+' · '+info.branch+' · '+info.revision.slice(0,8))
+ add(installed,'p','Authentication: '+info.auth+' · Schema target: '+info.schema_target+' · Commit: '+info.revision)
 }).catch(()=>{})
 const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
 const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
@@ -1909,6 +1909,7 @@ function showProfile(user){
  button(box,'Personal access',()=>{$('#user').open=false;show('Personal access')})
  if(user.mode==='oidc')button(box,'Sign out',signOut)
  else add(box,'small','Signed in with a local account. Close the browser to sign out.')
+ box.append(installed)
  settle(user)
 }
 // Histories keep the account. People see the name in the user record, as it is today.

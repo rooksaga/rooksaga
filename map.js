@@ -87,9 +87,9 @@ function mapExplorer(body,g,requested,parts){
  for(const e of edges)for(const k of [e.source,e.target])
   signatures[k]?.push(JSON.stringify([e.source,e.relation,e.target,e.reason,e.evidence,e.until,e.review?.stale,e.stale]))
  for(const k of keys)signatures[k]=fingerprint(signatures[k].sort().join())
- const root=add(body,'section')
+ const root=add(body,'section');document.body.classList.add('wide')
  if(!keys.length){add(root,'p','No records yet. Add one in Inventory to start the map.');button(root,'Open inventory',()=>show('Inventory'));return}
- const tools=add(root,'div','','tools maptools')
+ const filterRow=add(root,'div','','maprow'),tools=add(filterRow,'div','','tools maptools')
  const sign=(parent,text,label,action)=>{const b=button(parent,text,action,'sign');b.title=label;b.setAttribute('aria-label',label);return b}
  const back=sign(tools,'←','Back',()=>history.back())
  sign(tools,'→','Forward',()=>history.forward())
@@ -98,18 +98,21 @@ function mapExplorer(body,g,requested,parts){
  refresh.dataset.pick='tool:refresh'
  const notice=add(root,'p','','tag')
  notice.setAttribute('role','status')
- const filters=add(root,'div','','mapfilters')
+ const filters=add(filterRow,'div','','mapfilters')
+ let into=filters
  const search=add(add(filters,'label','Find a record'),'input')
  search.type='search';search.placeholder='Name or class'
  const results=add(root,'div','','panel results')
  results.hidden=true
  function choice(title,values){
-  const el=add(add(filters,'label',title),'select')
+  const el=add(add(into,'label',title),'select')
   el.setAttribute('aria-label',title)
   for(const [value,text] of values)add(el,'option',text).value=value
   return el
  }
  const picker=choice('In the centre',keys.map(k=>[k,label(k)]))
+ // Rarely needed. What is switched on stays visible in the line.
+ const more=add(filterRow,'details','','mapmore'),moreText=add(more,'summary','Filter');into=add(more,'div','','mapfilters')
  const direction=choice('Direction',[['','Both directions'],['out','Outgoing only'],['in','Incoming only']])
  const relation=choice('Relationship',[['','All relationships'],...[...new Set(edges.map(e=>e.relation))].sort().map(r=>[r,r])])
  const split=add(root,'div','','explore'),main=add(split,'div','','grow chartbox')
@@ -134,6 +137,8 @@ function mapExplorer(body,g,requested,parts){
  for(const kind of ['confirmed','observed','reported','inferred'])sure(legend,kind)
  summary.setAttribute('role','status')
  const list=add(main,'section')
+ // On a phone the list says the same and is easier to read. The drawing is one step away.
+ const swap=button(tools,'Show the drawing',()=>{const on=main.classList.toggle('drawn');swap.textContent=on?'Show the list':'Show the drawing';if(on)fit()},'phoneonly')
  let s,model,places,origin=null,depth=0
 
  // History. The address carries only record identifiers or fingerprints, never names.
@@ -199,6 +204,7 @@ function mapExplorer(body,g,requested,parts){
   s.last=model.keys
   changes()
   picker.value=s.centre;direction.value=s.direction;relation.value=s.relation
+  moreText.textContent=['Filter',s.direction&&direction.selectedOptions[0]?.textContent,s.relation].filter(Boolean).join(' · ')
   drawMap()
   drawList()
   summary.textContent='Showing '+model.keys.length+' of '+keys.length+' records and '+model.edges.length+' connections.'+

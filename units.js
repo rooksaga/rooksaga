@@ -8,7 +8,7 @@ const measure=(()=>{
   measures:['Measures',[['metric','Metric · 1.2 m, 5 kg'],['inch','Inches and pounds · 3 ft 11 in, 11 lb']]],
   temperature:['Temperature',[['C','°C'],['F','°F']]],
   numbers:['Numbers',[['','Follow the browser'],['en-US','1,234.5'],['de-DE','1.234,5']]],
-  dates:['Dates',[['','Follow the browser'],['en-GB','22/12/2026, 14:05'],['en-US','12/22/2026, 2:05 PM'],['iso','2026-12-22 14:05']]]}
+  dates:['Dates',[['','In words · today, 22 Dec 2026'],['en-GB','22/12/2026, 14:05'],['en-US','12/22/2026, 2:05 PM'],['iso','2026-12-22 14:05']]]}
  function load(rows,person){
   if(rows)list=rows
   key='rooksaga-display:'+person
@@ -137,6 +137,10 @@ const measure=(()=>{
  }
  function date(t){
   const d=new Date(t)
+  if(!want.dates){
+   const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()),off=Math.round((day(d)-day(new Date()))/864e5),time=d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})
+   return ({0:'today','-1':'yesterday',1:'tomorrow'}[off]||d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))+', '+time
+  }
   if(want.dates!=='iso')return d.toLocaleString(want.dates||undefined,{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
   const two=n=>String(n).padStart(2,'0')
   return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+':'+two(d.getMinutes())
