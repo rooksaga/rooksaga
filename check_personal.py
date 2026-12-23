@@ -113,12 +113,13 @@ async def main():
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(alone=True); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_together","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_together","propose_locations","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","provider") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
             # No tool publishes, gives a right or answers in the place of a person. The one that decides does not exist until the person wants it.
             import mcp_server
+            mcp_server.PER_MINUTE = 1000  # The limit itself is checked in check_mcp.py.
             assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine) | {"decide_proposal","answer_card"}
             assert not any(w in t for t in await tools(mine) for w in ("accept","decide","publish","grant","token","key","answer"))
 
@@ -295,6 +296,29 @@ async def main():
             whole_ = await ask(mine,"propose_together",**told|dict(new_ci=told["new_ci"]|dict(name="north/late"),asset=dict(name="Late box",kind="Storage",serial="S-88"),article=None)); page(SKY,"POST","/owned/assets",dict(name="Quicker",kind="Storage",serial="S-88"))
             page(SKY,"POST","/waiting/"+whole_["proposal"],dict(outcome="accepted",seen=whole_["seen"]),409); names_ = {i["name"] for i in call("GET","/inventory")["item"].values()}; assert "north/late" not in names_ and "Late box" not in box()
             page(SKY,"POST","/waiting/"+whole_["proposal"],dict(outcome="rejected",seen=whole_["seen"],reason="Too late"))
+            # Where things are: a location inside a new one, and a host with all that runs on it, in one suggestion.
+            hall, shedm = save("item",name="north/host",category="Host",fields=dict(memory_bytes=1024)), save("item",name="north/vm",category="Virtual machine"); deep = save("item",name="north/app",category="Virtual machine")
+            save("relation",subject=shedm,target=hall,name="runs on"); save("relation",subject=deep,target=shedm,name="runs on"); inv = lambda:call("GET","/inventory")
+            spots = lambda **v:ask(mine,"propose_locations",**(dict(reason="Asked for",evidence="Said in the talk") | v))
+            two = await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")]); assert isinstance(two,dict), two
+            assert two["what"] == "2 new locations · Say where 4 CIs are" and two["rows"][2:] == [["New location","North hall · Site"],["New location","North hall / Shelf"],["In North hall","Lens box"],["In Shelf · 3","north/app, north/host, north/vm"]] and two["card"] is True, two
+            assert not inv()["place"] and "waits already" in await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")])
+            assert (await press(two))["outcome"] == "accepted"; now = inv(); at = {p["name"]:k for k,p in now["place"].items()}
+            assert now["place"][at["Shelf"]]["parent"] == at["North hall"] and [now["item"][k]["place"] for k in (hall,shedm,deep,lens)] == [at["Shelf"]]*3+[at["North hall"]]
+            assert now["item"][hall]["reason"] == "Checked" and now["item"][hall]["fields"] == dict(memory_bytes=1024), "only the location is new"
+            assert call("GET","/inventory/history/place/"+at["North hall"])[0]["proposed_by"] == "assistant:"+SKY and {p["type"] for p in (await ask(mine,"list_choices"))["places"]} == {"Site",""}
+            # Rename and move. What has a location stays there, unless the person named it.
+            ref = await spots(places=[dict(name="South hall"),dict(id=at["Shelf"],name="Rack",inside="South hall")],there=[dict(ci=deep,location=at["North hall"]),dict(ci=hall,location=at["Shelf"],with_what_runs_on_it=True)])
+            assert ["Rename","Shelf to Rack"] in ref["rows"] and ["Move","Rack to South hall"] in ref["rows"] and ["In North hall","north/app (until now Shelf)"] in ref["rows"], ref
+            assert (await press(ref))["outcome"] == "accepted"; now = inv(); assert now["place"][at["Shelf"]]["name"] == "Rack" and [now["item"][k]["place"] for k in (hall,deep)] == [at["Shelf"],at["North hall"]]
+            # Something like it is there already, or something changed: a person looks at it on the page.
+            again_ = await spots(places=[dict(name="Rack")]); assert "exists already" in again_["warn"] and again_["card"] is False; page(SKY,"POST","/waiting/"+again_["proposal"],dict(outcome="rejected",seen=again_["seen"],reason="The same"))
+            lost_ = await spots(there=[dict(ci=shedm,location=at["North hall"])]); save("place",ref=at["North hall"],name="North hall 1",parent="",category="Site"); assert "decided in Rooksaga" in await press(lost_)
+            look_ = page(SKY,"GET","/waiting/"+lost_["proposal"]); assert look_["changed_meanwhile"]; page(SKY,"POST","/waiting/"+lost_["proposal"],dict(outcome="accepted",seen=look_["seen"]),409); assert inv()["item"][shedm]["place"] == at["Shelf"]
+            for wrong in (dict(),dict(places=[dict(name="")]),dict(places=[dict(name="A",inside="B"),dict(name="B")]),dict(places=[dict(name="A"),dict(name="a")]),dict(places=[dict(id="nothing",name="A")]),dict(places=[dict(id=at["Shelf"])]),
+                          dict(places=[dict(id=at["North hall"],inside=at["North hall"])]),dict(there=[dict(ci=hall,location="Moon")]),dict(there=[dict(ci="nothing",location=at["Shelf"])]),dict(there=[dict(ci=hall,location=at["Shelf"])])):
+                assert isinstance(await spots(**wrong),str), wrong
+            assert "does not include" in await ask(small,"propose_locations",reason="x",evidence="x",places=[dict(name="x")])
             # What changed meanwhile, retiring, and what somebody else suggested.
             lost = await ask(mine,"propose_change",action="undo_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="x",evidence="x"); d = await show(lost["proposal"]); save("item",ref=tent,name="Tent",category="Host",place="")
             assert "not what was shown" in await decide(d) and "changed since" in await decide(await show(lost["proposal"])) and call("GET","/inventory")["relation"][edge]["active"]
