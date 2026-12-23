@@ -121,6 +121,11 @@ async function card(b){
   const heard=await p.evaluate(()=>heard),call=heard.filter(m=>m.method==='tools/call').at(-1)?.params;if(JSON.stringify(call)!=='{"name":"answer_card","arguments":{"id":"1","seen":"s","answer":"yes"}}')say('Card','sends something else than it shows')
   if(!heard.some(m=>m.method==='ui/update-model-context'))say('Card','does not tell the assistant what was decided')
   if(!heard.some(m=>m.method==='ui/notifications/size-changed'&&m.params.height>100))say('Card','does not say how high it is')
+  // A suggested change: every line of it, and one button that leads to the sign-in and to nothing else.
+  await p.evaluate(()=>{heard.length=0;document.querySelector('iframe').contentWindow.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{content:[{type:'text',text:JSON.stringify({id:'2',seen:'t',status:'waiting',what:'Games depends on north/dome',rows:[['Reason','The games run there'],['Evidence','<i>Sky said so</i>']],warn:'',card:false,page:'https://club.example.org/open/2'})}]}},'*')})
+  await f.locator('h1:text-is("Games depends on north/dome")').waitFor();if(!(await f.locator('main').innerText()).includes('<i>Sky said so</i>'))say('Card','does not show the evidence as text')
+  if(await f.locator('button').count()!==1)say('Card','offers more than the sign-in');if(pictures)await p.screenshot({path:pictures+'/card-change-'+theme+'-'+width+'.png'})
+  await f.locator('button:text-is("Sign in and decide")').click();await p.waitForFunction(()=>heard.some(m=>m.method==='ui/open-link'&&m.params.url==='https://club.example.org/open/2'));if(await p.evaluate(()=>heard.some(m=>m.method==='tools/call')))say('Card','decides without the sign-in')
   await c.close()
  }
 }

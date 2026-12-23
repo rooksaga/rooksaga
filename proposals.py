@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import attributes
 import leaving
 from integrations import manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
@@ -341,6 +342,53 @@ class OneDecision(BaseModel):
     reason: str = Field(default="",max_length=300,pattern=r"^[^\x00]*$")
 
 
+def decide_shown(connect, user, key, d, card=""):
+    """Behind the link, or with the button of a card in a chat (card: the program). Only exactly what was shown."""
+    import handover
+    with connect() as db:
+        shown = one(db,user,key)
+    if shown["kind"] == "care":
+        return handover.exactly(connect,user,key,d.seen,"yes" if d.outcome == "accepted" else "no",d.reason or card and f"On a card in {card}")
+    if card and not simple(shown):
+        refuse(409,"This is decided in Rooksaga, where all of it can be read.")
+    if d.outcome == "rejected" and not (d.reason or card):
+        refuse(422,"Say why, so your assistant does not suggest it again.")
+    return settle(connect,user,d.reason or (f"On a card in {card}" if card else "Read and accepted in Rooksaga"),key,d.outcome,d.seen)
+
+
+def simple(shown):
+    """A card is small. It decides only what fits on it, and nothing that needs a second look."""
+    return shown["kind"] == "change" and not (shown.get("note") or shown.get("same_name") or shown["changed_meanwhile"])
+
+
+def readable(v, known):
+    if isinstance(v,bool):
+        return "yes" if v else "no"
+    if known.get("unit") == "byte" and isinstance(v,int):
+        base, names = (1024,("KiB","MiB","GiB","TiB")) if known.get("base") == 1024 else (1000,("KB","MB","GB","TB"))
+        size, name = float(v), "byte"
+        for n in names:
+            if size < base:
+                break
+            size, name = size/base, n
+        return f"{size:.1f}".removesuffix(".0")+" "+name
+    return f"{v} {known.get('unit') or ''}".strip()
+
+
+def for_card(shown):
+    """The same facts as behind the link, as lines for a card. Of an article only the beginning."""
+    rows = [("Reason",shown.get("reason")),("Evidence",shown.get("evidence")),("Purpose",shown.get("purpose")),("Place",shown.get("place"))]
+    for k,v in (shown.get("facts") or {}).items():
+        known = attributes.LIST.get(k,{})
+        rows.append((known.get("label",k),readable(v,known)))
+    if shown["kind"] == "article":
+        text = " ".join(shown["text"].split())
+        rows = [("About",", ".join(l["name"] for l in shown["linked_to"])),("Reason",shown["reason"]),("Begins with",text if len(text) <= 240 else text[:240].rstrip()+" …")]
+    warn = "A CI with this name exists already. Is it the same?" if shown.get("same_name") else ""
+    return dict(id=shown["id"],seen=shown["seen"],what=shown.get("what") or ("New text for the article “" if shown["replaces"] else "New article “")+shown["title"]+"”",
+                rows=[[k,str(v)] for k,v in rows if v not in (None,"")],warn=warn)
+
+
 def register_proposals(app, identity, connect):
     @app.get("/open/{what}")
     def opens(what:Literal["tasks"]|UUID):
@@ -361,14 +409,7 @@ def register_proposals(app, identity, connect):
 
     @app.post("/waiting/{key}")
     def decide_one(key:UUID,d:OneDecision,user=Depends(identity)):
-        import handover
-        with connect() as db:
-            kind = one(db,user,key)["kind"]
-        if kind == "care":
-            return handover.exactly(connect,user,key,d.seen,"yes" if d.outcome == "accepted" else "no",d.reason)
-        if d.outcome == "rejected" and not d.reason:
-            refuse(422,"Say why, so your assistant does not suggest it again.")
-        return settle(connect,user,d.reason or "Read and accepted in Rooksaga",key,d.outcome,d.seen)
+        return decide_shown(connect,user,key,d)
 
     def administrator(user=Depends(identity)):
         if not manager(user):
