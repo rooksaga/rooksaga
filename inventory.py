@@ -469,6 +469,14 @@ def change(db, user, state, c, proposal, ports=None):
     return {"ref": ref}
 
 
+class Details(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    provider: str = Field(max_length=63)
+    connection: str = Field(default="", max_length=63)
+    refs: list[str] = Field(min_length=1, max_length=5000)
+    version: str = Field(max_length=64)
+
+
 class Batch(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     provider: str
@@ -646,6 +654,32 @@ def register_inventory(app, identity, connect):
                 write(db, user, "source", row["ref"],
                       dict(body, reviewed_revision=old.get("reviewed_revision", old["revision"])))
             return {"applied": count}
+
+    @app.post("/inventory/details")
+    def take_details(d: Details, user=Depends(identity)):
+        """New details of CIs that are known already, all together. The source is read again, and only what the person saw is taken over."""
+        import findings
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        require(d.provider in APPS)
+        with connect() as db:
+            state, config = snapshot(db,user.tenant), current(db,user.tenant,d.provider)
+            seen = {f["ref"]:f for f in findings.waiting(db,user.tenant,state,d.provider,d.connection) if f["ref"] in d.refs and f["action"] == "refresh"}
+        if findings.mark(seen.values()) != d.version:
+            raise HTTPException(409,"This changed in the meantime. Look at it again.")
+        result = simulate(state,config,d.provider,d.connection)
+        rows = [r for r in result["rows"] if r["ref"] in seen and result["plan"][r["ref"]][0] == "refresh" and findings.facts(r)["fields"] == seen[r["ref"]]["fields"]]
+        if not rows:
+            raise HTTPException(409,"The source says something else by now. Open Discovery and read it again.")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,d.provider))
+            if snapshot(db,user.tenant)["revision"] != state["revision"] or current(db,user.tenant,d.provider)["revision"] != config["revision"]:
+                raise HTTPException(409,"This changed in the meantime. Look at it again.")
+            for row in rows:
+                change(db,user,state,Change(revision=state["revision"],kind="link",provider=d.provider,ref=row["ref"],action="link",
+                                            target=row["linked"],reason="New details, accepted together under My tasks"),row)
+        return {"applied":len(rows),"left":len(seen)-len(rows)}
 
     @app.post("/inventory/service/{ref}")
     def assist(ref: str, user=Depends(identity)):

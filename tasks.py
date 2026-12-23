@@ -16,6 +16,7 @@ import applications
 import clock
 import dots
 import feedback
+import findings
 import owned
 import backups
 import handover
@@ -201,16 +202,30 @@ def found(db, tenant, user):
         feed = {"proxmox":"Proxmox","node64":"Node64"}.get(s["provider"],s["provider"])
         name = feed+(" · "+s["connection"] if s["connection"] else "")
         at = dict(provider=s["provider"],connection=s["connection"])
-        fresh = []
+        fresh, known = [], {}
         for f in s["findings"]:
             target = state["link"].get(f["ref"],{}).get("target")
             if not target:
                 fresh.append(f)
                 continue
             party, why = finder.item(target)
+            if f.get("action") == "refresh":
+                known.setdefault(party,[]).append((f,target,why))
+                continue
             task("finding:"+f["ref"],f["changed"].isoformat(),"finding",state["item"][target]["name"],
-                 name+" reports something different: "+f["reason"]+".",clock.day_of(f["first_seen"]),party,why,
-                 len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]))
+                 name+" reports something different. "+f["reason"].rstrip(".?")+("?" if ". Is " in f["reason"] else "."),clock.day_of(f["changed"]),party,why,
+                 len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]),changes=[dict(item=target,name=state["item"][target]["name"],values=findings.differences(state,f))])
+        # The same machine as before, only with new details. However many there are, that is one decision for one person.
+        for party,rows in known.items():
+            n, changes = len(rows), [dict(item=k,name=state["item"][k]["name"],values=findings.differences(state,f)) for f,k,_ in rows]
+            only_more = all(v["before"] is None for c in changes for v in c["values"])
+            one = "it" if n == 1 else "them"
+            task("details:"+s["provider"]+":"+s["connection"]+":"+str(party or ""),findings.mark([f for f,_,_ in rows]),"finding",
+                 changes[0]["name"] if n == 1 else f"New details of {n} CIs",
+                 name+(f" now says more about {one} than before. What you accepted stays as it is. Add the new details?" if only_more
+                       else f" reports new values. {'It is' if n == 1 else 'They are'} still the same as before. Take over the new values?"),
+                 clock.day_of(min(f["changed"] for f,_,_ in rows)),party,rows[0][2],max(len(finder.affected(k)) for _,k,_ in rows),
+                 count=n,discovery=dict(at,ref=rows[0][0]["ref"]),changes=changes,details=dict(at,refs=[f["ref"] for f,_,_ in rows]))
         if fresh:
             n = len(fresh)
             task("new:"+s["provider"]+":"+s["connection"],max(f["changed"] for f in fresh).isoformat(),"finding",name,

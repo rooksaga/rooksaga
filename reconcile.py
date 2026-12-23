@@ -44,6 +44,10 @@ def clean(value):
     return " ".join(unicodedata.normalize("NFKC",str(value)).casefold().split()).rstrip(".")
 
 
+# The same signs in words for a person.
+SAYS = {"MAC":"MAC address","name or hostname":"name","short hostname":"name","uuid":"system ID","serial":"serial number"}
+
+
 def signals(name,fields):
     keys=set()
     for field,value in [("name",name),*fields.items()]:
@@ -120,7 +124,7 @@ LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac"},
 
 def plan_discovery(rows, state, complete):
     """Classify a single provider preview without changing inventory."""
-    seen, kind = defaultdict(set), {row["ref"]:row["source"] for row in rows}
+    seen, kind, name = defaultdict(set), {row["ref"]:row["source"] for row in rows}, {row["ref"]:row["name"] for row in rows}
     for row in rows:
         for key in signals(row["name"], row["raw"]):
             seen[key].add(row["ref"])
@@ -144,8 +148,12 @@ def plan_discovery(rows, state, complete):
             return "review", "Check the identity against existing CIs"
         keys = signals(row["name"], row["raw"])
         # A website and the name record that leads to it share a name. For a record that is linked already, only its own kind can be a twin.
-        if not keys or any(len([ref for ref in seen[k] if not row["linked"] or kind[ref] == row["source"]]) > 1 for k in keys):
-            return "review", "Missing or shared identity evidence"
+        if not keys:
+            return "review", "It reports nothing that tells it apart for sure, such as a MAC address or a serial number"
+        shared = {k:[ref for ref in seen[k] if ref != row["ref"] and (not row["linked"] or kind[ref] == row["source"])] for k in keys}
+        if twins := {ref for refs in shared.values() for ref in refs}:
+            what = sorted({SAYS.get(k[0],k[0]) for k,refs in shared.items() if refs})
+            return "review", f"It has the same {' and '.join(what)} as {', '.join(sorted(name[ref] for ref in twins))}. Is it the same machine, or was one copied from the other"
         old = state["source"].get(row["ref"])
         if not row["linked"]:
             if old:
@@ -181,7 +189,7 @@ def plan_discovery(rows, state, complete):
             if any(f["ref"] != row["ref"] and f["value"] != row["fields"][key]
                    for f in item["resolved"].get(key,{"facts":[]})["facts"]):
                 return "review", "Conflicting evidence"
-        return "refresh", "Linked CI with changes to primary fields only"
+        return "refresh", "New details of a CI that you know"
 
     return {row["ref"]: decide(row) for row in rows}
 
