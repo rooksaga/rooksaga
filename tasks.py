@@ -10,6 +10,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+import alerts
 import feedback
 import owned
 import backups
@@ -276,6 +277,10 @@ def found(db, tenant, user):
         task("restore:"+p["record"],p["revision"],"restore",backups.title(copies,p),
              (f"The last tried copy was on {last}." if last else "Nobody has tried this copy yet.")+" Bring one back and note how it went.",on,party,why,
              len(finder.affected(p["target"])),overdue=on < today,page="Backups",record=p["record"])
+
+    for a in alerts.waiting(db,tenant,state):
+        party, why = finder.item(a["item"])
+        task(a["key"],1,"alerts",a["name"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])),item=a["item"])
 
     asked = questions.read(db,tenant)
     for r,text in questions.tasks_of(asked,state):
