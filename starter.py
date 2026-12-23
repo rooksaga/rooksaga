@@ -14,11 +14,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from integrations import current, manager
 from model.validate import CATALOG
 
-SET = json.loads((Path(__file__).with_name("model") / "services.json").read_text(encoding="utf-8"))["services"]
+_model = json.loads((Path(__file__).with_name("model") / "services.json").read_text(encoding="utf-8"))
+SET, CAPABILITIES, SPELLED = _model["services"], _model["capabilities"], _model["spelled"]
 CLASSES = {key:CATALOG["classes"][row["class"]]["label"] for key,row in SET.items()}
 MANY = 3
 # Where a name of software can show up.
 TELLING = ("hostname","guest_name","automation_roles","automation_groups","domains","node_name")
+
+
+# A role such as photos_link or metrics_agent sets up something for the product, not the product.
+HELPERS = frozenset("agent link client exporter proxy backup sidecar gpu config plugin addon hook sync export import".split())
+
+
+def helper(text):
+    words = {w for w in re.split(r"[^a-z0-9]+",str(text).casefold()) if w}
+    return len(words) > 1 and bool(words & HELPERS)
 
 
 def tokens(text):
@@ -42,7 +52,7 @@ def evidence(db, tenant, state):
                  for row in [state["source"][ref]] for f in TELLING if row["fields"].get(f)]
         texts += [item["fields"][f] for f in TELLING if item["fields"].get(f)]
         # What the tools report and nobody accepted yet, such as the software that automation puts on a machine.
-        texts += [f["value"] for f in facts.get(key,[]) if f["attribute"] in TELLING]
+        texts += [f["value"] for f in facts.get(key,[]) if f["attribute"] in TELLING and not (f["attribute"] == "automation_roles" and helper(f["value"]))]
         named = tokens(item["name"])
         rows.append(dict(id=key,name=item["name"],what=item["category"],kinds=set(parents(state["class"],item["category"])),named=named,words=named.union(*(tokens(t) for t in texts))))
     for row in parts(db,tenant):

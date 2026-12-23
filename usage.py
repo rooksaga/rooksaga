@@ -20,6 +20,7 @@ FEATURES = {
     "log_explained": "Explanation of log messages",
     "interview": "Asking back in an interview",
     "answer_used": "What follows from an answer",
+    "purpose": "What unknown software is",
 }
 INSERT = """INSERT INTO model_usage
     (tenant,request_id,actor,feature,integration,provider,model,provider_request_id,status,
