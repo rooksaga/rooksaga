@@ -36,6 +36,7 @@ import live
 import lookup
 import personal
 import proposals
+import together
 import ways
 import words
 from agents import PROFILES, resolve, switched_on
@@ -52,14 +53,14 @@ SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
 TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
-         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_article": SUGGEST, "propose_article_change": SUGGEST,
+         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_together": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
          "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "look_after": ("personal",), "answer_card": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
 
 
-SUGGESTS = {"propose_change","propose_article","propose_article_change","look_after"}
+SUGGESTS = {"propose_change","propose_together","propose_article","propose_article_change","look_after"}
 # The page behind a card in a chat, by the open extension "MCP Apps". Its address changes with its content, so no client keeps an old one.
 HERE = Path(__file__).parent
 CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
@@ -308,11 +309,25 @@ def build(connect):
 
     @tool("propose_change","Propose an inventory change",
           "action: create_item (name, class_id, purpose, optional place_id and facts), add_link or undo_link (item, relationship, target) or "
-          "retire_item (item). Give the item's current revision, a reason and your evidence. Nothing changes until a person accepts it.",True,card=("model","app"))
+          "retire_item (item). Give the item's current revision, a reason and your evidence. Nothing changes until a person accepts it. "
+          "If your person told you more about the same thing, such as that they own it, or something worth an article, use propose_together, if you have it.",True,card=("model","app"))
     async def propose_change(ctx:Context, action:str, reason:str, evidence:str, item:str="", revision:int=0, name:str="", class_id:str="",
                              place_id:str="", purpose:str="", facts:dict[str,str|int|bool]|None=None, relationship:str="", target:str="") -> dict:
         return await suggest(ctx,"propose_change",item[:64],lambda c:linked(c,"proposal",proposals.propose(connect,c.tenant,c.agent,c.key,action,reason,evidence,revision,person=c.subject if c.person else "",
             item=item,name=name,category=class_id,place=place_id,purpose=purpose,fields=facts or {},relationship=relationship,target=target)))
+
+    @tool("propose_together","Propose an asset, its CI, relationships and an article at once",
+          "For what your person tells you about one thing. One yes saves all of it. Only what they said or showed you: leave out the parts and fields you do not know, or ask. "
+          "asset: a device they own, with where and when it was bought. It is a record of its own, so a device in use needs both, the asset and its CI. This is the only way to suggest an asset. "
+          "Look for the CI with search first: if it exists, give ci with its revision, otherwise new_ci. links: how this CI is related to others that exist. "
+          "article: only if there is something worth knowing next time. Never put a price, serial number, address or payment detail into a name, purpose, reason, evidence or article.",True,card=("model","app"))
+    async def propose_together(ctx:Context, reason:str, evidence:str, ci:str="", revision:int=0, new_ci:together.NewCI|None=None, asset:together.Device|None=None,
+                               links:list[together.Link]|None=None, article:together.Text|None=None) -> dict:
+        def work(c):
+            if len(links or []) > 20:
+                raise HTTPException(422,"At most 20 relationships at once.")
+            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links or [],article,reason,evidence))
+        return await suggest(ctx,"propose_together",ci[:64],work)
 
     def linked(c, kind, made):
         """The assistant of a person gets a card and a link for them. Both show exactly this suggestion, the link after they signed in."""
