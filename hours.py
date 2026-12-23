@@ -7,8 +7,8 @@ The week keeps the time on the wall and its zone, because 17:00 stays 17:00 in s
 It is an attribute like every other, for every kind of CI and from every source. What needs something else is available only
 while that runs, by the same relationships as for impact. This says what should be. Nothing is switched on or off by it.
 
-Three things are kept apart. Outside of its operating times something rests, and that is no outage. A maintenance window is a
-planned outage inside of them, it belongs to one change and has an end (care.py, "in maintenance"). Everything else that is
+Three things are kept apart. Outside of its operating times something rests, and that is no outage. A planned outage is an
+interruption on purpose, it belongs to one change and mostly has an end (planned.py). Everything else that is
 silent inside of them is an outage, and it can be counted: the operating time that was missed."""
 from datetime import datetime, time, timedelta, timezone
 import re

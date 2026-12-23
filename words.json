@@ -528,8 +528,8 @@
    "says": "An interruption on purpose, with a start, a reason and mostly an end. While it runs, the CI is in maintenance.",
    "example": "On Saturday from 10:00 to 12:00 a disk is replaced. The gallery is not available then.",
    "also": [
-    "maintenance window",
-    "scheduled downtime"
+    "scheduled downtime",
+    "scheduled maintenance"
    ],
    "see": [
     "operating-times",
