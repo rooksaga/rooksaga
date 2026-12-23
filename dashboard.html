@@ -72,6 +72,7 @@
 <script src="/own_report.js"></script>
 <script src="/talk.js"></script>
 <script src="/follow.js"></script>
+<script src="/purpose.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -1472,6 +1473,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   // Everything that can be changed is behind one button. Who may only read does not see it.
   const panel=admin&&sidePanel(root,'Change '+o.name),change=panel.body
   if(admin)button(bar,'Change',()=>panel.open(),'primary')
+  if(admin&&life(o)!=='retired'&&(()=>{let c=o.category;while(c){if(c==='Compute')return true;c=d.class[c].parent}})())button(bar,'What is this for?',()=>whatFor(root,id,o.name,n=>go(page,n)))
   feedbackButton(bar,'item',id,o.revision)
   // First what stops, then whom to ask.
   const first=add(root,'div','','first'),left=add(first,'div'),right=add(first,'div')

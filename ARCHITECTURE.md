@@ -84,6 +84,11 @@ a target design is complete.
 - **A computer about itself** reports with a token that belongs to one CI and can
   do nothing else (`own_report.py`). `/report` and the program are the only
   addresses besides health and sign-in that need no signed-in person.
+- **From the machine upwards.** `purpose.py` builds one chain for a machine:
+  capability, service, software, machine, host. Software is a CI of its own, so an
+  update or a move does not touch the service. A capability is proposed only where
+  at least two services belong to it. Each line needs something that a tool
+  reported or a person accepted. A name alone is no reason.
 - **A model helps, it does not save.** It asks back (`talk.py`) and proposes what
   follows from an answer (`follow.py`). The exact text is shown before it leaves,
   names become letters, and a person saves.
