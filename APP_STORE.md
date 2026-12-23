@@ -691,6 +691,14 @@ of CIs leave as letters, names of people and machines, addresses and secrets are
 hidden. Nothing of the model is saved. The person checks their own words and the
 ticks, and saves. Without a model, or if it fails, the form works as before.
 
+**What follows from an answer.** On the page of a CI, an administrator can ask
+the model what the inventory could learn from an answer: a connection, something
+that is missing, or a draft of an article. The exact text is shown before it is
+sent, with letters instead of names. Each proposal is decided on its own and goes
+the usual way. Rooksaga itself writes into the draft for what the answer is true
+and for what nobody knows it. Without a model, "Write an article about it" opens
+an empty article.
+
 **One gate for values.** Everything that enters passes `attributes.gate`: typed
 values, apps, reports of computers, suggestions of assistants and imported
 files. The rules are in the model: the type, the form of a MAC address, an IP
