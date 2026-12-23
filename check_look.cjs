@@ -95,7 +95,7 @@ async function pages(b,kind){
  return list.length
 }
 // What a person does with the menu, the choice of day and night, and an impatient finger.
-// The card of a chat, in a frame without rights, with an invented chat program around it.
+// The card of a chat, in a frame without rights, with an invented chat program around it. Not by srcdoc: Chrome 159 without a window ends at any such frame, even an empty one.
 async function card(b){
  const css=fs.readFileSync(__dirname+'/look.css','utf8').match(/:root\{[\s\S]*?\}\n:root\[data-look=day\].*?\n/)[0],html=fs.readFileSync(__dirname+'/card.html','utf8').replace('/*LOOK*/',()=>css)
  for(const theme of ['light','dark'])for(const width of [360,700]){
@@ -109,7 +109,7 @@ async function card(b){
     if(m.method==='ui/notifications/initialized')frame.contentWindow.postMessage({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{content:[{type:'text',text:JSON.stringify({id:'1',seen:'s',status:'waiting',what:'Sky looks after these 2 CIs',person:'Sky',said:'<b>Both</b>',items,card:true,page:'https://club.example.org/#tasks'})}]}},'*')
     if(m.method==='tools/call')reply(window.refuse?{result:{isError:true,content:[{type:'text',text:'Something changed since this was shown.'}]}}:{result:{content:[{type:'text',text:'{"saved":true}'}]}})
     if(['ui/update-model-context','ui/open-link'].includes(m.method))reply({result:{}})
-   });frame.srcdoc=html
+   });frame.src=URL.createObjectURL(new Blob([html],{type:'text/html'}))
   },[html,theme])
   const f=p.frameLocator('iframe');await f.locator('h1:text-is("Sky looks after these 2 CIs")').waitFor()
   const text=await f.locator('main').innerText();if(!text.includes('Now: Kim')||!text.includes('Now: nobody')||!text.includes('<b>Both</b>'))say('Card','does not show what will be saved')
