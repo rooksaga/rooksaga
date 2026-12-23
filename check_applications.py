@@ -127,7 +127,13 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         with patch.object(mcp_server,"origin",lambda:"https://dev.club.example.org"), patch.dict(os.environ,BUILD_VERSION="0.0.7"):
             ROUTES.append((desk,"dev.club.example.org")); dots.refresh(connect,tenant); asked.clear(); applications.tick(connect); assert not asked, (asked,applications.own())
             r = next(r for r in show()["applications"] if r["software"] == "Rooksaga"); assert (r["machine_name"],r["versions"],r["use"]) == ("north/desk",["0.0.7"],"development")
-            call("POST","/inventory/applications",pick(r,use="holiday"),422); key = call("POST","/inventory/applications",pick(r,name="Rooksaga development",use="development"))["item"]
+            call("POST","/inventory/applications",pick(r,use="holiday"),422); before = len(call("GET","/inventory")["item"])
+            # A service that nobody wrote down yet begins in the same step. If it cannot be saved, nothing is.
+            overview = dict(name="IT overview",purpose="People find out what depends on what",kind="Business service"); new = lambda **v:pick(r,name="Rooksaga development",use="development",new_service=overview | v)
+            call("POST","/inventory/applications",new(kind="Host"),422); call("POST","/inventory/applications",new(name="photos"),409); call("POST","/inventory/applications",new(purpose=" "),422); call("POST","/inventory/applications",new(name="Rooksaga development"),409)
+            assert len(call("GET","/inventory")["item"]) == before
+            made = call("POST","/inventory/applications",new()); key = made["item"]; inv = call("GET","/inventory"); assert made["services"] == 1 and len(inv["item"]) == before+2
+            begun = next(k for k,i in inv["item"].items() if i["name"] == "IT overview"); assert inv["class"][inv["item"][begun]["category"]]["name"] == "Business service" and any((e["subject"],e["name"],e["target"]) == (begun,"depends-on",key) for e in inv["relation"].values())
             assert call("GET","/inventory")["item"][key]["care"]["use"] == "development" and facts()["version"][0] == "0.0.7"
             # Its CI has the library that comes with Rooksaga, without a link. No other CI has it, and an assistant is told.
             assert call("GET","/knowledge")["about"] == [key]
