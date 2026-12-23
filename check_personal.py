@@ -113,13 +113,13 @@ async def main():
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(alone=True); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","provider") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
             # No tool publishes, gives a right or answers in the place of a person. The one that decides does not exist until the person wants it.
             import mcp_server
-            assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine) | {"decide_proposal"}
+            assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine) | {"decide_proposal","answer_card"}
             assert not any(w in t for t in await tools(mine) for w in ("accept","decide","publish","grant","token","key","answer"))
 
             # It has the day of the zone that this person chose, and the next caller has not.

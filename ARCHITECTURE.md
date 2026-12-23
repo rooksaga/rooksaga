@@ -118,6 +118,12 @@ a target design is complete.
   which assistant asks, and both must belong to the same person (`personal.with_key`).
   A new key can be shown again for ten minutes. It is then in the memory of the process
   and never in the database.
+- **A card in the chat.** `/mcp` serves one page, `card.html`, by the open extension "MCP
+  Apps". The chat program shows it in a closed frame. It loads nothing and knows only the
+  answer of the tool. Its button calls `answer_card`, which only the card may call, and that
+  uses the same way as the page (`handover.answered`). It names exactly what was shown
+  (`seen`), so nothing else can be saved. Rooksaga has no proof that a person pressed the
+  button. It relies on the assistant, so the button needs "Suggest, and save what I accept".
 - **One name for each model, without rules.** `catalogue.py` compares names without
   spaces, signs and case. For the rest a public list offers names, and a person
   says once which one it is. The answer is data by maker and text. The text on the

@@ -3,6 +3,8 @@
 Until the other one answers, it stays with the person who had it. What is agreed for longer becomes the normal
 "accountable for" record, so there is still only one place that says who looks after an item."""
 from datetime import timedelta
+import hashlib
+import json
 from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException
@@ -104,15 +106,100 @@ def settle(db, user, items, party, by, taker, note):
     from shared_graph import Record, save
     known = owners(db,user.tenant)
     source = "directory:"+party
+    agreed = f"{by} asked, {taker} agreed" if by != taker else f"{taker} said so and confirmed it"
     for item in items:
         there = False
         for r in known.get(item,[]):
             if r["source"] == source and r["origin"] in ("declared","confirmed"):
                 there = True
                 continue
-            save(db,user,Record(**{k:r[k] for k in Record.model_fields if k in r and k not in ("active","evidence")}|dict(active=False,evidence=f"Handed over. {by} asked, {taker} agreed")))
+            save(db,user,Record(**{k:r[k] for k in Record.model_fields if k in r and k not in ("active","evidence")}|dict(active=False,evidence=f"Handed over. {agreed}")))
         if not there:
-            save(db,user,Record(type="relationship",name="accountable for",source=source,target="item:"+item,evidence=f"{by} asked, {taker} agreed"+(f": {note}" if note else ""),authority="Agreed between them",origin="declared"))
+            save(db,user,Record(type="relationship",name="accountable for",source=source,target="item:"+item,evidence=agreed+(f": {note}" if note else ""),authority="Agreed between them",origin="declared"))
+
+
+def answered(connect, user, record, a, check=None):
+    """The one way to answer, on the page and on a card in a chat. check: looks again under the lock, before anything is saved."""
+    from articles import directory
+    import tasks
+    with connect() as db:
+        people.lock(db,user.tenant)
+        r = next((r for r in read(db,user.tenant) if r["id"] == record),None)
+        entries, person = directory(db,user.tenant), people.person_of(db,user)
+        me = person and str(person["id"])
+        if not r or not r["open"]:
+            refuse(409,"This was answered already, or it is too long ago.")
+        if a.answer == "withdrawn":
+            if r["person"] != me and not manager(user):
+                refuse(403,"Only the person who asked can take it back.")
+        elif not me or me not in tasks.members(entries,r["party"]):
+            refuse(403,"Somebody else was asked.")
+        if check:
+            check(db,r)
+        if a.answer == "yes" and r["items"]:
+            state = snapshot(db,user.tenant)
+            settle(db,user,[i for i in r["items"] if i in state["item"] and not retired(state,i)],r["party"],name(entries,r["person"]),name(entries,me),r["note"])
+        db.execute("INSERT INTO handover_event(handover,answer,note,person,actor) VALUES (%s,%s,%s,%s,%s)",(record,a.answer,a.note,me,user.subject))
+    return dict(saved=True)
+
+
+def shown(db, tenant, r):
+    """What a person has to see before they say yes. seen stands for exactly this content."""
+    from articles import directory
+    state, entries, known = snapshot(db,tenant), directory(db,tenant), owners(db,tenant)
+    items = [dict(id=i,name=state["item"][i]["name"],now=", ".join(sorted(name(entries,o["source"][10:]) if o["source"].startswith("directory:") else "Somebody" for o in known.get(i,[]))))
+             for i in r["items"] if i in state["item"] and not retired(state,i)]
+    whole = dict(id=str(r["id"]),kind="care",what=f"{name(entries,r['party'])} looks after "+("this CI" if len(items) == 1 else f"these {len(items)} CIs"),
+                 person=name(entries,r["party"]),said=r["note"],items=items)
+    return whole | dict(seen=hashlib.sha256(json.dumps(whole,sort_keys=True).encode()).hexdigest()[:24])
+
+
+def offer_self(connect, user, items, said):
+    """The person told their own assistant that they look after something. It waits for their yes, like every handover."""
+    from articles import directory
+    from personal import actor
+    said, items = " ".join(said.split())[:300], list(dict.fromkeys(items))
+    if not said or "\0" in said:
+        refuse(422,"Give the words of the person.")
+    if not 1 <= len(items) <= 20:
+        refuse(422,"Name 1 to 20 CIs by their ID. Find them with search.")
+    if not manager(user):
+        refuse(403,"Only the assistant of an administrator can suggest this. Others ask on the page of the CI.")
+    with connect() as db:
+        people.lock(db,user.tenant)
+        state, entries, person = snapshot(db,user.tenant), directory(db,user.tenant), people.person_of(db,user)
+        me = person and str(person["id"])
+        if not me or not owner_choice(entries[me]) or me not in able(db,user.tenant):
+            refuse(403,"The sign-in of your person is not connected to a user record yet. An administrator does this on the People page.")
+        if any(i not in state["item"] or retired(state,i) for i in items):
+            refuse(422,"Choose CIs that are not retired. Find them with search.")
+        known = owners(db,user.tenant)
+        left = [i for i in items if not [o["source"] for o in known.get(i,[])] == ["directory:"+me]]
+        if not left:
+            return dict(status="known",note="Your person looks after "+("it" if len(items) == 1 else "all of them")+" already. Nothing to decide.")
+        rows = read(db,user.tenant)
+        # The same request twice, for example after a lost answer, is one question.
+        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == actor(user.subject) and r["party"] == me and set(r["items"]) == set(left)),None)
+        if not again:
+            if any(set(i) & set(left) for r,i in asks(rows,state,entries)):
+                refuse(409,"Somebody was asked already whether they look after one of these. It waits for their answer.")
+            key = uuid4()
+            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,left,me,me,said,actor(user.subject)))
+            again = next(r for r in read(db,user.tenant) if r["id"] == key)
+        return dict(status="waiting",**shown(db,user.tenant,again))
+
+
+def on_card(connect, user, program, record, seen, answer):
+    """The button of a card in a chat. Only for what the own assistant asked, and only for exactly what was shown."""
+    from personal import actor
+    def same(db, r):
+        if r["actor"] != actor(user.subject) or r["person"] != r["party"]:
+            refuse(403,"This is decided on the page.")
+        if shown(db,user.tenant,r)["seen"] != seen:
+            refuse(409,"Something changed since this was shown. Ask your assistant again, or decide it under My tasks.")
+    if not manager(user):
+        refuse(403,"Administrator required")
+    return answered(connect,user,record,Answer(answer=answer,note=f"On a card in {program}"),same)
 
 
 class New(BaseModel):
@@ -207,20 +294,4 @@ def register_handover(app, identity, connect):
 
     @app.post("/handover/{record}")
     def answer(record:UUID,a:Answer,user=Depends(identity)):
-        with connect() as db:
-            people.lock(db,user.tenant)
-            r = next((r for r in read(db,user.tenant) if r["id"] == record),None)
-            entries, person = directory(db,user.tenant), people.person_of(db,user)
-            me = person and str(person["id"])
-            if not r or not r["open"]:
-                refuse(409,"This was answered already, or it is too long ago.")
-            if a.answer == "withdrawn":
-                if r["person"] != me and not manager(user):
-                    refuse(403,"Only the person who asked can take it back.")
-            elif not me or me not in tasks.members(entries,r["party"]):
-                refuse(403,"Somebody else was asked.")
-            if a.answer == "yes" and r["items"]:
-                state = snapshot(db,user.tenant)
-                settle(db,user,[i for i in r["items"] if i in state["item"] and not retired(state,i)],r["party"],name(entries,r["person"]),name(entries,me),r["note"])
-            db.execute("INSERT INTO handover_event(handover,answer,note,person,actor) VALUES (%s,%s,%s,%s,%s)",(record,a.answer,a.note,me,user.subject))
-        return dict(saved=True)
+        return answered(connect,user,record,a)
