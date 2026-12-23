@@ -106,6 +106,8 @@ async def main():
             # Each person's assistant has what this person has, by the role of this moment.
             # Off until an administrator allows it, and off again at once.
             assert await ask(bearer(),"about") == 401 and not page(SKY,"GET","/me/assistants")["on"]
+            # An administrator can allow it from the page itself. Everybody else reads whom to ask.
+            assert page(SKY,"GET","/me/assistants")["rules"]["ready"] and page(SKY,"GET","/me/assistants",role="reader")["rules"] is None
             page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
