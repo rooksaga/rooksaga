@@ -185,6 +185,13 @@ def found(db, tenant, user):
                  f"{label} until now: {life['reason']}. Keep it with a new date, bring it back, or go on to the next state?",
                  date.fromisoformat(life["until"]),party,why,len(finder.affected(key)),overdue=True,item=key)
 
+    for w in state.get("windows",()):
+        # Its end was not known. Now somebody looks whether it is done.
+        if w["open"] and not w["off"] and w["look"].date() <= today:
+            names = [state["item"][k]["name"] for k in w["items"] if k in state["item"]]
+            task("outage:"+w["record"],w["revision"],"state",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
+                 f"In maintenance: {w['why']}. Is it done, or when do you look again?",w["look"].date(),w["party"],"chosen to look again",overdue=True,page="Planned")
+
     for s in sources(db,user,state):
         feed = {"proxmox":"Proxmox","node64":"Node64"}.get(s["provider"],s["provider"])
         name = feed+(" · "+s["connection"] if s["connection"] else "")

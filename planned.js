@@ -32,7 +32,7 @@ async function plannedView(root,inventory,opened=null,note='',week=0){
   const track=document.createElementNS(NS,'svg');track.setAttribute('class','track');track.setAttribute('aria-hidden','true');row.append(track);lanes[l.item]=[track,l]
   let at=start;if(l.runs){for(const [a,b] of l.runs){if(Date.parse(a)>Date.parse(at))mark(track,'rest',at,a);at=b}if(Date.parse(at)<Date.parse(end))mark(track,'rest',at,end)}
   for(let n=1;n<7;n++)pole(track,'grid',n/7*100)
-  for(const w of l.windows)mark(track,'window'+(w.state==='over'?' over':''),w.starts,w.ends,w.why+' · '+date(w.starts)+' to '+date(w.ends))
+  for(const w of l.windows)mark(track,'window'+(w.state==='over'?' over':''),w.starts,w.ends,w.why+' · '+date(w.starts)+(w.open?', the end is not known':' to '+date(w.ends)))
   if(Date.parse(d.now)>Date.parse(start)&&Date.parse(d.now)<Date.parse(end))pole(track,'now',at_(d.now))
   // The same in words, for those who do not see the picture.
   add(row,'small',(l.times?'Runs '+measure.shown('operating_times',l.times):'No operating times')+l.windows.map(w=>' · '+w.why+' '+date(w.starts)).join(''),'unseen')
@@ -50,7 +50,7 @@ async function plannedView(root,inventory,opened=null,note='',week=0){
  }catch{}
  function track_(lane){return lane[0].isConnected&&!lane[2]}
 }
-const windowTime=w=>date(w.starts)+' to '+(measure.typed(w.starts).slice(0,10)===measure.typed(w.ends).slice(0,10)?measure.clock(w.ends):date(w.ends))
+const windowTime=w=>w.open?(w.state==='running'?'Since ':'From ')+date(w.starts)+', the end is not known · look again on '+measure.day(measure.typed(w.look).slice(0,10)):date(w.starts)+' to '+(measure.typed(w.starts).slice(0,10)===measure.typed(w.ends).slice(0,10)?measure.clock(w.ends):date(w.ends))
 function windowEffect(el,w){
  if(w.rests)add(el,'p','Nobody notices it: everything rests at that time anyway.','good')
  else if(w.services.length)add(el,'p','Not available then · '+w.services.join(', '),'tag')
@@ -63,15 +63,17 @@ function windowCard(root,w,manager,plan,again){
  windowEffect(el,w);if(w.who)add(el,'p','Who does it · '+w.who)
  if(!manager)return
  const said=add(el,'p');said.setAttribute('role','alert');const tools=add(el,'div','','tools')
- button(tools,w.state==='running'?'Change the end':'Change',()=>plan(w))
- button(tools,w.state==='running'?'It is done now':'Call it off',async()=>{try{const r=await api('/planned/'+w.record+'/stop',{revision:w.revision});await again(r.state==='over'?'Ended. The CIs are in use again.':'Called off.')}catch(e){said.textContent=e.message}})
+ button(tools,w.state==='running'&&!w.open?'Change the end':'Change',()=>plan(w))
+ button(tools,w.state==='running'?'It is done now':'Call it off',async()=>{try{const r=await api('/planned/'+w.record+'/stop',{revision:w.revision});await again(r.state==='over'?'Ended.':'Called off.')}catch(e){said.textContent=e.message}})
 }
 // One form for a new and for a changed window. Before saving it says whom it touches.
 function windowForm(root,inventory,w,done){
  const panel=sidePanel(root,w.record?'Change the outage':'Plan an outage',box=>{
   const field=(label,type,value='')=>{const f=add(add(box,'label',label),'input');f.type=type;f.value=value;return f}
   const why=field('What is done, and why','text',w.why||'');why.maxLength=200;why.placeholder='Replace a disk'
-  const base=measure.today(),from=field('From','datetime-local',w.starts?measure.typed(w.starts):base+'T20:00'),to=field('Until','datetime-local',w.ends?measure.typed(w.ends):base+'T22:00')
+  const base=measure.today(),from=field('From','datetime-local',w.starts?measure.typed(w.starts):base+'T20:00'),to=field('Until','datetime-local',w.ends?measure.typed(w.open?w.look:w.ends):base+'T22:00')
+  const unsure=add(box,'label','','tick'),open=add(unsure,'input'),label=to.parentElement.firstChild;open.type='checkbox';open.checked=!!w.open;add(unsure,'span','The end is not known yet')
+  const name=()=>{label.textContent=open.checked?'Look again on':'Until'};name();open.onchange=()=>{name();if(open.checked&&!w.open){const later=new Date(Date.parse(measure.today())+7*864e5).toISOString().slice(0,10);to.value=later+'T09:00'}look()}
   from.disabled=w.state==='running';add(box,'small','Times are in your time zone, '+measure.zone().replaceAll('_',' ')+'.')
   const chosen=new Map((w.items||[]).map(i=>[i.item,i.name])),list=add(box,'div','','links'),pick=add(add(box,'label','What is interrupted'),'select')
   add(pick,'option',chosen.size?'Add another CI …':'Choose a CI …').value='';for(const [k,o] of Object.entries(inventory.item).filter(([,o])=>o.life?.state!=='retired').sort((a,b)=>a[1].name.localeCompare(b[1].name)))add(pick,'option',o.name+' · '+inventory.class[o.category].name).value=k
@@ -81,12 +83,12 @@ function windowForm(root,inventory,w,done){
   const effect=add(box,'div'),said=add(box,'p');effect.setAttribute('role','status');said.setAttribute('role','alert');let turn=0
   async function look(){
    const mine=++turn,starts=measure.moment(from.value),ends=measure.moment(to.value);effect.replaceChildren();if(!chosen.size||!starts||!ends)return
-   try{const r=await api('/planned/look',{starts,ends,items:[...chosen.keys()]});if(mine===turn&&effect.isConnected){effect.replaceChildren();windowEffect(effect,r)}}catch(e){if(mine===turn)add(effect,'p',e.message,'tag')}
+   try{const r=await api('/planned/look',{starts,ends:open.checked?new Date(Date.parse(starts)+36e5*24*30).toISOString():ends,items:[...chosen.keys()]});if(mine===turn&&effect.isConnected){effect.replaceChildren();windowEffect(effect,r)}}catch(e){if(mine===turn)add(effect,'p',e.message,'tag')}
   }
   from.onchange=to.onchange=look;look()
   button(add(box,'div','','tools'),'Save',async()=>{
-   if(missing(chosen.size?[why,from,to]:[why,from,to,pick]))return
-   try{await api('/planned',{record:w.record||null,revision:w.revision||0,starts:measure.moment(from.value),ends:measure.moment(to.value),why:why.value.trim(),party:who.value,items:[...chosen.keys()]});await done('Saved. The state changes by itself at the start and at the end.')}catch(e){said.textContent=e.message}
+   if(missing([why,from,to,...(chosen.size?[]:[pick]),...(open.checked?[who]:[])]))return
+   try{await api('/planned',{record:w.record||null,revision:w.revision||0,starts:measure.moment(from.value),ends:measure.moment(to.value),open:open.checked,why:why.value.trim(),party:who.value,items:[...chosen.keys()]});await done(open.checked?'Saved. It starts by itself, and somebody ends it.':'Saved. It starts and ends by itself.')}catch(e){said.textContent=e.message}
   },'primary')
  });panel.open()
 }

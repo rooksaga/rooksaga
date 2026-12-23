@@ -41,14 +41,13 @@ function statusText(n){
  if(n.life==='retired')return 'Retired. Kept for history; its connections are not counted.'
  if(n.active===false)return 'Inactive. The record exists but does not currently apply.'
  if(n.life==='planned')return 'Planned. Not yet in use.'
- if(n.life==='maintenance')return 'Maintenance. Interrupted on purpose and expected back.'
  if(n.life==='dormant')return 'Dormant. Switched off on purpose and kept.'
  if(n.life==='phasing-out')return 'Phasing out. It still runs, but gets no new use.'
  if(n.life==='archived')return 'Archived. Only a copy is left.'
- if(n.life||n.active===true)return 'Active'
+ if(n.life||n.active===true)return 'Active'+(n.now?' · '+measure.words(n.now.says):'')
  return 'No status is kept for this kind of record.'
 }
-const shortStatus=n=>n.life==='retired'?'Retired':n.active===false?'Inactive':({planned:'Planned',maintenance:'Maintenance',dormant:'Dormant','phasing-out':'Phasing out',archived:'Archived'})[n.life]||''
+const shortStatus=n=>n.life==='retired'?'Retired':n.active===false?'Inactive':({planned:'Planned',dormant:'Dormant','phasing-out':'Phasing out',archived:'Archived'})[n.life]||(n.now&&n.now.state!=='running'?{resting:'Resting',maintenance:'In maintenance'}[n.now.state]:'')
 const typeName=(g,n)=>g.nodes['class:'+n.category]?.name||(n.kind==='class'?'Class':n.kind==='place'?'Location':n.kind==='item'?'CI':
  n.kind==='article'?'Article':n.kind==='user'?'User':n.kind==='group'?'Group':n.kind||'Record')
 
@@ -176,7 +175,7 @@ function detailPanel(parent,g,actions){
   }
   if(n.portfolio)for(const [title,key] of [['Criticality','criticality'],['Outcome','outcome'],['Commitment','commitment'],['Support','support']])
    value(list,title,n.portfolio[key]||'Not recorded',n.portfolio[key]?'':'missing')
-  if(['retired','maintenance','dormant','phasing-out','archived'].includes(n.life)){
+  if(['retired','dormant','phasing-out','archived'].includes(n.life)){
    const more=add(into,'div')
    later(more,'/inventory',d=>{
     const ref=key.slice(5),item=d.item[ref]

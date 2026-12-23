@@ -71,7 +71,7 @@ def back(db, tenant, state, key):
     for field,word in (("address","address"),("mac","MAC address")):
         mine = value(key,field)
         for k in state["item"] if mine else ():
-            if k != key and lifecycle(state["item"][k]) in ("active","maintenance","phasing-out") and value(k,field) == mine:
+            if k != key and lifecycle(state["item"][k]) in ("active","phasing-out") and value(k,field) == mine:
                 said.append(f"{name(state,k)} uses its {word} now.")
     for e in edges(state,key,"subject"):
         host = e["target"]
@@ -124,8 +124,8 @@ def warnings(state, more=None):
         rests = lifecycle(items[b])
         if rests in RESTS:
             say(a,"gap",f"It {e['label']} {items[b]['name']}, which {RESTS[rests]}.")
-        elif rests == "maintenance":
-            say(a,"note",f"Somebody works on {items[b]['name']}, which it needs"+(f". Look again on {items[b]['life']['until']}." if items[b].get("life",{}).get("until") else "."))
+        elif items[b].get("window"):
+            say(a,"note",f"Somebody works on {items[b]['name']}, which it needs.")
         elif rests == "phasing-out":
             say(a,"note",f"It {e['label']} {items[b]['name']}, which will end. It needs a successor.")
         if use(a) == "production" and use(b) in ("test","development"):

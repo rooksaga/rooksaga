@@ -84,12 +84,15 @@ a target design is complete.
 - **A computer about itself** reports with a token that belongs to one CI and can
   do nothing else (`own_report.py`). `/report` and the program are the only
   addresses besides health and sign-in that need no signed-in person.
-- **The clock changes the state.** A planned outage is a record of its own
-  (`outage_window`), only added to, with an ID that a change can refer to later. It
-  is planned, running or over by the time it is, and a CI in use is then in
-  maintenance (`care.state_of`). `planned.should` says for every CI whether it
-  should run, rest or be in maintenance now. None of this is ever written, so
-  nothing has to be switched back. A state that a person chose stays.
+- **Two levels, and what is seen.** The lifecycle is chosen by a person and lasts:
+  planned, active, phasing out, dormant, archived, retired (`care.state_of`). What
+  something should do now follows from the clock: running, resting or in
+  maintenance (`planned.should`). It comes from operating times and planned
+  outages, is never written, and so nothing has to be switched back. What the
+  tools see is a third thing and is compared with it (`hours.compared`). A planned
+  outage is a record of its own (`outage_window`), only added to, with an ID that a
+  change can refer to later. If its end is not known, it runs until somebody ends
+  it, and on a chosen day it becomes a task.
 - **Moments are UTC, a week is not.** The database, the server and every answer use
   UTC, also inside of a sentence. Only the page writes a moment, in the zone that
   the person chose (`units.js`). A weekly schedule keeps the time on the wall and

@@ -997,7 +997,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  }
  const paths=t=>entries(t).map(([id])=>[id,path(t,id)]).sort((a,b)=>a[1].localeCompare(b[1]))
  const classes=paths(d.class),locations=[['','Unassigned'],...paths(d.place)]
- const life=o=>{const s=o.life?.state||'active';return s==='active'&&o.window?'maintenance':s},stateName=o=>d.care?.states[life(o)]?.label||word(life(o))
+ const life=o=>o.life?.state==='maintenance'?'active':o.life?.state||'active',stateName=o=>d.care?.states[life(o)]?.label||word(life(o))
  const word=k=>d.care?.states[k]?.label||k[0].toUpperCase()+k.slice(1)
  const day=t=>measure.day(t)
  const items=itemChoices(d,undefined,o=>life(o)==='active'?'':' · '+life(o))
@@ -1443,7 +1443,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const row=button(list,'',()=>show('Inventory',page==='Services'?page:'Items',id),'item')
   add(row,'strong',o.name)
   add(row,'small',d.class[o.category].name)
-  add(row,'small',[path(d.place,o.place),known('address'),known('model'),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
+  add(row,'small',[path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '))
   row.dataset.life=life(o)
   row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))]),...said.map(([k,v])=>measure.shown(k,v))].join(' ').toLowerCase()
  }
@@ -1467,10 +1467,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   // The name is the title of the page.
   if(parent===main&&matchMedia(ROOMY).matches)rail(main,entries(d.item).filter(([k,x])=>k===id||life(x)!=='retired'&&(page!=='Services'||root_(x.category)==='Service')).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,x])=>[k,x.name,d.class[x.category].name]),id,k=>show('Inventory',listed,k))
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
-  add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',life(o)==='active'?'In use':stateName(o),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
+  add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',stateName(o)+(d.should?.[id]&&life(o)!=='retired'?' · '+measure.words(d.should[id].says):''),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   add(head,'p',o.reason,'lead')
-  if(o.window)add(head,'p','Maintenance · '+o.window.why+' · until '+date(o.window.until)+'. After that it is in use again by itself.','tag')
-  else if(d.should?.[id]&&life(o)==='active')add(head,'p','Should be now · '+measure.words(d.should[id].says))
+  if(o.window)add(head,'p',o.window.why+' · '+(o.window.until?'It ends by itself.':'Somebody has to end it.'),'tag')
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
   if(o.life?.left?.length){const left=add(head,'details');add(left,'summary','Was open when it was retired · '+o.life.left.length);for(const t of o.life.left)add(left,'p',t)}
   for(const w of o.warnings||[])add(head,'p',w.text,w.level==='gap'?'tag':'')
@@ -1584,9 +1583,10 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(admin){
    const state=fold(box,'Lifecycle · '+stateName(o))
    const dated=k=>d.care?.dated.includes(k)
-   // The state that a person chose. A maintenance by the clock is not one of them. Nothing is chosen in advance, least of all an end.
-   const kept=o.life?.state||'active'
+   // The lifecycle is chosen by a person. Resting and maintenance follow from the clock and stand beside it. Nothing is chosen in advance, least of all an end.
+   const kept=life(o)
    const next=select(state,'New state',[['','Choose …'],...(d.care?Object.keys(d.care.states):['planned','active','retired']).filter(k=>k!==kept||dated(k)).map(k=>[k,(d.care?.states[k]?.label||word(k))+(k===kept?' · new date':'')])])
+   add(state,'small','Does somebody only work on it? Then it stays as it is, and you plan an outage.');button(add(state,'div','','tools'),'Plan an outage',()=>{panel.box.close();windowForm(root,d,{items:[{item:id,name:o.name}]},n=>go(page,n))},'quiet')
    const affected=add(state,'div'),again=add(state,'div');let anyway=null,leaving=null
    const until=input(again,'Look again on');until.type='date'
    const party=select(again,'Who looks again',[['','Choose'],...Object.values(who).filter(x=>x.active).map(x=>[x.id,x.name])])
@@ -1595,12 +1595,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     affected.replaceChildren()
     again.hidden=!dated(next.value);if(!next.value)return
     if(d.care)add(affected,'p',d.care.states[next.value].meaning)
-    if(next.value==='maintenance'&&kept!=='maintenance'){
-     add(affected,'p','Do you know when it ends? Then plan an outage. The state changes by itself at the start and at the end.')
-     button(add(affected,'div','','tools'),'Plan an outage',()=>{panel.box.close();windowForm(root,d,{items:[{item:id,name:o.name}]},n=>go(page,n))})
-     add(affected,'small','Without a known end, go on below. Somebody then has to end it by hand.')
-    }
-    if(!again.hidden)until.value=new Date(Date.now()+({maintenance:7,archived:365}[next.value]||90)*864e5).toISOString().slice(0,10)
+    if(!again.hidden)until.value=new Date(Date.now()+({archived:365}[next.value]||90)*864e5).toISOString().slice(0,10)
     anyway=null
     const coming=next.value==='active'&&['dormant','archived','retired'].includes(kept)
     if(!coming&&next.value!=='retired')return

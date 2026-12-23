@@ -6,7 +6,7 @@ from inventory import lifecycle, parents, snapshot
 from leaving import watched
 
 RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","hosts"}
-USED = ("active","phasing-out","maintenance")
+USED = ("active","phasing-out")
 
 
 def compare(state, automation, waiting=()):

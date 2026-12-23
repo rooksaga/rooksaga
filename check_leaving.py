@@ -36,7 +36,7 @@ def link(a, name, b, **more):
 
 
 def life(ref, state, code=200, **more):
-    return save("item",code,action="life",ref=ref,life=state,**(dict(until=soon,party=vega) if state in ("maintenance","phasing-out","dormant","archived") else {})|more)
+    return save("item",code,action="life",ref=ref,life=state,**(dict(until=soon,party=vega) if state in ("phasing-out","dormant","archived") else {})|more)
 
 
 def care(ref, use, **exceptions):
@@ -67,7 +67,7 @@ runs = link(old,"runs on",dome); watch = link(check,"monitors",old); way = link(
 # Phasing out keeps it running, with a day and a person.
 save("item",422,action="life",ref=old,life="phasing-out",until="",party=vega); life(old,"phasing-out")
 plan = {p["part"]:p["value"] for p in seen(old)["plan"]}; assert plan == dict(runs="yes",updates="security",monitored="yes",backup="yes")
-assert any("will end" in w for w in warned(booking)) and list(call("GET","/inventory")["care"]["states"])[3] == "phasing-out"
+assert any("will end" in w for w in warned(booking)) and list(call("GET","/inventory")["care"]["states"])[2] == "phasing-out"
 
 # It cannot be retired while something still uses or watches it. Each point goes by itself.
 assert open_points(old) == ["Booking still depends on it.","Booking address still routes to it.","Booking check still monitors it."]
@@ -90,7 +90,10 @@ camera, album, lens = item("Star camera computer",address="192.0.2.7",memory_byt
 link(camera,"runs on",dome); link(album,"runs on",dome); link(booking,"depends on",camera); life(camera,"dormant"); assert warned(camera) == []
 assert any("switched off on purpose" in w for w in warned(booking)); assert any(r["what"] == "care" and r["name"] == "Booking" for r in call("GET","/overview?view=everything")["attention"]["rows"])
 back = " ".join(leaving(camera)["back"]); assert "rested since" in back and "Lens computer uses its address now." in back and "Dome host may not have enough memory" in back
-life(dome,"maintenance"); assert any("Somebody works on Dome host" in w for w in warned(album)); life(dome,"active"); life(camera,"active"); assert warned(booking) == [] and leaving(camera)["back"] == []
+from datetime import datetime, timedelta, timezone
+hour = lambda n:(datetime.now(timezone.utc)+timedelta(hours=n)).isoformat()
+work = call("POST","/planned",dict(starts=hour(-1),ends=hour(1),why="New fan",items=[dome])); assert any("Somebody works on Dome host" in w for w in warned(album)) and seen(dome).get("life",{}).get("state","active") == "active"
+call("POST",f"/planned/{work['record']}/stop",dict(revision=1)); life(camera,"active"); assert warned(booking) == [] and leaving(camera)["back"] == []
 
 # Production that relies on a trial is a mistake on one of the two sides. Without a stated use nobody is warned.
 link(booking,"depends on",trial); care(trial,"development"); assert warned(booking) == []

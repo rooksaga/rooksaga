@@ -220,10 +220,10 @@ assert plan(gallery)==dict(runs="yes",updates="yes",monitored="optional",backup=
 look(gallery,use="development",unique=True,monitored=dict(value="yes",reason="Shown on Fridays"))
 assert plan(gallery)==dict(runs="yes",updates="yes",monitored="yes",backup="yes")
 save("item",ref=gallery,name="Gallery machine",category="Virtual machine",reason="Shows star photos",fields={"address":"192.0.2.50"})
-life(gallery,"maintenance",until=soon,party=robin)
+life(gallery,"maintenance",422,until=soon,party=robin); life(gallery,"dormant",until=soon,party=robin)
 kept = state()["item"][gallery]
 assert kept["care"]["exceptions"]["monitored"]["reason"]=="Shown on Fridays" and kept["care"]["unique"]
-assert plan(gallery)["monitored"]=="yes" and plan(gallery)["runs"]=="interrupted"
+assert plan(gallery)["monitored"]=="yes" and plan(gallery)["runs"]=="no"
 client.auth = ("viewer",token)
 life(gallery,"active",403); look(gallery,403)
 client.auth = ("guide",token)

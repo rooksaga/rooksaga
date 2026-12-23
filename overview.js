@@ -66,7 +66,7 @@ async function overviewView(root,chosen){
   }
   const list=add(box,'div','','panel')
   for(const x of b.rows){
-   const parts=[x.kind,x.type==='article'||x.resting?x.state:'',x.through?'through '+x.through:'',view==='mine'?'':x.who.length?x.who.join(', '):x.service?'nobody responsible':'',view==='services'&&!x.article?'no article':'']
+   const parts=[x.kind,x.type==='article'||x.resting?x.state:'',x.now?measure.words(x.now):'',x.through?'through '+x.through:'',view==='mine'?'':x.who.length?x.who.join(', '):x.service?'nobody responsible':'',view==='services'&&!x.article?'no article':'']
    row(list,x.name,parts.filter(Boolean).join(' · '),()=>x.type==='article'?show('Knowledge',{article:x.id,latest:x.state==='Draft'}):show('Inventory',x.service?'Services':'Items',x.id),x.tasks?x.tasks+(x.tasks===1?' task':' tasks'):'')
   }
   if(view==='mine'){if(b.total>b.rows.length)button(box,'All I look after · '+b.total,()=>show('People'))}
