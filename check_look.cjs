@@ -74,6 +74,7 @@ async function habits(b){
  await p.goBack();await want('Configuration items','Back')
  await p.evaluate(()=>show('Graph'));await want('Service map','An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
+ await p.keyboard.press('/');await p.keyboard.type('rack host');await p.waitForSelector('#finder .item');await p.waitForTimeout(500);await p.keyboard.press('Enter');await want('Rack host lyra','Find anything')
  const pressed=await p.evaluate(async()=>{let n=0;const b=button(document.body,'Try',()=>{n++;return new Promise(r=>setTimeout(r,60))});b.click();b.click();await new Promise(r=>setTimeout(r,120));b.click();b.remove();return n})
  if(pressed!==2)say('Two quick presses','ran '+(pressed-1)+' times')
  await p.evaluate(()=>show('You'));await p.waitForTimeout(400)
@@ -90,6 +91,8 @@ async function habits(b){
  const b=await chromium.launch({executablePath:process.env.CHROME})
  const p=await open(b,'desk');await fill(p);await p.context().close()
  const [n]=await Promise.all(Object.keys(WINDOWS).map(kind=>pages(b,kind)));await habits(b);await b.close()
+ const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
+ if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
  process.exit(wrong.length?1:0)
 })()

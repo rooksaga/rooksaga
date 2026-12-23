@@ -23,11 +23,55 @@ const factSure=v=>v.conflict||v.value===null||v.value===undefined?'unknown':v.fa
 const edgeSure=e=>e.review?(e.review.stale?'unknown':'confirmed'):e.stale?'unknown':e.origin==='confirmed'?'confirmed':e.origin==='discovered'?'observed':
  ['inferred','derived'].includes(e.origin)||e.inherited?'inferred':e.origin==='declared'?'reported':''
 
+// One search for everything. Pages and terms are known here, the rest is asked from the server, which knows what the person may see.
+function findAnything(){
+ const box=document.createElement('dialog');box.id='finder';box.setAttribute('aria-label','Find anything');document.body.append(box)
+ const input=add(box,'input'),list=add(box,'div'),note=add(box,'p','CIs, articles, people, pages and terms');note.setAttribute('role','status')
+ input.type='search';input.placeholder='Find anything';input.setAttribute('aria-label','Find anything');input.maxLength=100
+ let asked=0,wait=null
+ const pages=[...AREAS.flatMap(a=>groupsOf(a).flatMap(([,p])=>p).map(p=>[p,()=>openPage(a,p),a])),['My tasks',()=>show('My tasks'),''],['Overview',()=>show('Overview'),''],['You',()=>show('You'),''],['Personal access',()=>show('Personal access'),'']]
+ const rows=()=>[...list.querySelectorAll('button')]
+ function group(title,found,total){
+  if(!found.length)return
+  add(list,'h2',title+(total>found.length?' · '+total:''))
+  for(const [name,about,go] of found){const b=button(list,'',()=>{box.close();go()},'item');add(b,'strong',name);if(about)add(b,'small',about)}
+ }
+ function draw(d){
+  const text=input.value.trim().toLowerCase();list.replaceChildren();if(!text){note.textContent='CIs, articles, people, pages and terms';return}
+  const has=(...w)=>w.join(' ').toLowerCase().includes(text),named=pages.filter(([p])=>has(p,titleOf(p))).slice(0,5),terms=Object.entries(WORDS.terms).filter(([,t])=>has(t.name,...t.also)).slice(0,4)
+  if(d){
+   group('Configuration items',d.items.rows.map(r=>[r.name,r.about,()=>show('Inventory','Items',r.id)]),d.items.total)
+   group('Articles',d.articles.rows.map(r=>[r.name,r.about,()=>show('Knowledge',{article:r.id})]),d.articles.total)
+   group('People',d.people.rows.map(r=>[r.name,r.about,()=>show('People')]),d.people.total)
+  }
+  group('Pages',named.map(([p,go,a])=>[titleOf(p),a,go]),named.length)
+  group('Terms',terms.map(([id,t])=>[t.name,t.says,()=>show('Knowledge',{page:'Glossary',term:id})]),terms.length)
+  const n=rows().length;note.textContent=n?'Arrow keys choose, Enter opens':d?'Nothing found. Try another word.':'Searching…'
+ }
+ input.oninput=()=>{
+  const mine=++asked,text=input.value.trim();draw(null);clearTimeout(wait);if(!text)return
+  wait=setTimeout(async()=>{try{const d=await api('/find?text='+encodeURIComponent(text));if(mine===asked)draw(d)}catch(e){if(mine===asked)note.textContent=e.message}},150)
+ }
+ box.onkeydown=e=>{
+  const all=rows(),at=all.indexOf(document.activeElement)
+  if(e.key==='ArrowDown'&&all.length){e.preventDefault();all[Math.min(at+1,all.length-1)].focus()}
+  else if(e.key==='ArrowUp'&&at>=0){e.preventDefault();(all[at-1]||input).focus()}
+  else if(e.key==='Enter'&&document.activeElement===input&&all[0]){e.preventDefault();all[0].click()}
+ }
+ box.onclick=e=>{if(e.target===box)box.close()}
+ box.onclose=()=>box.remove()
+ box.showModal();input.focus()
+}
+addEventListener('keydown',e=>{
+ if(e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]')||!myRole)return
+ e.preventDefault();findAnything()
+})
+
 // Simple line drawings for the menu, in the same line as the logo of the project.
 const ICONS={'My tasks':'M3.5 10.5l4.300 4.500 8.700-10',Overview:'M3 3h5.500v5.500H3zM11.500 3H17v5.500h-5.500zM3 11.500h5.500V17H3zM11.500 11.500H17V17h-5.500z',
  Inventory:'M3 6.500L10 3l7 3.500v7L10 17l-7-3.500zM3 6.500l7 3.500 7-3.500M10 10v7',Map:'M7 9l6-3.200M7 11l6 3.200M7 10a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 4.700a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 15.300a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z',
  Knowledge:'M10 5.500C8 4 5.500 3.500 2.500 3.500v12c3 0 5.500.500 7.500 2 2-1.500 4.500-2 7.500-2v-12c-3 0-5.500.500-7.500 2zM10 5.500v12',Evidence:'M4.500 2.500h7.500l3.500 3.500v11.500h-11zM7.500 9.500h5M7.500 13h5',
- People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',More:'M3.500 5.500h13M3.500 10h13M3.500 14.500h13'}
+ People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',More:'M3.500 5.500h13M3.500 10h13M3.500 14.500h13',Find:'M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM13.500 13.500l4 4'}
 function icon(b,name){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path')
  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);svg.append(line);b.prepend(svg)
@@ -43,6 +87,7 @@ function quote(parent,words,from){
 let here='',pageList=[]
 const menuAreas=()=>[...document.querySelectorAll('nav [data-area]')]
 function buildMenu(){
+ const look=$('#find');add(look,'span','Find anything');add(look,'kbd','/');icon(look,'Find');look.setAttribute('aria-label','Find anything');look.onclick=()=>myRole&&findAnything()
  const list=add($('nav'),'ul')
  for(const name of AREAS){
   const line=add(list,'li'),b=button(line,name,()=>{$('#msg').textContent='';show(name)})
