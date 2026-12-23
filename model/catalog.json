@@ -532,6 +532,30 @@
         "cpu_name"
       ]
     },
+    "uses_device": {
+      "label": "Uses part of the host",
+      "type": "string",
+      "meaning": "Slots and ports of its host that a machine takes for itself, each with the host it belongs to",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "passed_through",
+        "passthrough"
+      ],
+      "list": true,
+      "connects": {
+        "as": "depends-on",
+        "to": "device_at"
+      }
+    },
+    "device_at": {
+      "label": "Sits at",
+      "type": "string",
+      "meaning": "The host and the slots or ports where a part is plugged in",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "list": true
+    },
     "memory_bytes": {
       "label": "Memory",
       "type": "integer",

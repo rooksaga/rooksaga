@@ -96,6 +96,10 @@
    "title": "Connections",
    "says": "Relationships that your tools report, such as the host a machine runs on. They count for impact and the map after you accept them."
   },
+  "Components": {
+   "title": "Components",
+   "says": "Parts of a host that machines take for themselves, such as a graphics card or a stick in a port. You say what it is, and the machines depend on it."
+  },
   "Proposals": {
    "title": "Proposals",
    "says": "Changes that agents suggest. Nothing changes until an administrator accepts it."
