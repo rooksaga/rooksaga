@@ -160,5 +160,5 @@ def live(_, wanted):
         texts = [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
         said[key] = answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
             k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
-            notes, texts, by)
+            notes, texts, by, silent)
     return said
