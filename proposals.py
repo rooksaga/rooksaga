@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import attributes
 import leaving
+import together
 from integrations import manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
 
@@ -92,6 +93,8 @@ def for_article(tenant, agent, items=()):
 
 def title(state, c):
     items = state["item"]
+    if c["kind"] == together.KIND:
+        return together.title(state,c)
     if c["kind"] == "relation":
         say = f"{items[c['subject']]['name']} {RELATION_LABELS.get(relation_key(c['name']),c['name'])} {items[c['target']]['name']}"
         return "Remove link: "+say if c["action"] == "undo" else "New link: "+say
@@ -101,6 +104,8 @@ def title(state, c):
 
 
 def involved(c):
+    if c["kind"] == together.KIND:
+        return together.involved(c)
     if c["kind"] == "relation":
         return [c["subject"],c["target"]]
     return [c["ref"]] if c["ref"] else []
@@ -168,20 +173,47 @@ def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0
         with db.transaction(force_rollback=True):
             change(db,SimpleNamespace(tenant=tenant,subject=who),state,request,None)
         body, base = request.model_dump(mode="json",exclude={"revision"}), base_of(state,c | dict(ref=c.get("ref","")))
-        earlier = db.execute(ROWS+f"AND {WHO}=%s ORDER BY p.recorded_at DESC",(tenant,who)).fetchall()
-        if sum(not r["outcome"] for r in earlier) >= MOST_OPEN:
-            refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first.")
-        said = {k:x for k,x in body.items() if k != "reason"}
-        for r in earlier:
-            if {k:x for k,x in r["change"].items() if k != "reason"} == said and r["base"] == base:
-                if not r["outcome"]:
-                    refuse(409,f"This waits already as proposal {r['id']}.")
-                if r["outcome"] == "rejected":
-                    refuse(409,"This was rejected: "+r["answer"])
-        key = uuid4()
-        db.execute("""INSERT INTO proposal(id,tenant,agent,person,caller,change,base,reason,evidence,delegation,delegation_revision)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(key,tenant,None if person else agent,person or None,caller,Jsonb(body),Jsonb(base),reason,evidence,d["id"],d["revision"]))
-        return dict(proposal=str(key),what=title(state,body),status="waiting",note="Nothing changed yet. A person decides. Ask with get_proposal.")
+        return keep(db,tenant,who,state,body,base,reason,evidence,caller,None if person else agent,person or None,d)
+
+
+def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence):
+    """What a person told their assistant about one thing, as one suggestion. Tried out now under all rules, and nothing of that stays."""
+    import personal
+    who, reason, evidence = personal.actor(person), reason.strip(), evidence.strip()
+    if not reason or not evidence or len(reason) > 1000 or len(evidence) > 2000 or "\0" in reason+evidence:
+        refuse(422,"Give a reason and the evidence for it, at most 1000 and 2000 characters.")
+    c = together.package(item,new,asset,links,article,reason)
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(tenant,))
+        state = snapshot(db,tenant)
+        if any(k not in state["item"] for k in involved(c)):
+            refuse(422,"Use the IDs from search.")
+        if item and revision != state["item"][item]["revision"]:
+            refuse(409,f"The CI is at revision {state['item'][item]['revision']} now. Read it again before you propose.")
+        try:
+            with db.transaction(force_rollback=True):
+                together.apply(db,SimpleNamespace(tenant=tenant,subject=who),c,who,person,reason)
+        except ValueError:
+            refuse(422,"Check the values, such as the currency, the length of a text, or a day.")
+        return keep(db,tenant,who,state,c,base_of(state,c),reason,evidence,caller,None,person,dict(id=None,revision=None))
+
+
+def keep(db, tenant, who, state, body, base, reason, evidence, caller, agent, person, d):
+    """Stores the suggestion, unless the same one waits or was rejected already."""
+    earlier = db.execute(ROWS+f"AND {WHO}=%s ORDER BY p.recorded_at DESC",(tenant,who)).fetchall()
+    if sum(not r["outcome"] for r in earlier) >= MOST_OPEN:
+        refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first.")
+    said = {k:x for k,x in body.items() if k != "reason"}
+    for r in earlier:
+        if {k:x for k,x in r["change"].items() if k != "reason"} == said and r["base"] == base:
+            if not r["outcome"]:
+                refuse(409,f"This waits already as proposal {r['id']}.")
+            if r["outcome"] == "rejected":
+                refuse(409,"This was rejected: "+r["answer"])
+    key = uuid4()
+    db.execute("""INSERT INTO proposal(id,tenant,agent,person,caller,change,base,reason,evidence,delegation,delegation_revision)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(key,tenant,agent,person,caller,Jsonb(body),Jsonb(base),reason,evidence,d["id"],d["revision"]))
+    return dict(proposal=str(key),what=title(state,body),status="waiting",note="Nothing changed yet. A person decides. Ask with get_proposal.")
 
 
 def own(db, tenant, who, key):
@@ -232,13 +264,24 @@ def decided(connect, user, proposal, d, check=None):
             if base_of(state,c) != row["base"]:
                 refuse(409,"The record changed since this was proposed. Reject it, and the agent can propose again.")
             before = state["revision"]
-            ref = change(db,user,state,Change(revision=before,**c),None)["ref"]
-            made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,ref)).fetchone()["r"]
+            if c["kind"] == together.KIND:
+                ref, saved = together.apply(db,user,c,row["who"],row["person"],d.reason.strip() or "Accepted")
+            else:
+                ref = saved = change(db,user,state,Change(revision=before,**c),None)["ref"]
+            made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,saved)).fetchone()["r"] if saved else None
         db.execute("INSERT INTO proposal_end(proposal,outcome,reason,change,actor) VALUES (%s,%s,%s,%s,%s)",
                    (proposal,d.outcome,d.reason.strip(),made,user.subject))
         from feedback import follow
         follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
         return dict(outcome=d.outcome,ref=ref)
+
+
+def steward_of(db, tenant, account):
+    """The entry of this person in the directory, if they can look after an article."""
+    from articles import directory
+    from people import links
+    link = links(db,tenant).get(account)
+    return str(link["person"]) if link and link["state"] == "linked" and directory(db,tenant).get(str(link["person"]),{}).get("active") else ""
 
 
 def whole(db, tenant, account, key):
@@ -247,7 +290,6 @@ def whole(db, tenant, account, key):
     import libraries
     import personal
     from articles import PUBLIC, directory
-    from people import links
     who, state = personal.actor(account), snapshot(db,tenant)
     row = db.execute(ROWS+f"AND {WHO}=%s AND p.id=%s",(tenant,who,key)).fetchone()
     if row:
@@ -259,6 +301,8 @@ def whole(db, tenant, account, key):
         if new:
             shown |= dict(purpose=c["reason"],facts=c["fields"],place=state["place"].get(c["place"],{}).get("name"),
                           same_name=[k for k,i in state["item"].items() if not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()])
+        if c["kind"] == together.KIND:
+            shown |= dict(rows=together.rows(state,c,bool(steward_of(db,tenant,account))),warn=together.warnings(db,tenant,state,c),article=c["article"])
         if c["action"] == "life":
             shown["note"] = "Retiring is decided on the page, under Evidence, Decisions. There you see what else hangs on it."
     else:
@@ -267,9 +311,9 @@ def whole(db, tenant, account, key):
             refuse(404,"No suggestion of yours waits under this ID.")
         public = db.execute(f"SELECT title,markdown,status FROM ({PUBLIC}) a WHERE article=%s",(tenant,key)).fetchone()
         public = public if public and public["status"] == "published" else None
-        entries, link = directory(db,tenant), links(db,tenant).get(account)
+        entries = directory(db,tenant)
         # Somebody has to look after it. For a new one that is the person who accepts it.
-        steward = row["steward"] or (str(link["person"]) if link and link["state"] == "linked" and entries.get(str(link["person"]),{}).get("active") else "")
+        steward = row["steward"] or steward_of(db,tenant,account)
         shelf = libraries.libraries(db,tenant).get(libraries.homes(db,tenant).get(str(key),libraries.FIRST),{})
         about = lambda l:state[l["kind"]].get(l["ref"],{}).get("name","is gone")
         shown = dict(kind="article",title=row["title"],text=row["markdown"],revision=row["revision"],linked_to=[dict(id=l["ref"],name=about(l)) for l in row["links"]],
@@ -358,7 +402,7 @@ def decide_shown(connect, user, key, d, card=""):
 
 def simple(shown):
     """A card is small. It decides only what fits on it, and nothing that needs a second look."""
-    return shown["kind"] == "change" and not (shown.get("note") or shown.get("same_name") or shown["changed_meanwhile"])
+    return shown["kind"] == "change" and not any(shown.get(k) for k in ("note","same_name","warn","article","changed_meanwhile"))
 
 
 def readable(v, known):
@@ -381,10 +425,11 @@ def for_card(shown):
     for k,v in (shown.get("facts") or {}).items():
         known = attributes.LIST.get(k,{})
         rows.append((known.get("label",k),readable(v,known)))
+    rows += shown.get("rows") or []
     if shown["kind"] == "article":
         text = " ".join(shown["text"].split())
         rows = [("About",", ".join(l["name"] for l in shown["linked_to"])),("Reason",shown["reason"]),("Begins with",text if len(text) <= 240 else text[:240].rstrip()+" …")]
-    warn = "A CI with this name exists already. Is it the same?" if shown.get("same_name") else ""
+    warn = "A CI with this name exists already. Is it the same?" if shown.get("same_name") else " ".join(shown.get("warn") or [])
     return dict(id=shown["id"],seen=shown["seen"],what=shown.get("what") or ("New text for the article “" if shown["replaces"] else "New article “")+shown["title"]+"”",
                 rows=[[k,str(v)] for k,v in rows if v not in (None,"")],warn=warn)
 
@@ -405,6 +450,10 @@ def register_proposals(app, identity, connect):
         if shown["kind"] == "article":
             old = shown["replaces"]
             shown |= dict(html=render(shown["text"])[0],replaces=old and dict(title=old["title"],html=render(old["text"])[0]))
+        if shown.get("rows") and not manager(user):
+            shown |= dict(rows=[],reason=None,evidence=None,article=None)
+        if shown.get("article"):
+            shown["article"] = dict(title=shown["article"]["title"],html=render(shown["article"]["markdown"])[0])
         return shown | dict(may=manager(user))
 
     @app.post("/waiting/{key}")
@@ -430,12 +479,20 @@ def register_proposals(app, identity, connect):
 
     @app.get("/proposals")
     def show(user=Depends(identity)):
+        from articles import render
         from shared_graph import latest
         with connect() as db:
             state, records = snapshot(db,user.tenant), latest(db,user.tenant)
             done = db.execute(ROWS+"AND e.proposal IS NOT NULL ORDER BY e.recorded_at DESC LIMIT 50",(user.tenant,)).fetchall()
             def row(r):
                 c = r["change"]
+                if c["kind"] == together.KIND:
+                    # A price or a serial number can be in any part of it. So whoever decides reads it, and everybody else only what it is about.
+                    boss, text = manager(user), c["article"]
+                    return dict(id=r["id"],by=r["who"],what=title(state,c),recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)],similar=[],
+                                rows=together.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,
+                                article=dict(title=text["title"],html=render(text["markdown"])[0]) if boss and text else None,warn=together.warnings(db,user.tenant,state,c) if boss and not r["outcome"] else [],
+                                changed=not r["outcome"] and base_of(state,c) != r["base"],outcome=r["outcome"],answer=r["answer"] if boss else None,decided_by=r["decided_by"],decided_at=r["decided_at"])
                 d = records.get(str(r["delegation"]),{}).get("target","")
                 kind,_,ref = d.partition(":")
                 return dict(id=r["id"],by=r["who"],what=title(state,c),reason=r["reason"],evidence=r["evidence"],

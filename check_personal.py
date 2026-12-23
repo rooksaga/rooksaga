@@ -113,7 +113,7 @@ async def main():
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(alone=True); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_together","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","provider") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
@@ -253,6 +253,41 @@ async def main():
             text_ = await ask(mine,"propose_article",items=[lens],title="Care of lenses",markdown="Use a **soft** cloth. <script>x</script>",reason="Asked for"); see = page(SKY,"GET","/waiting/"+text_["article"])
             assert text_["card"] is False and "decided in Rooksaga" in await press(text_) and ["Begins with","Use a **soft** cloth. <script>x</script>"] in text_["rows"]; assert text_["page"].endswith("/open/"+text_["article"]) and "<strong>soft</strong>" in see["html"] and "<script>" not in see["html"]
             page(SKY,"POST","/waiting/"+text_["article"],dict(outcome="accepted",seen=see["seen"])); assert public()[text_["article"]]["note"] == "Read and accepted in Rooksaga"
+            # Several things about one device, in one suggestion and with one yes. The CI and the asset stay two records.
+            host = next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Host"); box = lambda:{a["name"]:a for a in page(SKY,"GET","/owned")["assets"]}
+            told = dict(reason="Bought for the club",evidence="Order confirmation in the talk",new_ci=dict(name="north/store",class_id=host,purpose="Keeps the pictures"),
+                        asset=dict(name="Shelf box 9",kind="Storage",maker="Boxmaker",model="B-9",serial="S-77",bought_on="2023-06-02",seller="Corner shop",price="1396.01",currency="EUR"),
+                        links=[dict(relationship="depends on",ci=lens),dict(relationship="depends on",ci=dome,starts_there=True)],article=dict(title="Care of the store",markdown="Dust it **twice** a year."))
+            before = len(call("GET","/inventory")["item"]); pack = await ask(mine,"propose_together",**told); assert isinstance(pack,dict), pack
+            assert pack["what"] == "New: north/store, with CI, asset, 2 relationships and article" and pack["card"] is False and pack["page"], pack
+            lines = {k:v for k,v in pack["rows"]}; assert lines["Bought"] == "2 June 2023 · Corner shop · 1,396.01 EUR" and lines["Serial number"] == "S-77" and ["Relationship","north/store depends on Lens box"] in pack["rows"] and ["Relationship","Dome depends on north/store"] in pack["rows"]
+            assert len(call("GET","/inventory")["item"]) == before and not box() and "Care of the store" not in str(public()), "nothing is saved before the yes"
+            assert "waits already" in await ask(mine,"propose_together",**told)
+            # Whoever does not decide reads neither a price nor a serial number, wherever it stands.
+            for path in ("/proposals","/tasks","/waiting/"+pack["proposal"]):
+                seen_ = json.dumps(page(SKY,"GET",path,role="reader")); assert not any(w in seen_ for w in ("1,396","139601","S-77","Corner shop","Order confirmation")), (path,seen_)
+            full = page(SKY,"GET","/waiting/"+pack["proposal"]); assert "<strong>twice</strong>" in full["article"]["html"] and full["seen"] == pack["seen"]
+            assert "<strong>twice</strong>" in next(p for p in page(SKY,"GET","/proposals")["open"] if p["id"] == pack["proposal"])["article"]["html"]
+            yes = page(SKY,"POST","/waiting/"+pack["proposal"],dict(outcome="accepted",seen=pack["seen"])); store_ = yes["ref"]; state_ = call("GET","/inventory")
+            assert state_["item"][store_]["name"] == "north/store" and {(e["subject"],e["target"]) for e in state_["relation"].values() if e["active"] and store_ in (e["subject"],e["target"])} == {(store_,lens),(dome,store_)}
+            own_ = box()["Shelf box 9"]; assert (own_["state"],own_["amount"],own_["currency"],own_["supplier"],own_["item"]) == ("in use",139601,"EUR","Corner shop",store_), own_
+            art_ = next(a for a in public().values() if a["title"] == "Care of the store"); assert art_["steward"] == sky and [l["ref"] for l in art_["links"]] == [store_]
+            assert call("GET","/inventory/history/item/"+store_)[0]["proposed_by"] == "assistant:"+SKY
+            # For a CI that exists, only what is missing. One device for each CI, and no serial number twice.
+            add = lambda **v:ask(mine,"propose_together",**(dict(reason="It is ours",evidence="Said in the talk",ci=tent,revision=rev(tent),asset=dict(name="Tent box",kind="Computer")) | v))
+            assert "device behind this CI already" in await add(ci=store_,revision=rev(store_)) and "serial number already" in await add(asset=dict(name="Again",kind="Storage",serial="s-77"))
+            small_ = await add(); assert small_["what"] == "Add to Tent: asset" and small_["card"] is True and (await press(small_))["outcome"] == "accepted" and box()["Tent box"]["item"] == tent
+            # Something there already is asked about on the page. Without a CI it stays in stock.
+            like = await ask(mine,"propose_together",reason="A second one",evidence="Said",asset=dict(name="Spare box",kind="Storage",model="b-9")); assert "exists already: Shelf box 9" in like["warn"] and like["card"] is False and like["what"] == "New asset: Spare box"
+            page(SKY,"POST","/waiting/"+like["proposal"],dict(outcome="accepted",seen=like["seen"])); assert (box()["Spare box"]["state"],box()["Spare box"]["item"]) == ("in stock",None)
+            for wrong in (dict(asset=None),dict(asset=dict(name="x",kind="Storage",price="12,50",currency="EUR")),dict(asset=dict(name="x",kind="Storage",price="12.50")),dict(asset=dict(name="x",kind="Storage",quantity=3)),dict(asset=dict(name="x",kind="Spaceship")),
+                          dict(new_ci=told["new_ci"]),dict(revision=99),dict(ci="nothing"),dict(links=[dict(relationship="is friends with",ci=lens)]),dict(links=[dict(relationship="depends on",ci="nothing")]),dict(asset=dict(name="x",kind="Storage",address="Home"))):
+                assert isinstance(await add(**wrong),str), wrong
+            assert "does not include" in await ask(small,"propose_together",reason="x",evidence="x",asset=dict(name="x",kind="Other"))
+            # If one part cannot be saved any more, none of it is.
+            whole_ = await ask(mine,"propose_together",**told|dict(new_ci=told["new_ci"]|dict(name="north/late"),asset=dict(name="Late box",kind="Storage",serial="S-88"),article=None)); page(SKY,"POST","/owned/assets",dict(name="Quicker",kind="Storage",serial="S-88"))
+            page(SKY,"POST","/waiting/"+whole_["proposal"],dict(outcome="accepted",seen=whole_["seen"]),409); names_ = {i["name"] for i in call("GET","/inventory")["item"].values()}; assert "north/late" not in names_ and "Late box" not in box()
+            page(SKY,"POST","/waiting/"+whole_["proposal"],dict(outcome="rejected",seen=whole_["seen"],reason="Too late"))
             # What changed meanwhile, retiring, and what somebody else suggested.
             lost = await ask(mine,"propose_change",action="undo_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="x",evidence="x"); d = await show(lost["proposal"]); save("item",ref=tent,name="Tent",category="Host",place="")
             assert "not what was shown" in await decide(d) and "changed since" in await decide(await show(lost["proposal"])) and call("GET","/inventory")["relation"][edge]["active"]

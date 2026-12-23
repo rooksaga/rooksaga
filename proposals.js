@@ -13,8 +13,11 @@ async function proposalsView(root,note=''){
   if(p.purpose)add(el,'p','Purpose · '+p.purpose)
   if(p.place)add(el,'p','Place · '+p.place)
   for(const [k,v] of Object.entries(p.fields||{}))add(el,'p',measure.label(k)+' · '+measure.shown(k,v))
-  add(el,'p','Reason · '+p.reason)
-  add(el,'p','Evidence · '+p.evidence)
+  for(const [k,v] of p.rows||[])add(el,'p',k+' · '+v)
+  if(p.article){const text=add(el,'details','','invbox');add(text,'summary','The text of the article');markdownView(text,p.article.html)}
+  if(p.reason)add(el,'p','Reason · '+p.reason)
+  if(p.evidence)add(el,'p','Evidence · '+p.evidence)
+  for(const w of p.warn||[])add(el,'p',w,'tag')
   if(p.outcome)add(el,'p',(p.outcome==='accepted'?'Accepted':'Rejected')+' by '+personName(p.decided_by)+' · '+date(p.decided_at)+(p.answer?' · '+p.answer:''),p.outcome==='accepted'?'good':'')
   for(const s of p.similar||[])if(!p.outcome)add(el,'p','A CI with this name exists already: '+s.name+'. Is it the same?','tag')
   if(p.left?.length){add(el,'p','Still open. Accepting retires it anyway:','tag');for(const t of p.left)add(el,'p',t)}
@@ -58,9 +61,12 @@ async function oneDecision(root,key){
  if(care){fact('Your words','“'+d.said+'”');for(const i of d.items)fact(i.name,i.now?'Now: '+i.now:'Nobody yet')}
  else{
   fact('Reason',d.reason);fact('Evidence',d.evidence);fact('Purpose',d.purpose);fact('Place',d.place);for(const [k,v] of Object.entries(d.facts||{}))fact(measure.label(k),measure.shown(k,v))
+  for(const [k,v] of d.rows||[])fact(k,v)
   if(article){fact('About',d.linked_to.map(l=>l.name).join(', '));fact('Library',d.library);fact('Responsible',d.responsible)}
  }
  if(d.same_name?.length)add(box,'p','A CI with this name exists already. Is it the same?','tag')
+ for(const w of d.warn||[])add(box,'p',w,'tag')
+ if(d.article&&!article){add(box,'h3','The article');markdownView(box,d.article.html)}
  if(d.changed_meanwhile)add(box,'p','The record changed since this was suggested, so it cannot be accepted any more.','tag')
  if(article){
   add(box,'h3','The text');markdownView(box,d.html)
