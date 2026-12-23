@@ -338,6 +338,7 @@ There are two types of agents. The way of signing in decides which one it is.
   What you tell it about one thing becomes one suggestion: the asset, its CI, how the
   CI is related to others, and an article. One yes saves all of it, or nothing if a
   part cannot be saved. Prices, sellers and serial numbers are shown to administrators only.
+  In the same way it suggests locations, and which CIs are there.
 - **Machine agent:** works without a person behind it. It has the role of its group
   and never the rights of a person. Reading log messages is a right of its own and
   off at first. A new token needs a person or group that is responsible.
