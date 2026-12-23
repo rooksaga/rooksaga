@@ -57,7 +57,8 @@ class Design(unittest.TestCase):
                     self.assertGreaterEqual(contrast(t[text], t[ground]), 4.5)
 
     def test_five_text_sizes(self):
-        self.assertEqual(re.findall(r"font-size:(?!var\(--(?:small|text|lead|head|title)\))[^;}]*", CSS), [])
+        """Five, and three more for the view on the wall."""
+        self.assertEqual(re.findall(r"font-size:(?!var\(--(?:small|text|lead|head|title|far|far-head|far-title)\))[^;}]*", CSS), [])
         for size in re.findall(r"--(?:small|text|lead|head|title):(?:clamp\()?(\d+)px", CSS):
             self.assertGreaterEqual(int(size), 14)
 

@@ -175,6 +175,10 @@
   "Personal access": {
    "title": "Personal access",
    "says": "Let an assistant such as Claude or ChatGPT ask Rooksaga for you."
+  },
+  "Wall": {
+   "title": "Wall",
+   "says": "What needs somebody, large enough to read across the room. It shows only what your account may see, and reads again every minute."
   }
  },
  "terms": {

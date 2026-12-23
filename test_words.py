@@ -35,7 +35,7 @@ def sentences():
 class Words(unittest.TestCase):
     def test_every_page_says_what_it_is_for(self):
         self.assertEqual(names() - set(WORDS["pages"]), set(), "pages without an explanation")
-        self.assertEqual(set(WORDS["pages"]) - names() - {"You", "Personal access"}, set(), "explanations without a page")
+        self.assertEqual(set(WORDS["pages"]) - names() - {"You", "Personal access", "Wall"}, set(), "explanations without a page")
         for name, page in WORDS["pages"].items():
             self.assertTrue(page["title"] and page["says"].endswith((".", "?")) and len(page["says"]) <= 200, name)
 
