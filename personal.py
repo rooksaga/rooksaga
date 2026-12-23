@@ -82,6 +82,12 @@ def alone(settings):
     return bool(settings) and settings.get("personal_alone") == "on"
 
 
+def direct(settings):
+    """Whether an assistant can connect with only the address (connecting.py). An older setup with a client ID stays as it is."""
+    from mcp_server import origin
+    return allowed(settings) and bool(origin()) and not settings.get("client_id")
+
+
 def program(agent):
     """What a program calls itself, without version and details. Only a label: any program can claim any name."""
     name = re.match(r"[A-Za-z][A-Za-z0-9 ._-]{0,39}(?=/|$)",str(agent or ""))
@@ -131,9 +137,12 @@ def signed_in(db, tenant, account, name, last):
 
 
 # Without days a key has no end of its own: next to it a person signs in, and that sign-in runs out at the access provider.
-KEY_ROWS = """SELECT k.id,k.account,k.name,k.program,CASE WHEN %(days)s::int IS NOT NULL THEN LEAST(k.expires_at,k.recorded_at+make_interval(days=>%(days)s::int)) END AS until,
-        COALESCE(LEAST(k.expires_at,k.recorded_at+make_interval(days=>%(days)s::int))<=now() AND %(days)s::int IS NOT NULL,false) AS over
-    FROM personal_key k WHERE k.tenant=%(tenant)s AND NOT EXISTS (SELECT 1 FROM personal_key_end e WHERE e.key=k.id) """
+# A connection that was made by signing in here (connecting.py) has an end always, because Rooksaga itself renews it.
+KEY_ROWS = """SELECT r.*,COALESCE(r.until<=now(),false) AS over FROM (
+        SELECT k.id,k.tenant,k.account,k.name,k.program,k.client,k.asks,k.key_hash,
+            CASE WHEN l.last IS NOT NULL THEN LEAST(k.expires_at,k.recorded_at+make_interval(days=>l.last)) END AS until
+        FROM personal_key k CROSS JOIN LATERAL (SELECT CASE WHEN k.client IS NULL THEN %(days)s::int ELSE %(last)s::int END AS last) l
+        WHERE k.tenant=%(tenant)s AND NOT EXISTS (SELECT 1 FROM personal_key_end e WHERE e.key=k.id)) r WHERE true """
 
 
 def key_days(settings):
@@ -143,8 +152,8 @@ def key_days(settings):
 
 def keys(db, tenant, settings, account=None):
     """Keys that nobody ended. A shorter validity counts for them at once, a longer one never extends them."""
-    return db.execute(KEY_ROWS+("AND k.account=%(account)s " if account else "")+"ORDER BY k.id DESC LIMIT 500",
-                      dict(tenant=tenant,days=key_days(settings),account=account)).fetchall()
+    return db.execute(KEY_ROWS+("AND r.account=%(account)s " if account else "")+"ORDER BY r.id DESC LIMIT 500",
+                      dict(tenant=tenant,days=key_days(settings),last=days(settings),account=account)).fetchall()
 
 
 def end_keys(db, tenant, account, by, name=None):
@@ -176,27 +185,57 @@ def person_now(db, tenant, account, name):
 def with_key(db, tenant, account, token, settings):
     """Which assistant asks for somebody who signed in, and what it may do. A key of somebody else is worth nothing."""
     from agents import digest
-    row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant,days=key_days(settings),hash=digest(token))).fetchone() if token.startswith(PREFIX) and len(token) < 200 else None
+    row = db.execute(KEY_ROWS+"AND r.key_hash=%(hash)s",dict(tenant=tenant,days=key_days(settings),last=days(settings),hash=digest(token))).fetchone() if token.startswith(PREFIX) and len(token) < 200 else None
     if not row or row["over"] or row["account"] != account or not person_now(db,tenant,account,row["name"]):
         raise KeyMissing()
     return row["program"], smaller(chosen(db,tenant,account),"key",row["program"])
 
 
+def as_caller(db, row):
+    """The assistant behind a key, with what its person has at this moment, or None."""
+    from agents import Caller, tenant
+    from reading import audience
+    user = person_now(db,tenant(),row["account"],row["name"]) if not row["over"] else None
+    left = user and smaller(chosen(db,tenant(),user.subject),"key",row["program"])
+    if not user or left == "off":
+        return None
+    guest = user.role == "guest"
+    return Caller(tenant(),caller(user.subject),user.display_name,"key","guest" if guest else "personal",True,
+                  audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read",accepts=left == "accept")
+
+
 def by_key(connect, token, settings):
     """The assistant that shows a personal key, as a Caller, or None. Not enough once the sign-in is set up too."""
-    from agents import Caller, digest, tenant
-    from reading import audience
+    from agents import digest, tenant
     if not allowed(settings) or pair(settings):
         return None
     with connect() as db:
-        row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant(),days=key_days(settings),hash=digest(token))).fetchone()
-        user = person_now(db,tenant(),row["account"],row["name"]) if row and not row["over"] else None
-        left = user and smaller(chosen(db,tenant(),user.subject),"key",row["program"])
-        if not user or left == "off":
-            return None
-        guest = user.role == "guest"
-        return Caller(tenant(),caller(user.subject),user.display_name,"key","guest" if guest else "personal",True,
-                      audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read",accepts=left == "accept")
+        row = db.execute(KEY_ROWS+"AND r.key_hash=%(hash)s",dict(tenant=tenant(),days=key_days(settings),last=days(settings),hash=digest(token))).fetchone()
+        return as_caller(db,row) if row else None
+
+
+def may_connect(db, user, settings, name):
+    """Refuses with the reason when this person cannot connect one more assistant. One under the same name is replaced."""
+    if not person_now(db,user.tenant,user.subject,user.display_name):
+        raise HTTPException(409,"Your role is not known here yet. Sign out and in again, then try again.")
+    if chosen(db,user.tenant,user.subject).get(("",""),{}).get("state") == "off":
+        raise HTTPException(409,"You chose “Nothing” for all of your assistants. Change that first.")
+    if sum(not k["over"] and k["program"] != name for k in keys(db,user.tenant,settings,user.subject)) >= KEYS:
+        raise HTTPException(409,f"You have {KEYS} connections already. End one that you do not need.")
+
+
+def new_key(db, user, settings, name, token, client=None, asks=False, last=None):
+    """Makes the key of one assistant. client is the address that got its access, when nobody ever sees the key itself."""
+    from agents import digest
+    from people import shown
+    lock(db,user.tenant,user.subject)
+    may_connect(db,user,settings,name)
+    end_keys(db,user.tenant,user.subject,user.subject,name)
+    if chosen(db,user.tenant,user.subject).get(("key",name),{}).get("state") == "off":
+        db.execute("INSERT INTO personal_access(tenant,account,way,program,state) VALUES (%s,%s,'key',%s,'suggest')",(user.tenant,user.subject,name))
+    return db.execute("""INSERT INTO personal_key(tenant,key_hash,account,name,program,client,asks,expires_at)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,now()+%s) RETURNING id,expires_at""",
+        (user.tenant,digest(token),user.subject,shown(user.display_name),name,client,asks,timedelta(days=min(days(settings),last or 366)))).fetchone()
 
 
 def connections(db, tenant, settings, account=None):
@@ -204,11 +243,11 @@ def connections(db, tenant, settings, account=None):
     used = {(r["caller"],r["way"],r["program"]):r["at"] for r in db.execute("""SELECT caller,way,program,max(recorded_at) AS at FROM agent_call
         WHERE tenant=%s AND program<>'' GROUP BY caller,way,program""",(tenant,))}
     now = db.execute("SELECT now() AS at").fetchone()["at"]
-    found = [dict(way="key",key=k["id"],account=k["account"],program=k["program"],until=k["until"],over=k["over"]) for k in keys(db,tenant,settings,account)]
+    found = [dict(way="key",key=k["id"],account=k["account"],program=k["program"],client=k["client"],until=k["until"],over=k["over"]) for k in keys(db,tenant,settings,account)]
     for r in db.execute("""SELECT DISTINCT ON (account,program) account,program,state,since FROM personal_access
             WHERE tenant=%s AND way='provider' AND (%s::text IS NULL OR account=%s) ORDER BY account,program,id DESC LIMIT 500""",(tenant,account,account)):
         until = r["since"]+timedelta(days=days(settings))
-        found.append(dict(way="provider",key=None,account=r["account"],program=r["program"],until=until,over=until <= now))
+        found.append(dict(way="provider",key=None,client=None,account=r["account"],program=r["program"],until=until,over=until <= now))
     return [dict(f,used=used.get((caller(f["account"]),f["way"],f["program"]))) for f in found]
 
 
@@ -268,7 +307,7 @@ def register_personal(app, identity, connect):
         # What an administrator needs to allow it from this page.
         rules = dict(ready=state["installed"] and state["enabled"],revision=state["revision"],days=days(state["settings"])) if manager(user) else None
         return dict(on=allowed(settings),days=days(settings),path=PATH,address=origin()+PATH if origin() else None,rules=rules,
-                    client_id=settings["client_id"] if web else None,provider=bool(connected_provider()),pair=pair(settings),alone=alone(settings),header=HEADER,suggests=role(user) == "administrator",
+                    client_id=settings["client_id"] if web else None,provider=bool(connected_provider()),pair=pair(settings),direct=bool(origin()) and not (settings or {}).get("client_id"),alone=alone(settings),header=HEADER,suggests=role(user) == "administrator",
                     all=dict(state=every["state"],revision=every["revision"]),programs=mine,most=KEYS)
 
     @app.post("/me/assistants")
@@ -297,27 +336,13 @@ def register_personal(app, identity, connect):
     @app.post("/me/assistants/keys")
     def create(new:NewKey,user=Depends(identity)):
         """A key for one own assistant. A new one under the same name replaces the old one."""
-        from agents import digest, switched_on
-        from people import shown
+        from agents import switched_on
         settings = switched_on(connect)
         if not allowed(settings):
             raise HTTPException(409,"An administrator has not allowed personal agents.")
         token = PREFIX+secrets.token_urlsafe(32)
         with connect() as db:
-            lock(db,user.tenant,user.subject)
-            if not person_now(db,user.tenant,user.subject,user.display_name):
-                raise HTTPException(409,"Your role is not known here yet. Sign out and in again, then create the key.")
-            said = chosen(db,user.tenant,user.subject)
-            if said.get(("",""),{}).get("state") == "off":
-                raise HTTPException(409,"You chose “Nothing” for all of your assistants. Change that first.")
-            end_keys(db,user.tenant,user.subject,user.subject,new.program)
-            if sum(not k["over"] for k in keys(db,user.tenant,settings,user.subject)) >= KEYS:
-                raise HTTPException(409,f"You have {KEYS} keys already. End one that you do not need.")
-            if said.get(("key",new.program),{}).get("state") == "off":
-                db.execute("INSERT INTO personal_access(tenant,account,way,program,state) VALUES (%s,%s,'key',%s,'suggest')",(user.tenant,user.subject,new.program))
-            row = db.execute("""INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at)
-                VALUES (%s,%s,%s,%s,%s,now()+%s) RETURNING id,expires_at""",
-                (user.tenant,digest(token),user.subject,shown(user.display_name),new.program,timedelta(days=days(settings)))).fetchone()
+            row = new_key(db,user,settings,new.program,token)
         remember(user.tenant,user.subject,row["id"],token,new.kind)
         return look(row["id"],new.program,row["expires_at"] if key_days(settings) else None,user)
 

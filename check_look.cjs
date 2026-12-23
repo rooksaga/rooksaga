@@ -133,7 +133,20 @@ async function habits(b){
   await pick.selectOption('codex');if(!/club-assistants/.test(await p.locator('textarea[aria-label="Lines for the settings"]').inputValue()))say('Personal access','codex: the client ID is missing')
   await pick.selectOption('claude');if(!/Your key stays valid until you end it/.test(await p.locator('main').innerText()))say('Personal access','does not say what happens later')
   await p.click('button:text-is("Create key")');await p.locator('input[aria-label="Key"]').waitFor();await has('after the key',...all,'Key')
-  more={pair:false,provider:true,client_id:null,rules:{ready:true,revision:1,days:30}};await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Personal access'));await p.locator('button:text-is("Enter the client ID")').waitFor()
+  // With only the address there is nothing else to copy, and no key in sight.
+  more={pair:false,direct:true,provider:true,client_id:null,on:true};await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Personal access'));await p.locator('text=You copy no key and no password').waitFor()
+  await has('with only the address',all[0]);if(await p.locator('input[aria-label="Client ID"],button:text-is("Create key")').filter({visible:true}).count())say('Personal access','asks for more than the address')
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/address.png',fullPage:true})
+  // The assistant opened Rooksaga. The page names the address first, and only Allow is a yes.
+  const asked={name:'Pen',host:'assistant.example',here:false,asks:true,days:30,before:{},taken:['Pen'],suggests:true,no:url+'/health?no'};let sent=null
+  await p.route('**/me/assistants/asked',r=>r.fulfill({json:asked}));await p.route('**/me/assistants/allow',r=>{sent=r.request().postDataJSON();r.fulfill({json:{to:url+'/health?yes'}})})
+  for(const [press,to] of [['Allow','yes'],['Do not connect','no']]){
+   await p.evaluate(()=>{document.cookie='rooksaga_connect='+btoa('a=1&b=2').replaceAll('=','')+'; Path=/'});await p.goto(url,{waitUntil:'networkidle'});await p.locator('h2:text-is("Pen wants to connect")').waitFor()
+   const text=await p.locator('main').innerText();if(!/The access goes to\s+assistant\.example/.test(text)||!/Did you just start this yourself/.test(text)||!/takes the place of your connection/.test(text))say('Connect','does not say who gets the access')
+   if(process.env.LOOK_SHOTS&&to==='yes')await p.screenshot({path:process.env.LOOK_SHOTS+'/allow.png',fullPage:true})
+   await p.click('button:text-is("'+press+'")');await p.waitForURL('**/health?'+to);if(to==='yes'?sent?.query!=='a=1&b=2'||sent.program!=='Pen'||sent.state!=='suggest':sent)say('Connect',press+' sends something else');sent=null
+  }
+  await p.goto(url,{waitUntil:'networkidle'});if(await p.locator('h2:text-is("Pen wants to connect")').count())say('Connect','asks again after the answer')
   await p.context().close()}
  // A question belongs to the page, and only Continue is a yes.
  {const p=await open(b,'phone'),ask=(...a)=>p.evaluate(a=>{window.told=undefined;askFirst(...a).then(x=>window.told=x)},a),told=()=>p.evaluate(()=>window.told),box=p.locator('dialog.asks')
