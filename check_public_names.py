@@ -49,11 +49,11 @@ def fetch(name, kind):
     return dict(Status=0,Answer=[dict(name=name,type=t,TTL=60,data=v) for t,v in rows if t == 5 or t == {"A":1,"AAAA":28}[kind]])
 
 
-def tell(item, value, state="seen"):
+def tell(item, value, state="seen", attribute="domains", source="Gate"):
     """What the club's own proxy reported, as the connected dots keep it."""
     with connect() as db:
         reading = db.execute("INSERT INTO fact_reading(tenant,sources) VALUES (%s,%s) RETURNING id",(tenant,Jsonb({"Gate":1}))).fetchone()["id"]
-        db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,'domains',%s,'Gate','reported',%s,%s)",(tenant,item,Jsonb(value),state,reading))
+        db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,%s,%s,%s,'reported',%s,%s)",(tenant,item,attribute,Jsonb(value),source,state,reading))
 
 
 rows = lambda:{r["name"]:r for r in call("GET","/inventory/names")["rows"]}
@@ -63,7 +63,13 @@ for value in ("club.example.org","stars.example.org","moon.example.org","Book.Ex
 tell(attic,"attic.example.org"); tell(shop,"shop.example.org")
 with patch.object(publicnames,"fetch",fetch):
     # Off after an installation: nothing is asked and nothing is shown.
-    public_names.tick(connect); assert not asked and call("GET","/inventory/names") == dict(on=False,rows=[])
+    public_names.tick(connect); off = call("GET","/inventory/names"); assert not asked and (off["on"],off["rows"]) == (False,[])
+    # What the own tools say is there without asking anybody. Whether a content network is in front is unknown until a tool says so.
+    cdn = lambda:{n["name"]:n["cdn"] for n in call("GET","/inventory/names")["names"]}
+    assert set(cdn()) == {*PUBLIC,"inside.example.org"} and set(cdn().values()) == {""}
+    tell(web,"club.example.org",attribute="cdn_domains"); tell(web,"book.example.org",attribute="cdn_domains"); tell(shop,"shop.example.org",source="Other gate")
+    assert {n for n,c in cdn().items() if c == "yes"} == {"club.example.org","book.example.org"} and cdn()["stars.example.org"] == "no" and cdn()["shop.example.org"] == ""
+    tell(web,"book.example.org","gone","cdn_domains"); tell(shop,"shop.example.org","gone",source="Other gate"); assert cdn()["book.example.org"] == cdn()["shop.example.org"] == "no" and not asked
     store("install"); store("enable"); public_names.tick(connect)
     # Only what a tool reported and what can be public. No address, no name for inside, no guess.
     assert set(asked) == {*PUBLIC,"inside.example.org"}, asked

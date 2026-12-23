@@ -117,8 +117,15 @@ def verify_key(value):
 
 
 def dots(_):
+    """The same records. A machine can have many names, so each name says for itself whether a content network is in front."""
     from discovery import discover
-    return discover()[0]
+    rows = discover()[0]
+    for row in rows:
+        if row.get("behind"):
+            row["fields"]["cdn_domains"] = row["behind"]
+        if row.get("unread"):
+            row["silent"] = ["cdn_domains"]
+    return rows
 
 
 ALERTS = True    # It calls somebody, so it has to know when something is meant to be off.

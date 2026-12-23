@@ -3,7 +3,21 @@ async function namesBox(box){
  let d;try{d=await api('/inventory/names')}catch{return}
  if(!box.isConnected)return
  add(box,'h2','Public names')
+ // What the own tools say, without asking anybody outside.
+ const inUse=()=>{
+  const through=d.names.filter(n=>n.cdn==='yes').length
+  if(d.names.length){
+   const part=add(box,'details','','invbox');add(part,'summary',d.names.length+(d.names.length===1?' name':' names')+' in use'+(d.names.some(n=>n.cdn)?' · '+through+' through a content network (CDN)':''))
+   add(part,'p','A content network receives visitors first and hides the address of your own connection. A name without one leads straight to you, or is only for inside.')
+   for(const [cdn,title] of [['yes','Through a content network'],['no','Without a content network'],['','Not known']]){
+    const rows=d.names.filter(n=>n.cdn===cdn);if(!rows.length)continue
+    if(d.names.some(n=>n.cdn))add(part,'h3',title+' · '+rows.length)
+    for(const n of rows){const row=add(part,'div','','tools');add(row,'span',n.name);button(row,n.item_name,()=>show('Inventory','Items',n.item))}
+   }
+  }
+ }
  if(!d.on){
+  inUse()
   add(box,'p','The public name service can say where the names of your websites lead, and which ones are left over. It learns only the names, never a machine or an inside address.')
   button(box,'Open “Public names” in the App Store',()=>show('App Store','publicnames'))
   return
@@ -27,6 +41,7 @@ async function namesBox(box){
   const part=add(box,'details','','invbox');part.open=what==='left';add(part,'summary',title(rows.length));add(part,'p',text)
   for(const r of rows)line(part,r)
  }
+ inUse()
  if(!d.rows.length)add(box,'p','No tool reported a public name yet. A connected reverse proxy does.')
  else button(box,'Ask again now',async e=>{said.textContent='Asking …';try{await api('/inventory/names/refresh',{});box.replaceChildren();await namesBox(box)}catch(x){said.textContent=x.message}})
 }
