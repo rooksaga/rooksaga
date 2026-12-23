@@ -658,5 +658,6 @@ async function articleSpace(parent,page,focus){
   focus.onchange=draw;draw()
  }
  await refresh(focus?.article)
+ if(focus?.draft&&data.manager&&!focus.article)editor({title:focus.draft.title,markdown:focus.draft.markdown,links:focus.draft.links})
  if(focus?.write&&data.manager&&!focus.article)editor({title:focus.write.trim().slice(0,200)})
 }
