@@ -125,6 +125,10 @@ async function habits(b){
  if((await chosen.textContent()).includes('aintenance'))say('Lifecycle','maintenance follows from the clock and is no state of it')
  await p.click('dialog[open] button:has-text("Plan an outage")');await p.waitForSelector('dialog[open] >> text=What is done, and why');if(!await p.locator('dialog[open] button:has-text("Rack host lyra")').count())say('Lifecycle','the planned outage forgot the CI')
  await p.click('dialog[open] button:text-is("Close")')
+ // A device is added as in use for a CI in one form, and its line begins with “Edit”. The same on a phone.
+ await p.evaluate(()=>show('Inventory','Assets'));await p.click('main button:has-text("Add asset")');const form=p.locator('dialog[open]');await form.locator('input').first().fill('Spare lens');if(await form.locator('label:has-text("State") select').inputValue()!=='in use')say('Assets','a new device cannot be in use')
+ await form.locator('label:has-text("Used for") select').selectOption({label:'Rack host lyra · Host'});await form.locator('.primary').click();await p.waitForSelector('main summary:has-text("Spare lens · in use")')
+ const firstButton=await p.evaluate(()=>[...document.querySelectorAll('main details[open] button')][0]?.textContent);if(firstButton!=='Edit')say('Assets','an opened device does not begin with Edit but '+firstButton)
  // The map gets most of the space beside the menu.
  await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map');await p.waitForTimeout(400);const part=await p.evaluate(()=>{const r=document.querySelector('svg.map').getBoundingClientRect(),side=document.querySelector('.side').getBoundingClientRect().right;return r.width*(Math.min(r.bottom,innerHeight)-r.top)/((innerWidth-side)*innerHeight)})
  if(part<.6)say('Map','fills only '+Math.round(part*100)+' percent of the space beside the menu')
