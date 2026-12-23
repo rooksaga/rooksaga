@@ -11,12 +11,13 @@ async function toldView(root,note=''){
  }
  function wrong(box,e){let p=box.querySelector('[role=alert]');if(!p){p=add(box,'p','','tag');p.setAttribute('role','alert')}p.textContent=e.message}
  function ignore(box,row,r){
-  button(row,'Nothing to do',()=>{
+  button(row,'Not this',()=>{
    const form=add(box,'div','','tools'),why=add(add(form,'label','Why?'),'input');why.maxLength=300;row.hidden=true
    button(form,'Save',async()=>{try{await api('/knowledge/told',{key:r.key,seen:r.seen,outcome:'ignore',reason:why.value});await again('Noted. It comes back only if the sentence changes.')}catch(e){wrong(box,e)}},'primary')
    button(form,'Cancel',()=>{form.remove();row.hidden=false});why.focus()
   })
  }
+ openHere(root,d.against.length+(d.links?.length||0)+d.missing.length+(d.left||0))
  if(d.against.length){
   add(body,'h2','Articles and inventory disagree')
   for(const a of d.against){
@@ -33,7 +34,7 @@ async function toldView(root,note=''){
    for(const a of l.articles)for(const s of a.sentences)sentence(box,a,s)
    if(!d.manager)continue
    const row=add(box,'div','','tools')
-   button(row,'Add this connection',async()=>{try{await api('/knowledge/told',{key:l.key,seen:l.seen,outcome:'link'});await again('Added: '+l.name+' '+l.label+' '+l.other+'.')}catch(e){wrong(box,e)}},'primary')
+   button(row,'Accept',async()=>{try{await api('/knowledge/told',{key:l.key,seen:l.seen,outcome:'link'});await again('Added: '+l.name+' '+l.label+' '+l.other+'.')}catch(e){wrong(box,e)}},'primary')
    ignore(box,row,l)
   }
  }
