@@ -90,7 +90,7 @@ async def main():
         [t] = tasks(); assert "You told your assistant" in json.dumps(t) and "I am responsible for both." in t["note"] and t["care"] == first["id"], t
         assert (await use("look_after",items=[lamp,dome],said="Both"))["id"] == first["id"] and "asked already" in await use("look_after",items=[dome,gate],said="And the gate")
         # Only the own assistant, and only what was shown.
-        assert "decided on the page" in (r := await press(first,by="Kim")) or "Somebody else" in r, r
+        assert "No suggestion of yours" in (r := await press(first,by="Kim")), r
         assert "Something changed" in await press(first,seen="x")
         assert not owner(dome)
         # Behind its link the same: complete, only for the person who said it, and only what was shown.
@@ -99,7 +99,7 @@ async def main():
         hut = item("Hut"); third = await use("look_after",items=[hut],said="And the hut"); see = call("GET","/waiting/"+third["id"]); call("POST","/waiting/"+third["id"],dict(outcome="accepted",seen=see["seen"])); assert owner(hut) == "Sky Bright" and not owner(dome)
         call("GET","/waiting/"+third["id"],code=409)
         assert await press(first) == {"saved":True} and (owner(dome),owner(lamp)) == ("Sky Bright","Sky Bright") and not tasks()
-        assert "answered already" in await press(first)
+        assert "decided already" in await press(first)
         assert (await use("look_after",items=[dome],said="Mine"))["status"] == "known"
         assert "Sky Bright said so and confirmed it" in json.dumps(call("GET","/graph/records")) if web.get("/graph/records",auth=("chair",login)).status_code == 200 else True
 

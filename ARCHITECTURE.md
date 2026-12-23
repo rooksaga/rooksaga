@@ -122,7 +122,9 @@ a target design is complete.
 - **A link to one decision.** A suggestion of a person's assistant comes with `/open/<id>`. The
   address says nothing and works for nobody else: it leads through the sign-in to one page that
   shows only what the own assistants suggested (`proposals.one`). Here Rooksaga itself knows that
-  the person decided. It saves only exactly what was shown (`seen`).
+  the person decided. It saves only exactly what was shown (`seen`). In a chat a card shows the
+  same (`proposals.for_card`). A card cannot see the sign-in of a browser, so its button leads to
+  that page. It decides itself only for a person who allowed that, and only what fits on it.
 - **An assistant that knows only the address.** With an access provider for people and no
   client ID for assistants, Rooksaga gives out the access itself (`connecting.py`, OAuth 2.1
   with PKCE, RFC 9728, 8414, 7591). The assistant introduces itself, and that stores nothing:

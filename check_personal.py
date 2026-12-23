@@ -239,8 +239,19 @@ async def main():
             for other_ in (VEGA,HOME+"#404"): page(other_,"GET","/waiting/"+key_,None,404); page(other_,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),404)
             page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),403,role="reader"); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen="x"),409); page(SKY,"POST","/waiting/"+key_,dict(outcome="rejected",seen=see["seen"]),422)
             assert page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]))["outcome"] == "accepted"; page(SKY,"GET","/waiting/"+key_,None,409); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),409)
+            # The card shows the same. It decides itself only if the person allowed it, and only what fits on it.
+            listed = {t["name"]:t for t in (await rpc(mine,"tools/list")).json()["result"]["tools"]}; assert all("resourceUri" in listed[n]["_meta"]["ui"] for n in ("propose_change","propose_article","propose_article_change","look_after"))
+            assert way["seen"] == see["seen"] and "Lens box" in way["what"] and way["rows"] == [["Reason","It stands there"],["Evidence","Seen"]] and way["card"] is True, way
+            press = lambda d,answer="yes",token=mine,**v:ask(token,"answer_card",**(dict(id=d.get("proposal") or d["article"],seen=d["seen"],answer=answer) | v))
+            big = dict(action="create_item",name="Sky camera",class_id=next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Host"),purpose="Films the sky",facts=dict(memory_bytes=8589934592),reason="New",evidence="Seen")
+            cam = await ask(mine,"propose_change",**big); assert ["Purpose","Films the sky"] in cam["rows"] and any(v == "8 GiB" for _,v in cam["rows"]), cam
+            assert "not what was shown" in await press(cam,seen="x") and "does not include" in await press(cam,token=small)
+            assert (await press(cam,"no"))["outcome"] == "rejected" and "On a card in" in (await ask(mine,"get_proposal",id=cam["proposal"]))["proposals"][0]["answer"] and "decided already" in await press(cam)
+            twin = await ask(mine,"propose_change",**big|dict(name="Dome")); assert twin["warn"] and twin["card"] is False and "decided in Rooksaga" in await press(twin); page(SKY,"POST","/waiting/"+twin["proposal"],dict(outcome="rejected",seen=twin["seen"],reason="The same"))
+            leave(*claude,"suggest"); shy = await ask(mine,"propose_change",**big|dict(name="Rain gauge")); assert shy["card"] is False and shy["page"] and "does not include" in await press(shy); leave(*claude,"accept")
+            assert (await press(shy))["outcome"] == "accepted" and "Rain gauge" in {i["name"] for i in call("GET","/inventory")["item"].values()}
             text_ = await ask(mine,"propose_article",items=[lens],title="Care of lenses",markdown="Use a **soft** cloth. <script>x</script>",reason="Asked for"); see = page(SKY,"GET","/waiting/"+text_["article"])
-            assert text_["page"].endswith("/open/"+text_["article"]) and "<strong>soft</strong>" in see["html"] and "<script>" not in see["html"]
+            assert text_["card"] is False and "decided in Rooksaga" in await press(text_) and ["Begins with","Use a **soft** cloth. <script>x</script>"] in text_["rows"]; assert text_["page"].endswith("/open/"+text_["article"]) and "<strong>soft</strong>" in see["html"] and "<script>" not in see["html"]
             page(SKY,"POST","/waiting/"+text_["article"],dict(outcome="accepted",seen=see["seen"])); assert public()[text_["article"]]["note"] == "Read and accepted in Rooksaga"
             # What changed meanwhile, retiring, and what somebody else suggested.
             lost = await ask(mine,"propose_change",action="undo_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="x",evidence="x"); d = await show(lost["proposal"]); save("item",ref=tent,name="Tent",category="Host",place="")
