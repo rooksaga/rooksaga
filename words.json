@@ -24,6 +24,10 @@
    "title": "Contracts",
    "says": "What you pay for, until when you can cancel, and which services stop without it. Never enter passwords, card numbers or bank details."
   },
+  "Planned": {
+   "title": "Planned outages",
+   "says": "What is interrupted on purpose, and when things rest. An outage has a reason and an end, resting is normal."
+  },
   "Ending soon": {
    "title": "Renewals and end of life",
    "says": "Warranties, updates, planned replacements and contracts that end, with the services that rely on them. A date that has passed stays until someone changes it."

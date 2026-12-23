@@ -73,6 +73,7 @@
 <script src="/talk.js"></script>
 <script src="/follow.js"></script>
 <script src="/purpose.js"></script>
+<script src="/planned.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -343,7 +344,7 @@ const PAGES={
 // The menu shows these below the area. A person sees what their role can use.
 function groupsOf(area){
  const admin=myRole==='administrator'
- if(area==='Inventory')return [['',['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']]]
+ if(area==='Inventory')return [['',['Items','Services','Planned','Assets','Contracts','Ending soon','Backups','Locations']]]
  if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
  if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Dependencies','Class guide','Reference model']]]
  if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Decisions']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations']]]
@@ -996,7 +997,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  }
  const paths=t=>entries(t).map(([id])=>[id,path(t,id)]).sort((a,b)=>a[1].localeCompare(b[1]))
  const classes=paths(d.class),locations=[['','Unassigned'],...paths(d.place)]
- const life=o=>o.life?.state||'active',stateName=o=>d.care?.states[life(o)]?.label||word(life(o))
+ const life=o=>{const s=o.life?.state||'active';return s==='active'&&o.window?'maintenance':s},stateName=o=>d.care?.states[life(o)]?.label||word(life(o))
  const word=k=>d.care?.states[k]?.label||k[0].toUpperCase()+k.slice(1)
  const day=t=>measure.day(t)
  const items=itemChoices(d,undefined,o=>life(o)==='active'?'':' · '+life(o))
@@ -1183,6 +1184,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const read=fields(box,o.fields)
   save(box,id?'Save CI':'Create CI',()=>missing([name,reason])?null:({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
  }
+ if(page==='Planned')return plannedView(root,d,opened)
  if(['Assets','Contracts','Ending soon'].includes(page))return ownedView(root,page,d,opened)
  if(page==='Backups')return backupsView(root,d,opened)
  if(page==='Guide'){
@@ -1441,7 +1443,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const row=button(list,'',()=>show('Inventory',page==='Services'?page:'Items',id),'item')
   add(row,'strong',o.name)
   add(row,'small',d.class[o.category].name)
-  add(row,'small',[path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
+  add(row,'small',[path(d.place,o.place),known('address'),known('model'),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
   row.dataset.life=life(o)
   row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))]),...said.map(([k,v])=>measure.shown(k,v))].join(' ').toLowerCase()
  }
@@ -1467,6 +1469,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
   add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',life(o)==='active'?'In use':stateName(o),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   add(head,'p',o.reason,'lead')
+  if(o.window)add(head,'p','Maintenance · '+o.window.why+' · until '+date(o.window.until)+'. After that it is in use again by itself.','tag')
+  else if(d.should?.[id]&&life(o)==='active')add(head,'p','Should be now · '+measure.words(d.should[id].says))
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
   if(o.life?.left?.length){const left=add(head,'details');add(left,'summary','Was open when it was retired · '+o.life.left.length);for(const t of o.life.left)add(left,'p',t)}
   for(const w of o.warnings||[])add(head,'p',w.text,w.level==='gap'?'tag':'')
@@ -1559,6 +1563,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const says=p=>p.label+': '+d.care.words[p.value].toLowerCase()
    add(box,'p',(o.care?.use?d.care.uses[o.care.use].label:'Use not set, treated as production')+(o.care?.unique?' · holds something unique':''))
    add(box,'p',o.plan.map(says).join(' · '))
+   windowsOf(box,id,o.name,d,admin,n=>go(page,n))
    for(const p of o.plan)if(p.reason)add(box,'p','Different on purpose · '+says(p)+' · '+p.reason)
   }
   if(life(o)!=='retired'){box=card(2,'Backups');copiesOf(box,id)}

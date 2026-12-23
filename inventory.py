@@ -141,11 +141,12 @@ def snapshot(db, tenant):
         # A link to a retired item stays recorded but counts nowhere. Restoring the item brings it back.
         edge["suspended"] = edge["active"] and any(retired(state,edge[k]) for k in ("subject","target"))
         edge["active"] = edge["active"] and not edge["suspended"]
-    return state
+    import planned
+    return planned.attach(state,planned.read(db,tenant))
 
 
 def lifecycle(item):
-    return item.get("life", {}).get("state", "active")
+    return care.state_of(item)
 
 
 def retired(state, key):
@@ -529,7 +530,8 @@ def register_inventory(app, identity, connect):
         choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
         # What the tools report stands beside the recorded attributes and is searched with them. It is no part of the inventory.
         said_by_tools = {key:[[f["attribute"],dots.readable(f["value"]) if isinstance(f["value"],str) else f["value"]] for f in rows] for key,rows in facts.items()}
-        return dict(state, reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
+        import planned
+        return dict(state, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
                     feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user))
 
     @app.get("/inventory/history/{kind}/{ref}")
