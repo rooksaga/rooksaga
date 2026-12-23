@@ -51,7 +51,14 @@ async function plannedView(root,inventory,opened=null,note='',week=0){
  function track_(lane){return lane[0].isConnected&&!lane[2]}
 }
 const windowTime=w=>w.open?(w.state==='running'?'Since ':'From ')+date(w.starts)+', the end is not known · look again on '+measure.day(measure.typed(w.look).slice(0,10)):date(w.starts)+' to '+(measure.typed(w.starts).slice(0,10)===measure.typed(w.ends).slice(0,10)?measure.clock(w.ends):date(w.ends))
-function windowEffect(el,w){
+function windowEffect(el,w,use){
+ // Whether the time is agreed. A warning, never a lock.
+ const a=w.allowed
+ if(a){
+  add(el,'p',a.inside?'Inside the maintenance window.':'Outside of the maintenance window.'+(a.next?' The next time that fits is '+measure.words(new Date(a.next).toISOString())+'.':' In the next two weeks there is no window that is long enough.'),a.inside?'good':'tag')
+  if(!a.inside&&a.next&&use)button(add(el,'div','','tools'),'Take that time',()=>use(a.next))
+  add(el,'small','Agreed · '+a.by.map(b=>b.name+' '+measure.shown('maintenance_window',b.times)).join(', '))
+ }
  if(w.rests)add(el,'p','Nobody notices it: everything rests at that time anyway.','good')
  else if(w.services.length)add(el,'p','Not available then · '+w.services.join(', '),'tag')
  else add(el,'p','No service depends on it, as far as recorded.')
@@ -83,7 +90,7 @@ function windowForm(root,inventory,w,done){
   const effect=add(box,'div'),said=add(box,'p');effect.setAttribute('role','status');said.setAttribute('role','alert');let turn=0
   async function look(){
    const mine=++turn,starts=measure.moment(from.value),ends=measure.moment(to.value);effect.replaceChildren();if(!chosen.size||!starts||!ends)return
-   try{const r=await api('/planned/look',{starts,ends:open.checked?new Date(Date.parse(starts)+36e5*24*30).toISOString():ends,items:[...chosen.keys()]});if(mine===turn&&effect.isConnected){effect.replaceChildren();windowEffect(effect,r)}}catch(e){if(mine===turn)add(effect,'p',e.message,'tag')}
+   try{const r=await api('/planned/look',{starts,ends:open.checked?new Date(Date.parse(starts)+36e5*24*30).toISOString():ends,items:[...chosen.keys()]});if(mine===turn&&effect.isConnected){effect.replaceChildren();windowEffect(effect,r,w.state==='running'?null:next=>{const long=Date.parse(ends)-Date.parse(starts);from.value=measure.typed(next);if(!open.checked)to.value=measure.typed(Date.parse(next)+long);look()})}}catch(e){if(mine===turn)add(effect,'p',e.message,'tag')}
   }
   from.onchange=to.onchange=look;look()
   button(add(box,'div','','tools'),'Save',async()=>{

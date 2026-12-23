@@ -107,6 +107,7 @@ console.log('Unsaved text test passed')
   assert.equal(at(winter,'Europe/Copenhagen').words(plan),'Off as planned, starts at 17:00')
   assert.match(at(winter,'America/New_York').words(plan),/starts at 11:00/);assert.match(at(winter,'Asia/Tokyo').words(plan),/starts tomorrow at 01:00/);assert.match(at(winter,'UTC').words(plan),/starts at 16:00/)
   assert.match(at(winter,'Europe/Copenhagen').words('Should be running since 2026-12-23T16:00Z, 6 missed'),/^Should be running since 17:00, 6 missed$/)
+  assert.equal(at(winter,'Europe/Copenhagen').words('The next time that fits is 2026-12-27T01:00:00.000Z.'),'The next time that fits is Sun at 02:00.')
   assert.match(at(winter,'Europe/Copenhagen').words('Runs until 2026-12-26T22:00Z'),/until Sat at 23:00/);assert.equal(at(winter,'UTC').words('Version 2026-12 is new'),'Version 2026-12 is new');assert.equal(at(winter,'UTC').words(null),'')
   // The same moment, two people. The day can differ, the end of a warranty cannot.
   const late='2026-12-23T23:30:00Z';assert.equal(at(late,'Europe/Copenhagen','iso').date(late),'2026-12-24 00:30');assert.equal(at(late,'America/New_York','iso').date(late),'2026-12-23 18:30')

@@ -93,6 +93,12 @@ a target design is complete.
   outage is a record of its own (`outage_window`), only added to, with an ID that a
   change can refer to later. If its end is not known, it runs until somebody ends
   it, and on a chosen day it becomes a task.
+- **Meant to run, may be interrupted, is interrupted.** Three times that are never
+  mixed: operating times, maintenance window, planned outage. The first two are
+  facts of a CI, the third is an event. Operating times come from below: what needs
+  something runs only while that runs. A permission comes from above: something may
+  be interrupted only when all that need it allow it. A window without a planned
+  outage changes nothing, and silence in it is an outage.
 - **Moments are UTC, a week is not.** The database, the server and every answer use
   UTC, also inside of a sentence. Only the page writes a moment, in the zone that
   the person chose (`units.js`). A weekly schedule keeps the time on the wall and

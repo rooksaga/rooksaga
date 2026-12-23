@@ -2,7 +2,7 @@
 
 A window is planned, running or over by the time it is, and a CI in a running window is in maintenance. Nobody has to switch
 that on or back, and nothing is written for it, so nothing can be forgotten. Outside of its operating times something rests
-(hours.py), and that is no outage. Silence after the end of a window is an outage again."""
+(hours.py), and that is no outage. A maintenance window says when something may be interrupted, and changes nothing by itself. Silence after the end of a window is an outage again."""
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -93,6 +93,25 @@ def should(state, now=None):
     return found
 
 
+def allowed(state, items, starts, ends, now=None):
+    """Whether everybody concerned lets it be interrupted then. A maintenance window is a permission: the things themselves and all
+    that need them have to agree. None if nobody ever said when. It is said, and nothing is forbidden by it."""
+    from impact import impact
+    now = now or datetime.now(timezone.utc)
+    keys = list(dict.fromkeys([*items,*(a["item"] for k in items for a in impact(state,k)["affected"])]))
+    said = [(k,t) for k in keys if (t := hours.said(state["item"][k],hours.WINDOW)) and hours.parse(t)]
+    if not said:
+        return None
+    def common(start, days):
+        spans = [(start,start+timedelta(days=days))]
+        for _,text in said:
+            spans = hours.both(spans,hours.times(text,start,2,days+2))
+        return spans
+    inside = any(a <= starts and ends <= b for a,b in common(starts-timedelta(days=1),(ends-starts).days+3))
+    after = None if inside else next((a for a,b in common(max(now,min(starts,now+FAR)),15) if b-a >= ends-starts),None)
+    return dict(inside=inside,next=after,by=[dict(item=k,name=state["item"][k]["name"],times=t) for k,t in said][:8])
+
+
 def effect(state, items, starts, ends):
     """Whom it touches, and whether anybody would notice: outside of all operating times nobody does."""
     from impact import impact
@@ -106,7 +125,7 @@ def effect(state, items, starts, ends):
     services = sorted((n for k,n in found.items() if service(k)),key=str.casefold)+sorted(state["item"][k]["name"] for k in items if service(k))
     spans = [hours.spans(state,k,starts,ends) for k in items]
     return dict(services=services,others=sorted((n for k,n in found.items() if not service(k)),key=str.casefold),
-                rests=all(s is not None and not s for s in spans))
+                rests=all(s is not None and not s for s in spans),allowed=allowed(state,items,starts,ends))
 
 
 def shown(state, w, now, entries):

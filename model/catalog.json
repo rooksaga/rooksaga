@@ -339,6 +339,19 @@
       "least": 0,
       "most": 86400
     },
+    "maintenance_window": {
+      "label": "Maintenance window",
+      "type": "string",
+      "meaning": "When it may be interrupted, week by week, with the time zone. It is a permission and no outage: until one is planned, it is meant to run",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "change_window",
+        "service_window"
+      ],
+      "form": "hours",
+      "example": "Sun 02:00-04:00 (Europe/Copenhagen)"
+    },
     "enabled": {
       "label": "Enabled",
       "type": "boolean",
