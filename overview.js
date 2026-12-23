@@ -11,6 +11,7 @@ async function overviewView(root,chosen){
   const b=button(bar,name,()=>{root.replaceChildren();return overviewView(root,key)})
   b.setAttribute('aria-pressed',key===view)
  }
+ if(matchMedia(ROOMY).matches)button(bar,'Show on the wall',()=>show('Wall'),'quiet')
  const status=add(root,'p','Loading…','wait');status.setAttribute('role','status')
  let d
  try{d=await api('/overview?view='+view)}catch(e){status.textContent=e.message;return}
@@ -19,7 +20,7 @@ async function overviewView(root,chosen){
  document.body.classList.add('wide')
  // The title says it: the same number as in the menu and in My tasks.
  const open=d.for_you.total,title=$('main>h1')
- if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?(['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'][open]||open)+(open===1?' thing needs you':' things need you'):'Nothing needs you'
+ if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?spelled(open)+(open===1?' thing needs you':' things need you'):'Nothing needs you'
  const day=t=>measure.date(t+(t.length===10?'T12:00:00':'')).split(',')[0]
  const more=(box,b,text,go)=>{if(b.total>b.rows.length)button(box,text+' · '+b.total,go)}
  function block(title,b,draw,parent=root){
