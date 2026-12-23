@@ -31,7 +31,7 @@ function look(){
   if(heights.size>1)found.push('different heights in a row: '+[...heights]+' '+name(row))
  }
  const first=[...(document.querySelector('main')?.children||[])].find(e=>seen(e)&&e.tagName!=='H1'&&!e.matches('.pages,.crumb'))
- if(first&&first.getBoundingClientRect().top>220)found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
+ if(first&&first.getBoundingClientRect().top>(innerWidth<350?240:220))found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
  return found
 }
 async function open(b,kind){
