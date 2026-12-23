@@ -204,6 +204,8 @@ function mapExplorer(body,g,requested,parts){
   s.last=model.keys
   changes()
   picker.value=s.centre;direction.value=s.direction;relation.value=s.relation
+  const about=nodes[s.centre]?.label||nodes[s.centre]?.name,heading=$('main>h1')
+  if(about&&heading)heading.textContent={out:'What '+about+' needs',in:'What needs '+about}[s.direction]||'Around '+about
   moreText.textContent=['Filter',s.direction&&direction.selectedOptions[0]?.textContent,s.relation].filter(Boolean).join(' · ')
   drawMap()
   drawList()

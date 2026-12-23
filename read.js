@@ -62,7 +62,7 @@ async function article(key){
  add(page,'div','','text').innerHTML=a.html
  if(a.others?.length){const row=add(page,'p','Also in ','soft');for(const o of a.others){let n=o.language;try{n=new Intl.DisplayNames([navigator.language||'en'],{type:'language'}).of(o.language)||n}catch{}button(row,n||o.title,()=>open(o.article))}}
  await wordsIn(a.html.replace(/<[^>]*>/g,' '))
- add(page,'p','Checked on '+new Date(a.checked).toLocaleDateString(),'soft')
+ add(page,'p','Checked on '+new Date(a.checked).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),'soft')
  if(!as){
   const box=add(page,'div'),said=add(page,'p');said.setAttribute('role','status')
   const send=async(kind,text='')=>{try{await api('/feedback',{kind,target_kind:'article',target:key,revision:a.revision,text});box.replaceChildren();said.textContent=kind==='thanks'?'Good to hear. Thank you.':'Thank you. Somebody will look at it.'+(a.contact?' If you need help now: '+a.contact:'')}catch(e){said.textContent=e.message}}

@@ -1910,7 +1910,7 @@ async function showSessions(list){
  list.replaceChildren()
  for(const p of people){
   add(list,'strong',personName(p.subject,p.name)+(p.you?' (you)':''))
-  add(list,'small',(p.sessions===1?'1 session':p.sessions+' sessions')+' · since '+new Date(p.since).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))
+  add(list,'small',(p.sessions===1?'1 session':p.sessions+' sessions')+' · since '+date(p.since))
   if(!p.you)button(list,'End sessions',async()=>{
    if(!confirm('Sign out '+personName(p.subject,p.name)+' everywhere in Rooksaga? To keep someone out, also remove their group at the identity provider.'))return
    try{await api('/auth/sessions/end',{subject:p.subject});await showSessions(list)}catch(e){list.textContent=e.message}
