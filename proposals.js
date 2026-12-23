@@ -6,7 +6,6 @@ async function proposalsView(root,note=''){
  try{d=await api('/proposals')}catch(e){message.textContent=e.message;return}
  if(!root.isConnected)return
  const again=text=>{root.replaceChildren();countTasks();return proposalsView(root,text)}
- add(body,'p','Agents suggest changes to the inventory here. Nothing changes until an administrator accepts it. Suggested article texts are drafts under Knowledge.')
  function card(box,p){
   const el=add(box,'article')
   add(el,'small',personName(p.by)+' · '+date(p.recorded_at)+(p.part?' · may propose for '+p.part:''))
@@ -17,7 +16,7 @@ async function proposalsView(root,note=''){
   add(el,'p','Reason · '+p.reason)
   add(el,'p','Evidence · '+p.evidence)
   if(p.outcome)add(el,'p',(p.outcome==='accepted'?'Accepted':'Rejected')+' by '+personName(p.decided_by)+' · '+date(p.decided_at)+(p.answer?' · '+p.answer:''),p.outcome==='accepted'?'good':'')
-  for(const s of p.similar||[])if(!p.outcome)add(el,'p','An item with this name exists already: '+s.name+'. Is it the same?','tag')
+  for(const s of p.similar||[])if(!p.outcome)add(el,'p','A CI with this name exists already: '+s.name+'. Is it the same?','tag')
   if(p.left?.length){add(el,'p','Still open. Accepting retires it anyway:','tag');for(const t of p.left)add(el,'p',t)}
   if(p.changed)add(el,'p','The record changed since this was proposed, so it cannot be accepted any more.','tag')
   const row=add(el,'div','','tools')

@@ -6,7 +6,7 @@ const PHRASES={'member of':'is a member of','child of':'sits under','classified 
 const MEANINGS={'member of':'Membership of a group. It never grants access here.','child of':'A place in a hierarchy of classes or locations.',
  'classified as':'The class says what kind of thing this is.','located in':'Where the thing is.','documents':'The article describes this record.',
  'knowledge steward':'Who keeps the knowledge up to date.','accountable for':'Who answers for the outcome.','supports':'Who helps when something is wrong.',
- 'consumes':'Who uses it.','offering of':'A defined variant of a service.','evidence for':'What a source reported about this item.',
+ 'consumes':'Who uses it.','offering of':'A defined variant of a service.','evidence for':'What a source reported about this CI.',
  'same identity':'Two records that were reviewed as one thing. Both are kept.','belongs to':'Part of an organization or unit.',
  'follows':'The article takes its knowledge steward from this assignment.','default for':'Applies to offerings without their own steward.'}
 function sentence(g,e){
@@ -49,7 +49,7 @@ function statusText(n){
  return 'No status is kept for this kind of record.'
 }
 const shortStatus=n=>n.life==='retired'?'Retired':n.active===false?'Inactive':({planned:'Planned',maintenance:'Maintenance',dormant:'Dormant','phasing-out':'Phasing out',archived:'Archived'})[n.life]||''
-const typeName=(g,n)=>g.nodes['class:'+n.category]?.name||(n.kind==='class'?'Class':n.kind==='place'?'Location':n.kind==='item'?'Item':
+const typeName=(g,n)=>g.nodes['class:'+n.category]?.name||(n.kind==='class'?'Class':n.kind==='place'?'Location':n.kind==='item'?'CI':
  n.kind==='article'?'Article':n.kind==='user'?'User':n.kind==='group'?'Group':n.kind||'Record')
 
 // Why this value is shown, in one sentence.
@@ -188,7 +188,7 @@ function detailPanel(parent,g,actions){
  }
  function connections(into,key){
   const own=g.edges.filter(e=>e.source===key||e.target===key)
-  if(!own.length)add(into,'p',g.nodes[key].life==='retired'?'Connections of a retired item are not counted, so none are listed.':'No connections recorded.')
+  if(!own.length)add(into,'p',g.nodes[key].life==='retired'?'Connections of a retired CI are not counted, so none are listed.':'No connections recorded.')
   for(const [title,list] of [['From this record',own.filter(e=>e.source===key)],['To this record',own.filter(e=>e.target===key)]]){
    if(!list.length)continue
    add(into,'h3',title+' · '+list.length)
@@ -211,7 +211,7 @@ function detailPanel(parent,g,actions){
     return
    }
    const fields=Object.entries(item.resolved)
-   if(!fields.length)add(into,'p','No facts recorded for this item.')
+   if(!fields.length)add(into,'p','No facts recorded for this CI.')
    for(const [field,r] of fields){
     const say=measure.apart(field,r.facts.map(f=>f.value))
     const row=add(into,'details','','invbox')

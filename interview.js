@@ -75,7 +75,7 @@ function talkCard(box,q,write,after){
  button(last,'Pass it on',()=>{if(!who.value){alert.textContent='Choose who might know it.';return}send(row,{action:'pass',party:who.value,said:note.value},who.selectedOptions[0].textContent+' is asked now.')})
  if(q.passed?.to&&q.you)button(last,'I am the wrong person',()=>send(row,{action:'pass',party:null,said:note.value},'It goes back to whoever looks after it.'))
  button(last,'This helps nobody',()=>send(row,{action:'useless'},'Thank you. This is not asked again.'))
- button(last,'Open the item',()=>show('Inventory','Items',q.item))
+ button(last,'Open the CI',()=>show('Inventory','Items',q.item))
 }
 
 // The part of My tasks: what waits for this person, what they put aside, and what became of their own questions.

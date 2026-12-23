@@ -100,9 +100,9 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
         call("GET",f"/inventory/live/{host}/node64")
     assert not asked
 
-    # A tool that cannot be asked says nothing about the item.
+    # A tool that cannot be asked says nothing about the CI.
     live._kept.clear(); wrong["unifi"] = httpx.ConnectTimeout("secret address")
-    u = call("GET",f"/inventory/live/{host}/unifi?connection=dome"); assert u["item"] is None and u["around"] == [] and "says nothing about the item" in u["error"] and "secret" not in json.dumps(u)
+    u = call("GET",f"/inventory/live/{host}/unifi?connection=dome"); assert u["item"] is None and u["around"] == [] and "says nothing about the CI" in u["error"] and "secret" not in json.dumps(u)
     wrong["unifi"] = KeyError("secret field"); u = call("GET",f"/inventory/live/{host}/unifi?connection=dome"); assert "not understood" in u["error"] and "secret" not in json.dumps(u)
     wrong["unifi"] = httpx.HTTPStatusError("x",request=httpx.Request("GET","https://x.invalid"),response=httpx.Response(403))
     assert "HTTP 403" in call("GET",f"/inventory/live/{host}/unifi?connection=dome")["error"]

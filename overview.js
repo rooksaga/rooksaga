@@ -17,6 +17,9 @@ async function overviewView(root,chosen){
  if(!root.isConnected||!bar.isConnected)return
  status.remove()
  document.body.classList.add('wide')
+ // The title says it: the same number as in the menu and in My tasks.
+ const open=d.for_you.total,title=$('main>h1')
+ if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?(['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'][open]||open)+(open===1?' thing needs you':' things need you'):'Nothing needs you'
  const day=t=>measure.date(t+(t.length===10?'T12:00:00':'')).split(',')[0]
  const more=(box,b,text,go)=>{if(b.total>b.rows.length)button(box,text+' · '+b.total,go)}
  function block(title,b,draw,parent=root){
@@ -43,7 +46,7 @@ async function overviewView(root,chosen){
  // One column on a phone, up to four on a large screen. The order of importance stays.
  const n=innerWidth>=2100?4:innerWidth>=1500?3:innerWidth>750?2:1,grid=add(root,'div','','board n'+n),stack=Array.from({length:n},()=>add(grid,'div'))
  const at=(...places)=>stack[places[n-1]]
- block('For you',d.for_you,(box,b)=>{
+ if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine')block('For you',d.for_you,(box,b)=>{
   if(!b.total)add(box,'p',b.person?'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
   else{
    const list=add(box,'div','','panel')
@@ -53,6 +56,7 @@ async function overviewView(root,chosen){
   if(b.others)add(box,'small',b.others+(b.others===1?' task is':' tasks are')+' with other people.')
  },at(0,0,0,0))
  rightNow(add(at(0,1,0,0),'section'),view)
+ newestWords(add(at(0,1,1,1),'section'))
  block({mine:'What you look after',everything:'Everything in use',services:'Services'}[view],d.look_after,(box,b)=>{
   if(!b.total){
    add(box,'p',view!=='mine'?'Nothing yet.':d.for_you.person===false?'This fills when your sign-in is connected to a user record.':'Nothing is assigned to you yet.')
@@ -65,7 +69,7 @@ async function overviewView(root,chosen){
    row(list,x.name,parts.filter(Boolean).join(' · '),()=>x.type==='article'?show('Knowledge',{article:x.id,latest:x.state==='Draft'}):show('Inventory',x.service?'Services':'Items',x.id),x.tasks?x.tasks+(x.tasks===1?' task':' tasks'):'')
   }
   if(view==='mine'){if(b.total>b.rows.length)button(box,'All I look after · '+b.total,()=>show('People'))}
-  else more(box,b,view==='services'?'All services':'All items',()=>show('Inventory',view==='services'?'Services':'Items'))
+  else more(box,b,view==='services'?'All services':'All CIs',()=>show('Inventory',view==='services'?'Services':'Items'))
  },at(0,0,1,1))
  block('Needs attention',d.attention,(box,b)=>{
   if(!b.total)return add(box,'p','No gaps found.')
@@ -82,7 +86,7 @@ async function overviewView(root,chosen){
     const open=s.waiting+s.missing
     row(list,sourceName(s),s.at?'Last read '+date(s.at)+' · '+s.outcome+(s.problem?' · '+s.problem:'')+(s.added?' · added '+s.added+' by itself this week':''):'Not read yet',()=>show('Sources'),open?open+' to decide':'')
    }else if(s.type==='import')row(list,s.name,'Imported '+date(s.at)+' · '+s.records+(s.records===1?' record':' records'),()=>show('Observations'))
-   else row(list,'Entered by hand',s.records+(s.records===1?' item':' items')+' without a source · latest '+date(s.at),()=>show('Inventory','Items'))
+   else row(list,'Entered by hand',s.records+(s.records===1?' CI':' CIs')+' without a source · latest '+date(s.at),()=>show('Inventory','Items'))
   }
  },at(0,0,2,3))
  block('Recent changes',d.changes,(box,b)=>{
@@ -93,6 +97,14 @@ async function overviewView(root,chosen){
    row(list,what,(c.you?'You':c.by||'An account without a user record')+' · '+date(c.at)+(c.count===1&&c.reason?' · '+c.reason:''),()=>c.kind==='article'?show('Knowledge',{article:c.id,latest:c.verb==='drafted'}):c.count>1?show('Inventory','Items'):show('Inventory','Items',c.id))
   }
  },at(0,1,1,3))
+}
+// The latest thing a person said, in their words.
+async function newestWords(box){
+ let said;try{({said}=await api('/evidence/people'))}catch{return}
+ if(!box.isConnected||!said?.length)return
+ const s=said.reduce((a,b)=>b.said_at>a.said_at?b:a)
+ add(box,'h2','What people said');quote(box,s.words,s.name+' · '+date(s.said_at).split(',')[0]+' · '+s.who)
+ button(box,'All statements',()=>show('From people'),'quiet')
 }
 // How everything is right now. Asked while the page is open, never stored. A slow tool waits for a click.
 async function rightNow(box,view){

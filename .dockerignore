@@ -185,3 +185,5 @@
 !look.js
 !look.css
 !fonts/*
+!words.py
+!words.json

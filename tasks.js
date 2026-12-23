@@ -73,8 +73,8 @@ async function tasksView(root,note='',choice={}){
    return
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||['feedback','owned','restore'].includes(t.kind)
-  if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the item':'Decide',()=>openTask(t,d.manager),'primary')
-  else if(t.item)button(row,'Open the item',()=>openTask({item:t.item},d.manager))
+  if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
+  else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only administrators can open drafts for now.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
   if(t.kind==='review'&&!t.expired){

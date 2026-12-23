@@ -29,6 +29,7 @@ import lookup
 import personal
 import proposals
 import ways
+import words
 from agents import PROFILES, resolve, switched_on
 from auth import Principal
 
@@ -42,7 +43,7 @@ READ, PROPOSE = ("consult","maintain","personal"), ("maintain",)
 SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
-TOOLS = {"about": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
+TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
          "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_article": SUGGEST, "propose_article_change": SUGGEST,
          "get_proposal": SUGGEST, "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
@@ -181,7 +182,11 @@ def build(connect):
             profile=c.profile,may=text_for(c),
             revision=os.getenv("BUILD_REVISION","unknown"),note=agent_read.NOTE))
 
-    @tool("get_live_state","How it is right now","Asks the connected tools about one item and what is directly around it, such as monitoring, "
+    @tool("explain_term","What a word means","Plain meaning and an example of a term of configuration or service management, the same words people see on the pages. Leave term empty for all names.")
+    async def explain_term(ctx:Context, term:str="") -> dict:
+        return await run(ctx,"explain_term","",lambda db,c:words.explain(term[:100]))
+
+    @tool("get_live_state","How it is right now","Asks the connected tools about one CI and what is directly around it, such as monitoring, "
           "virtualization and the network. Nothing is stored. Use it when somebody says that something does not work.")
     async def get_live_state(ctx:Context, id:str) -> dict:
         return await suggest(ctx,"get_live_state",id,lambda c:live.for_agent(connect,c.tenant,c.name,id))
@@ -222,7 +227,7 @@ def build(connect):
         return await suggest(ctx,"write_down",question[:64],lambda c:interview.write_down(connect,Principal(c.tenant,c.subject,c.name,c.role),c.program,
             UUID(agent_read.identifier(question,True)),seen,said,true_for))
 
-    @tool("search","Search","Find items and published articles by words in their name or text. Returns IDs for the other tools.")
+    @tool("search","Search","Find CIs and published articles by words in their name or text. Returns IDs for the other tools.")
     async def search(ctx:Context, text:str, limit:int=10) -> dict:
         return await run(ctx,"search","",lambda db,c:reading.agent_search(db,c,text,limit) if c.profile == "guest" else agent_read.search(db,c.tenant,text,limit))
 
@@ -239,7 +244,7 @@ def build(connect):
     async def get_context(ctx:Context, id:str) -> dict:
         return await run(ctx,"get_context",id[:64],lambda db,c:agent_read.context(db,c.tenant,agent_read.identifier(id,False)))
 
-    @tool("list_gaps","What is missing","Articles to review, items without guidance, sources that disagree and services without dependencies. kind: reviews, missing, conflicts or unmapped.")
+    @tool("list_gaps","What is missing","Articles to review, CIs without guidance, sources that disagree and services without dependencies. kind: reviews, missing, conflicts or unmapped.")
     async def list_gaps(ctx:Context, kind:str="", offset:int=0) -> dict:
         return await run(ctx,"list_gaps",kind if kind in agent_read.KINDS else "",lambda db,c:agent_read.gaps(db,c.tenant,kind,offset))
 
@@ -266,7 +271,7 @@ def build(connect):
         """A machine agent needs a delegation. The assistant of an administrator does not: its person may change every article."""
         return (lambda db,key:(None,None)) if c.person else proposals.for_article(c.tenant,c.agent,item)
 
-    @tool("propose_article","Propose a new article","A new draft about one item, for a gap. A person reads and publishes it.",True)
+    @tool("propose_article","Propose a new article","A new draft about one CI, for a gap. A person reads and publishes it.",True)
     async def propose_article(ctx:Context, item:str, title:str, markdown:str, reason:str) -> dict:
         def work(c):
             key = agent_read.identifier(item,False)
@@ -297,7 +302,7 @@ def build(connect):
     async def add_evidence(ctx:Context, observations:list[dict[str,str|int|bool]]) -> dict:
         return await suggest(ctx,"add_evidence",str((observations or [{}])[0].get("item",""))[:64],lambda c:noted.add(connect,c,observations))
 
-    @tool("send_feedback","Send feedback","kind: problem, question, idea or thanks, about an item or article by its ID and the revision you read. "
+    @tool("send_feedback","Send feedback","kind: problem, question, idea or thanks, about a CI or article by its ID and the revision you read. "
           "Only if the person you help wants it. Use their words and leave out names and personal details. The team reads it.",True)
     async def send_feedback(ctx:Context, kind:str, id:str, revision:int, text:str="") -> dict:
         def work(c):
@@ -316,8 +321,8 @@ def build(connect):
     async def answer_feedback(ctx:Context, id:str, seen:int, stage:str, said:str, because:str="") -> dict:
         return await suggest(ctx,"answer_feedback",id[:64],lambda c:feedback.agent_step(connect,c,id,seen,stage,said,because))
 
-    @tool("ask_question","Ask the responsible person","One plain question that only a person can answer, about one item, and why the answer matters. Read the item first: "
-          "what is known is not asked again. fields, for services: "+", ".join(questions.SET)+". parts: IDs of the items it needs an answer for, if the answer may differ. It stays open until each has one. Few questions wait at a time, so ask the most useful one.",True)
+    @tool("ask_question","Ask the responsible person","One plain question that only a person can answer, about one CI, and why the answer matters. Read the CI first: "
+          "what is known is not asked again. fields, for services: "+", ".join(questions.SET)+". parts: IDs of the CIs it needs an answer for, if the answer may differ. It stays open until each has one. Few questions wait at a time, so ask the most useful one.",True)
     async def ask_question(ctx:Context, item:str, question:str, why:str, fields:list[str]|None=None, parts:list[str]|None=None) -> dict:
         return await suggest(ctx,"ask_question",item[:64],lambda c:questions.ask(connect,c.tenant,c.agent,item,question,why,fields or [],parts or []))
 

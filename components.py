@@ -203,7 +203,7 @@ def register_components(app, identity, connect):
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('components'))",(user.tenant,))
             state = snapshot(db,user.tenant)
             if c.item not in state["item"] or retired(state,c.item):
-                refuse(422,"Choose an item that is in use.")
+                refuse(422,"Choose a CI that is in use.")
             if any(r["role"] == c.role and r["list"] == c.list and not r["problem"] for r in latest(db,user.tenant,c.item)):
                 refuse(422,"This list is already used here.")
             write(db,user.tenant,user.subject,dict(item=c.item,role=c.role,list=c.list,entries=found,problem="",source=settings["repository"],

@@ -309,7 +309,7 @@ async function articleSpace(parent,page,focus){
   }
   const about=add(content,'article','','aboutbox'),notAbout=[],marks=[]
   const scope=panel(content,'Related inventory and inheritance')
-  add(scope,'p','Choose where to show the article. Inheritance follows class or location descendants and their items. All signed-in readers in this organization can read published articles.')
+  add(scope,'p','Choose where to show the article. Inheritance follows class or location descendants and their CIs. All signed-in readers in this organization can read published articles.')
   const targetOptions=[['','Select a record'],...itemChoices(data).map(([ref,title])=>['item:'+ref,title])]
   for(const [kind,caption] of [['place','Location'],['class','Class']]){
    targetOptions.push(...Object.keys(data[kind]).map(ref=>[kind+':'+ref,contextLabel(data,kind,ref)+' · '+caption]).sort((a,b)=>a[1].localeCompare(b[1])))
@@ -564,7 +564,7 @@ async function articleSpace(parent,page,focus){
  async function quality(){
 
   add(content,'h2','Knowledge quality')
-  add(content,'p','Review dates, inventory coverage and conflicting observations are checked separately. Two articles about one item do not necessarily disagree.')
+  add(content,'p','Review dates, inventory coverage and conflicting observations are checked separately. Two articles about one CI do not necessarily disagree.')
   assess()
   const summary=panel(content,'Service coverage')
   summary.open=true
@@ -589,7 +589,7 @@ async function articleSpace(parent,page,focus){
   }
   const dates=group('Articles to review',reviews)
   for(const r of reviews)button(dates,r.name+' · '+r.reasons.join(' · '),()=>show('Knowledge',{article:r.article}),'item')
-  const gaps=group('Items without guidance',missing)
+  const gaps=group('CIs without guidance',missing)
   for(const r of missing)button(gaps,r.name+' · '+r.kind,()=>show('Inventory','Items',r.item),'item')
   const issues=group('Conflicting fields',conflicts)
   for(const {name,field,facts} of conflicts){
@@ -602,10 +602,10 @@ async function articleSpace(parent,page,focus){
  function map(initial){
   const items=Object.entries(data.item).filter(([id,item])=>!retired(item)||id===initial)
   add(content,'h2','Dependency map')
-  if(!items.length){add(content,'p','Add reviewed items and relationships in Inventory to start the map.');button(content,'Open inventory',()=>show('Inventory'));return}
+  if(!items.length){add(content,'p','Add reviewed CIs and relationships in Inventory to start the map.');button(content,'Open inventory',()=>show('Inventory'));return}
   const edges=Object.values(data.relation).filter(r=>r.active)
   const first=items.find(([,o])=>['Service','Technical service','Business service'].includes(o.category))
-  const focus=select(content,'Explore item',itemChoices(data,(item,id)=>!retired(item)||id===initial),initial||first?.[0])
+  const focus=select(content,'Explore CI',itemChoices(data,(item,id)=>!retired(item)||id===initial),initial||first?.[0])
   const graph=add(content,'section')
   function draw(){
    graph.replaceChildren()
@@ -636,7 +636,7 @@ async function articleSpace(parent,page,focus){
    for(const {doc} of documentationFor(data,docs.published,'item',id))add(center,'p',doc.title+' → '+steward(owner(doc)))
    contextDocs(center,data,docs.published,'item',id)
    column(false)
-   const paths=panel(graph,'What could be affected if this item fails?')
+   const paths=panel(graph,'What could be affected if this CI fails?')
    paths.open=true
    const waiting=add(paths,'p','Checking…')
    api('/inventory/impact/'+encodeURIComponent(id)).then(result=>{

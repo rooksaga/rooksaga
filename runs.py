@@ -33,7 +33,7 @@ def judge(state, provider, connection, rows, status):
     # A whole kind of record that disappears at once points to a lost permission, not to deleted machines.
     lost = sorted({row["source"] for row in known.values()} - present)
     if lost or not rows:
-        return "partial", "No records of a kind that was linked before. Check the permissions, or retire the items if they are gone. " + ", ".join(lost), []
+        return "partial", "No records of a kind that was linked before. Check the permissions, or retire the CIs if they are gone. " + ", ".join(lost), []
     return "complete", "", sorted(set(known) - found)
 
 

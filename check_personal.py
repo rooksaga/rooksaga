@@ -109,7 +109,7 @@ async def main():
             page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
-            reads = {"about","search","get_item","get_article","get_context","list_gaps","browse","get_live_state","my_tasks"}
+            reads = {"about","explain_term","search","get_item","get_article","get_context","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
             assert await tools(mine) == reads | {"my_questions","write_down","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(bearer("8",["observers"])) == reads | {"send_feedback","my_questions","write_down"}

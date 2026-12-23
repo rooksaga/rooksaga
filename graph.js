@@ -78,7 +78,6 @@ async function graphView(parent,focus={}){
   details(box,p)
  }
  function portfolio(){
-  add(body,'p','Describe the outcome, commitments and support for a service or offering. Assign accountability, support teams and consumers under Relationships.')
   const row=add(body,'div','','tools')
   button(row,'Manage offerings',()=>show('Knowledge',{page:'Service ownership'}))
   button(row,'Open services',()=>show('Inventory','Services'))
@@ -101,7 +100,7 @@ async function graphView(parent,focus={}){
   const agents=p==='Agents',org=p==='Organization'
   if(agents&&g.manager)personalAgents(add(body,'section'))
   add(body,'p',org?'Use a person for a human and a user account for a login. Connect them under Relationships. Directory groups can hold assignments.':
-   agents?'What machine agents may change: an active agent with access can read this organization’s graph and published articles. Say for which article, item, class or place it may propose changes, until an end date. An administrator decides about every proposal.':
+   agents?'What machine agents may change: an active agent with access can read this organization’s graph and published articles. Say for which article, CI, class or place it may propose changes, until an end date. An administrator decides about every proposal.':
    'Connect records or assign a role for a defined period. Review source relationships directly in Explore. End dates are exclusive.')
   if(org)button(body,'Users and groups',()=>show('People'))
   if(g.manager){
@@ -192,8 +191,8 @@ async function graphView(parent,focus={}){
      pick('target','Applies to',choose(()=>true))
     }else{
      pick('source','Agent',choose(n=>n.kind==='Agent'))
-     pick('target','For this article, item, class or place',choose(n=>['article','item','class','place'].includes(n.kind)))
-     add(grid,'small','An item includes what it relies on and its articles. A class or place includes everything in it. The agent also needs a group with the role Propose.')
+     pick('target','For this article, CI, class or place',choose(n=>['article','item','class','place'].includes(n.kind)))
+     add(grid,'small','A CI includes what it relies on and its articles. A class or place includes everything in it. The agent also needs a group with the role Propose.')
     }
     if(type==='delegation')pick('policy','Permission',[['Propose draft','Propose changes'],['Handle feedback','Answer and close feedback'],['Ask people','Ask the people who look after it'],['Read only','Read only']])
     if(type!=='identity')text('start','Valid from','date')

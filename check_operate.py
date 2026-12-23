@@ -89,8 +89,8 @@ async def main():
 
         # Only the right role sees the tools, and none of them takes an address or a credential.
         tools = (await rpc(test_key,"tools/list"))["tools"]
-        assert {t["name"] for t in tools} == {"about","list_integrations","test_connection","preview_discovery","list_runs","pause_connection"}
-        assert {p for t in tools for p in t["inputSchema"].get("properties",{})} == {"integration","connection","reason","way"}
+        assert {t["name"] for t in tools} == {"about","explain_term","list_integrations","test_connection","preview_discovery","list_runs","pause_connection"}
+        assert {p for t in tools for p in t["inputSchema"].get("properties",{})} == {"integration","connection","reason","way","term"}
         for key in (write_key,read_key):
             assert "does not include" in await ask(key,"preview_discovery",integration="unifi")
         for name,values in (("search",dict(text="x")),("propose_change",dict(action="retire_item",reason="x",evidence="x")),("add_evidence",dict(observations=[{}]))):
@@ -143,7 +143,7 @@ async def main():
         at = (datetime.now(timezone.utc)+timedelta(seconds=1)).isoformat()
         good = dict(item=camera,saw="The machine shows four gigabytes",where="its console",at=at,attribute="memory_bytes",value=4294967296)
         before = count("inventory_revision")
-        for bad,words in ((dict(good,source="unifi"),"use item"),(dict(good,item="none"),"item ID"),(dict(good,saw=" "),"what you saw"),(dict(good,at="yesterday"),"time"),(dict(good,at="2199-01-01T00:00:00+00:00"),"future"),
+        for bad,words in ((dict(good,source="unifi"),"use item"),(dict(good,item="none"),"CI ID"),(dict(good,saw=" "),"what you saw"),(dict(good,at="yesterday"),"time"),(dict(good,at="2199-01-01T00:00:00+00:00"),"future"),
                           (dict(good,attribute="ram_mb"),"agreed attribute"),(dict(good,value="four"),"wrong form"),({k:v for k,v in good.items() if k != "attribute"},"name the attribute")):
             assert words in await ask(write_key,"add_evidence",observations=[bad]), words
         assert "1 to 20" in await ask(write_key,"add_evidence",observations=[])

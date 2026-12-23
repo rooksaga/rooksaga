@@ -42,7 +42,7 @@ async function questionsBox(root,after=()=>{}){
   button(row,q.state==='suggested'?'This is right':'Save',send('save','Thank you. Saved.'),'primary')
   button(row,'I don’t know',send('unknown','Noted as not known. You are not asked again.'))
   button(row,'This helps nobody',send('useless','Thank you. This is not asked again.'))
-  button(row,'Open the item',()=>show('Inventory','Items',q.item))
+  button(row,'Open the CI',()=>show('Inventory','Items',q.item))
  }
  if(d.asked.length||d.talks?.some(q=>q.you))add(root,'h2','Questions for you')
  for(const q of d.asked)card(root,q)
@@ -61,6 +61,6 @@ async function toldBox(root,item){
  if(!root.isConnected||!d.known?.length&&!d.notes?.length&&!d.gaps?.length)return
  add(root,'h3','What people told us')
  for(const k of d.known){add(root,'p',k.label+' · '+k.shown);add(root,'small',(k.said&&k.said!==k.shown?'“'+k.said+'” · ':'')+personName(k.by)+' · '+date(k.at)+(k.key==='help'?' · A hint, not a responsibility':''))}
- for(const n of d.notes){add(root,'p',n.asked);add(root,'small',(n.about&&n.about!==item?n.name+': ':'')+'“'+n.said+'” · '+personName(n.by)+' · '+date(n.at)+(n.differs?' · People say different things':''))}
+ for(const n of d.notes){add(root,'p',n.asked);quote(root,n.said,(n.about&&n.about!==item?n.name+' · ':'')+personName(n.by)+' · '+date(n.at)+(n.differs?' · People say different things':''))}
  for(const g of d.gaps||[])add(root,'p',(g.about!==item?g.name+' · ':'')+g.asked+' · '+(g.status==='unknown'?'Nobody asked so far knows it':'Not answered yet'),'tag')
 }

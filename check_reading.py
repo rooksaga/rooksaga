@@ -173,8 +173,14 @@ assert "audience" not in json.dumps(call("GET","/knowledge/libraries",by="Altair
 for who in ("Robin","Altair"):
     call("POST","/knowledge/libraries",dict(name="Mine",audience=[]),403,by=who)
 
-# An agent for guests reads the same, and has three tools.
-assert {k for k,v in mcp_server.TOOLS.items() if "guest" in v} == {"about","search","get_article","send_feedback"}
+# The meaning of a word is the same for a guest, an assistant and the pages, also by another name.
+import words
+assert call("GET","/words",by="Kim") == words.WORDS
+assert [x["name"] for x in words.explain("CIs")["found"]] == ["Configuration item"] == [x["name"] for x in words.explain("ci")["found"]]
+assert words.explain("source of truth")["found"][0]["name"] == "Authoritative source" and words.explain("zzz")["found"] == [] and "Impact analysis" in words.explain("")["terms"]
+
+# An agent for guests reads the same, and can look up a word.
+assert {k for k,v in mcp_server.TOOLS.items() if "guest" in v} == {"about","explain_term","search","get_article","send_feedback"}
 bot = call("POST","/graph/records",dict(type="entity",kind="Agent",name="Cabin helper",evidence="Agreed",authority="Club"))
 with TestClient(app) as live:
     def app_store(action):
@@ -191,7 +197,7 @@ with TestClient(app) as live:
     def ask(tool, **arguments):
         r = rpc("tools/call",name=tool,arguments=arguments); text = r["content"][0]["text"]
         return text if r.get("isError") else json.loads(text)
-    assert {t["name"] for t in rpc("tools/list")["tools"]} == {"about","search","get_article","send_feedback"}
+    assert {t["name"] for t in rpc("tools/list")["tools"]} == {"about","explain_term","search","get_article","send_feedback"}
     assert [r["name"] for r in ask("search",text="it is cold")["results"]] == ["Turn on the heater"] and "red button" in ask("get_article",id=heater)["article_text"]["markdown"]
     none = ask("search",text="which networks exist here, router address"); assert none["results"] == [] and "do not guess" in none["answer"] and none["contacts"][0]["contact"] == "Call Robin at the shed"
     for key_ in (secret,opening,inner,strange):

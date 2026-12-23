@@ -1,6 +1,6 @@
 // What people said about things. Their words, without names. It proves that somebody said so, not that it is true.
 function saidRow(box,s,open){
- const p=add(box,'p','“'+s.words+'” ');add(p,'small',date(s.said_at).split(',')[0]+' · '+s.who+(s.earlier?' · said about an earlier version':''))
+ const p=quote(box,s.words,date(s.said_at).split(',')[0]+' · '+s.who+(s.earlier?' · said about an earlier version':''))
  if(open&&s.feedback)button(p,'Open the message',()=>show('Feedback'))
 }
 async function saidView(root){
@@ -8,13 +8,12 @@ async function saidView(root){
  let d
  try{d=await api('/evidence/people')}catch(e){said.textContent=e.message;said.className='tag';return}
  if(!root.isConnected)return
- said.textContent='What people said about things, in their own words. It is a reason to look, not a proof, and it changes nothing by itself.'
  if(!d.said.length)add(root,'p','Nothing is marked yet. In Feedback, choose “It says something about…” on a message.')
  const by=new Map();for(const s of d.said)by.set(s.item,[...(by.get(s.item)||[]),s])
  for(const [item,rows] of by){
   const box=add(root,'article');add(box,'strong',rows[0].name);add(box,'small',' · '+(rows[0].people===1?'1 person':rows[0].people+' different people'))
   for(const s of rows)saidRow(box,s,true)
-  button(add(box,'div','','tools'),'Open the item',()=>show('Inventory','Items',item))
+  button(add(box,'div','','tools'),'Open the CI',()=>show('Inventory','Items',item))
  }
 }
 async function saidBox(box,item){

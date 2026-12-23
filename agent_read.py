@@ -55,7 +55,7 @@ def documents(db, tenant, state, key):
     """Published articles that explain the item, by the same rule as the Quality page."""
     from quality import Guidance
     return [dict(id=str(row["article"]),title=row["title"],revision=row["revision"],review_due=row["overdue"],
-                 expired=row["expired"],about="this item" if direct else "its class or place")
+                 expired=row["expired"],about="this CI" if direct else "its class or place")
             for row,direct in Guidance(state,published(db,tenant)).of(key)]
 
 
@@ -91,7 +91,7 @@ def item(db, tenant, key):
     state = snapshot(db,tenant)
     resolve(state)
     if key not in state["item"]:
-        raise Refused("There is no item with this ID. Use search to find it.")
+        raise Refused("There is no CI with this ID. Use search to find it.")
     row, people = state["item"][key], directory(db,tenant)
     finder = Finder(state,people,scopes(db,tenant),recorded_owners(db,tenant))
     party, why = finder.item(key)
@@ -121,7 +121,7 @@ def item(db, tenant, key):
     elif all(d["expired"] or d["review_due"] for d in docs):
         unknown.append("Every article about it is due for a check")
     if not links:
-        unknown.append("No confirmed connection to another item")
+        unknown.append("No confirmed connection to another CI")
     if not use:
         unknown.append("What it is used for is not set, so it is treated as production")
     helpers, old = support(db,tenant,state,key), outdated(db,tenant,state,key)
@@ -202,7 +202,7 @@ def context(db, tenant, key):
     result = item(db,tenant,key)
     texts, left = [], LONGEST
     current = {str(r["article"]):r for r in published(db,tenant)}
-    for entry in sorted(result["articles"],key=lambda a:(a["expired"],a["review_due"],a["about"] != "this item"))[:3]:
+    for entry in sorted(result["articles"],key=lambda a:(a["expired"],a["review_due"],a["about"] != "this CI"))[:3]:
         text = current[entry["id"]]["markdown"]
         part = text[:min(left,12000)]
         left -= len(part)
@@ -216,7 +216,7 @@ def context(db, tenant, key):
                          live_state="Not included. This describes what is recorded, not what is happening right now. Ask get_live_state for that.")
 
 
-KINDS = {"reviews":"Articles to review","missing":"Items without guidance","conflicts":"Sources that disagree","unmapped":"Services without dependencies"}
+KINDS = {"reviews":"Articles to review","missing":"CIs without guidance","conflicts":"Sources that disagree","unmapped":"Services without dependencies"}
 
 
 def gaps(db, tenant, kind, offset):
@@ -248,7 +248,7 @@ def choices(db, tenant, agent):
         kind,_,ref = d["target"].partition(":")
         name = published_title(db,tenant,ref) if kind == "article" else state.get(kind,{}).get(ref,{}).get("name")
         may.append(dict(kind=kind,id=ref,name=name,until=d["until"]))
-    return dict(may_propose_for=may if agent else "everything",note="You suggest in the name of your person, who decides." if not agent else "An item includes what it relies on and its articles. Without an entry here you can only read.",
+    return dict(may_propose_for=may if agent else "everything",note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
                 classes=[dict(id=k,name=path(state["class"],k)) for k in state["class"]],
                 places=[dict(id=k,name=path(state["place"],k)) for k in state["place"]],
                 relationships=sorted(RELATION_LABELS.values()))

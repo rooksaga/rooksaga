@@ -155,7 +155,7 @@ def register_leaving(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
-                raise HTTPException(404,"Unknown item")
+                raise HTTPException(404,"Unknown CI")
             resolve(state)
             now = lifecycle(state["item"][ref])
             return dict(points=[] if retired(state,ref) else points(db,user.tenant,state,ref),after=[] if retired(state,ref) else after(db,user.tenant,state,ref),

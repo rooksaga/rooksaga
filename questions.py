@@ -160,7 +160,7 @@ def ask(connect, tenant, agent, item, text, why, keys, parts=()):
         state = snapshot(db,tenant)
         resolve(state)
         if item not in state["item"] or retired(state,item):
-            refuse(422,"Use the ID of an item in use.")
+            refuse(422,"Use the ID of a CI in use.")
         scope = interview.scope_of(state,item,parts) if parts else []
         if keys and scope:
             refuse(422,"Ask for fields or about several things, not both.")
@@ -176,7 +176,7 @@ def ask(connect, tenant, agent, item, text, why, keys, parts=()):
         revision = state["item"][item]["revision"]
         for r in rows:
             if r["item"] == item and (r["text"].casefold() == text.casefold() or set(keys) & set(r["keys"])) and (r["state"] not in OVER or r["item_revision"] == revision):
-                refuse(409,"This was asked already. The question is "+("still open." if r["state"] not in OVER else "closed, and nothing about the item changed since."))
+                refuse(409,"This was asked already. The question is "+("still open." if r["state"] not in OVER else "closed, and nothing about the CI changed since."))
         finder, _ = finder_for(db,tenant,state)
         party, _why = finder.item(item)
         same = sum(finder.item(r["item"])[0] == party for r in waiting(rows,state) if r["asked_by"] != "model")
@@ -214,7 +214,7 @@ def suggest(connect, tenant, agent, key, facts):
             db.execute("INSERT INTO question_event(question,action,facts,actor) VALUES (%s,'suggested',%s,%s)",(key,Jsonb(facts),"agent:"+str(agent)))
         else:
             db.execute("INSERT INTO question_event(question,action,actor) VALUES (%s,'saved',%s)",(key,"agent:"+str(agent)))
-    return dict(status="suggested" if facts else "closed",note="A person confirms the fields." if facts else "The answer stays with the item. No field was filled.")
+    return dict(status="suggested" if facts else "closed",note="A person confirms the fields." if facts else "The answer stays with the CI. No field was filled.")
 
 
 def withdraw(connect, tenant, agent, key):
@@ -300,7 +300,7 @@ def register_questions(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
-                refuse(404,"Unknown item")
+                refuse(404,"Unknown CI")
             return about(db,user.tenant,ref,state)
 
     @app.post("/questions")
@@ -315,7 +315,7 @@ def register_questions(app, identity, connect):
             finder, entries = finder_for(db,user.tenant,state)
             item = state["item"].get(a.item)
             if not item or retired(state,a.item):
-                refuse(404,"Unknown item")
+                refuse(404,"Unknown CI")
             if item["revision"] != a.revision:
                 refuse(409,"The record changed after this was shown. Look at it again, then answer.")
             if not manager(user) and a.item not in mine(db,user,state,finder,entries,[a.item]):
