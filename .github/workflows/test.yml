@@ -105,7 +105,7 @@ jobs:
         parts:
           - inventory proxmox ansible ansible_hosts components installed unifi devices live loki starter autopilot
           - reading offers operate questions interview backups lookup ends leaving used impact schedule attributes people
-          - tasks handover mcp personal proposals feedback owned libraries groups keepers overview exchange articles mentions told move lessons usage
+          - tasks handover mcp personal proposals feedback owned libraries groups keepers overview exchange articles mentions told move lessons usage find
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build
