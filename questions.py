@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import care
 import interview
+import talk
 from auth import role
 from inventory import parents, resolve, retired, snapshot
 
@@ -288,8 +289,9 @@ def register_questions(app, identity, connect):
             asked = [(r,text) for r,text in asked if not r["scope"]]
             own = mine(db,user,state,finder,entries,[w["item"] for w in wanted]+[r["item"] for r,_ in asked])
             talks, sent = interview.listed(db,user)
+            ai = bool(talk.ready(db,user.tenant))
         few = [dict({k:v for k,v in w.items() if k != "order"},you=own[w["item"]],fields=fields([w["key"]])) for w in wanted if w["item"] in own]
-        return dict(can_write=role(user) not in ("reader","guest"),talks=talks,sent=sent,more=max(0,len(few)-EACH),useful=few[:EACH],
+        return dict(can_write=role(user) not in ("reader","guest"),ai=ai,talks=talks,sent=sent,more=max(0,len(few)-EACH),useful=few[:EACH],
                     asked=[dict(question=str(r["id"]),seen=r["seen"],item=r["item"],name=state["item"][r["item"]]["name"],revision=state["item"][r["item"]]["revision"],
                                 changed=state["item"][r["item"]]["revision"] != r["item_revision"],text=r["text"],why=r["why"],by=r["asked_by"],state=r["state"],fields=fields(r["keys"]),
                                 said=next((e["said"] for e in reversed(r["events"]) if e["said"]),""),facts=r["events"][-1]["facts"] if r["state"] == "suggested" else {})
