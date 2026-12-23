@@ -320,7 +320,8 @@ def resolve(connect, token, settings, program="", key_sent=""):
     if not token or len(token) > 8000:
         return None
     try:
-        caller = by_token(connect,token) if token.startswith(PREFIX) else personal.by_key(connect,token,settings) if token.startswith(personal.PREFIX) else by_provider(connect,token,settings,program,key_sent)
+        import connecting
+        caller = by_token(connect,token) if token.startswith(PREFIX) else connecting.by_access(connect,token,settings) if token.startswith(connecting.ACCESS) else personal.by_key(connect,token,settings) if token.startswith(personal.PREFIX) else by_provider(connect,token,settings,program,key_sent)
         # Testing integrations is off until an administrator allows it for this installation.
         return None if caller and caller.profile == "operate" and settings.get("operate") != "on" else caller
     except personal.KeyMissing:

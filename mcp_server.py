@@ -490,7 +490,7 @@ class Endpoint:
         except personal.KeyMissing as why:
             return await say(403,why.TEXT)
         if caller is None:
-            where = f' resource_metadata="{origin()}{METADATA}"' if settings.get("issuer") and origin() else ""
+            where = f' resource_metadata="{origin()}{METADATA}"' if origin() and (settings.get("issuer") or personal.direct(settings)) else ""
             return await say(401,"Access refused",**{"WWW-Authenticate":"Bearer"+where})
         scope["rooksaga.caller"] = caller
         if caller.subject:
@@ -506,7 +506,9 @@ def register_mcp(app, connect):
     def metadata():
         """Public by design: it only tells a client where to sign in."""
         settings = switched_on(connect)
-        if not settings or not settings.get("issuer") or not origin():
+        direct = personal.direct(settings)
+        if not settings or not origin() or not direct and not settings.get("issuer"):
             return JSONResponse({"detail":"Not Found"},404)
-        return {"resource":origin()+PATH,"authorization_servers":[settings["issuer"]],"bearer_methods_supported":["header"],
-                "scopes_supported":["openid","profile"]}
+        # An older setup with a client ID at the access provider stays as it is.
+        return {"resource":origin()+PATH,"authorization_servers":[origin() if direct else settings["issuer"]],"bearer_methods_supported":["header"]} | (
+            {} if direct else {"scopes_supported":["openid","profile"]})

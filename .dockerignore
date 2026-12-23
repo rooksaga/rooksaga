@@ -87,6 +87,7 @@
 !051.sql
 !052.sql
 !053.sql
+!054.sql
 !planned.py
 !alerts.py
 !clock.py
@@ -183,6 +184,7 @@
 !installed.js
 !mypage.py
 !personal.py
+!connecting.py
 !interview.py
 !mypage.js
 !personal.js

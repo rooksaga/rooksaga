@@ -51,6 +51,7 @@ from planned import register_planned
 from alerts import register_alerts
 from door import register_door
 from personal import register_personal
+from connecting import OPEN, register_connecting
 from interview import register_interview
 from quality import register_quality
 from proposals import register_proposals
@@ -130,6 +131,7 @@ register_planned(app, identity, connect)
 register_alerts(app, identity, connect)
 register_door(app)
 register_personal(app, identity, connect)
+register_connecting(app, identity, connect)
 register_interview(app, identity, connect)
 register_quality(app, identity, connect)
 register_proposals(app, identity, connect)
@@ -152,7 +154,7 @@ def budget_exhausted(request, exc):
 @app.middleware("http")
 async def restrict(request, call_next):
     # Agents send a token in a header instead, which no foreign web page can do.
-    if request.method == "POST" and request.url.path != MCP and request.headers.get("x-rooksaga") != "1":
+    if request.method == "POST" and request.url.path != MCP and request.url.path not in OPEN and request.headers.get("x-rooksaga") != "1":
         return Response(status_code=403)
     result = await call_next(request)
     result.headers["Referrer-Policy"] = "no-referrer"
