@@ -121,8 +121,31 @@ jobs:
           test -z "$failed" || { echo "Failed:$failed"; exit 1; }
       - if: failure()
         run: docker compose logs --tail 60
+  # Every page in a real browser, by day and night, on a phone and on a desk.
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACCOUNTS: '{"guide":{"tenant":"look","token":"guideguideguideguideguideguide","role":"administrator"}}'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: npm install --no-save --no-audit --no-fund --prefix /tmp/look playwright-core@1.58.2 axe-core@4.11.4
+      - run: curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/ready && node check_look.cjs /tmp/look/pictures
+        env:
+          NODE_PATH: /tmp/look/node_modules
+          LOOK_USER: guide:guideguideguideguideguideguide
+          CHROME: /usr/bin/google-chrome
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: /tmp/look/pictures
+          retention-days: 3
+      - if: failure()
+        run: docker compose logs --tail 60
   publish:
-    needs: [verify, features]
+    needs: [verify, features, look]
     if: vars.ENABLE_GHCR == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     concurrency: publish-development

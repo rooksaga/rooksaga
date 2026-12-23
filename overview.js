@@ -5,10 +5,10 @@ async function overviewView(root,chosen){
  let view=chosen||localStorage.getItem(kept)
  if(!VIEWS[view])view='mine'
  if(chosen){localStorage.setItem(kept,view);if(profile?.person?.state==='linked')api('/me/preferences',{overview:view}).catch(()=>{})}
- const bar=add(root,'div','','tools pages')
+ const bar=add(root,'div','','views')
  bar.setAttribute('role','group');bar.setAttribute('aria-label','View')
  for(const [key,name] of Object.entries(VIEWS)){
-  const b=button(bar,name,()=>{root.replaceChildren();return overviewView(root,key)},key===view?'primary':'')
+  const b=button(bar,name,()=>{root.replaceChildren();return overviewView(root,key)})
   b.setAttribute('aria-pressed',key===view)
  }
  const status=add(root,'p','Loading…');status.setAttribute('role','status')

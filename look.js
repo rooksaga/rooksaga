@@ -1,0 +1,87 @@
+// What every page shares: the menu, day and night, and how sure something is.
+const LOOKS=[['','Follow the device'],['day','Day'],['night','Night']]
+function wear(look){
+ if(look)document.documentElement.dataset.look=look
+ else delete document.documentElement.dataset.look
+ try{localStorage.setItem('look',look||'')}catch{}
+}
+const worn=()=>document.documentElement.dataset.look||''
+
+// A line in front of a statement says how sure it is, so it also works without colour.
+const SURE={confirmed:['Confirmed','','A person checked it.'],observed:['Observed','13 7','A system reported it.'],reported:['Reported','5 7','Somebody told us.'],
+            inferred:['Inferred','.1 7','Concluded, to be checked.'],unknown:['Unknown','12 22','A gap.']}
+function sure(parent,kind,text=SURE[kind][0]){
+ const box=add(parent,'span','','sure '+kind),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path')
+ svg.setAttribute('viewBox','0 0 46 8');svg.setAttribute('aria-hidden','true')
+ line.setAttribute('d','M2 4H44');if(SURE[kind][1])line.setAttribute('stroke-dasharray',SURE[kind][1])
+ svg.append(line);box.append(svg);box.title=SURE[kind][2];add(box,'span',text)
+ return box
+}
+
+// What a fact or a connection stands on. A connection of the structure itself, such as a class, needs no mark.
+const factSure=v=>v.conflict||v.value===null||v.value===undefined?'unknown':v.facts.every(f=>f.feed==='Manual')?'reported':'observed'
+const edgeSure=e=>e.review?(e.review.stale?'unknown':'confirmed'):e.stale?'unknown':e.origin==='confirmed'?'confirmed':e.origin==='discovered'?'observed':
+ ['inferred','derived'].includes(e.origin)||e.inherited?'inferred':e.origin==='declared'?'reported':''
+
+// Simple line drawings for the menu, in the same line as the logo of the project.
+const ICONS={'My tasks':'M3.5 10.5l4.300 4.500 8.700-10',Overview:'M3 3h5.500v5.500H3zM11.500 3H17v5.500h-5.500zM3 11.500h5.500V17H3zM11.500 11.500H17V17h-5.500z',
+ Inventory:'M3 6.500L10 3l7 3.500v7L10 17l-7-3.500zM3 6.500l7 3.500 7-3.500M10 10v7',Map:'M7 9l6-3.200M7 11l6 3.200M7 10a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 4.700a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 15.300a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z',
+ Knowledge:'M10 5.500C8 4 5.500 3.500 2.500 3.500v12c3 0 5.500.500 7.500 2 2-1.500 4.500-2 7.500-2v-12c-3 0-5.500.500-7.500 2zM10 5.500v12',Evidence:'M4.500 2.500h7.500l3.500 3.500v11.500h-11zM7.500 9.500h5M7.500 13h5',
+ People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',More:'M3.500 5.500h13M3.500 10h13M3.500 14.500h13'}
+function icon(b,name){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path')
+ svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);svg.append(line);b.prepend(svg)
+}
+
+// The menu. The pages of the current area stand below it, on small screens in a row above the content.
+let here='',pageList=[]
+const menuAreas=()=>[...document.querySelectorAll('nav [data-area]')]
+function buildMenu(){
+ const list=add($('nav'),'ul')
+ for(const name of AREAS){
+  const line=add(list,'li'),b=button(line,name,()=>{$('#msg').textContent='';show(name)})
+  b.dataset.area=name;icon(b,name)
+  // Shown to administrators only. The server checks again.
+  if(name==='Settings'){line.id='settings-tab';line.hidden=true}
+ }
+ const more=add(list,'li');more.id='more'
+ const b=button(more,'More',()=>openMore(!$('nav').classList.contains('open')));b.setAttribute('aria-expanded','false');icon(b,'More')
+}
+function openMore(on){
+ $('nav').classList.toggle('open',on)
+ $('#more button').setAttribute('aria-expanded',on)
+}
+// [title of the group, its pages]. Groups without pages for this person disappear.
+function openArea(area,groups,page){
+ openMore(false)
+ for(const b of menuAreas()){
+  const on=b.dataset.area===area,old=b.parentElement.querySelector('.sub')
+  if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')
+  const key=JSON.stringify(groups)
+  if(old&&(!on||old.dataset.key!==key))old.remove()
+  if(!on||!groups.length||old?.isConnected)continue
+  const sub=add(b.parentElement,'ul','','sub');sub.dataset.key=key
+  for(const [title,pages] of groups){
+   if(title&&pages.length)add(add(sub,'li'),'small',title)
+   for(const name of pages)button(add(sub,'li'),name,()=>{$('#msg').textContent='';openPage(area,name)}).dataset.page=name
+  }
+ }
+ // An area behind “More” marks that button on small screens.
+ const hidden=!['My tasks','Overview','Inventory','Map'].includes(area)&&AREAS.includes(area)
+ if(hidden)$('#more button').setAttribute('aria-current','true');else $('#more button').removeAttribute('aria-current')
+ pageList=groups.flatMap(([,pages])=>pages)
+ markPage(page)
+}
+function markPage(page){
+ here=page||''
+ for(const b of document.querySelectorAll('[data-page]'))if(b.dataset.page===here){b.setAttribute('aria-current','page');if(b.offsetParent&&b.closest('.pages'))b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')
+ const title=$('main>h1');if(title)title.textContent=pageTitle()
+}
+const pageTitle=()=>!here||here==='Explore'?tab:here
+function pageRow(){
+ if(pageList.length<2)return
+ const bar=add(main,'div','','pages');bar.setAttribute('role','group');bar.setAttribute('aria-label',tab)
+ for(const name of pageList)button(bar,name,()=>{$('#msg').textContent='';openPage(tab,name)}).dataset.page=name
+ markPage(here)
+}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav')?.classList.contains('open')){openMore(false);$('#more button').focus()}})

@@ -91,19 +91,17 @@ function mapExplorer(body,g,requested,parts){
  add(root,'p','Arrows show the direction of each connection. A role or membership describes responsibility and never grants access.')
  if(!keys.length){add(root,'p','No records yet. Add one in Inventory to start the map.');button(root,'Open inventory',()=>show('Inventory'));return}
  const tools=add(root,'div','','tools maptools')
- const back=button(tools,'Back',()=>history.back())
- button(tools,'Forward',()=>history.forward())
- button(tools,'Zoom in',()=>zoom(1.25))
- button(tools,'Zoom out',()=>zoom(.8))
- button(tools,'Fit view',()=>fit())
+ const sign=(parent,text,label,action)=>{const b=button(parent,text,action,'sign');b.title=label;b.setAttribute('aria-label',label);return b}
+ const back=sign(tools,'←','Back',()=>history.back())
+ sign(tools,'→','Forward',()=>history.forward())
  button(tools,'Reset map',reset)
  const refresh=button(tools,'Refresh',reload)
  refresh.dataset.pick='tool:refresh'
  const notice=add(root,'p','','tag')
  notice.setAttribute('role','status')
  const filters=add(root,'div','','mapfilters')
- const search=add(add(filters,'label','Find a record by name or class'),'input')
- search.type='search'
+ const search=add(add(filters,'label','Find a record'),'input')
+ search.type='search';search.placeholder='Name or class'
  const results=add(root,'div','','panel results')
  results.hidden=true
  function choice(title,values){
@@ -112,10 +110,10 @@ function mapExplorer(body,g,requested,parts){
   for(const [value,text] of values)add(el,'option',text).value=value
   return el
  }
- const picker=choice('Explore connections',keys.map(k=>[k,label(k)]))
+ const picker=choice('In the centre',keys.map(k=>[k,label(k)]))
  const direction=choice('Direction',[['','Both directions'],['out','Outgoing only'],['in','Incoming only']])
  const relation=choice('Relationship',[['','All relationships'],...[...new Set(edges.map(e=>e.relation))].sort().map(r=>[r,r])])
- const split=add(root,'div','','explore'),main=add(split,'div','','grow')
+ const split=add(root,'div','','explore'),main=add(split,'div','','grow chartbox')
  const drawer=detailPanel(split,g,{close,select:choose,node:actions})
  function svg(parent,tag,attributes={},text){
   const el=document.createElementNS('http://www.w3.org/2000/svg',tag)
@@ -126,9 +124,15 @@ function mapExplorer(body,g,requested,parts){
  }
  const chart=svg(main,'svg',{class:'map',role:'group',tabindex:0,'aria-label':'Service map. Arrow keys move the view, plus and minus zoom, 0 fits everything.'})
  const marker=svg(svg(chart,'defs'),'marker',{id:'arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'})
- svg(marker,'path',{d:'M0 0L10 5L0 10z',fill:'#a6bacf'})
+ svg(marker,'path',{d:'M0 0L10 5L0 10z',class:'head'})
  const world=svg(chart,'g',{class:'world'})
+ const zooms=add(main,'div','','zooms')
+ sign(zooms,'+','Zoom in',()=>zoom(1.25))
+ sign(zooms,'−','Zoom out',()=>zoom(.8))
+ sign(zooms,'⤢','Fit view',()=>fit())
  const summary=add(main,'p')
+ const legend=add(main,'div','','legend');legend.setAttribute('aria-label','What the lines mean')
+ for(const kind of ['confirmed','observed','reported','inferred'])sure(legend,kind)
  summary.setAttribute('role','status')
  const list=add(main,'section')
  let s,model,places,origin=null,depth=0
@@ -235,7 +239,7 @@ function mapExplorer(body,g,requested,parts){
    // In the gap beside that end, so they do not cover other records.
    const t=side?Math.min(.7,(COLUMN-WIDTH)/2/Math.abs(to[0]-from[0])):.5
    const u=far&&side?1-t:t,at=[0,1].map(i=>(1-u)**2*from[i]+2*u*(1-u)*bend[i]+u*u*to[i])
-   const words=marks(e),kind=words.includes('suggested')?' suggested':words.includes('inherited')?' inherited':''
+   const words=marks(e),kind=' '+(edgeSure(e)||'plain')
    const d='M'+from+'Q'+bend+' '+to,pick=()=>choose({type:'edge',id:edgeID(e)})
    svg(lines,'path',{d,class:'line'+kind,'marker-end':'url(#arrow)','data-sel':'edge:'+edgeID(e)})
    svg(lines,'path',{d,class:'hit'}).onclick=pick
@@ -279,7 +283,7 @@ function mapExplorer(body,g,requested,parts){
   const grid=add(list,'div','','map-grid')
   function side(incoming){
    const column=add(grid,'section')
-   add(column,'h3',incoming?'Incoming':'Outgoing')
+   add(column,'h2',incoming?'Incoming':'Outgoing')
    const matches=(incoming&&s.direction==='out')||(!incoming&&s.direction==='in')?[]:
     edges.filter(e=>e[incoming?'target':'source']===key&&nodes[e[incoming?'source':'target']]&&(!s.relation||e.relation===s.relation))
    if(!matches.length)add(column,'p','No connections')

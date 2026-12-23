@@ -10,12 +10,12 @@ async function librariesView(root,lessons,focus){
  if(now===undefined){try{now=localStorage.getItem(key)}catch{}}
  const own=d.libraries,any=own.some(l=>l.count)
  if(now!=='rooksaga'&&!own.some(l=>l.library===now))now=any?(own.find(l=>l.count)).library:'rooksaga'
- const bar=add(root,'div','','tools');bar.setAttribute('role','group');bar.setAttribute('aria-label','Libraries')
+ const bar=add(root,'div','','views');bar.setAttribute('role','group');bar.setAttribute('aria-label','Libraries')
  const message=add(root,'p','','good');message.setAttribute('role','status')
  const body=add(root,'section')
  const go=(library,note='')=>{root.replaceChildren();remember(library);return librariesView(root,lessons,{library}).then(()=>{const p=root.querySelector('p[role=status]');if(p)p.textContent=note})}
- for(const l of own)if(l.active||l.count){const b=button(bar,l.name+' · '+l.count,()=>go(l.library),l.library===now?'primary':'');if(l.library===now)b.setAttribute('aria-current','page')}
- const b=button(bar,'Rooksaga',()=>go('rooksaga'),now==='rooksaga'?'primary':'');if(now==='rooksaga')b.setAttribute('aria-current','page')
+ for(const l of own)if(l.active||l.count){const b=button(bar,l.name+' · '+l.count,()=>go(l.library));if(l.library===now)b.setAttribute('aria-current','page')}
+ const b=button(bar,'Rooksaga',()=>go('rooksaga'));if(now==='rooksaga')b.setAttribute('aria-current','page')
  if(now==='rooksaga'){add(body,'p','How Rooksaga works. This library comes with the application and changes with each version.');lessons(body,focus?.lesson)}
  else await browseLibrary(body,own.find(l=>l.library===now),d,{})
  if(!d.manager)return
@@ -63,7 +63,7 @@ async function browseLibrary(root,library,d,at,by=''){
  const find=add(add(root,'label','Search here'),'input');find.type='search'
  if(r.ways.length>1){
   const ways=add(root,'div','','tools');ways.setAttribute('role','group');ways.setAttribute('aria-label',r.chosen.length?'Narrow by':'Browse by');add(ways,'span',r.chosen.length?'Narrow by':'Browse by')
-  for(const w of r.ways){const b=button(ways,w.label,()=>go(at,w.way),w.way===r.by?'primary':'');b.setAttribute('aria-pressed',w.way===r.by)}
+  for(const w of r.ways){const b=button(ways,w.label,()=>go(at,w.way));b.setAttribute('aria-pressed',w.way===r.by)}
  }
  const list=add(root,'section'),plural=n=>n+(n===1?' article':' articles')
  const branch=(key,name,count)=>{const b=button(list,'',()=>go({...at,[key==='general'?'service':r.by]:key}),'item');add(b,'strong',name);add(b,'small',plural(count))}

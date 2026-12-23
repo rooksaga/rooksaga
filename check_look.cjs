@@ -1,0 +1,95 @@
+// Opens every page in a real browser, by day and night, on a phone and on a desk. DESIGN.md has the rules.
+// Needs playwright-core and axe-core, a running application and an administrator:
+//   LOOK_URL=http://127.0.0.1:8080 LOOK_USER=guide:… CHROME=/usr/bin/google-chrome node check_look.cjs [folder for pictures]
+const {chromium}=require('playwright-core'),fs=require('fs'),axe=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8')
+const url=process.env.LOOK_URL||'http://127.0.0.1:8080',[username,password]=(process.env.LOOK_USER||'').split(':'),pictures=process.argv[2]
+const WINDOWS={desk:[1280,860,'light'],night:[1280,860,'dark'],phone:[390,800,'light'],phonenight:[390,800,'dark'],small:[320,640,'light'],wide:[2200,1200,'light']}
+const wrong=[],say=(where,text)=>{wrong.push(where+' · '+text)}
+
+// An invented observatory, so lists, the map and the page of an item have something to show.
+async function fill(p){
+ return p.evaluate(async()=>{
+  const start=await api('/inventory');if(Object.keys(start.item).length)return
+  let revision=start.revision
+  const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
+  const item=(name,category,fields)=>save({kind:'item',name,category,...(fields?{fields}:{})}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
+  const rack=await item('Rack host lyra','Host',{model:'Tower 4'}),gallery=await item('Gallery machine','Virtual machine'),pictures=await item('Picture gallery','Technical service'),store=await item('Storage server with a rather long name for a small screen','Virtual machine')
+  await link(gallery,'runs-on',rack);await link(store,'runs-on',rack);await link(pictures,'depends-on',gallery)
+  await api('/collections',{source:'Observatory',batch:'1',rows:[{service_id:'1',name:'Weather station',documentation:'A volunteer restarted it.'},{service_id:'2',name:'Camera upload',host:'lyra'}]})
+ })
+}
+// Runs inside the page.
+function look(){
+ const seen=e=>{const b=e.closest('details:not([open])');return e.checkVisibility()&&(!b||e.closest('summary')?.parentElement===b)&&e.getBoundingClientRect().height>0}
+ const all=(s,root=document)=>[...root.querySelectorAll(s)].filter(seen),name=e=>(e.textContent||e.getAttribute('aria-label')||e.tagName).trim().slice(0,30),found=[]
+ const main=all('.page .primary, .guest .go');if(main.length>1)found.push(main.length+' main buttons: '+main.map(name).join(', '))
+ if(document.querySelectorAll('h1').length!==1)found.push(document.querySelectorAll('h1').length+' titles')
+ if(document.documentElement.scrollWidth>innerWidth)found.push('scrolls sideways by '+(document.documentElement.scrollWidth-innerWidth))
+ for(const e of all('button,select,summary,input:not([type=checkbox]):not([type=radio])'))if(!e.closest('nav .sub')&&e.getBoundingClientRect().height<43.5)found.push('too small to touch: '+name(e))
+ for(const row of all('.tools,.filters,.mapfilters')){
+  const heights=new Set(all(':scope>button,:scope>input,:scope>select,:scope>label>input:not([type=checkbox]),:scope>label>select',row).filter(e=>!e.textContent||e.scrollHeight<48).map(e=>Math.round(e.getBoundingClientRect().height)))
+  if(heights.size>1)found.push('different heights in a row: '+[...heights]+' '+name(row))
+ }
+ const first=[...(document.querySelector('main')?.children||[])].find(e=>seen(e)&&e.tagName!=='H1'&&!e.matches('.pages,.crumb'))
+ if(first&&first.getBoundingClientRect().top>220)found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
+ return found
+}
+async function open(b,kind){
+ const [width,height,colorScheme]=WINDOWS[kind]
+ const c=await b.newContext({viewport:{width,height},colorScheme,bypassCSP:true,httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000)
+ p.on('pageerror',e=>say(kind,String(e).slice(0,200)))
+ p.on('request',r=>{if(!/^(data|blob):/.test(r.url())&&!r.url().startsWith(url))say(kind,'asks another server: '+r.url())})
+ await p.goto(url,{waitUntil:'networkidle'})
+ return p
+}
+async function pages(b,kind){
+ const p=await open(b,kind)
+ const list=await p.evaluate(()=>AREAS.flatMap(a=>{const pages=groupsOf(a).flatMap(x=>x[1]);return pages.length?pages.map(s=>[a,s]):[[a,'']]}))
+ list.push(['Inventory','one item'],['','You'],['','Personal access'],['guest',''])
+ for(const [area,page] of list){
+  const where=[kind,area,page].filter(Boolean).join(' · ')
+  try{
+   if(area==='guest')await p.goto(url+'/read')
+   else await p.evaluate(async([a,s])=>{
+    if(s==='one item'){const d=await api('/inventory');return show('Inventory','Items',Object.keys(d.item)[0])}
+    return a&&s?openPage(a,s):show(a||s)
+   },[area,page])
+   await p.waitForLoadState('networkidle');await p.waitForTimeout(250)
+   if(pictures)await p.screenshot({path:pictures+'/'+where.replace(/[ ·]+/g,'-')+'.png'})
+   for(const text of await p.evaluate(look))say(where,text)
+   if(kind==='small'||kind==='wide')continue
+   await p.evaluate(axe)
+   for(const v of await p.evaluate(async()=>(await axe.run()).violations.map(v=>v.id+' '+v.nodes.length+' × '+v.nodes[0].target)))say(where,v)
+  }catch(e){say(where,String(e).slice(0,200))}
+ }
+ await p.context().close()
+ return list.length
+}
+// What a person does with the menu, the choice of day and night, and an impatient finger.
+async function habits(b){
+ let p=await open(b,'desk')
+ const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(now!==text)say(what,'shows '+now+' instead of '+text)}
+ await p.click('nav [data-area=Inventory]');await want('Items','Menu')
+ await p.click('nav [data-page=Services]');await want('Services','Page in the menu')
+ await p.goBack();await want('Items','Back')
+ await p.evaluate(()=>show('Graph'));await want('Map','An earlier name')
+ await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
+ const pressed=await p.evaluate(async()=>{let n=0;const b=button(document.body,'Try',()=>{n++;return new Promise(r=>setTimeout(r,60))});b.click();b.click();await new Promise(r=>setTimeout(r,120));b.click();b.remove();return n})
+ if(pressed!==2)say('Two quick presses','ran '+(pressed-1)+' times')
+ await p.evaluate(()=>show('You'));await p.waitForTimeout(400)
+ await p.selectOption('label:has-text("Day or night") select','night');await p.click('main .primary');await p.waitForTimeout(400);await p.reload({waitUntil:'networkidle'})
+ if(await p.evaluate(()=>document.documentElement.dataset.look)!=='night')say('Night','was not kept')
+ await p.evaluate(()=>{wear('');return profile?.person?.state==='linked'&&api('/me/preferences',{look:''})})
+ await p.context().close();p=await open(b,'phone')
+ await p.click('#more button');await p.click('nav [data-area=People]');await want('Users and groups','More on a phone')
+ if(await p.evaluate(()=>document.querySelector('nav').classList.contains('open')))say('More on a phone','stays open')
+ await p.context().close()
+}
+(async()=>{
+ if(pictures)fs.mkdirSync(pictures,{recursive:true})
+ const b=await chromium.launch({executablePath:process.env.CHROME})
+ const p=await open(b,'desk');await fill(p);await p.context().close()
+ const [n]=await Promise.all(Object.keys(WINDOWS).map(kind=>pages(b,kind)));await habits(b);await b.close()
+ console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
+ process.exit(wrong.length?1:0)
+})()

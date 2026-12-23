@@ -4,28 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How things work</title>
-<style>
-:root{color-scheme:light dark;--back:#f5f8fa;--card:#fff;--line:#d5dfe6;--text:#13202c;--soft:#4d6070;--strong:#0b6b5c;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--back:#08131f;--card:#102033;--line:#2a3f54;--text:#eff6ff;--soft:#a9bccd;--strong:#6ee7cf;--on:#08241f}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--back);color:var(--text);font:18px/1.6 system-ui,sans-serif}
-main{max-width:760px;margin:auto;padding:24px 18px 60px;overflow-wrap:anywhere}
-h1{font-size:30px;line-height:1.2;margin:8px 0 18px}h2{font-size:21px;margin:30px 0 6px}h1:focus,h2:focus{outline:none}
-p{margin:0 0 12px}small,.soft{color:var(--soft);font-size:16px}
-form{display:flex;gap:10px;margin:0 0 20px}
-input,button,textarea{font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;padding:12px 16px;min-width:0}
-input,textarea{flex:1;width:100%}button{cursor:pointer;font-weight:600}
-.go{background:var(--strong);color:var(--on);border-color:var(--strong)}
-.row{display:block;width:100%;text-align:left;margin:10px 0}.row small{display:block;font-weight:400}
-.text>:first-child{margin-top:0}.text>:last-child{margin-bottom:0}.text+p{margin-top:12px}
-.text{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
-.text img{max-width:100%;height:auto;border-radius:10px}.text table{display:block;overflow-x:auto}.text pre{overflow-x:auto}
-.tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
-.help{border-left:4px solid var(--strong);padding:4px 14px;margin:18px 0}
-:focus-visible{outline:3px solid var(--strong);outline-offset:2px}
-</style>
+<script>try{const l=localStorage.getItem('look');if(l)document.documentElement.dataset.look=l}catch{}</script>
+<link rel="stylesheet" href="/look.css">
 </head>
-<body>
+<body class="guest">
 <main id="page" aria-live="polite"><p>Loading…</p></main>
 <script src="/read.js"></script>
 </body>

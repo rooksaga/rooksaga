@@ -2,132 +2,25 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rooksaga • Service evidence</title>
-<style>
-*{box-sizing:border-box}
-:root{color-scheme:dark;--line:#283c50;--mint:#69e4c6;--muted:#a6bacf}
-body{margin:auto;max-width:1180px;padding:24px clamp(14px,4vw,48px);background:#091420;color:#eff6ff;font:16px/1.5 system-ui}
-header,nav,.row,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header{margin-bottom:28px;font-size:21px;font-weight:650}
-header span,.grow{flex:1}
-[hidden]{display:none!important}
-small,p,label{color:var(--muted)}
-small{font-size:13px;font-weight:450}
-h1,h2,h3,p{margin:0 0 10px}
-h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em}
-h2{font-size:19px;margin:24px 0 12px}
-h3{font-size:17px}
-button,input,textarea,select{background:#102134;color:inherit;border:1px solid #354c62;padding:10px 14px;border-radius:9px;font:inherit;max-width:100%;min-width:0}
-button,summary{cursor:pointer;font-weight:550}
-button:hover,summary:hover{border-color:var(--mint);color:var(--mint)}
-.primary,.primary:hover{background:var(--mint);color:#08241f}
-button:disabled{opacity:.55}
-nav{border-bottom:1px solid var(--line);gap:4px;margin-bottom:24px}
-nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);padding:10px 12px}
-nav [data-count]::after{content:attr(data-count);margin-left:7px;padding:1px 7px;border-radius:9px;background:var(--mint);color:#07111f;font-size:12px}
-nav [aria-current]{color:var(--mint);border-color:currentColor}
-#settings-tab{margin-left:auto}#settings-tab::before{content:'⚙';margin-right:6px}
-.pages{margin-bottom:18px}
-.stats,.columns{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.stats button{text-align:left;color:var(--muted);font-size:14px;padding:16px}
-.stats b{display:block;color:white;font-size:32px}
-.columns{grid-template-columns:1.55fr 1fr;gap:26px}
-section,.grow{min-width:0}
-article,.panel{background:#102033;border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow-wrap:anywhere}
-article{padding:18px}
-.item{display:block;text-align:left;width:100%;background:none;border:none;border-radius:0;padding:16px 18px;overflow-wrap:anywhere}
-.item+.item,.decision{border-top:1px solid var(--line)}
-.item small,.item strong{display:block}
-.item:hover{background:#152a40}
-.tag{display:inline-block;font-size:13px;font-weight:600;color:#ffca78}
-.good{color:var(--mint)}
-.blue{color:#90c7ff}
-input,textarea,label{display:block;width:100%}
-label,.tools,.decision,details{margin:14px 0}
-.decision{padding-top:12px}
-pre,textarea{font:14px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-dialog{background:#102033;border:1px solid var(--line);border-radius:16px;width:min(600px,95vw);padding:24px}
-dialog::backdrop{background:#030b17bb}
-#msg{color:var(--mint);margin-bottom:10px}
-#err{color:#ffb6a8}
-@media(max-width:750px){.columns{display:block}.stats{grid-template-columns:1fr 1fr;gap:8px}nav{flex-wrap:nowrap;overflow-x:auto}nav button{font-size:14px;padding:9px 7px;flex:none;white-space:nowrap}#settings-tab{margin-left:0}.pages{flex-wrap:nowrap;overflow-x:auto}.pages button{flex:none;white-space:nowrap}.tools input{flex-basis:100%}header small{display:none}}
-.appgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:16px;align-items:start}
-.appgrid select,.tools select{width:auto}
-.appgrid h2{margin-top:12px}
-.pick{position:fixed;z-index:60;display:flex;flex-direction:column;gap:8px;padding:10px;background:#0f1f30;border:1px solid #49647e;border-radius:12px;box-shadow:0 18px 50px #000b;box-sizing:border-box}.pick input{width:100%;box-sizing:border-box;font-size:16px}.pick [role=listbox]{overflow-y:auto;overscroll-behavior:contain;min-height:0}.pick [role=option]{padding:9px 10px;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}.pick [role=option] small{display:block}.pick [role=option].on{background:#1c3950}.pick [role=option][aria-selected=true] span{color:var(--mint)}.pick>small:empty{display:none}
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin:14px 0}.filters label{margin:0}.filters input,.filters select{width:100%;margin-top:6px}
-.invbox{padding:16px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}.invbox summary{color:var(--mint)}.invbox summary+*{margin-top:14px}.invpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}label select{display:block;width:100%}
-.guidance{padding:12px 16px;border-inline-start:3px solid var(--mint);background:#102134;margin:12px 0 18px;overflow-wrap:anywhere;border-radius:0 10px 10px 0}
-.guidance p{margin:0 0 9px;max-width:76ch}.guidance p:last-child{margin:0}.guidance strong{color:var(--mint);margin-right:8px}.guidance p:first-child{color:#eff6ff}
-.reading{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:24px;align-items:start}
-.reading label{margin-top:0}.reading article{padding:clamp(16px,3vw,34px)}.reading h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:10px 0 16px}.reading h3{margin:24px 0 5px}.reading .lead{color:#eff6ff;font-size:18px}.reading p{line-height:1.65}.reading .row{margin-top:24px}
-.reading .selected{background:#173449;box-shadow:inset 3px 0 var(--mint)}.knowledge{overflow-wrap:anywhere}.knowledge [hidden]{display:none}
-@media(max-width:760px){.reading{grid-template-columns:minmax(0,1fr)}.reading .panel{max-height:230px;overflow:auto}}
-.edit-grid,.map-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.edit-grid label{margin:0}.edit-grid textarea,.preview{margin-top:8px;min-height:360px;padding:16px}.edit-grid textarea{font:15px/1.6 ui-monospace,monospace}
-.markdown{overflow:auto;line-height:1.65;color:#dce7f1}.markdown img{max-width:100%;height:auto;border-radius:8px}.markdown p{white-space:normal;color:inherit}.markdown a{color:var(--mint)}.markdown pre,.markdown code{background:#07121d;border-radius:5px;padding:3px}.markdown pre{padding:14px;white-space:pre;overflow:auto}.markdown blockquote{margin:14px 0;border-left:3px solid var(--mint);padding-left:16px}.markdown table{border-collapse:collapse;display:block;overflow:auto}.markdown th,.markdown td{border:1px solid #405469;text-align:left;padding:7px 12px}.markdown h1{font-size:26px}.markdown h2{font-size:22px}
-.context-chip{display:inline-block;background:#163747;color:var(--mint);padding:4px 10px;margin:4px 5px 12px 0;border-radius:8px}
-.map-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;margin-top:24px}.map-center{border-color:var(--mint);background:#123141}.map-grid .item{padding:10px 0;overflow-wrap:anywhere}
-body.wide{max-width:2600px}
-article.aboutbox{margin-top:16px}
-pre.way{white-space:pre-wrap;background:#07121d;border-radius:9px;padding:14px;font:14px/1.5 system-ui}
-.board{display:grid;gap:26px;align-items:start}.board.n2{grid-template-columns:1.4fr 1fr}.board.n3{grid-template-columns:repeat(3,1fr)}.board.n4{grid-template-columns:repeat(4,1fr)}.board>div{min-width:0}.now-part+.now-part{margin-top:14px}.item.now.problem{border-left:4px solid #ff8f8f}.item.now.warning{border-left:4px solid #ffcf7a}
-.itemhead{margin-bottom:8px}.itemhead h2{font-size:clamp(26px,3vw,38px);margin:14px 0 4px}.itemhead .lead{color:#eff6ff;font-size:18px;max-width:90ch}
-.cockpit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:16px;align-items:start}.cockpit>div:empty{display:none}.cockpit>div{min-width:0}
-.links .item{padding:9px 4px}.links.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 14px}.links.many .item{border-top:1px solid var(--line)}.links{margin-bottom:14px}.factlist{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr);gap:8px 14px;margin:0}.factlist dt{color:var(--muted)}.factlist dd{margin:0;overflow-wrap:anywhere}.factlist small{display:block}.factlist details{margin:0}
-.livegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
-.appcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:14px}
-.appcard{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px 14px;text-align:left;align-content:start;padding:18px;border-radius:14px;background:#102033;border-color:var(--line);font-weight:450}
-.appcard .mark{grid-row:1/4}.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#17324a;color:var(--mint);font-weight:700;font-size:19px}
-.appcard strong{font-size:18px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:12.5px;font-weight:550;padding:2px 9px;border-radius:20px;border:1px solid #354c62;color:var(--muted)}.chip.on{color:var(--mint);border-color:#2c6b5f}.chip.wait{color:#ffca78;border-color:#6b5a2c}
-.apphead{display:flex;gap:16px;align-items:flex-start;margin:14px 0}.apphead h2{margin:0 0 4px;font-size:clamp(24px,3vw,34px)}
-.plain{margin:0 0 12px;padding-left:20px;color:var(--muted)}.plain li{margin:5px 0}.become{border-top:1px solid var(--line);padding:12px 0}.become code{font:13px/1.5 ui-monospace,monospace;color:#90c7ff}.become .arrow{color:var(--mint)}
-.maps small,.become small{display:block;margin-top:3px}.maps .tag{margin-left:8px}
-.maps{width:100%;border-collapse:collapse}.maps td{border-top:1px solid var(--line);padding:9px 10px 9px 0;vertical-align:top}
-.tick{display:flex;gap:12px;align-items:flex-start;margin:10px 0}.tick input{margin:4px 0 0}fieldset{border:1px solid #29435c;border-radius:9px;margin:12px 0;padding:4px 14px}.tick strong,.tick small{display:block}
-.live article{margin:0}.live strong,.live .tag{display:block;margin-bottom:6px}.live details{margin:10px 0}.now{font-size:18px}.now.working{color:#86efac}.now.warning{color:#fcd34d}.now.problem{color:#fca5a5}
-input[type=checkbox],input[type=radio]{display:inline-block;width:auto;flex:none;margin-left:10px}.knowledge .tools label{flex:1;min-width:0}
-@media(max-width:760px){.map-grid,.edit-grid{grid-template-columns:minmax(0,1fr)}.knowledge .tools label{flex-basis:100%}.preview{min-height:100px}}
-#user{position:relative;margin:0;font-size:15px;font-weight:500}#user summary{border:1px solid #354c62;border-radius:9px;padding:10px 14px;max-width:min(260px,60vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#user>div{position:absolute;right:0;top:calc(100% + 8px);z-index:5;width:min(320px,calc(100vw - 28px));padding:18px;background:#102033;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #030b17aa;overflow-wrap:anywhere}#user>div>*{display:block;margin:0 0 10px}#user section>*{display:block}#user button{width:100%;margin:6px 0 0}
-#expired{position:sticky;top:0;z-index:4}#expired a{color:var(--mint)}
-@media(max-width:750px){#user>div{position:fixed;top:auto;right:14px;margin-top:8px}}
-.explore{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
-.explore .map-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.explore .map-grid article{padding:12px}.explore .map-grid .item{padding:6px 0}
-.explore [aria-current=true]{color:var(--mint);box-shadow:inset 3px 0 var(--mint);padding-inline-start:10px}
-.detail{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:#102033;border:1px solid var(--line);border-radius:14px;padding:18px;overflow-wrap:anywhere}
-.detail h2{margin:8px 0 12px}.detail dl{margin:0}.detail dt{color:var(--muted);font-size:13px;margin-top:12px}.detail dd{margin:2px 0 0}.detail dd.missing{color:var(--muted);font-style:italic}
-.detail .item{padding:8px 0;border-radius:0}
-.layer{border-left:3px solid var(--mint)!important;padding-left:12px!important}.layer.unclear{border-left:3px dashed #d9b45b!important}.layer.no{border-left:3px dotted #6d8299!important}.change{display:block}
-.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:12px 0}
-.tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:7px 8px;font-size:14px;color:var(--muted)}
-.tabs [aria-selected=true]{color:var(--mint);border-color:currentColor}
-.map{display:block;width:100%;height:520px;background:#0b1928;border:1px solid var(--line);border-radius:14px;touch-action:none;cursor:grab;overflow:hidden;font-size:14px}
-.map .world{transform-origin:0 0}.map text{fill:#eff6ff}.map .kind{fill:var(--muted);font-size:12px}
-.map [role=button]{cursor:pointer;outline:none}
-.map .node rect{fill:#102033;stroke:#354c62}.map .node.centre rect{fill:#123141;stroke:var(--mint)}.map .node.off rect{stroke:#ffca78;stroke-dasharray:6 4}.map .node.more rect{stroke-dasharray:3 3}
-.map .toggle circle{fill:#102134;stroke:#a6bacf}.map .toggle text{font-size:17px}
-.map .line{fill:none;stroke:#54708c;stroke-width:1.5}.map .line.suggested{stroke-dasharray:7 5}.map .line.inherited{stroke-dasharray:2 4}.map .hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
-.map .label text{fill:var(--muted);font-size:12px;paint-order:stroke;stroke:#0b1928;stroke-width:5px;stroke-linejoin:round}
-.map [aria-current=true] rect{stroke:var(--mint);stroke-width:3}.map .label[aria-current=true] text{fill:var(--mint)}.map .line[aria-current=true]{stroke:var(--mint);stroke-width:2.5}
-.map [role=button]:hover rect,.map [role=button]:hover circle,.map [role=button]:focus-visible rect,.map [role=button]:focus-visible circle{stroke:var(--mint);stroke-width:3}.map .label:focus-visible text,.map .label:hover text{fill:var(--mint);text-decoration:underline}
-@media(prefers-reduced-motion:no-preference){.map.moving .world{transition:transform .2s}}
-.results{max-height:340px;overflow:auto}
-.maptools{gap:6px;margin:8px 0}.maptools button{padding:6px 11px;font-size:14px}
-.mapfilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;font-size:14px}.mapfilters label{margin:0;align-self:end}.mapfilters input,.mapfilters select{padding:7px 9px;width:100%}
-.maptools+.tag:empty{display:none}
-@media(max-width:900px){.mapfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.map{height:420px}.explore{grid-template-columns:minmax(0,1fr)}.explore .map-grid{grid-template-columns:minmax(0,1fr)}
-.detail{display:none}.detail.open{display:block;position:fixed;inset:0;z-index:6;max-height:none;border-radius:0;border:0}.sheet-open{overflow:hidden}}
-</style>
-<header><svg width="35" height="32" viewBox="0 0 124 120" aria-hidden="true"><path fill="#e6edf5" d="M8 120C4 88 9 58 23 38C33 23 48 14 61 16C71 17.5 78 24 81 35L83 60C79 70 74 74 75 84C76 97 83 107 91 120Z"/><path fill="#8fa6bd" d="M78 27C93 30 107 41 116 58C103 59 91 62 80 67C75 58 73 40 78 27Z"/><circle cx="62" cy="38" r="6" fill="#0d1722"/><path d="M91 94L110 18" stroke="#69e4c6" stroke-width="8" stroke-linecap="round"/><circle cx="91" cy="94" r="10" fill="#69e4c6"/><circle cx="110" cy="18" r="10" fill="#69e4c6"/></svg><span>Rooksaga</span><small>Development · Fictional data only</small><button id="import" class="primary">＋ Import</button><details id="user" hidden><summary></summary><div></div></details></header>
+<title>Rooksaga</title>
+<script>try{const l=localStorage.getItem('look');if(l)document.documentElement.dataset.look=l}catch{}</script>
+<link rel="stylesheet" href="/look.css">
+<div class="app">
+<header class="side">
+<div class="brand"><svg viewBox="0 0 124 120" aria-hidden="true"><path class="rook" d="M8 120C4 88 9 58 23 38C33 23 48 14 61 16C71 17.5 78 24 81 35L83 60C79 70 74 74 75 84C76 97 83 107 91 120Z"/><path class="bill" d="M78 27C93 30 107 41 116 58C103 59 91 62 80 67C75 58 73 40 78 27Z"/></svg><span>Rooksaga</span></div>
+<nav aria-label="Main"></nav>
+<details id="user" hidden><summary></summary><div></div></details>
+</header>
+<div class="page">
 <div id="fresh" class="guidance" role="status" hidden><p>A new version of Rooksaga is installed. This page still shows the old one. <button onclick="location.reload()">Load the new version</button></p></div>
 <div id="expired" class="guidance" role="alert" hidden><p>Your session has ended. What you typed is still here.</p><p><a href="/auth/login" target="_blank" rel="noopener">Sign in again in a new tab</a>, then return to this one.</p></div>
-<nav aria-label="Dashboard"></nav>
 <div id="msg" role="status"></div>
 <main>Loading observations…</main>
-<footer style="padding:18px 0;color:#9eb6c5;overflow-wrap:anywhere">
+<footer>
 <details><summary id="version">About Rooksaga</summary><p id="build"></p></details>
 </footer>
+</div>
+</div>
 <dialog>
 <div class="row"><strong class="grow">Import a collection</strong><button id="close">Close</button></div>
 <label>JSON · Use fictional data only<textarea rows="12" id="payload">{
@@ -139,6 +32,7 @@ input[type=checkbox],input[type=radio]{display:inline-block;width:auto;flex:none
 <div id="err" role="alert"></div>
 <button class="primary" id="send">Import observations</button>
 </dialog>
+<script src="/look.js"></script>
 <script src="/live.js"></script>
 <script src="/logs.js"></script>
 <script src="/together.js"></script>
@@ -188,7 +82,14 @@ function add(parent,tag,text='',cls=''){
 }
 function button(parent,text,action,cls=''){
  const b=add(parent,'button',text,cls)
- b.onclick=action
+ // While the first press is still working, a second one does nothing.
+ b.onclick=event=>{
+  if(b.getAttribute('aria-busy'))return
+  const work=action(event)
+  if(!work?.finally)return work
+  b.setAttribute('aria-busy','true')
+  return work.finally(()=>b.removeAttribute('aria-busy'))
+ }
  return b
 }
 // The version this page came from. An answer from another one means that the server was updated.
@@ -303,7 +204,7 @@ function card(parent,r){
    await api('/observations/'+r.id+'/reviews',{...draft,confirmed})
    drafts.delete(r.id)
    return confirmed?'Contact confirmed.':'Suggestion rejected. The question stays open.'
-  }),confirmed?'primary':'')
+  }),confirmed?'':'stop')
  }
  return box
 }
@@ -436,10 +337,20 @@ function catalogue(focus,filter){
 // Where every page lives. Work is in the menu, settings are for administrators.
 const AREAS=['My tasks','Overview','Inventory','Map','Knowledge','Evidence','People','Settings']
 const PAGES={
- Evidence:()=>[...(myRole==='administrator'?['Sources','Discovery','From automation']:[]),'Proposals','Feedback','From articles','From people','Observations','Interviews','Suggested relations','Duplicates'],
+ Evidence:()=>groupsOf('Evidence').flatMap(([,pages])=>pages),
  People:()=>['Users and groups','Responsibilities'],
  Settings:()=>['App Store','Agents','Classes','Field sources','Tasks','Import and export','Usage','Activity'],
 }
+// The menu shows these below the area. A person sees what their role can use.
+function groupsOf(area){
+ const admin=myRole==='administrator'
+ if(area==='Inventory')return [['',['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']]]
+ if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
+ if(area==='Knowledge')return [['',['Library','Articles','Quality','Dependencies','Reference model','Class guide']]]
+ if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Proposals','From articles',...(admin?['From automation']:[]),'Suggested relations','Duplicates']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations']]]
+ return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
+}
+const openPage=(area,page)=>['Map','Knowledge'].includes(area)?show(area,{page}):area==='Inventory'?show(area,page):show(page)
 const EARLIER={Graph:'Map',Relationships:'Suggested relations','Identity review':'Duplicates'}
 const MOVED={
  Map:{Reconciliation:'Duplicates',Activity:'Activity',Agents:'Agents'},
@@ -458,21 +369,15 @@ function place(next,focus){
  if(!admin&&next==='Agents')return {area:'Map',focus:{page:next}}
  for(const [area,pages] of Object.entries(PAGES)){
   if(pages().includes(next))return {area,page:next,focus}
-  if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':pages()[0],focus}
+  if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
  }
  return {area:[...AREAS,'You','Personal access'].includes(next)?next:'Overview',focus}
 }
-// Title and page buttons. Views call it to draw themselves again.
+// Title and pages. Views call it to draw themselves again.
 function frame(){
  main.replaceChildren()
- add(main,'h1',tab)
- if(!sub||tab==='Settings'&&myRole!=='administrator')return
- const bar=add(main,'div','','tools pages')
- bar.setAttribute('role','group');bar.setAttribute('aria-label',tab)
- for(const page of PAGES[tab]()){
-  const b=button(bar,page,()=>{$('#msg').textContent='';show(page)},page===sub?'primary':'')
-  if(page===sub)b.setAttribute('aria-current','page')
- }
+ add(main,'h1',pageTitle())
+ pageRow()
 }
 function showMatches(root,rows,pairs){
  const byId=new Map(rows.map(r=>[r.id,r]))
@@ -538,10 +443,7 @@ function show(next,focus,filter){
  document.body.classList.remove('sheet-open')
  document.body.classList.remove('wide')
  tab=to.area;sub=to.page||'';focus=to.focus
- for(const b of document.querySelectorAll('nav button')){
-  if(b.textContent===tab){b.setAttribute('aria-current','page');b.scrollIntoView({block:'nearest',inline:'center'})}
-  else b.removeAttribute('aria-current')
- }
+ openArea(tab,groupsOf(tab),sub||(tab==='Inventory'?focus||'Items':focus?.page)||'')
  scrollTo(0,0)
  frame()
  if(tab==='Overview')return overviewView(add(main,'div'))
@@ -775,7 +677,7 @@ async function appStore(open=''){
    if(!data.manager)return
    const result=add(card,'p')
    result.setAttribute('role','status')
-   result.style.whiteSpace='pre-wrap'
+   result.className='way'
    async function run(action,settings={},extra={}){
     if(pending)return
     pending=true
@@ -1091,12 +993,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  try{d=await api('/inventory')}catch(e){msg.textContent=e.message;return}
  let docs=[],who={}
  try{const k=await api(docsURL);docs=k.published;who=k.directory||{}}catch(e){msg.textContent='Related documentation unavailable.'}
- const admin=d.manager, entries=Object.entries, pages=['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']
+ const admin=d.manager, entries=Object.entries
  let current=''
  // After a change on the page of an item, that item stays open.
  function go(p,n=''){frame();inventoryView(p,n,p===page?current:'')}
- const bar=add(root,'div','','tools')
- if(tab==='Inventory')for(const p of pages)button(bar,p,()=>show('Inventory',p),page===p?'primary':'')
+ if(tab==='Inventory'&&parent===main)markPage(page)
  function path(tree,id){
   const parts=[]
   while(id){parts.unshift(tree[id].name);id=tree[id].parent}
@@ -1530,20 +1431,28 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   root.append(output)
   return
  }
- if(admin&&!d.item[opened])editor(fold(root,page==='Services'?'Add service':'Add item'))
  const root_=k=>{while(d.class[k].parent)k=d.class[k].parent;return k}
  if(opened&&d.item[opened])return itemPage(opened,d.item[opened])
+ const head=add(root,'div','','tools listhead'),query=add(head,'input'),thing=page==='Services'?'service':'item'
+ query.type='search';query.placeholder='Search '+thing+'s';query.setAttribute('aria-label',query.placeholder)
+ // The form opens below the search. The button says that and closes it again.
+ if(admin){
+  const form=add(root,'section','','sheet');form.hidden=true;add(form,'h2','Add '+(thing==='item'?'an item':'a service'))
+  const open=button(head,'Add '+thing,()=>{form.hidden=!form.hidden;open.setAttribute('aria-expanded',!form.hidden);open.classList.toggle('primary',form.hidden);open.textContent=form.hidden?'Add '+thing:'Close';if(!form.hidden){if(form.children.length===1)editor(form);form.querySelector('input').focus()}},'primary')
+  open.setAttribute('aria-expanded','false')
+ }
+ if(canReview()&&page==='Items')button(head,'Import',()=>dialog.showModal())
  if(admin&&page==='Services')starterList(add(root,'div'),n=>go('Services',n))
- const query=input(root,'Search inventory')
  const gone=entries(d.item).filter(([,o])=>life(o)==='retired').length
  const old=input(root,'Show retired items · '+gone);old.type='checkbox';old.parentElement.hidden=!gone
- const list=add(root,'section','','panel items'),none=add(root,'p','Nothing matches.')
+ const list=add(root,'section','','panel items table'),none=add(root,'p','Nothing matches.')
  for(const [id,o] of entries(d.item).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
   if(page==='Services'&&root_(o.category)!=='Service')continue
   const known=k=>o.resolved[k]?.value
   const row=button(list,'',()=>show('Inventory',page==='Services'?page:'Items',id),'item')
   add(row,'strong',o.name)
-  add(row,'small',[d.class[o.category].name,path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
+  add(row,'small',d.class[o.category].name)
+  add(row,'small',[path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
   row.dataset.life=life(o)
   row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))])].join(' ').toLowerCase()
  }
@@ -1560,8 +1469,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const cat=root_(o.category),listed=page==='Services'?page:'Items'
   if(location.hash!=='#item='+id)window.history.pushState({item:id,page:listed},'','#item='+id)
   const head=add(root,'div','','itemhead')
-  button(head,'← All '+(listed==='Items'?'items':'services'),()=>show('Inventory',listed))
-  add(head,'h2',o.name)
+  const crumb=button(head,'← All '+(listed==='Items'?'items':'services'),()=>show('Inventory',listed),'quiet crumb')
+  // The name is the title of the page.
+  const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove()}
   add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',life(o)==='active'?'In use':stateName(o),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   add(head,'p',o.reason,'lead')
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
@@ -1605,11 +1515,12 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   for(const [k,v] of entries(o.resolved)){
    const say=measure.apart(k,v.facts.map(f=>f.value)),seen=measure.row(k)?.kind==='state',latest=v.facts.map(f=>f.observed).sort().at(-1)
    add(facts,'dt',measure.label(k))
+   const kind=factSure(v)
    const dd=add(facts,'dd',v.value===null||v.value===undefined?'Unresolved':say(v.value)),plain=v.facts.length===1&&!v.conflict
    const from=plain?v.facts[0].feed+' · '+(seen?'last seen ':'')+date(latest):(v.conflict?'Sources disagree':v.facts.length+' sources agree')
-   if(plain)add(dd,'small',from).title=measure.exact(k,v.facts[0].value)+' · Primary '+v.priority+(v.provisional?' · provisional':'')
+   if(plain)sure(dd,kind,from).title=measure.exact(k,v.facts[0].value)+' · Primary '+v.priority+(v.provisional?' · provisional':'')
    else{
-    const all=add(dd,'details');add(all,'summary',from,v.conflict?'tag':'')
+    const all=add(dd,'details');sure(add(all,'summary'),kind,from)
     add(all,'small','Primary · '+v.priority+(v.provisional?' · provisional':''))
     for(const f of v.facts)add(all,'small',f.feed+' · '+say(f.value)+' · '+(seen?'last seen ':'')+date(f.observed)).title=measure.exact(k,f.value)
    }
@@ -1740,7 +1651,7 @@ async function knowledgeView(focus){
  const root=add(main,'section','','knowledge')
  let k
  try{k=await api('/knowledge')}catch(e){add(root,'p',e.message);return}
- const bar=add(root,'div','','tools'),body=add(root,'div')
+ const body=add(root,'div'),bare=focus?.bare
  const entries=Object.entries
  function download(value,name){
   const a=document.createElement('a')
@@ -1827,6 +1738,7 @@ async function knowledgeView(focus){
  }
  async function portability(){
   moveArticles(add(body,'section'))
+  if(canReview())button(body,'Import a collection',()=>dialog.showModal())
   add(body,'h2','Review a migration')
   add(body,'p','Use a minimized, authorized file. Preview sends it to your installation for analysis. Remove secrets and personal notes first. Nothing is saved until you accept a record.')
   const area=add(body,'section')
@@ -1947,23 +1859,17 @@ async function knowledgeView(focus){
  function page(name){
   if(!leaveArticle())return
   body.replaceChildren()
-  for(const b of bar.children)b.classList.toggle('primary',b.textContent===name)
+  if(!focus?.bare&&!bare)markPage(name)
   if(['Articles','Quality','Dependencies','Service ownership'].includes(name))articleSpace(body,name,focus)
   else if(name==='Library')librariesView(add(body,'section'),library,focus)
   else if(name==='Reference model')model()
   else if(name==='Portability')portability()
   else inventoryView('Guide','','',body)
  }
- if(!focus?.bare)for(const name of ['Library','Articles','Quality','Dependencies','Reference model','Class guide'])button(bar,name,()=>page(name))
  page(focus?.page|| (focus?.article?'Articles':focus?.item?'Dependencies':'Library'))
  focus=null
 }
-for(const name of AREAS){
- const b=button($('nav'),name,()=>{$('#msg').textContent='';show(name)})
- // Shown to administrators only. The server checks again.
- if(name==='Settings'){b.id='settings-tab';b.hidden=true}
-}
-$('#import').onclick=()=>dialog.showModal()
+buildMenu()
 $('#close').onclick=()=>dialog.close()
 $('#send').onclick=()=>submit($('#err'),async()=>{
  const result=await api('/collections',JSON.parse($('#payload').value))
@@ -1983,11 +1889,10 @@ function showProfile(user){
  profile=user
  measure.load(null,user.subject)
  myRole=user.role
- $('#import').hidden=!canReview()
  $('#settings-tab').hidden=myRole!=='administrator'
  $('#expired').hidden=true
  const menu=$('#user'), box=$('#user>div'), named=myRole?myRole[0].toUpperCase()+myRole.slice(1):'No role'
- menu.hidden=false
+ menu.hidden=false;menu.dataset.letter=(user.person?.name||user.name||'?').trim()[0].toUpperCase()
  const called=user.person?.state==='linked'&&user.person.name||user.name
  $('#user summary').textContent=called
  box.replaceChildren()
@@ -2023,10 +1928,11 @@ async function signOut(){
   const done=await api('/auth/logout',{})
   keptText.clear()
   document.body.replaceChildren()
-  add(document.body,'h1','You are signed out of Rooksaga')
+  const end=add(document.body,'main','','left')
+  add(end,'h1','You are signed out of Rooksaga')
   if(done.provider)return location.assign(done.provider)
-  add(document.body,'p','You may still be signed in at your identity provider.')
-  button(document.body,'Sign in',()=>location.assign('/auth/login'),'primary')
+  add(end,'p','You may still be signed in at your identity provider.')
+  button(end,'Sign in',()=>location.assign('/auth/login'),'primary')
  }catch(e){$('#msg').textContent=e.message}
 }
 const listed=api('/attributes').then(a=>measure.load(a.attributes,profile?.subject)).catch(()=>{})

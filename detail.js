@@ -89,7 +89,7 @@ function layersView(into,ref,pick,later){
  const bar=add(into,'div','','tools'),body=add(into,'div'),ways=[['needs','What it needs'],['affects','What a failure affects']]
  const EFFECT={needs:{yes:'',unclear:'Not clear if needed',no:'Helps, works without it'},affects:{yes:'',unclear:'Not clear if affected',no:'Not affected, works on'}}
  const go=way=>{
-  for(const b of bar.children){const on=b.dataset.way===way;b.setAttribute('aria-pressed',on);b.classList.toggle('primary',on)}
+  for(const b of bar.children){const on=b.dataset.way===way;b.setAttribute('aria-pressed',on)}
   body.replaceChildren()
   later(body,'/inventory/layers/'+encodeURIComponent(ref)+'?way='+way,d=>{
    if(!body.isConnected)return
@@ -339,6 +339,7 @@ function detailPanel(parent,g,actions){
  function edge(e){
   head('Connection',sentence(g,e))
   const tags=marks(e)
+  if(edgeSure(e))sure(add(box,'p'),edgeSure(e))
   if(tags.length)add(box,'strong',tags.join(' · '),'tag')
   const list=add(box,'dl')
   value(list,'Direction','From “'+name(e.source)+'” to “'+name(e.target)+'”.')

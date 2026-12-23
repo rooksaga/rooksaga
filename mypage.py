@@ -19,6 +19,7 @@ class Choices(BaseModel):
     temperature: Literal["C","F"] | None = None
     numbers: Literal["","en-US","de-DE"] | None = None
     dates: Literal["","en-GB","en-US","iso"] | None = None
+    look: Literal["","day","night"] | None = None
     overview: Literal["mine","everything","services"] | None = None
     start: Literal["","Overview","My tasks","Inventory","Map","Knowledge"] | None = None
 
