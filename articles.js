@@ -496,7 +496,7 @@ async function articleSpace(parent,page,focus){
  function ownership(){
   add(content,'h2','Who looks after knowledge')
   add(content,'p','Choose who reviews knowledge for each service. An offering is a specific variant, such as weekend telescope bookings. Leave its steward inherited or select a different team. Changes affect articles explicitly following that assignment.')
-  if(!services().length)add(content,'p','Add a service in Inventory to start.')
+  if(!services().length)nothing(content,'No service yet. Knowledge gets its owner through the service it is about.','Open the service catalogue',()=>show('Inventory','Services'))
   if(!options().length)add(content,'p','Create a user or group first.')
   for(const [id,item] of services().filter(([,item])=>!item.service)){
    const box=panel(content,item.name)

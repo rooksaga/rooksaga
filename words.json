@@ -38,7 +38,7 @@
   },
   "Explore": {
    "title": "Service map",
-   "says": "Relationships as a map. An arrow reads from the CI that needs something to the CI that provides it. A dashed line is not checked yet."
+   "says": "Arrows point from what needs something to what provides it. A dashed line is not checked yet."
   },
   "Portfolio": {
    "title": "Service portfolio",

@@ -32,7 +32,7 @@ async function decideView(root,only=''){
   }
   body.classList.toggle('all',!only)
   for(const k of kinds)parts[k].hidden=only?only!==k:count[k]!==null&&!count[k]&&!parts[k].touched
-  none.hidden=ready&&(!!only||total()!==0);none.className=ready?'':'wait';none.textContent=ready?'Nothing waits for a decision.':'Loading…'
+  none.hidden=ready&&(!!only||total()!==0);none.className=ready?'':'wait';none.textContent=ready?'Nothing waits for a decision. Suggestions come from connected tools, assistants, imported lists and articles.':'Loading…'
  }
  for(const k of kinds){
   const part=parts[k]=add(body,'section');add(part,'h2',KINDS[k]);add(part,'p',WORDS.pages[k].says,'hint')
