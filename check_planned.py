@@ -66,8 +66,8 @@ one = plan(2,4,[store,lamp]); w, = page("visitor")["windows"]
 assert (w["state"],[i["name"] for i in w["items"]],w["services"],w["others"]) == ("planned",["Picture store","Lamp"],["Album"],["Copy vault"]) and page("far")["windows"] == []
 
 # The state follows the clock. Nothing was written for it, before, during or after.
-states = {h:{k:lifecycle(seen(h)["item"][k]) for k in (store,vault,lamp)} for h in (0,3,5)}
-assert states == {0:{store:"active",vault:"active",lamp:"active"},3:{store:"maintenance",vault:"active",lamp:"maintenance"},5:{store:"active",vault:"active",lamp:"active"}} and rows() == before, states
+assert {lifecycle(seen(h)["item"][k]) for h in (0,3,5) for k in (store,vault,lamp)} == {"active"} and rows() == before, "the lifecycle never changes by the clock"
+assert [k in (store,lamp) and "window" in seen(3)["item"][k] for k in (store,vault,lamp)] == [True,False,True] and not any("window" in seen(h)["item"][store] for h in (0,5))
 should = lambda h:{k:v["state"] for k,v in planned.should(seen(h),now+timedelta(hours=h)).items()}
 assert should(3) == {store:"maintenance",vault:"maintenance",album:"maintenance",lamp:"maintenance"} and should(0) == should(5) == {}
 # What a tool sees is compared with it: silent is as planned inside of the window, and an outage after it.
@@ -76,7 +76,9 @@ judge = lambda h,k,a:hours.compared(seen(h),k,a,now+timedelta(hours=h))
 assert judge(3,vault,silent)["planned"] and judge(3,vault,silent)["says"].startswith("In maintenance until ") and judge(3,vault,broken) == broken and judge(5,vault,silent) == silent
 # A person who saves the CI while the window runs does not save the state with it.
 running = plan(-1,1,[vault]); assert call("GET","/inventory")["item"][vault]["window"]["why"] == "Replace a disk" and call("GET","/inventory")["should"][album]["state"] == "maintenance"
-assert call("GET","/inventory/impact/"+store)["affected"][0]["state"] == "maintenance"; save("item",ref=vault,name="Copy vault",category="Virtual machine",reason="New words")
+assert call("GET","/inventory/impact/"+store)["affected"][0]["state"] == "active" and {p["part"]:p["value"] for p in call("GET","/inventory")["item"][vault]["plan"]}["monitored"] == "muted"
+row = next(r for r in call("GET","/overview?view=everything")["look_after"]["rows"] if r["id"] == vault) if "rows" in call("GET","/overview?view=everything")["look_after"] else None; assert row is None or row["now"].startswith("In maintenance until ")
+save("item",ref=vault,name="Copy vault",category="Virtual machine",reason="New words")
 with connect() as db:
     assert "life" not in db.execute("SELECT body FROM inventory_revision WHERE tenant=%s AND ref=%s ORDER BY revision DESC LIMIT 1",(tenant,vault)).fetchone()["body"]
 near = call("GET","/inventory/dots/"+album)["window"]; assert near["running"] and near["of"] == ["Copy vault"] and near["why"] == "Replace a disk"
@@ -85,7 +87,7 @@ call("GET","/auth/me"); find = lambda:next(a for a in call("GET","/people/accoun
 if find()["state"] != "linked":
     call("POST","/people/accounts",dict(account="guide",revision=find()["id"],action="new",name="guide"))
 save("item",ref=lamp,action="life",life="dormant",reason="Winter",until=str((now+timedelta(days=60)).date()),party=str(find()["person"]))
-assert lifecycle(seen(3)["item"][lamp]) == "dormant"
+assert lifecycle(seen(3)["item"][lamp]) == "dormant" and should(3)[lamp] == "maintenance", "two levels, side by side"
 
 # While it runs, only the end changes. Done early means over now, and before the start it is called off. What is closed stays closed.
 call("POST","/planned",dict(record=running["record"],revision=1,starts=at(-2),ends=at(3),items=[vault],why="Longer"),422); call("POST","/planned",dict(record=running["record"],revision=9,starts=at(-1),ends=at(3),items=[vault],why="Longer"),409)
@@ -94,6 +96,16 @@ assert call("POST",f"/planned/{running['record']}/stop",dict(revision=2))["state
 assert call("POST",f"/planned/{one['record']}/stop",dict(revision=1))["state"] == "called off" and page()["windows"] == []
 call("POST",f"/planned/{one['record']}/stop",dict(revision=2),409); call("POST",f"/planned/{running['record']}/stop",dict(revision=3),409); call("POST",f"/planned/{uuid4()}/stop",dict(revision=1),404); call("POST",f"/planned/{one['record']}/stop",dict(revision=1),403,"far")
 assert [w["state"] for w in call("GET","/planned/item/"+vault,by="visitor")["windows"]] == ["over"] and [w["state"] for w in call("GET","/planned/item/"+store)["windows"]] == ["called off"]
+
+# The end is not known: somebody has to look again, it runs until it is ended, and on that day it is a task.
+plan(-2,24*10,[vault],422,open=True); plan(-2,24*400,[vault],422,open=True,party=str(find()["person"]))
+long_ = plan(-2,24*10,[vault],open=True,party=str(find()["person"]),why="Wait for a new board"); w = next(w for w in page()["windows"] if w["record"] == long_["record"])
+assert w["open"] and w["state"] == "running" and call("GET","/inventory")["should"][vault] == dict(state="maintenance",until=None,says="In maintenance, the end is not known")
+assert should(24*9)[vault] == should(24*30)[vault] == "maintenance" and judge(24*30,vault,silent)["planned"] and not [x for x in call("GET","/tasks")["tasks"] if "new board" in x["ask"]]
+with connect() as db:
+    db.execute("INSERT INTO outage_window(tenant,record,revision,starts,ends,why,party,items,open_end,actor) SELECT tenant,record,2,starts,now()-interval '1 minute',why,party,items,true,actor FROM outage_window WHERE tenant=%s AND record=%s",(tenant,long_["record"]))
+assert [x["title"] for x in call("GET","/tasks")["tasks"] if "new board" in x["ask"]] == ["Copy vault"] and call("GET","/inventory")["should"][vault]["state"] == "maintenance"
+assert call("POST",f"/planned/{long_['record']}/stop",dict(revision=2))["state"] == "over" and vault not in call("GET","/inventory")["should"] and not [x for x in call("GET","/tasks")["tasks"] if "new board" in x["ask"]]
 
 # With operating times: rest is no outage, a window in the time of rest is noticed by nobody, and a window is no missed time.
 hour = now.replace(minute=0,second=0); day = hour.strftime("%H:00"); stop = (hour+timedelta(hours=6)).strftime("%H:00")
