@@ -26,6 +26,7 @@ APP, FRESH, SELDOM, AGAIN = "appversions", timedelta(hours=23), timedelta(days=7
 # At most this many names in one step, so that nobody waits long for anything else.
 MOST = 40
 CLASS, FAMILY = "Software instance", "Software"
+SERVICES = ("Business service","Technical service")
 # The first part of a name often says what a copy is for. It is only filled in, a person decides.
 HINT = {"dev":"development","development":"development","test":"test","staging":"test"}
 
@@ -148,6 +149,13 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
 
 
+class New(Strict):
+    """A service that did not exist yet, because nobody wrote down what the machine is there for."""
+    name: str = Field(min_length=1,max_length=255)
+    purpose: str = Field(min_length=1,max_length=1000)
+    kind: str = Field(max_length=40)
+
+
 class Named(Strict):
     machine: str = Field(min_length=1,max_length=128)
     software: str = Field(min_length=1,max_length=120)
@@ -156,6 +164,7 @@ class Named(Strict):
     name: str = Field(default="",max_length=255)
     purpose: str = Field(default="",max_length=1000)
     services: list[str] = Field(default_factory=list,max_length=200)
+    new_service: New | None = None
     use: str = Field(default="",max_length=40)
     articles: list[str] = Field(default_factory=list,max_length=100)
 
@@ -202,6 +211,8 @@ def register_applications(app, identity, connect):
                 raise HTTPException(409,"An article changed meanwhile. Look at it again.")
             if n.use and n.use not in care.USES:
                 raise HTTPException(422,"Choose what it is used for from the list.")
+            if n.new_service and n.new_service.kind not in SERVICES:
+                raise HTTPException(422,"Choose a business service or a technical service.")
             if n.item:
                 if n.item not in {k["item"] for k in row["known"]}:
                     raise HTTPException(422,"Choose one of the CIs that are offered.")
@@ -214,7 +225,14 @@ def register_applications(app, identity, connect):
                 body = dict(name=name,category=CLASS,place=state["item"][n.machine]["place"] or "",reason=n.purpose,fields=dict(software=n.software))
             item = change(db,user,state,Change(revision=state["revision"],kind="item",**body),None)["ref"]
             state = snapshot(db,user.tenant)
-            wanted = [(item,"runs-on",n.machine)]+[(s,"depends-on",item) for s in dict.fromkeys(n.services)]
+            services = list(dict.fromkeys(n.services))
+            if n.new_service:
+                name = " ".join(n.new_service.name.split())
+                if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
+                    raise HTTPException(409,f"There is a CI “{name}” already. Take another name for the new service.")
+                services.append(change(db,user,state,Change(revision=state["revision"],kind="item",name=name,category=n.new_service.kind,reason=n.new_service.purpose),None)["ref"])
+                state = snapshot(db,user.tenant)
+            wanted = [(item,"runs-on",n.machine)]+[(s,"depends-on",item) for s in services]
             for subject,kind,target in wanted:
                 if (subject,target) not in edges(state,kind):
                     change(db,user,state,Change(revision=state["revision"],kind="relation",subject=subject,target=target,name=kind,
@@ -226,7 +244,7 @@ def register_applications(app, identity, connect):
                 change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=n.purpose,care=Care(use=n.use)),None)
         import dots
         dots.later(connect,user.tenant)
-        return dict(item=item,services=len(set(n.services)),articles=len(set(n.articles)))
+        return dict(item=item,services=len(services),articles=len(set(n.articles)))
 
     @app.post("/inventory/applications/leave")
     def leave(l:Left,user=Depends(administrator)):

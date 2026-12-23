@@ -25,13 +25,22 @@ async function applicationsView(root,note=''){
   const fresh=()=>{name.parentElement.hidden=purpose.parentElement.hidden=use.parentElement.hidden=!!known?.value};if(known)known.onchange=fresh;fresh()
   if(p.services.length>1)add(el,'p','These services depend on '+p.machine_name+'. Tick those that use '+p.software+'.')
   const picks=p.services.map(s=>{const c=field(s.name+' depends on it');c.type='checkbox';c.checked=s.chosen;c.value=s.item;return c})
+  // Nobody wrote down yet what the machine is there for, so the service can begin here.
+  const extra=add(el,'details');add(extra,'summary','Create a new service for it');extra.open=!p.services.length
+  const inside=(label,tag='input')=>add(add(extra,'label',label),tag)
+  const service=inside('Name of the service'),lose=inside('What would people lose without it?'),kind=inside('Kind of service','select')
+  service.maxLength=255;lose.maxLength=1000
+  for(const [v,l] of [['Business service','Business service, people use it'],['Technical service','Technical service, other programs use it']])add(kind,'option',l).value=v
+  add(extra,'p','Leave both fields empty if there is no new service.','hint')
   if(p.articles.length)add(el,'p',p.articles.length===1?'One article names '+p.software+'. Tick it to link it.':p.articles.length+' articles name '+p.software+'. Tick those that are about it.')
   const reads=p.articles.map(a=>{const c=field(a.title+' · '+a.why);c.type='checkbox';c.checked=a.why==='named in the title';c.value=a.article;return c})
   const row=add(el,'div','','tools')
   button(row,'Save application',act(el,async()=>{
    if(!known?.value&&missing([name,purpose])){for(const x of row.querySelectorAll('button'))x.disabled=false;return}
+   const begun=service.value.trim()||lose.value.trim()
+   if(begun){extra.open=true;if(missing([service,lose])){for(const x of row.querySelectorAll('button'))x.disabled=false;return}}
    const services=picks.filter(c=>c.checked).map(c=>c.value)
-   const made=await api('/inventory/applications',{machine:p.machine,software:p.software,services,articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
+   const made=await api('/inventory/applications',{machine:p.machine,software:p.software,services,...(begun?{new_service:{name:service.value.trim(),purpose:lose.value.trim(),kind:kind.value}}:{}),articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
    await again((known?.value?p.known.find(k=>k.item===known.value).name:name.value.trim())+' is saved. It runs on '+p.machine_name+(made.services?', and '+made.services+(made.services===1?' service depends':' services depend')+' on it.':'.')+(made.articles?' '+made.articles+(made.articles===1?' article is':' articles are')+' linked.':''))
   }))
   button(row,'Not needed',act(el,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:true});await again('Noted. It is not asked again.')}))
