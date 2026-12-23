@@ -39,6 +39,13 @@ def chosen(db, tenant, person):
     return row["choices"] if row else None
 
 
+def zone_of(connect, tenant, account):
+    """The time zone somebody chose, or None."""
+    with connect() as db:
+        row = people.links(db,tenant).get(account)
+        return ((chosen(db,tenant,row["person"]) if row and row["state"] == "linked" else None) or {}).get("zone")
+
+
 def preferences(connect, user):
     """For the first answer of the application. None without a user record or before the first choice."""
     with connect() as db:

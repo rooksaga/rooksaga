@@ -149,6 +149,8 @@ const measure=(()=>{
   return {day:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute}
  }
  const today=()=>wall(new Date()).day,apartBy=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5)
+ // A day some days from today, for a date that is sent.
+ const dayIn=n=>new Date(Date.parse(today())+n*864e5).toISOString().slice(0,10)
  const clock=t=>new Date(t).toLocaleTimeString(want.dates==='iso'?'en-GB':want.dates||navigator.language||undefined,{timeZone:zone(),hour:'2-digit',minute:'2-digit'})
  // A day without a time, such as the end of a warranty. It is the same day everywhere.
  function day(t){
@@ -174,5 +176,5 @@ const measure=(()=>{
   const d=new Date(t),off=apartBy(wall(d).day,today()),name=off===0?'':off===1?'tomorrow ':off===-1?'yesterday ':Math.abs(off)<7?d.toLocaleDateString('en-GB',{timeZone:zone(),weekday:'short'})+' ':day(wall(d).day)+' '
   return before+(name||!/^(since|until|about|start|is) $/i.test(before)?name+'at ':'')+clock(d)
  })
- return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,day,today,clock,words,zone,moment,typed,known:()=>Object.entries(list),row}
+ return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,day,today,dayIn,clock,words,zone,moment,typed,known:()=>Object.entries(list),row}
 })()

@@ -36,6 +36,8 @@ services:
       PGUSER: muninn_runtime
       PGDATABASE: postgres
       PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      # The day of work that nobody asks for. A person has the day of their own zone.
+      TZ: ${TZ:-UTC}
       APP_STORE_TENANT: ${APP_STORE_TENANT:-}
       APP_STORE_ADMIN: ${APP_STORE_ADMIN:-}
       KNOWLEDGE_AGENT: ${KNOWLEDGE_AGENT:-}
