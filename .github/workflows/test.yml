@@ -18,6 +18,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The third number counts what was merged, so every deployment has a higher one. The first two are raised by hand for a release.
+      - run: echo "BUILD_VERSION=0.0.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - run: python3 -m unittest -v && python3 -m unittest discover -s model -v && node test.cjs && node test_identity.cjs && node --test name-records.test.cjs
       - run: docker compose up -d --build
       - run: docker compose exec -T app python < check_roles.py
@@ -81,7 +85,7 @@ jobs:
           bash -n mac-sync.sh
           bash check_update.sh
           ROOKSAGA_IMAGE=local:test docker compose -f compose.release.yaml config --quiet
-          curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" '.revision == $rev'
+          curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" --arg version "$BUILD_VERSION" '.revision == $rev and .version == $version and (.version | test("^0[.]0[.][1-9][0-9]*$"))'
       - name: Save tested app image
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         run: |
