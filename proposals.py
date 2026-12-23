@@ -214,6 +214,10 @@ def register_proposals(app, identity, connect):
             refuse(403,"Administrator required")
         return user
 
+    @app.get("/decide.js")
+    def decide_script(user=Depends(identity)):
+        return FileResponse("decide.js",media_type="text/javascript")
+
     @app.get("/proposals.js")
     def script(user=Depends(identity)):
         return FileResponse("proposals.js",media_type="text/javascript")

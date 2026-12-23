@@ -16,6 +16,7 @@ async function fill(p){
   const rack=await item('Rack host lyra','Host',{model:'Tower 4'}),gallery=await item('Gallery machine','Virtual machine'),pictures=await item('Picture gallery','Technical service'),store=await item('Storage server with a rather long name for a small screen','Virtual machine')
   await link(gallery,'runs-on',rack);await link(store,'runs-on',rack);await link(pictures,'depends-on',gallery)
   await api('/collections',{source:'Observatory',batch:'1',rows:[{service_id:'1',name:'Weather station',documentation:'A volunteer restarted it.'},{service_id:'2',name:'Camera upload',host:'lyra'}]})
+  await api('/collections',{source:'Star club list',batch:'1',rows:[{service_id:'1',name:'Weather mast'},{service_id:'2',name:'Camera upload'}]})
  })
 }
 // Runs inside the page.
@@ -74,6 +75,9 @@ async function habits(b){
  await p.goBack();await want('Configuration items','Back')
  await p.evaluate(()=>show('Graph'));await want('Service map','An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
+ await p.evaluate(()=>show('Duplicates'));await want('Decisions','An earlier address');await p.waitForSelector('.decide article:not(.done):visible')
+ const waiting=()=>p.textContent('.chip[data-kind=Duplicates]'),before=await waiting();await p.click('.decide article:not(.done):visible >> text=Accept');await p.waitForSelector('.decide article.done >> text=Undo decision')
+ await p.waitForTimeout(600);if(await waiting()===before)say('Decisions','the number stays at '+before);await p.click('.decide article.done >> text=Undo decision');await p.waitForTimeout(800);if(await waiting()!==before)say('Decisions','undo does not bring it back: '+await waiting())
  await p.keyboard.press('/');await p.keyboard.type('rack host');await p.waitForSelector('#finder .item');await p.waitForTimeout(500);await p.keyboard.press('Enter');await want('Rack host lyra','Find anything')
  const pressed=await p.evaluate(async()=>{let n=0;const b=button(document.body,'Try',()=>{n++;return new Promise(r=>setTimeout(r,60))});b.click();b.click();await new Promise(r=>setTimeout(r,120));b.click();b.remove();return n})
  if(pressed!==2)say('Two quick presses','ran '+(pressed-1)+' times')

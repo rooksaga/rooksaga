@@ -23,7 +23,7 @@ async function proposalsView(root,note=''){
   for(const i of [...p.items,...(p.outcome?[]:p.similar)])button(row,'Open '+i.name,()=>show('Inventory','Items',i.id))
   if(p.outcome)return
   if(!d.manager)return add(el,'small','An administrator decides this.')
-  const why=add(add(el,'label','Answer to the agent, needed to reject'),'input');why.maxLength=500
+  const why=add(add(el,'label','Answer to the agent, needed for “Not this”'),'input');why.maxLength=500
   const said=add(el,'p');said.setAttribute('role','alert')
   const act=add(el,'div','','tools'),decide=(outcome,text)=>async()=>{
    if(outcome==='rejected'&&!why.value.trim()){said.textContent='Say why, so the agent does not propose it again.';why.focus();return}
@@ -32,8 +32,9 @@ async function proposalsView(root,note=''){
    catch(e){said.textContent=e.message;for(const b of act.children)b.disabled=false}
   }
   if(!p.changed)button(act,'Accept',decide('accepted','Accepted and saved: '+p.what),'primary')
-  button(act,'Reject',decide('rejected','Rejected. The agent can read your answer.'))
+  button(act,'Not this',decide('rejected','Rejected. The agent can read your answer.'))
  }
+ openHere(root,d.open.length)
  if(!d.open.length)add(body,'p','No proposal is waiting.')
  for(const p of d.open)card(body,p)
  if(d.done.length){

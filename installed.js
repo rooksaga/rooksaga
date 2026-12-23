@@ -7,6 +7,7 @@ async function installedView(root,note=''){
  const act=(box,b,work)=>async()=>{b.disabled=true;let p=box.querySelector('[role=alert]');if(!p){p=add(box,'p','','tag');p.setAttribute('role','alert')}p.textContent='';try{await work()}catch(e){p.textContent=e.message;b.disabled=false}}
  const tick=(box,text,on)=>{const l=add(box,'label','','tick'),i=add(l,'input');i.type='checkbox';i.checked=on;add(l,'span',text);return i}
  const go=(box,text,work,look='')=>{const b=button(box,text,()=>b.run(),look);b.run=act(box.closest('article')||body,b,work);return b}
+ openHere(root,d.machines?d.gone.length+d.offers.length+d.roles.filter(r=>r.software===null).length:0)
  if(!d.machines)return void add(body,'p','No machine from the automation is accepted yet. Accept its hosts in Discovery first.')
  if(d.gone.length){
   add(body,'h2','Is this still there?')

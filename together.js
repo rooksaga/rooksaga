@@ -136,6 +136,7 @@ async function assetsBehind(box,done){
 async function successors(box,item=''){
  let d;try{d=await api('/inventory/successors')}catch{return}
  const rows=d.pairs.filter(p=>!item||p.old===item||p.new===item)
+ openHere(box,rows.length)
  if(!rows.length||!box.isConnected)return
  if(!item){add(box,'h2','Replaced machines?');add(box,'p','The names are almost the same, one is switched off and the other one runs. They stay two records, because they are two machines.')}
  for(const p of rows){
@@ -145,6 +146,6 @@ async function successors(box,item=''){
   const row=add(el,'div','','tools')
   if(item!==p.old)button(row,'Yes, open '+p.old_name,()=>show('Inventory','Items',p.old))
   else add(el,'small','If so, change its state below: dormant if you keep it for an emergency, retired if it can go.')
-  button(row,'No, both are needed',async()=>{try{await api('/inventory/successors',{old:p.old,new:p.new});el.replaceChildren();add(el,'p','Noted. You are not asked again about these two.','good')}catch(e){said.textContent=e.message}})
+  button(row,'Not this, both are needed',async()=>{try{await api('/inventory/successors',{old:p.old,new:p.new});el.replaceChildren();add(el,'p','Noted. You are not asked again about these two.','good')}catch(e){said.textContent=e.message}})
  }
 }

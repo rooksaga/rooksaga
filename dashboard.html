@@ -67,6 +67,7 @@
 <script src="/mypage.js"></script>
 <script src="/personal.js"></script>
 <script src="/agents.js"></script>
+<script src="/decide.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -343,7 +344,7 @@ function groupsOf(area){
  if(area==='Inventory')return [['',['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']]]
  if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
  if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Dependencies','Class guide','Reference model']]]
- if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Proposals','From articles',...(admin?['From automation']:[]),'Suggested relations','Duplicates']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations']]]
+ if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Decisions']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations','Suggested relations']]]
  return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
 }
 const openPage=(area,page)=>['Map','Knowledge'].includes(area)?show(area,{page}):area==='Inventory'?show(area,page):show(page)
@@ -363,6 +364,7 @@ function place(next,focus){
  if(moved&&(admin||!PAGES.Settings().includes(moved)||moved==='Activity'))return place(moved)
  if(!admin&&['Classes','Field sources'].includes(next))return {area:'Inventory',focus:next}
  if(!admin&&next==='Agents')return {area:'Map',focus:{page:next}}
+ if(next in KINDS)return {area:'Evidence',page:'Decisions',focus:next}
  for(const [area,pages] of Object.entries(PAGES)){
   if(pages().includes(next))return {area,page:next,focus}
   if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
@@ -380,18 +382,22 @@ function frame(){
 function showMatches(root,rows,pairs){
  const byId=new Map(rows.map(r=>[r.id,r]))
  const labels={link:'Linked',separate:'Kept separate',undo:'Decision undone'}
- add(root,'h2','Identity review · '+pairs.length+' pairs')
- if(!pairs.length)add(root,'p','No shared IDs across sources.')
+ openHere(root,pairs.filter(p=>{const last=p.history.at(-1);return !last||last.outcome==='undo'}).length)
+ pairs=[...pairs].sort((a,b)=>(a.history.at(-1)?.outcome||'undo')==='undo'?-1:1)
  for(const pair of pairs){
   const a=byId.get(pair.first),b=byId.get(pair.second)
   if(!a||!b)throw Error('New records arrived. Refresh to see the latest evidence.')
   const last=pair.history.at(-1),decided=last && last.outcome!=='undo'
-  const card=add(root,'article','')
-  add(card,'small','Shared ID '+a.external_id+' · '+(decided?labels[last.outcome]:'Awaiting review'))
-  add(card,'h3',decided?'Reviewed pair':'Do these records describe the same service?')
+  const card=add(root,'article',decided?'':'');if(decided)card.className='done'
+  if(decided)add(card,'small',labels[last.outcome])
+  add(card,'h3',(decided?'':'Same service? ')+title(a)+(title(a)===title(b)?' in both sources':' and '+title(b)))
+  add(card,'p','Why: '+a.source+' and '+b.source+' use the same ID, '+a.external_id+'.')
+  const both=add(card,'div','','pair')
   for(const item of [a,b]){
-   add(card,'strong',item.source+' · '+item.batch+' · #'+item.id)
-   add(card,'pre',JSON.stringify(item.observation,null,2))
+   const side=add(both,'div');add(side,'strong',item.source);add(side,'small',date(item.received_at)+' · record '+item.id)
+   const list=add(side,'dl')
+   for(const [k,v] of Object.entries(item.observation)){if(k==='service_id'||v===''||v===null||typeof v==='object')continue;add(list,'dt',k[0].toUpperCase()+k.slice(1).replace(/_/g,' '));add(list,'dd',String(v))}
+   const raw=add(side,'details');add(raw,'summary','Original record');add(raw,'pre',JSON.stringify(item.observation,null,2))
   }
   if(decided && (last.evidence_a!==a.id||last.evidence_b!==b.id))
    add(card,'p','New observations have arrived since this decision. Check whether it still applies.')
@@ -402,9 +408,10 @@ function showMatches(root,rows,pairs){
     add(log,'p',labels[d.outcome]+' by '+personName(d.reviewer)+' · '+date(d.reviewed_at)+' · #'+d.evidence_a+' + #'+d.evidence_b)
   }
   if(!canReview())continue
-  const actions=decided?[['undo','Undo decision']]:[['link','Link records'],['separate','Keep separate']]
+  const actions=decided?[['undo','Undo decision']]:[['link','Accept'],['separate','Not this']]
+  const choices=add(card,'div','','tools')
   for(const [outcome,label] of actions){
-   const button=add(card,'button',label)
+   const button=add(choices,'button',label,'')
    button.onclick=()=>submit($('#msg'),async()=>{
     await api('/identity',{first:a.id,second:b.id,previous_id:last?.id||0,outcome})
     return labels[outcome]+' · Original records preserved.'
@@ -462,24 +469,9 @@ function show(next,focus,filter){
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
  if(sub==='Sources')return sourceFindings(add(main,'section'))
  if(sub==='Feedback')return feedbackView(add(main,'div'))
- if(sub==='From articles')return toldView(add(main,'div'))
- if(sub==='From automation')return installedView(add(main,'div'))
+ if(sub==='Decisions')return decideView(add(main,'div'),focus in KINDS?focus:'')
  if(sub==='From people')return saidView(add(main,'div'))
- if(sub==='Proposals')return proposalsView(add(main,'div'))
  if(sub==='Suggested relations')return related(focus)
- if(sub==='Duplicates'){
-  successors(add(main,'div'))
-  const target=add(main,'div')
-  api('/identity').then(pairs=>showMatches(target,rows,pairs)).catch(e=>{
-   add(target,'p',e.message)
-   button(target,'Refresh',load)
-  })
-  if(myRole==='administrator'){
-   add(main,'h2','Records on the map that may be the same')
-   graphView(add(main,'div'),{page:'Reconciliation',bare:true})
-  }
-  return
- }
  catalogue(focus,filter)
 }
 async function load(){
@@ -487,7 +479,7 @@ async function load(){
   rows=await api('/observations')
   if(tab==='Inventory'&&location.hash.startsWith('#item='))show('Inventory',sub==='Services'?sub:'Items',location.hash.slice(6))
   else if(kept){const k=kept;kept=null;show(k.tab,k.focus,k.filter)}
-  else show(sub||tab)
+  else show(sub==='Decisions'&&deciding||sub||tab)
  }
  catch(e){main.replaceChildren();add(main,'p','Could not refresh observations. '+e.message);button(main,'Retry',load)}
 }

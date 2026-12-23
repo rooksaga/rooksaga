@@ -84,6 +84,10 @@
    "title": "Discovery",
    "says": "Connected sources report what they find, and you decide what becomes a CI. A matching name or address does not prove that two things are the same."
   },
+  "Decisions": {
+   "title": "Decisions",
+   "says": "Everything that waits for somebody to decide: proposals of agents, records that may be the same, and what articles and automation suggest. Nothing changes until you accept it."
+  },
   "Proposals": {
    "title": "Proposals",
    "says": "Changes that agents suggest. Nothing changes until an administrator accepts it."

@@ -53,7 +53,7 @@ async function tasksView(root,note='',choice={}){
  function card(box,t){
   const el=add(box,'article')
   add(el,'small',names[t.kind]+(t.since?(t.overdue?' · due ':' · since ')+day(t.since):'')+(t.services?' · affects '+t.services+(t.services===1?' service':' services'):''),t.overdue?'bad':'')
-  add(el,'h3',t.title)
+  add(el,'h2',t.title,'small')
   add(el,'p',t.ask)
   if(t.note)add(el,'p','Note · '+t.note)
   if(t.offer)add(el,'p',t.offer.by+' thinks that this is yours'+(t.offer.lasting?', from now on':'')+(t.offer.note?': '+t.offer.note:'.'),'tag')
