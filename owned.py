@@ -16,7 +16,7 @@ import dots
 from attributes import LIST, MAKERS, agreed
 from impact import impact
 from integrations import manager
-from inventory import parents, resolve, retired, snapshot
+from inventory import Change, change, parents, resolve, retired, snapshot
 
 KINDS = ("Computer","Storage","Part","Network device","Phone or tablet","Screen or sound","Sensor or controller","Household device","Other")
 STATES = ("ordered","in stock","in use","in repair","retired","disposed")
@@ -115,6 +115,15 @@ class SaveContract(Contract):
 class Use(Strict):
     use: int = Field(ge=0)
     item: str | None = Field(default=None,max_length=128)
+    since: date
+
+
+class NewItem(Strict):
+    use: int = Field(ge=0)
+    name: str = Field(min_length=1,max_length=255)
+    category: str = Field(min_length=1,max_length=128)
+    purpose: str = Field(min_length=1,max_length=1000)
+    place: str = Field(default="",max_length=128)
     since: date
 
 
@@ -276,6 +285,11 @@ def for_item(db, tenant, state, key, boss):
 TOUCH = {"Network device":"Network device","Storage system":"Storage","Host":"Computer","Connected device":"Sensor or controller"}
 
 
+# The class to start with when a device gets its CI. A person can choose another one.
+CLASS_OF = {"Computer":"Host","Storage":"Storage system","Part":"Hardware component","Network device":"Network device","Phone or tablet":"Connected device",
+            "Screen or sound":"Connected device","Sensor or controller":"Connected device","Household device":"Connected device"}
+
+
 HARDWARE = ("maker","model","processor","card_maker","serial")
 
 
@@ -383,7 +397,7 @@ def register_owned(app, identity, connect):
             rows[r["type"]].append(shown)
         for kind in rows:
             rows[kind].sort(key=lambda r:(r["name"].casefold(),r["record"]))
-        return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],kinds=KINDS,states=STATES,periods=PERIODS,
+        return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],kinds=KINDS,class_of=CLASS_OF,states=STATES,periods=PERIODS,
                     makers=sorted({*MAKERS["makers"],*(a["maker"] for a in rows["asset"] if a["maker"])},key=str.casefold),
                     people={k:e["name"] for k,e in entries.items() if e["active"]})
 
@@ -484,6 +498,29 @@ def register_owned(app, identity, connect):
                 refuse(422,"This device is retired.")
             new_use(db,user,record,u.item,u.since,steps)
             return write(db,user,record,"asset",row["revision"]+1,kept(row)|dict(state="in use" if u.item else "in stock"))
+
+    @app.post("/owned/assets/{record}/item")
+    def item_for(record:UUID,n:NewItem,user=Depends(administrator)):
+        """Creates the CI that this device stands behind and connects both, or does nothing at all."""
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
+            lock(db,user.tenant)
+            row, state = records(db,user.tenant).get(str(record)), snapshot(db,user.tenant)
+            steps = uses(db,user.tenant).get(str(record),[])
+            if not row or row["type"] != "asset":
+                refuse(404,"Unknown record")
+            if (steps[-1]["id"] if steps else 0) != n.use:
+                refuse(409,"Someone changed this meanwhile. Reload before saving.")
+            if steps and steps[-1]["item"]:
+                refuse(422,"This device stands behind a CI already.")
+            if row["state"] in GONE:
+                refuse(422,"This device is retired.")
+            name = " ".join(n.name.split())
+            if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
+                refuse(409,f"There is a CI “{name}” already. Choose it under “Use it for a CI”, or take another name.")
+            made = change(db,user,state,Change(revision=state["revision"],kind="item",name=name,category=n.category,place=n.place,reason=n.purpose.strip()),None)["ref"]
+            new_use(db,user,record,made,n.since,steps)
+            return dict(write(db,user,record,"asset",row["revision"]+1,kept(row)|dict(state="in use")),item=made)
 
     @app.post("/owned/assets/{record}/replace")
     def replace(record:UUID,r:Replace,user=Depends(administrator)):
