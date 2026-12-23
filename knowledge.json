@@ -62,7 +62,7 @@
     "intro":"Use an authorized, minimized export. Keep the original file safe. The migration assistant needs no credentials for your previous platform.",
     "sections":[
       ["Start small","Choose a service with known dependencies. Export a small batch using stable identifiers and raw reference values. Remove secrets, personal notes and unrelated columns before choosing a file. Preview sends the file to this installation for processing."],
-      ["Review the profile","The optional ServiceNow file profile suggests classes for selected records. A portfolio application may map to Application. A deployed service stack may cover several instances. Review that case manually. The profile does not certify equivalence or affiliation."],
+      ["Review the profile","The optional table export profile suggests classes for selected records. A portfolio application may map to Application. A deployed service stack may cover several instances. Review that case manually. The profile does not certify equivalence or affiliation."],
       ["Compare the result","Check source counts, possible matches, unrecognized classes and omitted columns. Review each proposed record. For exchange files, map both endpoints before accepting a relationship. Inspect the result in Inventory and rerun the preview."],
       ["Plan for reversal","You can undo a source link or a relationship from the item. Undo does not delete created items or restore an entire system. Keep backups for full recovery."]]
   },

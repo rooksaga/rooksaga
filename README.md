@@ -15,4 +15,4 @@ For the separate development application, see [development](DEVELOPMENT.md) and 
 
 ## Knowledge and portability
 
-Open Knowledge for the guided astronomy example, class definitions, reference register and migration review. The [draft specification kit](model/README.md) runs independently of the application. Its original text is licensed under CC BY 4.0. Its schemas, synthetic fixture and conformance tools use Apache-2.0. These grants do not extend to the application or adapters. See the [file review guide](adapters/README.md) for CSV, JSON and optional ServiceNow export profiles.
+Open Knowledge for the guided astronomy example, class definitions, reference register and migration review. The [draft specification kit](model/README.md) runs independently of the application. Its original text is licensed under CC BY 4.0. Its schemas, synthetic fixture and conformance tools use Apache-2.0. These grants do not extend to the application or adapters. See the [file review guide](adapters/README.md) for CSV, JSON and an optional table export profile.
