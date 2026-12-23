@@ -38,7 +38,11 @@ class Exchange(unittest.TestCase):
                 self.assertIn(row.get(word, "place"), ("mac", "number", "place"), name)
                 self.assertTrue(word not in row or row["type"] == "string" and row["kind"] != "state", name)
             link = row.get("connects")
-            self.assertTrue(link is None or link["as"] in CATALOG["relationships"] and {link["to"], link.get("within", link["to"])} <= set(CATALOG["attributes"]), name)
+            if link:
+                there = [link["to"]] if isinstance(link["to"], str) else link["to"]
+                self.assertIn(link["as"], CATALOG["relationships"], name)
+                self.assertTrue(there and {*there, link.get("within", there[0]), link.get("shows", there[0])} <= set(CATALOG["attributes"]), name)
+                self.assertLessEqual(set(link), {"as", "to", "within", "starts_there", "shows"}, name)
             self.assertIn(row.get("form", "mac"), ("mac", "place", "range", "hours"), name)
             self.assertTrue("form" not in row or row["type"] == "string", name)
             self.assertTrue(not {"least", "most"} & set(row) or row["type"] == "integer", name)

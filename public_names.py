@@ -45,10 +45,22 @@ def fronts(db, tenant):
     return {host(str(r["value"])) for r in rows if r["state"] != "gone"}, {r["source"] for r in rows}
 
 
+def inside(db, tenant, state):
+    """Where the name service of the own network leads each name. A name that is known only there is never asked for outside."""
+    found = {}
+    for r in db.execute("""SELECT DISTINCT ON (item,source,value) item,value,state FROM ci_fact
+            WHERE tenant=%s AND attribute='local_names' ORDER BY item,source,value,id DESC""",(tenant,)).fetchall():
+        if r["state"] != "gone" and r["item"] in state["item"]:
+            found.setdefault(host(str(r["value"])),set()).add(state["item"][r["item"]]["name"])
+    return found
+
+
 def told(db, tenant, state):
-    """Every name that a tool answers for, without asking anybody outside. cdn: yes, no, or nothing if no tool says so."""
-    behind, able = fronts(db,tenant)
-    return [dict(name=n,item=r["item"],item_name=state["item"][r["item"]]["name"],source=r["source"],cdn="yes" if n in behind else "no" if r["source"] in able else "")
+    """The way of every name that a tool answers for, without asking anybody outside. cdn: yes, no, or nothing if no tool says so.
+    to: the last public answer, or nothing if nobody asked."""
+    (behind, able), within, (good, _) = fronts(db,tenant), inside(db,tenant,state), answers(db,tenant)
+    return [dict(name=n,item=r["item"],item_name=state["item"][r["item"]]["name"],source=r["source"],cdn="yes" if n in behind else "no" if r["source"] in able else "",
+                 inside=sorted(within.get(n,())),to=good[n]["body"]["to"] if n in good else None)
             for n,r in sorted(known(db,tenant,state).items()) if r["answers"] and lifecycle(state["item"][r["item"]]) not in ("retired","archived")]
 
 

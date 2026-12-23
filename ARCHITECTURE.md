@@ -77,6 +77,9 @@ a target design is complete.
   `ci_fact` with source, reason and time. A row is written only when something
   changes. A silent tool changes nothing. `live.py` asks for the state and keeps
   nothing.
+- **An attribute can suggest a relationship.** The model says it with `connects`, for example
+  from the address where visitors arrive to the proxy that has it. `dots.connections` reads
+  only that rule, so a new app gets suggestions without new code.
 - **Reported is not recorded.** Facts and connections of tools stand beside the
   inventory. A person accepts what should become part of it.
 - **An app maps, it does not decide.** It says for each kind of record whether it
