@@ -435,7 +435,7 @@ def register_dots(app, identity, connect):
         resolve(state)
         links = [c for c in connections(state,facts) if ref in (c["subject"],c["target"])]
         facts = open_to(facts,manager(user))
-        return dict(meant=hours.meant(state,ref),window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
+        return dict(meant=hours.meant(state,ref),demand=[dict(item=k,name=state["item"][k]["name"]) for k in hours.on_demand(state,ref)],window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) else [],reading=bool(old),read_at=last and last["recorded_at"],
                     unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])
 
     @app.get("/inventory/connections")

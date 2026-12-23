@@ -66,7 +66,7 @@ def nearest(state, ref, now=None):
 
 
 def should(state, now=None):
-    """What each CI should be right now, from everything that was said: running, resting or in maintenance, and until when.
+    """What each CI should be right now, from everything that was said: running, resting, on demand or in maintenance, and until when.
     Only for those that something was said about, or about something they need."""
     from impact import SPREAD
     now = now or datetime.now(timezone.utc)
@@ -85,6 +85,9 @@ def should(state, now=None):
         w = next(iter(about(state,key,now)),None)
         if w:
             found[key] = dict(state="maintenance",until=None if w["open"] else w["ends"],says=words(w))
+            continue
+        if hours.on_demand(state,key):
+            found[key] = dict(state="on-demand",until=None,says="Runs on demand")
             continue
         m = hours.meant(state,key,now)
         if m:

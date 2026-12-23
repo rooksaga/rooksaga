@@ -47,7 +47,7 @@ function statusText(n){
  if(n.life||n.active===true)return 'Active'+(n.now?' · '+measure.words(n.now.says):'')
  return 'No status is kept for this kind of record.'
 }
-const shortStatus=n=>n.life==='retired'?'Retired':n.active===false?'Inactive':({planned:'Planned',dormant:'Dormant','phasing-out':'Phasing out',archived:'Archived'})[n.life]||(n.now&&n.now.state!=='running'?{resting:'Resting',maintenance:'In maintenance'}[n.now.state]:'')
+const shortStatus=n=>n.life==='retired'?'Retired':n.active===false?'Inactive':({planned:'Planned',dormant:'Dormant','phasing-out':'Phasing out',archived:'Archived'})[n.life]||(n.now&&n.now.state!=='running'?{resting:'Resting','on-demand':'On demand',maintenance:'In maintenance'}[n.now.state]:'')
 const typeName=(g,n)=>g.nodes['class:'+n.category]?.name||(n.kind==='class'?'Class':n.kind==='place'?'Location':n.kind==='item'?'CI':
  n.kind==='article'?'Article':n.kind==='user'?'User':n.kind==='group'?'Group':n.kind||'Record')
 

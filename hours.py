@@ -4,6 +4,8 @@
 
 The week keeps the time on the wall and its zone, because 17:00 stays 17:00 in summer. Every moment that follows from it is UTC.
 
+Or it has no hours at all and runs "On demand", when somebody needs it. Then being off is no outage at any time.
+
 It is an attribute like every other, for every kind of CI and from every source. What needs something else is available only
 while that runs, by the same relationships as for impact. This says what should be. Nothing is switched on or off by it.
 
@@ -15,6 +17,7 @@ import re
 from zoneinfo import ZoneInfo
 
 NAME, STARTUP, WINDOW = "operating_times", "startup_seconds", "maintenance_window"
+ON_DEMAND = "On demand"
 DAYS = ("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
 DAY = 1440
 PART = re.compile(r"(?i)(daily|mon|tue|wed|thu|fri|sat|sun)(?:\s*-\s*(mon|tue|wed|thu|fri|sat|sun))?\s+(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)")
@@ -61,6 +64,9 @@ def joined(spans):
 
 def usual(text):
     """The one way of writing it, so that two sources that mean the same say the same. None if it is something else."""
+    # No hours need no zone. A form can put one behind everything.
+    if re.fullmatch(r"(?i)on[\s-]*demand(?:\s*\([\w/+-]+\))?",str(text).strip()):
+        return ON_DEMAND
     plan = parse(text)
     if not plan:
         return None
@@ -140,11 +146,22 @@ def needed(state, ref):
     return found
 
 
+def on_demand(state, ref):
+    """What of itself and everything it needs runs only when somebody wants it."""
+    return [k for k in needed(state,ref) if plan_of(state["item"][k]) == ON_DEMAND]
+
+
+def weeks(state, ref):
+    """The weeks that decide when it is meant to run, its own first. Empty if something of it runs on demand: then no hour says anything."""
+    if on_demand(state,ref):
+        return []
+    return [(k,t) for k in needed(state,ref) if (t := plan_of(state["item"][k])) and parse(t)]
+
+
 def meant(state, ref, now=None):
     """Whether it is meant to run now, since when, until when, and who decides that. None if nothing says so."""
     now = now or datetime.now(timezone.utc)
-    by = [(k,plan_of(state["item"][k])) for k in needed(state,ref)]
-    by = [(k,text) for k,text in by if text and parse(text)]
+    by = weeks(state,ref)
     if not by:
         return None
     spans = times(by[0][1],now)
@@ -167,7 +184,7 @@ def meant(state, ref, now=None):
 
 def spans(state, ref, start, end):
     """When it is meant to run between two moments. None if nothing says so."""
-    texts = [t for t in (plan_of(state["item"][k]) for k in needed(state,ref)) if t and parse(t)]
+    texts = [t for _,t in weeks(state,ref)]
     if not texts:
         return None
     found = [(start,end)]
@@ -178,7 +195,7 @@ def spans(state, ref, start, end):
 
 def missed(state, ref, since, now):
     """How much operating time passed between two moments. Only that counts, not the time in which it was meant to rest."""
-    texts = [t for t in (plan_of(state["item"][k]) for k in needed(state,ref)) if t and parse(t)]
+    texts = [t for _,t in weeks(state,ref)]
     if not texts or since >= now:
         return timedelta(0)
     back = min((now-since).days+2,LONG)
@@ -209,8 +226,13 @@ def iso(moment):
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
-def compared(state, ref, answer, now=None):
-    """The answer of a tool beside what is meant. Only for something that is off or silent. A problem on something that runs stays one."""
+def awake(said):
+    """What a tool sees running, well or not."""
+    return {k for k,a in said.items() if a["state"] in ("working","warning","problem") and not a.get("silent")}
+
+
+def compared(state, ref, answer, now=None, runs=()):
+    """The answer of a tool beside what is meant. runs: what the same tool sees running. Only for something that is off or silent. A problem on something that runs stays one."""
     if answer["state"] != "off" and not answer.get("silent"):
         return answer
     import planned
@@ -218,6 +240,11 @@ def compared(state, ref, answer, now=None):
     window = next(iter(planned.about(state,ref,now)),None)
     if window:
         return dict(answer,silent=True,state="off",says=planned.words(window),since=None,planned=True)
+    wanted = on_demand(state,ref)
+    # Something above it is excused only as long as nobody sees the thing itself running.
+    if ref in wanted or wanted and not set(wanted) & set(runs):
+        since = moment(answer.get("since"))
+        return dict(answer,silent=True,state="off",says=("No answer" if answer.get("silent") else "Off")+(" since "+iso(since) if since else "")+", runs on demand",since=None,planned=True)
     plan = meant(state,ref,now)
     if not plan:
         return answer

@@ -116,6 +116,7 @@ const measure=(()=>{
  function read(name,text){
   const r=row(name),said=text.trim()
   // A week of times without a zone means the zone of the person who types it.
+  if(r?.on_demand&&/^on[\s-]*demand$/i.test(said))return 'On demand'
   if(r?.form==='hours'&&said&&!said.includes('('))return said+' ('+zone()+')'
   if(!r||r.type==='string')return said
   if(r.type==='boolean'){
