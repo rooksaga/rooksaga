@@ -26,6 +26,7 @@
       "attributes": "Name, address, groups and roles"
     }
   ],
+  "dots": {"ansible_hosts": "is"},
   "discovery": {
     "ansible_hosts": {
       "feed": "Hosts",

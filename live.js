@@ -8,10 +8,10 @@ function liveView(box,ref){
  let parts=[],wait=30,facts=[],unread=[]
  const from=who=>[...new Set(who)].join(', ')
  const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+a.says,a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
- function fact(what,value,who){const one=add(list,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
+ function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
  function draw(){
   if(!card.isConnected)return
-  const open=near.querySelector('details:not([data-how])')?.open,found=near.querySelector('[data-how]')?.open,answers=parts.filter(p=>p.answer),knows=answers.filter(p=>p.answer.item).sort((a,b)=>WORST.indexOf(a.answer.item.state)-WORST.indexOf(b.answer.item.state))
+  const was=Object.fromEntries([...near.querySelectorAll('details')].map(d=>[d.dataset.box,d.open])),fold=(id,title)=>{const d=add(near,'details','','invbox');d.dataset.box=id;d.open=!!was[id];add(d,'summary',title);return d},answers=parts.filter(p=>p.answer),knows=answers.filter(p=>p.answer.item).sort((a,b)=>WORST.indexOf(a.answer.item.state)-WORST.indexOf(b.answer.item.state))
   const waiting=parts.filter(p=>!p.answer&&!p.failed&&!p.held),failed=parts.filter(p=>p.failed||p.answer?.error),held=parts.filter(p=>p.held)
   state.replaceChildren();list.replaceChildren();near.replaceChildren()
   // The worst answer leads. Words of a tool stay beside its name.
@@ -24,25 +24,25 @@ function liveView(box,ref){
    for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+m+'” ');add(q,'small',p.source.title)}
   }else add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':'No connected tool knows this CI. That does not mean that it works.')
   for(const hint of new Set(answers.map(p=>p.answer.hint).filter(Boolean)))add(state,'p',hint,'tag')
-  // What people look for comes first. How long it runs is in the line above already.
-  const ORDER=['IP address','Domain name','Domain names','Switch port','Switch','Network','MAC address'],steps=[...facts].sort((a,b)=>ORDER.indexOf(a.what)-ORDER.indexOf(b.what))
-  for(const what of new Set(steps.map(f=>f.what))){const same=steps.filter(f=>f.what===what);fact(what,same.map(f=>f.value).join(', '),from(same.map(f=>f.source)))}
+  // The model says what a fact is called, how it is written and which ones come first. No tool and no fact is named here.
+  const values=rows=>rows.map(f=>measure.shown(f.attribute,f.value)+(f.note?' ('+f.note+')':'')),MOST=12
+  const together=(rows,put)=>{for(const k of new Set(rows.map(f=>f.attribute))){const same=rows.filter(f=>f.attribute===k),v=values(same);put(measure.label(k),v.slice(0,MOST).join(', ')+(v.length>MOST?' and '+(v.length-MOST)+' more':''),from(same.map(f=>f.source)))}}
+  const first=facts.filter(f=>f.glance),rest=facts.filter(f=>!f.glance);together(first,fact)
   // A reading that several tools give stands once for each different value.
   const seen=new Set()
   for(const p of knows)for(const [k,v] of Object.entries(p.answer.item.readings)){const text=measure.shown(k,v);if(!seen.has(k+text)&&!(k==='uptime_seconds'&&p.answer.item.since)){seen.add(k+text);fact(measure.label(k),text,p.source.title)}}
-  const cable=facts.some(f=>f.what.startsWith('Switch')),notes=knows.flatMap(p=>p.answer.item.notes.filter(n=>!cable||!/^(Connected by cable to|Address) /.test(n)))
-  if(notes.length)add(near,'p',notes.join(' · '))
+  const notes=knows.flatMap(p=>p.answer.item.notes);if(notes.length)add(near,'p',notes.join(' · '))
   const around=new Map()
   for(const p of answers)for(const n of p.answer.around){const had=around.get(n.item);if(!had||WORST.indexOf(n.state)<WORST.indexOf(had.state))around.set(n.item,{...n,who:p.source.title})}
   if(around.size){
-   const all=[...around.values()].sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state)),bad=all.filter(n=>n.state!=='working').length,more=add(near,'details','','invbox');more.open=!!open
-   add(more,'summary','Around it · '+(bad?bad+' of '+all.length+' need a look':all.length===1?all[0].name+' works':'all '+all.length+' work'))
+   const all=[...around.values()].sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state)),bad=all.filter(n=>n.state!=='working').length,more=fold('around','Around it · '+(bad?bad+' of '+all.length+' need a look':all.length===1?all[0].name+' works':'all '+all.length+' work'))
    for(const n of all)add(more,'p',line(n,n.name)+' · '+n.how+' · '+n.who)
   }
   const by=knows.filter(p=>p.answer.item.by)
-  if(steps.length||by.length){
-   const how=add(near,'details','','invbox');how.dataset.how='1';how.open=!!found;add(how,'summary','How this was found')
-   for(const f of steps)add(how,'p',f.what+' '+f.value+' · '+f.source+', '+f.how)
+  if(rest.length){const n=new Set(rest.map(f=>f.attribute)).size,box=add(fold('more','More from the tools · '+n),'dl','','facts');together(rest,(what,value,who)=>fact(what,value,who,box))}
+  if(facts.length||by.length){
+   const how=fold('how','How this was found')
+   for(const f of facts)add(how,'p',measure.label(f.attribute)+' '+measure.shown(f.attribute,f.value)+' · '+f.source+', '+f.how)
    for(const p of by)add(how,'p',p.source.title+' recognized it by its '+({MAC:'MAC address','IP address':'IP address'}[p.answer.item.by]||'name')+(p.answer.item.by==='name or hostname'?'. That is a guess until the record is linked in Discovery':''))
    if(myRole==='administrator')add(how,'p','Read just now and not stored. What should stay with the CI is accepted in Discovery.')
   }
