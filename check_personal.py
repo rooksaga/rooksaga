@@ -89,9 +89,9 @@ async def main():
 
             rules = lambda **v:call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | v)
 
-            async def rpc(token, method="tools/call", program="Claude-User/1.0", **params):
+            async def rpc(token, method="tools/call", program="Claude-User/1.0", key="", **params):
                 return await client.post("/mcp",json=dict(jsonrpc="2.0",id=1,method=method,params=params),
-                                         headers={"Accept":"application/json, text/event-stream","Authorization":"Bearer "+token,"User-Agent":program})
+                                         headers={"Accept":"application/json, text/event-stream","Authorization":"Bearer "+token,"User-Agent":program} | ({personal.HEADER:key} if key else {}))
 
             async def ask(token, name, /, program="Claude-User/1.0", **arguments):
                 r = await rpc(token,name=name,arguments=arguments,program=program)
@@ -110,7 +110,7 @@ async def main():
             assert page(SKY,"GET","/me/assistants")["rules"]["ready"] and page(SKY,"GET","/me/assistants",role="reader")["rules"] is None
             page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
-            call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
+            call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(alone=True); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = bearer(), bearer("8",["visitors"],name="vega")
             assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","read_log","send_feedback","list_choices","propose_change","propose_article","propose_article_change","get_proposal","review_proposal"}
@@ -245,7 +245,37 @@ async def main():
             page(SKY,"POST","/me/assistants",dict(way="key",program="x",state="read",revision=0,renew=True),404)
 
             # A personal key: shown once, kept as a hash, with the rights of its person.
+            # Without a sign-in for assistants the key is enough. Setting that up names the assistants that stop, before anything is saved.
+            def signing(client_id, **more):
+                return call("POST","/agents/provider",dict(revision=call("GET","/agents/access")["revision"],client_id=client_id,issuer=ISSUER if client_id else "",**more))
+            signing("")
             made = page(SKY,"POST","/me/assistants/keys",dict(program="Desk")); key = made["token"]
+            assert (await ask(key,"about"))["you"] == "sky" and mine_page()["pair"] is False and await ask(mine,"about") == 401
+            assert signing("agents") == {"saved":False,"stops":["Desk · Sky Bright"]} and mine_page()["pair"] is False and (await ask(key,"about"))["you"] == "sky"
+            signing("agents",confirmed=True); rules(alone=False); assert mine_page()["pair"] and not mine_page()["alone"]
+            # Now it takes both, from the same person. The key says which assistant it is, whatever the program calls itself.
+            assert await ask(key,"about") == 401 and (await rpc(key,name="about",arguments={})).headers["www-authenticate"].count("resource_metadata") == 1
+            alone = await rpc(mine,name="about",arguments={}); assert alone.status_code == 403 and personal.HEADER in alone.json()["detail"]
+            both = await rpc(mine,name="about",arguments={},key=key,program="Claude-User/1.0"); hello = json.loads(both.json()["result"]["content"][0]["text"])
+            assert (hello["you"],hello["signed_in_with"]) == ("sky","key")
+            other = page(VEGA,"POST","/me/assistants/keys",dict(program="Lamp"),role="reader")["token"]
+            for wrong in (other,key+"x","x",personal.PREFIX): assert (await rpc(mine,name="about",arguments={},key=wrong)).status_code == 403, wrong
+            for nobody in ("",bearer("99",["nothing"]),"x.y.z"): assert (await rpc(nobody,name="about",arguments={},key=key)).status_code == 401
+            leave("key","Desk","read"); names_ = {t["name"] for t in (await rpc(mine,"tools/list",key=key)).json()["result"]["tools"]}; assert "propose_change" not in names_ and "search" in names_
+            leave("key","Desk","off"); assert (await rpc(mine,name="about",arguments={},key=key)).status_code == 401; leave("key","Desk","suggest")
+            assert next(p for p in mine_page()["programs"] if p["program"] == "Desk")["used"]
+            # An administrator may let those in that cannot send a key. Changing the days does not touch that.
+            rules(alone=True); assert (await ask(mine,"about"))["you"] == "sky"; rules(); assert mine_page()["alone"] and (await rpc(mine,name="about",arguments={},key=other)).status_code == 403
+            # From here on the key alone again, as without a provider, next to those that sign in without a key.
+            only_key = patch.object(personal,"pair",lambda settings:False); only_key.start(); page(VEGA,"POST",f"/me/assistants/keys/{next(p['key'] for p in mine_page(VEGA,'reader')['programs'] if p['way'] == 'key')}/end",{},role="reader")
+
+            # For ten minutes the same person can look at a new key again, and nobody else. Afterwards nobody can.
+            number = next(p["key"] for p in mine_page()["programs"] if p["way"] == "key"); again = f"/me/assistants/keys/{number}/show"
+            assert made["shown_until"] and page(SKY,"POST",again,{})["token"] == key and next(p for p in mine_page()["programs"] if p["key"] == number)["shown_until"]
+            page(VEGA,"POST",again,{},410); assert key not in json.dumps(call("GET","/agents/personal"))
+            with patch.object(personal.time,"monotonic",lambda now=time.monotonic():now+personal.AGAIN+1):
+                page(SKY,"POST",again,{},410); assert next(p for p in mine_page()["programs"] if p["key"] == number)["shown_until"] is None
+            page(SKY,"POST",again,{},410); assert (await ask(key,"about"))["you"] == "sky" and not personal._new
             assert key.startswith(personal.PREFIX) and key not in json.dumps(mine_page()) and set(await tools(key)) == await tools(mine)
             hello = await ask(key,"about",program="anything/1"); assert (hello["you"],hello["signed_in_with"],hello["profile"]) == ("sky","key","personal")
             with connect() as db:

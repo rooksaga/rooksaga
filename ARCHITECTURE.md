@@ -113,6 +113,11 @@ a target design is complete.
   lead. What it says is kept as an answer with its time, never as a CI or a fact
   of one. The usual address is the one that most names share. A failure keeps the
   answer before it.
+- **Key and sign-in together.** Once an access provider is set up for assistants, a
+  personal assistant needs both. The provider says who the person is, the key says
+  which assistant asks, and both must belong to the same person (`personal.with_key`).
+  A new key can be shown again for ten minutes. It is then in the memory of the process
+  and never in the database.
 - **One name for each model, without rules.** `catalogue.py` compares names without
   spaces, signs and case. For the rest a public list offers names, and a person
   says once which one it is. The answer is data by maker and text. The text on the

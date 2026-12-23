@@ -1,18 +1,31 @@
 // Personal access: the assistants that ask for the person who is signed in, and what this person leaves them.
 // How each of them is connected. A key is enough for all that can send one. `after` is what to do with the key once it is there.
+// With an access provider it takes both: `d.pair` says so, and the key moves to a field of its own.
 const ASSISTANTS={
- 'claude-code':{name:'Claude Code',way:'key',where:'on your computer',after:(box,address,give,step)=>{
-  step('Copy this command into the terminal of your Mac or Linux computer and press Enter. It waits for your key.');give(box,'Command',`read -rs KEY && claude mcp add --transport http --scope user rooksaga ${address} --header "Authorization: Bearer $KEY"; unset KEY`)
-  step('Paste the key and press Enter. You see nothing while you paste, so it does not stay in the history of the terminal.');step('Start Claude Code again and type /mcp. Rooksaga stands there as connected.')}},
- 'claude':{name:'Claude',where:'on the web, phone or desktop',way:'key',after:(box,address,give,step)=>{
-  step('Open the connectors in Claude, on the web or in the app, and choose “Add custom connector”.');step('Enter the address from above and continue.');step('Claude selects “OAuth” as sign-in method. Change it to “API key”, send it as “Authorization: Bearer”, and paste the key. Then choose “Add”.')
+ 'claude':{name:'Claude',where:'on the web, phone or desktop',after:(box,address,give,step,d)=>{
+  step('Open the connectors in Claude, on the web or in the app, and choose “Add custom connector”.');step('Enter the address from above and continue.')
+  if(d.pair){
+   step('Leave “OAuth” as sign-in method. Under “OAuth client” choose your own client and enter this client ID. It has no secret, so leave that field empty.');give(box,'Client ID',d.client_id)
+   step('Choose “Add extra header”. Enter this name, and as its value the key from above.');give(box,'Name of the header',d.header)
+   step('Choose “Add”. Claude opens your access provider: sign in with your own account, as you do here, and accept.')
+  }else step('Claude selects “OAuth” as sign-in method. Change it to “API key”, send it as “Authorization: Bearer”, and paste the key. Then choose “Add”.')
   step('The connector belongs to your account, so you add it only once for all your devices.')}},
- 'codex':{name:'Codex',where:'on your computer',way:'key',after:(box,address,give,step)=>{
-  step('Add these lines to the file ~/.codex/config.toml.');give(box,'Lines for the settings',`[mcp_servers.rooksaga]\nurl = "${address}"\nbearer_token_env_var = "ROOKSAGA_KEY"`)
-  step('Put the key into the environment variable ROOKSAGA_KEY, for example in the settings of your shell, and start Codex again.')}},
- 'chatgpt':{name:'ChatGPT',where:'on the web',way:'provider'},
- 'other':{name:'',title:'Another assistant',where:'',way:'key',after:(box,address,give,step)=>{
-  step('Add an MCP server with the address from above. The kind of connection is “HTTP” or “Streamable HTTP”.');step('Let it send the header “Authorization” with the word Bearer, a space and the key.')}},
+ 'claude-code':{name:'Claude Code',where:'on your computer',after:(box,address,give,step,d)=>{
+  step('Copy this command into the terminal of your Mac or Linux computer and press Enter. It waits for your key.')
+  give(box,'Command',d.pair?`read -rs KEY && claude mcp add --transport http --scope user --client-id ${d.client_id} --callback-port 8976 rooksaga ${address} --header "${d.header}: $KEY"; unset KEY`:`read -rs KEY && claude mcp add --transport http --scope user rooksaga ${address} --header "Authorization: Bearer $KEY"; unset KEY`)
+  step('Paste the key and press Enter. You see nothing while you paste, so it does not stay in the history of the terminal.')
+  if(d.pair)step('Start Claude Code again, type /mcp, choose Rooksaga and “Authenticate”. Your access provider opens: sign in with your own account and accept.')
+  else step('Start Claude Code again and type /mcp. Rooksaga stands there as connected.')}},
+ 'codex':{name:'Codex',where:'on your computer',after:(box,address,give,step,d)=>{
+  step('Add these lines to the file ~/.codex/config.toml.')
+  give(box,'Lines for the settings',d.pair?`[mcp_servers.rooksaga]\nurl = "${address}"\nenv_http_headers = { "${d.header}" = "ROOKSAGA_KEY" }\n\n[mcp_servers.rooksaga.oauth]\nclient_id = "${d.client_id}"`:`[mcp_servers.rooksaga]\nurl = "${address}"\nbearer_token_env_var = "ROOKSAGA_KEY"`)
+  step('Put the key into the environment variable ROOKSAGA_KEY, for example in the settings of your shell, and start Codex again.')
+  if(d.pair)step('Enter “codex mcp login rooksaga” in the terminal. Sign in at your access provider and accept.')}},
+ 'chatgpt':{name:'ChatGPT',where:'on the web',nokey:true},
+ 'other':{name:'',title:'Another assistant',where:'',after:(box,address,give,step,d)=>{
+  step('Add an MCP server with the address from above. The kind of connection is “HTTP” or “Streamable HTTP”.')
+  if(d.pair){step('Choose the sign-in with OAuth and enter this client ID, without a secret.');give(box,'Client ID',d.client_id);step('Let it also send the key in a header with this name.');give(box,'Name of the header',d.header);step('Sign in at your access provider and accept.')}
+  else step('Let it send the header “Authorization” with the word Bearer, a space and the key.')}},
 }
 async function personalAccess(root,note='',fresh=null){
  const message=add(root,'p',note,'good');message.setAttribute('role','status')
@@ -32,18 +45,24 @@ async function personalAccess(root,note='',fresh=null){
   const long=value.includes('\n'),text=add(add(box,'label',label),long?'textarea':'input');if(long)text.rows=value.split('\n').length;text.readOnly=true;text.value=value;text.setAttribute('aria-label',label)
   const copy=button(add(box,'div','','tools'),'Copy',async()=>{try{await navigator.clipboard.writeText(value);copy.textContent='Copied'}catch{text.select();copy.textContent='Select the text and copy it'}});copy.setAttribute('aria-label','Copy: '+label)
  }
+ // What an administrator prepares once, so that assistants can sign in.
+ function providerSteps(box,step){
+  if(!d.provider)step('Connect your access provider in the App Store, so that people sign in there.')
+  step('Create a separate application for assistants at your access provider, without a secret. Allow the return address of each assistant, and the groups that may use it.')
+  step('Enter its client ID in the App Store, under Agent access.');button(add(box,'div','','tools'),'Open Agent access',()=>show('App Store','mcp'))
+ }
  const steps=box=>{let n=0;return text=>{const p=add(box,'p');add(p,'strong',++n+'. ');p.append(text)}}
  const article=box=>button(add(box,'div','','tools'),'Read how it works',()=>show('Knowledge',{page:'Library',lesson:'connect-your-assistant'}))
  if(fresh){
   const kind=ASSISTANTS[fresh.kind]||ASSISTANTS.other,card=part('Your key for '+fresh.program),step=steps(card)
-  add(card,'p','Copy the key now. It is shown only once. It works like a password for everything you can see here, so never put it in a message or a shared file.')
-  give(card,'Address',address);give(card,'Key',fresh.token);add(card,'h3','What to do with it');kind.after(card,address,give,step)
+  add(card,'p','It works like a password for everything you can see here, so never put it in a message or a shared file. You can look at it again until '+measure.clock(fresh.shown_until)+', under “Connected”. After that nobody can read it any more.')
+  give(card,'Address',address);give(card,'Key',fresh.token);add(card,'h3','What to do with it');kind.after(card,address,give,step,d)
   step('Come back here. Under “Connected” you see when it asked for the first time, and choose what it may do.')
   add(card,'small','The key is valid until '+date(fresh.until)+'.')
   button(add(card,'div','','tools'),'Done',()=>again(''),'primary')
  }
  async function makeKey(program,said,kind='other'){
-  try{const made=await api('/me/assistants/keys',{program});await again('',{...made,kind})}catch(e){said.textContent=e.message}
+  try{await again('',await api('/me/assistants/keys',{program,kind}))}catch(e){said.textContent=e.message}
  }
  function choose(box,label,now,way,program,text){
   const pick=add(add(box,'label',label),'select');pick.setAttribute('aria-label',label)
@@ -57,7 +76,7 @@ async function personalAccess(root,note='',fresh=null){
  }
  if(!fresh){
   const how=part('Connect an assistant')
-  add(how,'p','An assistant such as Claude or ChatGPT can ask Rooksaga for you. It sees what you see, never more.')
+  add(how,'p','An assistant such as Claude or Codex can ask Rooksaga for you. It sees what you see, never more. You can connect up to '+d.most+', each with its own key and its own rights.')
   if(!d.on){
    const said=alertIn(how),row=add(how,'div','','tools')
    if(!d.rules)said.textContent='An administrator has to allow personal agents first, under Settings, Agents. What you need for the connection stands below.'
@@ -72,22 +91,23 @@ async function personalAccess(root,note='',fresh=null){
   for(const [k,x] of Object.entries(ASSISTANTS))add(pick,'option',(x.title||x.name)+(x.where?' · '+x.where:'')).value=k
   const place=add(how,'div'),draw=()=>{
    const kind=ASSISTANTS[pick.value],step=steps(place);place.replaceChildren()
-   if(kind.way==='provider'){
-    if(d.client_id){
+   if(kind.nokey){
+    if(d.client_id&&d.alone){
      step('Add a custom MCP server in '+kind.name+' with the address from above, and choose the sign-in with OAuth.');step('If it asks for a client ID, enter this one. It has no secret, so leave that field empty.');give(place,'Client ID',d.client_id)
      step('Sign in at your access provider with your own account, as you do here, and accept that '+kind.name+' may ask for you.');step('After its first question it appears under “Connected”.')
     }else{
-     add(place,'p',kind.name+' cannot send a key. It signs in at an access provider, and that is not set up yet.','tag')
-     if(d.rules){
-      if(!d.provider)step('Connect your access provider in the App Store, so that people sign in there.')
-      step('Create a separate application for assistants at your access provider, without a secret. Allow the return address that '+kind.name+' shows you, and the groups that may use it.')
-      step('Enter its client ID in the App Store, under Agent access.');button(add(place,'div','','tools'),'Open Agent access',()=>show('App Store','mcp'))
-     }else add(place,'p','Ask an administrator to set it up.')
+     add(place,'p',kind.name+' cannot send a key'+(d.pair?', and here it takes both, the key and the sign-in. So it stays out.':'. It can only sign in at an access provider, and that is not set up.'),'tag')
+     if(!d.rules)add(place,'p','An administrator can allow it.')
+     else{
+      if(!d.pair)providerSteps(place,step)
+      step('Allow assistants without a key under Settings, Agents. Rooksaga then knows only what the program calls itself.');button(add(place,'div','','tools'),'Open the settings',()=>show('Agents'))
+     }
     }
     return
    }
-   step('Create a key here. It takes the place of a password, so your own password stays with you.')
-   step('Put address and key into '+(kind.name||'the assistant')+'. The next page shows you how, step by step.')
+   if(d.pair)add(place,'p','It takes both: the key says which assistant it is, and the sign-in at your access provider says that it is you. A copied key alone opens nothing.')
+   step('Create a key here. Each assistant gets its own.')
+   step('Put address and key into '+(kind.name||'the assistant')+(d.pair?', then sign in at your access provider and accept':'')+'. The next page shows you how, step by step.')
    step('Ask it something, such as “What do you find in Rooksaga?”.')
    const name=add(add(place,'label','Name, so that you recognize it later'),'input');name.maxLength=40;name.value=kind.name;name.placeholder='For example: My assistant'
    const said=alertIn(place),make=button(add(place,'div','','tools'),'Create key',()=>{
@@ -99,6 +119,10 @@ async function personalAccess(root,note='',fresh=null){
    add(place,'small',d.on?'It is valid for '+d.days+' days. Then you create a new one.':'You can create a key as soon as personal agents are allowed.')
   }
   pick.onchange=draw;draw()
+  if(d.rules&&d.provider&&!d.pair){
+   const more=add(how,'details','','invbox');add(more,'summary','Ask for the sign-in as well')
+   add(more,'p','You sign in at an access provider here. Assistants still get in with their key alone. Set up the sign-in for them, and it takes both.');providerSteps(more,steps(more))
+  }
   article(how)
  }
  const list=part('Connected')
@@ -108,6 +132,7 @@ async function personalAccess(root,note='',fresh=null){
   add(row,'p',(key?'With a personal key':'Signed in at the access provider')+' · '+(p.over?'ended '+date(p.until):'valid until '+date(p.until))+' · '+(p.used?'last asked '+date(p.used):'has not asked yet'),p.over?'tag':'')
   const said=p.over?alertIn(row):choose(row,'What '+p.program+' may do',p,p.way,p.program,{accept:p.program+' can save what you accept in your talk.',suggest:p.program+' can suggest. You accept on the page.',read:p.program+' can only read now.',off:p.program+' gets nothing from its next question on.'})
   const tools=add(row,'div','','tools')
+  if(p.shown_until&&!fresh)button(tools,'Show the key · until '+measure.clock(p.shown_until),async()=>{try{await again('',await api('/me/assistants/keys/'+p.key+'/show',{}))}catch(e){said.textContent=e.message}})
   if(d.on&&key)button(tools,p.over?'Connect again':'New key',()=>{if(p.over||confirm('Create a new key for '+p.program+'? The one it uses now ends.'))makeKey(p.program,said)}).setAttribute('aria-label',(p.over?'Connect again: ':'New key: ')+p.program)
   if(d.on&&!key)button(tools,p.over?'Connect again':'Renew',async()=>{try{await api('/me/assistants',{way:p.way,program:p.program,state:p.over&&p.state==='off'?'suggest':p.state,revision:p.revision,renew:true});await again(p.program+' is connected for '+d.days+' days.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label',(p.over?'Connect again: ':'Renew: ')+p.program)
   if(key)button(tools,'End',async()=>{if(!confirm('End the access of '+p.program+'? Its key stops working at once.'))return;try{await api('/me/assistants/keys/'+p.key+'/end',{});await again(p.program+' is disconnected.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End: '+p.program)
@@ -147,7 +172,12 @@ async function personalAgents(root,note=''){
    if(d.on&&!confirm('Stop all personal agents? None of them gets an answer any more. Allowing them again brings back those that are still valid.'))return
    save(!d.on,d.on?'Stopped. No personal agent gets an answer.':'Allowed. Everybody finds this under Personal access in their profile.')
   },d.on?'':'primary')
-  add(box,'p',d.sign_in?'Web and phone assistants sign in at the connected access provider. It decides who gets in.':'People connect with a personal key. ChatGPT cannot send one. For it, set up the sign-in under Agent access.')
+  add(box,'p',d.pair?'It takes both: the personal key and the sign-in at the connected access provider.':'The personal key is enough. Once the sign-in for assistants is set up under Agent access, it takes both.')
+  if(d.pair){
+   const line=add(box,'label','','tick'),tick=add(line,'input');tick.type='checkbox';tick.checked=d.alone;add(line,'span','Also let assistants in that cannot send a key, such as ChatGPT')
+   add(box,'small','They sign in too. But Rooksaga knows only what such a program calls itself, and any program can take any name.')
+   tick.onchange=async()=>{try{await api('/agents/personal',{revision:d.revision,on:d.on,days:d.days,alone:tick.checked});await again('Saved.')}catch(e){said.textContent=e.message;tick.checked=d.alone}}
+  }
  }
  const people=[...new Set(d.connections.map(c=>c.account))]
  if(people.length){
