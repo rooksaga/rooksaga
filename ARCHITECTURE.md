@@ -104,6 +104,10 @@ a target design is complete.
   the person chose (`units.js`). A weekly schedule keeps the time on the wall and
   its zone, or 17:00 would become 18:00 in summer. A day without a time, such as
   the end of a warranty, is the same day everywhere.
+- **Today is the day of the person who asks.** The page sends its zone, and
+  `clock.py` gives it to the database connection of that request. So `CURRENT_DATE`
+  is right in every query. Work that nobody asks for has the zone of the
+  installation, the variable `TZ`. Moments still arrive in UTC.
 - **Rest, planned outage, outage.** Operating times and the time to start are
   facts like every other (`hours.py`). Outside of them something rests. A
   maintenance belongs to one change and is a planned outage. Silence inside of the

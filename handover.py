@@ -9,6 +9,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+import clock
 import people
 from auth import role
 from integrations import manager
@@ -73,7 +74,7 @@ def apply(tasks, rows, entries, linked, backup):
         elif r["open"]:
             t["offered"] = members(entries,r["party"]) & linked
             t["offer"] = dict(id=str(r["id"]),by=giver,note=r["note"],lasting=bool(r["items"]))
-            t["passed"] = dict(id=str(r["id"]),to=name(entries,r["party"]),by=r["person"],until=(r["recorded_at"]+WAIT).date())
+            t["passed"] = dict(id=str(r["id"]),to=name(entries,r["party"]),by=r["person"],until=clock.day_of(r["recorded_at"]+WAIT))
         elif r["answer"] == "no":
             t["refused"] = name(entries,r["answered_by"])+" cannot do it"+(f": {r['said']}" if r["said"] else "")
         else:

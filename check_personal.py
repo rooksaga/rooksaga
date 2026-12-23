@@ -120,6 +120,11 @@ async def main():
             assert {t for t,p in mcp_server.TOOLS.items() if "personal" in p} == await tools(mine) | {"decide_proposal"}
             assert not any(w in t for t in await tools(mine) for w in ("accept","decide","publish","grant","token","key","answer"))
 
+            # It has the day of the zone that this person chose, and the next caller has not.
+            import clock, mypage
+            zones = []
+            with patch.object(mypage,"zone_of",lambda c,t,account:"Pacific/Kiritimati" if account == SKY else None), patch.object(clock,"offset",lambda now=None:zones.append(str(clock.zone())) or "UTC"):
+                await ask(mine,"list_gaps"); assert zones[-1] == "Pacific/Kiritimati"; await ask(small,"list_gaps"); assert zones[-1] == "UTC", zones
             # Log messages: the assistant of an administrator, as long as this person is one.
             assert (await ask(mine,"read_log",id=dome,minutes=1440))["rows"][0]["text"] == "Disk is full" and asked == [(dome,1440,"assistant:"+SKY)]
             assert "does not include" in await ask(small,"read_log",id=dome) and len(asked) == 1

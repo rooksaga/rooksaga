@@ -66,17 +66,13 @@ from apps import openrouter
 from shared_graph import protected, register_graph
 
 import psycopg
+from clock import Zone, connect
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, JSONResponse
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from evidence import required
-
-def connect():
-    return psycopg.connect(row_factory=dict_row, connect_timeout=4)
-
 
 # The generated API pages would answer without a sign-in.
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan(connect, worker(connect)))
@@ -161,6 +157,9 @@ async def restrict(request, call_next):
     # An open page notices an update by this and loads the new version.
     result.headers["X-Rooksaga-Revision"] = os.getenv("BUILD_REVISION", "local")
     return result
+
+
+app.add_middleware(Zone)
 
 
 @app.get("/")

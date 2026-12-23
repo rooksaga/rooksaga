@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import alerts
+import clock
 import feedback
 import owned
 import backups
@@ -166,7 +167,7 @@ def found(db, tenant, user):
         key = "article:"+str(row["article"])
         if row["status"] == "draft":
             task(key,row["revision"],"approve",row["title"],"Read this draft, then publish or change it.",
-                 row["recorded_at"].date(),party,why,note=row["note"],**more)
+                 clock.day_of(row["recorded_at"]),party,why,note=row["note"],**more)
         elif row["status"] == "published" and (row["overdue"] or row["expired"]):
             due = min(d for d in (row["review_on"],row["expires"]) if d)
             task(key,row["revision"],"review",row["title"],
@@ -188,10 +189,10 @@ def found(db, tenant, user):
 
     for w in state.get("windows",()):
         # Its end was not known. Now somebody looks whether it is done.
-        if w["open"] and not w["off"] and w["look"].date() <= today:
+        if w["open"] and not w["off"] and clock.day_of(w["look"]) <= today:
             names = [state["item"][k]["name"] for k in w["items"] if k in state["item"]]
             task("outage:"+w["record"],w["revision"],"state",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
-                 f"In maintenance: {w['why']}. Is it done, or when do you look again?",w["look"].date(),w["party"],"chosen to look again",overdue=True,page="Planned")
+                 f"In maintenance: {w['why']}. Is it done, or when do you look again?",clock.day_of(w["look"]),w["party"],"chosen to look again",overdue=True,page="Planned")
 
     for s in sources(db,user,state):
         feed = {"proxmox":"Proxmox","node64":"Node64"}.get(s["provider"],s["provider"])
@@ -205,18 +206,18 @@ def found(db, tenant, user):
                 continue
             party, why = finder.item(target)
             task("finding:"+f["ref"],f["changed"].isoformat(),"finding",state["item"][target]["name"],
-                 name+" reports something different: "+f["reason"]+".",f["first_seen"].date(),party,why,
+                 name+" reports something different: "+f["reason"]+".",clock.day_of(f["first_seen"]),party,why,
                  len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]))
         if fresh:
             n = len(fresh)
             task("new:"+s["provider"]+":"+s["connection"],max(f["changed"] for f in fresh).isoformat(),"finding",name,
                  f"{n} {'record waits' if n == 1 else 'records wait'} for a decision: link, create or not needed.",
-                 min(f["first_seen"] for f in fresh).date(),None,"New records belong to nobody yet",
+                 clock.day_of(min(f["first_seen"] for f in fresh)),None,"New records belong to nobody yet",
                  count=n,discovery=dict(at,ref=fresh[0]["ref"]))
         for m in s["missing"]:
             party, why = finder.item(m["item"])
             task("missing:"+m["ref"],m["missed"],"missing",m["item_name"],
-                 name+" no longer returns it. Is it gone?",m["last_seen"].date(),party,why,
+                 name+" no longer returns it. Is it gone?",clock.day_of(m["last_seen"]),party,why,
                  len(finder.affected(m["item"])),item=m["item"])
 
     for o in owned.waiting(db,tenant,today):
@@ -234,7 +235,7 @@ def found(db, tenant, user):
             row = accounts.get(f["sender"])
             if row and row["state"] == "linked":
                 asked = f["steps"][-1]
-                task("feedback:"+str(f["id"]),f["seen"],"feedback",now[0],"The team asks: "+asked["said"],asked["recorded_at"].date(),
+                task("feedback:"+str(f["id"]),f["seen"],"feedback",now[0],"The team asks: "+asked["said"],clock.day_of(asked["recorded_at"]),
                      str(row["person"]),"you sent this",**more)
             continue
         if kind == "article":
@@ -244,19 +245,19 @@ def found(db, tenant, user):
         else:
             party, why = None, "Nobody is recorded for a "+kind
         task("feedback:"+str(f["id"]),f["seen"],"feedback",now[0],{"idea":"Someone has an idea.","problem":"Someone reports a problem.","question":"Someone asks a question."}[f["kind"]]
-             +(" The sender did not answer for 30 days. Decide without it." if f["silent"] else " Answer it or plan it."),f["recorded_at"].date(),party,why,**more)
+             +(" The sender did not answer for 30 days. Decide without it." if f["silent"] else " Answer it or plan it."),clock.day_of(f["recorded_at"]),party,why,**more)
 
     for p in proposals.waiting(db,tenant):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]
         party, why = finder.item(items[0]) if items else (None,"New records belong to nobody yet")
         task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
-             p["recorded_at"].date(),party,why,max((len(finder.affected(k)) for k in items),default=0),note=p["reason"],page="Proposals")
+             clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note=p["reason"],page="Proposals")
 
     for r,items in handover.asks(handover.read(db,tenant),state,entries):
         names = [state["item"][i]["name"] for i in items]
         task("care:"+str(r["id"]),1,"care"," and ".join(names) if len(names) < 3 else f"{names[0]} and {len(names)-1} more",
              handover.name(entries,r["person"])+" asks: will you look after "+("it" if len(names) == 1 else "them")+"? You would get the questions and decisions about "+("it." if len(names) == 1 else "them."),
-             r["recorded_at"].date(),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=state["item"][i]["name"]) for i in items],care=str(r["id"]))
+             clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=state["item"][i]["name"]) for i in items],care=str(r["id"]))
 
     old = lessons.outdated(db,tenant)
     if old:
@@ -269,7 +270,7 @@ def found(db, tenant, user):
     if answers:
         n = len(answers)
         task("lookup",max(r["seen"] for r in answers),"lookup","How long devices get updates",f"An assistant found {'an answer' if n == 1 else f'{n} answers'}. One look each is enough.",
-             min(r["since"] for r in answers).date(),None,"Only an administrator changes assets",count=n,page="Assets")
+             clock.day_of(min(r["since"] for r in answers)),None,"Only an administrator changes assets",count=n,page="Assets")
 
     copies = backups.Copies(state,backups.plans(db,tenant))
     for p,on,last in backups.due(copies,backups.proofs(db,tenant),today):
@@ -288,7 +289,7 @@ def found(db, tenant, user):
         if r["scope"] and r["paused"] and r["paused"] > today:
             continue
         party, why = interview.responsible(r,finder)
-        task("question:"+str(r["id"]),r["seen"],"question",state["item"][r["item"]]["name"],text,r["recorded_at"].date(),party,why,len(finder.affected(r["item"])),
+        task("question:"+str(r["id"]),r["seen"],"question",state["item"][r["item"]]["name"],text,clock.day_of(r["recorded_at"]),party,why,len(finder.affected(r["item"])),
              note=r["why"],page="My tasks",question=str(r["id"]))
     # What hurts soon comes first, by the words of the people who look after it.
     soon = {item:questions.SOON[v["value"]] for (item,key),v in questions.told(asked).items() if key == "missing" and v["value"] in questions.SOON}
@@ -312,7 +313,7 @@ def found(db, tenant, user):
         n = len(open_accounts)
         task("sign-ins",n,"sign-in","Sign-ins without a person",
              f"{n} {'person has' if n == 1 else 'people have'} signed in and must be connected to a user record.",
-             min(r["recorded_at"] for r in open_accounts).date(),None,"Only an administrator can connect a sign-in",
+             clock.day_of(min(r["recorded_at"] for r in open_accounts)),None,"Only an administrator can connect a sign-in",
              count=n,page="People",administrators=True)
     return result, entries, today
 

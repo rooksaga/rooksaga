@@ -69,7 +69,7 @@ function talkCard(box,q,write,after,ai){
  const more=add(el,'details');add(more,'summary','Later, or somebody else')
  const later=add(more,'div','','tools'),until=add(add(later,'label','Ask me again'),'select');until.setAttribute('aria-label','Ask me again')
  for(const [n,t] of [[1,'tomorrow'],[7,'in a week'],[30,'in a month']])add(until,'option',t).value=n
- button(later,'Put aside',()=>{const iso=new Date(Date.parse(measure.today())+ +until.value*864e5).toISOString().slice(0,10);send(row,{action:'later',until:iso,said:words.value,covers:chosen()},'Put aside. What you wrote is kept for you.')})
+ button(later,'Put aside',()=>{const iso=measure.dayIn(+until.value);send(row,{action:'later',until:iso,said:words.value,covers:chosen()},'Put aside. What you wrote is kept for you.')})
  const pass=add(more,'div'),who=add(add(pass,'label','Who might know it?'),'select');who.setAttribute('aria-label','Who might know it?');add(who,'option','Choose').value=''
  const note=add(add(pass,'label','A word for them, if you like'),'input');note.maxLength=500
  add(pass,'small','They see the question and what is saved above. They do not see what you wrote and did not save.')

@@ -4,7 +4,7 @@ const add=(box,tag,text='',look='')=>{const el=document.createElement(tag);el.te
 const button=(box,text,run,look='')=>{const b=add(box,'button',text,look);b.type='button';b.onclick=run;return b}
 const at=(path,more={})=>path+'?'+new URLSearchParams({...more,...(as?{audience:as}:{})})
 async function api(path,data){
- const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1'},body:JSON.stringify(data)}:{})
+ const zone={'X-Rooksaga-Zone':Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'},r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1',...zone},body:JSON.stringify(data)}:{headers:zone})
  if(r.status===401){location.assign('/auth/login');return new Promise(()=>{})}
  const result=await r.json()
  if(!r.ok)throw Error(typeof result.detail==='string'?result.detail:'This did not work. Try again.')

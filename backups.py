@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import care
+import clock
 from auth import role
 from inventory import parents, resolve, retired, snapshot
 
@@ -249,7 +250,7 @@ def due(copies, proven, today):
     for p in copies.plans.values():
         if p["test_months"] and copies.members(p):
             last = max((t["tested_on"] for t in proven.get(p["record"],()) if t["worked"]),default=None)
-            on = (last or p["recorded_at"].date())+timedelta(days=round(p["test_months"]*30.4))
+            on = (last or clock.day_of(p["recorded_at"]))+timedelta(days=round(p["test_months"]*30.4))
             if on <= today:
                 yield p, on, last
 

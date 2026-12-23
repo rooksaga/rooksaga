@@ -11,6 +11,7 @@ import time
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+import clock
 import dots
 import hours
 import live
@@ -118,7 +119,7 @@ def waiting(db, tenant, state):
         others = [state["item"][k]["name"] for k in r["along"] if k != key and k in state["item"]]
         ask = f"{title} does not know that it runs on demand. Stop the alert for “no answer” there." if times == hours.ON_DEMAND else \
             f"{title} does not know that it rests, and raises an alert each time. Enter a maintenance there for the time outside of: {times}."
-        result.append(dict(key=f"alerts:{provider}:{connection}:{key}",item=key,name=state["item"][key]["name"],since=r["recorded_at"].date(),
+        result.append(dict(key=f"alerts:{provider}:{connection}:{key}",item=key,name=state["item"][key]["name"],since=clock.day_of(r["recorded_at"]),
                            ask=ask+(" The same for "+", ".join(others[:5])+(f" and {len(others)-5} more" if len(others) > 5 else "")+"." if others else "")+
                                " This task goes away by itself when the tool knows it."))
     return result
