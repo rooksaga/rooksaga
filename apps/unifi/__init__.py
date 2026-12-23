@@ -1,0 +1,268 @@
+"""Network devices, networks and wired connections of a UniFi console. GET requests to a fixed list of paths."""
+from contextlib import contextmanager
+import hashlib
+from ipaddress import ip_address, ip_network
+import json
+from pathlib import Path
+import re
+import ssl
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from apps.saved import Saved
+
+manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
+RULES=manifest["discovery"]
+LEADS=tuple(RULES["unifi_devices"]["attributes"])
+NETWORK=tuple(RULES["unifi_networks"]["attributes"])
+LABEL,THING="UniFi","console"
+WRONG="Check the HTTPS address, the short name and the API key."
+
+saved=Saved("unifi","UNIFI_PRIVATE_DIR")
+key_path,ready,connections,config=saved.key_path,saved.ready,saved.connections,saved.config
+conflict,save_key,pause,forget=saved.conflict,saved.save_key,saved.pause,saved.forget
+
+BASE="/proxy/network/integration"
+ID=r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+# Everything this app can ask for. Phones and visitors on WiFi are personal, so only wired devices are requested.
+PATHS=re.compile(rf"/v1/sites(?:/{ID}/(?:devices/{ID}/statistics/latest|(?:devices|networks)(?:/{ID})?|clients))?")
+WIRED="type.eq('WIRED')"
+# The documented interface names the switch of a device, but not the port. An older one does, without a promise that it stays.
+# Everything still works without it. Its answer covers every connected device. Only the port of a wired one already known is read.
+OLDER="/proxy/network/api"
+OLDER_PATHS=re.compile(r"/s/[a-z0-9]{1,32}/stat/(?:sta|device)")
+PAGE,MOST=200,5000
+KINDS={"gateway":"gateway","switching":"switch","accessPoint":"access point"}
+NOT_OURS={"PENDING_ADOPTION","ADOPTING","DELETING"}
+
+
+def validate(values):
+    address=values["endpoint"].strip().rstrip("/")
+    alias=values["cluster"].strip().lower()
+    secret=values["secret"].strip()
+    if (not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?",address) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}",alias)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]{16,256}",secret)):
+        raise ValueError()
+    if (urlsplit(address).port or 443)>65535:
+        raise ValueError()
+    return dict(endpoint=address,cluster=alias,secret=secret,ca="")
+
+
+def certificate(address):
+    """What the console shows, without trusting it. No key is sent."""
+    url=urlsplit(address)
+    return ssl.get_server_certificate((url.hostname,url.port or 443),timeout=8)
+
+
+def fingerprint(pem):
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest().upper()
+
+
+def trust(pem):
+    """Consoles issue their own certificate, and it does not name their address.
+    After a person confirmed it, exactly this certificate is accepted and no other."""
+    context=ssl.create_default_context(cadata=pem or None)
+    if pem:
+        context.check_hostname=False
+        context.verify_flags=(context.verify_flags | ssl.VERIFY_X509_PARTIAL_CHAIN) & ~ssl.VERIFY_X509_STRICT
+    return context
+
+
+@contextmanager
+def opened(settings):
+    import httpx
+    with httpx.Client(verify=trust(settings["ca"]),timeout=10,trust_env=False,follow_redirects=False) as client:
+        def get(path,older=False,**query):
+            if not (OLDER_PATHS if older else PATHS).fullmatch(path) or path.endswith("/clients") and query.get("filter")!=WIRED:
+                raise ValueError()
+            with client.stream("GET",settings["endpoint"]+(OLDER if older else BASE)+path,params=query,
+                               headers={"X-API-KEY":settings["secret"],"Accept":"application/json"}) as response:
+                response.raise_for_status()
+                raw=bytearray()
+                for chunk in response.iter_bytes():
+                    raw.extend(chunk)
+                    if len(raw)>8_000_000:
+                        raise ValueError()
+            return json.loads(raw)
+        yield get
+
+
+def pages(get,path,**query):
+    """All entries, or an error. Half a list would look like missing devices."""
+    rows=[]
+    while True:
+        page=get(path,offset=len(rows),limit=PAGE,**query)
+        rows+=page["data"]
+        if len(rows)>=page["totalCount"]:
+            return rows
+        if not page["data"] or len(rows)>MOST:
+            raise ValueError()
+
+
+def text(value,most=255):
+    if not isinstance(value,str) or "\0" in value or len(value)>most:
+        raise ValueError()
+    return " ".join(value.split())
+
+
+def plain(value):
+    """A MAC address in one way of writing."""
+    mac=re.sub("[-:.]","",value).lower()
+    if not re.fullmatch("[0-9a-f]{12}",mac):
+        raise ValueError()
+    return ":".join(mac[i:i+2] for i in range(0,12,2))
+
+
+def plugged(get,site):
+    """Switch and port by MAC address, or nothing if this console does not say."""
+    import httpx
+    found={}
+    try:
+        place=f"/s/{site['internalReference']}/stat/"
+        for row in get(place+"sta",older=True)["data"]:
+            if row.get("is_wired") and row.get("sw_mac") and type(row.get("sw_port")) is int:
+                found[plain(row["mac"])]=(plain(row["sw_mac"]),row["sw_port"])
+        for row in get(place+"device",older=True)["data"]:
+            up=row.get("uplink") or {}
+            if up.get("uplink_mac") and type(up.get("uplink_remote_port")) is int:
+                found[plain(row["mac"])]=(plain(up["uplink_mac"]),up["uplink_remote_port"])
+    except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+        return {}
+    return found
+
+
+def networks(get,place):
+    """Networks with their VLAN and address range. A console from before they were offered has none to report."""
+    import httpx
+    try:
+        rows=pages(get,place+"/networks")
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code==404:
+            return []
+        raise
+    return [get(place+"/networks/"+str(UUID(row["id"]))) for row in rows]
+
+
+def read(settings):
+    """Records for review, how many of each kind, and what is plugged in by cable."""
+    from attributes import accept
+    from discovery import digest
+    alias,rows,by_id,left_out,wired,ports=settings["cluster"],{},{},0,[],{}
+
+    def add(source,external,name,uplink,fields):
+        ref=digest([LABEL,alias,source,external])
+        if ref in rows:
+            raise ValueError()
+        rows[ref]=dict(ref=ref,provider=LABEL,instance=alias,source=source,external=external,name=name,uplink=uplink,fields=fields)
+        return ref
+
+    with opened(settings) as get:
+        for site in pages(get,"/v1/sites"):
+            place,gateways,ranges="/v1/sites/"+str(UUID(site["id"])),[],[]
+            for device in pages(get,place+"/devices"):
+                if device["state"] in NOT_OURS:
+                    left_out+=1
+                    continue
+                # The MAC address stays when a device is renamed, moved or added again.
+                mac,key=plain(device["macAddress"]),str(UUID(device["id"]))
+                by_id[key]=add("unifi_devices",mac,text(device["name"]) or text(device["model"]) or mac,
+                    (get(place+"/devices/"+key).get("uplink") or {}).get("deviceId"),
+                    accept(LEADS,dict(mac=mac,address=device.get("ipAddress"),maker="Ubiquiti",model=text(device["model"]),
+                        kind=", ".join(KINDS[f] for f in KINDS if f in device["features"]),version=device.get("firmwareVersion"),
+                        location=text(site["name"]),power_state=device["state"].lower().replace("_"," "))))
+                if "gateway" in device["features"]:
+                    gateways.append(key)
+            for network in networks(get,place):
+                if not network["enabled"]:
+                    continue
+                where=network.get("ipv4Configuration") or {}
+                area=ip_network(f"{where['hostIpAddress']}/{where['prefixLength']}",strict=False) if where.get("hostIpAddress") else None
+                # What hands out the addresses and leads to the other networks.
+                through=network.get("deviceId") or (gateways[0] if network["management"]=="GATEWAY" and len(gateways)==1 else None)
+                ref=add("unifi_networks",str(UUID(network["id"])),text(network["name"]) or "VLAN "+str(network["vlanId"]),through,
+                    accept(NETWORK,dict(vlan=network["vlanId"],address_range=str(area) if area else "",location=text(site["name"]))))
+                if area:
+                    ranges.append((area,ref))
+            ranges.sort(key=lambda r:-r[0].prefixlen)
+            on=plugged(get,site)
+            for client in pages(get,place+"/clients",filter=WIRED):
+                if client["type"]!="WIRED":
+                    continue
+                mac,address=plain(client["macAddress"]),client.get("ipAddress") or ""
+                wired.append(dict(name=" ".join(str(client.get("name") or mac).replace("\0","").split())[:255],mac=mac,address=address,
+                    uplink=client["uplinkDeviceId"],port=on.get(mac),
+                    network=next((ref for area,ref in ranges if address and ip_address(address) in area),None)))
+            ports.update(on)
+    macs={row["external"]:ref for ref,row in rows.items() if row["source"]=="unifi_devices"}
+
+    def port(ref,on):
+        """Only if both interfaces name the same switch."""
+        return on[1] if on and ref and macs.get(on[0])==ref else None
+    for row in rows.values():
+        row["uplink"]=by_id.get(row["uplink"])
+        if row["source"]=="unifi_devices":
+            row["port"]=port(row["uplink"],ports.get(row["external"]))
+    for client in wired:
+        client["uplink"]=by_id.get(client["uplink"])
+        client["port"]=port(client["uplink"],client["port"])
+    # What a machine is reached by. The preview keeps only those that are in the inventory already.
+    for client in wired:
+        ref=digest([LABEL,alias,"unifi_clients",client["mac"]])
+        rows[ref]=dict(ref=ref,provider=LABEL,instance=alias,source="unifi_clients",external=client["mac"],name=client["name"],
+                       fields=accept(RULES["unifi_clients"]["attributes"],dict(mac=client["mac"],address=client["address"])))
+    status={source:str(sum(row["source"]==source for row in rows.values())) for source in RULES if source!="unifi_clients"}
+    status["Wired devices"]=str(len(wired))
+    if left_out:
+        status["Not adopted, left out"]=str(left_out)
+    return list(rows.values()),status,wired
+
+
+def discover(settings):
+    """What a connection offers. Machines on a cable only say more about items that are there."""
+    rows, status, _ = read(settings)
+    return [r for r in rows if r["source"] != "unifi_clients"], status
+
+
+CONDITION={"ONLINE":"working","OFFLINE":"problem","CONNECTION_INTERRUPTED":"problem","ISOLATED":"problem"}
+
+
+def live(settings,wanted):
+    """State and load of network devices, and which machines are on a cable right now."""
+    from live import CLOSER,answer,pick
+    from reconcile import signals
+    said,closer={},0
+    with opened(settings) as get:
+        for site in pages(get,"/v1/sites"):
+            place="/v1/sites/"+str(UUID(site["id"]))
+            devices={("unifi_devices",plain(d["macAddress"])):d for d in pages(get,place+"/devices") if d["state"] not in NOT_OURS}
+            own=[(signals("",dict(mac=d["macAddress"],address=d.get("ipAddress"))),d) for d in devices.values()]
+            cables=[(signals("",dict(mac=c["macAddress"],address=c.get("ipAddress"))),c) for c in pages(get,place+"/clients",filter=WIRED)]
+            for key,want in wanted.items():
+                device,by=pick(want,devices,own)
+                if not device:
+                    cable,by=pick(dict(want,records=[]),{},cables)
+                    if cable and not want["records"]:
+                        on=next((d["name"] for d in devices.values() if d["id"]==cable["uplinkDeviceId"]),"")
+                        said[key]=answer("working",cable.get("connectedAt"),"On the network",notes=(["Connected by cable to "+on] if on else [])+(["Address "+str(cable["ipAddress"])] if cable.get("ipAddress") else []),by=by)
+                    continue
+                readings,notes={},[]
+                if device["state"]=="ONLINE" and closer<CLOSER:
+                    closer+=1
+                    at=place+"/devices/"+str(UUID(device["id"]))
+                    now,more=get(at+"/statistics/latest"),get(at)
+                    readings={k:round(now[f]) for k,f in (("cpu_percent","cpuUtilizationPct"),("memory_percent","memoryUtilizationPct"),
+                                                         ("uptime_seconds","uptimeSec")) if type(now.get(f)) in (int,float)}
+                    ports=(more.get("interfaces") or {}).get("ports") or []
+                    if ports:
+                        notes.append(f"{sum(p.get('state')=='UP' for p in ports)} of {len(ports)} ports in use")
+                if device.get("firmwareUpdatable") is True:
+                    notes.append("Newer firmware is available")
+                if device.get("supported") is False:
+                    notes.append("This UniFi version no longer supports it")
+                said[key]=answer(CONDITION.get(device["state"],"unknown"),
+                                 says="" if device["state"] in CONDITION else device["state"].capitalize().replace("_"," "),readings=readings,notes=notes,by=by)
+    return said
+
+
+def test_connection(settings):
+    return saved.test(discover)

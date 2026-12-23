@@ -1,0 +1,8 @@
+{
+  "name":"Generic export",
+  "identity":"id",
+  "label":"name",
+  "category":"class",
+  "fields":{"hostname":"hostname","address":"address","serial":"serial","version":"version"},
+  "classes":{}
+}

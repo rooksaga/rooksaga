@@ -1,0 +1,102 @@
+"""The library that comes with Rooksaga, and an organization's own version of a lesson beside the original.
+
+Only people in a group with this purpose may write one. The group is empty at first, so the product keeps the library
+up to date. Being an administrator is not enough, because an own version stops following the updates."""
+from hashlib import sha256
+import json
+from pathlib import Path
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+import people
+from auth import role
+
+PURPOSE = "lessons"
+LESSONS = json.loads((Path(__file__).parent/"knowledge.json").read_text())
+KNOWN = {l["id"]:l for l in LESSONS}
+if len(KNOWN) != len(LESSONS):
+    raise RuntimeError("Every lesson needs its own id")
+
+
+def mark(lesson):
+    return sha256(json.dumps([lesson["title"],lesson["intro"],lesson["sections"]],ensure_ascii=False).encode()).hexdigest()
+
+
+def versions(db, tenant):
+    return {r["lesson"]:r for r in db.execute("SELECT DISTINCT ON (lesson) * FROM lesson_revision WHERE tenant=%s ORDER BY lesson,revision DESC",(tenant,)).fetchall()}
+
+
+def editors(entries):
+    """The groups that may write, and the people in them."""
+    from tasks import members
+    groups = {k for k,e in entries.items() if e["kind"] == "group" and e["active"] and PURPOSE in e["purposes"]}
+    return groups, set().union(*(members(entries,g) for g in groups)) if groups else set()
+
+
+def may_write(db, user):
+    from articles import directory
+    me = people.person_of(db,user) if role(user) in ("reader","reviewer","administrator") else None
+    return bool(me) and str(me["id"]) in editors(directory(db,user.tenant))[1]
+
+
+def shown(db, user):
+    """Every lesson as people read it here. An own version says so and keeps the original next to it."""
+    own, result = versions(db,user.tenant), []
+    for lesson in LESSONS:
+        r = own.get(lesson["id"])
+        extra = dict(revision=r["revision"] if r else 0,own=None)
+        if r and r["active"]:
+            extra.update(title=r["title"],intro=r["intro"],sections=r["sections"],
+                own=dict(at=r["recorded_at"],changed=r["original"] != mark(lesson),original={k:lesson[k] for k in ("title","intro","sections")}))
+        result.append(lesson | extra | dict(original=mark(lesson)))
+    return result
+
+
+def outdated(db, tenant):
+    """Own versions whose original was changed by an update."""
+    return [r for k,r in versions(db,tenant).items() if r["active"] and k in KNOWN and r["original"] != mark(KNOWN[k])]
+
+
+class Section(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+    title: str = Field(min_length=1,max_length=200,pattern=r"^[^\x00-\x1f]*$")
+    text: str = Field(min_length=1,max_length=6000,pattern=r"^[^\x00]*$")
+
+
+class Own(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+    revision: int = Field(ge=0)
+    original: str = Field(max_length=64)
+    # False: use the original again. The own version stays in the history.
+    own: bool = True
+    title: str = Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
+    intro: str = Field(default="",max_length=2000,pattern=r"^[^\x00]*$")
+    sections: list[Section] = Field(default_factory=list,max_length=30)
+
+
+def register_lessons(app, identity, connect):
+    @app.get("/lessons.js")
+    def script(user=Depends(identity)):
+        return FileResponse("lessons.js",media_type="text/javascript")
+
+    @app.post("/knowledge/lessons/{key}")
+    def save(key:str,o:Own,user=Depends(identity)):
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('lessons'))",(user.tenant,))
+            if not may_write(db,user):
+                raise HTTPException(403,"Only people in the group for the Rooksaga library may change a lesson.")
+            if key not in KNOWN:
+                raise HTTPException(404,"Unknown lesson")
+            last = versions(db,user.tenant).get(key)
+            if o.revision != (last["revision"] if last else 0) or o.original != mark(KNOWN[key]):
+                raise HTTPException(409,"This lesson changed meanwhile. Copy your text and reload.")
+            if o.own and (not o.title or not o.intro or not o.sections):
+                raise HTTPException(422,"Enter a title, an introduction and at least one part.")
+            if not o.own and not (last and last["active"]):
+                raise HTTPException(409,"The original is in use already.")
+            db.execute("""INSERT INTO lesson_revision(tenant,lesson,revision,active,title,intro,sections,original,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (user.tenant,key,o.revision+1,o.own,o.title,o.intro,Jsonb([[s.title,s.text] for s in o.sections]),o.original,user.subject))
+        return dict(revision=o.revision+1)

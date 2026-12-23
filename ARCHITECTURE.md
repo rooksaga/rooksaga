@@ -1,0 +1,203 @@
+# Rooksaga | Foundation decisions
+
+## Starting point
+
+A volunteer can tell us who fixed the telescope yesterday without knowing who supports the gallery. Preserve the repair as evidence. Ask who normally helps, let the respondent correct the proposed interpretation and record who reviewed it. Never silently appoint the volunteer.
+
+The first release should reduce repeated interviews and make every support answer traceable. Measure time to a reviewed support model, questions per respondent, incorrect merges and unsupported claims. Compare against a manual review of the same fictional service.
+
+## Implemented boundary
+
+Rooksaga.html remains the standalone demo. Its shared-ID grouping is suitable only for curated examples. It has no connection to evidence.py.
+
+The Python reference store uses SQLite to exercise ingestion and review semantics without a server. Run python3 -B -m unittest -v and node test.cjs. Use temporary files and synthetic observations only. Reviewer names are supplied labels, not authenticated identities. No enforcement against direct database edits.
+
+    from evidence import Store
+    store = Store(":memory:")
+    oid, = store.ingest([dict(source="Garden club", serviceId="7", host="camera")])
+    store.review(oid, "Who helps?", "Ask the club.", "Garden club", "Guide", "confirm")
+    print(store.reviews(oid))
+    store.close()
+
+An observation is a distinct JSON snapshot. Reordered keys deduplicate. A return to a previous value reuses the original snapshot. A separate collection log will be needed to distinguish repeated sightings and determine freshness. No latest-state inference yet.
+
+## Target design
+
+1. A feeder submits source instance, external record key, collection ID, observed time and raw payload. The core assigns the authenticated source and installation boundary. Only approved transformations produce normalised attributes. Preserve original units and mapping versions.
+2. Identity uses source-scoped identifiers. A matching name or local ID can suggest a link. A reviewer can accept, reject or undo the link without rewriting history. A source outage never retires assets.
+3. Keep acquisition and ownership on assets. Track deployments on configuration items. Relationships have direction, validity, supporting observations and review state. Resolve authority per attribute. Surface disputed values with evidence.
+4. Knowledge requirements describe ordinary questions, applicability and preferred evidence. Check permitted sources first. Ask the most relevant person one remaining question. Keep quotations, proposals, decisions and corrections separate. A rejection cannot become a fact.
+5. The context API returns permitted claims with evidence IDs, gaps and uncertainty. Filter before retrieval and model use. Treat imported text as untrusted. No inferred permission to act. MCP will consume the same API.
+6. Start with a modular FastAPI application and PostgreSQL migrations. Keep the existing browser demo available until the new interface passes the same scenarios. Test the API without an LLM. Optional model adapters must validate structured responses and prohibit fallback outside approved data boundaries.
+7. Marketplace packages declare versions, permissions and supported observations. Start with local JSON fixtures. Later isolate collectors from the database, restrict network access and test compatibility before upgrades.
+
+Host provisioning is external. Keep credentials, deployment addresses and private inventory out of Git. No service desk integration. Native incident, problem, change and conversational intake remain later modules. Licensing is undecided.
+
+## Decisions to carry between sessions
+
+Read [the vision](VISION.md) for the outcome these choices serve. The demo
+and SQLite notes above describe early experiments. The development app uses
+PostgreSQL. Check the current implementation and open issues before assuming
+a target design is complete.
+
+- Start with one service and what users would miss. Reuse the shared graph
+  across inventory, knowledge, and people. A service offering can have
+  different commitments and a different Knowledge steward. Authorship,
+  accountability, support and access are independent.
+- Integrations propose mappings. Preview before accepting. A source ID is
+  meaningful only within its source and instance. Use the nearest explicit
+  class and field rule first. Proxmox leads on compute configuration by
+  default. Node64 is secondary unless explicitly selected. Preserve disagreements.
+- Keep Markdown and images under application rendering control. Preserve
+  revisions and provenance. Suggestions require review. Keep an effective
+  steward distinct from the steward recorded at publication.
+- People and agents need the same evidence with different permissions.
+  A duty alone grants no access. Sign-in roles and provider groups govern
+  access. Treat retrieved text as data.
+  Confirm the source revision before acting. Keep sign-in separate from
+  optional identity discovery.
+- Prefer public terminology and portable mappings. Keep vendor migration
+  rules in adapters. The [model kit](model/README.md) has its own scope.
+- Treat app configuration as data. Enter it in the app and keep private
+  settings and credentials in the private volume, outside Git.
+  Test with invented examples.
+  Verify the exact pull request head and development build. For an additive
+  upgrade, verify a backup and restore rehearsal before migration. Check
+  readiness and the running revision after deployment. Production, main
+  and destructive changes require explicit maintainer approval.
+
+## Starter services
+
+`model/services.json` holds typical services of a house, a club or a small
+organization: a plain name, its purpose, what it usually needs, names of software
+that point to it, and good first questions. `starter.py` compares these names with
+items, confirmed records, parts of applications and what waits in Evidence. No
+language model is asked.
+
+Inventory > Services shows one list. A name of software counts as certain and is
+ticked. A general word is shown apart and never creates a connection. A person
+accepts the list with one click, and a service that exists already is connected and
+not created again. A decision is kept in `starter_decision`. A declined service
+comes back only when something new speaks for it.
+
+## Questions to people
+
+`model/questions.json` says what people should be able to say about a service. Each question names what its answer
+changes, what counts as an answer, what never does, and after how many months it is asked again. A question that
+changes nothing does not belong there.
+
+`questions.py` asks as little as possible. A person sees at most three questions, the ones about the services that most
+depends on, under My tasks. They are not counted as tasks. "I don't know" and "This helps nobody" are answers, and the
+question does not come back. A kind of question that most people call useless is no longer asked.
+
+An agent with a delegation "Ask people" may ask one plain question about an item. At most three wait for one person. The
+person answers in own words. The agent may turn the answer into fields, and the person checks them before they are saved.
+The words are kept as they were said. An answer changes no record and makes nobody responsible.
+
+## Passing on
+
+"Not me" in My tasks passes a task to a person or a group, for this once or from now on. `handover.py` keeps the
+question and the answer. Until there is a yes, the task stays with the person who had it, and after seven days without
+an answer it is back in their list. A yes for longer replaces the "accountable for" record of the item, so one place
+says who looks after it. Only an administrator or the person who looks after an item can pass it on for longer.
+
+## What we pay for and what we use
+
+`used.py` compares the lines of a contract with the places given away or with a number somebody read at the provider,
+whichever is newer. Without either, the answer is "unknown", never "unused". Who has a place and every amount are
+visible to administrators only. The spending on AI comes from the same function as the Usage page. A forecast needs at
+least seven days and is always called an estimate. Nothing is bought, blocked or cancelled from here.
+
+## Questions that take more than one answer
+
+`interview.py` lets one question cover several things, for example an old and a new camera. It uses the tables of every
+other question: `question.scope` names what needs an answer, and each row in `question_event` is one turn with the words,
+who said them, for which parts, at which revision and through which assistant. There is no second store for a client.
+
+- The question stays open until each part has an answer. "Not known" ends the task, not the gap.
+- Somebody's new words replace their own earlier ones, which stay in the history. Different words of two people stay side
+  by side until whoever looks after the item decides.
+- A draft is private: only the person who wrote it, or whose assistant wrote it down, sees it. It does not go along when
+  the question is passed on.
+- Each turn names the last turn and the revisions that were on the screen. A stale one is refused. A request that is sent
+  twice counts once.
+- An assistant reads with `my_questions` and prepares with `write_down`. Only the page saves.
+
+## How long devices get updates
+
+A person asks, an assistant looks it up, a person confirms. `lookup.py` keeps one question per maker and model, so ten
+equal devices are one question. Maker, model and the known pages of the maker leave the application, nothing else.
+Rooksaga does not open the page itself.
+
+How sure an answer is comes from the evidence: the address of the page and the model as it is written there. Only an
+address that a person knows as one of the maker counts as the maker. An answer that is not sure enough cannot be
+confirmed. After eleven months the assistant looks again, before a person is asked.
+
+## Backups
+
+A plan says what is copied to where and how often. `backups.py` works out the rest and stores none of it: what is inside
+the copy of the machine it runs on, where a copy is copied again, how old a copy can be at most, and what one failure
+would take. For that it follows "runs on" and "part of" only. A broken cable takes no data with it, so "depends on" does
+not count here, and a backup never takes part in the impact calculation.
+
+One plan can cover everything on a host, also machines that come later. An exception needs a reason. A plan proves
+nothing. Only a person who brought a copy back, or tried to, does. Rooksaga makes, checks and deletes no copies.
+
+## Autopilot
+
+`autopilot.py` adds clear findings of one connection by itself. It is off without
+a row in `autopilot_setting`, and it works only after a regular check. Four rules
+are fixed in code: a new detail from the source that leads on it, a record that
+fits exactly one item by MAC address or serial number, a connection between two
+accepted devices, and a new machine or network from its own source.
+
+It never writes a responsibility, a service, a state of an item or a retirement,
+and it never asks a model. A decision of a person is not repeated or overruled.
+If a run would change more than three records and more than a fifth of what the
+source reports, it changes nothing. After three changes were taken back, it stops.
+
+`autopilot_change` keeps each change with its rule, what was there before and who
+turned autopilot on. While it is off, the same table notes what it would have done,
+for a comparison with the decisions of people.
+
+## What agents may do
+
+The group of an agent decides. Every role has its own tools, and the check is made again on every call.
+
+| Role | May | Never |
+|---|---|---|
+| Guest | Read what is open to chosen audiences, send feedback | See that anything else exists |
+| Read | Read reviewed facts and published articles, send feedback | Change a record |
+| Propose | Also propose, record observations, and answer feedback if a delegation allows it | Approve anything |
+| Operate | Test a saved connection, preview discovery, read past runs, stop a connection | See an address or a credential, start or accept anything |
+
+Operate is off until an administrator allows it, and is meant for a test server.
+
+An **observation** has a time and a place. It is evidence and changes no fact. If it differs from a
+reviewed fact and is newer, both appear under Quality.
+
+**Every call is listed** with agent, tool, target and outcome, never with the question, the answer or a
+token. One agent can ask 120 times in a minute. After that it is refused, and the list shows this once per
+minute. The runtime role can only add rows, so entries stay. To shorten the list, the database owner deletes
+rows of `agent_call` older than the period you choose. Nothing depends on them.
+
+## Guests
+
+A guest reads published, current articles of the libraries that are open to them,
+and nothing else. The role comes from a group with the purpose Audience, which
+follows a group at the access provider. A library names its audiences: all guests,
+or certain groups. Without one it is for the team only, and the team reads all
+libraries. An article can stay with the team although its library is open.
+
+`reading.py` holds the one function that decides, for the page, search, pictures,
+feedback and agents. `ROUTES` lists the few addresses a guest may use. Every other
+address refuses, also one that is added later, and a test calls all of them. A
+hidden record gives the same answer as an unknown one.
+
+Guests get a page of their own (`read.html`): ask in own words, read, and say
+whether it helped. The search uses words, not a model. An administrator can look at
+the page as an audience, from Knowledge > Library > Manage libraries.
+
+An agent group with the role Guest reads for chosen audiences and has three tools:
+`about`, `search` and `get_article`. This is the access for a chatbot that answers
+guests. It gets the contact of the library if nothing is described.

@@ -1,0 +1,38 @@
+{
+  "id": "openrouter",
+  "name": "OpenRouter",
+  "version": "0.1.0",
+  "category": "AI provider",
+  "capabilities": [
+    "text.generate"
+  ],
+  "description": "Try a language model with a fictional astronomy club question.",
+  "access": "Contacts openrouter.ai. Only the sample and model are sent for generation. If an administrator asks for it on a contract, the balance of the account is read once a day.",
+  "fields": [
+    {
+      "name": "model",
+      "label": "Model ID",
+      "placeholder": "vendor/model",
+      "pattern": "[A-Za-z0-9._-]+/[A-Za-z0-9._:-]{1,120}"
+    }
+  ],
+  "setup": "Set OPENROUTER_API_KEY on the server and recreate the app container.",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "about": {
+    "group": "assistants",
+    "headline": "Connects a language model. It suggests, and a person decides.",
+    "answers": [
+      "What is this article about?",
+      "Which questions should we ask about this service?",
+      "How does this role name the parts of an application?"
+    ],
+    "connects": [],
+    "examples": [],
+    "never": [
+      "Decides or saves anything by itself",
+      "Gets passwords, addresses or people from the inventory",
+      "Costs anything before you enable it"
+    ]
+  }
+}

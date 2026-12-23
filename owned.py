@@ -1,0 +1,512 @@
+"""Things we own and contracts we pay for, and which services depend on them.
+
+An asset is the device, an item is what it does: when a device is replaced, the item keeps its history. Neither
+assets nor contracts take part in the impact calculation, they only use its answer. Amounts are whole cents."""
+import calendar
+from datetime import date, timedelta
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+from impact import impact
+from integrations import manager
+from inventory import parents, retired, snapshot
+
+KINDS = ("Computer","Storage","Part","Network device","Phone or tablet","Screen or sound","Sensor or controller","Household device","Other")
+STATES = ("ordered","in stock","in use","in repair","retired","disposed")
+GONE = ("retired","disposed")
+PERIODS = {1:"month",3:"3 months",6:"6 months",12:"year",24:"2 years",36:"3 years"}
+# Only administrators see these. Everyone else learns that the record exists, not what it costs or its numbers.
+PRIVATE = {"asset":("serial","supplier","amount","currency","receipt","note"),
+           "contract":("customer","contact","amount","currency","period","usage_based","lines","counts","payment","document","note")}
+SOON = 30
+UNCONFIRMED = timedelta(days=365)
+Text = Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
+Link = Field(default="",max_length=500,pattern=r"^(https://[^\s<>\"]+)?$")
+Money = Field(default=None,ge=0,le=10**12)
+Currency = Field(default="",pattern=r"^([A-Z]{3})?$")
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+
+
+class Asset(Strict):
+    name: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
+    kind: Literal[KINDS]
+    state: Literal[STATES] = "in stock"
+    quantity: int = Field(default=1,ge=1,le=100000)
+    maker: str = Text
+    model: str = Text
+    serial: str = Text
+    bought_on: date | None = None
+    supplier: str = Text
+    amount: int | None = Money
+    currency: str = Currency
+    warranty_until: date | None = None
+    warranty_from: Literal["","receipt","maker","estimate"] = ""
+    replace_on: date | None = None
+    updates: Literal["","full","security","ended"] = ""
+    updates_until: date | None = None
+    updates_from: str = Link
+    place: str = Field(default="",max_length=128)
+    party: UUID | None = None
+    part_of: UUID | None = None
+    receipt: str = Link
+    note: str = Field(default="",max_length=1000,pattern=r"^[^\x00]*$")
+
+
+class Line(Strict):
+    name: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
+    quantity: int = Field(default=1,ge=1,le=100000)
+
+
+class Pays(Strict):
+    kind: Literal["item","asset"]
+    ref: str = Field(min_length=1,max_length=128)
+
+
+class Contract(Strict):
+    name: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
+    provider: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
+    website: str = Link
+    contact: str = Text
+    customer: str = Text
+    holder: str = Text
+    party: UUID | None = None
+    state: Literal["active","ended"] = "active"
+    start: date | None = None
+    end: date | None = None
+    renewal: Literal["automatic","by hand","none","prepaid"] = "automatic"
+    renews_on: date | None = None
+    renew_months: Literal[tuple(PERIODS)] | None = None
+    notice_days: int = Field(default=0,ge=0,le=730)
+    amount: int | None = Money
+    currency: str = Currency
+    period: Literal[tuple(PERIODS)] | None = None
+    usage_based: bool = False
+    payment: str = Field(default="",max_length=60,pattern=r"^[^\x00-\x1f]*$")
+    payment_ends: date | None = None
+    lines: list[Line] = Field(default_factory=list,max_length=40)
+    # "ai": the model calls of this application are paid by it.
+    counts: Literal["","ai"] = ""
+    pays_for: list[Pays] = Field(default_factory=list,max_length=60)
+    document: str = Link
+    note: str = Field(default="",max_length=1000,pattern=r"^[^\x00]*$")
+
+
+class SaveAsset(Asset):
+    record: UUID | None = None
+    revision: int = Field(default=0,ge=0)
+    two_devices: bool = False
+
+
+class SaveContract(Contract):
+    record: UUID | None = None
+    revision: int = Field(default=0,ge=0)
+
+
+class Use(Strict):
+    use: int = Field(ge=0)
+    item: str | None = Field(default=None,max_length=128)
+    since: date
+
+
+class Replace(Strict):
+    revision: int = Field(gt=0)
+    use: int = Field(gt=0)
+    by: UUID
+    by_revision: int = Field(gt=0)
+    since: date
+
+
+class Keep(Strict):
+    revision: int = Field(gt=0)
+
+
+def refuse(status, text):
+    raise HTTPException(status,text)
+
+
+# What records did not have when they were saved.
+LATER = dict(asset=dict(updates="",updates_until=None,updates_from="",updates_checked=None),contract=dict(counts=""))
+
+
+def records(db, tenant):
+    return {str(r["record"]):dict(LATER[r["kind"]] | r["body"],record=str(r["record"]),type=r["kind"],revision=r["revision"],actor=r["actor"],confirmed=r["recorded_at"])
+            for r in db.execute("""SELECT DISTINCT ON (record) record,kind,revision,body,actor,recorded_at FROM owned_revision
+                WHERE tenant=%s ORDER BY record,revision DESC""",(tenant,))}
+
+
+def kept(row):
+    """What an asset keeps when only a part of it changes, also the day somebody looked at its updates."""
+    return {k:row[k] for k in (*Asset.model_fields,"updates_checked")}
+
+
+def updated(db, tenant, actor, record, row, news):
+    """A confirmed answer about its updates. The caller holds the lock."""
+    db.execute("INSERT INTO owned_revision(tenant,record,kind,revision,body,actor) VALUES (%s,%s,'asset',%s,%s,%s)",
+               (tenant,record,row["revision"]+1,Jsonb(kept(row)|news),actor))
+
+
+def uses(db, tenant):
+    """Per asset every change of its use, the latest last."""
+    result = {}
+    for r in db.execute("SELECT id,asset,item,since,actor,recorded_at FROM asset_use WHERE tenant=%s ORDER BY id",(tenant,)):
+        result.setdefault(str(r["asset"]),[]).append(r)
+    return result
+
+
+def day(text):
+    return date.fromisoformat(text) if text else None
+
+
+def today_of(db):
+    return db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+
+
+def later(start, months):
+    """The same day some months later, or the last day of a shorter month."""
+    n = start.year*12+start.month-1+months
+    year, month = divmod(n,12)
+    return date(year,month+1,min(start.day,calendar.monthrange(year,month+1)[1]))
+
+
+def cancel_by(c):
+    """The last day to cancel. Only an automatic renewal needs a cancellation."""
+    if c["renewal"] != "automatic" or not c["renews_on"]:
+        return None
+    return day(c["renews_on"])-timedelta(days=c["notice_days"])
+
+
+def cost(c):
+    """Per year and per month, each rounded on its own. A single payment has neither."""
+    if c["amount"] is None or not c["period"]:
+        return None
+    return dict(year=round(c["amount"]*12/c["period"]),month=round(c["amount"]/c["period"]),currency=c["currency"])
+
+
+def services(state, ref, cache):
+    """Services that rely on an item, and the item itself if it is one."""
+    if ref not in state["item"]:
+        return []
+    if ref not in cache:
+        rows = [(ref,state["item"][ref])] if not retired(state,ref) else []
+        rows += [(a["item"],state["item"][a["item"]]) for a in impact(state,ref)["affected"]]
+        cache[ref] = [dict(id=k,name=i["name"]) for k,i in rows if "Service" in parents(state["class"],i["category"])]
+    return cache[ref]
+
+
+def relies(state, everything, used, c, cache):
+    """Services behind a contract, and whether it still pays for anything."""
+    found, alive = {}, False
+    for p in c["pays_for"]:
+        if p["kind"] == "asset":
+            asset = everything.get(p["ref"])
+            alive |= bool(asset) and asset["state"] not in GONE
+            ref = used[p["ref"]][-1]["item"] if used.get(p["ref"]) else None
+        else:
+            ref = p["ref"]
+            alive |= ref in state["item"] and not retired(state,ref)
+        for s in services(state,ref,cache) if ref else []:
+            found[s["id"]] = s
+    return sorted(found.values(),key=lambda s:s["name"].casefold()), bool(c["pays_for"]) and not alive
+
+
+def dates(r):
+    """Every date that ends something, with what to do about it."""
+    if r["type"] == "asset":
+        if r["state"] in GONE:
+            return []
+        rows = [("warranty_until","Warranty ends"),("replace_on","Planned replacement"),
+                ("updates_until","Security updates end" if r["updates"] == "security" else "Updates end")]
+        return [dict(what=text,on=day(r[k])) for k,text in rows if r[k]]
+    if r["state"] == "ended":
+        return []
+    rows = [("Last day to cancel",cancel_by(r)),("Contract ends",day(r["end"])),("Payment method ends",day(r["payment_ends"])),
+            ({"automatic":"Renews by itself","by hand":"Must be renewed","prepaid":"Paid until"}.get(r["renewal"]),day(r["renews_on"]))]
+    return [dict(what=text,on=on) for text,on in rows if text and on]
+
+
+def waiting(db, tenant, today):
+    """Decisions about contracts and devices that are due within a month."""
+    from articles import directory
+    from used import Usage
+    state, everything, used, cache = snapshot(db,tenant), records(db,tenant), uses(db,tenant), {}
+    usage = Usage(db,tenant,state,directory(db,tenant),today)
+    for key,r in everything.items():
+        near = [d for d in dates(r) if d["on"] <= today+timedelta(days=SOON) and d["what"] != "Renews by itself"]
+        if r["type"] == "asset":
+            ref = used[key][-1]["item"] if used.get(key) else None
+            known = services(state,ref,cache) if ref else []
+            if not near and r["state"] not in GONE and r["updates"] in ("full","security") and r["updates_checked"] and today-day(r["updates_checked"]) >= UNCONFIRMED:
+                near = [dict(what="Updates not checked for a year. Does it still get them",on=day(r["updates_checked"])+UNCONFIRMED)]
+        else:
+            known = relies(state,everything,used,r,cache)[0]
+            if r["state"] == "active":
+                near += usage.urgent(key,r)
+            if not near and r["state"] == "active" and today-r["confirmed"].date() >= UNCONFIRMED:
+                near = [dict(what="Not confirmed for a year. Are dates and price still right",on=r["confirmed"].date()+UNCONFIRMED)]
+        if near:
+            first = min(near,key=lambda d:d["on"])
+            yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,**first)
+
+
+def for_item(db, tenant, state, key, boss):
+    """Devices behind an item, now and earlier, and the contracts that pay for it."""
+    everything, used, devices, ended = records(db,tenant), uses(db,tenant), [], []
+    for asset,steps in used.items():
+        for n,s in enumerate(steps):
+            if s["item"] == key:
+                until = steps[n+1]["since"] if n+1 < len(steps) else None
+                a = everything[asset]
+                (ended if until else devices).append(dict(record=asset,name=a["name"],kind=a["kind"],since=s["since"],until=until,updates=a["updates"]))
+    contracts = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if boss else None,usage_based=c["usage_based"] if boss else None,
+                      shared=len(c["pays_for"]) > 1) for k,c in everything.items() if c["type"] == "contract" and c["state"] == "active" and dict(kind="item",ref=key) in c["pays_for"]]
+    return dict(devices=devices,earlier=sorted(ended,key=lambda d:d["until"],reverse=True),contracts=contracts)
+
+
+# Things one can touch. A machine that runs on another one, a network or a program is not one of them.
+TOUCH = {"Network device":"Network device","Storage system":"Storage","Host":"Computer","Connected device":"Sensor or controller"}
+
+
+def without_device(state, everything, used):
+    """Items that must have a device behind them, and no asset says which one. With what the sources already know about it."""
+    has = {steps[-1]["item"] for key,steps in used.items() if steps and everything.get(key,{}).get("type") == "asset"}
+    result = []
+    for key,item in state["item"].items():
+        kind = next((TOUCH[c] for c in parents(state["class"],item["category"]) if c in TOUCH),None)
+        if not kind or key in has or item.get("life",{}).get("state","active") in ("planned","retired","archived"):
+            continue
+        rows = [item["fields"]]+[(state["source"][ref].get("raw") or state["source"][ref]["fields"]) for ref,l in state["link"].items() if l.get("target") == key and ref in state["source"]]
+        said = lambda field:next((" ".join(str(r[field]).split())[:200] for r in rows if r.get(field)),"")
+        result.append(dict(item=key,name=item["name"][:120],kind=kind,maker=said("maker"),model=said("model"),place=item["place"] or ""))
+    return sorted(result,key=lambda r:(r["kind"],r["name"].casefold(),r["item"]))
+
+
+class Chosen(Strict):
+    items: list[str] = Field(min_length=1,max_length=500)
+
+
+def register_owned(app, identity, connect):
+    from articles import directory
+    from used import Usage
+
+    def administrator(user=Depends(identity)):
+        if not manager(user):
+            refuse(403,"Administrator required")
+        return user
+
+    def lock(db, tenant):
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('owned'))",(tenant,))
+
+    def current(db, user, key, kind, revision):
+        row = records(db,user.tenant).get(str(key))
+        if not row or row["type"] != kind:
+            refuse(404,"Unknown record")
+        if row["revision"] != revision:
+            refuse(409,"Someone changed this meanwhile. Reload before saving.")
+        return row
+
+    def write(db, user, key, kind, revision, body):
+        db.execute("INSERT INTO owned_revision(tenant,record,kind,revision,body,actor) VALUES (%s,%s,%s,%s,%s,%s)",
+                   (user.tenant,key,kind,revision,Jsonb(body),user.subject))
+        return dict(record=key,revision=revision)
+
+    def body_of(row, model):
+        return {k:row[k] for k in model.model_fields}
+
+    def check(db, user, state, everything, new, before):
+        """Rules for both kinds. A person or place that was there before may stay, also when it is closed today."""
+        entries = directory(db,user.tenant)
+        if new.party and str(new.party) != (before or {}).get("party") and not entries.get(str(new.party),{}).get("active"):
+            refuse(422,"Choose an active person or group.")
+        if (new.amount is None) != (not new.currency):
+            refuse(422,"An amount needs a currency, such as EUR.")
+
+    @app.get("/owned.js")
+    def script(user=Depends(identity)):
+        return FileResponse("owned.js",media_type="text/javascript")
+
+    @app.get("/owned")
+    def show(user=Depends(identity)):
+        boss = manager(user)
+        with connect() as db:
+            state, everything, used, cache = snapshot(db,user.tenant), records(db,user.tenant), uses(db,user.tenant), {}
+            entries = directory(db,user.tenant)
+            today = today_of(db)
+            usage = Usage(db,user.tenant,state,entries,today)
+            compared = {k:usage.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss else {}
+        rows = {"asset":[],"contract":[]}
+        for key,r in everything.items():
+            shown = {k:v for k,v in r.items() if boss or k not in PRIVATE[r["type"]] and k != "actor"}
+            shown["responsible"] = entries[r["party"]]["name"] if r["party"] in entries else None
+            if r["type"] == "asset":
+                steps = used.get(key,[])
+                now = steps[-1]["item"] if steps else None
+                shown.update(use=steps[-1]["id"] if steps else 0,item=now,services=services(state,now,cache) if now else [],
+                             uses=[dict(item=s["item"],name=state["item"][s["item"]]["name"] if s["item"] else None,since=s["since"]) for s in steps],
+                             place_name=state["place"].get(r["place"],{}).get("name"),dates=dates(r))
+            else:
+                known, idle = relies(state,everything,used,r,cache)
+                shown.update(services=known,idle=idle,cancel_by=cancel_by(r),dates=[d for d in dates(r) if boss or d["what"] != "Payment method ends"],
+                             pays=[dict(p,name=(everything.get(p["ref"]) or {}).get("name") if p["kind"] == "asset" else state["item"].get(p["ref"],{}).get("name")) for p in r["pays_for"]])
+                shown.pop("payment_ends",None) if not boss else None
+                if boss:
+                    shown.update(cost=cost(r),usage=compared[key])
+            rows[r["type"]].append(shown)
+        for kind in rows:
+            rows[kind].sort(key=lambda r:(r["name"].casefold(),r["record"]))
+        return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],kinds=KINDS,states=STATES,periods=PERIODS,
+                    people={k:e["name"] for k,e in entries.items() if e["active"]})
+
+    @app.get("/owned/item/{ref}")
+    def of_item(ref:str,user=Depends(identity)):
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            if ref not in state["item"]:
+                refuse(404,"Unknown item")
+            return for_item(db,user.tenant,state,ref,manager(user))
+
+    @app.post("/owned/assets")
+    def save_asset(a:SaveAsset,user=Depends(administrator)):
+        with connect() as db:
+            lock(db,user.tenant)
+            state, everything = snapshot(db,user.tenant), records(db,user.tenant)
+            before = current(db,user,a.record,"asset",a.revision) if a.record else None
+            if not a.record and a.revision:
+                refuse(409,"Reload before saving.")
+            check(db,user,state,everything,a,before)
+            if a.place and a.place not in state["place"]:
+                refuse(422,"Choose a place from the list.")
+            if a.warranty_until and not a.warranty_from:
+                refuse(422,"Say where the warranty date comes from: receipt, maker or estimate.")
+            if a.updates_until and not (a.updates and a.updates_from):
+                refuse(422,"Say which updates it gets, and add the page this date comes from.")
+            at, seen = str(a.part_of) if a.part_of else None, {str(a.record)}
+            while at:
+                if at in seen or everything.get(at,{}).get("type") != "asset":
+                    refuse(422,"Choose another device that this one is a part of.")
+                seen.add(at)
+                at = everything[at]["part_of"]
+            if a.serial and not a.two_devices and (not before or before["serial"].casefold() != a.serial.casefold()):
+                same = next((r for k,r in everything.items() if r["type"] == "asset" and k != str(a.record) and r["serial"].casefold() == a.serial.casefold()),None)
+                if same:
+                    refuse(409,f"“{same['name']}” has this serial number already. Is it the same device?")
+            steps = uses(db,user.tenant).get(str(a.record),[])
+            if a.state in GONE and steps and steps[-1]["item"]:
+                refuse(422,"End its use first, or replace it.")
+            body = a.model_dump(mode="json",exclude={"record","revision","two_devices"})
+            same = before and all(before[k] == body[k] for k in ("updates","updates_until","updates_from"))
+            # The day somebody looked. Other changes to the record do not count as looking.
+            body["updates_checked"] = (before["updates_checked"] if same else str(db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"])) if a.updates else None
+            return write(db,user,a.record or uuid4(),"asset",a.revision+1,body)
+
+    @app.post("/owned/assets/{record}/checked")
+    def checked(record:UUID,k:Keep,user=Depends(administrator)):
+        with connect() as db:
+            lock(db,user.tenant)
+            row = current(db,user,record,"asset",k.revision)
+            if not row["updates"]:
+                refuse(422,"First say which updates this device gets.")
+            today = str(db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"])
+            return write(db,user,record,"asset",row["revision"]+1,kept(row)|dict(updates_checked=today))
+
+    def new_use(db, user, asset, item, since, steps):
+        today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+        if since > today or steps and since < steps[-1]["since"]:
+            refuse(422,"Choose a day that is not in the future and not before its last change.")
+        db.execute("INSERT INTO asset_use(tenant,asset,item,since,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,asset,item,since,user.subject))
+
+    @app.get("/owned/suggested")
+    def suggested(user=Depends(administrator)):
+        with connect() as db:
+            return dict(assets=without_device(snapshot(db,user.tenant),records(db,user.tenant),uses(db,user.tenant)))
+
+    @app.post("/owned/suggested")
+    def accept(c:Chosen,user=Depends(administrator)):
+        """One asset for each chosen item, in use from today. Price, serial number and warranty can follow or stay empty."""
+        with connect() as db:
+            lock(db,user.tenant)
+            open_ = {r["item"]:r for r in without_device(snapshot(db,user.tenant),records(db,user.tenant),uses(db,user.tenant))}
+            if len(set(c.items)) != len(c.items) or not set(c.items) <= set(open_):
+                refuse(409,"This list changed. Look at it again.")
+            today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+            for key in c.items:
+                body = Asset(**{k:v for k,v in open_[key].items() if k != "item"},state="in use").model_dump(mode="json") | dict(updates_checked=None)
+                new_use(db,user,write(db,user,uuid4(),"asset",1,body)["record"],key,today,[])
+            return dict(added=len(c.items))
+
+    @app.post("/owned/assets/{record}/use")
+    def use(record:UUID,u:Use,user=Depends(administrator)):
+        with connect() as db:
+            lock(db,user.tenant)
+            row, state = records(db,user.tenant).get(str(record)), snapshot(db,user.tenant)
+            steps = uses(db,user.tenant).get(str(record),[])
+            if not row or row["type"] != "asset":
+                refuse(404,"Unknown record")
+            if (steps[-1]["id"] if steps else 0) != u.use:
+                refuse(409,"Someone changed this meanwhile. Reload before saving.")
+            now = steps[-1]["item"] if steps else None
+            if u.item == now:
+                refuse(422,"Nothing would change.")
+            if u.item and (u.item not in state["item"] or retired(state,u.item)):
+                refuse(422,"Choose an item that is not retired.")
+            if u.item and row["state"] in GONE:
+                refuse(422,"This device is retired.")
+            new_use(db,user,record,u.item,u.since,steps)
+            return write(db,user,record,"asset",row["revision"]+1,kept(row)|dict(state="in use" if u.item else "in stock"))
+
+    @app.post("/owned/assets/{record}/replace")
+    def replace(record:UUID,r:Replace,user=Depends(administrator)):
+        """The old device is retired, the new one takes over. The item is not touched."""
+        with connect() as db:
+            lock(db,user.tenant)
+            old, new = current(db,user,record,"asset",r.revision), current(db,user,r.by,"asset",r.by_revision)
+            used = uses(db,user.tenant)
+            steps, others = used.get(str(record),[]), used.get(str(r.by),[])
+            if not steps or steps[-1]["id"] != r.use or not steps[-1]["item"]:
+                refuse(409,"This device is not in use any more. Reload.")
+            if new["state"] in GONE or others and others[-1]["item"] or r.by == record:
+                refuse(422,"Choose a device that is not in use.")
+            if retired(snapshot(db,user.tenant),steps[-1]["item"]):
+                refuse(422,"The item is retired. End the use instead.")
+            new_use(db,user,record,None,r.since,steps)
+            new_use(db,user,r.by,steps[-1]["item"],r.since,others)
+            write(db,user,record,"asset",old["revision"]+1,kept(old)|dict(state="retired"))
+            return write(db,user,r.by,"asset",new["revision"]+1,kept(new)|dict(state="in use"))
+
+    @app.post("/owned/contracts")
+    def save_contract(c:SaveContract,user=Depends(administrator)):
+        with connect() as db:
+            lock(db,user.tenant)
+            state, everything = snapshot(db,user.tenant), records(db,user.tenant)
+            before = current(db,user,c.record,"contract",c.revision) if c.record else None
+            if not c.record and c.revision:
+                refuse(409,"Reload before saving.")
+            check(db,user,state,everything,c,before)
+            if c.start and c.end and c.end < c.start:
+                refuse(422,"The end must follow the start.")
+            if c.renewal in ("automatic","by hand") and not (c.renews_on and c.renew_months):
+                refuse(422,"Enter when it renews next and for how long.")
+            kept = (before or {}).get("pays_for",[])
+            for p in c.pays_for:
+                there = p.ref in state["item"] if p.kind == "item" else everything.get(p.ref,{}).get("type") == "asset"
+                if not there and p.model_dump() not in kept:
+                    refuse(422,"Choose what it pays for from the list.")
+            return write(db,user,c.record or uuid4(),"contract",c.revision+1,c.model_dump(mode="json",exclude={"record","revision"}))
+
+    @app.post("/owned/contracts/{record}/keep")
+    def keep(record:UUID,k:Keep,user=Depends(administrator)):
+        """It stays for another period: the next renewal moves. Nothing is renewed or paid from here."""
+        with connect() as db:
+            lock(db,user.tenant)
+            row = current(db,user,record,"contract",k.revision)
+            if row["state"] == "ended" or not row["renews_on"] or not row["renew_months"]:
+                refuse(422,"This contract has no renewal to move.")
+            return write(db,user,record,"contract",row["revision"]+1,
+                         body_of(row,Contract)|dict(renews_on=later(day(row["renews_on"]),row["renew_months"]).isoformat()))

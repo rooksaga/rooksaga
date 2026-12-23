@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - records:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: ${ROOKSAGA_IMAGE:?Use the release updater}
+    command: ["python", "migrate.py"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    volumes:
+      - app_private:/var/lib/muninn-private
+    image: ${ROOKSAGA_IMAGE:?Use the release updater}
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      PGHOST: db
+      PGUSER: muninn_runtime
+      PGDATABASE: postgres
+      PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      APP_STORE_TENANT: ${APP_STORE_TENANT:-}
+      APP_STORE_ADMIN: ${APP_STORE_ADMIN:-}
+      KNOWLEDGE_AGENT: ${KNOWLEDGE_AGENT:-}
+      GRAPH_AGENTS: ${GRAPH_AGENTS:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      NODE64_URL: ${NODE64_URL:-}
+      NODE64_MCP_TOKEN: ${NODE64_MCP_TOKEN:-}
+      AUTH_PLUGIN: ${AUTH_PLUGIN:-basic}
+      ACCOUNTS: ${ACCOUNTS:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_ORIGIN: ${OIDC_ORIGIN:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_GROUP: ${OIDC_GROUP:-}
+      OIDC_READER_GROUP: ${OIDC_READER_GROUP:-}
+      OIDC_REVIEWER_GROUP: ${OIDC_REVIEWER_GROUP:-}
+      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
+      OIDC_AGENT_GROUP: ${OIDC_AGENT_GROUP:-}
+      OIDC_TENANT: ${OIDC_TENANT:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  app_private:
+  records:

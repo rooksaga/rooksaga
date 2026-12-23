@@ -1,0 +1,298 @@
+"""Private development API. Credentials identify an installation and reviewer."""
+import json
+import os
+from auth import install_auth, role
+from sessions import register_sessions
+from sign_in_check import register_check
+from integrations import register
+from inventory import register_inventory
+from exchange import register_exchange
+from impact import register_impact
+from attributes import register_attributes
+from findings import register_findings
+from wiring import register_wiring
+from live import register_live
+from starter import register_starter
+from autopilot import register_autopilot
+from reading import register_reading
+from offers import register_offers
+from questions import register_questions
+from backups import register_backups
+from lookup import register_lookup
+from leaving import register_leaving
+from used import register_used
+from ends import register_ends
+from compared import register_compared
+from handover import register_handover
+from successor import register_successor
+from logs import register_logs
+from move import register_move
+from told import register_told
+from said import register_said
+from lessons import register_lessons
+from mentions import register_mentions
+from people import register_people
+from reconcile import collisions
+from tasks import register_tasks
+from overview import register_overview
+from mypage import register_mypage
+from personal import register_personal
+from interview import register_interview
+from quality import register_quality
+from proposals import register_proposals
+from feedback import register_feedback
+from owned import register_owned
+from libraries import register_libraries
+from components import register_components
+from installed import register_installed
+from agents import register_agents
+from mcp_server import PATH as MCP, lifespan, register_mcp
+from schedule import register_schedule, worker
+from articles import register_articles
+from usage import register_usage
+from apps import openrouter
+from shared_graph import protected, register_graph
+
+import psycopg
+from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse, JSONResponse
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+
+from evidence import required
+
+def connect():
+    return psycopg.connect(row_factory=dict_row, connect_timeout=4)
+
+
+# The generated API pages would answer without a sign-in.
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan(connect, worker(connect)))
+identity = protected(install_auth(app, connect))
+register_check(app, identity, connect)
+register_sessions(app, identity, connect)
+register_graph(app,identity,connect)
+# Before the App Store, whose general address would take the connection form of this app.
+register_logs(app, identity, connect)
+register(app, identity, connect)
+register_inventory(app, identity, connect)
+register_exchange(app, identity, connect)
+register_impact(app, identity, connect)
+register_schedule(app, identity, connect)
+register_findings(app, identity, connect)
+register_wiring(app, identity, connect)
+register_live(app, identity, connect)
+register_starter(app, identity, connect)
+register_autopilot(app, identity, connect)
+register_reading(app, identity, connect)
+register_offers(app, identity, connect)
+register_questions(app, identity, connect)
+register_backups(app, identity, connect)
+register_lookup(app, identity, connect)
+register_leaving(app, identity, connect)
+register_used(app, identity, connect)
+register_handover(app, identity, connect)
+register_successor(app, identity, connect)
+register_mentions(app, identity, connect)
+register_lessons(app, identity, connect)
+register_told(app, identity, connect)
+register_said(app, identity, connect)
+register_ends(app, identity, connect)
+register_move(app, identity, connect)
+register_compared(app, identity, connect)
+register_attributes(app, identity)
+register_people(app, identity, connect)
+register_tasks(app, identity, connect)
+register_overview(app, identity, connect)
+register_mypage(app, identity, connect)
+register_personal(app, identity, connect)
+register_interview(app, identity, connect)
+register_quality(app, identity, connect)
+register_proposals(app, identity, connect)
+register_feedback(app, identity, connect)
+register_owned(app, identity, connect)
+register_libraries(app, identity, connect)
+register_components(app, identity, connect)
+register_installed(app, identity, connect)
+register_agents(app, identity, connect)
+register_mcp(app, connect)
+register_articles(app, identity, connect)
+register_usage(app, identity, connect)
+
+
+@app.exception_handler(openrouter.BudgetExhausted)
+def budget_exhausted(request, exc):
+    return JSONResponse({"detail": exc.message}, status_code=402)
+
+
+@app.middleware("http")
+async def restrict(request, call_next):
+    # Agents send a token in a header instead, which no foreign web page can do.
+    if request.method == "POST" and request.url.path != MCP and request.headers.get("x-rooksaga") != "1":
+        return Response(status_code=403)
+    result = await call_next(request)
+    result.headers["Referrer-Policy"] = "no-referrer"
+    result.headers["Cache-Control"] = "no-store"
+    result.headers["X-Frame-Options"] = "DENY"
+    # An open page notices an update by this and loads the new version.
+    result.headers["X-Rooksaga-Revision"] = os.getenv("BUILD_REVISION", "local")
+    return result
+
+
+@app.get("/")
+def home(user=Depends(identity)):
+    return FileResponse("read.html" if role(user) == "guest" else "dashboard.html")
+
+
+@app.get("/health")
+def health():
+    return {"alive": True}
+
+
+@app.get("/ready")
+def ready():
+    with connect() as db:
+        db.execute("SELECT 1 FROM sighting LIMIT 1")
+    return {"ready": True}
+
+
+class Batch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str
+    batch: str
+    rows: list[dict[str, str]] = Field(min_length=1, max_length=500)
+
+
+@app.post("/collections")
+def ingest(data: Batch, user=Depends(identity)):
+    tenant = user.tenant
+    ids = set()
+    observations = []
+    if data.source.strip().casefold().startswith("agent:"):
+        raise HTTPException(422, "This name is reserved for what agents observed")
+    if not data.source.strip() or not data.batch.strip():
+        raise HTTPException(422, "Missing source or batch")
+    for number, row in enumerate(data.rows, 1):
+        try:
+            key = required(row.get("service_id", row.get("serviceId")))
+            if (key in ids or row.get("serviceId", key) != key or "source" in row
+                    or not (row.keys() & {"name", "host", "hostname", "documentation", "dependency", "depends_on"})):
+                raise ValueError()
+            for field, value in row.items():
+                required(field)
+                required(value)
+        except ValueError:
+            raise HTTPException(422, f"Invalid or duplicate observation in row {number}")
+        ids.add(key)
+        observations.append((tenant, data.source, data.batch, key, Jsonb(row)))
+    args = (tenant, data.source, data.batch)
+    payload = json.dumps(data.rows, sort_keys=True)
+    with connect() as db:
+        inserted = db.execute(
+            "INSERT INTO collection(tenant,source,batch,payload) VALUES (%s,%s,%s,%s) "
+            "ON CONFLICT DO NOTHING", (*args, payload)).rowcount
+        if not inserted:
+            previous = db.execute("SELECT payload FROM collection WHERE tenant=%s AND source=%s AND batch=%s",
+                                  args).fetchone()
+            if previous["payload"] != payload:
+                raise HTTPException(409, "Batch already used for different data")
+            return {"added": 0}
+        with db.cursor() as cur:
+            cur.executemany("INSERT INTO sighting(tenant,source,batch,external_id,observation) "
+                            "VALUES (%s,%s,%s,%s,%s)", observations)
+    return {"added": len(ids)}
+
+
+@app.get("/observations")
+def history(user=Depends(identity)):
+    with connect() as db:
+        return db.execute("""
+          SELECT s.id,s.source,s.batch,s.external_id,s.observation,c.received_at,
+          COALESCE((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.id) FROM decision d
+                    WHERE d.target=s.id),'[]'::jsonb) AS reviews
+          FROM sighting s JOIN collection c USING(tenant,source,batch)
+          WHERE s.tenant=%s ORDER BY s.id DESC""", (user.tenant,)).fetchall()
+
+
+class Review(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    answer: str = Field(min_length=1)
+    proposal: str = Field(min_length=1)
+    confirmed: StrictBool
+
+
+@app.post("/observations/{target}/reviews")
+def review(target: int, data: Review, user=Depends(identity)):
+    tenant, reviewer = user.tenant, user.subject
+    with connect() as db:
+        result = db.execute("""
+          INSERT INTO decision(target,reviewer,answer,proposal,question,confirmed)
+          SELECT id,%s,%s,%s,'Who normally helps?',%s FROM sighting WHERE tenant=%s AND id=%s
+          RETURNING id""", (reviewer, data.answer, data.proposal, data.confirmed, tenant, target)).fetchone()
+        if not result:
+            raise HTTPException(404, "Unknown observation")
+        return result
+
+
+class IdentityReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    first: int = Field(strict=True, gt=0)
+    second: int = Field(strict=True, gt=0)
+    previous_id: int = Field(strict=True, ge=0)
+    outcome: str = Field(pattern="^(link|separate|undo)$")
+
+
+@app.get("/identity")
+def identity_candidates(user=Depends(identity)):
+    """Suggest exact local ID collisions. Only the reviewer can establish a link."""
+    with connect() as db:
+        return collisions(db, user.tenant)
+
+
+@app.post("/identity")
+def decide_identity(data: IdentityReview, user=Depends(identity)):
+    tenant, reviewer = user.tenant, user.subject
+    with connect() as db:
+        records = db.execute("""
+            SELECT s.*,
+              (SELECT max(id) FROM sighting
+               WHERE tenant=s.tenant AND source=s.source AND external_id=s.external_id) AS newest
+            FROM sighting s WHERE tenant=%s AND id IN (%s,%s)
+            ORDER BY source COLLATE "C"
+        """, (tenant, data.first, data.second)).fetchall()
+        if len(records) != 2:
+            raise HTTPException(404, "Two accessible observations required")
+        a, b = records
+        if a["source"] == b["source"] or a["external_id"] != b["external_id"]:
+            raise HTTPException(422, "Select a matching ID from different sources")
+        if any(r["id"] != r["newest"] for r in records):
+            raise HTTPException(409, "Evidence changed. Refresh before reviewing.")
+        pair = (tenant, a["source"], b["source"], a["external_id"])
+        last = db.execute("""
+            SELECT id, outcome FROM identity_review
+            WHERE tenant=%s AND source_a=%s AND source_b=%s AND external_id=%s
+            ORDER BY id DESC LIMIT 1
+        """, pair).fetchone()
+        if data.previous_id != (last["id"] if last else 0):
+            raise HTTPException(409, "Decision changed. Refresh before reviewing.")
+        decided = bool(last and last["outcome"] != "undo")
+        if decided != (data.outcome == "undo"):
+            raise HTTPException(409, "Undo an existing decision before replacing it.")
+        # Unique predecessor also guards against two simultaneous reviewers.
+        result = db.execute("""
+            INSERT INTO identity_review
+              (tenant,source_a,source_b,external_id,evidence_a,evidence_b,
+               previous_id,outcome,reviewer)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT DO NOTHING RETURNING id
+        """, (*pair, a["id"], b["id"], data.previous_id, data.outcome, reviewer)).fetchone()
+        if not result:
+            raise HTTPException(409, "Another reviewer saved first. Refresh.")
+        return result
+
+
+@app.get("/about")
+def about(user=Depends(identity)):
+    return {"version": "0.2.0-dev", "revision": os.getenv("BUILD_REVISION", "local"),
+            "branch": os.getenv("BUILD_BRANCH", "local"),
+            "auth": os.getenv("AUTH_PLUGIN", "basic"), "schema_target": "044"}

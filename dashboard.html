@@ -1,0 +1,2052 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rooksaga • Service evidence</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#283c50;--mint:#69e4c6;--muted:#a6bacf}
+body{margin:auto;max-width:1180px;padding:24px clamp(14px,4vw,48px);background:#091420;color:#eff6ff;font:16px/1.5 system-ui}
+header,nav,.row,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:28px;font-size:21px;font-weight:650}
+header span,.grow{flex:1}
+[hidden]{display:none!important}
+small,p,label{color:var(--muted)}
+small{font-size:13px;font-weight:450}
+h1,h2,h3,p{margin:0 0 10px}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em}
+h2{font-size:19px;margin:24px 0 12px}
+h3{font-size:17px}
+button,input,textarea,select{background:#102134;color:inherit;border:1px solid #354c62;padding:10px 14px;border-radius:9px;font:inherit;max-width:100%;min-width:0}
+button,summary{cursor:pointer;font-weight:550}
+button:hover,summary:hover{border-color:var(--mint);color:var(--mint)}
+.primary,.primary:hover{background:var(--mint);color:#08241f}
+button:disabled{opacity:.55}
+nav{border-bottom:1px solid var(--line);gap:4px;margin-bottom:24px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);padding:10px 12px}
+nav [data-count]::after{content:attr(data-count);margin-left:7px;padding:1px 7px;border-radius:9px;background:var(--mint);color:#07111f;font-size:12px}
+nav [aria-current]{color:var(--mint);border-color:currentColor}
+#settings-tab{margin-left:auto}#settings-tab::before{content:'⚙';margin-right:6px}
+.pages{margin-bottom:18px}
+.stats,.columns{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stats button{text-align:left;color:var(--muted);font-size:14px;padding:16px}
+.stats b{display:block;color:white;font-size:32px}
+.columns{grid-template-columns:1.55fr 1fr;gap:26px}
+section,.grow{min-width:0}
+article,.panel{background:#102033;border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow-wrap:anywhere}
+article{padding:18px}
+.item{display:block;text-align:left;width:100%;background:none;border:none;border-radius:0;padding:16px 18px;overflow-wrap:anywhere}
+.item+.item,.decision{border-top:1px solid var(--line)}
+.item small,.item strong{display:block}
+.item:hover{background:#152a40}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:#ffca78}
+.good{color:var(--mint)}
+.blue{color:#90c7ff}
+input,textarea,label{display:block;width:100%}
+label,.tools,.decision,details{margin:14px 0}
+.decision{padding-top:12px}
+pre,textarea{font:14px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+dialog{background:#102033;border:1px solid var(--line);border-radius:16px;width:min(600px,95vw);padding:24px}
+dialog::backdrop{background:#030b17bb}
+#msg{color:var(--mint);margin-bottom:10px}
+#err{color:#ffb6a8}
+@media(max-width:750px){.columns{display:block}.stats{grid-template-columns:1fr 1fr;gap:8px}nav{flex-wrap:nowrap;overflow-x:auto}nav button{font-size:14px;padding:9px 7px;flex:none;white-space:nowrap}#settings-tab{margin-left:0}.pages{flex-wrap:nowrap;overflow-x:auto}.pages button{flex:none;white-space:nowrap}.tools input{flex-basis:100%}header small{display:none}}
+.appgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:16px;align-items:start}
+.appgrid select,.tools select{width:auto}
+.appgrid h2{margin-top:12px}
+.pick{position:fixed;z-index:60;display:flex;flex-direction:column;gap:8px;padding:10px;background:#0f1f30;border:1px solid #49647e;border-radius:12px;box-shadow:0 18px 50px #000b;box-sizing:border-box}.pick input{width:100%;box-sizing:border-box;font-size:16px}.pick [role=listbox]{overflow-y:auto;overscroll-behavior:contain;min-height:0}.pick [role=option]{padding:9px 10px;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}.pick [role=option] small{display:block}.pick [role=option].on{background:#1c3950}.pick [role=option][aria-selected=true] span{color:var(--mint)}.pick>small:empty{display:none}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin:14px 0}.filters label{margin:0}.filters input,.filters select{width:100%;margin-top:6px}
+.invbox{padding:16px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}.invbox summary{color:var(--mint)}.invbox summary+*{margin-top:14px}.invpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}label select{display:block;width:100%}
+.guidance{padding:12px 16px;border-inline-start:3px solid var(--mint);background:#102134;margin:12px 0 18px;overflow-wrap:anywhere;border-radius:0 10px 10px 0}
+.guidance p{margin:0 0 9px;max-width:76ch}.guidance p:last-child{margin:0}.guidance strong{color:var(--mint);margin-right:8px}.guidance p:first-child{color:#eff6ff}
+.reading{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:24px;align-items:start}
+.reading label{margin-top:0}.reading article{padding:clamp(16px,3vw,34px)}.reading h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:10px 0 16px}.reading h3{margin:24px 0 5px}.reading .lead{color:#eff6ff;font-size:18px}.reading p{line-height:1.65}.reading .row{margin-top:24px}
+.reading .selected{background:#173449;box-shadow:inset 3px 0 var(--mint)}.knowledge{overflow-wrap:anywhere}.knowledge [hidden]{display:none}
+@media(max-width:760px){.reading{grid-template-columns:minmax(0,1fr)}.reading .panel{max-height:230px;overflow:auto}}
+.edit-grid,.map-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.edit-grid label{margin:0}.edit-grid textarea,.preview{margin-top:8px;min-height:360px;padding:16px}.edit-grid textarea{font:15px/1.6 ui-monospace,monospace}
+.markdown{overflow:auto;line-height:1.65;color:#dce7f1}.markdown img{max-width:100%;height:auto;border-radius:8px}.markdown p{white-space:normal;color:inherit}.markdown a{color:var(--mint)}.markdown pre,.markdown code{background:#07121d;border-radius:5px;padding:3px}.markdown pre{padding:14px;white-space:pre;overflow:auto}.markdown blockquote{margin:14px 0;border-left:3px solid var(--mint);padding-left:16px}.markdown table{border-collapse:collapse;display:block;overflow:auto}.markdown th,.markdown td{border:1px solid #405469;text-align:left;padding:7px 12px}.markdown h1{font-size:26px}.markdown h2{font-size:22px}
+.context-chip{display:inline-block;background:#163747;color:var(--mint);padding:4px 10px;margin:4px 5px 12px 0;border-radius:8px}
+.map-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;margin-top:24px}.map-center{border-color:var(--mint);background:#123141}.map-grid .item{padding:10px 0;overflow-wrap:anywhere}
+body.wide{max-width:2600px}
+article.aboutbox{margin-top:16px}
+pre.way{white-space:pre-wrap;background:#07121d;border-radius:9px;padding:14px;font:14px/1.5 system-ui}
+.board{display:grid;gap:26px;align-items:start}.board.n2{grid-template-columns:1.4fr 1fr}.board.n3{grid-template-columns:repeat(3,1fr)}.board.n4{grid-template-columns:repeat(4,1fr)}.board>div{min-width:0}.now-part+.now-part{margin-top:14px}.item.now.problem{border-left:4px solid #ff8f8f}.item.now.warning{border-left:4px solid #ffcf7a}
+.itemhead{margin-bottom:8px}.itemhead h2{font-size:clamp(26px,3vw,38px);margin:14px 0 4px}.itemhead .lead{color:#eff6ff;font-size:18px;max-width:90ch}
+.cockpit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:16px;align-items:start}.cockpit>div:empty{display:none}.cockpit>div{min-width:0}
+.links .item{padding:9px 4px}.links.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 14px}.links.many .item{border-top:1px solid var(--line)}.links{margin-bottom:14px}.factlist{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr);gap:8px 14px;margin:0}.factlist dt{color:var(--muted)}.factlist dd{margin:0;overflow-wrap:anywhere}.factlist small{display:block}.factlist details{margin:0}
+.livegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
+.appcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:14px}
+.appcard{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px 14px;text-align:left;align-content:start;padding:18px;border-radius:14px;background:#102033;border-color:var(--line);font-weight:450}
+.appcard .mark{grid-row:1/4}.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#17324a;color:var(--mint);font-weight:700;font-size:19px}
+.appcard strong{font-size:18px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:12.5px;font-weight:550;padding:2px 9px;border-radius:20px;border:1px solid #354c62;color:var(--muted)}.chip.on{color:var(--mint);border-color:#2c6b5f}.chip.wait{color:#ffca78;border-color:#6b5a2c}
+.apphead{display:flex;gap:16px;align-items:flex-start;margin:14px 0}.apphead h2{margin:0 0 4px;font-size:clamp(24px,3vw,34px)}
+.plain{margin:0 0 12px;padding-left:20px;color:var(--muted)}.plain li{margin:5px 0}.become{border-top:1px solid var(--line);padding:12px 0}.become code{font:13px/1.5 ui-monospace,monospace;color:#90c7ff}.become .arrow{color:var(--mint)}
+.maps small,.become small{display:block;margin-top:3px}.maps .tag{margin-left:8px}
+.maps{width:100%;border-collapse:collapse}.maps td{border-top:1px solid var(--line);padding:9px 10px 9px 0;vertical-align:top}
+.tick{display:flex;gap:12px;align-items:flex-start;margin:10px 0}.tick input{margin:4px 0 0}fieldset{border:1px solid #29435c;border-radius:9px;margin:12px 0;padding:4px 14px}.tick strong,.tick small{display:block}
+.live article{margin:0}.live strong,.live .tag{display:block;margin-bottom:6px}.live details{margin:10px 0}.now{font-size:18px}.now.working{color:#86efac}.now.warning{color:#fcd34d}.now.problem{color:#fca5a5}
+input[type=checkbox],input[type=radio]{display:inline-block;width:auto;flex:none;margin-left:10px}.knowledge .tools label{flex:1;min-width:0}
+@media(max-width:760px){.map-grid,.edit-grid{grid-template-columns:minmax(0,1fr)}.knowledge .tools label{flex-basis:100%}.preview{min-height:100px}}
+#user{position:relative;margin:0;font-size:15px;font-weight:500}#user summary{border:1px solid #354c62;border-radius:9px;padding:10px 14px;max-width:min(260px,60vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#user>div{position:absolute;right:0;top:calc(100% + 8px);z-index:5;width:min(320px,calc(100vw - 28px));padding:18px;background:#102033;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #030b17aa;overflow-wrap:anywhere}#user>div>*{display:block;margin:0 0 10px}#user section>*{display:block}#user button{width:100%;margin:6px 0 0}
+#expired{position:sticky;top:0;z-index:4}#expired a{color:var(--mint)}
+@media(max-width:750px){#user>div{position:fixed;top:auto;right:14px;margin-top:8px}}
+.explore{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.explore .map-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.explore .map-grid article{padding:12px}.explore .map-grid .item{padding:6px 0}
+.explore [aria-current=true]{color:var(--mint);box-shadow:inset 3px 0 var(--mint);padding-inline-start:10px}
+.detail{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:#102033;border:1px solid var(--line);border-radius:14px;padding:18px;overflow-wrap:anywhere}
+.detail h2{margin:8px 0 12px}.detail dl{margin:0}.detail dt{color:var(--muted);font-size:13px;margin-top:12px}.detail dd{margin:2px 0 0}.detail dd.missing{color:var(--muted);font-style:italic}
+.detail .item{padding:8px 0;border-radius:0}
+.layer{border-left:3px solid var(--mint)!important;padding-left:12px!important}.layer.unclear{border-left:3px dashed #d9b45b!important}.layer.no{border-left:3px dotted #6d8299!important}.change{display:block}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:12px 0}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:7px 8px;font-size:14px;color:var(--muted)}
+.tabs [aria-selected=true]{color:var(--mint);border-color:currentColor}
+.map{display:block;width:100%;height:520px;background:#0b1928;border:1px solid var(--line);border-radius:14px;touch-action:none;cursor:grab;overflow:hidden;font-size:14px}
+.map .world{transform-origin:0 0}.map text{fill:#eff6ff}.map .kind{fill:var(--muted);font-size:12px}
+.map [role=button]{cursor:pointer;outline:none}
+.map .node rect{fill:#102033;stroke:#354c62}.map .node.centre rect{fill:#123141;stroke:var(--mint)}.map .node.off rect{stroke:#ffca78;stroke-dasharray:6 4}.map .node.more rect{stroke-dasharray:3 3}
+.map .toggle circle{fill:#102134;stroke:#a6bacf}.map .toggle text{font-size:17px}
+.map .line{fill:none;stroke:#54708c;stroke-width:1.5}.map .line.suggested{stroke-dasharray:7 5}.map .line.inherited{stroke-dasharray:2 4}.map .hit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
+.map .label text{fill:var(--muted);font-size:12px;paint-order:stroke;stroke:#0b1928;stroke-width:5px;stroke-linejoin:round}
+.map [aria-current=true] rect{stroke:var(--mint);stroke-width:3}.map .label[aria-current=true] text{fill:var(--mint)}.map .line[aria-current=true]{stroke:var(--mint);stroke-width:2.5}
+.map [role=button]:hover rect,.map [role=button]:hover circle,.map [role=button]:focus-visible rect,.map [role=button]:focus-visible circle{stroke:var(--mint);stroke-width:3}.map .label:focus-visible text,.map .label:hover text{fill:var(--mint);text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){.map.moving .world{transition:transform .2s}}
+.results{max-height:340px;overflow:auto}
+.maptools{gap:6px;margin:8px 0}.maptools button{padding:6px 11px;font-size:14px}
+.mapfilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;font-size:14px}.mapfilters label{margin:0;align-self:end}.mapfilters input,.mapfilters select{padding:7px 9px;width:100%}
+.maptools+.tag:empty{display:none}
+@media(max-width:900px){.mapfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.map{height:420px}.explore{grid-template-columns:minmax(0,1fr)}.explore .map-grid{grid-template-columns:minmax(0,1fr)}
+.detail{display:none}.detail.open{display:block;position:fixed;inset:0;z-index:6;max-height:none;border-radius:0;border:0}.sheet-open{overflow:hidden}}
+</style>
+<header><svg width="35" height="32" viewBox="0 0 124 120" aria-hidden="true"><path fill="#e6edf5" d="M8 120C4 88 9 58 23 38C33 23 48 14 61 16C71 17.5 78 24 81 35L83 60C79 70 74 74 75 84C76 97 83 107 91 120Z"/><path fill="#8fa6bd" d="M78 27C93 30 107 41 116 58C103 59 91 62 80 67C75 58 73 40 78 27Z"/><circle cx="62" cy="38" r="6" fill="#0d1722"/><path d="M91 94L110 18" stroke="#69e4c6" stroke-width="8" stroke-linecap="round"/><circle cx="91" cy="94" r="10" fill="#69e4c6"/><circle cx="110" cy="18" r="10" fill="#69e4c6"/></svg><span>Rooksaga</span><small>Development · Fictional data only</small><button id="import" class="primary">＋ Import</button><details id="user" hidden><summary></summary><div></div></details></header>
+<div id="fresh" class="guidance" role="status" hidden><p>A new version of Rooksaga is installed. This page still shows the old one. <button onclick="location.reload()">Load the new version</button></p></div>
+<div id="expired" class="guidance" role="alert" hidden><p>Your session has ended. What you typed is still here.</p><p><a href="/auth/login" target="_blank" rel="noopener">Sign in again in a new tab</a>, then return to this one.</p></div>
+<nav aria-label="Dashboard"></nav>
+<div id="msg" role="status"></div>
+<main>Loading observations…</main>
+<footer style="padding:18px 0;color:#9eb6c5;overflow-wrap:anywhere">
+<details><summary id="version">About Rooksaga</summary><p id="build"></p></details>
+</footer>
+<dialog>
+<div class="row"><strong class="grow">Import a collection</strong><button id="close">Close</button></div>
+<label>JSON · Use fictional data only<textarea rows="12" id="payload">{
+  "source": "Star club",
+  "batch": "night-01",
+  "rows": [{"service_id": "7", "name": "Sky gallery", "documentation": "A volunteer restarted the uploader."}]
+}</textarea></label>
+<p>Use a new batch for changed data. Repeating an identical collection adds nothing.</p>
+<div id="err" role="alert"></div>
+<button class="primary" id="send">Import observations</button>
+</dialog>
+<script src="/live.js"></script>
+<script src="/logs.js"></script>
+<script src="/together.js"></script>
+<script src="/appstore.js"></script>
+<script src="/starter.js"></script>
+<script src="/autopilot.js"></script>
+<script src="/offers.js"></script>
+<script src="/questions.js"></script>
+<script src="/interview.js"></script>
+<script src="/backups.js"></script>
+<script src="/lookup.js"></script>
+<script src="/handover.js"></script>
+<script src="/units.js"></script>
+<script src="/detail.js"></script>
+<script src="/map.js"></script>
+<script src="/graph.js"></script>
+<script src="/articles.js"></script>
+<script src="/people.js"></script>
+<script src="/tasks.js"></script>
+<script src="/proposals.js"></script>
+<script src="/feedback.js"></script>
+<script src="/owned.js"></script>
+<script src="/libraries.js"></script>
+<script src="/components.js"></script>
+<script src="/installed.js"></script>
+<script src="/overview.js"></script>
+<script src="/mentions.js"></script>
+<script src="/lessons.js"></script>
+<script src="/told.js"></script>
+<script src="/said.js"></script>
+<script src="/ends.js"></script>
+<script src="/pick.js"></script>
+<script src="/move.js"></script>
+<script src="/mypage.js"></script>
+<script src="/personal.js"></script>
+<script src="/agents.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const main=$('main'), dialog=$('dialog'), drafts=new Map()
+let rows=[], tab='Overview', sub='', busy=false
+function add(parent,tag,text='',cls=''){
+ const e=document.createElement(tag)
+ e.textContent=text
+ e.className=cls
+ parent.append(e)
+ return e
+}
+function button(parent,text,action,cls=''){
+ const b=add(parent,'button',text,cls)
+ b.onclick=action
+ return b
+}
+// The version this page came from. An answer from another one means that the server was updated.
+let running=''
+async function api(path,data){
+ const response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1'},body:JSON.stringify(data)}:{})
+ const result=await response.json(),version=response.headers.get('X-Rooksaga-Revision')
+ if(version){
+  running||=version
+  if(version!==running)$('#fresh').hidden=false
+ }
+ if(response.status===401&&profile?.mode==='oidc'){
+  // Nothing typed, so nothing can be lost: ask the provider again and come back to the same page.
+  if(!typed){
+   sessionStorage.setItem('return',JSON.stringify({tab:sub||tab,repeat:!!data}))
+   location.assign('/auth/login')
+   return new Promise(()=>{})
+  }
+  $('#expired').hidden=false
+  throw Error('Your session has ended. '+(dialog.open?'Close this window and use the sign-in link at the top.':'Use the sign-in link at the top.')+' Your text is kept.')
+ }
+ if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:JSON.stringify(result.detail))
+ return result
+}
+const title=r=>r.observation.name||r.external_id
+const host=r=>(r.observation.host||r.observation.hostname||'').trim().toLowerCase()
+const latest=r=>r.reviews.at(-1)
+const openQuestion=r=>!r.source.startsWith('agent:')&&!latest(r)?.confirmed
+const ref=r=>r.source.startsWith('agent:')?'Seen by '+personName(r.source)+' · '+r.observation.where:[r.source,r.external_id,r.batch].join(' · ')
+const date=t=>measure.date(t)
+
+// The server decides. Hiding buttons only avoids a refused request.
+let myRole=null, profile=null, typed=false
+addEventListener('input',()=>{typed=true},true)
+const canReview=()=>['reviewer','administrator'].includes(myRole)
+// Rows arrive newest first. Compare consecutive sightings within each source.
+function relationships(records){
+ const previous=new Map(), hosts=new Map(), links=[]
+ for(const r of [...records].reverse()){
+  const key=JSON.stringify([r.source,r.external_id]), prior=previous.get(key)
+  if(host(r)&&prior&&host(prior)&&host(prior)!==host(r))
+   links.push({r,other:prior,label:'Host changed',detail:host(prior)+' → '+host(r)})
+  previous.set(key,r)
+  if(!host(r))continue
+  if(!hosts.has(host(r)))hosts.set(host(r),new Map())
+  hosts.get(host(r)).set(key,r)
+ }
+ for(const [name,group] of hosts){
+  const list=[...group.values()]
+  if(new Set(list.map(r=>r.source)).size>1)
+   links.push({r:list[0],list,label:'Possible match',detail:name+' · '+list.length+' records across sources'})
+ }
+ return links.reverse()
+}
+function item(panel,r,label,detail,cls='',action=()=>show('Evidence',r)){
+ const b=button(panel,'',action,'item')
+ add(b,'span',label,'tag '+cls)
+ add(b,'strong',title(r))
+ add(b,'small',detail)
+ add(b,'small',ref(r))
+}
+function related(focus){
+ button(main,'Relationship guide',()=>show('Inventory','Guide'))
+ add(main,'p','Shared hosts suggest possible matches. Records stay separate. Host changes follow import order within a source and ID.')
+ const links=relationships(rows)
+ for(const {r,list,other,label,detail} of links){
+  const panel=add(main,'article')
+  add(panel,'strong',label,'blue')
+  add(panel,'p',detail)
+  for(const record of list||[other,r])button(panel,title(record)+' · '+ref(record),()=>show('Evidence',record),'item')
+  if(r===focus)requestAnimationFrame(()=>panel.scrollIntoView())
+ }
+ add(main,'h2','Reported dependencies')
+ const deps=rows.filter(r=>r.observation.dependency||r.observation.depends_on)
+ if(!deps.length)add(main,'p','No dependencies reported.')
+ const panel=add(main,"div","","panel"); for(const r of deps)item(panel,r,"Depends on "+(r.observation.dependency||r.observation.depends_on),"",'blue')
+}
+function card(parent,r){
+ const box=add(parent,'article')
+ add(box,'small',ref(r)+' · '+date(r.received_at))
+ add(box,'h2',title(r))
+ if(r.source.startsWith('agent:')){
+  add(box,'p',r.observation.saw)
+  if(r.observation.attribute)add(box,'p',measure.label(r.observation.attribute)+' · '+measure.shown(r.observation.attribute,r.observation.value))
+  add(box,'small','Observed '+date(r.observation.at)+'. Evidence only, no fact was changed.')
+  button(box,'Open the item',()=>show('Inventory','Items',r.external_id))
+  return
+ }
+ add(box,'strong',openQuestion(r)?'Open question · Who normally helps?':'Confirmed contact · '+latest(r).proposal,'tag '+(openQuestion(r)?'':'good'))
+ if(r.observation.documentation)add(box,'p',r.observation.documentation)
+ const details=add(box,'details')
+ add(details,'summary','Original evidence')
+ add(details,'pre',JSON.stringify(r.observation,null,2))
+ for(const d of r.reviews){
+  const block=add(box,'div','','decision')
+  add(block,'strong',(d.confirmed?'Confirmed · ':'Rejected · ')+d.proposal,d.confirmed?'good':'tag')
+  add(block,'p','“'+d.answer+'”')
+  add(block,'small',personName(d.reviewer)+' · '+date(d.reviewed_at))
+ }
+ if(!canReview())return box
+ const draft=drafts.get(r.id)||{answer:'',proposal:''}
+ for(const [key,name] of [['answer','Original answer'],['proposal','Suggested contact']]){
+  const field=add(add(box,'label',name),'input')
+  field.value=draft[key]
+  field.oninput=()=>{draft[key]=field.value;drafts.set(r.id,draft)}
+ }
+ const actions=add(box,'div','','row'), error=add(box,'p')
+ error.setAttribute('role','alert')
+ for(const confirmed of [true,false]){
+  button(actions,confirmed?'Confirm contact':'Reject suggestion',()=>submit(error,async()=>{
+   if(!draft.answer.trim()||!draft.proposal.trim())throw Error('Enter both the original answer and suggested contact.')
+   await api('/observations/'+r.id+'/reviews',{...draft,confirmed})
+   drafts.delete(r.id)
+   return confirmed?'Contact confirmed.':'Suggestion rejected. The question stays open.'
+  }),confirmed?'primary':'')
+ }
+ return box
+}
+// What connected sources reported. Evidence only: the decision is made in Inventory, on a fresh reading.
+function websitePreview(root,preview,inventory){
+ const sites=preview.candidates
+ const panel=add(root,'details','','invbox')
+ const routed=sites.filter(s=>s.routes.length).length
+ add(panel,'summary','Website candidates · '+routed+' routed names · '+(sites.length-routed)+' DNS only')
+ if(preview.waiting)add(panel,'p','Waiting observations only. Read now to compare against the entire current preview before reviewing a link.')
+ else if(!preview.complete)add(panel,'strong','Partial scan · some sources were unavailable.')
+ add(panel,'p','Names can share a backend. These paths do not prove a website is public, identify its CMS or create inventory records.')
+ const search=add(add(panel,'label','Filter by name or backend'),'input')
+ search.type='search'
+ const list=add(panel,'div')
+ function dns(box,chain){
+  for(const [name,answers] of chain){
+   for(const [kind,value] of answers)add(box,'p',name+' → '+kind+' → '+value)
+  }
+ }
+ function render(){
+  list.replaceChildren()
+  const term=search.value.toLowerCase().trim()
+  for(const site of sites){
+   if(!site.name.includes(term)&&!site.routes.some(r=>(r.backend||'').includes(term)))continue
+   const box=add(list,'details','','invbox')
+   add(box,'summary',site.name+' · '+(site.routes.length?'Proxy routes · '+site.routes.length:'DNS only'))
+   dns(box,site.dns)
+   if(site.warning)add(box,'p',site.warning)
+   if(!site.routes.length)add(box,'p','No matching proxy route in this preview. A DNS name alone does not establish a website.')
+   for(const path of site.routes){
+    const target=[path.protocol,path.backend,path.port].filter(Boolean).join(' · ')
+    add(box,'strong','Proxy → '+(target||'Backend unknown'),'good')
+    dns(box,path.via)
+    if(path.warning)add(box,'p',path.warning)
+    if(!path.count)add(box,'p','No monitored host matched this address.')
+    else add(box,'p','Address matches · '+path.count+' · host hints only. Verify the listening service and port.')
+    for(const m of path.matches){
+     add(box,'p','Possible host · '+m.name)
+     if(m.linked&&inventory?.item[m.linked]){
+      button(box,'Explore '+inventory.item[m.linked].name,()=>show('Map',{key:'item:'+m.linked}))
+     }
+    }
+    if(path.count>path.matches.length)add(box,'small','Showing the first five candidates.')
+   }
+  }
+  if(!list.children.length)add(list,'p','No matching names.')
+ }
+ search.oninput=render;render()
+}
+
+const onPort=r=>r.ports?.length?' · port '+r.ports.join(', '):''
+const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
+async function sourceFindings(box){
+ if(myRole==='administrator')readTogether(add(box,'div'))
+ add(box,'h2','From connected sources')
+ const note=add(box,'p','Loading…')
+ note.setAttribute('role','status')
+ try{
+  const {sources}=await api('/inventory/findings')
+  note.textContent=sources.length?'Reported, but not accepted yet. Nothing here is in your inventory.':'No source is connected. Connect one under Settings, App Store.'
+  for(const s of sources){
+   const title=sourceName(s)
+   const part=add(box,'details','','invbox')
+   add(part,'summary',title+' · '+s.findings.length+' waiting'+(s.missing.length?' · '+s.missing.length+' missing':''))
+   add(part,'p',s.run?'Last read '+date(s.run.finished_at)+(s.run.trigger==='schedule'?' by itself':' by '+personName(s.run.actor))+' · '+s.run.outcome+(s.run.problem?' · '+s.run.problem:''):'Not read yet.')
+   const go=ref=>show('Inventory','Discovery',{provider:s.provider,connection:s.connection,ref})
+   button(part,'Read now',()=>go(''))
+   if(s.websites)websitePreview(part,s.websites)
+   for(const m of s.missing)add(part,'p','Missing · '+m.name+' · linked to '+m.item_name+' · in '+m.missed+' complete '+(m.missed===1?'run':'runs')+' · last seen '+date(m.last_seen),'tag')
+   const list=add(part,'div'),more=button(part,'',()=>page())
+   let shown=0
+   function page(){
+    for(const f of s.findings.slice(shown,shown+=25)){
+     const row=add(list,'article')
+     add(row,'strong',f.name)
+     add(row,'p',f.feed+' · '+f.reason)
+     add(row,'small',Object.entries(f.fields).map(([k,v])=>measure.label(k)+': '+measure.shown(k,v)).join(' · '))
+     add(row,'p','First seen '+date(f.first_seen)+(f.changed!==f.first_seen?' · changed '+date(f.changed):''))
+     button(row,'Decide',()=>go(f.ref))
+    }
+    more.textContent='Show '+Math.min(25,s.findings.length-shown)+' more'
+    more.hidden=shown>=s.findings.length
+   }
+   page()
+  }
+  const {parts}=await api('/inventory/compared').catch(()=>({parts:[]}))
+  if(parts.length&&box.isConnected){
+   add(box,'h2','Do the sources know the same machines?')
+   for(const p of parts){
+    const part=add(box,'details','','invbox');add(part,'summary',p.title+' · '+p.rows.length+(p.what==='only'?'':' of '+p.of));add(part,'p',p.text)
+    const line=add(part,'div','','tools');for(const r of p.rows)button(line,r.name+(r.use==='test'||r.use==='development'?' · '+r.use:''),()=>r.item?show('Inventory','Items',r.item):show('Inventory','Discovery',{provider:'ansible',connection:'',ref:r.ref}))
+   }
+  }
+ }catch(e){note.textContent=e.message}
+}
+function catalogue(focus,filter){
+ const interview=sub==='Interviews'
+ add(main,'p',interview?'Who normally helps? A repair alone does not establish responsibility.':'Each observation keeps its original evidence and decision history.')
+ const tools=add(main,'div','','tools'), search=add(tools,'input','','grow')
+ search.type='search'
+ search.placeholder='Search observations and contacts'
+ search.setAttribute('aria-label',search.placeholder)
+ function select(label,values){
+  const s=add(tools,'select')
+  s.setAttribute('aria-label',label)
+  add(s,'option',label).value=''
+  for(const v of values)add(s,'option',v).value=v
+  return s
+ }
+ const source=select('All sources',[...new Set(rows.map(r=>r.source))].sort())
+ const status=select('All statuses',['Open','Confirmed','Rejected'])
+ status.value=filter||(interview?'Open':'')
+ const count=add(main,'p'),list=add(main,'div')
+ function draw(){
+  list.replaceChildren()
+  const matches=rows.filter(r=>(!source.value||source.value===r.source)&&
+   (!status.value||(status.value==='Rejected'?latest(r)?.confirmed===false:openQuestion(r)===(status.value==='Open')))&&
+   JSON.stringify(r).toLowerCase().includes(search.value.trim().toLowerCase()))
+  count.textContent=matches.length+' of '+rows.length+' observations'
+  for(const r of matches){
+   const box=card(list,r)
+   if(r===focus)requestAnimationFrame(()=>box.scrollIntoView())
+  }
+  focus=null
+ }
+ search.oninput=source.onchange=status.onchange=draw
+ draw()
+}
+// Where every page lives. Work is in the menu, settings are for administrators.
+const AREAS=['My tasks','Overview','Inventory','Map','Knowledge','Evidence','People','Settings']
+const PAGES={
+ Evidence:()=>[...(myRole==='administrator'?['Sources','Discovery','From automation']:[]),'Proposals','Feedback','From articles','From people','Observations','Interviews','Suggested relations','Duplicates'],
+ People:()=>['Users and groups','Responsibilities'],
+ Settings:()=>['App Store','Agents','Classes','Field sources','Tasks','Import and export','Usage','Activity'],
+}
+const EARLIER={Graph:'Map',Relationships:'Suggested relations','Identity review':'Duplicates'}
+const MOVED={
+ Map:{Reconciliation:'Duplicates',Activity:'Activity',Agents:'Agents'},
+ Inventory:{Discovery:'Discovery',Classes:'Classes','Field sources':'Field sources'},
+ Knowledge:{'Service ownership':'Responsibilities',Portability:'Import and export',Graph:'Map'},
+}
+// Finds the place for a link. Earlier names keep working, also from the browser's history.
+function place(next,focus){
+ next=EARLIER[next]||next
+ const page=typeof focus==='string'?focus:focus?.page,admin=myRole==='administrator'
+ if(next==='Inventory'&&page==='Guide')return {area:'Knowledge',focus:{page:'Class guide'}}
+ const moved=MOVED[next]?.[page]
+ // Someone who is no administrator still reads classes, field sources and agents through a link.
+ if(moved&&(admin||!PAGES.Settings().includes(moved)||moved==='Activity'))return place(moved)
+ if(!admin&&['Classes','Field sources'].includes(next))return {area:'Inventory',focus:next}
+ if(!admin&&next==='Agents')return {area:'Map',focus:{page:next}}
+ for(const [area,pages] of Object.entries(PAGES)){
+  if(pages().includes(next))return {area,page:next,focus}
+  if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':pages()[0],focus}
+ }
+ return {area:[...AREAS,'You','Personal access'].includes(next)?next:'Overview',focus}
+}
+// Title and page buttons. Views call it to draw themselves again.
+function frame(){
+ main.replaceChildren()
+ add(main,'h1',tab)
+ if(!sub||tab==='Settings'&&myRole!=='administrator')return
+ const bar=add(main,'div','','tools pages')
+ bar.setAttribute('role','group');bar.setAttribute('aria-label',tab)
+ for(const page of PAGES[tab]()){
+  const b=button(bar,page,()=>{$('#msg').textContent='';show(page)},page===sub?'primary':'')
+  if(page===sub)b.setAttribute('aria-current','page')
+ }
+}
+function showMatches(root,rows,pairs){
+ const byId=new Map(rows.map(r=>[r.id,r]))
+ const labels={link:'Linked',separate:'Kept separate',undo:'Decision undone'}
+ add(root,'h2','Identity review · '+pairs.length+' pairs')
+ if(!pairs.length)add(root,'p','No shared IDs across sources.')
+ for(const pair of pairs){
+  const a=byId.get(pair.first),b=byId.get(pair.second)
+  if(!a||!b)throw Error('New records arrived. Refresh to see the latest evidence.')
+  const last=pair.history.at(-1),decided=last && last.outcome!=='undo'
+  const card=add(root,'article','')
+  add(card,'small','Shared ID '+a.external_id+' · '+(decided?labels[last.outcome]:'Awaiting review'))
+  add(card,'h3',decided?'Reviewed pair':'Do these records describe the same service?')
+  for(const item of [a,b]){
+   add(card,'strong',item.source+' · '+item.batch+' · #'+item.id)
+   add(card,'pre',JSON.stringify(item.observation,null,2))
+  }
+  if(decided && (last.evidence_a!==a.id||last.evidence_b!==b.id))
+   add(card,'p','New observations have arrived since this decision. Check whether it still applies.')
+  if(pair.history.length){
+   const log=add(card,'details','')
+   add(log,'summary','Decision history · '+pair.history.length)
+   for(const d of pair.history)
+    add(log,'p',labels[d.outcome]+' by '+personName(d.reviewer)+' · '+date(d.reviewed_at)+' · #'+d.evidence_a+' + #'+d.evidence_b)
+  }
+  if(!canReview())continue
+  const actions=decided?[['undo','Undo decision']]:[['link','Link records'],['separate','Keep separate']]
+  for(const [outcome,label] of actions){
+   const button=add(card,'button',label)
+   button.onclick=()=>submit($('#msg'),async()=>{
+    await api('/identity',{first:a.id,second:b.id,previous_id:last?.id||0,outcome})
+    return labels[outcome]+' · Original records preserved.'
+   })
+  }
+ }
+}
+
+// Every page is one step in the browser's history, so Back leads to where a person was.
+// The map and the page of an item write their own address.
+let backwards=false,kept=null
+function remember(to,next,focus,filter){
+ const item=to.area==='Inventory'&&['Items','Services'].includes(to.focus)&&filter
+ if(backwards||item||to.area==='Map'&&location.hash.startsWith('#map='))return
+ let state={tab:next}
+ if(focus!==undefined)state.focus=focus
+ if(filter!==undefined)state.filter=filter
+ try{state=JSON.parse(JSON.stringify(state))}catch{state={tab:next}}
+ const now=history.state
+ if(now?.tab===state.tab&&!location.hash&&JSON.stringify(now)===JSON.stringify(state))return
+ try{history[now===null&&!location.hash?'replaceState':'pushState'](state,'',location.pathname)}catch{}
+}
+function show(next,focus,filter){
+ if(!leaveArticle())return
+ const to=place(next,focus)
+ // Nothing typed, so nothing can be lost: the next page comes from the new version.
+ if(!$('#fresh').hidden&&!typed){
+  if(to.area==='Inventory'&&['Items','Services'].includes(to.focus)&&filter)history.pushState({item:filter,page:to.focus},'','#item='+filter)
+  else remember(to,next,focus,filter)
+  return location.reload()
+ }
+ remember(to,next,focus,filter)
+ // A details sheet on a phone stops the page behind it from scrolling. The next page must scroll again.
+ document.body.classList.remove('sheet-open')
+ document.body.classList.remove('wide')
+ tab=to.area;sub=to.page||'';focus=to.focus
+ for(const b of document.querySelectorAll('nav button')){
+  if(b.textContent===tab){b.setAttribute('aria-current','page');b.scrollIntoView({block:'nearest',inline:'center'})}
+  else b.removeAttribute('aria-current')
+ }
+ scrollTo(0,0)
+ frame()
+ if(tab==='Overview')return overviewView(add(main,'div'))
+ if(tab==='You')return myPage(add(main,'div'))
+ if(tab==='Personal access')return personalAccess(add(main,'div'))
+ if(tab==='My tasks')return tasksView(add(main,'div'))
+ if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
+ if(tab==='Map')return graphView(add(main,'div'),focus)
+ if(tab==='Knowledge')return knowledgeView(focus)
+ if(tab==='Settings'&&myRole!=='administrator')return add(main,'p','Only administrators can open the settings.')
+ if(sub==='Users and groups')return peopleView(add(main,'div'))
+ if(sub==='Responsibilities')return knowledgeView({page:'Service ownership',bare:true})
+ if(sub==='Import and export')return knowledgeView({page:'Portability',bare:true})
+ if(sub==='App Store')return appStore(typeof focus==='string'?focus:'')
+ if(sub==='Usage')return usageView()
+ if(sub==='Tasks')return fallbackView(add(main,'div'))
+ if(['Agents','Activity'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
+ if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
+ if(sub==='Sources')return sourceFindings(add(main,'section'))
+ if(sub==='Feedback')return feedbackView(add(main,'div'))
+ if(sub==='From articles')return toldView(add(main,'div'))
+ if(sub==='From automation')return installedView(add(main,'div'))
+ if(sub==='From people')return saidView(add(main,'div'))
+ if(sub==='Proposals')return proposalsView(add(main,'div'))
+ if(sub==='Suggested relations')return related(focus)
+ if(sub==='Duplicates'){
+  successors(add(main,'div'))
+  const target=add(main,'div')
+  api('/identity').then(pairs=>showMatches(target,rows,pairs)).catch(e=>{
+   add(target,'p',e.message)
+   button(target,'Refresh',load)
+  })
+  if(myRole==='administrator'){
+   add(main,'h2','Records on the map that may be the same')
+   graphView(add(main,'div'),{page:'Reconciliation',bare:true})
+  }
+  return
+ }
+ catalogue(focus,filter)
+}
+async function load(){
+ try{
+  rows=await api('/observations')
+  if(tab==='Inventory'&&location.hash.startsWith('#item='))show('Inventory',sub==='Services'?sub:'Items',location.hash.slice(6))
+  else if(kept){const k=kept;kept=null;show(k.tab,k.focus,k.filter)}
+  else show(sub||tab)
+ }
+ catch(e){main.replaceChildren();add(main,'p','Could not refresh observations. '+e.message);button(main,'Retry',load)}
+}
+async function submit(error,action){
+ if(busy)return
+ busy=true
+ error.textContent=$('#msg').textContent=''
+ try{
+  $('#msg').textContent=await action()
+  await load()
+ }catch(e){error.textContent=e.message}
+ finally{busy=false}
+}
+function signInCheck(card){
+ const start=button(card,'Set up and check',()=>refresh('/auth/check',{})), out=add(card,'div')
+ out.setAttribute('role','status')
+ async function refresh(path,body){
+  start.disabled=true
+  out.textContent='Checking…'
+  try{draw(await api(path,body))}catch(e){out.textContent=e.message}
+  finally{start.disabled=false}
+ }
+ function copyable(caption,value){
+  add(out,'strong',caption)
+  add(out,'pre',value)
+  const copy=button(out,'Copy',async()=>{
+   try{await navigator.clipboard.writeText(value);copy.textContent='Copied'}catch{copy.textContent='Select the text and copy it'}
+  })
+ }
+ function form(d){
+  const box=add(out,'details')
+  box.open=d.source==='none'||d.problems.length>0
+  add(box,'summary','Settings · '+({app:'saved here',server:'from the server environment',none:'not entered yet'})[d.source])
+  add(box,'p','Saved as data of this installation, never in the code. The secret is not shown again.')
+  const fields={}
+  for(const [name,caption,hint] of [
+   ['origin','Public address of Rooksaga',''],
+   ['issuer','Issuer','https://login.example.org/application/o/gallery/'],
+   ['client_id','Client ID','gallery'],
+   ['client_secret','Client secret',d.has_secret?'Saved · leave empty to keep it':'Paste it from the provider'],
+   ['reader_group','Group for readers','visitors'],
+   ['reviewer_group','Group for reviewers','observers'],
+   ['admin_group','Group for administrators','board'],
+   ['agent_group','Group for agents','robots']
+  ]){
+   const input=add(add(box,'label',caption),'input')
+   input.value=d.settings[name]||(name==='origin'?location.origin:'')
+   input.placeholder=hint
+   input.autocomplete='off'
+   if(name==='client_secret'){input.type='password';input.autocomplete='new-password'}
+   fields[name]=input
+  }
+  add(box,'small','At least one group is needed. Leave the others empty if you do not use them.')
+  const error=add(box,'p')
+  error.setAttribute('role','alert')
+  const keep=button(box,'Save and check',async()=>{
+   keep.disabled=true
+   try{
+    await api('/auth/check/settings',Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])))
+    fields.client_secret.value=''
+    await refresh('/auth/check',{})
+   }catch(e){error.textContent=e.message;keep.disabled=false}
+  },'primary')
+  if(d.active==='oidc')add(box,'p','This sign-in is active. Changes apply after the next restart. Check them first.')
+  else if(d.source==='app')button(box,'Forget',()=>{
+   if(confirm('Forget the saved sign-in settings and the secret? Your current login stays.'))refresh('/auth/check/forget',{})
+  })
+ }
+ function draw(d){
+  out.replaceChildren()
+  form(d)
+  if(d.source!=='none')for(const p of d.problems)add(out,'p',p,'tag')
+  if(!d.problems.length)add(out,'p','All settings are present.','good')
+  if(d.provider&&d.source!=='none')add(out,'p',d.provider.message,d.provider.ok?'good':'tag')
+  if(d.callback)copyable('Callback address to register at the provider',d.callback)
+  if(d.result){
+   const r=d.result
+   add(out,'h3','Test sign-in')
+   add(out,'p',r.message,r.ok?'good':'tag')
+   if(r.subject){
+    add(out,'p','Account: '+r.name)
+    if(r.groups)add(out,'p','Groups received: '+(r.groups.join(', ')||'none'))
+    copyable('Administrator setting for this account',r.binding)
+    add(out,'p',r.bound?'This account is already the administrator in the settings.':'Only needed for an account that must stay administrator without a group. Set it together with AUTH_PLUGIN=oidc, not before.')
+   }
+  }
+  if(d.active==='oidc')add(out,'p','OpenID Connect is already active. Signing in again tests it.')
+  if(d.can_sign_in){
+   const test=button(out,d.result?'Test sign-in again':'Test sign-in',async()=>{
+    test.disabled=true
+    try{location.assign((await api('/auth/check/sign-in',{})).url)}
+    catch(e){test.disabled=false;note.textContent=e.message}
+   },'primary')
+   const note=add(out,'p','Opens the provider and returns here. Your current login stays active and nothing is saved.')
+  }
+ }
+ if(location.hash==='#sign-in-check'){
+  history.replaceState(null,'','/')
+  refresh('/auth/check',{}).then(()=>card.scrollIntoView())
+ }
+}
+async function usageView(){
+ const root=add(main,'section')
+ add(root,'p','Model calls made by Rooksaga. This does not cover subscriptions of coding assistants used to build or run it.')
+ const tools=add(root,'div','','filters'), filters={}
+ for(const [key,label] of [['start','From (UTC)'],['end','To (UTC)']]){
+  const input=add(add(tools,'label',label),'input')
+  input.type='date'
+  filters[key]=input
+ }
+ for(const [key,label] of [['model','Model'],['feature','Feature'],['integration','Integration']]){
+  filters[key]=add(add(tools,'label',label),'select')
+  add(filters[key],'option','All').value=''
+ }
+ const status=add(root,'p')
+ status.setAttribute('role','status')
+ const output=add(root,'div')
+ let latest=0
+ const count=n=>n===null?'unknown':n.toLocaleString()
+ async function refresh(){
+  const mine=++latest
+  const query=new URLSearchParams(Object.entries(filters).map(([k,f])=>[k,f.value]).filter(x=>x[1]))
+  status.textContent='Loading…'
+  output.replaceChildren()
+  try{
+   const data=await api('/usage'+(query.size?'?'+query:''))
+   if(mine!==latest)return
+   status.textContent=''
+   filters.start.value=data.start
+   filters.end.value=data.end
+   for(const key of ['model','feature','integration']){
+    const chosen=filters[key].value
+    filters[key].replaceChildren()
+    add(filters[key],'option','All').value=''
+    for(const value of new Set([...data.choices[key],...(chosen?[chosen]:[])]))
+     add(filters[key],'option',key==='feature'?data.features[value]||value:value).value=value
+    filters[key].value=chosen
+   }
+   const t=data.totals, summary=add(output,'article')
+   add(summary,'h2','Totals')
+   add(summary,'p','Calls: '+count(t.calls))
+   if(t.calls){
+    add(summary,'p','Tokens reported: '+count(t.input_tokens)+' in · '+count(t.output_tokens)+' out'+(t.calls_without_tokens?' · not reported for '+t.calls_without_tokens+' of the calls':''))
+    for(const state of ['confirmed','estimated']){
+     const amounts=data.money.filter(m=>m.charge_state===state).map(m=>m.amount+' '+m.currency+' ('+m.calls+' calls)')
+     add(summary,'p',(state==='confirmed'?'Confirmed by the provider: ':'Estimated: ')+(amounts.join(' · ')||'none'))
+    }
+    add(summary,'p','Calls with unknown cost: '+t.unknown_calls+'. Unknown does not mean free.')
+   }
+   add(output,'h2','Calls'+(t.calls>data.recent.length?' · newest '+data.recent.length:''))
+   if(!data.recent.length)add(output,'p','No model calls match.')
+   for(const r of data.recent){
+    const row=add(output,'article')
+    add(row,'strong',(data.features[r.feature]||r.feature)+' · '+(r.charge===null?'cost unknown':r.charge+' '+r.currency+' '+r.charge_state))
+    add(row,'p',[date(r.occurred_at),personName(r.actor),r.model,r.integration,r.status.replaceAll('_',' ')].filter(Boolean).join(' · '))
+    add(row,'small','Tokens: '+count(r.input_tokens)+' in · '+count(r.output_tokens)+' out · Request '+r.request_id)
+   }
+  }catch(e){if(mine===latest)status.textContent=e.message}
+ }
+ for(const f of Object.values(filters))f.onchange=refresh
+ button(tools,'This month',()=>{for(const f of Object.values(filters))f.value='';refresh()})
+ await refresh()
+}
+async function appStore(open=''){
+ const root=add(main,'section'),view=add(root,'div'),status=add(root,'p')
+ status.setAttribute('role','status')
+ let data, pending=false
+ async function refresh(){
+  data=await api('/apps')
+  draw()
+ }
+ function draw(){
+  view.replaceChildren()
+  const a=data.apps.find(a=>a.id===open)
+  if(a)appPage(view,a,data,card=>settings(card,a))
+  else appList(view,data)
+ }
+ // Everything an administrator can set. What the app does is explained in appstore.js.
+ function settings(card,a){
+   if(a.managed){
+    add(card,'p',a.setup,'decision')
+    if(a.id==='oidc'&&data.manager)signInCheck(card)
+    return
+   }
+   if(!data.manager)return
+   const result=add(card,'p')
+   result.setAttribute('role','status')
+   result.style.whiteSpace='pre-wrap'
+   async function run(action,settings={},extra={}){
+    if(pending)return
+    pending=true
+    result.textContent='Working…'
+    try{
+     const response=await api('/apps/'+a.id+'/'+action,{revision:a.revision,settings,...extra})
+     if(['sample','test'].includes(action))result.textContent=response.message+(response.cost?'\n'+response.cost:'')
+     else{await refresh();status.textContent=a.name+' · '+response.message}
+    }catch(e){result.textContent=e.message}
+    finally{pending=false}
+   }
+   const recovery=add(card,'details')
+   add(recovery,'summary','Local backups · '+a.backups.length)
+   add(recovery,'p','Settings only, saved in the local database. Credentials stay on the server. Restored apps start disabled.')
+   if(a.installed)button(recovery,'Back up settings',()=>run('backup'))
+   for(const backup of a.backups){
+    const row=add(recovery,'div','','row decision')
+    add(row,'small',date(backup.recorded_at)+' · #'+backup.id,'grow')
+    button(row,'Restore',()=>{
+     if(confirm('Restore these settings and disable '+a.name+' until reviewed?'))run('restore',{},{backup_id:backup.id})
+    })
+   }
+   if(!a.installed){button(card,'Install',()=>run('install'),'primary');return}
+   if(a.id==='ansible'){
+    function entry(parent,label,value='',type='text'){
+     const x=add(add(parent,'label',label),'input')
+     x.type=type;x.value=value;x.autocomplete=type==='password'?'new-password':'off'
+     x.spellcheck=false
+     return x
+    }
+    const repo=entry(card,'Repository HTTPS URL',a.repository||'','url')
+    repo.placeholder='https://github.com/owner/repository'
+    repo.required=true
+    const token=entry(card,'Read-only access token (optional)','','password')
+    const help=add(card,'p')
+    const advanced=add(card,'details','','invbox')
+    add(advanced,'summary','Branch, folder and certificate')
+    const branch=entry(advanced,'Branch',a.branch||'')
+    branch.placeholder='Use the default branch'
+    const folder=entry(advanced,'Ansible folder',a.folder||'')
+    folder.placeholder='Entire repository'
+    const cert=add(add(advanced,'label','Trusted Forgejo CA certificate (PEM)'),'textarea')
+    cert.rows=2;cert.placeholder='Optional public certificate only'
+    function destination(){
+     const url=repo.value.trim()
+     if(!/^https:\/\/[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+\/?$/.test(url))return null
+     try{
+      const parsed=new URL(url)
+      if(parsed.pathname.split('/').filter(Boolean).length!==2)return null
+      return parsed
+     }catch{return null}
+    }
+    function explain(){
+     const dest=destination(),github=dest?.hostname==='github.com'
+     help.textContent=!dest?'Paste a GitHub or Forgejo repository link. Public repositories can leave the token blank.':
+      (github?'GitHub · Private repositories need Contents read access.':'Forgejo · Private repositories need read:repository access.')
+     cert.parentElement.hidden=!dest||github
+    }
+    repo.oninput=()=>{
+     token.value=cert.value=result.textContent=''
+     if(a.repository&&repo.value!==a.repository)branch.value=folder.value=''
+     explain()
+    }
+    explain()
+    const connect=button(card,a.ready?'Replace read-only connection':'Connect read-only',async()=>{
+     if(pending)return
+     const dest=destination()
+     if(!dest){
+      result.textContent='Enter the HTTPS repository URL ending in owner/repository. Leave out credentials, branch and file paths.'
+      repo.focus();return
+     }
+     const github=dest.hostname==='github.com'
+     const recipient=github?'api.github.com':dest.host
+     if(!confirm('Verify '+dest.origin+dest.pathname+' and enable read-only access?'+(token.value.trim()?' The token will be sent to '+recipient+'.':'')))return
+     pending=true;connect.disabled=true
+     result.textContent='Checking read access…'
+     try{
+      const answer=await api('/apps/ansible/connect',{provider:github?'github':'forgejo',repository:repo.value.trim(),branch:branch.value.trim(),folder:folder.value.trim(),token:token.value,ca:github?'':cert.value,revision:a.revision})
+      await refresh();status.textContent=answer.message
+      status.scrollIntoView({block:'nearest'})
+     }catch(e){
+      result.textContent=e.message+(token.value?' Re-enter the token before retrying.':'')
+     }finally{token.value='';pending=false;connect.disabled=false}
+    },'primary')
+    card.append(result,recovery)
+    if(a.enabled){
+     button(card,'Review Ansible hosts',()=>show('Inventory','Discovery'))
+     add(card,'small','Discovery takes the name, address, groups and roles of each host. Variable folders, secret paths and links are never read. To see how a single file is understood, list the files. Only counts are shown.')
+     const files=add(card,'section')
+     const listFiles=button(card,'List Ansible files',async()=>{
+      files.replaceChildren();listFiles.disabled=true
+      try{
+       const route='/apps/ansible/files?revision='+a.revision
+       const tree=await api(route)
+       add(files,'p',tree.files.length+' eligible files · commit '+tree.commit.slice(0,12))
+       if(!tree.files.length)return
+       const file=add(add(files,'label','Ansible file'),'select')
+       file.setAttribute('aria-label','Ansible file')
+       for(const name of tree.files)add(file,'option',name).value=name
+       const report=add(files,'div')
+       file.onchange=()=>report.replaceChildren()
+       const read=button(files,'Fetch and inspect',async()=>{
+        report.replaceChildren();read.disabled=true;file.disabled=true
+        try{
+         const r=await api(route+'&commit='+tree.commit+'&path='+encodeURIComponent(file.value))
+         add(report,'strong',r.path)
+         add(report,'p','Blob '+r.blob.slice(0,12))
+         for(const [name,count] of Object.entries(r.summary))add(report,'p',name+' · '+count)
+        }catch(e){report.textContent=e.message}
+        finally{read.disabled=false;file.disabled=false}
+       })
+      }catch(e){files.textContent=e.message}
+      finally{listFiles.disabled=false}
+     })
+    }
+   }
+   if(['proxmox','unifi'].includes(a.id)){
+    const uni=a.id==='unifi',label=uni?'UniFi':'Proxmox'
+    if(!uni){
+    const guide=add(card,'details')
+    add(guide,'summary','Permissions and copyable Proxmox setup')
+    add(guide,'p','Run once in a private administrator shell on one Proxmox VE node. Uses a new user and privilege-separated token. Both need the relevant ACL. Stop if any names already exist.')
+    add(guide,'p','Sys.Audit on /nodes reads node status and capacity. VM.Audit on /vms reads VM and LXC inventory. Permissions propagate to all nodes and guests. These audit privileges may expose more configuration than this app reads. No power, console or configuration privileges are required.')
+    add(guide,'strong','The first block prints a token secret once. Save it privately and enter it only in the password field.')
+    function example(title,code){
+     add(guide,'h4',title)
+     add(guide,'pre',code)
+     const copy=button(guide,'Copy '+title,async()=>{
+      try{await navigator.clipboard.writeText(code);copy.textContent='Copied'}catch{copy.textContent='Select the commands and copy manually'}
+     })
+    }
+    example('node and guest commands',a.cli)
+    add(guide,'p','Optional Datastore.Audit on /storage reads storage visibility and capacity. Omit these commands to exclude storage.')
+    example('storage commands',a.storage_cli)
+    add(card,'small','Add one connection for each cluster or standalone server. An alias always stands for the same cluster, so keep it when changing the API node. Use a URL whose hostname matches its TLS certificate.')
+    }else{
+     add(card,'p','Create an API key in the UniFi Network application, under Integrations in its settings. Rooksaga only reads with it.')
+     add(add(card,'div'),'p','UniFi does not say that a key can be limited to reading. Treat it like a password for your network, and remove it in UniFi if you stop using this app.','tag')
+     add(card,'small','Add one connection for each console. The short name always stands for the same console.')
+    }
+    const entry=(caption,value='',type='text')=>{
+     const x=add(add(card,'label',caption),'input')
+     x.type=type;x.value=value;x.autocomplete=type==='password'?'new-password':'off'
+     return x
+    }
+    const saved=a.connections||[]
+    const pick=add(add(card,'label','Connection'),'select')
+    pick.setAttribute('aria-label','Connection')
+    add(pick,'option','Add a new connection').value=''
+    for(const c of saved)add(pick,'option',c.cluster+' · '+c.endpoint+(c.paused?' · paused':'')).value=c.cluster
+    pick.parentElement.hidden=!saved.length
+    const endpoint=entry(uni?'Address of the console':'Proxmox HTTPS address','','url')
+    endpoint.placeholder=uni?'https://192.0.2.1':'https://node.example.org:8006'
+    const cluster=entry(uni?'Short name':'Stable cluster alias','')
+    cluster.placeholder='Example: observatory'
+    const token=entry('Token ID','rooksaga@pve!inventory')
+    const secret=entry(uni?'API key':'Token secret','','password')
+    token.parentElement.hidden=uni
+    const cert=add(add(card,'label','Optional trusted CA certificate (PEM)'),'textarea')
+    cert.rows=2;cert.placeholder='Public CA certificate only. Never paste a private key.'
+    cert.parentElement.hidden=uni
+    const connect=button(card,'Connect '+label,async()=>{
+     if(pending)return
+     const empty=(uni?[['the address of the console',endpoint],['a short name',cluster],['the API key',secret]]:[['the Proxmox HTTPS address',endpoint],['a cluster alias',cluster],['the token ID',token],['the token secret',secret]]).filter(([,field])=>!field.value.trim())
+     if(empty.length){result.textContent='Still missing: '+empty.map(([name])=>name).join(', ')+'.';empty[0][1].focus();return}
+     if(!/^[a-z0-9][a-z0-9_-]*$/.test(cluster.value.trim().toLowerCase())){result.textContent='Use only the letters a to z, numbers, - or _ in the '+(uni?'short name.':'cluster alias.');cluster.focus();return}
+     if(!confirm('Verify the '+(uni?'key':'token')+' with '+endpoint.value+' and enable this read-only connection?'))return
+     pending=true;connect.disabled=true
+     try{
+      const more={same_cluster:false}
+      const send=()=>api('/apps/'+a.id+'/connect',{...more,endpoint:endpoint.value,cluster:cluster.value,secret:secret.value,replace:!!pick.value,revision:a.revision,...(uni?{}:{token_id:token.value,ca:cert.value})})
+      let answer
+      for(;;){
+       try{answer=await send();break}catch(e){
+        const seen=uni&&!more.fingerprint&&e.message.match(/SHA-256 fingerprint: ([0-9A-F]{64})$/)?.[1]
+        if(seen){
+         if(!confirm('This console uses its own certificate, which is normal for UniFi. Your key was not sent yet.\n\nFingerprint: '+seen.match(/.{2}/g).join(':')+'\n\nTrust exactly this certificate? You can compare it with the one your browser shows for this address.'))throw Error('Not connected. Nothing was saved.')
+         more.fingerprint=seen
+        }else if(!more.same_cluster&&e.message.startsWith('None of the reviewed records')&&confirm(e.message+' Is this really the same '+(uni?'console':'cluster')+' as before?'))more.same_cluster=true
+        else throw e
+       }
+      }
+      await refresh();status.textContent=answer.message
+     }catch(e){result.textContent=e.message}
+     finally{pending=false;secret.value='';connect.disabled=false}
+    },'primary')
+    const forget=button(card,'Remove this connection',async()=>{
+     if(pending||!confirm('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? Items in the inventory stay. Do not use this alias for another cluster later.'))return
+     pending=true;forget.disabled=true
+     try{
+      const answer=await api('/apps/'+a.id+'/connection',{cluster:pick.value,action:'disconnect',revision:a.revision})
+      await refresh();status.textContent=answer.message
+     }catch(e){result.textContent=e.message}
+     finally{pending=false;forget.disabled=false}
+    })
+    const pause=button(card,'Pause this connection',async()=>{
+     if(pending)return
+     pending=true;pause.disabled=true
+     try{
+      const answer=await api('/apps/'+a.id+'/connection',{cluster:pick.value,action:saved.find(c=>c.cluster===pick.value).paused?'resume':'pause',revision:a.revision})
+      await refresh();status.textContent=answer.message
+     }catch(e){result.textContent=e.message}
+     finally{pending=false;pause.disabled=false}
+    })
+    pick.onchange=()=>{
+     const c=saved.find(c=>c.cluster===pick.value)
+     endpoint.value=c?.endpoint||'';cluster.value=c?.cluster||'';cluster.disabled=!!c
+     secret.value=cert.value=result.textContent='';forget.hidden=pause.hidden=!c
+     pause.textContent=c?.paused?'Resume this connection':'Pause this connection'
+     connect.textContent=c?'Replace address and '+(uni?'key':'token'):'Connect '+(saved.length?'another ':'')+label
+    }
+    pick.onchange()
+    if(a.enabled)button(card,uni?'Review network devices':'Review Proxmox inventory',()=>show('Inventory','Discovery'))
+   }
+   if(a.id==='loki')logForm(card,a,result,refresh,status)
+   if(a.id==='mcp')agentAccess(add(card,'section'),'',null,async said=>{await refresh();status.textContent=said})
+   if(a.id==='openrouter'){
+    const secret=add(add(card,'label','OpenRouter API key'),'input')
+    secret.type='password'
+    secret.autocomplete='new-password'
+    secret.placeholder=a.ready?'Replace key':'Paste a limited API key'
+    add(card,'small','Checks the key without sending a prompt. Saving disables generation until you enable it.')
+    const saveKey=button(card,'Verify and save key',async()=>{
+     if(pending)return
+     if(!secret.value.trim()){result.textContent='Enter your OpenRouter key.';return}
+     pending=true;saveKey.disabled=true
+     try{
+      const answer=await api('/apps/openrouter/connect',{token:secret.value.trim(),revision:a.revision})
+      secret.value=''
+      await refresh()
+      status.textContent=answer.message
+     }catch(e){result.textContent=e.message}
+     finally{secret.value='';pending=false;saveKey.disabled=false}
+    })
+   }
+   if(a.id==='node64'&&a.endpoint){
+    const address=add(add(card,'label','MCP address'),'input')
+    address.type='url'
+    address.value=a.endpoint
+    const key=add(add(card,'label','MCP key'),'input')
+    key.type='password'
+    key.autocomplete='new-password'
+    key.placeholder=a.has_key?'Replace saved key':'Paste a Node read key'
+    add(card,'small','Uses HTTPS even if you paste http://. Only Node read access is needed.')
+    const feedback=add(card,'p')
+    feedback.setAttribute('role','status')
+    const connect=button(card,'Connect',async()=>{
+     if(pending)return
+     if(!key.value.trim()){feedback.textContent='Enter an MCP key.';return}
+     pending=true
+     connect.disabled=true
+     feedback.textContent='Checking Node64…'
+     try{
+      const answer=await api('/apps/node64/connect',{endpoint:address.value.trim(),token:key.value.trim(),revision:a.revision})
+      key.value=''
+      await refresh()
+      status.textContent=answer.message
+      status.scrollIntoView({block:'nearest'})
+     }catch(e){feedback.textContent=e.message}
+     finally{key.value='';pending=false;connect.disabled=false}
+    },'primary')
+    if(a.has_key)add(card,'p','MCP key saved. Remove this app to forget it.','good')
+   }else if(!['proxmox','unifi','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
+   if(a.mappings?.length){
+    const mapping=add(card,'details')
+    add(mapping,'summary','Class mapping · '+(Object.keys(a.settings).length?'Saved':'Suggested'))
+    add(mapping,'p','Preview only. Saving these choices does not import records.')
+    const choices={}
+    for(const rule of a.mappings){
+     const label=add(mapping,'label',rule.label+' → ')
+     const choice=add(label,'select')
+     for(const target of rule.targets)add(choice,'option',target)
+     choice.value=a.settings[rule.source]||rule.targets[0]
+     add(mapping,'small',rule.attributes)
+     choices[rule.source]=choice
+    }
+    button(mapping,'Save mapping',()=>run('configure',Object.fromEntries(
+     Object.entries(choices).map(([name,choice])=>[name,choice.value]))))
+   }
+   const fields={}
+   for(const f of a.fields){
+    const label=add(card,'label',f.label), input=add(label,'input')
+    input.placeholder=f.placeholder
+    input.value=a.settings[f.name]||''
+    input.maxLength=160
+    fields[f.name]=input
+   }
+   const actions=add(card,'div','','row')
+   if(a.fields.length)button(actions,a.enabled?'Save and disable':'Save configuration',()=>{
+    run('configure',Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])))
+   })
+   if(a.id!=='ansible'||a.ready){
+    button(actions,'Test connection',()=>run('test')).disabled=!a.ready
+    button(actions,a.enabled?'Disable':'Enable',()=>run(a.enabled?'disable':'enable'),'primary').disabled=
+     !a.enabled&&(!a.ready||a.fields.some(f=>!a.settings[f.name]))
+   }
+   button(actions,'Remove',()=>{
+    if(confirm(a.id==='node64'?'Remove Node64 and forget its saved MCP key? History will remain.':'Remove '+a.name+'? The saved app key will be forgotten. History and environment settings remain.'))run('remove')
+   })
+   if(a.enabled&&a.capabilities.includes('text.generate')){
+    add(card,'p',data.sample,'decision')
+    button(card,'Send sample · may incur charges',()=>{
+     if(confirm('Send this fictional sample to '+a.name+' using '+a.settings.model+'? Provider charges may apply.'))run('sample')
+    }).disabled=!a.ready
+   }
+ }
+ try{await refresh()}catch(e){status.textContent=e.message;button(root,'Retry',()=>show('App Store',open||undefined))}
+}
+async function inventoryView(page='Items',notice='',opened='',parent=main){
+ const root=add(parent,'section'), msg=add(root,'p',notice,'good')
+ msg.setAttribute('role','status')
+ let d
+ try{d=await api('/inventory')}catch(e){msg.textContent=e.message;return}
+ let docs=[],who={}
+ try{const k=await api(docsURL);docs=k.published;who=k.directory||{}}catch(e){msg.textContent='Related documentation unavailable.'}
+ const admin=d.manager, entries=Object.entries, pages=['Items','Services','Assets','Contracts','Ending soon','Backups','Locations']
+ let current=''
+ // After a change on the page of an item, that item stays open.
+ function go(p,n=''){frame();inventoryView(p,n,p===page?current:'')}
+ const bar=add(root,'div','','tools')
+ if(tab==='Inventory')for(const p of pages)button(bar,p,()=>show('Inventory',p),page===p?'primary':'')
+ function path(tree,id){
+  const parts=[]
+  while(id){parts.unshift(tree[id].name);id=tree[id].parent}
+  return parts.join(' / ')
+ }
+ const paths=t=>entries(t).map(([id])=>[id,path(t,id)]).sort((a,b)=>a[1].localeCompare(b[1]))
+ const classes=paths(d.class),locations=[['','Unassigned'],...paths(d.place)]
+ const life=o=>o.life?.state||'active',stateName=o=>d.care?.states[life(o)]?.label||word(life(o))
+ const word=k=>d.care?.states[k]?.label||k[0].toUpperCase()+k.slice(1)
+ const day=t=>measure.date(t+'T12:00:00').split(',')[0]
+ const items=itemChoices(d,undefined,o=>life(o)==='active'?'':' · '+life(o))
+ const choices=list=>list.map(x=>[x,x])
+ function classGuide(id){
+  if(id==='Skip')return ['Ignore these records during discovery.','Select this when a source adds no useful context.','Skip module records if you only track the node itself.']
+  const item=d.class[id]
+  if(!item)return null
+  if(item.guide)return item.guide
+  let parent=item.parent
+  while(parent&&!d.class[parent].guide)parent=d.class[parent].parent
+  if(parent)return ['This custom class has no description yet. Parent guidance for '+d.class[parent].name+' follows.',...d.class[parent].guide.slice(1)]
+  return ['This custom class has no guidance yet. An administrator can add it under Classes.']
+ }
+ function explain(box,guide){
+  const block=add(box,'div','','guidance')
+  function render(text){
+   block.replaceChildren()
+   block.hidden=!text
+   if(!text)return
+   text.forEach((value,i)=>{
+    const line=add(block,'p')
+    if(i)add(line,'strong',i===1?'When to use':'Example')
+    line.append(value)
+   })
+  }
+  render(guide)
+  return render
+ }
+ function select(box,label,options,value){
+  const el=add(add(box,'label',label),'select')
+  for(const [id,title] of options)add(el,'option',title).value=id
+  if(value!==undefined)el.value=value
+  if(['Class','Target class','Relationship'].includes(label)){
+   const render=explain(box,null)
+   const update=()=>render(label==='Relationship'?d.relations[el.value]:classGuide(el.value))
+   update()
+   const help=el.parentElement.nextElementSibling
+   help.id='guide-'+document.querySelectorAll('.guidance').length
+   help.setAttribute('aria-live','polite')
+   el.setAttribute('aria-describedby',help.id)
+   el.addEventListener('change',update)
+  }
+  return el
+ }
+ function input(box,label,value='',placeholder=''){
+  const el=add(add(box,'label',label),'input')
+  el.value=value;el.placeholder=placeholder;return el
+ }
+ function connectionsToConfirm(output,res,d,{provider,connection,title,done}){
+  const w=res.wired,name=id=>d.item[id].name
+  if(res.placements.length){
+   const panel=fold(output,'Connections · '+res.placements.length+' to confirm')
+   panel.open=true
+   add(panel,'p','Reported by '+title+'. A confirmed connection counts when you ask what is affected by a failure. Untick what is wrong.')
+   const ticks=res.placements.map(p=>{
+    const line=add(panel,'label','','tick'),tick=add(line,'input')
+    tick.type='checkbox';tick.checked=p.sure&&!p.previous.length
+    const text=add(line,'span')
+    add(text,'strong',name(p.guest)+' → '+p.name+' → '+name(p.host)+onPort(p))
+    add(text,'small',[p.why==='Uplink'||p.why==='Reported by the cluster'?p.why:'Recognized by '+p.why+(p.sure?'':', please check'),p.was.length&&'was port '+p.was.join(', ')].filter(Boolean).join(' · '))
+    if(p.previous.length)add(text,'small','Replaces '+p.previous.map(name).join(', '),'tag')
+    return [tick,p.id]
+   })
+   const reason=input(panel,'Reason','As reported by '+title,'How do you know?'),said=add(panel,'p')
+   said.setAttribute('role','status')
+   const go=button(panel,'',async()=>{
+    const chosen=ticks.filter(([t])=>t.checked).map(([,id])=>id)
+    if(!reason.value.trim()){said.textContent='Enter a reason.';return}
+    go.disabled=true;said.textContent='Saving…'
+    try{done((await api('/inventory/apply-connections',{provider,connection,chosen,reason:reason.value})).applied)}
+    catch(e){said.textContent=e.message;go.disabled=false}
+   },'primary')
+   const no=button(panel,'',async()=>{
+    const chosen=ticks.filter(([t])=>!t.checked).map(([,id])=>id)
+    if(!confirm('Say that '+chosen.length+(chosen.length===1?' connection is':' connections are')+' not right? They are not suggested again. You can take it back here.'))return
+    try{await api('/inventory/apply-connections',{provider,connection,chosen,reason:'Not right',action:'refuse'});done(0,chosen.length+' left out. They are not suggested again.')}catch(e){said.textContent=e.message}
+   })
+   const count=()=>{const n=ticks.filter(([t])=>t.checked).length,rest=ticks.length-n;go.textContent='Confirm '+n+(n===1?' connection':' connections');go.disabled=!n;no.textContent='Not right: the other '+rest;no.hidden=!rest}
+   for(const [t] of ticks)t.onchange=count
+   count()
+  }
+  if(res.refused?.length){
+   const panel=fold(output,'Connections you said are not right · '+res.refused.length)
+   for(const p of res.refused){const line=add(panel,'p',name(p.guest)+' → '+p.name+' → '+name(p.host)+' ');button(line,'Suggest again',async()=>{try{await api('/inventory/apply-connections',{provider,connection,chosen:[p.id],reason:'Suggest it again',action:'ask again'});done(0,'It is suggested again.')}catch(e){line.append(' '+e.message)}})}
+  }
+  if(!w)return
+  if(w.waiting.length)add(output,'p','Accept these first, then the devices connected to them can follow: '+w.waiting.join(', ')+'.','tag')
+  if(w.through)add(output,'p',(w.through===1?'1 virtual machine is':w.through+' virtual machines are')+' reached through the host, so no port is suggested for '+(w.through===1?'it':'them')+'.')
+  if(!w.ports)add(output,'p','This console did not say which port. The switch is still known.')
+  if(w.others.length){
+   cableDevices(output,w.others,d,{provider,connection,title,done:text=>done(0,text)})
+  }
+ }
+ function portsOf(box,d,id){
+  const on=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.target===id&&r.ports?.length).sort((a,b)=>a.ports[0]-b.ports[0])
+  if(!on.length)return
+  const panel=fold(box,'What is on which port · '+on.length)
+  for(const r of on){
+   const inside=entries(d.relation).filter(([,x])=>x.active&&x.name==='runs-on'&&x.target===r.subject).map(([,x])=>d.item[x.subject].name).sort()
+   add(panel,'p','Port '+r.ports.join(', ')+' · '+d.item[r.subject].name+(inside.length?' · with '+inside.join(', '):''))
+  }
+ }
+ function fold(parent,label){
+  const box=add(parent,'details','','invbox')
+  add(box,'summary',label)
+  return box
+ }
+ function fields(box,values={},mapping=false){
+  const rows=add(box,'div'),pairs=[],known=add(rows,'datalist')
+  known.id='attribute-list-'+(fields.count=(fields.count||0)+1)
+  for(const [,r] of measure.known())add(known,'option').value=r.label
+  function pair(k='',v=''){
+   const r=add(rows,'div','','invpair'),was=mapping?v:Object.hasOwn(values,k)?measure.shown(k,v):''
+   const a=input(r,mapping?'Source field':'Attribute',mapping?k:measure.label(k),mapping?'Field name':'Choose or type'),b=input(r,mapping?'Target field':'Value',was,mapping?'Attribute or Skip':'Value')
+   pairs.push([a,b,k,was])
+   if(mapping)return
+   a.setAttribute('list',known.id)
+   const note=add(rows,'small');note.setAttribute('role','status')
+   const explain=()=>{
+    note.textContent=''
+    const name=measure.named(a.value),row=measure.row(name)
+    if(!row){
+     const hint=measure.other(a.value)
+     if(hint.length)note.textContent='This is usually called '+hint.map(h=>'“'+measure.label(h)+'”').join(' or ')+' here.'
+     return
+    }
+    if(!b.value||b.value===was&&name===k)return
+    try{
+     const value=measure.read(name,b.value)
+     if(row.unit)note.textContent='Saved as '+measure.exact(name,value)+', shown as '+measure.shown(name,value)
+    }catch(e){note.textContent=e.message}
+   }
+   a.oninput=b.oninput=explain
+  }
+  for(const [k,v] of entries(values))pair(k,v)
+  button(box,mapping?'Map field':'Add attribute',()=>pair())
+  return ()=>{
+   const out=Object.create(null)
+   for(const [a,b,k,was] of pairs){
+    const key=mapping?a.value.trim():measure.named(a.value)
+    if(!key&&!b.value)continue
+    if(!key||key in out)throw Error('Use distinct field names.')
+    out[key]=key===k&&b.value===was&&Object.hasOwn(values,k)?values[k]:mapping?b.value.trim():measure.read(key,b.value)
+   }
+   return out
+  }
+ }
+
+ function save(box,label,build,look='primary'){
+  const feedback=add(box,'p')
+  feedback.setAttribute('role','status')
+  const b=button(box,label,async()=>{
+   try{
+    b.disabled=true
+    const body=build()
+    if(!confirm('Save this reviewed change to inventory?'))return
+    feedback.textContent='Checking…'
+    await api('/inventory',{...body,revision:d.revision})
+    go(page,'Saved · '+label)
+   }catch(e){feedback.textContent=e.message}finally{b.disabled=false}
+  },look)
+ }
+ function history(box,kind,ref){
+  const target=add(box,'section')
+  button(box,'View history',async()=>{
+   try{
+    target.replaceChildren()
+    for(const r of await api('/inventory/history/'+kind+'/'+encodeURIComponent(ref))){
+     add(target,'p',date(r.recorded_at)+' · '+personName(r.actor)+(r.proposed_by?', proposed by '+personName(r.proposed_by):'')+' · '+(r.body.reason||r.body.name||kind))
+     add(target,'small',JSON.stringify(r.body))
+    }
+   }catch(e){target.textContent=e.message}
+  })
+ }
+ function editor(box,id='',o={}){
+  const name=input(box,'Name',o.name)
+  const category=select(box,'Class',classes.filter(([k])=>k!=='service-offering'||o.service),o.category||(page==='Services'?'Technical service':'Host'))
+  if(o.service){name.disabled=true;category.disabled=true}
+  const place=select(box,'Location',locations,o.place)
+  const reason=input(box,'Purpose',o.reason,'What does this support?')
+  const read=fields(box,o.fields)
+  save(box,id?'Save item':'Create item',()=>({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
+ }
+ if(['Assets','Contracts','Ending soon'].includes(page))return ownedView(root,page,d,opened)
+ if(page==='Backups')return backupsView(root,d,opened)
+ if(page==='Guide'){
+  add(root,'p','Choose the most specific class the evidence supports. Read each relationship from the first item to the second.')
+  const search=input(root,'Search the guide','','Try proxy, hosting or service')
+  const results=add(root,'div'),groups=[]
+  function group(title,rows){
+   const section=add(results,'section')
+   add(section,'h2',title)
+   const cards=rows.map(([label,guide])=>{
+    const box=fold(section,label)
+    explain(box,guide)
+    return box
+   })
+   groups.push({section,cards})
+  }
+  group('Relationships',entries(d.relations))
+  group('Classes',classes.map(([id,label])=>[label,classGuide(id)]))
+  const empty=add(root,'p','No entries match your search.')
+  empty.hidden=true
+  search.oninput=()=>{
+   const q=search.value.toLowerCase().trim()
+   for(const {section,cards} of groups){
+    for(const card of cards){
+     card.hidden=!card.textContent.toLowerCase().includes(q)
+     card.open=!!q&&!card.hidden
+    }
+    section.hidden=cards.every(card=>card.hidden)
+   }
+   empty.hidden=groups.some(g=>!g.section.hidden)
+  }
+  return
+ }
+ if(page==='Classes'||page==='Locations'){
+  const kind=page==='Classes'?'class':'place',tree=d[kind]
+  add(root,'p',kind==='place'?'Describe physical placement independently of network zones and groups.':'Field preferences pass down to child classes.')
+  function node(box,id='',o={}){
+   const name=input(box,'Name',o.name)
+   const parent=select(box,'Parent',[['','Top level'],...paths(tree).filter(([k])=>k!==id)],o.parent)
+   const type=kind==='place'?input(box,'Location type',o.category,'Site, room, rack…'):null
+   const notes=kind==='class'?['Description','When to use','Example'].map((label,i)=>{
+    const field=input(box,label,o.guide?.[i]||'')
+    field.maxLength=600
+    return field
+   }):[]
+   save(box,id?'Save changes':'Create',()=>{
+    const guide=notes.map(el=>el.value.trim())
+    return {kind,ref:id,name:name.value,parent:parent.value,category:type?.value||'',guide:guide.some(Boolean)?guide:null}
+   })
+  }
+  if(admin)node(fold(root,kind==='place'?'Add location':'Add class'))
+  for(const [id,title] of paths(tree)){
+   const box=fold(root,title),o=tree[id]
+   if(kind==='class')explain(box,classGuide(id))
+   contextDocs(box,d,docs,kind,id)
+   if(o.category)add(box,'small',o.category)
+   const members=entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id)
+   add(box,'p',members.map(([,v])=>v.name).join(' · ')||'No directly assigned items')
+   if(admin&&o.revision)node(box,id,o)
+  }
+  if(kind==='place')add(root,'p','Unassigned · '+entries(d.item).filter(([,v])=>!v.place).length)
+  return
+ }
+ if(page==='Field sources'){
+  add(root,'p','Explicit class and field rules take priority. The sources below lead on the attributes they know best. All other fields default to Manual. Node64 is secondary unless explicitly selected. Missing primary values are provisional.')
+  for(const [key,fields] of entries(d.primary_rules))add(root,'p',d.feeds[key]+' · '+fields.map(measure.label).join(', '))
+  if(admin){
+   const box=fold(root,'Set field priority'),cat=select(box,'Class',classes,'Host')
+   const field=input(box,'Attribute','','Hostname'),feed=select(box,'Primary source',choices(d.providers))
+   save(box,'Save priority',()=>({kind:'policy',category:cat.value,name:measure.named(field.value),target:feed.value}))
+  }
+  for(const [id,v] of entries(d.policy)){
+   const box=fold(root,path(d.class,v.category)+' · '+measure.label(v.name)+' → '+v.target)
+   history(box,'policy',id)
+  }
+  return
+ }
+ if(page==='Discovery'){
+  add(root,'p','Read all sources and accept what is clear, or look at one source on its own below. A matching name or address does not prove identity.')
+  button(root,'Review existing identities',()=>show('Graph',{page:'Reconciliation'}))
+  const mappings=fold(root,'Class, attribute and location mappings')
+  add(mappings,'p','Inventory overrides take precedence over App Store suggestions. Map a field to Skip to omit it from the displayed item. Original observations remain in reviewed evidence.')
+  for(const [key,label] of entries(d.feeds)){
+   const rule=d.mapping[key]||{},box=fold(mappings,label)
+   const cat=select(box,'Target class',[['Skip','Skip'],...classes],rule.category||d.defaults[key])
+   const loc=select(box,'Suggested location',locations,rule.place)
+   const read=fields(box,rule.fields,true)
+   save(box,'Save mapping',()=>({kind:'mapping',ref:key,category:cat.value,place:loc.value,fields:read()}))
+  }
+  if(admin)readTogether(add(root,'div'))
+  const output=add(root,'section')
+  const off=d.feeders.filter(f=>!f.ready)
+  if(off.length){
+   add(root,'p',(d.feeders.length===off.length?'No source is connected yet. You can connect ':'Not connected or paused: ')+off.map(f=>f.title).join(', ')+'.')
+   button(root,'Open the App Store',()=>show('App Store'))
+  }
+  for(const {provider,title,connection} of d.feeders.filter(f=>f.ready)){
+  if(admin){
+   const box=fold(root,'Check '+title+' regularly')
+   box.ontoggle=()=>{if(box.open&&!box.dataset.read){box.dataset.read='1';plan()}}
+   const area=add(box,'div'),said=add(box,'p')
+   said.setAttribute('role','status')
+   async function plan(change){
+    const where='/inventory/schedule'
+    try{
+     const s=await(change?api(where,{provider,connection,...change}):api(where+'?provider='+provider+(connection?'&connection='+encodeURIComponent(connection):'')))
+     area.replaceChildren();said.textContent=''
+     add(area,'strong',{off:'Off',on:'On',paused:'Paused',stopped:'Stopped · needs a new approval'}[s.state],s.state==='on'?'good':'tag')
+     if(s.reason)add(area,'p',s.reason)
+     if(s.actor&&s.state!=='stopped')add(area,'p',(s.state==='on'?'Allowed':'Paused')+' by '+personName(s.actor)+' · '+date(s.recorded_at)+(s.next?' · next check '+date(s.next):''))
+     add(area,'p','Rooksaga reads this source by itself and notes what is new, changed or missing. It never changes the inventory and makes no AI call. A change to the connection or the mappings stops it until you approve again.')
+     if(s.state==='on'){button(area,'Pause',()=>plan({action:'pause',minutes:s.minutes,revision:s.revision}));return}
+     const every=select(area,'How often',s.intervals.map(m=>[String(m),m===1440?'Once a day':m===60?'Every hour':'Every '+m/60+' hours']),String(s.minutes))
+     const on=button(area,'Turn on',()=>plan({action:'on',minutes:Number(every.value),revision:s.revision}),'primary')
+     on.disabled=!s.ready
+     if(!s.ready){add(area,'p','First run a complete preview with “Preview '+title+'”. Then check again here.');button(area,'Check again',()=>plan())}
+    }catch(e){said.textContent=e.message}
+   }
+  }
+  if(admin)autopilotBox(root,title,provider,connection)
+  const scan=button(root,'Preview '+title,async()=>{
+   scan.disabled=true;output.textContent='Reading permitted sources…'
+   try{
+    const res=await api('/inventory/discover?provider='+provider+(connection?'&connection='+encodeURIComponent(connection):''),{})
+    output.replaceChildren()
+    if(res.revision!==d.revision)throw Error('Inventory changed. Reopen Discovery.')
+    if(res.websites)websitePreview(output,res.websites,d)
+    for(const [k,v] of entries(res.status))add(output,'p',(d.feeds[k]||k)+' · '+v)
+    if(res.outcome!=='complete')add(output,'p','Incomplete run. '+res.problem+' Missing records were not counted.','tag')
+    if(res.missing.length){
+     const panel=fold(output,'No longer reported · '+res.missing.length)
+     panel.open=true
+     add(panel,'p','These records are linked, but the source did not return them. Nothing changes by itself. If a machine is really gone, retire its item.')
+     for(const row of res.missing){
+      add(panel,'strong',row.name+' · '+(d.feeds[row.source]||row.source))
+      add(panel,'p','Item · '+d.item[row.item].name+' · missing in '+row.missed+' complete '+(row.missed===1?'run':'runs')+' · last seen '+date(row.last_seen))
+     }
+    }
+    const past=fold(output,'Recent runs')
+    past.ontoggle=async()=>{
+     if(!past.open||past.dataset.read)return
+     past.dataset.read='1'
+     try{
+      const {runs}=await api('/inventory/runs?provider='+provider+(connection?'&connection='+encodeURIComponent(connection):''))
+      for(const r of runs)add(past,'p',date(r.finished_at)+(r.trigger==='schedule'?' · by itself':r.trigger==='agent'?' · tested by '+r.by:'')+' · '+r.outcome+(r.plan?.review?' · '+r.plan.review+' to review':'')+(r.plan?.create?' · '+r.plan.create+' new':'')+(r.missing?' · '+r.missing+' missing':'')+(r.problem?' · '+r.problem:''))
+     }catch(e){add(past,'p',e.message)}
+    }
+    const again=async note=>{Object.assign(d,await api('/inventory'));scan.disabled=false;await scan.onclick();const said=document.createElement('p');said.className='good';said.setAttribute('role','status');said.textContent=note;output.prepend(said);output.scrollIntoView({block:'start'})}
+    connectionsToConfirm(output,res,d,{provider,connection,title,done:(n,text)=>again(text||(n===1?'1 connection saved.':n+' connections saved.'))})
+    offersList(output,res,d,{provider,connection,title,done:again})
+    // A confirmed device is an item. That it is also something we own is asked right here.
+    if(admin)assetsBehind(add(output,'div'))
+    const readings=res.rows.filter(r=>Object.keys(r.state).length)
+    if(readings.length){
+     const panel=fold(output,'State now · no review needed')
+     for(const row of readings)for(const [k,v] of entries(row.state))
+      add(panel,'p',row.name+' · '+measure.label(k)+' · '+measure.shown(k,v)+(k in row.saved&&row.saved[k]!==v?' · saved '+measure.shown(k,row.saved[k]):''))
+    }
+    const declined=res.rows.filter(r=>res.plan[r.ref][0]==='skipped')
+    const changes=res.rows.filter(r=>!r.unchanged&&!declined.includes(r))
+    const pattern=r=>!!r.raw.template&&!r.linked
+    const off=r=>!pattern(r)&&/^(stopped|offline)$/.test(r.raw.power_state||'')
+    const count=action=>changes.filter(r=>res.plan[r.ref][0]===action).length
+    const eligible=count('create')+count('refresh')
+    // Decided together above. Here is each record on its own, for what is not clear.
+    const together=res.rows.some(r=>res.offers?.[r.ref]),each=together?fold(output,'Look at each record · '+changes.length):output
+    if(together&&wanted)each.open=true
+    add(each,together?'p':'h2',title+' · Simulation · '+count('create')+' to create · '+count('refresh')+' to refresh · '+count('review')+' for individual review · '+(res.rows.length-changes.length-declined.length)+' unchanged'+(declined.length?' · '+declined.length+' not needed':''))
+    const asleep=changes.filter(r=>res.plan[r.ref][0]==='create'&&off(r))
+    if(asleep.length)add(each,'p',(asleep.length===1?'1 new machine is':asleep.length+' new machines are')+' switched off: '+asleep.map(r=>r.name).join(', ')+'. If you no longer use '+(asleep.length===1?'it':'them')+', choose “Not needed here” below before applying the batch.','tag')
+    if(!together)add(each,'p','Only new Proxmox guests and eligible changes to linked items can be applied together. Other sources never create items in this batch. Connections are confirmed on their own above. Applying also saves the current state of reviewed records.')
+    if(eligible&&!together){
+     const reason=input(each,'Reason for this batch')
+     const feedback=add(each,'p')
+     feedback.setAttribute('role','status')
+     const apply=button(each,'Apply '+eligible+' eligible changes',async()=>{
+      if(!reason.value.trim()){feedback.textContent='Enter a reason for the batch.';return}
+      if(!confirm('Apply all '+eligible+' eligible changes, including any hidden by the filter?'))return
+      apply.disabled=true
+      try{
+       const result=await api('/inventory/apply-discovery',{provider,connection,proof:res.batch,reason:reason.value})
+       go(page,'Applied '+result.applied+' changes from '+title+'. Preview again to review remaining items.')
+      }catch(e){feedback.textContent=e.message;apply.disabled=false}
+     },'primary')
+    }
+    const query=input(each,'Filter proposals'),list=add(each,'section')
+    for(const row of changes){
+     const [decision,explanation]=res.plan[row.ref]
+     const box=fold(list,decision+' · '+row.name+' · '+(pattern(row)?(row.raw.guest_type==='lxc'?'Container':'VM')+' template':row.feed)+(off(row)?' · switched off':''))
+     if(row.ref===wanted){box.open=true;requestAnimationFrame(()=>box.scrollIntoView())}
+     add(box,'p',explanation)
+     if(!pattern(row)){
+      add(box,'p',path(d.class,row.category)+' · '+(path(d.place,row.place)||'Unassigned'))
+      explain(fold(box,'About this class'),classGuide(row.category))
+     }
+     if(row.renamed)add(box,'strong','Name changed. Verify the source ID has not been reused. Undo the old link if the identity changed.','tag')
+     const priorities=add(box,'section')
+     const raw=fold(box,'Source evidence · exact values')
+     add(raw,'small',row.external+' · '+JSON.stringify(row.raw))
+     for(const id of row.matches)add(box,'p','Possible match · '+d.item[id].name+' · '+id.slice(0,6)+' · '+row.match_reasons[id].join(', '),'tag')
+     const target=select(box,'Review decision',row.linked?items.filter(([id])=>id===row.linked):
+       [['','Choose a decision'],['new','Create a separate item'],...items])
+     const updateFields=()=>{
+      priorities.replaceChildren()
+      const chosen=row.match_priorities[target.value]||row.priorities
+      for(const [k,v] of entries(row.fields))add(priorities,'p',measure.label(k)+' · '+measure.shown(k,v)+' · primary '+chosen[k])
+     }
+     target.onchange=updateFields;updateFields()
+     const why=input(box,'Reason',pattern(row)?'Template, not a machine':'','Why does this matter?')
+     if(pattern(row))target.parentElement.hidden=true
+     else save(box,'Accept reviewed record',()=>{
+      if(!target.value)throw Error('Choose a decision.')
+      if(target.value==='new'&&row.matches.length&&!confirm('Have you verified that this is distinct from every suggested match?'))throw Error('Check the existing matches.')
+      return {kind:'link',provider,connection,ref:row.ref,action:target.value==='new'?(row.matches.length?'distinct':'create'):'link',target:target.value,proof:row.proof,reason:why.value}
+     })
+     if(!row.linked)save(box,'Not needed here',()=>{
+      if(!why.value.trim())throw Error('Say in “Reason” why this is not needed here.')
+      return {kind:'link',provider,connection,ref:row.ref,action:'skip',proof:row.proof,reason:why.value}
+     },pattern(row)?'primary':'')
+    }
+    if(declined.length){
+     const panel=fold(output,'Not needed here · '+declined.length)
+     add(panel,'p','Nothing was created for these records. One comes back by itself if the source reports something different about it.')
+     for(const row of declined){
+      const said=d.link[row.ref],part=add(panel,'article')
+      add(part,'strong',row.name)
+      add(part,'p',row.feed+' · '+said.reason)
+      add(part,'small',personName(said.actor)+' · '+date(said.observed))
+      save(part,'Bring back',()=>({kind:'link',ref:row.ref,action:'undo',reason:'Brought back for review'}),'')
+     }
+    }
+    if(wanted&&!changes.some(r=>r.ref===wanted))add(output,'p','The record you came from needs no decision any more, or the source no longer returns it.','tag').scrollIntoView()
+    query.oninput=()=>{for(const box of list.children)box.hidden=!box.textContent.toLowerCase().includes(query.value.toLowerCase())}
+   }catch(e){output.textContent=e.message}finally{scan.disabled=false}
+  },'primary')
+  const wanted=opened?.provider===provider&&opened.connection===connection?opened.ref:null
+  if(wanted!==null)setTimeout(()=>scan.click())
+  }
+  root.append(output)
+  return
+ }
+ if(admin&&!d.item[opened])editor(fold(root,page==='Services'?'Add service':'Add item'))
+ const root_=k=>{while(d.class[k].parent)k=d.class[k].parent;return k}
+ if(opened&&d.item[opened])return itemPage(opened,d.item[opened])
+ if(admin&&page==='Services')starterList(add(root,'div'),n=>go('Services',n))
+ const query=input(root,'Search inventory')
+ const gone=entries(d.item).filter(([,o])=>life(o)==='retired').length
+ const old=input(root,'Show retired items · '+gone);old.type='checkbox';old.parentElement.hidden=!gone
+ const list=add(root,'section','','panel items'),none=add(root,'p','Nothing matches.')
+ for(const [id,o] of entries(d.item).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
+  if(page==='Services'&&root_(o.category)!=='Service')continue
+  const known=k=>o.resolved[k]?.value
+  const row=button(list,'',()=>show('Inventory',page==='Services'?page:'Items',id),'item')
+  add(row,'strong',o.name)
+  add(row,'small',[d.class[o.category].name,path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
+  row.dataset.life=life(o)
+  row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))])].join(' ').toLowerCase()
+ }
+ if(!list.children.length)none.textContent='No reviewed items yet.'
+ old.onchange=query.oninput=()=>{
+  for(const row of list.children)row.hidden=row.dataset.life==='retired'&&!old.checked||!row.dataset.text.includes(query.value.trim().toLowerCase())
+  none.hidden=[...list.children].some(row=>!row.hidden)
+ }
+ query.oninput()
+ // Everything about one item on one page. What must be read from outside loads on its own and holds nothing up.
+ function itemPage(id,o){
+  document.body.classList.add('wide')
+  current=id
+  const cat=root_(o.category),listed=page==='Services'?page:'Items'
+  if(location.hash!=='#item='+id)window.history.pushState({item:id,page:listed},'','#item='+id)
+  const head=add(root,'div','','itemhead')
+  button(head,'← All '+(listed==='Items'?'items':'services'),()=>show('Inventory',listed))
+  add(head,'h2',o.name)
+  add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',life(o)==='active'?'In use':stateName(o),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
+  add(head,'p',o.reason,'lead')
+  if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
+  if(o.life?.left?.length){const left=add(head,'details');add(left,'summary','Was open when it was retired · '+o.life.left.length);for(const t of o.life.left)add(left,'p',t)}
+  for(const w of o.warnings||[])add(head,'p',w.text,w.level==='gap'?'tag':'')
+  const bar=add(head,'div','','tools')
+  button(bar,'Explore connections',()=>show('Graph',{key:'item:'+id}))
+  button(bar,'Dependency map',()=>show('Knowledge',{item:id}))
+  feedbackButton(bar,'item',id,o.revision)
+  if(life(o)!=='retired')liveView(add(root,'section'),id)
+  const grid=add(root,'div','','cockpit'),stacks=[1,2,3,4].slice(0,innerWidth>=1650?4:3).map(()=>add(grid,'div'))
+  const card=(n,title)=>{const c=add(stacks[Math.min(n,stacks.length-1)],'article');add(c,'h3',title);return c}
+  successors(add(root,'section'),id)
+  toldBox(add(root,'section'),id)
+  if(canReview()&&life(o)!=='retired')askAbout(add(root,'section'),id,d)
+  saidBox(add(root,'section'),id)
+  let box=card(0,'Connections')
+  const name=k=>d.item[k].name,links=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&[r.subject,r.target].includes(id))
+  for(const [title,mine,other] of [['It needs','subject','target'],['It is needed by','target','subject']]){
+   const rows=links.filter(r=>r[mine]===id).sort((a,b)=>(a.ports?.[0]||0)-(b.ports?.[0]||0)||name(a[other]).localeCompare(name(b[other])))
+   if(!rows.length)continue
+   add(box,'small',title+' · '+rows.length)
+   const panel=add(box,'div','','links'+(rows.length>4?' many':''))
+   for(const r of rows){const b=button(panel,'',()=>show('Inventory','Items',r[other]),'item');add(b,'strong',name(r[other]));add(b,'small',r.label+(mine==='subject'?'':' this')+onPort(r))}
+  }
+  if(!links.length)add(box,'p','Nothing is connected yet.'+(admin?' A preview in Discovery suggests connections, or add one below.':''))
+  if(links.length){const more=fold(box,'Evidence and changes');const inner=box;box=more
+   for(const [key,r] of entries(d.relation))if(r.active&&[r.subject,r.target].includes(id)){
+    const link=fold(box,d.item[r.subject].name+' → '+r.label+' → '+d.item[r.target].name+onPort(r))
+    add(link,'p',r.reason)
+    if(Object.hasOwn(d.relations,r.label))explain(link,d.relations[r.label])
+    feedbackButton(link,'relation',key,r.revision)
+    if(admin)save(link,'Undo relationship',()=>({kind:'relation',action:'undo',subject:r.subject,target:r.target,name:r.name,reason:r.reason}))
+   }
+   const paused=entries(d.relation).filter(([,r])=>r.suspended&&[r.subject,r.target].includes(id))
+   for(const [,r] of paused)add(box,'p',d.item[r.subject].name+' → '+r.label+' → '+d.item[r.target].name+' · not counted, one side is retired')
+
+   box=inner}
+  box=card(1,'What is known')
+  const facts=add(box,'dl','','factlist')
+  for(const [k,v] of entries(o.resolved)){
+   const say=measure.apart(k,v.facts.map(f=>f.value)),seen=measure.row(k)?.kind==='state',latest=v.facts.map(f=>f.observed).sort().at(-1)
+   add(facts,'dt',measure.label(k))
+   const dd=add(facts,'dd',v.value===null||v.value===undefined?'Unresolved':say(v.value)),plain=v.facts.length===1&&!v.conflict
+   const from=plain?v.facts[0].feed+' · '+(seen?'last seen ':'')+date(latest):(v.conflict?'Sources disagree':v.facts.length+' sources agree')
+   if(plain)add(dd,'small',from).title=measure.exact(k,v.facts[0].value)+' · Primary '+v.priority+(v.provisional?' · provisional':'')
+   else{
+    const all=add(dd,'details');add(all,'summary',from,v.conflict?'tag':'')
+    add(all,'small','Primary · '+v.priority+(v.provisional?' · provisional':''))
+    for(const f of v.facts)add(all,'small',f.feed+' · '+say(f.value)+' · '+(seen?'last seen ':'')+date(f.observed)).title=measure.exact(k,f.value)
+   }
+  }
+  if(!facts.children.length)add(box,'p','No details recorded.')
+  explain(fold(box,'About this class'),classGuide(o.category))
+  if(life(o)!=='retired'){
+   const hit=card(1,'If it fails')
+   add(hit,'p','Loading…')
+   api('/inventory/impact/'+encodeURIComponent(id)).then(r=>{
+    hit.replaceChildren();add(hit,'h3','If it fails')
+    add(hit,'p',r.affected.length?r.affected.length+(r.affected.length===1?' item is':' items are')+' affected.':r.note,r.affected.length?'tag':'')
+    const near=r.affected.slice(0,8),rest=r.affected.slice(8)
+    const line=(into,x)=>{const b=button(into,'',()=>show('Inventory','Items',x.item),'item');add(b,'strong',x.name);add(b,'small',x.category+(x.path.length>1?' · through '+x.path.slice(0,-1).map(s=>name(s.subject)).join(', '):''))}
+    const panel=add(hit,'div','','links');for(const x of near)line(panel,x)
+    if(rest.length){const more=fold(hit,rest.length+' more');for(const x of rest)line(more,x)}
+    if(r.unclear.length)add(hit,'small','Not sure about '+r.unclear.map(x=>x.name).join(', '))
+    const deep=fold(hit,'What it needs, and what it affects, in layers');deep.ontoggle=()=>{if(deep.open&&!deep.loaded){deep.loaded=true;layersView(add(deep,'div'),id,ref=>show('Inventory','Items',ref),async(into,path,draw)=>{try{draw(await api(path))}catch(e){add(into,'p',e.message)}})}}
+   }).catch(e=>{hit.replaceChildren();add(hit,'h3','If it fails');add(hit,'p',e.message)})
+  }
+  box=stacks[1];portsOf(box,d,id)
+  if(life(o)!=='retired')looksAfterBox(card(2,'Who looks after it'),id)
+  box=card(2,'Knowledge')
+  const before=box.children.length
+  contextDocs(box,d,docs,'item',id)
+  if(box.children.length===before)add(box,'p','No published article explains it yet.')
+  box=card(2,'Parts, devices and contracts')
+  const parts=fold(box,'Components');parts.ontoggle=()=>{if(parts.open&&!parts.loaded){parts.loaded=true;componentsOf(parts,id,o.name)}}
+  const owned=fold(box,'Devices and contracts');owned.ontoggle=()=>{if(owned.open&&!owned.loaded){owned.loaded=true;ownedBy(owned,id,admin&&o.resolved?.model?.value&&life(o)!=='retired'?{name:o.name,place:o.place,maker:o.resolved.maker?.value||'',model:o.resolved.model.value,kind:o.category==='Network device'?'Network device':'Other'}:null)}}
+  if(o.plan&&life(o)!=='retired'){
+   box=card(2,'Care')
+   const says=p=>p.label+': '+d.care.words[p.value].toLowerCase()
+   add(box,'p',(o.care?.use?d.care.uses[o.care.use].label:'Use not set, treated as production')+(o.care?.unique?' · holds something unique':''))
+   add(box,'p',o.plan.map(says).join(' · '))
+   for(const p of o.plan)if(p.reason)add(box,'p','Different on purpose · '+says(p)+' · '+p.reason)
+  }
+  if(life(o)!=='retired'){box=card(2,'Copies');copiesOf(box,id)}
+  if(cat==='Service'){
+   box=card(2,'Questions worth asking')
+   add(box,'p','What would stop working if this service failed? Which components are needed for recovery?')
+   if(d.ai){
+    const answer=add(box,'p'), cost=add(box,'small')
+    button(box,'Suggest questions with AI',async()=>{
+     if(!confirm('Send broad dependency categories only to OpenRouter? Charges may apply.'))return
+     cost.textContent=''
+     try{const r=await api('/inventory/service/'+id,{});answer.textContent=r.suggestion;cost.textContent=r.cost||''}
+     catch(e){answer.textContent=e.message}
+    })
+   }
+  }
+  if(admin)box=card(3,'Change')
+  if(admin){
+   const state=fold(box,'Lifecycle · '+stateName(o))
+   const dated=k=>d.care?.dated.includes(k)
+   const next=select(state,'State',(d.care?Object.keys(d.care.states):['planned','active','retired']).filter(k=>k!==life(o)||dated(k)).map(k=>[k,(d.care?.states[k]?.label||word(k))+(k===life(o)?' · new date':'')]))
+   const affected=add(state,'div'),again=add(state,'div');let anyway=null,leaving=null
+   const until=input(again,'Look again on');until.type='date'
+   const party=select(again,'Who looks again',[['','Choose'],...Object.values(who).filter(x=>x.active).map(x=>[x.id,x.name])])
+   if(o.life?.party&&who[o.life.party]?.active)party.value=o.life.party
+   next.onchange=()=>{
+    affected.replaceChildren()
+    again.hidden=!dated(next.value)
+    if(d.care)add(affected,'p',d.care.states[next.value].meaning)
+    if(!again.hidden)until.value=new Date(Date.now()+({maintenance:7,archived:365}[next.value]||90)*864e5).toISOString().slice(0,10)
+    anyway=null
+    const coming=next.value==='active'&&['dormant','archived','retired'].includes(life(o))
+    if(!coming&&next.value!=='retired')return
+    const place=add(affected,'div');add(place,'p','Loading…')
+    leaving??=api('/inventory/leaving/'+encodeURIComponent(id))
+    leaving.then(r=>{
+     if(!place.isConnected)return
+     place.replaceChildren()
+     if(coming){for(const t of r.back)add(place,'p',t,'tag');return}
+     if(r.points.length){
+      add(place,'strong','Finish this first')
+      for(const p of r.points){const row=add(place,'p',p.text+' ');if(p.item)button(row,'Open',()=>show('Inventory','Items',p.item));else if(p.page)button(row,'Open',()=>show('Inventory',p.page,p.record))}
+      add(place,'small','Each point disappears by itself when it is done and the source was read again.')
+      const line=add(place,'label','','tick');anyway=add(line,'input');anyway.type='checkbox';add(line,'span','They stay on purpose. My reason below says why.')
+     }else add(place,'p','Nothing that is known here stands against it.','good')
+     const later=add(place,'details');add(later,'summary','Afterwards');for(const t of r.after)add(later,'p',t)
+    }).catch(e=>{leaving=null;if(place.isConnected){place.replaceChildren();add(place,'p',e.message)}})
+   }
+   const why=input(state,'Reason for the change')
+   if(life(o)==='active')next.value='retired'
+   state.ontoggle=()=>{if(state.open&&!affected.children.length)next.onchange()}
+   again.hidden=!dated(next.value)
+   save(state,'Change state',()=>({kind:'item',action:'life',ref:id,life:next.value,reason:why.value,...(anyway?.checked?{anyway:true}:{}),...(dated(next.value)?{until:until.value,party:party.value}:{})}))
+  }
+  if(admin&&o.plan&&life(o)!=='retired'){
+   const care=fold(box,'Use and care')
+   const use=select(care,'Used for',[['','Not set'],...entries(d.care.uses).map(([k,u])=>[k,u.label+' · '+u.meaning])])
+   use.value=o.care?.use||''
+   const unique=input(care,'Holds something that exists nowhere else');unique.type='checkbox';unique.checked=!!o.care?.unique
+   add(care,'p','The use decides the usual care. Change a part only if this item is different, and say why.')
+   const parts=o.plan.filter(p=>p.part!=='runs').map(p=>{
+    const own=o.care?.exceptions?.[p.part],s=select(care,p.label,[['','As usual'],['yes','Yes'],['no','No']]),why=input(care,'Why '+p.label.toLowerCase()+' is different',own?.reason||'')
+    s.value=own?.value||''
+    s.onchange=()=>{why.parentElement.hidden=!s.value};s.onchange()
+    return [p.part,s,why]
+   })
+   save(care,'Save use and care',()=>({kind:'item',action:'care',ref:id,care:{use:use.value,unique:unique.checked,exceptions:Object.fromEntries(parts.filter(([,s])=>s.value).map(([k,s,w])=>[k,{value:s.value,reason:w.value}]))}}))
+  }
+  if(admin&&life(o)!=='retired'){
+   const rel=fold(box,'Add relationship')
+   const type=select(rel,'Relationship',choices(Object.keys(d.relations)))
+   const target=select(rel,'Related item',[['','Select item'],...items.filter(([k])=>k!==id&&life(d.item[k])!=='retired')])
+   const sentence=add(rel,'p','','good')
+   sentence.setAttribute('aria-live','polite')
+   const readBack=()=>{sentence.textContent=o.name+' → '+type.value+' → '+(d.item[target.value]?.name||'…')}
+   type.addEventListener('change',readBack)
+   target.addEventListener('change',readBack)
+   readBack()
+   const reason=input(rel,'Evidence or reason')
+   save(rel,'Save relationship',()=>({kind:'relation',subject:id,name:type.value,target:target.value,reason:reason.value}))
+   editor(fold(box,'Edit item'),id,o)
+  }
+  box=card(3,'Where this comes from')
+  for(const [ref,r] of entries(d.link))if(r.target===id){
+   const source=fold(box,d.source[ref].feed+' · '+d.source[ref].name)
+   add(source,'p',r.reason)
+   history(source,'source',ref)
+   if(admin)save(source,'Undo link',()=>({kind:'link',ref,action:'undo'}))
+  }
+  history(box,'item',id)
+ }
+}
+async function knowledgeView(focus){
+ const root=add(main,'section','','knowledge')
+ let k
+ try{k=await api('/knowledge')}catch(e){add(root,'p',e.message);return}
+ const bar=add(root,'div','','tools'),body=add(root,'div')
+ const entries=Object.entries
+ function download(value,name){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
+  a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+ function pick(box,label,options,initial){
+  const el=add(add(box,'label',label),'select')
+  for(const [key,text] of options)add(el,'option',text).value=key
+  if(initial!==undefined)el.value=initial
+  return el
+ }
+ function field(box,label,placeholder){
+  const el=add(add(box,'label',label),'input')
+  el.placeholder=placeholder
+  return el
+ }
+ function details(box,title){
+  const el=add(box,'details','','invbox')
+  add(el,'summary',title)
+  return el
+ }
+ function library(into,wanted){
+  const columns=add(into,'div','','reading')
+  const side=add(columns,'section'),read=add(columns,'article')
+  const search=field(side,'Search knowledge','Try duplicates, service or export')
+  search.type='search'
+  const list=add(side,'div','','panel')
+  function open(lesson){
+   read.replaceChildren()
+   add(read,'small',lesson.topic,'good')
+   add(read,'h2',lesson.title)
+   add(read,'p',lesson.intro,'lead')
+   for(const [title,paragraph] of lesson.sections){
+    add(read,'h3',title)
+    add(read,'p',paragraph)
+   }
+   lessonTools(add(read,'div'),lesson,async id=>{Object.assign(k,await api('/knowledge'));filter(id)})
+   const next=add(read,'div','','row')
+   button(next,'Class and relationship guide',()=>show('Inventory','Guide'))
+   if(k.manager)button(next,'Open portability',()=>page('Portability'))
+   for(const entry of list.children)entry.classList.toggle('selected',entry.dataset.title===lesson.title)
+  }
+  function filter(id){
+   list.replaceChildren()
+   const lessons=k.lessons.filter(l=>JSON.stringify(l).toLowerCase().includes(search.value.trim().toLowerCase().replace(/(\w{4,})s$/,'$1')))
+   for(const lesson of lessons){
+    const link=button(list,'',()=>{open(lesson);if(innerWidth<760)read.scrollIntoView()},'item')
+    link.dataset.title=lesson.title
+    if(lesson.own)add(link,'span','Our version','tag')
+    add(link,'small',lesson.topic)
+    add(link,'strong',lesson.title)
+   }
+   if(lessons.length)open(lessons.find(l=>l.id===id)||lessons[0])
+   else{read.replaceChildren();add(read,'p','No lessons match. Try “service” or “source”.')}
+  }
+  search.oninput=()=>filter();filter(wanted)
+ }
+ function model(){
+  add(body,'h2','Open Service Knowledge Model')
+  add(body,'p','Draft '+k.catalog.version+' · A shared vocabulary, a portable file format and an offline validator.')
+  const controls=add(body,'div','','tools')
+  const a=add(controls,'a','Download specification kit (.zip)','good')
+  a.href='/knowledge/kit'
+  add(controls,'a','Public specification and contributions').href='https://github.com/rooksaga/open-service-knowledge-model'
+  button(controls,'Catalog',()=>download(k.catalog,'catalog'))
+  button(controls,'JSON Schema',()=>download(k.schema,'exchange.schema'))
+  button(controls,'Example file',()=>download(k.example,'astronomy'))
+  add(body,'p','The kit includes the original specification text under CC BY 4.0, plus the schema, catalog and conformance tools under Apache 2.0. It contains no installation data.')
+  for(const [group,rows] of [['Classes',k.catalog.classes],['Relationships',k.catalog.relationships],['Attributes',k.catalog.attributes]]){
+   const el=details(body,group+' · '+entries(rows).length)
+   for(const [key,row] of entries(rows)){
+    const line=add(el,'div','','decision')
+    add(line,'strong',row.label||key)
+    add(line,'p',row.meaning?(row.unit?'Stored in '+row.unit:row.type)+' · '+row.meaning+(row.aliases?' · Also called '+row.aliases.join(', '):'')+(row.product?' · Only from '+row.product:'')+(row.replaced_by?' · Replaced by '+k.catalog.attributes[row.replaced_by].label:''):key+(row.inverse?' · Inverse reads “'+row.inverse+'”':row.parent?' · Inherits from '+k.catalog.classes[row.parent].label:' · Top level'))
+   }
+  }
+  add(body,'h2','Reference register')
+  for(const [title,href,scope] of k.references){
+   const link=add(body,'a',title,'good')
+   link.href=href;link.rel='noopener noreferrer';link.target='_blank'
+   add(body,'p',scope)
+  }
+ }
+ async function portability(){
+  moveArticles(add(body,'section'))
+  add(body,'h2','Review a migration')
+  add(body,'p','Use a minimized, authorized file. Preview sends it to your installation for analysis. Remove secrets and personal notes first. Nothing is saved until you accept a record.')
+  const area=add(body,'section')
+  const profile=pick(area,'File profile',[['exchange','Model exchange JSON'],...entries(k.profiles).map(([id,p])=>[id,p.name+' · CSV or JSON'])])
+  const ns=field(area,'Source namespace','Stable identifier for a single source')
+  const hint=add(area,'p')
+  const file=field(area,'File up to 2 MB','')
+  file.type='file';file.accept='.json,.csv'
+  const actions=add(area,'div','','tools'),msg=add(area,'p'),out=add(area,'section')
+  msg.setAttribute('role','status')
+  const endpoint='/knowledge/exchange'
+  let active=0
+  function reset(){
+   active++;out.replaceChildren();msg.textContent=''
+   const p=k.profiles[profile.value]
+   ns.parentElement.hidden=!p
+   hint.textContent=p?'Columns read · '+[p.identity,p.label,p.category,...Object.keys(p.fields)].join(', ')+'. Other columns are ignored. Unknown classes need review.':'Includes its own namespace. Review location and class definitions before choosing their local equivalents.'
+  }
+  profile.onchange=file.onchange=ns.oninput=reset;reset()
+  function review(source,plan,d){
+   out.replaceChildren()
+   const rows=plan.rows,changes=rows.filter(r=>!r.unchanged)
+   add(out,'h2',plan.namespace)
+   add(out,'p',rows.length+' records · '+changes.length+' to review · '+rows.filter(r=>r.matches.length||r.similar).length+' possible matches · '+rows.filter(r=>!r.category).length+' unmapped · '+plan.edges.length+' relationships')
+   if(plan.classes.length||plan.locations.length){
+    const notes=details(out,'Source classes and locations')
+    add(notes,'p','Create or identify the corresponding local definitions under Settings and Inventory. Source trees are never created automatically.')
+    add(notes,'pre',JSON.stringify({classes:plan.classes,locations:plan.locations},null,2))
+   }
+   async function accept(btn,decision){
+    if(!decision.reason.trim()){msg.textContent='Explain this decision before saving.';msg.scrollIntoView();return}
+    if(!confirm('Save this reviewed decision? Inventory history is retained.'))return
+    btn.disabled=true
+    const generation=active
+    try{
+     await api(endpoint,{...source,decision:{...decision,revision:plan.revision}})
+     if(generation===active)await preview(source,'Decision saved. ')
+    }catch(e){msg.textContent=e.message;msg.scrollIntoView();btn.disabled=false}
+   }
+   function path(dict,id){
+    const names=[]
+    while(id){names.unshift(dict[id].name);id=dict[id].parent}
+    return names.join(' / ')
+   }
+   const targets=itemChoices(d)
+   const query=field(out,'Filter records','Name or source ID'),list=add(out,'div')
+   const pager=add(out,'div','','tools')
+   function render(offset){
+    list.replaceChildren();pager.replaceChildren()
+    const filtered=changes.filter(r=>(r.name+' '+r.external).toLowerCase().includes(query.value.toLowerCase()))
+    for(const row of filtered.slice(offset,offset+20)){
+     const box=details(list,row.name+' · '+(row.linked?'Changed':row.matches.length||row.similar?'Possible match':'New')+' · '+(row.category||'Review class'))
+     add(box,'p','Source ID · '+row.external)
+     if(row.similar)add(box,'p','Another record in this file shares a name or identifier. Check both before creating a new item.','tag')
+     for(const id of row.matches)add(box,'p','Check existing item · '+d.item[id].name+' · '+id.slice(0,6),'tag')
+     add(box,'pre',JSON.stringify(row.raw,null,2))
+     const target=pick(box,'Decision',row.linked?targets.filter(([id])=>id===row.linked):[['','Choose a decision'],['new','Create separate item'],...targets])
+     const cls=pick(box,'Local class',[['','Choose a class'],...entries(d.class).map(([id])=>[id,path(d.class,id)])],row.category||'')
+     const place=pick(box,'Local location',[['','Unassigned'],...entries(d.place).map(([id])=>[id,path(d.place,id)])])
+     const why=field(box,'Review reason','What does this support?')
+     const sync=()=>{const item=d.item[target.value];cls.disabled=place.disabled=!!item;cls.value=item?.category||row.category||'';place.value=item?.place||''}
+     target.onchange=sync;sync()
+     const b=button(box,'Accept record',()=>{
+      if(!target.value||!cls.value){msg.textContent='Select a decision and local class.';msg.scrollIntoView();return}
+      if(target.value==='new'&&row.matches.length&&!confirm('Have you verified that this is distinct from every suggested match?'))return
+      accept(b,{ref:row.ref,proof:row.proof,action:target.value==='new'?(row.matches.length?'distinct':'create'):'link',target:target.value,category:cls.value,place:place.value,reason:why.value})
+     },'primary')
+    }
+    if(offset)button(pager,'Previous',()=>render(offset-20))
+    if(offset+20<filtered.length)button(pager,'Next',()=>render(offset+20))
+   }
+   query.oninput=()=>render(0);render(0)
+   if(plan.edges.length)add(out,'h2','Review relationships')
+   for(const e of plan.edges){
+    const box=details(out,e.raw.from+' → '+e.name+' → '+e.raw.to)
+    add(box,'p',e.raw.reason)
+    if(e.exists)add(box,'p','Already linked.')
+    else if(!e.subject||!e.target||e.subject===e.target)add(box,'p','Review both endpoints as distinct items first.')
+    else{
+     add(box,'p',d.item[e.subject].name+' → '+e.name+' → '+d.item[e.target].name)
+     const reason=field(box,'Evidence for this link','Why does this relationship hold?')
+     const b=button(box,'Accept relationship',()=>accept(b,{action:'edge',ref:e.ref,reason:reason.value}))
+    }
+   }
+  }
+  async function preview(source,prefix=''){
+   const generation=++active
+   msg.textContent='Checking records…';out.replaceChildren()
+   try{
+    const [plan,d]=await Promise.all([api(endpoint,source),api('/inventory')])
+    if(generation!==active)return
+    if(plan.revision!==d.revision)throw Error('Inventory changed. Preview again.')
+    msg.textContent=prefix+'Preview only · '+plan.rows.filter(r=>r.unchanged).length+' unchanged.'
+    review(source,plan,d)
+   }catch(e){if(generation===active)msg.textContent=e.message}
+  }
+  button(actions,'Preview file',async()=>{
+   const selected=file.files[0]
+   if(!selected||selected.size>2000000){msg.textContent='Choose a file up to 2 MB.';return}
+   const source={profile:profile.value,namespace:ns.value.trim()}
+   const generation=active
+   source.file=await selected.text()
+   if(generation===active)preview(source)
+  },'primary')
+  button(actions,'Try astronomy example',()=>{
+   profile.value='exchange';file.value='';reset();preview({profile:'exchange',file:JSON.stringify(k.example)})
+  })
+  const exp=details(body,'Export reviewed inventory')
+  add(exp,'p','The export includes names, locations, reasons and current evidence. Keep it private. Credentials and deployment settings are excluded. This is a snapshot, not a backup.')
+  const label=field(exp,'Export namespace','Reuse the same name for this installation')
+  const status=add(exp,'p')
+  button(exp,'Download inventory JSON',async()=>{
+   if(!confirm('Download this tenant’s inventory to this device?'))return
+   try{download(await api(endpoint,{profile:'export',namespace:label.value.trim()}),'inventory');status.textContent='Export prepared.'}
+   catch(e){status.textContent=e.message}
+  })
+ }
+ function page(name){
+  if(!leaveArticle())return
+  body.replaceChildren()
+  for(const b of bar.children)b.classList.toggle('primary',b.textContent===name)
+  if(['Articles','Quality','Dependencies','Service ownership'].includes(name))articleSpace(body,name,focus)
+  else if(name==='Library')librariesView(add(body,'section'),library,focus)
+  else if(name==='Reference model')model()
+  else if(name==='Portability')portability()
+  else inventoryView('Guide','','',body)
+ }
+ if(!focus?.bare)for(const name of ['Library','Articles','Quality','Dependencies','Reference model','Class guide'])button(bar,name,()=>page(name))
+ page(focus?.page|| (focus?.article?'Articles':focus?.item?'Dependencies':'Library'))
+ focus=null
+}
+for(const name of AREAS){
+ const b=button($('nav'),name,()=>{$('#msg').textContent='';show(name)})
+ // Shown to administrators only. The server checks again.
+ if(name==='Settings'){b.id='settings-tab';b.hidden=true}
+}
+$('#import').onclick=()=>dialog.showModal()
+$('#close').onclick=()=>dialog.close()
+$('#send').onclick=()=>submit($('#err'),async()=>{
+ const result=await api('/collections',JSON.parse($('#payload').value))
+ dialog.close()
+ tab='Overview'
+ return result.added+(result.added===1?' new observation':' new observations')
+})
+api('/about').then(info=>{
+ $('#version').textContent='Rooksaga '+info.version+' · '+info.branch+' · '+info.revision.slice(0,8)
+ $('#build').textContent='Authentication: '+info.auth+' · Schema target: '+info.schema_target+' · Commit: '+info.revision
+}).catch(()=>{})
+const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
+const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+function showProfile(user){
+ // Another person signed in from this browser. Never send the first person's text in their name.
+ if(profile&&profile.subject!==user.subject){if(articleEditor)articleEditor.dirty=false;return location.reload()}
+ profile=user
+ measure.load(null,user.subject)
+ myRole=user.role
+ $('#import').hidden=!canReview()
+ $('#settings-tab').hidden=myRole!=='administrator'
+ $('#expired').hidden=true
+ const menu=$('#user'), box=$('#user>div'), named=myRole?myRole[0].toUpperCase()+myRole.slice(1):'No role'
+ menu.hidden=false
+ const called=user.person?.state==='linked'&&user.person.name||user.name
+ $('#user summary').textContent=called
+ box.replaceChildren()
+ add(box,'strong',called)
+ add(box,'span',named,'tag good')
+ button(box,'Your page',()=>{$('#user').open=false;show('You')})
+ button(box,'Personal access',()=>{$('#user').open=false;show('Personal access')})
+ if(user.mode==='oidc')button(box,'Sign out',signOut)
+ else add(box,'small','Signed in with a local account. Close the browser to sign out.')
+ settle(user)
+}
+// Histories keep the account. People see the name in the user record, as it is today.
+let accountNames={}
+const personName=(account,other=account)=>account==='autopilot'?'Autopilot':Object.hasOwn(accountNames,account)?accountNames[account]:other
+const loadNames=()=>api('/people/names').then(n=>{accountNames=n||{}}).catch(()=>{})
+async function showSessions(list){
+ const people=await api('/auth/sessions')
+ list.replaceChildren()
+ for(const p of people){
+  add(list,'strong',personName(p.subject,p.name)+(p.you?' (you)':''))
+  add(list,'small',(p.sessions===1?'1 session':p.sessions+' sessions')+' · since '+new Date(p.since).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))
+  if(!p.you)button(list,'End sessions',async()=>{
+   if(!confirm('Sign out '+personName(p.subject,p.name)+' everywhere in Rooksaga? To keep someone out, also remove their group at the identity provider.'))return
+   try{await api('/auth/sessions/end',{subject:p.subject});await showSessions(list)}catch(e){list.textContent=e.message}
+  })
+ }
+}
+async function signOut(){
+ if(articleEditor?.dirty&&!leaveArticle(true))return
+ if(keptText.all().length&&!confirm('Unsaved article text in this browser is removed when you sign out. Sign out?'))return
+ leaveArticle()
+ try{
+  const done=await api('/auth/logout',{})
+  keptText.clear()
+  document.body.replaceChildren()
+  add(document.body,'h1','You are signed out of Rooksaga')
+  if(done.provider)return location.assign(done.provider)
+  add(document.body,'p','You may still be signed in at your identity provider.')
+  button(document.body,'Sign in',()=>location.assign('/auth/login'),'primary')
+ }catch(e){$('#msg').textContent=e.message}
+}
+const listed=api('/attributes').then(a=>measure.load(a.attributes,profile?.subject)).catch(()=>{})
+const signedIn=api('/auth/me').then(user=>{showProfile(user);return loadNames()}).catch(()=>{})
+document.addEventListener('click',e=>{if(!$('#user')?.contains(e.target))$('#user')?.removeAttribute('open')})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#user')?.open){$('#user').open=false;$('#user summary').focus()}})
+// Back from the tab where the sign-in was renewed.
+addEventListener('focus',()=>{if($('#expired')&&!$('#expired').hidden)api('/auth/me').then(showProfile).catch(()=>{})})
+setInterval(()=>{if(typed&&profile?.until&&$('#expired')&&profile.until*1000<Date.now())$('#expired').hidden=false},15000)
+if(location.hash==='#sign-in-check')tab='App Store'
+if(location.hash.startsWith('#map='))tab='Map'
+if(location.hash.startsWith('#item='))tab='Inventory'
+let back=null
+try{back=JSON.parse(sessionStorage.getItem('return'))}catch{}
+sessionStorage.removeItem('return')
+if(typeof back?.tab==='string')tab=back.tab
+// A page that is loaded again stays where it was.
+if(!back&&!location.hash&&history.state?.tab){back=kept=history.state;tab=back.tab}
+// Open tasks come first, unless the address or an earlier page says where to go.
+const counted=signedIn.then(()=>countTasks())
+Promise.all([signedIn,listed,counted]).then(([,,open])=>{if(tab==='Overview'&&!back)tab=startPage()||(open?'My tasks':tab)}).then(load).then(()=>{if(back?.repeat)$('#msg').textContent='You were signed in again. Please repeat your last action.'})
+</script>
+</html>

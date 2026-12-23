@@ -1,0 +1,66 @@
+"""One-shot migrator for a dedicated Rooksaga PostgreSQL database."""
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+
+import psycopg
+from psycopg import sql
+
+
+def migrate(conn):
+    conn.execute("SELECT pg_advisory_xact_lock(42101)")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS schema_versions (
+            version INTEGER PRIMARY KEY,
+            digest TEXT NOT NULL,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+    """)
+    installed = conn.execute("SELECT version,digest FROM schema_versions ORDER BY version").fetchall()
+    scripts = sorted(Path(__file__).parent.glob("[0-9][0-9][0-9].sql"))
+    if len(installed) > len(scripts) or not scripts:
+        raise RuntimeError("Missing migrations or database is newer than this build")
+    for number, path in enumerate(scripts, 1):
+        if int(path.stem) != number:
+            raise RuntimeError("Migration numbering must be consecutive")
+        script = path.read_bytes()
+        digest = sha256(script).hexdigest()
+        if number <= len(installed):
+            if installed[number - 1] != (number, digest):
+                raise RuntimeError(f"Applied migration changed: {path.name}")
+            continue
+        conn.execute(script.decode())
+        conn.execute("INSERT INTO schema_versions(version,digest) VALUES (%s,%s)", (number, digest))
+
+
+def provision(conn):
+    password = os.environ["APP_DB_PASSWORD"]
+    if not re.fullmatch("[0-9a-f]{64}", password) or password == os.environ["PGPASSWORD"]:
+        raise RuntimeError("Use a separate APP_DB_PASSWORD generated with openssl rand -hex 32")
+    role = conn.execute("""
+        SELECT shobj_description(oid, 'pg_authid') FROM pg_roles
+        WHERE rolname='muninn_runtime'
+    """).fetchone()
+    marker = 'OpenMuninn managed runtime v1'
+    if role is None:
+        conn.execute("CREATE ROLE muninn_runtime LOGIN")
+        conn.execute("COMMENT ON ROLE muninn_runtime IS 'OpenMuninn managed runtime v1'")
+    elif role[0] != marker:
+        raise RuntimeError("Refusing to take over an existing unmanaged role")
+    verifier = conn.pgconn.encrypt_password(password.encode(), b"muninn_runtime", b"scram-sha-256")
+    conn.execute(sql.SQL("ALTER ROLE muninn_runtime PASSWORD {}").format(sql.Literal(verifier.decode())))
+    conn.execute("""
+        REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+        REVOKE TEMPORARY ON DATABASE postgres FROM PUBLIC;
+        GRANT USAGE ON SCHEMA public TO muninn_runtime;
+        GRANT SELECT, INSERT ON collection, sighting, decision, identity_review, integration_event, inventory_revision, knowledge_revision, knowledge_image, directory_revision, knowledge_scope, graph_revision, discovery_run, discovery_schedule, discovery_finding, account_link, task_event, task_fallback, agent_token, agent_token_end, agent_group, agent_member, agent_account, agent_call, account_role, person_setting, proposal, proposal_end, feedback, feedback_stage, owned_revision, asset_use, library_revision, library_article, component_list, starter_decision, autopilot_setting, autopilot_change, question, question_event, backup_revision, backup_proof, lookup, lookup_event, maker_site, seat, contract_reading, handover, handover_event, link_refusal, lesson_revision, article_mark, name_choice, software_answer, software_match, article_move, feedback_statement, kept_apart, role_software, role_choice, personal_access, personal_key, personal_key_end, model_usage TO muninn_runtime;
+        GRANT SELECT, INSERT, DELETE ON login_session TO muninn_runtime;
+        GRANT EXECUTE ON FUNCTION forget_agent_calls(), forget_guest_words() TO muninn_runtime;
+    """)
+
+
+if __name__ == "__main__":
+    with psycopg.connect(connect_timeout=5) as conn:
+        migrate(conn)
+        provision(conn)

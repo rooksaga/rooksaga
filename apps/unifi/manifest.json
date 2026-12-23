@@ -1,0 +1,94 @@
+{
+  "id": "unifi",
+  "name": "UniFi Network",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.2.0",
+  "category": "Infrastructure",
+  "capabilities": ["inventory.read"],
+  "description": "Review switches, access points, gateways and networks before linking them to inventory. See which server is on which switch, port and VLAN.",
+  "access": "Reads sites, network devices, networks and devices connected by cable from your console in the local network. For the port numbers it uses a list that also names WiFi devices, and ignores those. Never asks for WiFi passwords or firewall rules. No changes to UniFi.",
+  "fields": [],
+  "setup": "Enter the address of the console, a short name and an API key.",
+  "mappings": [
+    {"source": "unifi_devices", "label": "Network devices", "targets": ["Network device", "Host", "Skip"], "attributes": "Name, model, MAC and IP address, firmware, site and state"},
+    {"source": "unifi_networks", "label": "Networks", "targets": ["Network segment", "Skip"], "attributes": "Name, VLAN, address range and site"},
+    {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, only for machines that you already have"}
+  ],
+  "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine is on a cable right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
+  "discovery": {
+    "unifi_devices": {
+      "feed": "Network devices",
+      "class": "network-device",
+      "attributes": ["mac", "address", "maker", "model", "kind", "version", "location", "power_state"],
+      "state": ["power_state"]
+    },
+    "unifi_networks": {
+      "feed": "Networks",
+      "class": "network-segment",
+      "attributes": ["vlan", "address_range", "location"]
+    },
+    "unifi_clients": {
+      "feed": "Machines on a cable",
+      "class": "compute",
+      "link_only": true,
+      "attributes": ["mac", "address"]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Finds network devices and networks, and which server is on which switch port.",
+    "answers": [
+      "Which switch and port is this server on?",
+      "Which network is it in?",
+      "What loses its connection if this switch fails?"
+    ],
+    "connects": [
+      {
+        "first": "Server",
+        "how": "depends on",
+        "second": "Switch",
+        "note": "With the port, for a host also through its virtual machines. A moved cable is reported."
+      },
+      {
+        "first": "Server or virtual machine",
+        "how": "depends on",
+        "second": "Network",
+        "note": "By its address."
+      },
+      {
+        "first": "Access point or switch",
+        "how": "depends on",
+        "second": "Switch or gateway",
+        "note": "What it is plugged into."
+      }
+    ],
+    "examples": [
+      {
+        "source": "unifi_devices",
+        "said": "Dome switch, 02:00:00:00:00:02, ONLINE",
+        "becomes": "Dome switch",
+        "fields": {
+          "maker": "Ubiquiti",
+          "model": "Switch 8",
+          "address": "192.0.2.2",
+          "version": "7.1.0"
+        }
+      },
+      {
+        "source": "unifi_networks",
+        "said": "Dome, vlanId 20, 192.0.2.1 / 24",
+        "becomes": "Dome",
+        "fields": {
+          "vlan": 20,
+          "address_range": "192.0.2.0/24"
+        }
+      }
+    ],
+    "never": [
+      "Changes anything in UniFi",
+      "Saves phones, visitors or a device that fits no item",
+      "Asks for WiFi passwords or firewall rules"
+    ]
+  }
+}

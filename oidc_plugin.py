@@ -1,0 +1,229 @@
+"""Confidential OIDC client for a single HTTPS development instance."""
+import hashlib
+import json
+import os
+import secrets
+import tempfile
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import urlencode, urlsplit
+
+from authlib.integrations.starlette_client import OAuth
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware.sessions import SessionMiddleware
+
+import sessions
+from groups import decide, remember
+from personal import end_keys
+from auth import Principal, recovery
+
+
+FIELDS = ("ORIGIN", "ISSUER", "CLIENT_ID", "CLIENT_SECRET", "READER_GROUP", "REVIEWER_GROUP",
+          "ADMIN_GROUP", "AGENT_GROUP")
+
+
+def store_path():
+    """Bound to the organization only, so changing the administrator keeps the sign-in."""
+    name = hashlib.sha256(json.dumps(["oidc", os.getenv("APP_STORE_TENANT")]).encode()).hexdigest()
+    return Path(os.getenv("NODE64_PRIVATE_DIR", "/var/lib/muninn-private")) / name
+
+
+def stored():
+    """Settings entered in the App Store, or None. They are data and never part of the code."""
+    if not os.getenv("APP_STORE_TENANT"):
+        return None
+    try:
+        values = json.loads(store_path().read_text())
+        return {name: str(values.get(name, "")) for name in FIELDS} | {"TENANT": os.environ["APP_STORE_TENANT"]}
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, AttributeError):
+        raise RuntimeError("The saved sign-in settings cannot be read. Enter them again in the App Store.") from None
+
+
+def save(values):
+    path = store_path()
+    # Created readable by the application's account only.
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w") as f:
+        json.dump({name: values.get(name, "") for name in FIELDS}, f)
+    os.replace(f.name, path)
+
+
+def current():
+    """Saved settings win as a whole. The server's OIDC_ variables count only without them."""
+    values = stored()
+    if values is not None:
+        return values
+    return {name: os.getenv("OIDC_" + name, "").strip() for name in (*FIELDS, "TENANT", "GROUP")}
+
+
+def setting(values, name):
+    value = values.get(name, "")
+    if not value:
+        raise RuntimeError("Missing OIDC_" + name)
+    return value
+
+
+def https(values, name):
+    value = setting(values, name)
+    url = urlsplit(value)
+    if (url.scheme != "https" or not url.hostname or url.username or url.password
+            or url.query or url.fragment):
+        raise RuntimeError("Expected HTTPS for OIDC_" + name)
+    return value
+
+
+def role_groups(values=None):
+    """Read which provider group grants which role."""
+    values = current() if values is None else values
+    names = {role: values.get(key + "_GROUP", "") for role, key in (
+        ("agent", "AGENT"), ("administrator", "ADMIN"), ("reviewer", "REVIEWER"), ("reader", "READER"))}
+    # The original single setting keeps its meaning: its members can review.
+    original = values.get("GROUP", "")
+    if original and names["reviewer"]:
+        raise RuntimeError("Use OIDC_REVIEWER_GROUP instead of OIDC_GROUP, not both")
+    names["reviewer"] = names["reviewer"] or original
+    names = {role: name for role, name in names.items() if name}
+    if not names:
+        raise RuntimeError("Set at least one group, such as OIDC_REVIEWER_GROUP")
+    if len(set(names.values())) != len(names):
+        raise RuntimeError("Use a different group for each role")
+    return names
+
+
+def granted(claim, names):
+    """The agent group always restricts. Otherwise the highest role applies."""
+    if not isinstance(claim, list) or not all(isinstance(name, str) for name in claim):
+        return None
+    return next((role for role, name in names.items() if name in claim), None)
+
+
+def origin_url(values):
+    origin = https(values, "ORIGIN").rstrip("/")
+    if urlsplit(origin).path:
+        raise RuntimeError("OIDC_ORIGIN must be an origin without a path")
+    return origin
+
+
+# The functions below also serve sign_in_check.py, so a passed check means the
+# same rules will apply after the switch.
+def configuration(values=None):
+    values = current() if values is None else values
+    return SimpleNamespace(
+        issuer=https(values, "ISSUER"), origin=origin_url(values), names=role_groups(values),
+        tenant=setting(values, "TENANT"), client_id=setting(values, "CLIENT_ID"),
+        client_secret=setting(values, "CLIENT_SECRET"))
+
+
+def make_client(cfg):
+    return OAuth().register(
+        name="openid", client_id=cfg.client_id, client_secret=cfg.client_secret,
+        server_metadata_url=cfg.issuer.rstrip("/") + "/.well-known/openid-configuration",
+        client_kwargs={"scope": "openid profile", "code_challenge_method": "S256",
+                       "token_endpoint_auth_method": "client_secret_basic"},
+    )
+
+
+def account(claims, cfg):
+    """Return subject, display name and expiry of a verified ID token, or raise."""
+    sub = claims["sub"]
+    aud = claims["aud"]
+    if (claims["iss"] != cfg.issuer or not isinstance(sub, str) or not sub.strip()
+            or cfg.client_id not in (aud if isinstance(aud, list) else [aud])
+            or claims.get("azp", cfg.client_id) != cfg.client_id):
+        raise ValueError("Unexpected account")
+    now = time.time()
+    until = min(now + 900, int(claims["exp"]))
+    if until <= now:
+        raise ValueError("Expired")
+    return sub, str(claims.get("preferred_username") or claims.get("name") or sub), until
+
+
+def oidc_plugin(app, connect):
+    cfg = configuration()
+    issuer, origin = cfg.issuer, cfg.origin
+    client = make_client(cfg)
+    settings = sessions.fingerprint(cfg)
+    # Only for the way to the provider and back. A restart in between means starting again.
+    app.add_middleware(SessionMiddleware, secret_key=secrets.token_urlsafe(48),
+                       session_cookie="__Host-rooksaga", max_age=900,
+                       same_site="lax", https_only=True)
+
+    def leave(request):
+        request.session.clear()
+        sessions.end(connect, request.cookies.get(sessions.COOKIE))
+
+    def forget(response):
+        response.delete_cookie(sessions.COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+        return response
+
+    @app.get("/auth/login")
+    async def login(request: Request):
+        request.session.clear()
+        try:
+            meta = await client.load_server_metadata()
+            if meta["issuer"] != issuer or any(not meta[k].startswith("https://") for k in
+                    ("authorization_endpoint", "token_endpoint", "jwks_uri")):
+                raise ValueError()
+            return await client.authorize_redirect(request, origin + "/auth/callback")
+        except Exception:
+            raise HTTPException(503, "Identity provider unavailable") from None
+
+    @app.get("/auth/callback")
+    async def callback(request: Request):
+        try:
+            token = await client.authorize_access_token(request)
+            if not token.get("id_token"):
+                raise ValueError()
+            claims = token["userinfo"]
+            sub, name, until = account(claims, cfg)
+        except Exception:
+            request.session.clear()
+            raise HTTPException(401, "Sign-in failed. Restart at /auth/login") from None
+        # The provider has answered for this browser, so its earlier session ends in any case.
+        await run_in_threadpool(leave, request)
+        def admit():
+            with connect() as db:
+                role, base, matching = decide(db, cfg.tenant, claims.get("groups"), cfg.names)
+                user = Principal(cfg.tenant, issuer + "#" + sub, name, role, until)
+                if role not in (None, "agent"):
+                    remember(db, user, base, matching)
+                elif not recovery(user):
+                    # Whoever does not get in any more has no assistants here either.
+                    end_keys(db, cfg.tenant, user.subject, user.subject)
+                return user
+        user = await run_in_threadpool(admit)
+        if user.role is None and not recovery(user):
+            raise HTTPException(403, "Required group missing")
+        key = await run_in_threadpool(sessions.create, connect, user, settings)
+        response = RedirectResponse("/", 303)
+        response.set_cookie(sessions.COOKIE, key, max_age=900, path="/", secure=True,
+                            httponly=True, samesite="lax")
+        return response
+
+    @app.post("/auth/logout")
+    async def logout(request: Request):
+        await run_in_threadpool(leave, request)
+        # The provider's own session is separate. Its sign-out page can end that one too.
+        try:
+            url = (await client.load_server_metadata()).get("end_session_endpoint") or ""
+        except Exception:
+            url = ""
+        if url.startswith("https://"):
+            url += ("&" if "?" in url else "?") + urlencode({"client_id": cfg.client_id})
+        else:
+            url = None
+        return forget(JSONResponse({"signed_out": True, "provider": url}))
+
+    def authenticate(request: Request):
+        user = sessions.find(connect, request.cookies.get(sessions.COOKIE), settings, time.time())
+        if user is None:
+            if request.url.path == "/":
+                raise HTTPException(303, headers={"Location": "/auth/login"})
+            raise HTTPException(401, "Sign in at /auth/login")
+        return user
+
+    return authenticate

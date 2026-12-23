@@ -1,0 +1,390 @@
+"""Which copies exist, where they end up, and whether they would help. Rooksaga itself copies and deletes nothing.
+
+A plan says what is copied to where. The rest is worked out: what is inside the copy of something else, where a copy
+is copied again, and whether one failure takes the original and every copy. A plan alone proves nothing, a tested
+restore does."""
+from datetime import date, timedelta
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+import care
+from auth import role
+from inventory import parents, resolve, retired, snapshot
+
+WHAT = {"machine":"Whole machine","export":"Its own export","database":"Database","files":"Files"}
+HELPS = {"machine":"Brings everything back as it was, on a similar host.","export":"Brings data and settings back into a fresh installation. Says nothing about the rest of the machine.",
+         "database":"Brings the data back. The software has to be there again first.","files":"Brings single files back."}
+# If the second one is lost, the first one is lost too. A cable or a network takes no data with it.
+CARRIES = {"runs-on","part-of"}
+NEEDS = {"Compute","Software","Storage"}
+DEEP = 6
+
+
+def refuse(status, text):
+    raise HTTPException(status,text)
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+
+
+class Exception_(Strict):
+    item: str = Field(min_length=1,max_length=64)
+    reason: str = Field(min_length=1,max_length=300,pattern=r"^[^\x00]*$")
+
+
+class Plan(Strict):
+    # One item, or everything that runs on it.
+    target: str = Field(min_length=1,max_length=64)
+    group: bool = False
+    what: Literal[tuple(WHAT)]
+    store: str = Field(min_length=1,max_length=64)
+    hours: int = Field(ge=1,le=24*366)
+    keep_days: int | None = Field(default=None,ge=1,le=36600)
+    test_months: int = Field(default=0,ge=0,le=60)
+    key: Literal["","none","elsewhere","only here"] = ""
+    article: str = Field(default="",max_length=36)
+    # A shared rule. While a plan follows one, how often, how long and how often tested come from there.
+    rule: str = Field(default="",max_length=36)
+    exceptions: list[Exception_] = Field(default_factory=list,max_length=200)
+    active: bool = True
+
+
+class Save(Plan):
+    record: UUID | None = None
+    revision: int = Field(default=0,ge=0)
+    reason: str = Field(min_length=1,max_length=1000,pattern=r"^[^\x00]*$")
+
+
+class Rule(Strict):
+    record: UUID | None = None
+    revision: int = Field(default=0,ge=0)
+    name: str = Field(min_length=1,max_length=80,pattern=r"^[^\x00]*$")
+    hours: int = Field(ge=1,le=24*366)
+    keep_days: int | None = Field(default=None,ge=1,le=36600)
+    test_months: int = Field(default=0,ge=0,le=60)
+    active: bool = True
+    reason: str = Field(min_length=1,max_length=1000,pattern=r"^[^\x00]*$")
+    # The plans the person saw before saving. Others that follow it by now need another look.
+    seen: list[UUID] = Field(default_factory=list,max_length=1000)
+
+
+class Proof(Strict):
+    record: UUID
+    item: str = Field(min_length=1,max_length=64)
+    tested_on: date
+    worked: bool
+    minutes: int | None = Field(default=None,ge=0,le=100000)
+    note: str = Field(default="",max_length=1000,pattern=r"^[^\x00]*$")
+
+
+FROM_RULE = ("hours","keep_days","test_months")
+
+
+def saved(db, tenant):
+    """Plans and rules, each with its latest revision. A rule has a name, a plan has none."""
+    found = {}, {}
+    for r in db.execute("SELECT DISTINCT ON (record) * FROM backup_revision WHERE tenant=%s ORDER BY record,revision DESC",(tenant,)):
+        key = str(r["record"])
+        found["name" in r["body"]][key] = dict(r["body"],record=key,revision=r["revision"],reason=r["reason"],actor=r["actor"],recorded_at=r["recorded_at"])
+    for p in found[0].values():
+        rule = found[1].get(p.get("rule",""))
+        if rule:
+            p.update({k:rule[k] for k in FROM_RULE},rule_name=rule["name"])
+    return found
+
+
+def plans(db, tenant, ended=False):
+    return {k:p for k,p in saved(db,tenant)[0].items() if ended or p["active"]}
+
+
+def proofs(db, tenant):
+    found = {}
+    for r in db.execute("SELECT * FROM backup_proof WHERE tenant=%s ORDER BY tested_on,id",(tenant,)):
+        found.setdefault(str(r["record"]),[]).append(r)
+    return found
+
+
+class Copies:
+    """Everything about copies for one state of the inventory. Nothing here asks a tool."""
+    def __init__(self, state, plans):
+        self.state, self.plans, self.up, self.on = state, plans, {}, {}
+        for e in state["relation"].values():
+            if e["active"] and e["name"] in CARRIES:
+                self.up.setdefault(e["subject"],set()).add(e["target"])
+                if e["name"] == "runs-on":
+                    self.on.setdefault(e["target"],set()).add(e["subject"])
+        self.direct = {}
+        for p in plans.values():
+            for item in self.members(p):
+                self.direct.setdefault(item,[]).append(p)
+
+    def usable(self, key):
+        return key in self.state["item"] and not retired(self.state,key)
+
+    def members(self, p):
+        if not p["group"]:
+            return {p["target"]} if self.usable(p["target"]) else set()
+        left_out = {x["item"] for x in p["exceptions"]}
+        return {i for i in self.on.get(p["target"],()) if self.usable(i) and i not in left_out}
+
+    def falls_with(self, key):
+        """The item and everything it stands on."""
+        found, queue = {key}, [key]
+        while queue:
+            for above in self.up.get(queue.pop(),()):
+                if above not in found:
+                    found.add(above)
+                    queue.append(above)
+        return found
+
+    def name(self, key):
+        return self.state["item"][key]["name"] if key in self.state["item"] else "An item that is not there any more"
+
+    def of(self, key):
+        """Every copy of an item with the way to it and the age it can have at most."""
+        found, circle = [], []
+        def follow(at, hours, via, seen):
+            own = [(p,"") for p in self.direct.get(at,())]
+            # What runs on a machine is inside the copy of the machine.
+            own += [(p,above) for above in sorted(self.falls_with(at)-{at}) for p in self.direct.get(above,()) if p["what"] == "machine"]
+            for p,inside in own:
+                store = p["store"]
+                if store in seen:
+                    circle.append(self.name(store))
+                    continue
+                if len(via) >= DEEP or not self.usable(store):
+                    continue
+                step = dict(record=p["record"],what=p["what"],inside=inside,store=store,hours=p["hours"])
+                found.append(dict(record=p["record"],what=(via[0]["what"] if via else p["what"]),store=store,name=self.name(store),inside=via[0]["inside"] if via else inside,
+                                  again=len(via),hours=hours+p["hours"],keep_days=p["keep_days"],key=p["key"],article=p["article"],steps=[*via,step]))
+                follow(store,hours+p["hours"],[*via,step],seen | {store})
+        follow(key,0,[],{key})
+        # The same place by a shorter way says it all.
+        best = {}
+        for c in sorted(found,key=lambda c:(c["again"],c["hours"])):
+            best.setdefault((c["store"],c["what"]),c)
+        return list(best.values()), sorted(set(circle))
+
+    def needs(self, key, lasting=()):
+        """yes, optional or no by the care plan, and a reason if somebody decided otherwise."""
+        return next((p["value"],p["reason"]) for p in care.plan(self.state["item"][key],key in lasting) if p["part"] == "backup")
+
+    def places(self, keys):
+        """Whether all of them are known to stand in one place."""
+        rows = [set(parents(self.state["place"],self.state["item"][k]["place"])) if self.state["item"][k].get("place") else None for k in keys]
+        ends = [self.state["item"][k].get("place") for k in keys]
+        return all(rows) and any(all(e in r for r in rows) for e in ends)
+
+    def judge(self, key, proven, today, lasting=()):
+        """What a person should know, the worst first. gap: something is missing. note: good to know."""
+        copies, circle = self.of(key)
+        need, why = self.needs(key,lasting)
+        said = []
+        if need == "no" and why:
+            said.append(("note","No backup, on purpose: "+why))
+        if not copies:
+            if need == "yes":
+                said.append(("gap","Nothing copies this, and it should have a backup."))
+            return dict(status="gap" if need == "yes" else "on purpose" if need == "no" and why else "not needed",need=need,copies=[],said=said,independent=0)
+        base, stores = self.falls_with(key), [self.falls_with(c["store"]) for c in copies]
+        common = base & set.intersection(*stores)
+        if common:
+            said.append(("gap","One failure takes everything: the original and every copy stand on "+", ".join(sorted(self.name(k) for k in common))+"."))
+        apart = []
+        for c,s in zip(copies,stores):
+            if not s & base and not any(s & other for other in apart):
+                apart.append(s)
+        shared = {k for k in set.union(*stores)-base if sum(k in s for s in stores) > 1}
+        hits = {k:frozenset(n for n,x in enumerate(stores) if k in x) for k in shared}
+        for k in sorted(shared,key=self.name):
+            # Several things that take the same copies are one weak point. The one nearest to the copies is named.
+            if any(o != k and hits[o] == hits[k] and k in self.falls_with(o) for o in shared):
+                continue
+            hit = list(dict.fromkeys(c["name"] for n,c in enumerate(copies) if n in hits[k]))
+            left = list(dict.fromkeys(c["name"] for n,c in enumerate(copies) if n not in hits[k]))
+            if hit != [self.name(k)]:
+                said.append(("note",f"{' and '.join(hit)} {'stands' if len(hit) == 1 else 'stand'} on {self.name(k)}. If it fails, "+("only "+", ".join(left)+(" is" if len(left) == 1 else " are")+" left." if left else "no copy is left.")))
+        if not common and self.places([key,*(c["store"] for c in copies)]):
+            said.append(("note","The original and every copy are in the same place."))
+        if all(c["key"] == "only here" for c in copies):
+            said.append(("gap","The key for the copy exists only on the item itself. Keep it somewhere else too."))
+        for c in copies:
+            for a,b in zip(c["steps"],c["steps"][1:]):
+                keep = self.plans[a["record"]]["keep_days"]
+                if keep and keep*24 < b["hours"]:
+                    said.append(("gap",f"{self.name(a['store'])} keeps copies for {keep} days, but is copied only every {span(b['hours'])}. Some are never taken along."))
+        if circle:
+            said.append(("note","The copies go in a circle: "+", ".join(circle)+" is copied back to where it came from. That adds nothing."))
+        tests = [t for c in copies for t in proven.get(c["record"],()) if t["item"] == key or not self.plans[c["record"]]["group"] or t["item"] in self.members(self.plans[c["record"]])]
+        last = max(tests,key=lambda t:(t["tested_on"],t["id"]),default=None)
+        if not last:
+            said.append(("note","Planned, not confirmed: nobody has tried to bring it back yet."))
+        elif not last["worked"]:
+            said.append(("gap",f"The last try to bring it back failed, on {last['tested_on']}."))
+        said = list(dict.fromkeys(said))
+        weak = any(level == "gap" for level,_ in said)
+        return dict(status="weak" if weak else "proven" if last else "planned",need=need,copies=copies,said=sorted(said,key=lambda s:s[0] != "gap"),independent=len(apart),
+                    last=last and dict(on=last["tested_on"],worked=last["worked"],minutes=last["minutes"],note=last["note"],same=last["item"] == key,item=self.name(last["item"])))
+
+
+def span(hours):
+    n, word = (hours//24,"day") if hours >= 48 or hours == 24 else (hours,"hour")
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def lasting(db, tenant):
+    """Items of which somebody said that a loss could not be made good."""
+    import questions
+    return {item for (item,key),v in questions.told(questions.read(db,tenant)).items() if key == "loss" and v["value"] == "yes"}
+
+
+def due(copies, proven, today):
+    """Plans whose restore should be tried again. Never tried counts from the day of the plan."""
+    for p in copies.plans.values():
+        if p["test_months"] and copies.members(p):
+            last = max((t["tested_on"] for t in proven.get(p["record"],()) if t["worked"]),default=None)
+            on = (last or p["recorded_at"].date())+timedelta(days=round(p["test_months"]*30.4))
+            if on <= today:
+                yield p, on, last
+
+
+def title(copies, p):
+    return WHAT[p["what"]]+" · "+("everything on " if p["group"] else "")+copies.name(p["target"])+" → "+copies.name(p["store"])
+
+
+def for_agent(db, tenant, state, key):
+    today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+    c = Copies(state,plans(db,tenant))
+    j = c.judge(key,proofs(db,tenant),today,lasting(db,tenant))
+    return dict(status=j["status"],should_have_one=j["need"] == "yes",warnings=[t for _,t in j["said"]],
+                copies=[dict(what=WHAT[x["what"]],helps=HELPS[x["what"]],stored_in=dict(id=x["store"],name=x["name"]),at_most_old=span(x["hours"]),article=x["article"] or None) for x in j["copies"]],
+                note="A plan, not a promise. Whether the last copy worked is known to the tool that makes it.")
+
+
+def register_backups(app, identity, connect):
+    from integrations import manager
+
+    def look(db, user):
+        state = snapshot(db,user.tenant)
+        resolve(state)
+        return state, Copies(state,plans(db,user.tenant)), proofs(db,user.tenant), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"], lasting(db,user.tenant)
+
+    @app.get("/backups.js")
+    def script(user=Depends(identity)):
+        return FileResponse("backups.js",media_type="text/javascript")
+
+    @app.get("/backups")
+    def show(user=Depends(identity)):
+        with connect() as db:
+            state, copies, proven, today, keep = look(db,user)
+            rules = [r for r in saved(db,user.tenant)[1].values() if r["active"]]
+            from articles import PUBLIC
+            read = [[str(a["article"]),a["title"]] for a in db.execute(f"SELECT article,title FROM ({PUBLIC}) a WHERE status='published' ORDER BY title",(user.tenant,))]
+        rows, hosts = [], {}
+        for key,item in state["item"].items():
+            lineage = set(parents(state["class"],item["category"]))
+            if retired(state,key) or not lineage & NEEDS and key not in copies.direct:
+                continue
+            j = copies.judge(key,proven,today,keep)
+            host = next((e["target"] for e in state["relation"].values() if e["active"] and e["name"] == "runs-on" and e["subject"] == key),"")
+            rows.append(dict(item=key,name=item["name"],status=j["status"],independent=j["independent"],said=[t for level,t in j["said"] if level == "gap"][:1],host=host))
+            if j["status"] == "gap":
+                hosts.setdefault(host,[]).append(key)
+        return dict(manager=manager(user),can_test=role(user) in ("administrator","reviewer"),items=sorted(rows,key=lambda r:(r["name"].casefold(),r["item"])),
+                    without=[dict(host=h,name=copies.name(h) if h else "",items=v) for h,v in sorted(hosts.items(),key=lambda x:(-len(x[1]),x[0]))],
+                    articles=read,rules=[dict(r,every=span(r["hours"]),plans=[dict(record=p["record"],title=title(copies,p)) for p in copies.plans.values() if p.get("rule") == r["record"]])
+                                         for r in sorted(rules,key=lambda r:r["name"].casefold())],
+                    plans=[dict(p,title=title(copies,p),members=len(copies.members(p)),every=span(p["hours"]),tests=[dict(on=t["tested_on"],worked=t["worked"],minutes=t["minutes"],item=copies.name(t["item"]),note=t["note"],by=t["actor"])
+                                for t in reversed(proven.get(p["record"],[]))][:5]) for p in sorted(copies.plans.values(),key=lambda p:title(copies,p).casefold())])
+
+    @app.get("/backups/item/{ref}")
+    def one(ref:str,user=Depends(identity)):
+        with connect() as db:
+            state, copies, proven, today, keep = look(db,user)
+        if ref not in state["item"]:
+            refuse(404,"Unknown item")
+        j = copies.judge(ref,proven,today,keep)
+        return dict(j,said=[dict(level=l,text=t) for l,t in j["said"]],copies=[dict(what=WHAT[c["what"]],helps=HELPS[c["what"]],store=c["store"],name=c["name"],old=span(c["hours"]),again=c["again"],
+                    inside=copies.name(c["inside"]) if c["inside"] else "",article=c["article"]) for c in j["copies"]],manager=manager(user))
+
+    @app.post("/backups")
+    def save(s:Save,user=Depends(identity)):
+        if not manager(user):
+            refuse(403,"Administrator required")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('backup'))",(user.tenant,))
+            state, (known, rules) = snapshot(db,user.tenant), saved(db,user.tenant)
+            old = known.get(str(s.record)) if s.record else None
+            if bool(s.record) != bool(old) or s.revision != (old["revision"] if old else 0):
+                refuse(409,"This plan changed. Reload before saving.")
+            body = s.model_dump(mode="json",exclude={"record","revision","reason"})
+            if s.active:
+                c = Copies(state,{})
+                if not c.usable(s.target) or not c.usable(s.store):
+                    refuse(422,"Choose what is copied, and where to. Both must be items in use.")
+                if s.target == s.store and not s.group:
+                    refuse(422,"A copy on the item itself is lost together with it. Choose another place.")
+                if s.exceptions and not s.group or len({x.item for x in s.exceptions}) != len(s.exceptions) or not {x.item for x in s.exceptions} <= c.on.get(s.target,set()):
+                    refuse(422,"Exceptions are single machines that run on this host.")
+                if s.rule and not rules.get(s.rule,{}).get("active"):
+                    refuse(422,"Choose a rule that is in use.")
+                if s.article:
+                    from articles import PUBLIC
+                    try:
+                        found = db.execute(f"SELECT 1 FROM ({PUBLIC}) a WHERE status='published' AND article=%s",(user.tenant,UUID(s.article))).fetchone()
+                    except ValueError:
+                        found = None
+                    if not found:
+                        refuse(422,"Choose a published article.")
+                same = next((p for k,p in known.items() if p["active"] and k != str(s.record) and all(p[f] == body[f] for f in ("target","group","what","store"))),None)
+                if same:
+                    refuse(409,"There is a plan for this already. Change that one.")
+            key = s.record or uuid4()
+            db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor) VALUES (%s,%s,%s,%s,%s,%s)",(user.tenant,key,s.revision+1,Jsonb(body),s.reason,user.subject))
+        return {"record":key}
+
+    @app.post("/backups/rules")
+    def save_rule(s:Rule,user=Depends(identity)):
+        if not manager(user):
+            refuse(403,"Administrator required")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('backup'))",(user.tenant,))
+            known, rules = saved(db,user.tenant)
+            old = rules.get(str(s.record)) if s.record else None
+            if bool(s.record) != bool(old) or s.revision != (old["revision"] if old else 0):
+                refuse(409,"This rule changed. Reload before saving.")
+            follow = {k for k,p in known.items() if s.record and p["active"] and p.get("rule") == str(s.record)}
+            if follow and not s.active:
+                refuse(422,"Plans still follow this rule. Give them another one first.")
+            if not follow <= {str(k) for k in s.seen}:
+                refuse(409,"More plans follow this rule by now. Reload and look at them first.")
+            if s.active and any(r["active"] and k != str(s.record) and r["name"].casefold() == s.name.casefold() for k,r in rules.items()):
+                refuse(409,"There is a rule with this name already.")
+            key = s.record or uuid4()
+            db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor) VALUES (%s,%s,%s,%s,%s,%s)",
+                       (user.tenant,key,s.revision+1,Jsonb(s.model_dump(mode="json",exclude={"record","revision","reason","seen"})),s.reason,user.subject))
+        return {"record":key}
+
+    @app.post("/backups/tested")
+    def tested(p:Proof,user=Depends(identity)):
+        """Somebody brought a copy back, or tried to."""
+        if role(user) not in ("administrator","reviewer"):
+            refuse(403,"Reviewer role required")
+        with connect() as db:
+            known = plans(db,user.tenant).get(str(p.record))
+            today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+            if not known or p.item not in Copies(snapshot(db,user.tenant),{str(p.record):known}).members(known):
+                refuse(422,"Choose something that this plan copies.")
+            if not date(2000,1,1) <= p.tested_on <= today:
+                refuse(422,"Choose the day of the test. It cannot be in the future.")
+            if not p.worked and not p.note:
+                refuse(422,"Say what went wrong, so somebody can repair it.")
+            db.execute("INSERT INTO backup_proof(tenant,record,item,tested_on,worked,minutes,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                       (user.tenant,p.record,p.item,p.tested_on,p.worked,p.minutes,p.note,user.subject))
+        return {"saved":True}

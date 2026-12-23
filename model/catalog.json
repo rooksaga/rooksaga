@@ -1,0 +1,734 @@
+{
+  "$comment": "SPDX-License-Identifier: Apache-2.0",
+  "version": "0.2.0",
+  "states": {
+    "planned": {
+      "label": "Planned",
+      "meaning": "Not in use yet. It may already run while it is being built."
+    },
+    "active": {
+      "label": "Active",
+      "meaning": "In use. It should run."
+    },
+    "maintenance": {
+      "label": "Maintenance",
+      "meaning": "Someone works on it. It is interrupted and expected back soon."
+    },
+    "phasing-out": {
+      "label": "Phasing out",
+      "meaning": "Still runs, but gets no new use. It will end."
+    },
+    "dormant": {
+      "label": "Dormant",
+      "meaning": "Switched off and kept. It can come back."
+    },
+    "archived": {
+      "label": "Archived",
+      "meaning": "Only a copy is left. It can be restored from there."
+    },
+    "retired": {
+      "label": "Retired",
+      "meaning": "Gone for good. Only the record stays."
+    }
+  },
+  "uses": {
+    "production": {
+      "label": "Production",
+      "meaning": "People or other services rely on it. An outage is a problem."
+    },
+    "test": {
+      "label": "Test",
+      "meaning": "For trying things out. An outage can wait."
+    },
+    "development": {
+      "label": "Development",
+      "meaning": "For building. Outages are accepted."
+    }
+  },
+  "classes": {
+    "compute": {
+      "label": "Compute",
+      "parent": null
+    },
+    "host": {
+      "label": "Host",
+      "parent": "compute"
+    },
+    "virtual-machine": {
+      "label": "Virtual machine",
+      "parent": "compute"
+    },
+    "container": {
+      "label": "Container",
+      "parent": "compute"
+    },
+    "storage-system": {
+      "label": "Storage system",
+      "parent": "compute"
+    },
+    "connected-device": {
+      "label": "Connected device",
+      "parent": "compute"
+    },
+    "network": {
+      "label": "Network",
+      "parent": null
+    },
+    "network-device": {
+      "label": "Network device",
+      "parent": "network"
+    },
+    "network-segment": {
+      "label": "Network segment",
+      "parent": "network"
+    },
+    "ip-address": {
+      "label": "IP address",
+      "parent": "network"
+    },
+    "software": {
+      "label": "Software",
+      "parent": null
+    },
+    "software-instance": {
+      "label": "Software instance",
+      "parent": "software"
+    },
+    "application": {
+      "label": "Application",
+      "parent": "software"
+    },
+    "software-component": {
+      "label": "Software component",
+      "parent": "software"
+    },
+    "capability": {
+      "label": "Capability",
+      "parent": "software"
+    },
+    "delivery": {
+      "label": "Delivery",
+      "parent": null
+    },
+    "proxy-route": {
+      "label": "Proxy route",
+      "parent": "delivery"
+    },
+    "dns-record": {
+      "label": "DNS record",
+      "parent": "delivery"
+    },
+    "endpoint": {
+      "label": "Endpoint",
+      "parent": "delivery"
+    },
+    "certificate": {
+      "label": "Certificate",
+      "parent": "delivery"
+    },
+    "service": {
+      "label": "Service",
+      "parent": null
+    },
+    "business-service": {
+      "label": "Business service",
+      "parent": "service"
+    },
+    "technical-service": {
+      "label": "Technical service",
+      "parent": "service"
+    }
+  },
+  "relationships": {
+    "depends-on": {
+      "label": "depends on",
+      "inverse": "required by",
+      "direction": "from-to"
+    },
+    "runs-on": {
+      "label": "runs on",
+      "inverse": "hosts",
+      "direction": "from-to"
+    },
+    "supports": {
+      "label": "supports",
+      "inverse": "supported by",
+      "direction": "from-to"
+    },
+    "routes-to": {
+      "label": "routes to",
+      "inverse": "receives traffic from",
+      "direction": "from-to"
+    },
+    "monitors": {
+      "label": "monitors",
+      "inverse": "monitored by",
+      "direction": "from-to"
+    },
+    "part-of": {
+      "label": "part of",
+      "inverse": "contains",
+      "direction": "from-to"
+    }
+  },
+  "units": {
+    "byte": {
+      "meaning": "Size of data. The base says how it is counted for people: 1024 for memory and virtual disks, 1000 for storage as printed on the product"
+    },
+    "bit per second": {
+      "meaning": "Speed of a connection"
+    },
+    "second": {
+      "meaning": "Duration"
+    },
+    "millimetre": {
+      "meaning": "Length"
+    },
+    "gram": {
+      "meaning": "Weight"
+    },
+    "watt": {
+      "meaning": "Electrical power"
+    },
+    "percent": {
+      "meaning": "Share of a whole, without fractions"
+    },
+    "thousandth of a degree Celsius": {
+      "meaning": "Temperature, stored without fractions"
+    }
+  },
+  "attributes": {
+    "hostname": {
+      "label": "Hostname",
+      "type": "string",
+      "meaning": "Host name as reported by a source",
+      "kind": "identity",
+      "aliases": [
+        "host_name",
+        "fqdn"
+      ]
+    },
+    "address": {
+      "label": "Address",
+      "type": "string",
+      "meaning": "Observed network address or name",
+      "kind": "configuration",
+      "aliases": [
+        "ip",
+        "ip_address",
+        "ipaddress",
+        "ipv4"
+      ]
+    },
+    "serial": {
+      "label": "Serial number",
+      "type": "string",
+      "meaning": "Manufacturer identifier within its issuing scope",
+      "kind": "identity",
+      "aliases": [
+        "serial_number",
+        "serialnumber",
+        "sn"
+      ]
+    },
+    "mac": {
+      "label": "MAC address",
+      "type": "string",
+      "meaning": "Observed network interface address",
+      "kind": "identity",
+      "aliases": [
+        "mac_address",
+        "macaddress",
+        "hwaddr"
+      ]
+    },
+    "software": {
+      "label": "Software",
+      "type": "string",
+      "meaning": "Public name of the software that the version belongs to",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "product",
+        "product_name",
+        "software_name"
+      ]
+    },
+    "device_kind": {
+      "label": "Kind of device",
+      "type": "string",
+      "meaning": "What a connected device is, in a word or two, such as camera or protocol gateway",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": []
+    },
+    "version": {
+      "label": "Version",
+      "type": "string",
+      "meaning": "Reported software version",
+      "kind": "configuration",
+      "aliases": [
+        "firmware",
+        "firmware_version",
+        "sw_version",
+        "firmwareversion"
+      ]
+    },
+    "kind": {
+      "label": "Kind",
+      "type": "string",
+      "meaning": "Provider-specific resource type",
+      "kind": "description"
+    },
+    "group": {
+      "label": "Group",
+      "type": "string",
+      "meaning": "Source grouping, independent of physical placement",
+      "kind": "description"
+    },
+    "location": {
+      "label": "Reported location",
+      "type": "string",
+      "meaning": "Reported location text awaiting review",
+      "kind": "description"
+    },
+    "enabled": {
+      "label": "Enabled",
+      "type": "boolean",
+      "meaning": "Configured activation state",
+      "kind": "configuration"
+    },
+    "running": {
+      "label": "Running",
+      "type": "boolean",
+      "meaning": "Observed execution state",
+      "kind": "state"
+    },
+    "domains": {
+      "label": "Domains",
+      "type": "string",
+      "meaning": "Names accepted by a forwarding rule",
+      "kind": "configuration",
+      "aliases": [
+        "server_names"
+      ]
+    },
+    "backend": {
+      "label": "Forwards to",
+      "type": "string",
+      "meaning": "Receiving host name or address",
+      "kind": "configuration",
+      "aliases": [
+        "upstream",
+        "target"
+      ]
+    },
+    "redirects_to": {
+      "label": "Sends visitors on to",
+      "type": "string",
+      "meaning": "Website that answers instead, for an address that only redirects",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "redirect_target"
+      ]
+    },
+    "cdn": {
+      "label": "Content network (CDN)",
+      "type": "string",
+      "meaning": "Name of the network whose servers receive visitors first. Public name records then show its addresses, never the machine behind it",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "cdn_provider"
+      ]
+    },
+    "protocol": {
+      "label": "Protocol",
+      "type": "string",
+      "meaning": "Communication scheme",
+      "kind": "configuration",
+      "aliases": [
+        "scheme"
+      ]
+    },
+    "port": {
+      "label": "Port",
+      "type": "integer",
+      "meaning": "Transport port number",
+      "kind": "configuration"
+    },
+    "vlan": {
+      "label": "VLAN",
+      "type": "integer",
+      "meaning": "Number that keeps the traffic of a network apart on shared cables",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "vlan_id",
+        "vlanid",
+        "vlan_tag"
+      ]
+    },
+    "address_range": {
+      "label": "Address range",
+      "type": "string",
+      "meaning": "Addresses that belong to a network, written as a start and a length",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "subnet",
+        "cidr",
+        "prefix",
+        "ip_range"
+      ]
+    },
+    "type": {
+      "label": "Record type",
+      "type": "string",
+      "meaning": "Record type",
+      "kind": "configuration"
+    },
+    "value": {
+      "label": "Record value",
+      "type": "string",
+      "meaning": "Published record value",
+      "kind": "configuration"
+    },
+    "ttl": {
+      "label": "Cache lifetime",
+      "type": "integer",
+      "meaning": "Cache lifetime in seconds",
+      "kind": "configuration",
+      "unit": "second"
+    },
+    "cpu_count": {
+      "label": "Processors",
+      "type": "integer",
+      "meaning": "Processor cores or threads available to the machine",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "cpus",
+        "cores",
+        "vcpus",
+        "maxcpu",
+        "ncpu"
+      ]
+    },
+    "memory_bytes": {
+      "label": "Memory",
+      "type": "integer",
+      "meaning": "Memory available to the machine",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "unit": "byte",
+      "base": 1024,
+      "aliases": [
+        "memory",
+        "ram",
+        "ram_mb",
+        "memory_mb",
+        "mem_total",
+        "maxmem"
+      ]
+    },
+    "disk_bytes": {
+      "label": "Disk",
+      "type": "integer",
+      "meaning": "Size of the main virtual disk of a machine",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "unit": "byte",
+      "base": 1024,
+      "aliases": [
+        "disk",
+        "disk_size",
+        "disk_gb",
+        "maxdisk"
+      ]
+    },
+    "automation_groups": {
+      "label": "Automation groups",
+      "type": "string",
+      "meaning": "Groups an automation tool puts this machine in",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "inventory_groups"
+      ]
+    },
+    "automation_roles": {
+      "label": "Automation roles",
+      "type": "string",
+      "meaning": "What an automation tool is told to set up on this machine. It says what should be there, not what is",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "roles"
+      ]
+    },
+    "capacity_bytes": {
+      "label": "Capacity",
+      "type": "integer",
+      "meaning": "Total space of a storage system or physical disk",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "unit": "byte",
+      "base": 1000,
+      "aliases": [
+        "capacity",
+        "total_size"
+      ]
+    },
+    "cpu_percent": {
+      "label": "Processor use",
+      "type": "integer",
+      "meaning": "Share of the processors in use at the moment of reading",
+      "kind": "state",
+      "since": "0.2.0",
+      "unit": "percent",
+      "aliases": [
+        "cpu",
+        "cpu_usage",
+        "cpuutilizationpct"
+      ]
+    },
+    "memory_percent": {
+      "label": "Memory use",
+      "type": "integer",
+      "meaning": "Share of the memory in use at the moment of reading",
+      "kind": "state",
+      "since": "0.2.0",
+      "unit": "percent",
+      "aliases": [
+        "ram_percent",
+        "mem_percent",
+        "memoryutilizationpct"
+      ]
+    },
+    "uptime_seconds": {
+      "label": "Running for",
+      "type": "integer",
+      "meaning": "Time since the last start",
+      "kind": "state",
+      "since": "0.2.0",
+      "unit": "second",
+      "aliases": [
+        "uptime",
+        "uptimesec"
+      ]
+    },
+    "power_state": {
+      "label": "Power",
+      "type": "string",
+      "meaning": "Whether the source sees the machine switched on",
+      "kind": "state",
+      "since": "0.2.0",
+      "aliases": [
+        "powerstate"
+      ]
+    },
+    "maker": {
+      "label": "Maker",
+      "type": "string",
+      "meaning": "Company that made the device",
+      "kind": "identity",
+      "since": "0.2.0",
+      "aliases": [
+        "manufacturer",
+        "vendor",
+        "brand"
+      ]
+    },
+    "model": {
+      "label": "Model",
+      "type": "string",
+      "meaning": "Model name or number given by the maker",
+      "kind": "identity",
+      "since": "0.2.0",
+      "aliases": [
+        "model_name",
+        "model_id"
+      ]
+    },
+    "width_mm": {
+      "label": "Width",
+      "type": "integer",
+      "meaning": "Outer width",
+      "kind": "description",
+      "since": "0.2.0",
+      "unit": "millimetre",
+      "aliases": [
+        "width"
+      ]
+    },
+    "height_mm": {
+      "label": "Height",
+      "type": "integer",
+      "meaning": "Outer height",
+      "kind": "description",
+      "since": "0.2.0",
+      "unit": "millimetre",
+      "aliases": [
+        "height"
+      ]
+    },
+    "depth_mm": {
+      "label": "Depth",
+      "type": "integer",
+      "meaning": "Outer depth",
+      "kind": "description",
+      "since": "0.2.0",
+      "unit": "millimetre",
+      "aliases": [
+        "depth"
+      ]
+    },
+    "weight_grams": {
+      "label": "Weight",
+      "type": "integer",
+      "meaning": "Weight without packaging",
+      "kind": "description",
+      "since": "0.2.0",
+      "unit": "gram",
+      "aliases": [
+        "weight",
+        "weight_kg"
+      ]
+    },
+    "power_watts": {
+      "label": "Power use",
+      "type": "integer",
+      "meaning": "Highest power use stated by the maker",
+      "kind": "description",
+      "since": "0.2.0",
+      "unit": "watt",
+      "aliases": [
+        "watts",
+        "power_consumption"
+      ]
+    },
+    "link_speed_bits": {
+      "label": "Connection speed",
+      "type": "integer",
+      "meaning": "Speed of the main network connection",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "unit": "bit per second",
+      "aliases": [
+        "link_speed",
+        "speed_mbps"
+      ]
+    },
+    "max_temperature_millicelsius": {
+      "label": "Highest temperature",
+      "type": "integer",
+      "meaning": "Highest surrounding temperature stated by the maker",
+      "kind": "description",
+      "since": "0.2.0",
+      "unit": "thousandth of a degree Celsius",
+      "aliases": [
+        "max_temperature"
+      ]
+    },
+    "node_name": {
+      "label": "Node name",
+      "type": "string",
+      "meaning": "Name of a node in its cluster",
+      "kind": "identity",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "guest_name": {
+      "label": "Guest name",
+      "type": "string",
+      "meaning": "Label of a machine at its host. It can differ from the name the machine uses itself",
+      "kind": "description",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "vmid": {
+      "label": "Guest number",
+      "type": "integer",
+      "meaning": "Number of a machine, unique within one cluster",
+      "kind": "identity",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "virtualization_node": {
+      "label": "Runs on node",
+      "type": "string",
+      "meaning": "Node that currently hosts the machine",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "pve_cluster": {
+      "label": "Cluster",
+      "type": "string",
+      "meaning": "Name given to the connection the record came from",
+      "kind": "identity",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "guest_type": {
+      "label": "Guest type",
+      "type": "string",
+      "meaning": "Virtual machine or container",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "template": {
+      "label": "Template",
+      "type": "boolean",
+      "meaning": "A pattern for new machines, not a machine",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "storage_id": {
+      "label": "Storage name",
+      "type": "string",
+      "meaning": "Name of a storage within its node or cluster",
+      "kind": "identity",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "storage_type": {
+      "label": "Storage type",
+      "type": "string",
+      "meaning": "Technology behind the storage",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "storage_nodes": {
+      "label": "Visible on nodes",
+      "type": "string",
+      "meaning": "Nodes that can use the storage",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    },
+    "shared": {
+      "label": "Shared",
+      "type": "boolean",
+      "meaning": "Several nodes use the same storage",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "product": "Proxmox"
+    }
+  },
+  "identity": [
+    "namespace",
+    "id"
+  ],
+  "authority": {
+    "default": "manual",
+    "inherit": "nearest class",
+    "fallback": "provisional",
+    "equalRankConflict": "unresolved"
+  }
+}

@@ -1,0 +1,159 @@
+"""Read-only, operator-bound Node64 checks. Do not expose raw node data."""
+import json
+import os
+from pathlib import Path
+import re
+
+manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
+
+
+def origin():
+    import httpx
+    url = os.getenv("NODE64_URL", "").rstrip("/")
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?", url):
+        return ""
+    try:
+        return str(httpx.URL(url))
+    except httpx.InvalidURL:
+        return ""
+
+
+def ready():
+    return bool(origin())
+
+
+def session(client, token):
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream"}
+
+    def call(method, params, number=None):
+        body = {"jsonrpc": "2.0", "method": method, "params": params}
+        if number is not None:
+            body["id"] = number
+        response = client.post("/mcp", headers=headers, json=body)
+        response.raise_for_status()
+        if number is None:
+            return
+        data = response.json()
+        if not isinstance(data, dict) or data.get("id") != number or "error" in data:
+            raise ValueError()
+        result = data["result"]
+        if not isinstance(result, dict) or result.get("isError"):
+            raise ValueError()
+        return result
+
+    init = call("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                              "clientInfo": {"name": "Rooksaga", "version": "0.1"}}, 1)
+    if init["protocolVersion"] not in ("2025-06-18", "2025-11-25", "2025-03-26"):
+        raise ValueError()
+    headers["MCP-Protocol-Version"] = init["protocolVersion"]
+    call("notifications/initialized", {})
+    return call
+
+
+def check_mcp(client, token):
+    call = session(client, token)
+    result = call("tools/call", {"name": "node_status", "arguments": {}}, 2)
+    data = result.get("structuredContent")
+    if not data:
+        data = json.loads(result["content"][0]["text"])
+    if not isinstance(data, dict) or not isinstance(data.get("node"), dict):
+        raise ValueError()
+    node = data["node"]
+    parts = ["Node64 connected"]
+    version = node.get("version")
+    if isinstance(version, str) and re.fullmatch(r"v?[0-9.]{1,24}", version):
+        parts.append("version " + version)
+    uptime = node.get("uptime_seconds")
+    if type(uptime) is int and uptime >= 0:
+        parts.append(f"up {uptime // 3600}h {uptime % 3600 // 60}m")
+    modules = data.get("modules")
+    if isinstance(modules, list):
+        enabled = sum(isinstance(m, dict) and m.get("enabled") is True for m in modules)
+        parts.append(f"{enabled} modules enabled")
+    return " · ".join(parts)
+
+
+def test_connection(settings):
+    import httpx
+    if key_path().is_file():
+        return verify_key(key_path().read_text())
+    if not ready():
+        raise ValueError()
+    with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=8) as client:
+        response = client.get("/api/health")
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict) or data.get("status") != "ok":
+            raise ValueError()
+        version = data["version"]
+        if not isinstance(version, str) or not re.fullmatch(r"[vV]?\d+(?:\.\d+){1,3}(?:[-+][\w.-]+)?", version):
+            raise ValueError()
+        token = os.getenv("NODE64_MCP_TOKEN", "").strip()
+        if token:
+            check_mcp(client, token)
+        return f"Node64 {version} is healthy. " + (
+            "MCP node status verified." if token else "MCP is not configured.")
+
+
+def key_path():
+    import hashlib
+    binding = [origin(), os.environ["APP_STORE_TENANT"], os.environ["APP_STORE_ADMIN"]]
+    name = hashlib.sha256(json.dumps(binding).encode()).hexdigest()
+    return Path(os.getenv("NODE64_PRIVATE_DIR", "/var/lib/muninn-private")) / name
+
+
+def save_key(value):
+    import tempfile
+    dest = key_path()
+    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, mode="w") as f:
+        f.write(value)
+    os.replace(f.name, dest)
+
+
+def verify_key(value):
+    import httpx
+    with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=8) as client:
+        return check_mcp(client, value)
+
+
+HEALTH = {"ok":"working", "warn":"warning", "crit":"problem"}
+
+
+def live(_, wanted):
+    """What Monitor64 says about each item, from one overview."""
+    import httpx
+    from live import answer, pick, recent
+    from reconcile import signals
+    import hashlib
+    token = key_path().read_text() if key_path().is_file() else os.getenv("NODE64_MCP_TOKEN", "")
+    if not token or not ready():
+        raise ValueError()
+
+    def overview():
+        with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
+            return session(client, token)("tools/call", {"name": "monitor64_overview", "arguments": {}}, 2)
+    result = recent(("node64", origin(), hashlib.sha256(token.encode()).hexdigest()), overview)
+    data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+    hosts = {("hosts", str(h["id"])): h for h in data["hosts"] or []}
+    rows = [(signals(str(h["name"]), {"address": h.get("address")}), h) for h in hosts.values()]
+    said = {}
+    for key, want in wanted.items():
+        host, by = pick(want, hosts, rows)
+        if not host:
+            continue
+        if host.get("paused"):
+            said[key] = answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
+            continue
+        open_ = sorted((p for p in data.get("problems") or [] if p["host_id"] == host["id"]), key=lambda p: (p["state"] != "crit", p["since"]))
+        silent = any(p.get("unreachable") for p in open_)
+        since = min((p["since"] for p in open_), default=None)
+        notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
+        if any(p.get("acknowledged") for p in open_):
+            notes.append("Somebody is on it")
+        if any(p.get("in_maintenance") for p in open_):
+            notes.append("In maintenance")
+        texts = [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
+        said[key] = answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
+            k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
+            notes, texts, by)
+    return said

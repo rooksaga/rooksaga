@@ -1,0 +1,176 @@
+{
+  "id": "node64",
+  "name": "Node64",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "capabilities": [
+    "health.read",
+    "node.status"
+  ],
+  "description": "Watched machines, website addresses, name records and the health of a Node64 server.",
+  "access": "Asks only the Node64 server that is set up here, over its read-only MCP address. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Ask the administrator to configure the Node64 HTTPS address.",
+  "mappings": [
+    {
+      "source": "node",
+      "label": "The Node64 server itself",
+      "targets": [
+        "Software instance",
+        "Application",
+        "Skip"
+      ],
+      "attributes": "Version · uptime is a status reading. Host links require review."
+    },
+    {
+      "source": "modules",
+      "label": "Its parts",
+      "targets": [
+        "Capability",
+        "Software component",
+        "Skip"
+      ],
+      "attributes": "Name, version, enabled and running state. Belongs to the reporting instance."
+    },
+    {
+      "source": "hosts",
+      "label": "Watched machines",
+      "targets": [
+        "Host",
+        "Virtual machine",
+        "Container",
+        "Storage system",
+        "Skip"
+      ],
+      "attributes": "Name, address, kind and group in Monitor64"
+    },
+    {
+      "source": "routes",
+      "label": "Website addresses",
+      "targets": [
+        "Proxy route",
+        "Skip"
+      ],
+      "attributes": "Names, where the requests go, and whether a content network (CDN) is in front"
+    },
+    {
+      "source": "records",
+      "label": "Name records",
+      "targets": [
+        "DNS record",
+        "Skip"
+      ],
+      "attributes": "Name, type and value"
+    }
+  ],
+  "live": {
+    "about": "Asks Monitor64 when somebody opens a machine.",
+    "answers": [
+      "Working, or with a problem, and since when",
+      "The open problems in its own words",
+      "Whether somebody is already on it"
+    ],
+    "attributes": [
+      "cpu_percent",
+      "memory_percent"
+    ]
+  },
+  "discovery": {
+    "node": {
+      "feed": "Node",
+      "class": "software-instance",
+      "attributes": [
+        "hostname",
+        "version",
+        "location"
+      ]
+    },
+    "modules": {
+      "feed": "Modules",
+      "class": "capability",
+      "attributes": [
+        "version",
+        "enabled",
+        "running"
+      ]
+    },
+    "hosts": {
+      "feed": "Monitor64",
+      "class": "host",
+      "attributes": [
+        "address",
+        "kind",
+        "group"
+      ]
+    },
+    "routes": {
+      "feed": "PROXY64",
+      "class": "proxy-route",
+      "attributes": [
+        "domains",
+        "kind",
+        "backend",
+        "port",
+        "protocol",
+        "redirects_to",
+        "cdn"
+      ]
+    },
+    "records": {
+      "feed": "DNS64",
+      "class": "dns-record",
+      "attributes": [
+        "type",
+        "value",
+        "ttl"
+      ]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Finds watched machines, website addresses and name records, and knows what is wrong right now.",
+    "answers": [
+      "Which machines are watched, and which are not?",
+      "Which machine is behind a website address?",
+      "What has a problem right now, and since when?"
+    ],
+    "connects": [],
+    "examples": [
+      {
+        "source": "hosts",
+        "said": "camera, linux-agent, group dome",
+        "becomes": "Camera computer",
+        "fields": {
+          "address": "192.0.2.51",
+          "group": "dome"
+        }
+      },
+      {
+        "source": "routes",
+        "said": "gallery.example.org to 192.0.2.51 port 8080",
+        "becomes": "gallery.example.org",
+        "fields": {
+          "domains": "gallery.example.org",
+          "backend": "192.0.2.51",
+          "port": 8080
+        }
+      },
+      {
+        "source": "records",
+        "said": "A record of the gallery",
+        "becomes": "gallery.example.org",
+        "fields": {
+          "type": "A",
+          "value": "192.0.2.10"
+        }
+      }
+    ],
+    "never": [
+      "Changes checks, proxy routes or name records",
+      "Stores problems or load",
+      "Reads access logs or the questions of the name service"
+    ]
+  }
+}

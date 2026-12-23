@@ -1,0 +1,184 @@
+{
+  "id": "proxmox",
+  "name": "Proxmox VE",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "capabilities": [
+    "inventory.read"
+  ],
+  "description": "Review nodes, virtual machines, LXC containers and storage before linking them to inventory.",
+  "access": "Reads the resources of the cluster and the network settings of nodes and machines over verified HTTPS. No guest commands or changes to Proxmox.",
+  "fields": [],
+  "setup": "Enter the server address, cluster alias, token ID and token secret.",
+  "mappings": [
+    {
+      "source": "pve_nodes",
+      "label": "Nodes",
+      "targets": [
+        "Host",
+        "Skip"
+      ],
+      "attributes": "Node name, capacity, network address and state"
+    },
+    {
+      "source": "pve_qemu",
+      "label": "Virtual machines",
+      "targets": [
+        "Virtual machine",
+        "Skip"
+      ],
+      "attributes": "Guest ID, name, host, configuration, network address and state"
+    },
+    {
+      "source": "pve_lxc",
+      "label": "LXC containers",
+      "targets": [
+        "Container",
+        "Skip"
+      ],
+      "attributes": "Guest ID, name, host, configuration, network address and state"
+    },
+    {
+      "source": "pve_storage",
+      "label": "Storage",
+      "targets": [
+        "Storage system",
+        "Skip"
+      ],
+      "attributes": "Storage ID, node visibility and capacity"
+    }
+  ],
+  "live": {
+    "about": "Asks the cluster when somebody opens a machine.",
+    "answers": [
+      "Running or switched off, and since when",
+      "The node it is on right now"
+    ],
+    "attributes": [
+      "cpu_percent",
+      "memory_percent",
+      "uptime_seconds"
+    ]
+  },
+  "discovery": {
+    "pve_nodes": {
+      "feed": "Nodes",
+      "class": "host",
+      "attributes": [
+        "node_name",
+        "address",
+        "software",
+        "version",
+        "cpu_count",
+        "memory_bytes",
+        "power_state",
+        "pve_cluster"
+      ],
+      "state": [
+        "power_state"
+      ]
+    },
+    "pve_qemu": {
+      "feed": "Virtual machines",
+      "class": "virtual-machine",
+      "attributes": [
+        "guest_name",
+        "mac",
+        "vmid",
+        "virtualization_node",
+        "cpu_count",
+        "memory_bytes",
+        "disk_bytes",
+        "power_state",
+        "pve_cluster",
+        "guest_type",
+        "template"
+      ],
+      "state": [
+        "power_state"
+      ]
+    },
+    "pve_lxc": {
+      "feed": "LXC containers",
+      "class": "container",
+      "attributes": [
+        "guest_name",
+        "mac",
+        "address",
+        "vmid",
+        "virtualization_node",
+        "cpu_count",
+        "memory_bytes",
+        "disk_bytes",
+        "power_state",
+        "pve_cluster",
+        "guest_type",
+        "template"
+      ],
+      "state": [
+        "power_state"
+      ]
+    },
+    "pve_storage": {
+      "feed": "Storage",
+      "class": "storage-system",
+      "attributes": [
+        "storage_id",
+        "storage_type",
+        "storage_nodes",
+        "capacity_bytes",
+        "shared",
+        "pve_cluster"
+      ]
+    }
+  },
+  "cli": "(\n  set -e\n  pveum user add rooksaga@pve -comment 'Rooksaga inventory reader'\n  pveum role add RooksagaNodes -privs 'Sys.Audit'\n  pveum role add RooksagaGuests -privs 'VM.Audit'\n  pveum acl modify /nodes -user rooksaga@pve -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -user rooksaga@pve -role RooksagaGuests -propagate 1\n  pveum user token add rooksaga@pve inventory -privsep 1\n  pveum acl modify /nodes -token 'rooksaga@pve!inventory' -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -token 'rooksaga@pve!inventory' -role RooksagaGuests -propagate 1\n  pveum user token permissions rooksaga@pve inventory\n)\n",
+  "storage_cli": "(\n  set -e\n  pveum role add RooksagaStorage -privs 'Datastore.Audit'\n  pveum acl modify /storage -user rooksaga@pve -role RooksagaStorage -propagate 1\n  pveum acl modify /storage -token 'rooksaga@pve!inventory' -role RooksagaStorage -propagate 1\n  pveum user token permissions rooksaga@pve inventory\n)\n",
+  "about": {
+    "group": "sources",
+    "headline": "Finds servers, virtual machines, containers and storage, and what runs where.",
+    "answers": [
+      "What runs on this server?",
+      "Which machines go down with it?",
+      "Is it running right now?"
+    ],
+    "connects": [
+      {
+        "first": "Virtual machine or container",
+        "how": "runs on",
+        "second": "Server",
+        "note": "When the cluster reports it. A machine that moved is reported as well."
+      }
+    ],
+    "examples": [
+      {
+        "source": "pve_qemu",
+        "said": "qemu 104, camera, node dome1, maxmem 8589934592",
+        "becomes": "Camera computer",
+        "fields": {
+          "vmid": 104,
+          "virtualization_node": "dome1",
+          "memory_bytes": 8589934592,
+          "cpu_count": 4
+        }
+      },
+      {
+        "source": "pve_nodes",
+        "said": "node dome1, maxcpu 16",
+        "becomes": "Dome server",
+        "fields": {
+          "node_name": "dome1",
+          "cpu_count": 16,
+          "memory_bytes": 68719476736
+        }
+      }
+    ],
+    "never": [
+      "Starts, stops or changes a machine",
+      "Runs a command inside a machine",
+      "Creates an item for a template"
+    ]
+  }
+}

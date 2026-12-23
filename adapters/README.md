@@ -1,0 +1,7 @@
+# File assessment adapters
+
+Use only authorized CSV or JSON exports. No platform login is requested. Send a minimized export with the relevant raw identifiers, class and name to your own installation. The generic profile takes id, name and class. The optional table profile takes sys_id, name and sys_class_name. Only the fields named in the profile are proposed. Files are parsed in memory by the server, so remove confidential columns before selecting a file. Do not send unreviewed content to a shared demo.
+
+Identifiers are scoped by profile and source namespace. Supply a stable, non-secret source label and reuse it across batches. Exports with duplicate IDs are blocked for correction. Unknown classes need review. The mapping for a portfolio application is approximate. A whole service stack must not be collapsed into a software installation. Raw reference IDs, customer-specific tables, display labels and operational meanings require review. The adapter does not assume that customer data or platform material may be redistributed.
+
+Exchange JSON adds relationships, custom classes and locations. Map external classes to reviewed local classes and choose a local location explicitly when creating an item. External class and location definitions remain available in the file. The tool does not silently provision trees. Import both endpoints before accepting a relationship. Keep the original file for audit and recovery. Undo links from Inventory. Undoing a link keeps the reviewed item and evidence history.

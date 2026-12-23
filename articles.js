@@ -1,0 +1,662 @@
+// Organization documents are separate from the bundled reference library.
+let articleEditor=null
+// Unsaved text stays in this browser until it is saved, discarded or the person signs out.
+const keptText={
+ prefix(){return profile?.subject?'rooksaga-text:'+encodeURIComponent(profile.subject)+':':null},
+ write(id,value){
+  const prefix=this.prefix()
+  if(!prefix)return false
+  try{localStorage.setItem(prefix+id,JSON.stringify(value));return true}catch{return false}
+ },
+ read(id){
+  try{const value=JSON.parse(localStorage.getItem(this.prefix()+id));return typeof value?.markdown==='string'&&Array.isArray(value.links)?value:null}catch{return null}
+ },
+ drop(id){try{localStorage.removeItem(this.prefix()+id)}catch{}},
+ all(){
+  const prefix=this.prefix(),found=[]
+  try{for(const key of Object.keys(localStorage))if(prefix&&key.startsWith(prefix)){
+   const id=key.slice(prefix.length),value=this.read(id)
+   if(value)found.push([id,value])
+  }}catch{}
+  return found.sort((a,b)=>b[1].at-a[1].at)
+ },
+ clear(){for(const [id] of this.all())this.drop(id)},
+}
+// Leaving keeps the text. Only when the browser cannot keep it, ask first.
+function leaveArticle(discard=false){
+ if(!articleEditor)return true
+ if(articleEditor.dirty){
+  if(discard){if(!confirm('Discard unsaved article changes?'))return false}
+  else if(!articleEditor.keep()&&!confirm('This browser cannot keep your unsaved text. Discard it?'))return false
+ }
+ if(discard)articleEditor.forget()
+ articleEditor.dispose()
+ articleEditor=null
+ return true
+}
+window.addEventListener('beforeunload',event=>{
+ if(articleEditor?.dirty&&!articleEditor.keep()){event.preventDefault();event.returnValue=''}
+})
+const docsURL='/knowledge/articles'
+function contextLabel(data,kind,ref){
+ const tree=data[kind],names=[]
+ while(tree[ref]){
+  names.unshift(tree[ref].name)
+  ref=tree[ref].parent
+ }
+ return names.join(' / ')
+}
+function documentationFor(data,docs,kind,ref){
+ const obj=data[kind][ref],matches=[]
+ for(const doc of docs){
+  const origins=[]
+  if(kind==='item'&&doc.scope?.replaceAll('-','')===ref&&!doc.links.some(l=>l.kind==='item'&&l.ref===ref))origins.push('Offering')
+  for(const link of doc.links){
+   if(link.kind===kind&&link.ref===ref){origins.push('Direct');continue}
+   if(!link.inherit||link.kind==='item')continue
+   let id=kind==='item'?(link.kind==='class'?obj.category:obj.place):kind===link.kind?obj.parent:null
+   while(id){
+    if(id===link.ref){
+     origins.push('Inherited from '+contextLabel(data,link.kind,id))
+     break
+    }
+    id=data[link.kind][id].parent
+   }
+  }
+  if(origins.length)matches.push({doc,origins})
+ }
+ return matches
+}
+function contextDocs(box,data,docs,kind,ref){
+ for(const {doc,origins} of documentationFor(data,docs,kind,ref)){
+  const b=button(box,'',()=>show('Knowledge',{article:doc.article}),'item')
+  add(b,'small',origins.join(' · ')+(doc.overdue?' · Review due':''),'good')
+  add(b,'strong',doc.title)
+ }
+}
+function markdownView(box,html){
+ // Trusted server renderer only, with raw HTML disabled and local image paths validated.
+ const view=add(box,'div','','markdown')
+ view.innerHTML=html
+ return view
+}
+async function articleSpace(parent,page,focus){
+ const root=add(parent,'section')
+ let data,docs
+ const message=add(root,'p','','good')
+ message.setAttribute('role','status')
+ const content=add(root,'section')
+ async function refresh(id,notice=''){
+  try{
+   ;[data,docs]=await Promise.all([api('/inventory'),api(docsURL)])
+   if(!root.isConnected)return
+   message.textContent=notice
+   content.replaceChildren()
+   if(page==='Service ownership')ownership()
+   else if(page==='Quality')await quality()
+   else if(page==='Dependencies')map(focus?.item)
+   else library(id)
+  }catch(e){message.textContent=e.message}
+ }
+ const fail=e=>{message.textContent=e.message;message.scrollIntoView({block:'nearest'})}
+ const run=fn=>async()=>{try{await fn()}catch(e){fail(e)}}
+ const version=a=>docsURL+'/'+a.article+(a.revision?'?revision='+a.revision:'')
+ function panel(box,label){
+  const el=add(box,'details','','invbox')
+  add(el,'summary',label)
+  return el
+ }
+ function input(box,label,value='',type='text'){
+  const el=add(add(box,'label',label),'input')
+  el.type=type;el.value=value
+  return el
+ }
+ function select(box,label,options,initial){
+  const s=add(add(box,'label',label),'select')
+  for(const [id,title] of options)add(s,'option',title).value=id
+  if(initial)s.value=initial
+  return s
+ }
+ function printArticle(box,a){
+  add(box,'small',a.status+' · v'+a.revision+' · '+date(a.recorded_at)+' · '+personName(a.author),'good')
+  add(box,'h2',a.title)
+  if(a.status==='published'){
+   const row=add(box,'div','','tools')
+   button(row,'Explore connections',()=>show('Graph',{key:'article:'+a.article}))
+   feedbackButton(row,'article',a.article,a.revision)
+  }
+  if(a.expired)add(box,'strong','Expired · verify before use','tag')
+  const source=docs.scopes[a.scope]
+  add(box,'p','Knowledge steward · '+steward(owner(a))+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):' · direct'))
+  if(a.approved_by)add(box,'small','Approved by '+personName(a.approved_by)+' · steward at approval · '+steward(a.steward))
+  if(a.expires)add(box,'p','Expires '+a.expires)
+  if(a.review_on)add(box,'p',(a.overdue?'Review overdue · ':'Review by ')+a.review_on,a.overdue?'tag':'')
+  for(const link of a.links)add(box,'small',contextLabel(data,link.kind,link.ref)+(link.inherit?' · includes descendants':'')+'  ','context-chip')
+  if(a.decision_id)add(box,'p','Reviewed interview #'+a.decision_id)
+  const others=(docs.translations?.[a.article]?.others||[]).filter(o=>[...docs.published,...docs.latest].some(x=>x.article===o.article))
+  if(others.length){const row=add(box,'p','Also in ');for(const o of others)button(row,languageName(o.language),()=>show('Knowledge',{article:o.article,latest:!docs.published.some(x=>x.article===o.article)}))}
+  markdownView(box,a.html)
+ }
+ function library(id){
+  const controls=add(content,'div','','tools')
+  const search=input(controls,'Find articles','','search')
+  search.placeholder='Title or linked record'
+  if(focus?.search)search.value=focus.search
+  const options=[['published','Published']]
+  if(data.manager)options.push(['latest','All latest revisions'],['draft','Drafts'],['archived','Archived'])
+  // A link opens the article it names, also when only a draft of it exists.
+  const wanted=id&&(focus?.latest&&docs.latest.some(a=>a.article===id)||!docs.published.some(a=>a.article===id))
+  const filter=select(controls,'Show',options,id&&data.manager&&(wanted||!focus?.article)?'latest':'published')
+  if(data.manager)button(controls,'New article',()=>editor(), 'primary')
+  if(data.manager)for(const [key,kept] of keptText.all()){
+   const box=add(content,'div','','guidance')
+   add(box,'p','Unsaved text: “'+(kept.title||'No title yet')+'” · '+date(kept.at)+' · kept in this browser only')
+   const tools=add(box,'div','','tools')
+   button(tools,'Continue writing',()=>editor({},kept.head||{},false,key),'primary')
+   button(tools,'Discard',()=>{if(confirm('Discard “'+(kept.title||'No title yet')+'”? This cannot be undone.')){keptText.drop(key);box.remove()}})
+  }
+  const grid=add(content,'div','','reading'),list=add(grid,'div','','panel'),reader=add(grid,'article')
+  let turn=0,asked=false
+  async function open(current){
+   const index=++turn
+   const a=await api(version(current))
+   if(turn!==index)return
+   reader.replaceChildren()
+   for(const b of list.children)b.classList.toggle('selected',b.dataset.id===a.article)
+   const head=docs.latest.find(row=>row.article===a.article)
+   if(head){
+    const tools=add(reader,'div','','row')
+    button(tools,head.status==='archived'?'Restore as draft':head.revision>a.revision?'Edit latest draft':'Edit Markdown',
+      run(async()=>editor(await api(version(head)),head)))
+    if(head.status!=='archived')button(tools,'Archive',run(async()=>{
+     if(!confirm('Archive this article and withdraw its published version?'))return
+     const item=await api(version(head))
+     await api(docsURL,{...payload(item),status:'archived',note:'Archived'})
+     await refresh(null,'Archived. Earlier versions are retained.')
+    }))
+   }
+   printArticle(reader,a)
+   if(head){
+    libraryOf(add(reader,'div'),a.article)
+    const history=panel(reader,'Version history')
+    const versions=await api(docsURL+'/'+a.article+'/history')
+    for(const entry of versions){
+     const row=panel(history,'v'+entry.revision+' · '+entry.status+' · '+date(entry.recorded_at))
+     add(row,'p',personName(entry.author)+' · '+(entry.note||entry.title))
+     button(row,'Read version',run(async()=>{
+      const past=await api(version(entry))
+      row.replaceChildren(row.firstChild)
+      printArticle(row,past)
+      button(row,'Use as new draft',()=>{
+       if(keptText.read(a.article)&&!confirm('You have unsaved text for this article. Replace it with version '+past.revision+'?'))return
+       editor(past,head,true)
+      })
+     }))
+    }
+   }
+  }
+  function draw(){
+   turn++
+   list.replaceChildren();reader.replaceChildren()
+   const q=search.value.trim().toLowerCase()
+   const visible=(filter.value==='published'?docs.published:docs.latest).filter(a=>
+    (filter.value==='latest'||a.status===filter.value)&&
+    [a.title,...a.links.map(l=>contextLabel(data,l.kind,l.ref))].join(' ').toLowerCase().includes(q))
+   visible.sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at))
+   for(const a of visible){
+    const b=button(list,'',run(async()=>{await open(a);if(innerWidth<760)reader.scrollIntoView()}),'item')
+    b.dataset.id=a.article
+    add(b,'small',a.status+' · v'+a.revision+(a.overdue?' · Review due':''))
+    add(b,'strong',a.title)
+   }
+   const named=visible.find(a=>a.article===id)
+   // Never show another article instead of the one that was asked for.
+   if(id&&!named&&!asked){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Only administrators can open drafts.')}
+   else if(visible.length)open(named||visible[0]).catch(fail)
+   else{
+    add(list,'p','No matches','item')
+    add(reader,'h2','No articles in this view')
+    add(reader,'p',data.manager?'Create a Markdown article or select another status. Drafts are visible only to administrators.':'Published guidance for your organization will appear here.')
+   }
+  }
+  search.oninput=filter.onchange=()=>{asked=true;draw()}
+  draw()
+ }
+ function payload(a){
+  const {article,revision,title,markdown,links,review_on,decision_id,scope,steward,cadence,expires}=a
+  return {article,revision,title,markdown,links,review_on,decision_id,scope,steward,cadence,expires}
+ }
+ function editor(a={},head={},restoring=false,key=head.article||'new-'+crypto.randomUUID()){
+  content.replaceChildren()
+  message.textContent=''
+  const kept=restoring?null:keptText.read(key),saved=a
+  if(kept){a={...a,...kept};head=kept.head||head}
+  head={article:head.article,revision:head.revision}
+  let keeping
+  const session=articleEditor={dirty:restoring||!!kept,
+   dispose(){clearTimeout(timer);clearTimeout(keeping)},
+   keep(){return keptText.write(key,{...current(),head,at:Date.now()})},
+   forget(){keptText.drop(key)}}
+  const actions=add(content,'div','','tools')
+  add(actions,'strong',restoring?'Restore v'+a.revision+' as a draft':a.article?'Edit article':'New article','grow')
+  if(kept){
+   const box=add(content,'div','','guidance')
+   add(box,'p','Your unsaved text from '+date(kept.at)+' is back.'+(/\/knowledge\/images\//.test(kept.markdown)?' Pictures you had not saved yet must be inserted again.':''))
+   if(saved.article)button(box,'Use the saved version instead',()=>{if(leaveArticle(true)){content.oninput=null;editor(saved,saved)}})
+  }
+  const title=input(content,'Article title',a.title||'')
+  title.maxLength=200
+  const shelf=libraryChoice(add(content,'section'),{article:head.article,library:a.library,team:a.team_only,dirty:()=>dirty()})
+  const files=new Map()
+  let decision=a.decision_id||null,timer,sequence=0
+  const state=add(actions,'small')
+  function dirty(){
+   session.dirty=true
+   clearTimeout(keeping)
+   keeping=setTimeout(()=>{state.textContent=session.keep()?'Not saved yet · kept in this browser':'Not saved yet · this browser cannot keep a copy'},400)
+  }
+  let typed=()=>{}
+  content.oninput=()=>{dirty();typed()}
+  const help=panel(content,'Markdown and image options')
+  add(help,'p','Use headings, lists, links, tables, block quotes and fenced code. HTML is shown as text. Insert or paste a still PNG, JPEG or WebP up to 4 MiB. Add descriptive alt text. Remote images are disabled.')
+  add(help,'pre','## Recovery steps\n\n1. Check **power**\n2. Read the [guide](https://example.org)\n\n> Record the outcome.')
+  const attach=add(content,'div','','tools')
+  const upload=input(attach,'Insert image','','file')
+  upload.accept='image/png,image/jpeg,image/webp'
+  const grid=add(content,'div','','edit-grid')
+  const label=add(grid,'label','Markdown')
+  const text=add(label,'textarea');text.rows=16;text.maxLength=80000;text.value=a.markdown||''
+  const side=add(grid,'section')
+  add(side,'strong','Preview')
+  const preview=add(side,'div','','panel preview')
+  async function render(){
+   const index=++sequence,source=text.value
+   try{
+    const result=await api('/knowledge/preview',{markdown:source})
+    if(index!==sequence||text.value!==source)return
+    preview.replaceChildren()
+    const template=document.createElement('template')
+    template.innerHTML=result.html
+    for(const image of template.content.querySelectorAll('img')){
+     const id=image.getAttribute('src').split('/').pop()
+     if(files.has(id))image.src=files.get(id)
+    }
+    const view=add(preview,'div','','markdown')
+    view.append(template.content)
+    if(!source)add(view,'small','Your formatted article will appear here.')
+   }catch(e){if(index===sequence)preview.textContent=e.message}
+  }
+  function changed(){dirty();typed();clearTimeout(timer);timer=setTimeout(render,300)}
+  text.oninput=changed
+  function insert(file){
+   if(!file)return
+   if(!upload.accept.split(',').includes(file.type)||file.size>4194304){fail(Error('Choose a still PNG, JPEG or WebP up to 4 MiB.'));return}
+   const alt=prompt('Describe the image for readers who cannot see it.')
+   if(!alt?.trim())return
+   const id=crypto.randomUUID().replaceAll('-',''),reader=new FileReader()
+   reader.onload=()=>{
+    files.set(id,reader.result)
+    const syntax='!['+alt.replace(/[\\[\]\r\n]/g,' ').trim()+'](/knowledge/images/'+id+')'
+    text.setRangeText(syntax,text.selectionStart,text.selectionEnd,'end')
+    text.focus();changed()
+   }
+   reader.readAsDataURL(file)
+  }
+  upload.onchange=()=>{insert(upload.files[0]);upload.value=''}
+  text.onpaste=e=>{
+   const image=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'))
+   if(image){e.preventDefault();insert(image)}
+  }
+  const about=add(content,'article','','aboutbox'),notAbout=[],marks=[]
+  const scope=panel(content,'Related inventory and inheritance')
+  add(scope,'p','Choose where to show the article. Inheritance follows class or location descendants and their items. All signed-in readers in this organization can read published articles.')
+  const targetOptions=[['','Select a record'],...itemChoices(data).map(([ref,title])=>['item:'+ref,title])]
+  for(const [kind,caption] of [['place','Location'],['class','Class']]){
+   targetOptions.push(...Object.keys(data[kind]).map(ref=>[kind+':'+ref,contextLabel(data,kind,ref)+' · '+caption]).sort((a,b)=>a[1].localeCompare(b[1])))
+  }
+  const links=structuredClone(a.links||[])
+  const target=select(scope,'Related record',targetOptions)
+  const linksBox=add(scope,'div')
+  function listLinks(){
+   linksBox.replaceChildren()
+   links.forEach((link,i)=>{
+    const row=add(linksBox,'div','','tools')
+    add(row,'strong',contextLabel(data,link.kind,link.ref))
+    if(link.kind!=='item'){
+     const inherited=input(row,'Include descendants','','checkbox')
+     inherited.checked=link.inherit
+     inherited.onchange=()=>{link.inherit=inherited.checked;dirty()}
+    }
+    button(row,'Remove link',()=>{links.splice(i,1);dirty();listLinks()})
+   })
+  }
+  listLinks()
+  button(scope,'Attach record',()=>{
+   if(!target.value)return
+   const [kind,ref]=target.value.split(':')
+   if(!links.some(l=>l.kind===kind&&l.ref===ref)){links.push({kind,ref,inherit:false});dirty();listLinks()}
+  })
+  typed=aboutArticle(about,{current:()=>({article:head.article,title:title.value,markdown:text.value,known:[...links,...notAbout]}),
+   link:rows=>{for(const r of rows)if(!links.some(l=>l.kind===r.kind&&l.ref===r.ref))links.push(r);dirty();listLinks()},
+   refuse:r=>{notAbout.push({...r,inherit:false});dirty()},
+   mark:m=>{const i=marks.findIndex(x=>x.name===m.name);if(i>=0)marks.splice(i,1);marks.push(m);dirty()},
+   selected:()=>text.value.slice(text.selectionStart,text.selectionEnd).trim()})
+  const info=add(content,'div','','invpair')
+  const controls=add(content,'div','','invpair')
+  const template=select(controls,'Start from a template',[['','Choose a template'],['Procedure','Operating procedure'],['Architecture','Architecture'],['Recovery','Recovery instructions']])
+  const outlines={Procedure:['Purpose','Prerequisites','Steps','Verification','Escalation'],Architecture:['Service outcome','Components','Dependencies','Data flow','Failure impact'],Recovery:['Trigger','Safety checks','Recovery steps','Validation','Rollback','Escalation']}
+  template.onchange=()=>{
+   if(!template.value)return
+   text.value+=(text.value?'\n\n':'')+outlines[template.value].map(h=>'## '+h+'\n').join('\n')
+   template.value='';changed()
+  }
+  const assignment=select(controls,'Review responsibility',[['','Assign directly'],...Object.values(docs.scopes).map(s=>[s.id,'Follow '+scopeName(s)])],a.scope)
+  const person=select(controls,'Direct steward',[['','Choose a user or group'],...options()],a.steward)
+  const newcomer=panel(content,'Add a person or group as steward')
+  add(newcomer,'p','The steward keeps this article up to date. An entry here gives nobody access.')
+  const kind=select(newcomer,'Type',[['user','Person'],['group','Group']])
+  const who=input(newcomer,'Display name')
+  who.maxLength=120
+  const added=add(newcomer,'p')
+  added.setAttribute('role','status')
+  const create=button(newcomer,'Add and choose',async()=>{
+   if(!who.value.trim()){added.textContent='Enter a name.';return}
+   create.disabled=true
+   try{
+    const entry={kind:kind.value,name:who.value.trim(),active:true,members:[],...(kind.value==='group'?{purposes:['knowledge']}:{})}
+    const made=await api('/directory',entry)
+    docs.directory[made.id]={...entry,...made}
+    add(person,'option',entry.kind+' · '+entry.name).value=made.id
+    assignment.value='';person.value=made.id;explain();dirty()
+    added.textContent=entry.name+' was added and chosen as steward.'
+    who.value=''
+   }catch(e){added.textContent=e.message}
+   finally{create.disabled=false}
+  })
+  const explanation=add(content,'p')
+  function explain(){
+   const s=docs.scopes[assignment.value]
+   person.disabled=!!s
+   explanation.textContent=s?'Follows '+scopeName(s)+' · '+steward(s.effective)+'. The service will be linked on save.':'Choose who keeps this article up to date before publishing. Without a steward it can only be saved as a draft.'
+  }
+  assignment.onchange=explain;explain()
+  const cycle=input(controls,'Review interval in days',a.cadence||'','number')
+  cycle.min=1;cycle.max=3650
+  const expires=input(controls,'Expires on',a.expires||'','date')
+  add(content,'small','An interval resets the review date on approval. Expired guidance stays visible with a warning and is excluded from current coverage.')
+  const due=input(info,'Review by',a.review_on||'','date')
+  const note=input(info,'Change note',restoring?'Restore version '+a.revision:kept?.note||'')
+  note.maxLength=500
+  const provenance=add(content,'p',decision?'Reviewed interview #'+decision:'')
+  const confirmed=rows.map(latest).filter(r=>r?.confirmed)
+  if(confirmed.length){
+   const ai=panel(content,'Draft from a confirmed interview')
+   const source=select(ai,'Confirmed review',confirmed.map(r=>[String(r.id),'#'+r.id+' · '+r.proposal.slice(0,90)]))
+   const request=add(ai,'section')
+   source.onchange=()=>request.replaceChildren()
+   button(ai,'Preview AI request',run(async()=>{
+    const decision_id=Number(source.value)
+    const p=await api('/knowledge/proposal',{decision_id})
+    request.replaceChildren()
+    add(request,'p','OpenRouter · '+p.model+' · Review the exact text below. Do not send sensitive information. Provider charges may apply.')
+    add(request,'pre',p.prompt)
+    const send=button(request,'Send to OpenRouter',run(async()=>{
+     if(!confirm('Send this exact prompt and append the proposal to your unsaved draft?'))return
+     send.disabled=true
+     try{
+      const answer=await api('/knowledge/proposal',{decision_id,prompt:p.prompt,revision:p.revision,confirmed:true})
+      text.value+=(text.value?'\n\n':'')+answer.markdown
+      decision=decision_id
+      provenance.textContent='Proposed from interview #'+decision+' · Check accuracy before publishing.'
+      changed()
+      request.replaceChildren()
+      if(answer.cost)add(request,'p',answer.cost)
+     }finally{send.disabled=false}
+    }))
+   }))
+  }
+  if(decision)button(content,'Detach interview',()=>{decision=null;provenance.textContent='';dirty()})
+  add(content,'small','Never include credentials. Published text and images can be read by the whole team, and by guests if the library is open to them.')
+  const feedback=add(content,'p')
+  feedback.setAttribute('role','alert')
+  // Everything a person entered, also while it is incomplete.
+  function current(){
+   return {title:title.value,markdown:text.value,links,scope:assignment.value||null,steward:person.value,
+    cadence:Number(cycle.value)||null,expires:expires.value||null,review_on:due.value||null,note:note.value,decision_id:decision,...shelf.value()}
+  }
+  async function commit(status){
+   if(!title.value.trim()||!text.value.trim()){feedback.textContent='Enter both a title and Markdown.';return}
+   await shelf.ready
+   const unowned=status==='published'&&!docs.scopes[assignment.value]?.effective&&!person.value
+   if(unowned)status='draft'
+   if(status==='published'&&!confirm('Approve this revision and publish it? It can be read by '+shelf.readers()+'.'))return
+   const uploads={}
+   for(const [id,url] of files)if(text.value.includes('/knowledge/images/'+id))uploads[id]=url.split(',')[1]
+   const s=docs.scopes[assignment.value]
+   const related=[...links]
+   if(s&&!related.some(l=>l.kind==='item'&&l.ref===s.service))related.push({kind:'item',ref:s.service,inherit:false})
+   if(s?.offering){
+    const ref=s.id.replaceAll('-','')
+    if(!related.some(l=>l.kind==='item'&&l.ref===ref))related.push({kind:'item',ref,inherit:false})
+   }
+   const body={article:head.article,revision:head.revision||0,title:title.value,markdown:text.value,links:related,not_about:notAbout.slice(0,50),marks:marks.slice(-50),
+      scope:s?.id||null,steward:s?.effective||person.value,cadence:Number(cycle.value)||null,expires:expires.value||null,
+      review_on:due.value||null,note:note.value,status,uploads,decision_id:decision,...shelf.value(),...(status==='published'?{opens:true}:{})}
+   content.inert=true
+   try{
+    let result
+    try{result=await api(docsURL,body)}
+    // A draft of an article that is published already can move it to other readers.
+    catch(e){if(!/^This opens the article to/.test(e.message)||!confirm(e.message.replace(' Confirm it on the page.','')+' Continue?'))throw e;result=await api(docsURL,{...body,opens:true})}
+    session.dirty=false
+    clearTimeout(keeping)
+    session.forget()
+    if(unowned&&articleEditor===session){
+     // Stay here: the draft is safe and only the steward is missing.
+     head=result
+     keptText.drop(key);key=head.article
+     files.clear();state.textContent=''
+     feedback.textContent='Saved as a draft, not published yet. Choose who keeps this article up to date, then publish.'
+     newcomer.open=!options().length
+     content.inert=false
+     person.focus()
+     return
+    }
+    if(articleEditor===session){leaveArticle();content.oninput=null;await refresh(result.article,status==='draft'?'Draft saved.':'Published.')}
+   }catch(e){feedback.textContent=e.message;feedback.scrollIntoView({block:'nearest'})}
+   finally{content.inert=false}
+  }
+  for(const tools of [actions,add(content,'div','','tools')]){
+   button(tools,'Cancel',()=>{if(leaveArticle(true)){content.oninput=null;refresh()}})
+   button(tools,'Save draft',()=>commit('draft'))
+   if(!restoring)button(tools,'Publish',()=>commit('published'),'primary')
+  }
+  render()
+ }
+ function retired(item){return item.life?.state==='retired'}
+ function services(){
+  return Object.entries(data.item).filter(([,item])=>{
+   if(retired(item))return false
+   let cls=item.category
+   while(data.class[cls].parent)cls=data.class[cls].parent
+   return cls==='Service'
+  })
+ }
+ function steward(id){
+  const person=docs.directory[id]
+  if(!person)return 'Unassigned'
+  const members=person.members.map(m=>docs.directory[m]).filter(m=>m?.active)
+  return person.name+(!person.active?' (inactive)':'')+(person.kind==='group'?' · '+(members.map(m=>m.name).join(', ')||'No active members'):'')
+ }
+ function owner(a){return docs.scopes[a.scope]?.effective||a.steward}
+ function options(){
+  return Object.values(docs.directory).filter(x=>x.active&&x.revision!==0&&(x.kind==='user'||!x.purposes?.length||x.purposes.includes('knowledge'))).map(x=>[x.id,x.kind+' · '+x.name])
+ }
+ function scopeName(s){return data.item[s.service].name+(s.offering?' / '+s.offering:'')}
+ function ownership(){
+  add(content,'h2','Who looks after knowledge')
+  add(content,'p','Choose who reviews knowledge for each service. An offering is a specific variant, such as weekend telescope bookings. Leave its steward inherited or select a different team. Changes affect articles explicitly following that assignment.')
+  if(!services().length)add(content,'p','Add a service in Inventory to start.')
+  if(!options().length)add(content,'p','Create a user or group first.')
+  for(const [id,item] of services().filter(([,item])=>!item.service)){
+   const box=panel(content,item.name)
+   const assignments=Object.values(docs.scopes).filter(s=>s.service===id)
+   function edit(s,newOffering=false){
+    const row=add(box,'article')
+    add(row,'h4',newOffering?'New offering':s.offering||'Service default')
+    if(s.id)add(row,'p',steward(s.effective)+(s.steward?'':' · inherited'))
+    for(const a of docs.published.filter(a=>a.scope===s.id&&s.id))button(row,a.title,()=>show('Knowledge',{article:a.article}))
+    if(!data.manager)return
+    const name=newOffering?input(row,'Offering name'):null
+    const who=select(row,'Knowledge steward',[['',newOffering||s.offering?'Inherit service steward':'Choose user or group'],...options()],s.steward)
+    button(row,newOffering?'Add offering':'Save assignment',run(async()=>{
+     if(name&&!name.value.trim())throw Error('Enter an offering name.')
+     await api('/knowledge/scopes',{service:id,offering:name?name.value:s.offering,revision:s.revision,steward:who.value||null})
+     await refresh(null,'Assignment saved.')
+    }))
+   }
+   edit(assignments.find(s=>!s.offering)||{offering:''})
+   for(const s of assignments.filter(s=>s.offering))edit(s)
+   if(assignments.length&&data.manager)edit({},true)
+  }
+ }
+ function assess(){
+  if(!data.manager||!docs.published.length)return
+  const box=panel(content,'AI review · questions and potential contradictions')
+  if(!data.ai){add(box,'p','Enable OpenRouter to use optional analysis.');return}
+  add(box,'p','Use one article for gap questions or two for comparison. Check the exact text before sharing with the configured provider. Only the first 10,000 characters per article are considered.')
+  const choices=docs.published.map(a=>[a.article,a.title+' · v'+a.revision])
+  const first=select(box,'Article',choices),second=select(box,'Compare with',[['','Ask about gaps'],...choices])
+  const preview=add(box,'div')
+  first.onchange=second.onchange=()=>preview.replaceChildren()
+  button(box,'Preview request',run(async()=>{
+   preview.replaceChildren()
+   const articles=[first.value,second.value].filter(Boolean)
+   const route='/knowledge/analysis'
+   const result=await api(route,{articles})
+   const request=add(preview,'article')
+   add(request,'pre',result.prompt).style.whiteSpace='pre-wrap'
+   const send=button(request,'Send to '+result.model,run(async()=>{
+    send.disabled=true
+    const response=await api(route,{...result,articles,confirmed:true})
+    add(request,'h4','Unverified suggestions · check against the sources')
+    add(request,'p',response.suggestion).style.whiteSpace='pre-wrap'
+    if(response.cost)add(request,'small',response.cost)
+   }))
+  }))
+ }
+ function coverage(box,id){
+  const matches=key=>documentationFor(data,docs.published,'item',key).map(x=>x.doc)
+  const targets=[...new Set([id,...Object.values(data.relation).filter(e=>e.active&&e.subject===id&&['depends-on','runs-on'].includes(e.name)).map(e=>e.target)])]
+  const valid=a=>{
+   const user=docs.directory[owner(a)]
+   return !a.expired&&!a.overdue&&a.review_on&&user?.active&&
+    (user.kind==='user'||user.members.some(k=>docs.directory[k]?.active))&&
+    (!a.decision_id||rows.some(row=>latest(row)?.id===a.decision_id&&latest(row).confirmed))
+  }
+  const gaps=targets.filter(key=>!matches(key).some(valid))
+  add(box,'p',(targets.length-gaps.length)+' / '+targets.length+' covered · service and direct dependencies with active stewardship and current, dated guidance')
+  if(gaps.length)add(box,'small','Needs attention · '+gaps.map(k=>data.item[k].name).join(', '))
+  for(const s of Object.values(docs.scopes).filter(s=>s.service===id)){
+   add(box,'p',(s.offering||'Service')+' → '+steward(s.effective)+' · '+matches(id).filter(a=>a.scope===s.id&&valid(a)).length+' current articles following this assignment')
+  }
+ }
+ async function quality(){
+
+  add(content,'h2','Knowledge quality')
+  add(content,'p','Review dates, inventory coverage and conflicting observations are checked separately. Two articles about one item do not necessarily disagree.')
+  assess()
+  const summary=panel(content,'Service coverage')
+  summary.open=true
+  if(!services().length)add(summary,'p','Add reviewed services in Inventory to measure coverage.')
+  for(const [id,item] of services()){
+   const box=add(summary,'article')
+   button(box,item.name,()=>show('Knowledge',{item:id}))
+   coverage(box,id)
+  }
+  let found
+  try{found=await api('/knowledge/gaps')}catch(e){add(content,'p','The list of gaps could not be loaded. '+e.message,'tag');return}
+  if(!content.isConnected)return
+  const {missing,conflicts,unmapped,reviews}=found
+  const metrics=add(content,'div','','stats')
+  function group(label,values){
+   const section=add(content,'section')
+   const heading=add(section,'h3',label)
+   const card=button(metrics,'',()=>heading.scrollIntoView({block:'center'}))
+   add(card,'b',String(values.length));add(card,'span',label)
+   if(!values.length)add(section,'p','Nothing flagged.')
+   return section
+  }
+  const dates=group('Articles to review',reviews)
+  for(const r of reviews)button(dates,r.name+' · '+r.reasons.join(' · '),()=>show('Knowledge',{article:r.article}),'item')
+  const gaps=group('Items without guidance',missing)
+  for(const r of missing)button(gaps,r.name+' · '+r.kind,()=>show('Inventory','Items',r.item),'item')
+  const issues=group('Conflicting fields',conflicts)
+  for(const {name,field,facts} of conflicts){
+   const box=panel(issues,name+' · '+measure.label(field)),say=measure.apart(field,facts.map(f=>f.value))
+   for(const f of facts)add(box,'p',f.source+' · '+say(f.value)+' · '+date(f.observed))
+  }
+  const alone=group('Services without dependencies',unmapped)
+  for(const r of unmapped)button(alone,r.name,()=>show('Knowledge',{item:r.item}),'item')
+ }
+ function map(initial){
+  const items=Object.entries(data.item).filter(([id,item])=>!retired(item)||id===initial)
+  add(content,'h2','Dependency map')
+  if(!items.length){add(content,'p','Add reviewed items and relationships in Inventory to start the map.');button(content,'Open inventory',()=>show('Inventory'));return}
+  const edges=Object.values(data.relation).filter(r=>r.active)
+  const first=items.find(([,o])=>['Service','Technical service','Business service'].includes(o.category))
+  const focus=select(content,'Explore item',itemChoices(data,(item,id)=>!retired(item)||id===initial),initial||first?.[0])
+  const graph=add(content,'section')
+  function draw(){
+   graph.replaceChildren()
+   const id=focus.value,item=data.item[id]
+   const grid=add(graph,'div','','map-grid')
+   function column(incoming){
+    const card=add(grid,'section')
+    add(card,'h3',incoming?'Incoming links':'Outgoing links')
+    const linked=edges.filter(r=>r[incoming?'target':'subject']===id)
+    if(!linked.length)add(card,'p','No reviewed links.')
+    for(const edge of linked){
+     const key=incoming?edge.subject:edge.target
+     const box=add(card,'article')
+     const name=data.item[key].name
+     if(!incoming)add(box,'small','→ '+edge.label,'good')
+     button(box,name,()=>{focus.value=key;draw()},'item')
+     if(incoming)add(box,'small',edge.label+' →','good')
+     add(box,'p',edge.reason)
+    }
+   }
+   column(true)
+   const center=add(grid,'article','','map-center')
+   add(center,'small',data.class[item.category].name,'good')
+   add(center,'h2',item.name)
+   if(retired(item))add(center,'strong','Retired · '+item.life.reason+' · its connections no longer count','tag')
+   add(center,'p',item.reason)
+   if(services().some(([key])=>key===id))coverage(center,id)
+   for(const {doc} of documentationFor(data,docs.published,'item',id))add(center,'p',doc.title+' → '+steward(owner(doc)))
+   contextDocs(center,data,docs.published,'item',id)
+   column(false)
+   const paths=panel(graph,'What could be affected if this item fails?')
+   paths.open=true
+   const waiting=add(paths,'p','Checking…')
+   api('/inventory/impact/'+encodeURIComponent(id)).then(result=>{
+    if(focus.value!==id||!waiting.isConnected)return
+    waiting.remove()
+    const line=(row,box)=>add(box,'p',[...row.path].reverse().map(s=>data.item[s.subject].name+' → '+s.label+' → '+data.item[s.target].name).join(' · '))
+    add(paths,'p',result.note,result.status==='affected'?'':'tag')
+    for(const row of result.affected){
+     add(paths,'strong',row.name+(row.state==='planned'?' · planned':''))
+     line(row,paths)
+    }
+    if(result.unclear.length){
+     const box=panel(paths,'Unclear · '+result.unclear.length)
+     add(box,'p','These are connected, but the kind of link does not say what a failure would do.')
+     for(const row of result.unclear){add(box,'strong',row.name);line(row,box)}
+    }
+   }).catch(e=>{waiting.textContent=e.message})
+  }
+  focus.onchange=draw;draw()
+ }
+ await refresh(focus?.article)
+ if(focus?.write&&data.manager&&!focus.article)editor({title:focus.write.trim().slice(0,200)})
+}

@@ -1,0 +1,18 @@
+.env*
+*.db
+__pycache__/
+.venv/
+
+# Private deployment files, local backups and exports
+/backups/
+/local/
+/DEPLOYED_COMMIT
+*.dump
+*.gpg
+*.age
+*.tgz
+*.tar.gz
+*.sqlite*
+*.pem
+*.key
+/.migration-backups/

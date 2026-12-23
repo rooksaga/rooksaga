@@ -1,0 +1,656 @@
+"""Append-only records, source associations and per-field decisions."""
+import json
+import re
+from copy import deepcopy
+from pathlib import Path
+from uuid import uuid4
+import httpx
+from fastapi import Depends, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+from integrations import manager, current
+import websites
+import wiring
+from discovery import discover, DEFAULTS, digest, FEEDS
+from apps import ansible, openrouter, proxmox, unifi
+from providers import APPS, LABELS, connections, feeders, leader
+from attributes import renamed, wrong_type
+import care
+import components
+from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported
+from usage import Meter
+import autopilot
+import runs
+import schedule
+import findings
+from model.validate import CATALOG
+
+CLASS_IDS = {row["label"]: key for key, row in CATALOG["classes"].items()}
+TREES = {row["label"] for row in CATALOG["classes"].values() if not row["parent"]}
+SEEDS = {row["label"]: {"name":row["label"],
+          "parent":CATALOG["classes"][row["parent"]]["label"] if row["parent"] else ""}
+         for row in CATALOG["classes"].values()}
+GUIDE = json.loads(Path(__file__).with_name("inventory_guide.json").read_text(encoding="utf-8"))
+if set(GUIDE["classes"]) != set(SEEDS):
+    raise RuntimeError("Every built-in class needs guidance")
+for key, value in SEEDS.items():
+    value["guide"] = GUIDE["classes"][key]
+
+if set(GUIDE["relationships"]) != {r["label"] for r in CATALOG["relationships"].values()}:
+    raise RuntimeError("Relationship guide and catalog disagree")
+
+RELATION_LABELS = {k: r["label"] for k,r in CATALOG["relationships"].items()}
+RELATION_KEYS = {label: k for k,label in RELATION_LABELS.items()}
+# Classes a relationship cannot start or end at. Anything not listed is allowed.
+EXCLUDED = GUIDE["excluded_endpoints"]
+if not set(EXCLUDED) <= set(RELATION_LABELS) or not all(
+        set(names) <= set(SEEDS) for ends in EXCLUDED.values() for names in ends.values()):
+    raise RuntimeError("Endpoint rules name an unknown relationship or class")
+
+
+def relation_key(name):
+    """Name sent by a client: catalog key or label, or an x- extension. None if unknown."""
+    folded = name.casefold()
+    for key,label in RELATION_LABELS.items():
+        if folded in (key, label):
+            return key
+    return folded if re.fullmatch(r"x-[a-z0-9][a-z0-9-]*", folded) else None
+
+
+def read_relation(body):
+    """Stored name to catalog key and display label. Older rows hold the exact label.
+    Any other stored name is kept as it is, so it stays visible and can be undone."""
+    key = RELATION_KEYS.get(body["name"], body["name"])
+    return dict(body, name=key, label=RELATION_LABELS.get(key, key))
+
+PROVIDERS = ["Manual", "Proxmox", "Ansible", "UniFi", "Home Assistant", *FEEDS.values()]
+PVE_CLASSES={k:CATALOG["classes"][v["class"]]["label"] for k,v in proxmox.RULES.items()}
+OTHERS=[(LABELS[p],k,rule) for p,app in APPS.items() if p!="node64" for k,rule in app.manifest["discovery"].items()]
+ALL_DEFAULTS={**DEFAULTS,**{k:CATALOG["classes"][rule["class"]]["label"] for _,k,rule in OTHERS}}
+ALL_FEEDS={**FEEDS,**{k:label+" / "+rule["feed"] for label,k,rule in OTHERS}}
+# What stays the same when only the state or the care of an item changes.
+KEPT = ("name", "category", "place", "fields", "reason", "service", "care")
+KINDS = ["class", "place", "item", "relation", "source", "link", "policy", "mapping"]
+# Worked out for each preview and never saved with a source.
+PREVIEW_ONLY = ("matches","match_reasons","priorities","match_priorities","renamed","linked","unchanged",
+                "state","saved")
+
+
+class Difference(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    value: str
+    reason: str = Field(max_length=300)
+
+
+class Care(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    use: str = ""
+    unique: bool = False
+    exceptions: dict[str, Difference] = Field(default_factory=dict, max_length=8)
+
+
+class Change(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: int = Field(ge=0)
+    kind: str
+    ref: str = Field(default="", max_length=128)
+    name: str = Field(default="", max_length=255)
+    reason: str = Field(default="", max_length=1000)
+    parent: str = ""
+    category: str = ""
+    place: str = ""
+    target: str = ""
+    subject: str = ""
+    fields: dict[str, str | int | bool] = Field(default_factory=dict, max_length=80)
+    action: str = ""
+    proof: str = ""
+    provider: str = "node64"
+    connection: str = Field(default="", max_length=63)
+    life: str = ""
+    until: str = Field(default="", max_length=10)
+    party: str = Field(default="", max_length=36)
+    # Retire it although points are open. They are kept with the state, so nobody forgets them.
+    anyway: bool = False
+    care: Care | None = None
+    guide: list[str] | None = Field(default=None, min_length=3, max_length=3)
+
+
+def require(ok, message="Check the selected values"):
+    if not ok:
+        raise HTTPException(422, message)
+
+
+def snapshot(db, tenant):
+    state = {k: {} for k in KINDS}
+    state["class"].update(SEEDS)
+    state["class"]["service-offering"]=dict(name="Service offering",parent="Service",
+        guide=["A defined variant of an existing service.","Create it under People → Responsibilities, then document its commitments in Portfolio.","Weekend telescope sessions."])
+    state["revision"] = 0
+    for row in db.execute("""
+        SELECT DISTINCT ON(kind,ref) * FROM inventory_revision
+        WHERE tenant=%s ORDER BY kind,ref,revision DESC
+    """, (tenant,)):
+        state[row["kind"]][row["ref"]] = dict(row["body"], actor=row["actor"],
+            observed=row["recorded_at"], revision=row["revision"])
+        state["revision"] = max(state["revision"], row["revision"])
+    for row in (*state["item"].values(),*state["source"].values()):
+        if row.get("fields"):
+            row["fields"] = renamed(row["fields"])
+    state["relation"] = {k: read_relation(v) for k,v in state["relation"].items()}
+    for edge in state["relation"].values():
+        # A link to a retired item stays recorded but counts nowhere. Restoring the item brings it back.
+        edge["suspended"] = edge["active"] and any(retired(state,edge[k]) for k in ("subject","target"))
+        edge["active"] = edge["active"] and not edge["suspended"]
+    return state
+
+
+def lifecycle(item):
+    return item.get("life", {}).get("state", "active")
+
+
+def retired(state, key):
+    return lifecycle(state["item"].get(key, {})) == "retired"
+
+
+def write(db, user, kind, ref, body):
+    db.execute("""INSERT INTO inventory_revision(tenant,kind,ref,body,actor)
+                  VALUES (%s,%s,%s,%s,%s)""", (user.tenant, kind, ref, Jsonb(body), user.subject))
+
+
+def parents(tree, key):
+    while key:
+        yield key
+        key = tree[key]["parent"]
+
+
+def primary(state,category,field):
+    lineage=list(parents(state["class"],category))
+    for cls in lineage:
+        selected=state["policy"].get(digest([cls,field]))
+        if selected:
+            return selected["target"]
+    return leader(lineage,field)
+
+
+def resolve(state):
+    grouped = {key: {} for key in state["item"]}
+
+    def add(key, feed, row, ref):
+        for field, value in row["fields"].items():
+            grouped[key].setdefault(field, []).append(dict(feed=feed, value=value,
+                ref=ref, observed=row["observed"], actor=row["actor"]))
+
+    for key, item in state["item"].items():
+        add(key, "Manual", item, key)
+    for ref, link in state["link"].items():
+        if link["target"]:
+            source = state["source"][ref]
+            add(link["target"], source["feed"], source, ref)
+    for key, fields in grouped.items():
+        item = state["item"][key]
+        item["resolved"] = {}
+        for field, facts in fields.items():
+            priority = primary(state,item["category"],field)
+            chosen = [f for f in facts if f["feed"] == priority]
+            best = chosen or [f for f in facts if f["feed"] == "Manual"] or facts
+            unique = len({digest(f["value"]) for f in best}) == 1
+            item["resolved"][field] = dict(priority=priority, facts=facts,
+                value=best[0]["value"] if unique else None, provisional=not chosen,
+                conflict=len({digest(f["value"]) for f in facts}) > 1)
+
+
+def preview(state, appstate,provider="node64",connection="",got=None):
+    """got: a list that keeps one reading, so that a step which looks twice asks the source once."""
+    require(provider in APPS,"Unknown provider.")
+    require(appstate["enabled"], "Connect and enable the provider first")
+    if hasattr(APPS[provider],"connections"):
+        saved=connections(provider)
+        require(connection in saved or not connection and len(saved)==1,f"Choose one of the {LABELS[provider]} connections.")
+        require(not APPS[provider].config(connection).get("paused"),"This connection is paused. Resume it in the App Store.")
+    else:
+        require(not connection,"This provider has a single connection.")
+    wired=[]
+    try:
+        if provider == "node64":
+            rows, status = discover()
+        elif provider == "unifi":
+            reading = got[0] if got else unifi.read(unifi.config(connection))
+            if got == []:
+                got.append(reading)
+            rows, status, wired = deepcopy(reading) if got else reading
+        else:
+            app = APPS[provider]
+            rows, status = app.discover(app.config(connection) if hasattr(app,"connections") else app.config())
+    except ansible.GitLookupError as exc:
+        # These texts are written in the app and hold no address and no answer.
+        raise HTTPException(502, str(exc)) from None
+    except (ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError, httpx.HTTPError):
+        raise HTTPException(502, "Cannot read the provider. Check connection, certificate and access.") from None
+    # What a device is plugged into suggests a connection. It is no attribute of the record.
+    uplinks={row["ref"]:row.pop("uplink") for row in rows if "uplink" in row}
+    ports={row["ref"]:[port] for row in rows if (port:=row.pop("port",None))}
+    for row in rows:
+        # The settings of a machine could not be read this time. That is no sign that its address is gone.
+        if row.pop("unread",False):
+            before = state["source"].get(row["ref"],{}).get("raw",{})
+            row["fields"].update({k:before[k] for k in LEARNED.get(row["source"],()) if k in before})
+    index=index_inventory(state)
+    judged=runs.judge(state,provider,connection,rows,status)
+    proposals = []
+    for row in rows:
+        key = row["source"]
+        rule = state["mapping"].get(key, {})
+        category = rule.get("category", appstate["settings"].get(key, ALL_DEFAULTS[key]))
+        if category == "Skip":
+            continue
+        names = rule.get("fields", {})
+        raw = row["fields"]
+        fields = {names.get(k,k):v for k,v in raw.items() if names.get(k) != "Skip"}
+        require(len(fields) == sum(names.get(k) != "Skip" for k in raw),
+                "Two fields map to the same attribute. Review mappings.")
+        mapped = dict(row,raw=raw,fields=fields,feed=FEEDS[key] if provider=="node64" else LABELS[provider],category=category,
+                      place=rule.get("place",""))
+        reasons=candidates(index,row["name"],{**raw,**fields})
+        if key in LINK_ONLY:
+            # An address says which machine it is, a name does not. Anything else on the network is nobody's business here.
+            reasons={k:why for k,why in reasons.items() if {"MAC","IP address"} & set(why) and "Compute" in parents(state["class"],state["item"][k]["category"])}
+            if not reasons and not state["link"].get(row["ref"]):
+                continue
+        old = state["source"].get(row["ref"], {})
+        part = reviewed_part(mapped,names)
+        proof = digest(part)
+        linked = state["link"].get(row["ref"], {}).get("target")
+        effective=state["item"][linked]["category"] if linked else category
+        shown=state_fields(key,names)
+        # Compare the saved record itself. An older saved proof still included state.
+        same=bool(linked and old) and digest(reviewed_part({k:old.get(k) for k in mapped},names))==proof
+        proposals.append(dict(mapped,proof=proof,matches=list(reasons),match_reasons=reasons,linked=linked,
+                              priorities={f:primary(state,effective,f) for f in fields},
+                              match_priorities={target:{f:primary(state,state["item"][target]["category"],f)
+                                                for f in fields} for target in reasons},
+                              renamed=bool(linked and old.get("name")!=row["name"]),
+                              unchanged=same,
+                              state={f:v for f,v in fields.items() if f in shown},
+                              saved={f:v for f,v in old.get("fields",{}).items() if linked and f in shown}))
+    placements=[]
+    if provider=="proxmox":
+        hosts={r["external"]:r["linked"] for r in proposals if r["source"]=="pve_nodes" and r["unchanged"]}
+        for row in proposals:
+            if row["source"] not in ("pve_qemu","pve_lxc") or not row["unchanged"]:
+                continue
+            guest=row["linked"]
+            host=hosts.get(row["fields"].get("virtualization_node"))
+            if not host or host==guest or retired(state,host) or retired(state,guest):
+                continue
+            active=[r["target"] for r in state["relation"].values() if r["active"] and
+                    r["subject"]==guest and r["name"]=="runs-on"]
+            if host not in active:
+                placements.append(dict(guest=guest,host=host,previous=active,name="runs on",ports=[],was=[],why="Reported by the cluster",sure=True))
+    more,plugged=wiring.suggest(state,index,proposals,uplinks,ports,wired)
+    if provider=="node64":
+        more+=websites.connect(state,index,proposals)
+    placements,refused=wiring.wanted(state,wiring.mark(placements+more))
+    return {"rows":proposals, "status":status, "revision":state["revision"],"placements":placements,"refused":refused,"judged":judged,
+            **({"wired":plugged} if wired else {})}
+
+
+def change(db, user, state, c, proposal, ports=None):
+    kind, ref, name = c.kind, c.ref or uuid4().hex, c.name.strip()
+    classes, places, items = state["class"], state["place"], state["item"]
+    if kind=="class":
+        require(ref!="service-offering" and c.parent!="service-offering","Use People → Responsibilities for offerings.")
+    if kind in ("class", "place"):
+        tree = state[kind]
+        require(name and (not c.ref or ref in tree) and (not c.parent or c.parent in tree))
+        require(ref not in SEEDS and ref not in parents(tree, c.parent), "Invalid parent or cycle")
+        require(not any(k != ref and v["parent"] == c.parent and v["name"].casefold() == name.casefold()
+                        for k, v in tree.items()), "Already exists under that parent")
+        body = dict(name=name, parent=c.parent, category=c.category[:80])
+        if kind == "class":
+            guide = c.guide if c.guide is not None else tree.get(ref, {}).get("guide")
+            if guide is not None:
+                require(all(s.strip() and len(s)<=600 for s in guide),
+                        "Complete the description, usage and example or leave all three blank.")
+                body["guide"] = [s.strip() for s in guide]
+    elif kind == "item" and c.action == "life":
+        old = items.get(ref)
+        require(old and c.life in care.OPEN and (c.life != lifecycle(old) or c.life in care.DATED) and c.reason.strip(),
+                "Choose another state and give a reason.")
+        from articles import directory
+        today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+        try:
+            more = care.check_life(c.life, c.until, c.party, today, directory(db,user.tenant))
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        if c.life == "archived":
+            import leaving
+            missing = leaving.proof(db,user.tenant,state,ref,more["until"])
+            require(not missing, missing)
+        if c.life == "retired":
+            import leaving
+            left = [p["text"] for p in leaving.points(db,user.tenant,state,ref)]
+            require(not left or c.anyway, "Not finished yet: "+" ".join(left[:3])+(f" And {len(left)-3} more." if len(left) > 3 else "")+
+                    " Finish it, or say that it stays on purpose.")
+            if left:
+                more["left"] = left[:20]
+            require(not any(item.get("service")==ref and not retired(state,key) for key,item in items.items()),
+                    "Retire its offerings first.")
+        elif old.get("service"):
+            require(not retired(state,old["service"]), "Restore its service first.")
+        # The purpose of the item stays as it was. The reason belongs to this change of state.
+        body = {k:old[k] for k in KEPT if k in old}
+        write(db, user, "item", ref, dict(body,life=dict(state=c.life,reason=c.reason.strip(),**more)))
+        return {"ref": ref}
+    elif kind == "item" and c.action == "care":
+        old = items.get(ref)
+        require(old and c.care is not None and not retired(state,ref), "Choose an item that is not retired.")
+        try:
+            wanted = care.check_care(c.care)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        body = {k:old[k] for k in KEPT if k in old}
+        if old.get("life"):
+            body["life"] = old["life"]
+        write(db, user, "item", ref, dict(body,care=wanted))
+        return {"ref": ref}
+    elif kind == "item":
+        require(c.life in ("", "planned") and (not c.life or not c.ref), "Change the state on its own, with a reason.")
+        require(name and (not c.ref or ref in items) and c.category in classes and
+                (not c.place or c.place in places) and c.reason.strip(), "Add a name, class and purpose")
+        require(all(k.strip()==k and 0<len(k)<=64 and len(str(v))<=512 for k,v in c.fields.items()))
+        wrong = wrong_type(c.fields, items.get(ref,{}).get("fields",{}))
+        require(not wrong, f"The value of “{wrong}” does not fit. A quantity is a whole number in the unit of the attribute list.")
+        body = dict(name=name, category=c.category, place=c.place, fields=renamed(c.fields))
+        existing=items.get(ref,{})
+        if c.category=="service-offering" or existing.get("service"):
+            require(existing.get("service") and c.category=="service-offering" and name==existing["name"],
+                    "Manage offering names and parent services under People → Responsibilities.")
+            body["service"]=existing["service"]
+        if c.life:
+            body["life"]=dict(state=c.life,reason=c.reason.strip())
+        elif existing.get("life"):
+            body["life"]=existing["life"]
+        if existing.get("care"):
+            body["care"]=existing["care"]
+        if "Service" not in parents(classes,c.category):
+            require(not db.execute("SELECT 1 FROM knowledge_scope WHERE tenant=%s AND service=%s LIMIT 1",
+                                  (user.tenant,ref)).fetchone(),"This service has stewardship assignments.")
+    elif kind == "relation":
+        require(name and c.subject in items and c.target in items and c.subject != c.target and c.reason.strip(),
+                "Select two different items and explain the relationship")
+        require(c.action=="undo" or not retired(state,c.subject) and not retired(state,c.target),
+                "Restore the retired item before linking it.")
+        key = relation_key(name)
+        # The ref uses the label, as before keys were stored, so existing links keep theirs.
+        ref = digest([c.subject, RELATION_LABELS.get(key, name).casefold(), c.target])
+        if c.action == "undo":
+            if ref not in state["relation"]:
+                ref = digest([c.subject, name.casefold(), c.target])
+            # A stored link can be undone even if its name is no longer accepted.
+            if ref in state["relation"]:
+                key = state["relation"][ref]["name"]
+        require(key, "Choose a relationship from the list, or start a new name with x-.")
+        if c.action not in ("undo","refuse"):
+            for end,item in (("from",c.subject),("to",c.target)):
+                excluded = EXCLUDED.get(key,{}).get(end,[])
+                wrong = next((cls for cls in parents(classes,items[item]["category"]) if cls in excluded), None)
+                require(not wrong, f"'{RELATION_LABELS.get(key,key)}' does not allow this class at the '{end}' end: {wrong}.")
+        require(c.action != "refuse" or not state["relation"].get(ref,{}).get("active"),"This connection is in use. End it instead.")
+        body = dict(subject=c.subject, name=key, target=c.target, active=c.action not in ("undo","refuse"))
+        if c.action == "refuse":
+            body["refused"] = True
+        # Where it is plugged in, as a source reported it. A person who saves the link again does not lose it.
+        known = state["relation"].get(ref, {})
+        ports = ports or (known.get("ports") if known.get("active") else None)
+        if ports and body["active"]:
+            body["ports"] = ports
+    elif kind == "policy":
+        require(c.category in classes and name and c.target in PROVIDERS)
+        ref = digest([c.category, name])
+        body = dict(category=c.category, name=name, target=c.target)
+    elif kind == "mapping":
+        if ref in PVE_CLASSES:
+            require(c.category=="Skip" or (c.category in classes and "Compute" in parents(classes,c.category)
+                    and c.category!="service-offering"),"Choose a compute class for Proxmox.")
+        require(ref in ALL_DEFAULTS and (c.category in classes or c.category == "Skip"))
+        require(not c.place or c.place in places)
+        require(all(k and isinstance(v,str) and v.strip()==v and 0<len(v)<=64 for k,v in c.fields.items()))
+        body = dict(category=c.category, place=c.place, fields=c.fields)
+    elif kind == "link":
+        old = state["link"].get(ref, {}).get("target")
+        if c.action == "undo":
+            require(old or state["link"].get(ref, {}).get("action") == "skip")
+            target = ""
+        elif c.action == "skip":
+            # Nothing is created or linked. The record comes back when the source reports something else.
+            require(proposal and c.reason.strip(), "Say why this is not needed here.")
+            require(not old, "This record is linked. Retire the item or undo the link instead.")
+            target = ""
+        else:
+            require(proposal and c.reason.strip(), "Explain why this record matters")
+            require(old or not proposal["raw"].get("template"),
+                    "This is a template, not a machine. Choose Not needed here.")
+            if c.action in ("create","distinct"):
+                require(proposal["source"] not in LINK_ONLY,"This says more about a machine that is there. It cannot become an item.")
+                require(not proposal.get("matches") or c.action=="distinct",
+                        "Review matches before confirming a separate identity.")
+                require(not old and proposal["category"] in classes and proposal["category"]!="service-offering")
+                target = uuid4().hex
+                write(db, user, "item", target, dict(name=name or proposal["name"],
+                      category=proposal["category"], place=proposal["place"], fields={}, reason=c.reason))
+            else:
+                require(c.action == "link" and c.target in items and (not old or old==c.target))
+                target = c.target
+                if proposal["provider"]=="Proxmox":
+                    require("Compute" in parents(classes,items[target]["category"]),"Link a compute item.")
+                if proposal["provider"] in ("Proxmox","UniFi"):
+                    require(not any(k!=ref and link["target"]==target and
+                        state["source"][k].get("provider")==proposal["provider"] for k,link in state["link"].items()),
+                        f"This item already has a {proposal['provider']} identity. Review the existing link first.")
+            write(db,user,"source",ref,{k:v for k,v in proposal.items() if k not in PREVIEW_ONLY})
+        body = dict(target=target, action=c.action)
+        if c.action == "skip":
+            body["seen"] = reported(proposal)
+    else:
+        raise HTTPException(422, "Unknown change")
+    write(db, user, kind, ref, dict(body,reason=c.reason))
+    return {"ref": ref}
+
+
+class Batch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    provider: str
+    connection: str = Field(default="", max_length=63)
+    proof: str
+    reason: str = Field(max_length=1000)
+
+
+def chosen(provider, connection):
+    """With a single connection its name may be left out."""
+    saved = list(connections(provider)) if provider in APPS and not connection else []
+    return saved[0] if len(saved)==1 else connection
+
+
+def simulate(state, config, provider, connection=""):
+    connection = chosen(provider, connection)
+    result = preview(state, config, provider, connection)
+    resolve(state)
+    rows = result["rows"]
+    complete = bool(result["status"]) and all(str(v).isdigit() for v in result["status"].values())
+    plan = plan_discovery(rows, state, complete)
+    for row in rows:
+        if plan[row["ref"]][0] == "create" and (
+                row["category"] != PVE_CLASSES[row["source"]] or row["fields"] != row["raw"]):
+            plan[row["ref"]] = ("review", "Custom mapping")
+    if provider == "node64":
+        included = [r for r in rows if plan[r["ref"]][0] != "skipped"]
+        result["websites"] = websites.preview(included, result["judged"][0] == "complete", state)
+    result["plan"] = plan
+    from offers import offers
+    result["offers"] = offers(state,result)
+    result["moved"] = wiring.moved(state, LABELS[provider], result["placements"])
+    result["batch"] = digest([provider, connection, config["revision"], state["revision"], plan,
+                              sorted((r["ref"], r["proof"]) for r in rows)])
+    return result
+
+
+def register_inventory(app, identity, connect):
+    @app.get("/inventory")
+    def inventory(user=Depends(identity)):
+        with connect() as db:
+            state = snapshot(db, user.tenant)
+            settings = {k:v for p in APPS for k,v in current(db,user.tenant,p)["settings"].items()}
+            offered = feeders(db,user.tenant) if manager(user) else []
+            ai = current(db,user.tenant,"openrouter")["enabled"] and openrouter.ready()
+            import questions
+            said = questions.told(questions.read(db,user.tenant))
+            resolve(state)
+            import ends
+            software = ends.warnings(ends.read(db,user.tenant,state))
+        import leaving
+        warned = leaving.warnings(state,software)
+        for key,item in state["item"].items():
+            item["plan"] = care.plan(item,said.get((key,"loss"),{}).get("value") == "yes")
+            item["warnings"] = warned.get(key,[])
+        defaults = {k:settings.get(k, v) for k,v in ALL_DEFAULTS.items()}
+        choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
+        return dict(state, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
+                    feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user))
+
+    @app.get("/inventory/history/{kind}/{ref}")
+    def history(kind: str, ref: str, user=Depends(identity)):
+        with connect() as db:
+            return db.execute("""SELECT r.revision,r.actor,r.recorded_at,r.body,COALESCE('agent:'||p.agent,'assistant:'||p.person) AS proposed_by FROM inventory_revision r
+                LEFT JOIN proposal_end e ON e.change=r.revision LEFT JOIN proposal p ON p.id=e.proposal
+                WHERE r.tenant=%s AND r.kind=%s AND r.ref=%s ORDER BY r.revision DESC""",
+                (user.tenant,kind,ref)).fetchall()
+
+    @app.post("/inventory")
+    def save(c: Change, user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403, "Administrator required")
+        proposal = None
+        if c.kind == "link" and c.action != "undo":
+            require(c.provider in APPS)
+            with connect() as db:
+                state = snapshot(db,user.tenant)
+                config = current(db,user.tenant,c.provider)
+            proposals = preview(state,config,c.provider,c.connection)["rows"]
+            proposal = next((p for p in proposals if p["ref"]==c.ref and p["proof"]==c.proof),None)
+            if not proposal or proposal["unchanged"]:
+                raise HTTPException(409, "Source changed or already saved. Run discovery again.")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)", (user.tenant,))
+            state = snapshot(db, user.tenant)
+            if state["revision"] != c.revision or (proposal and
+                    current(db,user.tenant,c.provider)["revision"] != config["revision"]):
+                raise HTTPException(409, "Inventory changed. Reload before reviewing.")
+            return change(db, user, state, c, proposal)
+
+    @app.post("/inventory/discover")
+    def scan(user=Depends(identity),provider:str="node64",connection:str=""):
+        if not manager(user):
+            raise HTTPException(403, "Administrator required")
+        with connect() as db:
+            state = snapshot(db, user.tenant)
+            config = current(db, user.tenant, provider)
+            started = db.execute("SELECT now() AS now").fetchone()["now"]
+        mark = schedule.basis(state, config)
+        connection = chosen(provider, connection)
+        try:
+            result = simulate(state,config,provider,connection)
+        except HTTPException as exc:
+            if exc.status_code == 502:
+                with connect() as db:
+                    runs.record(db,user,provider,connection,started,"failed",exc.detail,{},[],basis=mark)
+            raise
+        outcome, problem, missing = result["judged"]
+        with connect() as db:
+            run_id = runs.record(db,user,provider,connection,started,outcome,problem,result["status"],missing,
+                                 basis=mark,plan=runs.summary(result["plan"]))
+            findings.keep(db,user.tenant,provider,connection,run_id,outcome,result["rows"],result["plan"],result.pop("moved"))
+            result.update(outcome=outcome,problem=problem,missing=runs.absent(db,user.tenant,state,provider,connection))
+        # Somebody looked. Nothing is changed, it is only noted what autopilot would have done.
+        autopilot.after_run(connect,user.tenant,provider,connection,run_id,result)
+        result.pop("judged")
+        components.after_run(connect,user.tenant,user.subject,provider)
+        return result
+
+    @app.get("/inventory/runs")
+    def run_history(provider:str="node64",connection:str="",user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        with connect() as db:
+            rows = runs.history(db,user.tenant,provider,connection)
+            if any(r["trigger"] == "agent" for r in rows):
+                from shared_graph import latest
+                known = latest(db,user.tenant)
+                rows = [dict(r,by=known.get(r["actor"][6:],{}).get("name","An agent")) if r["trigger"] == "agent" else r for r in rows]
+            return {"runs":rows}
+
+    @app.post("/inventory/apply-discovery")
+    def apply_discovery(batch: Batch, user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403, "Administrator required")
+        provider = batch.provider
+        require(provider in APPS and batch.reason.strip())
+        with connect() as db:
+            state = snapshot(db, user.tenant)
+            config = current(db, user.tenant, provider)
+        result = simulate(state, config, provider, batch.connection)
+        if result["batch"] != batch.proof:
+            raise HTTPException(409, "Discovery changed. Preview again.")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)", (user.tenant,))
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))", (user.tenant, provider))
+            if (snapshot(db, user.tenant)["revision"] != state["revision"] or
+                    current(db, user.tenant, provider)["revision"] != config["revision"]):
+                raise HTTPException(409, "Inventory or connection changed. Preview again.")
+            count = 0
+            for row in result["rows"]:
+                action = result["plan"][row["ref"]][0]
+                if action not in ("create", "refresh"):
+                    continue
+                request = Change(revision=state["revision"], kind="link", provider=provider,
+                                 ref=row["ref"], action="create" if action=="create" else "link",
+                                 target=row["linked"] or "", reason=batch.reason)
+                change(db, user, state, request, row)
+                count += 1
+            require(count, "No eligible changes")
+            # Also save new readings of state for records that need no review.
+            for row in result["rows"]:
+                if result["plan"][row["ref"]][0] != "unchanged" or row["state"] == row["saved"]:
+                    continue
+                old = state["source"][row["ref"]]
+                body = {k:v for k,v in row.items() if k not in PREVIEW_ONLY}
+                # Keep the reviewed revision, so earlier identity decisions stay valid.
+                write(db, user, "source", row["ref"],
+                      dict(body, reviewed_revision=old.get("reviewed_revision", old["revision"])))
+            return {"applied": count}
+
+    @app.post("/inventory/service/{ref}")
+    def assist(ref: str, user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403, "Administrator required")
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            provider = current(db,user.tenant,"openrouter")
+        require(provider["enabled"] and openrouter.ready(), "Enable OpenRouter first")
+        require(ref in state["item"] and "Service" in parents(state["class"],state["item"][ref]["category"]))
+        # Only send predefined broad class labels. No names, values, evidence or custom labels.
+        types = set()
+        for edge in state["relation"].values():
+            if edge["active"] and edge["subject"] == ref:
+                category = state["item"][edge["target"]]["category"]
+                types.add(next((k for k in parents(state["class"],category) if k in TREES),"Other"))
+        prompt = ("Suggest two short questions to check missing service dependencies. "
+                  "Do not infer ownership. Related categories: " + ", ".join(sorted(types) or ["none"]))
+        # Name the integration only when exactly one linked source belongs to the service.
+        linked = {state["source"][k].get("provider","").lower()
+                  for k,link in state["link"].items() if link["target"]==ref}-{""}
+        meter = Meter(connect,user,"service_questions",linked.pop() if len(linked)==1 else None)
+        try:
+            suggestion = openrouter.generate(provider["settings"],prompt,meter=meter)
+        except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError):
+            raise HTTPException(502,meter.explain("Service questions unavailable. Review manually.")) from None
+        return {"suggestion":suggestion,"cost":meter.note}
