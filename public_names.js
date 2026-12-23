@@ -1,0 +1,32 @@
+// Where the public names lead. What fits stays closed, what somebody should look at stands first.
+async function namesBox(box){
+ let d;try{d=await api('/inventory/names')}catch{return}
+ if(!box.isConnected)return
+ add(box,'h2','Public names')
+ if(!d.on){
+  add(box,'p','The public name service can say where the names of your websites lead, and which ones are left over. It learns only the names, never a machine or an inside address.')
+  button(box,'Open “Public names” in the App Store',()=>show('App Store','publicnames'))
+  return
+ }
+ const said=add(box,'p');said.setAttribute('role','status')
+ const line=(into,r)=>{
+  const el=add(into,'article');add(el,'strong',r.name)
+  if(r.why)add(el,'p','Still public. '+r.why)
+  if(r.to.length)add(el,'p','Leads to '+r.to.join(', ')+(r.via.length?', through '+r.via.join(', '):''))
+  add(el,'small',(r.read_at?'Asked '+date(r.read_at)+(r.stale?', and there was no answer since':''):'Not answered yet')+' · known from '+r.source)
+  button(add(el,'div','','tools'),r.item_name,()=>show('Inventory','Items',r.item))
+ }
+ const many=(n,one,more)=>n+' '+(n===1?one:more)
+ for(const [what,title,text] of [
+  ['left',n=>many(n,'name is left over','names are left over'),'Everybody is still sent there. Remove the name record if you do not need it, or somebody else could answer in its place.'],
+  ['other',n=>many(n,'name leads','names lead')+' somewhere else','Most of your names share one address. These do not. That can be right, for example for a shop at another provider.'],
+  ['unknown',n=>many(n,'name was','names were')+' not answered yet','That says nothing about them. They are asked again by themselves.'],
+  ['inside',n=>many(n,'name is','names are')+' not public','Nobody outside can find them. That is right for something that is only for inside.'],
+  ['usual',n=>many(n,'name leads','names lead')+' where you expect it','They share the usual address, or there are too few names to know a usual one.']]){
+  const rows=d.rows.filter(r=>r.what===what);if(!rows.length)continue
+  const part=add(box,'details','','invbox');part.open=what==='left';add(part,'summary',title(rows.length));add(part,'p',text)
+  for(const r of rows)line(part,r)
+ }
+ if(!d.rows.length)add(box,'p','No tool reported a public name yet. A connected reverse proxy does.')
+ else button(box,'Ask again now',async e=>{said.textContent='Asking …';try{await api('/inventory/names/refresh',{});box.replaceChildren();await namesBox(box)}catch(x){said.textContent=x.message}})
+}

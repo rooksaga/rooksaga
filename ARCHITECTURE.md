@@ -108,6 +108,11 @@ a target design is complete.
   `clock.py` gives it to the database connection of that request. So `CURRENT_DATE`
   is right in every query. Work that nobody asks for has the zone of the
   installation, the variable `TZ`. Moments still arrive in UTC.
+- **Names are asked for, not collected.** `public_names.py` takes the names that a
+  tool reported for a CI and asks the public name service once a day where they
+  lead. What it says is kept as an answer with its time, never as a CI or a fact
+  of one. The usual address is the one that most names share. A failure keeps the
+  answer before it.
 - **Rest, planned outage, outage.** Operating times and the time to start are
   facts like every other (`hours.py`). Outside of them something rests. A
   maintenance belongs to one change and is a planned outage. Silence inside of the

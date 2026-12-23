@@ -153,6 +153,12 @@ async function habits(b){
  await rest.locator('summary').click();if(!/Picture store\s*Off as planned, starts/.test(await rest.innerText())||/T16:00Z/.test(await rest.innerText()))say('Overview','does not say when it starts again')
  await p.evaluate(()=>show('My tasks'));await p.locator('button:text-is("Leave it so")').click();await p.waitForSelector('text=You are not asked about this again.');if(left?.key!=='alerts:node64::b')say('My tasks','does not say which alert is left so')
  await p.waitForLoadState('networkidle');for(const at of ['**/live/now','**/live/now/node64*','**/tasks','**/tasks/alerts'])await p.unroute(at)
+ // A name that is left over stands first and open. What fits stays closed.
+ const named=(name,what,to,more={})=>({name,what,to,via:[],why:'',item:'a',item_name:'Web hut',source:'Club gate',read_at:new Date().toISOString(),stale:false,...more})
+ await p.route('**/inventory/names',r=>r.fulfill({json:{on:true,rows:[named('old.example.org','left',['192.0.2.7'],{why:'Club gate no longer answers for it.'}),named('shop.example.org','other',['198.51.100.4'],{via:['shops.example.com'],item_name:'Shop desk'}),named('inside.example.org','inside',[]),named('club.example.org','usual',['192.0.2.7']),named('stars.example.org','usual',['192.0.2.7'])]}}))
+ await p.evaluate(()=>show('Sources'));await p.waitForSelector('text=old.example.org');const heads=await p.locator('summary',{hasText:/name/}).allTextContents()
+ if(!/^1 name is left over/.test(heads[0])||!heads.some(x=>x==='2 names lead where you expect it'))say('Sources','does not order the public names: '+heads.join(', '))
+ if(await p.locator('strong:text-is("club.example.org")').isVisible()||!await p.locator('text=Still public. Club gate no longer answers for it.').isVisible())say('Sources','does not open what is left over, and only that');await p.waitForLoadState('networkidle');await p.unroute('**/inventory/names')
  // One tap walks to a neighbour, a second one opens its details, and Back returns. What a source said is not a box of its own.
  let wrote=0;const watch=r=>{if(r.method()==='POST')wrote++};p.on('request',watch)
  for(const [width,height] of [[1280,800],[390,844]]){

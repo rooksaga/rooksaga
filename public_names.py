@@ -1,0 +1,121 @@
+"""Where the public names lead. A tool, such as a reverse proxy, knows which names it answers for. The public name service knows
+where everybody else is sent. Together they show what neither shows alone: a name that is still public although nothing answers
+for it any more, one that leads past the usual way, and one that nobody outside can find.
+
+Only names that a tool reported are asked for, once a day. Nothing is guessed, and no record becomes a CI."""
+from collections import Counter
+from datetime import timedelta
+import logging
+import os
+
+import httpx
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+
+from apps import publicnames
+from integrations import current, manager
+from inventory import lifecycle, snapshot
+from websites import host
+
+log = logging.getLogger("rooksaga.public_names")
+APP, FRESH, AGAIN, MOST = "publicnames", timedelta(hours=23), timedelta(hours=3), 200
+INSIDE = ("local","localdomain","lan","home","internal","intranet","corp","private","test","example","invalid","localhost","onion","arpa")
+
+
+def known(db, tenant, state):
+    """Every name a tool reported: for which CI, and whether the tool still answers for it."""
+    found = {}
+    for r in db.execute("""SELECT DISTINCT ON (item,source,value) item,source,value,state FROM ci_fact
+            WHERE tenant=%s AND attribute='domains' ORDER BY item,source,value,id DESC""",(tenant,)).fetchall():
+        for part in str(r["value"]).split(","):
+            name = host(part)
+            if not name or "." not in name or name.rsplit(".",1)[1] in INSIDE or not publicnames.NAME.fullmatch(name) or r["item"] not in state["item"]:
+                continue
+            row = found.setdefault(name,dict(name=name,item=r["item"],source=r["source"],answers=False))
+            if r["state"] != "gone":
+                row.update(item=r["item"],source=r["source"],answers=True)
+    return found
+
+
+def answers(db, tenant):
+    """The last good answer for each name, and the last one of all."""
+    good = {r["name"]:r for r in db.execute("SELECT DISTINCT ON (name) * FROM name_answer WHERE tenant=%s AND problem='' ORDER BY name,id DESC",(tenant,)).fetchall()}
+    last = {r["name"]:r for r in db.execute("SELECT DISTINCT ON (name) * FROM name_answer WHERE tenant=%s ORDER BY name,id DESC",(tenant,)).fetchall()}
+    return good, last
+
+
+def read(db, tenant, state):
+    """One row for each name, first those that somebody should look at. what: left, other, inside, usual or unknown."""
+    names = known(db,tenant,state)
+    good, last = answers(db,tenant)
+    # The usual way in is the address that most names share. With less than three names there is no usual one.
+    ways = Counter(a for n,r in names.items() if r["answers"] and n in good for a in good[n]["body"]["to"])
+    way, share = ways.most_common(1)[0] if ways else ("",0)
+    usual = set()
+    if share >= 3 and share*2 > sum(r["answers"] and n in good and bool(good[n]["body"]["to"]) for n,r in names.items()):
+        usual = {a for n,r in names.items() if r["answers"] and n in good and way in good[n]["body"]["to"] for a in good[n]["body"]["to"]}
+    rows = []
+    for name,r in names.items():
+        item, said = state["item"][r["item"]], good.get(name)
+        over = lifecycle(item) in ("retired","archived")
+        public = bool(said and said["body"]["to"])
+        if said and not public and (over or not r["answers"]):
+            continue        # Gone here and outside. Nothing is left of it.
+        what = "unknown" if not said else "inside" if not public else "left" if over or not r["answers"] else "other" if usual and not usual & set(said["body"]["to"]) else "usual"
+        why = "" if what != "left" else f"{item['name']} is marked as {lifecycle(item)}." if over else f"{r['source']} no longer answers for it."
+        rows.append(dict(name=name,what=what,why=why,item=r["item"],item_name=item["name"],source=r["source"],via=said["body"]["via"] if said else [],to=said["body"]["to"] if said else [],
+                         read_at=said["recorded_at"] if said else None,stale=name in last and last[name]["problem"] != ""))
+    order = ("left","other","unknown","inside","usual")
+    return sorted(rows,key=lambda r:(order.index(r["what"]),r["name"]))
+
+
+def refresh(connect, tenant, force=False):
+    """Asks for each name that is older than a day. A failure is noted, and the answer before it stays."""
+    with connect() as db:
+        if not current(db,tenant,APP)["enabled"]:
+            return 0
+        names, (good, last) = known(db,tenant,snapshot(db,tenant)), answers(db,tenant)
+        now = db.execute("SELECT now() AS at").fetchone()["at"]
+    due = [n for n in sorted(names,key=lambda n:(n in last,last[n]["recorded_at"] if n in last else now,n))
+           if n not in last or force or now-last[n]["recorded_at"] > (AGAIN if last[n]["problem"] else FRESH)][:MOST]
+    lost = 0
+    for asked,name in enumerate(due,1):
+        body, problem = {}, ""
+        try:
+            body = publicnames.look(name)
+        except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as exc:
+            log.warning("Public name not read: %s",type(exc).__name__)
+            problem, lost = "The public name service did not answer.", lost+1
+        with connect() as db:
+            # The same answer again only moves the time, so it is written once a day and no more.
+            db.execute("INSERT INTO name_answer(tenant,name,body,problem) VALUES (%s,%s,%s,%s)",(tenant,name,Jsonb(body),problem))
+        if lost >= 3:
+            return asked        # It is not reachable now. The others are asked later.
+    return len(due)
+
+
+def tick(connect):
+    tenant = os.getenv("APP_STORE_TENANT")
+    return refresh(connect,tenant) if tenant else 0
+
+
+def register_public_names(app, identity, connect):
+    def administrator(user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        return user
+
+    @app.get("/public_names.js")
+    def script(user=Depends(identity)):
+        return FileResponse("public_names.js",media_type="text/javascript")
+
+    @app.get("/inventory/names")
+    def show(user=Depends(administrator)):
+        with connect() as db:
+            on = current(db,user.tenant,APP)["enabled"]
+            return dict(on=on,rows=read(db,user.tenant,snapshot(db,user.tenant)) if on else [])
+
+    @app.post("/inventory/names/refresh")
+    def again(user=Depends(administrator)):
+        return dict(asked=refresh(connect,user.tenant,force=True))

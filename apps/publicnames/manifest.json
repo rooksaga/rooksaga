@@ -1,0 +1,22 @@
+{
+  "id": "publicnames",
+  "name": "Public names",
+  "icon": "M10 2.500a7.500 7.500 0 1 0 0 15 7.500 7.500 0 0 0 0-15zM2.500 10h15M10 2.500c5 4 5 11 0 15M10 2.500c-5 4-5 11 0 15",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Public information",
+  "capabilities": ["names.read"],
+  "description": "Shows where the public names of your websites lead, and which ones are left over.",
+  "access": "Asks the public name service of Cloudflare, once a day, only for names that your own tools reported. It sends the name and nothing else: no machine, no inside address. Names that are only for inside, such as those ending in .local, are never sent.",
+  "fields": [],
+  "setup": "Install and enable it. No account and no key is needed. The names come from your connected tools, such as a reverse proxy.",
+  "about": {
+    "group": "sources",
+    "headline": "Says where your public names lead.",
+    "answers": ["Which name is still public although nothing answers any more?", "Which name leads somewhere else?", "Which website has no public name?"],
+    "connects": [],
+    "examples": [],
+    "never": ["Changes a name record", "Asks for a name that no tool reported", "Guesses names or tries ports"]
+  }
+}

@@ -61,7 +61,7 @@
 <script src="/lessons.js"></script>
 <script src="/told.js"></script>
 <script src="/said.js"></script>
-<script src="/ends.js"></script>
+<script src="/ends.js"></script><script src="/public_names.js"></script>
 <script src="/pick.js"></script>
 <script src="/move.js"></script>
 <script src="/mypage.js"></script>
@@ -473,7 +473,7 @@ function show(next,focus,filter){
  if(sub==='Tasks')return fallbackView(add(main,'div'))
  if(['Agents','Activity'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
- if(sub==='Sources')return sourceFindings(add(main,'section'))
+ if(sub==='Sources'){const found=sourceFindings(add(main,'section'));namesBox(add(main,'section'));return found}
  if(sub==='Feedback')return feedbackView(add(main,'div'))
  if(sub==='Decisions')return decideView(add(main,'div'),focus in KINDS?focus:'')
  if(sub==='From people')return saidView(add(main,'div'))
