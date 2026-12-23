@@ -787,7 +787,7 @@ Notices which applications answer behind a connected proxy, and in which version
 - **What it asks:** only names that a connected tool reported, over an encrypted connection. It never follows to another address, and keeps the name of the software and its version. A name with an application is asked once a day, any other one once a week.
 - **What it suggests:** under Evidence, Decisions, Applications. The application becomes a CI of the class Software instance. It runs on the machine that its name leads to. The services that depend on this machine are offered, a new service can be created in the same step, and so are the published articles that name the application. A person ticks what is right, and one yes saves all of it or nothing.
 - **Links to articles:** only the link is new. The text, its approval, its steward and its review date stay as they are.
-- **Rooksaga itself** is noticed under its own address without asking anybody. Its CI shows the library that comes with Rooksaga, always in the version that runs.
+- **Rooksaga itself** is noticed under its own address without asking anybody, also when this app is off. Its CI shows the library that comes with Rooksaga, always in the version that runs.
 - **Used for** is filled in from the machine, or from a name that begins with dev, test or staging. A person confirms it.
 - The version on the CI is a reported fact. The app for end dates uses it before a version that somebody wrote down.
 

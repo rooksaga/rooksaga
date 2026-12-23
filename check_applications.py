@@ -141,7 +141,10 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
                 got = agent_read.item(db,tenant,key); assert len(got["comes_with_it"]) == len(lessons.LESSONS) and "No published article covers it" not in got["unknown"]
                 assert "comes_with_it" not in agent_read.item(db,tenant,old)
             os.environ["BUILD_VERSION"] = "0.0.8"; applications.tick(connect); assert facts()["version"][0] == "0.0.8" and not asked
-        store("disable"); asked.clear(); applications.refresh(connect,tenant,force=True); assert not asked and not show()["applications"]
+            # That needs no app. Everything else does.
+            store("disable"); os.environ["BUILD_VERSION"] = "0.0.9"; applications.tick(connect); assert facts()["version"][0] == "0.0.9" and not asked and not show()["on"]
+            assert "Star Map" not in {r["software"] for r in show()["applications"]}
+        asked.clear(); applications.refresh(connect,tenant,force=True); assert not asked and not show()["applications"]
 
 # The real request: one page over an encrypted connection, no key, no way to another address, and only what fits.
 seen = []
