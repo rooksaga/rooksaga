@@ -89,7 +89,7 @@ function sidePanel(parent,title,fill){
  const box=add(parent,'dialog','','sheet'),head=add(box,'div','','sheethead'),body=add(box,'div');box.setAttribute('aria-label',title)
  add(head,'h2',title);button(head,'Close',()=>box.close())
  box.onclick=e=>{if(e.target===box)box.close()}
- return {body,open(){if(fill&&!body.children.length)fill(body);box.showModal();body.querySelector('input,select,textarea,summary')?.focus()}}
+ return {box,body,open(){if(fill&&!body.children.length)fill(body);box.showModal();body.querySelector('input,select,textarea,summary')?.focus()}}
 }
 // The usual way to add something: a button, and the form beside the page.
 function addPanel(parent,title,fill,{open=false,look='primary',row}={}){
