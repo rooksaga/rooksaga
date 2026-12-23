@@ -39,7 +39,7 @@ function liveView(box,ref){
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
  let parts=[],wait=30,facts=[],meant=null
  const from=who=>[...new Set(who)].join(', ')
- const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+a.says,a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
+ const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+measure.words(a.says),a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
  function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
  function draw(){
   if(!card.isConnected)return
@@ -59,8 +59,8 @@ function liveView(box,ref){
   if(meant){
    // The first line says how it is. Here stand only the times, and whose they are.
    const own=meant.by.some(b=>b.item===ref),said=lead?.answer.item.planned
-   add(state,'p','Operating times · '+meant.by.map(b=>b.times+(b.item===ref?'':' · from '+b.name)).join(' and ')+(meant.week?' · '+meant.week+' hours a week':'')+(meant.starts_in?' · usable about '+measure.shown('startup_seconds',meant.starts_in)+' after switching on':''))
-   if(!said&&meant.next)add(state,'p',meant.next+(own||meant.on?'':', together with '+meant.by.filter(b=>meant.off.includes(b.item)).map(b=>b.name).join(', ')))
+   add(state,'p','Operating times · '+meant.by.map(b=>measure.shown('operating_times',b.times)+(b.item===ref?'':' · from '+b.name)).join(' and ')+(meant.week?' · '+meant.week+' hours a week':'')+(meant.starts_in?' · usable about '+measure.shown('startup_seconds',meant.starts_in)+' after switching on':''))
+   if(!said&&meant.next)add(state,'p',measure.words(meant.next)+(own||meant.on?'':', together with '+meant.by.filter(b=>meant.off.includes(b.item)).map(b=>b.name).join(', ')))
   }
   for(const hint of new Set(answers.map(p=>p.answer.hint).filter(Boolean)))add(state,'p',hint,'tag')
   // The model says what a fact is called, how it is written and which ones come first. No tool and no fact is named here.

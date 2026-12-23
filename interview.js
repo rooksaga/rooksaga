@@ -11,7 +11,7 @@ const oneRequest=()=>crypto.randomUUID?.()||([1e7]+-1e3+-4e3+-8e3+-1e11).replace
 const partState={open:'Nobody said yet',unknown:'Not known',conflict:'People say different things',answered:'Answered',gone:'Not in use any more'}
 
 function talkCard(box,q,write,after,ai){
- const el=add(box,'article'),several=q.parts.length>1,day=t=>date(t+'T12:00:00').split(',')[0]
+ const el=add(box,'article'),several=q.parts.length>1,day=t=>measure.day(t)
  add(el,'small',q.name+(q.offered?' · from your assistant on ':' · asked by '+personName(q.by)+' on ')+date(q.since).split(',')[0])
  add(el,'h3',q.text)
  add(el,'p','Why it matters: '+q.why)
@@ -69,7 +69,7 @@ function talkCard(box,q,write,after,ai){
  const more=add(el,'details');add(more,'summary','Later, or somebody else')
  const later=add(more,'div','','tools'),until=add(add(later,'label','Ask me again'),'select');until.setAttribute('aria-label','Ask me again')
  for(const [n,t] of [[1,'tomorrow'],[7,'in a week'],[30,'in a month']])add(until,'option',t).value=n
- button(later,'Put aside',()=>{const d=new Date();d.setDate(d.getDate()+ +until.value);const iso=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');send(row,{action:'later',until:iso,said:words.value,covers:chosen()},'Put aside. What you wrote is kept for you.')})
+ button(later,'Put aside',()=>{const iso=new Date(Date.parse(measure.today())+ +until.value*864e5).toISOString().slice(0,10);send(row,{action:'later',until:iso,said:words.value,covers:chosen()},'Put aside. What you wrote is kept for you.')})
  const pass=add(more,'div'),who=add(add(pass,'label','Who might know it?'),'select');who.setAttribute('aria-label','Who might know it?');add(who,'option','Choose').value=''
  const note=add(add(pass,'label','A word for them, if you like'),'input');note.maxLength=500
  add(pass,'small','They see the question and what is saved above. They do not see what you wrote and did not save.')
@@ -83,7 +83,7 @@ function talkCard(box,q,write,after,ai){
 
 // The part of My tasks: what waits for this person, what they put aside, and what became of their own questions.
 function talks(root,d,after){
- const today=[new Date().getFullYear(),String(new Date().getMonth()+1).padStart(2,'0'),String(new Date().getDate()).padStart(2,'0')].join('-')
+ const today=measure.today()
  const wait=d.talks||[],aside=wait.filter(q=>q.paused&&q.paused>today),mine=wait.filter(q=>!aside.includes(q)&&q.you),others=wait.filter(q=>!aside.includes(q)&&!q.you)
  for(const q of mine)talkCard(root,q,d.can_write,after,d.ai)
  const fold=(title,list,draw)=>{if(!list.length)return;const box=add(root,'details','','invbox');add(box,'summary',title+' · '+list.length);for(const q of list)draw(box,q)}

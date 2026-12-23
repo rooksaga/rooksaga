@@ -21,7 +21,7 @@ async function overviewView(root,chosen){
  // The title says it: the same number as in the menu and in My tasks.
  const open=d.for_you.total,title=$('main>h1')
  if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?spelled(open)+(open===1?' thing needs you':' things need you'):'Nothing needs you'
- const day=t=>measure.date(t+(t.length===10?'T12:00:00':'')).split(',')[0]
+ const day=t=>(t.length===10?measure.day(t):measure.date(t).split(',')[0])
  const more=(box,b,text,go)=>{if(b.total>b.rows.length)button(box,text+' · '+b.total,go)}
  function block(title,b,draw,parent=root){
   const box=add(parent,'section');add(box,'h2',title)
@@ -121,7 +121,7 @@ async function rightNow(box,view){
   if(!r.known)return add(p.box,'p',r.title+' knows none of these machines.')
   add(p.box,'p',r.title+' · '+(bad.length?bad.length+(bad.length===1?' needs a look · ':' need a look · '):'')+r.working+' working'+(r.expected?' · '+r.expected+' at rest on purpose':''),bad.length?'':'good')
   if(bad.length){const list=add(p.box,'div','','panel')
-   for(const x of bad){const b=button(list,'',()=>show('Inventory','Items',x.item),'item now '+x.state);add(b,'strong',DOT[x.state]+' '+x.name);add(b,'small',[x.says,x.since&&!/ since \S+$/.test(x.says)&&'since '+date(x.since),services(x),x.along?.length&&'takes along '+x.along.join(', '),...x.messages.map(m=>'“'+m+'”')].filter(Boolean).join(' · '))}}
+   for(const x of bad){const b=button(list,'',()=>show('Inventory','Items',x.item),'item now '+x.state);add(b,'strong',DOT[x.state]+' '+x.name);add(b,'small',[measure.words(x.says),x.since&&!/ since \S+$/.test(x.says)&&'since '+date(x.since),services(x),x.along?.length&&'takes along '+x.along.join(', '),...x.messages.map(m=>'“'+m+'”')].filter(Boolean).join(' · '))}}
   if(r.left)add(p.box,'small','And '+r.left+' more.')
   if(off.length){const more=add(p.box,'details');add(more,'summary',off.length+' switched off, although in use here');for(const x of off)button(more,x.name+(services(x)?' · '+services(x):''),()=>show('Inventory','Items',x.item),'item')}
  }

@@ -15,7 +15,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  try{d=await api('/owned')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=(text,open=opened)=>{root.replaceChildren();return ownedView(root,page,inventory,open,text)}
- const day=t=>measure.date(t+'T12:00:00').split(',')[0],away=t=>Math.round((Date.parse(t)-Date.parse(d.today))/864e5)
+ const day=t=>measure.day(t),away=t=>Math.round((Date.parse(t)-Date.parse(d.today))/864e5)
  const when=t=>{const n=away(t);return day(t)+(n<0?' · passed':n===0?' · today':n<=90?' · in '+n+(n===1?' day':' days'):'')}
  const names=list=>list.map(s=>s.name).join(', ')
  const items=Object.entries(inventory.item).filter(([,o])=>o.life?.state!=='retired').map(([id,o])=>[id,o.name+' · '+inventory.class[o.category].name]).sort((a,b)=>a[1].localeCompare(b[1]))
@@ -260,7 +260,7 @@ async function ownedBy(box,id,device){
  let d
  try{d=await api('/owned/item/'+encodeURIComponent(id))}catch(e){return add(box,'p',e.message)}
  if(!box.isConnected)return
- const day=t=>measure.date(t+'T12:00:00').split(',')[0]
+ const day=t=>measure.day(t)
  if(device&&!d.devices.length)button(box,'Add the device you own',()=>show('Inventory','Assets',{...device,uses:id}))
  if(!d.devices.length&&!d.earlier.length&&!d.contracts.length)return add(box,'p','No device and no contract recorded. That is fine.')
  for(const a of d.devices)button(box,a.name+' · since '+day(a.since)+(a.updates==='ended'?' · no more updates':a.updates==='security'?' · security updates only':''),()=>show('Inventory','Assets',a.record),'item')

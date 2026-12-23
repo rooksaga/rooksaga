@@ -25,7 +25,7 @@ async function tasksView(root,note='',choice={}){
  if(!root.isConnected)return
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
- const day=t=>date(t+'T12:00:00').split(',')[0]
+ const day=t=>measure.day(t)
  const names={question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'Discovery',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)

@@ -98,6 +98,27 @@ console.log('Unsaved text test passed')
  measure.load(list,'sky')
  const use=v=>measure.choose({measures:'metric',temperature:'C',numbers:'en-US',dates:'',...v})
  use({})
+ // Every moment comes in UTC and is written in the zone that the person chose. A day without a time never moves.
+ {
+  const RealDate=Date,now=t=>{globalThis.Date=class extends RealDate{constructor(...a){super(...(a.length?a:[t]))}static now(){return +new RealDate(t)}}}
+  const m=new Function('localStorage','navigator','Date',source('units.js')+';return measure')
+  const at=(t,zone,dates='')=>{now(t);const x=m({getItem:()=>null,setItem(){}},{language:'en-GB'},globalThis.Date);x.load(list,'z');x.choose({measures:'metric',temperature:'C',numbers:'',dates,zone});return x}
+  const winter='2026-12-23T14:00:00Z',plan='Off as planned, starts 2026-12-23T16:00Z'
+  assert.equal(at(winter,'Europe/Copenhagen').words(plan),'Off as planned, starts at 17:00')
+  assert.match(at(winter,'America/New_York').words(plan),/starts at 11:00/);assert.match(at(winter,'Asia/Tokyo').words(plan),/starts tomorrow at 01:00/);assert.match(at(winter,'UTC').words(plan),/starts at 16:00/)
+  assert.match(at(winter,'Europe/Copenhagen').words('Should be running since 2026-12-23T16:00Z, 6 missed'),/^Should be running since 17:00, 6 missed$/)
+  assert.match(at(winter,'Europe/Copenhagen').words('Runs until 2026-12-26T22:00Z'),/until Sat at 23:00/);assert.equal(at(winter,'UTC').words('Version 2026-12 is new'),'Version 2026-12 is new');assert.equal(at(winter,'UTC').words(null),'')
+  // The same moment, two people. The day can differ, the end of a warranty cannot.
+  const late='2026-12-23T23:30:00Z';assert.equal(at(late,'Europe/Copenhagen','iso').date(late),'2026-12-24 00:30');assert.equal(at(late,'America/New_York','iso').date(late),'2026-12-23 18:30')
+  assert.equal(at(late,'Europe/Copenhagen').today(),'2026-12-24');assert.equal(at(late,'America/New_York').today(),'2026-12-23')
+  for(const zone of ['Pacific/Auckland','America/Los_Angeles','UTC']){assert.equal(at(late,zone,'iso').day('2027-01-31'),'2027-01-31');assert.equal(at(late,zone).day('2027-01-31'),'31 Jan 2027')}
+  assert.equal(at(late,'Europe/Copenhagen').day('2026-12-24'),'today');assert.equal(at(late,'America/New_York').day('2026-12-24'),'tomorrow')
+  // The night of the change to summer time: the clock on the wall jumps, the moment does not.
+  assert.equal(at(winter,'Europe/Copenhagen','iso').date('2026-03-29T00:59:00Z'),'2026-03-29 01:59');assert.equal(at(winter,'Europe/Copenhagen','iso').date('2026-03-29T01:00:00Z'),'2026-03-29 03:00')
+  // A week of times keeps its zone. The own one goes without saying, and without a zone the own one is meant.
+  const w='Mon-Fri 17:00-23:00 (Europe/Copenhagen)';assert.equal(at(winter,'Europe/Copenhagen').shown('operating_times',w),'Mon-Fri 17:00-23:00');assert.equal(at(winter,'UTC').shown('operating_times',w),w);assert.equal(at(winter,'Europe/Copenhagen').read('operating_times','Mon-Fri 17:00-23:00'),w)
+  globalThis.Date=RealDate
+ }
  assert.equal(measure.shown('memory_bytes',8589934592),'8 GB')
  assert.equal(measure.shown('capacity_bytes',4000000000000),'4 TB')
  assert.equal(measure.shown('disk_bytes',68719476736),'64 GB')
