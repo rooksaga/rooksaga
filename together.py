@@ -140,6 +140,10 @@ def warnings(db, tenant, state, c):
     return found
 
 
+def long(c):
+    return False
+
+
 def apply(db, user, c, author, account, note):
     """Saves every part, or raises and nothing is saved. author: the assistant. account: the person whose assistant it is."""
     import articles

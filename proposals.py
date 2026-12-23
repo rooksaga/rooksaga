@@ -15,11 +15,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import attributes
 import leaving
+import locations
 import together
 from integrations import manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
 
 MOST_OPEN = 30
+# Several records with one decision. Each kind has a file that says what belongs to it.
+PACKS = {m.KIND:m for m in (together,locations)}
 ACTIONS = ("create_item","add_link","undo_link","retire_item")
 
 
@@ -93,8 +96,8 @@ def for_article(tenant, agent, items=()):
 
 def title(state, c):
     items = state["item"]
-    if c["kind"] == together.KIND:
-        return together.title(state,c)
+    if c["kind"] in PACKS:
+        return PACKS[c["kind"]].title(state,c)
     if c["kind"] == "relation":
         say = f"{items[c['subject']]['name']} {RELATION_LABELS.get(relation_key(c['name']),c['name'])} {items[c['target']]['name']}"
         return "Remove link: "+say if c["action"] == "undo" else "New link: "+say
@@ -104,8 +107,8 @@ def title(state, c):
 
 
 def involved(c):
-    if c["kind"] == together.KIND:
-        return together.involved(c)
+    if c["kind"] in PACKS:
+        return PACKS[c["kind"]].involved(c)
     if c["kind"] == "relation":
         return [c["subject"],c["target"]]
     return [c["ref"]] if c["ref"] else []
@@ -114,6 +117,8 @@ def involved(c):
 def base_of(state, c):
     """Current revision of every record the change is about."""
     base = {"item:"+k:state["item"][k]["revision"] for k in involved(c) if k in state["item"]}
+    if c["kind"] == locations.KIND:
+        base |= locations.base(state,c)
     if c["kind"] == "relation":
         base |= {"relation:"+k:e["revision"] for k,e in state["relation"].items()
                  if (e["subject"],e["target"]) == (c["subject"],c["target"]) and e["name"] == relation_key(c["name"])}
@@ -176,23 +181,36 @@ def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0
         return keep(db,tenant,who,state,body,base,reason,evidence,caller,None if person else agent,person or None,d)
 
 
+def propose_locations(connect, tenant, person, caller, places, there, reason, evidence):
+    """Where things are, as one suggestion. Tried out now under all rules, and nothing of that stays."""
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda state,why:locations.package(state,places,there,why))
+
+
 def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence):
-    """What a person told their assistant about one thing, as one suggestion. Tried out now under all rules, and nothing of that stays."""
-    import personal
-    who, reason, evidence = personal.actor(person), reason.strip(), evidence.strip()
-    if not reason or not evidence or len(reason) > 1000 or len(evidence) > 2000 or "\0" in reason+evidence:
-        refuse(422,"Give a reason and the evidence for it, at most 1000 and 2000 characters.")
-    c = together.package(item,new,asset,links,article,reason)
-    with connect() as db:
-        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(tenant,))
-        state = snapshot(db,tenant)
+    """What a person told their assistant about one thing, as one suggestion."""
+    def package(state, why):
+        c = together.package(item,new,asset,links,article,why)
         if any(k not in state["item"] for k in involved(c)):
             refuse(422,"Use the IDs from search.")
         if item and revision != state["item"][item]["revision"]:
             refuse(409,f"The CI is at revision {state['item'][item]['revision']} now. Read it again before you propose.")
+        return c
+    return propose_pack(connect,tenant,person,caller,reason,evidence,package)
+
+
+def propose_pack(connect, tenant, person, caller, reason, evidence, package):
+    """Tried out now under all rules, and nothing of that stays."""
+    import personal
+    who, reason, evidence = personal.actor(person), reason.strip(), evidence.strip()
+    if not reason or not evidence or len(reason) > 1000 or len(evidence) > 2000 or "\0" in reason+evidence:
+        refuse(422,"Give a reason and the evidence for it, at most 1000 and 2000 characters.")
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(tenant,))
+        state = snapshot(db,tenant)
+        c = package(state,reason)
         try:
             with db.transaction(force_rollback=True):
-                together.apply(db,SimpleNamespace(tenant=tenant,subject=who),c,who,person,reason)
+                PACKS[c["kind"]].apply(db,SimpleNamespace(tenant=tenant,subject=who),c,who,person,reason)
         except ValueError:
             refuse(422,"Check the values, such as the currency, the length of a text, or a day.")
         return keep(db,tenant,who,state,c,base_of(state,c),reason,evidence,caller,None,person,dict(id=None,revision=None))
@@ -264,8 +282,8 @@ def decided(connect, user, proposal, d, check=None):
             if base_of(state,c) != row["base"]:
                 refuse(409,"The record changed since this was proposed. Reject it, and the agent can propose again.")
             before = state["revision"]
-            if c["kind"] == together.KIND:
-                ref, saved = together.apply(db,user,c,row["who"],row["person"],d.reason.strip() or "Accepted")
+            if c["kind"] in PACKS:
+                ref, saved = PACKS[c["kind"]].apply(db,user,c,row["who"],row["person"],d.reason.strip() or "Accepted")
             else:
                 ref = saved = change(db,user,state,Change(revision=before,**c),None)["ref"]
             made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,saved)).fetchone()["r"] if saved else None
@@ -301,8 +319,8 @@ def whole(db, tenant, account, key):
         if new:
             shown |= dict(purpose=c["reason"],facts=c["fields"],place=state["place"].get(c["place"],{}).get("name"),
                           same_name=[k for k,i in state["item"].items() if not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()])
-        if c["kind"] == together.KIND:
-            shown |= dict(rows=together.rows(state,c,bool(steward_of(db,tenant,account))),warn=together.warnings(db,tenant,state,c),article=c["article"])
+        if pack := PACKS.get(c["kind"]):
+            shown |= dict(rows=pack.rows(state,c,bool(steward_of(db,tenant,account))),warn=pack.warnings(db,tenant,state,c),article=c.get("article"),long=pack.long(c))
         if c["action"] == "life":
             shown["note"] = "Retiring is decided on the page, under Evidence, Decisions. There you see what else hangs on it."
     else:
@@ -402,7 +420,7 @@ def decide_shown(connect, user, key, d, card=""):
 
 def simple(shown):
     """A card is small. It decides only what fits on it, and nothing that needs a second look."""
-    return shown["kind"] == "change" and not any(shown.get(k) for k in ("note","same_name","warn","article","changed_meanwhile"))
+    return shown["kind"] == "change" and not any(shown.get(k) for k in ("note","same_name","warn","article","long","changed_meanwhile"))
 
 
 def readable(v, known):
@@ -486,12 +504,12 @@ def register_proposals(app, identity, connect):
             done = db.execute(ROWS+"AND e.proposal IS NOT NULL ORDER BY e.recorded_at DESC LIMIT 50",(user.tenant,)).fetchall()
             def row(r):
                 c = r["change"]
-                if c["kind"] == together.KIND:
+                if pack := PACKS.get(c["kind"]):
                     # A price or a serial number can be in any part of it. So whoever decides reads it, and everybody else only what it is about.
-                    boss, text = manager(user), c["article"]
-                    return dict(id=r["id"],by=r["who"],what=title(state,c),recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)],similar=[],
-                                rows=together.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,
-                                article=dict(title=text["title"],html=render(text["markdown"])[0]) if boss and text else None,warn=together.warnings(db,user.tenant,state,c) if boss and not r["outcome"] else [],
+                    boss, text = manager(user), c.get("article")
+                    return dict(id=r["id"],by=r["who"],what=title(state,c),recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)[:6]],similar=[],
+                                rows=pack.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,
+                                article=dict(title=text["title"],html=render(text["markdown"])[0]) if boss and text else None,warn=pack.warnings(db,user.tenant,state,c) if boss and not r["outcome"] else [],
                                 changed=not r["outcome"] and base_of(state,c) != r["base"],outcome=r["outcome"],answer=r["answer"] if boss else None,decided_by=r["decided_by"],decided_at=r["decided_at"])
                 d = records.get(str(r["delegation"]),{}).get("target","")
                 kind,_,ref = d.partition(":")

@@ -288,5 +288,5 @@ def choices(db, tenant, agent):
         may.append(dict(kind=kind,id=ref,name=name,until=d["until"]))
     return dict(may_propose_for=may if agent else "everything",note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
                 classes=[dict(id=k,name=path(state["class"],k)) for k in state["class"]],
-                places=[dict(id=k,name=path(state["place"],k)) for k in state["place"]],
+                places=[dict(id=k,name=path(state["place"],k),type=state["place"][k]["category"]) for k in state["place"]],
                 relationships=sorted(RELATION_LABELS.values()))

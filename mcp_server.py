@@ -36,6 +36,7 @@ import live
 import lookup
 import personal
 import proposals
+import locations
 import together
 import ways
 import words
@@ -53,14 +54,14 @@ SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
 TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
-         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_together": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
+         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
          "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "look_after": ("personal",), "answer_card": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
 
 
-SUGGESTS = {"propose_change","propose_together","propose_article","propose_article_change","look_after"}
+SUGGESTS = {"propose_change","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
 # The page behind a card in a chat, by the open extension "MCP Apps". Its address changes with its content, so no client keeps an old one.
 HERE = Path(__file__).parent
 CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
@@ -328,6 +329,16 @@ def build(connect):
                 raise HTTPException(422,"At most 20 relationships at once.")
             return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links or [],article,reason,evidence))
         return await suggest(ctx,"propose_together",ci[:64],work)
+
+    @tool("propose_locations","Propose locations, and which CIs are there",
+          "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "
+          "Read list_choices first, so that no location is recorded twice. Only what your person said: ask where something is, never conclude it from a name.",True,card=("model","app"))
+    async def propose_locations(ctx:Context, reason:str, evidence:str, places:list[locations.Location]|None=None, there:list[locations.There]|None=None) -> dict:
+        def work(c):
+            if len(places or []) > 30 or len(there or []) > locations.MOST:
+                raise HTTPException(422,f"At most 30 locations and {locations.MOST} CIs at once.")
+            return linked(c,"proposal",proposals.propose_locations(connect,c.tenant,c.subject,c.key,places or [],there or [],reason,evidence))
+        return await suggest(ctx,"propose_locations","",work)
 
     def linked(c, kind, made):
         """The assistant of a person gets a card and a link for them. Both show exactly this suggestion, the link after they signed in."""
