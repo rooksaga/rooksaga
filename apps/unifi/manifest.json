@@ -13,7 +13,7 @@
   "mappings": [
     {"source": "unifi_devices", "label": "Network devices", "targets": ["Network device", "Host", "Skip"], "attributes": "Name, model, MAC and IP address, firmware, site and state"},
     {"source": "unifi_networks", "label": "Networks", "targets": ["Network segment", "Skip"], "attributes": "Name, VLAN, address range and site"},
-    {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, only for machines that you already have"}
+    {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, switch port, network and maker of the network card, only for machines that you already have"}
   ],
   "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine is on a cable right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
   "dots": {"unifi_devices": "is", "unifi_clients": "is"},

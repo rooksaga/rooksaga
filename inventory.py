@@ -14,7 +14,7 @@ import wiring
 from discovery import discover, DEFAULTS, digest, FEEDS
 from apps import ansible, openrouter, proxmox, unifi
 from providers import APPS, LABELS, connections, feeders, leader
-from attributes import renamed, wrong_type
+from attributes import renamed, wrong_type, agreed
 import care
 import components
 from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported
@@ -177,8 +177,9 @@ def resolve(state):
 
     def add(key, feed, row, ref):
         for field, value in row["fields"].items():
-            grouped[key].setdefault(field, []).append(dict(feed=feed, value=value,
-                ref=ref, observed=row["observed"], actor=row["actor"]))
+            name = agreed(field,value) or value
+            grouped[key].setdefault(field, []).append(dict(feed=feed, value=name,
+                ref=ref, observed=row["observed"], actor=row["actor"], **({"said":value} if name != value else {})))
 
     for key, item in state["item"].items():
         add(key, "Manual", item, key)

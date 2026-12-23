@@ -12,9 +12,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import dots
+from attributes import LIST, MAKERS, agreed
 from impact import impact
 from integrations import manager
-from inventory import parents, retired, snapshot
+from inventory import parents, resolve, retired, snapshot
 
 KINDS = ("Computer","Storage","Part","Network device","Phone or tablet","Screen or sound","Sensor or controller","Household device","Other")
 STATES = ("ordered","in stock","in use","in repair","retired","disposed")
@@ -274,7 +276,21 @@ def for_item(db, tenant, state, key, boss):
 TOUCH = {"Network device":"Network device","Storage system":"Storage","Host":"Computer","Connected device":"Sensor or controller"}
 
 
-def without_device(state, everything, used):
+HARDWARE = ("maker","model","processor","card_maker","serial")
+
+
+def clues(state, facts, item):
+    """What the inventory and the tools know about the device behind a CI. Hints for a person, nothing is filled in by itself."""
+    rows = [(k,f["value"],f["feed"]) for k in HARDWARE for f in state["item"][item].get("resolved",{}).get(k,{}).get("facts",[])]
+    rows += [(f["attribute"],agreed(f["attribute"],f["value"]),f["source"]) for f in facts.get(item,[]) if f["attribute"] in HARDWARE]
+    found = {}
+    for name,value,source in rows:
+        if value:
+            found.setdefault((name,value),dict(attribute=name,label=LIST[name]["label"],value=value,source=source))
+    return sorted(found.values(),key=lambda c:HARDWARE.index(c["attribute"]))
+
+
+def without_device(state, everything, used, facts=None):
     """Items that must have a device behind them, and no asset says which one. With what the sources already know about it."""
     has = {steps[-1]["item"] for key,steps in used.items() if steps and everything.get(key,{}).get("type") == "asset"}
     result = []
@@ -284,7 +300,8 @@ def without_device(state, everything, used):
             continue
         rows = [item["fields"]]+[(state["source"][ref].get("raw") or state["source"][ref]["fields"]) for ref,l in state["link"].items() if l.get("target") == key and ref in state["source"]]
         said = lambda field:next((" ".join(str(r[field]).split())[:200] for r in rows if r.get(field)),"")
-        result.append(dict(item=key,name=item["name"][:120],kind=kind,maker=said("maker"),model=said("model"),place=item["place"] or ""))
+        told = {c["attribute"]:c["value"] for c in reversed(clues(state,facts or {},key))}
+        result.append(dict(item=key,name=item["name"][:120],kind=kind,maker=(agreed("maker",said("maker")) or told.get("maker",""))[:200],model=(said("model") or told.get("model",""))[:200],place=item["place"] or ""))
     return sorted(result,key=lambda r:(r["kind"],r["name"].casefold(),r["item"]))
 
 
@@ -337,7 +354,8 @@ def register_owned(app, identity, connect):
         boss = manager(user)
         with connect() as db:
             state, everything, used, cache = snapshot(db,user.tenant), records(db,user.tenant), uses(db,user.tenant), {}
-            entries = directory(db,user.tenant)
+            entries, facts = directory(db,user.tenant), dots.stored(db,user.tenant)
+            resolve(state)
             today = today_of(db)
             usage = Usage(db,user.tenant,state,entries,today)
             compared = {k:usage.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss else {}
@@ -348,6 +366,8 @@ def register_owned(app, identity, connect):
             if r["type"] == "asset":
                 steps = used.get(key,[])
                 now = steps[-1]["item"] if steps else None
+                shown["maker"] = agreed("maker",r["maker"]) or r["maker"]
+                shown["clues"] = [c for c in clues(state,facts,now) if not shown.get(c["attribute"]) and (boss or c["attribute"] != "serial")] if now in state["item"] and not (r["maker"] and r["model"]) else []
                 shown.update(use=steps[-1]["id"] if steps else 0,item=now,services=services(state,now,cache) if now else [],
                              uses=[dict(item=s["item"],name=state["item"][s["item"]]["name"] if s["item"] else None,since=s["since"]) for s in steps],
                              place_name=state["place"].get(r["place"],{}).get("name"),dates=dates(r))
@@ -362,6 +382,7 @@ def register_owned(app, identity, connect):
         for kind in rows:
             rows[kind].sort(key=lambda r:(r["name"].casefold(),r["record"]))
         return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],kinds=KINDS,states=STATES,periods=PERIODS,
+                    makers=sorted({*MAKERS["makers"],*(a["maker"] for a in rows["asset"] if a["maker"])},key=str.casefold),
                     people={k:e["name"] for k,e in entries.items() if e["active"]})
 
     @app.get("/owned/item/{ref}")
@@ -377,6 +398,7 @@ def register_owned(app, identity, connect):
         with connect() as db:
             lock(db,user.tenant)
             state, everything = snapshot(db,user.tenant), records(db,user.tenant)
+            a.maker = agreed("maker",a.maker) or a.maker
             before = current(db,user,a.record,"asset",a.revision) if a.record else None
             if not a.record and a.revision:
                 refuse(409,"Reload before saving.")
@@ -425,14 +447,14 @@ def register_owned(app, identity, connect):
     @app.get("/owned/suggested")
     def suggested(user=Depends(administrator)):
         with connect() as db:
-            return dict(assets=without_device(snapshot(db,user.tenant),records(db,user.tenant),uses(db,user.tenant)))
+            return dict(assets=without_device(snapshot(db,user.tenant),records(db,user.tenant),uses(db,user.tenant),dots.stored(db,user.tenant)))
 
     @app.post("/owned/suggested")
     def accept(c:Chosen,user=Depends(administrator)):
         """One asset for each chosen item, in use from today. Price, serial number and warranty can follow or stay empty."""
         with connect() as db:
             lock(db,user.tenant)
-            open_ = {r["item"]:r for r in without_device(snapshot(db,user.tenant),records(db,user.tenant),uses(db,user.tenant))}
+            open_ = {r["item"]:r for r in without_device(snapshot(db,user.tenant),records(db,user.tenant),uses(db,user.tenant),dots.stored(db,user.tenant))}
             if len(set(c.items)) != len(c.items) or not set(c.items) <= set(open_):
                 refuse(409,"This list changed. Look at it again.")
             today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
