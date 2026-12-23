@@ -174,7 +174,7 @@ async def main():
         call("POST","/graph/records",dict(type="entity",kind="Agent",name="Codex",evidence="Gone",authority="Club",id=codex["id"],revision=1,active=False))
         assert [await works(t) for t in (one,two,other)] == [401,401,200]
         with connect() as db:
-            short = agents.PREFIX+"expired"
+            short = agents.PREFIX+"expired"+tenant
             db.execute("""INSERT INTO agent_token(tenant,key_hash,agent,device,expires_at,actor)
                 VALUES (%s,%s,%s,'old',now()-interval '1 second','chair')""",(tenant,agents.digest(short),claude["id"]))
         assert (await rpc(client,short,"tools/list")).status_code == 401
@@ -234,7 +234,7 @@ async def main():
                 return json.loads(r.json()["result"]["content"][0]["text"]) if r.status_code == 200 else r.status_code
             # Assistants of people are off until an administrator allows them.
             assert await me(bearer()) == 401
-            call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30))
+            call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30,alone=True))
             for group in ("visitors","observers","board"):
                 who = await me(bearer(groups=[group]))
                 assert who["you"] == "sky" and who["profile"] == "personal" and who["signed_in_with"] == "provider"

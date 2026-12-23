@@ -165,7 +165,7 @@ async function agentAccess(root,note='',fresh=null,changed=null){
   const issuer=add(add(way,'label','Issuer, only if this application has its own address'),'input');issuer.placeholder=d.connected
   issuer.value=d.provider.issuer===d.connected?'':d.provider.issuer
   const said=status(way)
-  button(way,'Check and save',say(said,async()=>{await api('/agents/provider',{revision:d.revision,client_id:id.value,issuer:issuer.value});await whole(id.value.trim()?'Checked and saved.':'This way is switched off.')}))
+  button(way,'Check and save',say(said,async()=>{const send=confirmed=>api('/agents/provider',{revision:d.revision,client_id:id.value,issuer:issuer.value,confirmed}),first=await send(false);if(first.stops){if(!confirm('From now on assistants need both, their key and the sign-in. These have only a key and stop until their person connects them again:\n\n'+first.stops.join('\n')+'\n\nTheir keys stay valid. Continue?'))return;await send(true)}await whole(id.value.trim()?'Checked and saved.':'This way is switched off.')}))
  }
  const log=add(body,'details','','invbox')
  add(log,'summary','What assistants asked · '+(d.calls.length===50?'latest 50':d.calls.length))

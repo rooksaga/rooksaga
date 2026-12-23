@@ -461,7 +461,10 @@ class Endpoint:
         if "origin" in headers:
             return await say(403,"Not for web pages")
         kind, _, token = headers.get("authorization","").partition(" ")
-        caller = await run_in_threadpool(resolve,self.connect,token.strip(),settings,personal.program(headers.get("user-agent"))) if kind.lower() == "bearer" else None
+        try:
+            caller = await run_in_threadpool(resolve,self.connect,token.strip(),settings,personal.program(headers.get("user-agent")),headers.get(personal.HEADER.lower(),"").strip()) if kind.lower() == "bearer" else None
+        except personal.KeyMissing as why:
+            return await say(403,why.TEXT)
         if caller is None:
             where = f' resource_metadata="{origin()}{METADATA}"' if settings.get("issuer") and origin() else ""
             return await say(401,"Access refused",**{"WWW-Authenticate":"Bearer"+where})
