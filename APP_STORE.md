@@ -762,6 +762,16 @@ WiFi passwords, VPN and firewall rules are never requested. UniFi reports no ser
 or warranty. "Add the device you own" on the page of an item fills in maker and
 model, and you add the rest.
 
+## Public names
+
+A reverse proxy knows which names it answers for. It does not know where everybody else is sent. This app asks the public name service of Cloudflare, once a day, and shows the result under Evidence, Sources:
+
+- Names that are left over. They are still public, although the tool no longer answers for them or the machine is retired.
+- Names that lead somewhere else than most of your names. That can be right.
+- Names that nobody outside can find.
+
+It needs no account and no key. It sends only names that a connected tool reported, and never one that is only for inside, such as a name ending in `.local`. It never changes a record, guesses a name or tries a port. A name that no tool reported is not found.
+
 ## Ansible from Git
 
 Install the app as an administrator. Paste the HTTPS repository URL
