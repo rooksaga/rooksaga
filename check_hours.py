@@ -94,6 +94,28 @@ for now,expected in ((off,(2,[("Dome lamp",[])])),(missed,(0,[("Dome lamp",[]),(
         one_ = live.ask(tenant,state,vault,source); assert one_["item"]["state"] == ("off" if now == off else "problem") and ("Look there first" in one_["hint"]) == (now == missed)
 # The page of each CI gets it, also of a service that no tool can be asked about.
 assert call("GET","/inventory/dots/"+copies,by="visitor")["meant"]["by"][0]["name"] == "Picture store" and call("GET","/inventory/dots/"+lamp)["meant"] is None
+# On demand: no hours, and being off is no outage at any time. One way of writing, and never together with a week or as a permission.
+for text in ("On demand","on demand","ON-DEMAND","ondemand","on demand (Europe/Copenhagen)"):
+    assert gate(dict(operating_times=text)) == (dict(operating_times="On demand"),[]), text
+assert "or On demand" in gate(dict(operating_times="On demand, Mon 10:00-12:00 (UTC)"))[1][0][1] and gate(dict(maintenance_window="On demand"))[1] and "On demand" not in gate(dict(maintenance_window="On demand"))[1][0][1]
+import planned
+game = save("item",name="Game corner",category="Virtual machine",fields=dict(operating_times="on demand")); stream = save("item",name="Game stream",category="Container"); save("relation",subject=stream,name="runs on",target=game)
+state = call("GET","/inventory"); snap = lambda **s:hours.compared(state,s["ref"],s["said"],off,s.get("runs",()))
+r = snap(ref=game,said=gone); assert (r["state"],r["says"],r["planned"],r["since"]) == ("off","No answer since 2026-12-17T22:02Z, runs on demand",True,None) and "missed_hours" not in r
+assert snap(ref=game,said=live.answer("off"))["says"] == "Off, runs on demand" and snap(ref=game,said=broken) == broken and snap(ref=game,said=works) == works
+# What needs it is excused as long as nobody sees the thing itself running. Everything else is judged as before.
+assert snap(ref=stream,said=silent)["planned"] and snap(ref=stream,said=silent,runs={game}) == silent and snap(ref=game,said=silent,runs={game})["planned"] and snap(ref=lamp,said=silent) == silent
+assert hours.meant(state,game,off) is None and hours.meant(state,stream,off) is None and hours.spans(state,game,off,off+timedelta(days=1)) is None and hours.missed(state,stream,at("2026-12-01T00:00+00:00"),off) == timedelta(0)
+for answers,rows,rest in (({game:gone,stream:silent,lamp:silent},{"Dome lamp"},2),({game:broken,stream:silent},{"Game corner","Game stream"},0),({game:works,stream:silent},{"Game stream"},0)):
+    with patch.object(live,"question",lambda t,s,w:(off,answers,"")):
+        r = live.whole(tenant,state,[game,stream,lamp],source); assert ({x["name"] for x in r["rows"]},r["expected"]) == (rows,rest), r
+        assert (live.ask(tenant,state,stream,source)["item"]["state"] == "off") == (rest == 2) and not live.ask(tenant,state,game,source)["hint"]
+assert planned.should(state,off)[game] == planned.should(state,off)[stream] == dict(state="on-demand",until=None,says="Runs on demand") and game not in {l["item"] for l in call("GET","/planned?start=2026-12-21T00:00:00Z&end=2026-12-28T00:00:00Z")["lanes"]}
+assert call("GET","/inventory/dots/"+stream,by="visitor")["demand"] == [dict(item=game,name="Game corner")] and call("GET","/inventory/dots/"+lamp)["demand"] == []
+work = state | {"windows":[dict(record="w",starts=off-timedelta(hours=1),ends=off+timedelta(hours=1),off=None,open=False,items=[game],why="New fan")]}
+assert hours.compared(work,game,silent,off)["says"].startswith("In maintenance") and planned.should(work,off)[game]["state"] == "maintenance"
+from model.validate import CATALOG
+assert {v["state"] for v in planned.should(work,off).values()} <= set(CATALOG["now"])
 # No tool, no class and no kind of device is named, and nothing is ever started or stopped.
 text = open("hours.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","storage","virtual","host\"","nas","httpx","subprocess") if w in text]
 print("PASS operating times for everything, from every source, and what needs it follows")

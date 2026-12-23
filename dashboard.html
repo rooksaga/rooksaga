@@ -1127,6 +1127,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      return
     }
     b.placeholder=row.example||'Value'
+    if(row.on_demand&&!b.value)note.textContent='Or “On demand”, if it runs only when somebody needs it.'
     if(!b.value||b.value===was&&name===k)return
     try{
      const value=measure.read(name,b.value)

@@ -166,8 +166,8 @@ def gate(values, names=None, own=False):
                 refused.append((key,f"{label} is too long or has signs that cannot be shown."))
             elif text.casefold() in BLANK or not text:
                 refused.append((key,f"{label} says nothing."))
-            elif row.get("form") and (shape := shaped(row["form"],text)) is None:
-                refused.append((key,f"{label} is not "+{"mac":"a MAC address such as 02:00:00:00:00:01","place":"an IP address or a host name","range":"a network such as 192.0.2.0/24","hours":"a week such as Mon-Fri 17:00-23:00, Sat 04:00-23:00 (Europe/Copenhagen)"}[row["form"]]+"."))
+            elif row.get("form") and ((shape := shaped(row["form"],text)) is None or shape == hours.ON_DEMAND and not row.get("on_demand")):
+                refused.append((key,f"{label} is not "+{"mac":"a MAC address such as 02:00:00:00:00:01","place":"an IP address or a host name","range":"a network such as 192.0.2.0/24","hours":"a week such as Mon-Fri 17:00-23:00, Sat 04:00-23:00 (Europe/Copenhagen)"+(", or On demand" if row.get("on_demand") else "")}[row["form"]]+"."))
             else:
                 good[key] = shape if row.get("form") else text
         else:

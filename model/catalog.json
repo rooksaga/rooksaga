@@ -36,6 +36,10 @@
       "label": "Resting",
       "meaning": "Off as usual, outside of its operating times. That is no outage."
     },
+    "on-demand": {
+      "label": "On demand",
+      "meaning": "Runs only when somebody needs it. Being off is no outage, and nobody can say whether it should run at this moment."
+    },
     "maintenance": {
       "label": "In maintenance",
       "meaning": "Someone works on it. A planned outage, with an end or a day to look again."
@@ -318,7 +322,7 @@
     "operating_times": {
       "label": "Operating times",
       "type": "string",
-      "meaning": "When it is meant to run or to be available, week by week, with the time zone",
+      "meaning": "When it is meant to run or to be available, week by week with the time zone, or On demand",
       "kind": "configuration",
       "since": "0.2.0",
       "aliases": [
@@ -327,6 +331,7 @@
         "availability_schedule"
       ],
       "form": "hours",
+      "on_demand": true,
       "example": "Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen)"
     },
     "startup_seconds": {
