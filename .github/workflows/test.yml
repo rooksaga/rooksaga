@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      ACCOUNTS: '{"guide":{"tenant":"look","token":"guideguideguideguideguideguide","role":"administrator"}}'
+      ACCOUNTS: '{"guide":{"tenant":"look","token":"guideguideguideguideguideguide","role":"administrator"},"guest":{"tenant":"look","token":"guestguestguestguestguestguest","role":"reader"}}'
       APP_STORE_TENANT: look
       APP_STORE_ADMIN: basic:guide
     steps:
@@ -137,6 +137,7 @@ jobs:
         env:
           NODE_PATH: /tmp/look/node_modules
           LOOK_USER: guide:guideguideguideguideguideguide
+          LOOK_READER: guest:guestguestguestguestguestguest
           CHROME: /usr/bin/google-chrome
       - if: failure()
         uses: actions/upload-artifact@v4

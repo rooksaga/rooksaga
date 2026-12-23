@@ -29,17 +29,18 @@ async function agentAccess(root,note='',fresh=null,changed=null){
  }
  const agents=Object.entries(d.agents)
  {
-  const open=d.groups.filter(g=>g.active),form=add(body,'details','','invbox');add(form,'summary','New machine agent');form.open=!agents.length&&!fresh
+  const open=d.groups.filter(g=>g.active),make=form=>{
   const name=add(add(form,'label','Name'),'input');name.maxLength=120;name.placeholder='For example: Night check'
   const who=add(add(form,'label','Who is responsible'),'select');who.setAttribute('aria-label','Who is responsible');add(who,'option','Choose').value='';parties(who)
   const role=add(add(form,'label','Group, which decides what it may do'),'select');role.setAttribute('aria-label','Group of the new agent')
   for(const g of open)add(role,'option',g.name+' · '+d.profiles[g.profile].label).value=g.grp
   const said=status(form)
   button(form,'Add agent',say(said,async()=>{
-   if(!name.value.trim())throw Error('Enter a name.')
-   if(!who.value)throw Error('Say who is responsible.')
+   need([name,who])
    await api('/agents/new',{name:name.value,party:who.value,group:role.value});await again(name.value.trim()+' is there. Now create a token for it, or let it sign in with an account of its own.')
   }),'primary')
+  }
+  addPanel(body,'New machine agent',make,{look:agents.length?'':'primary'})
  }
  if(d.ways?.length&&d.enabled){
   const box=add(body,'details','','invbox');add(box,'summary','What you can ask an assistant to do')

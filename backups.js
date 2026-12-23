@@ -23,8 +23,7 @@ async function backupsView(root,inventory,opened='',note=''){
   const reason=type(box,'Why?','text',r.record?'':'We agreed on it');reason.maxLength=1000
   const said=alertIn(box),row=add(box,'div','','tools')
   const send=active=>run(box,said,async()=>{
-   if(!name.value.trim())throw Error('Give the rule a name.')
-   if(!reason.value.trim())throw Error('Say why.')
+   need([name,reason])
    await api('/backups/rules',{record:r.record||null,revision:r.revision||0,name:name.value,hours:+hours.value,keep_days:keep.value?+keep.value:null,test_months:+test.value,reason:reason.value,active,seen:plans.map(p=>p.record)})
    await again(active?'Saved.':'The rule has ended.')
   })
@@ -66,8 +65,7 @@ async function backupsView(root,inventory,opened='',note=''){
   const reason=type(box,'How do you know?','text',p.record?'':'I set it up');reason.maxLength=1000
   const said=alertIn(box),row=add(box,'div','','tools')
   const send=active=>run(box,said,async()=>{
-   if(active&&(!target.value||!store.value))throw Error('Choose what is copied and where to.')
-   if(!reason.value.trim())throw Error('Say how you know this.')
+   need(active?[target,store,reason]:[reason])
    if([...exceptions.values()].some(x=>!x.trim()))throw Error('Say why each one is left out.')
    await api('/backups',{record:p.record||null,revision:p.revision||0,reason:reason.value,target:target.value,group:kind.value==='all',what:what.value,store:store.value,hours:+hours.value,keep_days:keep.value?+keep.value:null,test_months:+test.value,key:key.value,article:docs.value,rule:rule.value,exceptions:[...exceptions].map(([item,reason])=>({item,reason})),active})
    await again(active?'Saved.':'The plan has ended.')
@@ -79,8 +77,7 @@ async function backupsView(root,inventory,opened='',note=''){
  const count=(...s)=>d.items.filter(i=>s.includes(i.status)).length,known=count('proven','planned','weak','gap')
  add(body,'p',known?count('proven')+' tried and fine · '+count('planned')+' with a copy, never tried · '+count('weak')+' with a weakness · '+count('gap')+' without a copy':'Nothing here needs a copy yet.',count('gap','weak')?'tag':'good')
  let open
- const fresh=add(body,'article');fresh.hidden=true
- function start(p,make=form,title=p.record?'Change a plan':'New plan'){fresh.replaceChildren();fresh.hidden=false;add(fresh,'h2',title);make(fresh,p);button(fresh,'Cancel',()=>{fresh.hidden=true});fresh.scrollIntoView({block:'start'})}
+ function start(p,make=form,title=p.record?'Change a plan':'New plan'){sidePanel(body,title,box=>make(box,p)).open()}
  if(d.manager)button(add(body,'div','','tools'),'Add a plan',()=>start({}),d.without.length?'':'primary')
  if(d.without.length){
   add(body,'h2','Without a copy')

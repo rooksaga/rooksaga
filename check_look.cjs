@@ -1,6 +1,6 @@
 // Opens every page in a real browser, by day and night, on a phone and on a desk. DESIGN.md has the rules.
 // Needs playwright-core and axe-core, a running application and an administrator:
-//   LOOK_URL=http://127.0.0.1:8080 LOOK_USER=guide:… CHROME=/usr/bin/google-chrome node check_look.cjs [folder for pictures]
+//   LOOK_URL=http://127.0.0.1:8080 LOOK_USER=guide:… LOOK_READER=guest:… CHROME=/usr/bin/google-chrome node check_look.cjs [folder for pictures]
 const {chromium}=require('playwright-core'),fs=require('fs'),axe=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8')
 const url=process.env.LOOK_URL||'http://127.0.0.1:8080',[username,password]=(process.env.LOOK_USER||'').split(':'),pictures=process.argv[2]
 const WINDOWS={desk:[1280,860,'light'],night:[1280,860,'dark'],phone:[390,800,'light'],phonenight:[390,800,'dark'],small:[320,640,'light'],wide:[2200,1200,'light']}
@@ -42,6 +42,33 @@ async function open(b,kind){
  p.on('request',r=>{if(!/^(data|blob):/.test(r.url())&&!r.url().startsWith(url))say(kind,'asks another server: '+r.url())})
  await p.goto(url,{waitUntil:'networkidle'})
  return p
+}
+// The first day: nothing is recorded, and every page still says what belongs there. Runs only on an empty installation.
+const all=p=>p.evaluate(()=>AREAS.flatMap(a=>{const pages=groupsOf(a).flatMap(x=>x[1]);return pages.length?pages.map(s=>[a,s]):[[a,'']]}))
+const go=(p,at)=>p.evaluate(async([a,s])=>a&&s?openPage(a,s):show(a||s),at)
+async function firstDay(b){
+ const p=await open(b,'desk');if(await p.evaluate(async()=>Object.keys((await api('/inventory')).item).length))return p.context().close()
+ for(const at of await all(p)){
+  await go(p,at);await p.waitForLoadState('networkidle');await p.waitForTimeout(150)
+  const text=await p.evaluate(()=>[...document.querySelector('main').children].filter(e=>!e.matches('h1,.pages,.about')).map(e=>e.innerText).join(' ').trim())
+  if(text.length<12||/not valid JSON|undefined|NaN/.test(text))say('First day · '+at.filter(Boolean).join(' · '),'says nothing useful: '+text.slice(0,60))
+  for(const t of await p.evaluate(look))say('First day · '+at.join(' · '),t)
+ }
+ await p.context().close()
+}
+// Somebody who may only read sees no control for changing anything.
+async function reader(b){
+ if(!process.env.LOOK_READER)return
+ const [username,password]=process.env.LOOK_READER.split(':'),c=await b.newContext({viewport:{width:1280,height:860},httpCredentials:{username,password}}),p=await c.newPage();p.on('pageerror',e=>say('reader',String(e).slice(0,200)))
+ await p.goto(process.env.LOOK_READER_URL||url,{waitUntil:'networkidle'})
+ for(const at of [...await all(p),['','one item']]){
+  if(at[1]==='one item')await p.evaluate(async()=>{const d=await api('/inventory');show('Inventory','Items',Object.keys(d.item)[0])});else await go(p,at)
+  await p.waitForLoadState('networkidle');await p.waitForTimeout(200)
+  if(at[1]==='Glossary')continue
+  const found=await p.evaluate(()=>[...document.querySelectorAll('main button,main summary')].filter(e=>e.checkVisibility()&&/^(Add|New|Save|Change|Edit|Import|Accept|Not this|Create|Remove|Delete|Set|Turn on|Manage)\b/.test(e.textContent.trim())).map(e=>e.textContent.trim()))
+  if(found.length)say('Reader · '+at.filter(Boolean).join(' · '),'can press '+found.join(', '))
+ }
+ await c.close()
 }
 async function pages(b,kind){
  const p=await open(b,kind)
@@ -89,6 +116,13 @@ async function habits(b){
  const next=await p.textContent('.rail .item:not([aria-current]) strong');await p.click('.rail .item:not([aria-current])');await want(next,'The list beside a record')
  await p.evaluate(()=>show('Wall'));await p.waitForSelector('.wall h1');if(await p.locator('.wall button:visible').count())say('Wall','has something to press');await p.keyboard.press('Escape');await p.waitForTimeout(300);if(await p.evaluate(()=>document.body.classList.contains('wall')))say('Wall','Escape does not lead back')
  await p.setViewportSize({width:1280,height:860})
+ // The same number in the title, in the menu and in the list.
+ await p.evaluate(()=>show('Overview'));await p.waitForTimeout(700);const number=await p.evaluate(async()=>({title:document.querySelector('main>h1').textContent,menu:document.querySelector('nav [data-area="My tasks"]').dataset.count||'0',list:String((await api('/tasks')).tasks.filter(t=>t.mine&&!t.later).length)}))
+ const words=['Nothing','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];if(number.menu!==number.list||!number.title.startsWith(words[number.list]||number.list))say('Overview','different numbers: '+JSON.stringify(number))
+ // The map gets most of the space beside the menu.
+ await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map');await p.waitForTimeout(400);const part=await p.evaluate(()=>{const r=document.querySelector('svg.map').getBoundingClientRect(),side=document.querySelector('.side').getBoundingClientRect().right;return r.width*(Math.min(r.bottom,innerHeight)-r.top)/((innerWidth-side)*innerHeight)})
+ if(part<.6)say('Map','fills only '+Math.round(part*100)+' percent of the space beside the menu')
+ await p.setViewportSize({width:1280,height:860})
  let broken=true;await p.route('**/proposals',r=>broken?r.fulfill({status:500,contentType:'application/json',body:'{"detail":"The database does not answer."}'}):r.continue())
  await p.evaluate(()=>show('Proposals'));await p.waitForSelector('.failed >> text=The database does not answer.');if(!/\?$/.test(await p.textContent('.chip[data-kind=Proposals]')))say('Decisions','a failed kind looks empty');await p.route('**/inventory/successors',r=>r.fulfill({status:500,contentType:'application/json',body:'{"detail":"No"}'}));await p.evaluate(()=>show('Duplicates'));await p.waitForTimeout(700);if(!/\?$/.test(await p.textContent('.chip[data-kind=Duplicates]')))say('Decisions','a part that failed looks empty')
  await p.evaluate(()=>show('Proposals'));broken=false;await p.waitForSelector('.failed');await p.click('.failed >> text=Try again');await p.waitForSelector('text=No proposal is waiting.')
@@ -107,8 +141,9 @@ async function habits(b){
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME})
+ await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all(Object.keys(WINDOWS).map(kind=>pages(b,kind)));await habits(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await habits(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

@@ -126,10 +126,10 @@ async function peopleView(root,note=''){
   }}
  }
 
- function form(entry){
+ function form(entry,panel){
   const isGroup=entry.kind==='group',count=isGroup?entry.members?.filter(m=>docs.directory[m]?.active).length:0
-  const box=add(body,'details','','invbox')
-  add(box,'summary',entry.id?entry.name+(entry.active?'':' · inactive')+(me?.id===entry.id?' · you':'')+(isGroup?(what(entry)?' · '+what(entry):'')+(entry.role?'':' · '+count+(count===1?' member':' members')):''):'Add a '+entry.kind)
+  const box=panel||add(body,'details','','invbox')
+  if(!panel)add(box,'summary',entry.name+(entry.active?'':' · inactive')+(me?.id===entry.id?' · you':'')+(isGroup?(what(entry)?' · '+what(entry):'')+(entry.role?'':' · '+count+(count===1?' member':' members')):''))
   if(entry.id){
    if(isGroup&&!entry.revision)add(box,'p','Ready-made. It gives nobody anything until you fill it. Rename or deactivate it as you like.')
    else if(isGroup&&!entry.role)add(box,'p',entry.members.map(m=>docs.directory[m]?.name).join(', ')||'No members')
@@ -171,6 +171,7 @@ async function peopleView(root,note=''){
   }
   const said=status(box)
   button(box,entry.id?'Save':'Add '+entry.kind,run(said,async()=>{
+   need([name])
    const left=active&&entry.active&&!active.checked?duties(entry.id).filter(d=>!d.through):[]
    if(left.length&&!confirm(entry.name+' still looks after:\n\n'+left.slice(0,10).map(d=>'• '+d.text).join('\n')+(left.length>10?'\n… and '+(left.length-10)+' more':'')+'\n\nChoose someone else for these, or they have nobody. Deactivate anyway?'))throw Error('Nothing changed.')
    const more=purpose?.read(),on=active?active.checked:true
@@ -187,7 +188,7 @@ async function peopleView(root,note=''){
  for(const [kind,title] of [['user','Users'],['group','Groups']]){
   const rows=entries.filter(x=>x.kind===kind)
   add(body,'h2',title+' · '+rows.length)
-  if(can)form({kind})
+  if(can)addPanel(body,'Add a '+kind,box=>form({kind},box),{look:''})
   if(!rows.length)add(body,'p',kind==='group'?'A group shares one responsibility between several people.':'Nobody yet.')
   if(kind==='group'&&rights.settings)for(const [role,title] of [['administrator','Administrators'],['reviewer','Reviewers'],['reader','Readers']]){
    if(!rights.settings[role])continue

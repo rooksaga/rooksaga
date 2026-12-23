@@ -96,7 +96,8 @@ function button(parent,text,action,cls=''){
 let running=''
 async function api(path,data){
  const response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1'},body:JSON.stringify(data)}:{})
- const result=await response.json(),version=response.headers.get('X-Rooksaga-Revision')
+ const version=response.headers.get('X-Rooksaga-Revision')
+ let result;try{result=await response.json()}catch{throw Error('Rooksaga did not give a proper answer ('+response.status+').')}
  if(version){
   running||=version
   if(version!==running)$('#fresh').hidden=false
@@ -163,7 +164,7 @@ function related(focus){
  }
  add(main,'h2','Reported dependencies')
  const deps=rows.filter(r=>r.observation.dependency||r.observation.depends_on)
- if(!deps.length)add(main,'p','No dependencies reported.')
+ if(!deps.length)nothing(main,'No imported record names a machine or a service that it depends on. When one does, the suggestion appears here.')
  const panel=add(main,"div","","panel"); for(const r of deps)item(panel,r,"Depends on "+(r.observation.dependency||r.observation.depends_on),"",'blue')
 }
 function card(parent,r){
@@ -264,7 +265,8 @@ async function sourceFindings(box){
  note.setAttribute('role','status')
  try{
   const {sources}=await api('/inventory/findings')
-  note.textContent=sources.length?'Reported, but not accepted yet. Nothing here is in your inventory.':'No source is connected. Connect one under Settings, App Store.'
+  note.textContent=sources.length?'Reported, but not accepted yet. Nothing here is in your inventory.':'No source is connected yet.'
+  if(!sources.length)button(box,'Open the App Store',()=>show('App Store'))
   for(const s of sources){
    const title=sourceName(s)
    const part=add(box,'details','','invbox')
@@ -322,7 +324,7 @@ function catalogue(focus,filter){
   const matches=rows.filter(r=>(!source.value||source.value===r.source)&&
    (!status.value||(status.value==='Rejected'?latest(r)?.confirmed===false:openQuestion(r)===(status.value==='Open')))&&
    JSON.stringify(r).toLowerCase().includes(search.value.trim().toLowerCase()))
-  count.textContent=matches.length+' of '+rows.length+' observations'
+  count.textContent=rows.length?matches.length+' of '+rows.length+' observations':'Nothing is imported yet. An observation is what a list, a tool or an agent said, exactly as it was.'
   for(const r of matches){
    const box=card(list,r)
    if(r===focus)requestAnimationFrame(()=>box.scrollIntoView())
@@ -1225,11 +1227,12 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     return field
    }):[]
    save(box,id?'Save changes':'Create',()=>{
+    if(missing([name]))return null
     const guide=notes.map(el=>el.value.trim())
     return {kind,ref:id,name:name.value,parent:parent.value,category:type?.value||'',guide:guide.some(Boolean)?guide:null}
    })
   }
-  if(admin)node(fold(root,kind==='place'?'Add location':'Add class'))
+  if(admin)addPanel(root,kind==='place'?'Add location':'Add class',box=>node(box))
   for(const [id,title] of paths(tree)){
    const box=fold(root,title),o=tree[id]
    if(kind==='class')explain(box,classGuide(id))
@@ -1442,7 +1445,10 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   row.dataset.life=life(o)
   row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))]),...said.map(([k,v])=>measure.shown(k,v))].join(' ').toLowerCase()
  }
- if(!list.children.length)none.textContent='No reviewed CIs yet.'
+ if(!list.children.length){none.remove();query.disabled=true
+  if(page==='Services')nothing(root,'No service yet. Start with one that people use, such as photos or a weather page. One is enough to begin.')
+  else nothing(root,'Nothing is recorded yet. Add a first CI, import a list, or connect a tool that already knows your machines.','Connect a tool',()=>show('App Store'))
+ }
  old.onchange=query.oninput=()=>{
   for(const row of list.children)row.hidden=row.dataset.life==='retired'&&!old.checked||!row.dataset.text.includes(query.value.trim().toLowerCase())
   none.hidden=[...list.children].some(row=>!row.hidden)

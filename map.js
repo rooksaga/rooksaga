@@ -88,7 +88,7 @@ function mapExplorer(body,g,requested,parts){
   signatures[k]?.push(JSON.stringify([e.source,e.relation,e.target,e.reason,e.evidence,e.until,e.review?.stale,e.stale]))
  for(const k of keys)signatures[k]=fingerprint(signatures[k].sort().join())
  const root=add(body,'section');document.body.classList.add('wide')
- if(!keys.length){add(root,'p','No records yet. Add one in Inventory to start the map.');button(root,'Open inventory',()=>show('Inventory'));return}
+ if(!keys.some(k=>!k.startsWith('class:'))){nothing(root,'The map draws what you record. Add a service and what it needs, then you see here what depends on what.','Open the inventory',()=>show('Inventory'));return}
  const filterRow=add(root,'div','','maprow'),tools=add(filterRow,'div','','tools maptools')
  const sign=(parent,text,label,action)=>{const b=button(parent,text,action,'sign');b.title=label;b.setAttribute('aria-label',label);return b}
  const back=sign(tools,'←','Back',()=>history.back())
