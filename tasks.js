@@ -26,7 +26,7 @@ async function tasksView(root,note='',choice={}){
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  const day=t=>measure.day(t)
- const names={question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'Discovery',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'Discovery',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))
@@ -77,6 +77,7 @@ async function tasksView(root,note='',choice={}){
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only administrators can open drafts for now.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
+  if(t.kind==='alerts')button(row,'Leave it so',act('You are not asked about this again.',()=>api('/tasks/alerts',{key:t.key})))
   if(t.kind==='review'&&!t.expired){
    if(d.manager){
     const start=new Date(Date.now()+365*864e5).toISOString().slice(0,10)

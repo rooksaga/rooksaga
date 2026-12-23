@@ -121,6 +121,7 @@ def dots(_):
     return discover()[0]
 
 
+ALERTS = True    # It calls somebody, so it has to know when something is meant to be off.
 HEALTH = {"ok":"working", "warn":"warning", "crit":"problem"}
 
 
@@ -145,13 +146,14 @@ def judged(host, by, problems, opened=None):
     notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
     if any(p.get("acknowledged") for p in open_):
         notes.append("Somebody is on it")
+    known = bool(host.get("maintenance") or any(p.get("in_maintenance") for p in open_) or nothing_measured(host, open_))
     if host.get("maintenance") or any(p.get("in_maintenance") for p in open_):
         notes.append("In maintenance there, so it sends no alert")
     # A list of values that are all unknown says nothing more than that there is no answer.
     texts = [] if silent and not any(p.get("unreachable") for p in open_) else [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
     return answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
         k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
-        notes, texts, by, silent)
+        notes, texts, by, silent, known)
 
 
 def live(_, wanted):
