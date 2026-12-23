@@ -18,6 +18,7 @@ FEATURES = {
     "component_list": "Components of an application",
     "article_links": "What an article is about",
     "log_explained": "Explanation of log messages",
+    "interview": "Asking back in an interview",
 }
 INSERT = """INSERT INTO model_usage
     (tenant,request_id,actor,feature,integration,provider,model,provider_request_id,status,

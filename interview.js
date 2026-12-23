@@ -10,7 +10,7 @@ async function askWhom(select){
 const oneRequest=()=>crypto.randomUUID?.()||([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16))
 const partState={open:'Nobody said yet',unknown:'Not known',conflict:'People say different things',answered:'Answered',gone:'Not in use any more'}
 
-function talkCard(box,q,write,after){
+function talkCard(box,q,write,after,ai){
  const el=add(box,'article'),several=q.parts.length>1,day=t=>date(t+'T12:00:00').split(',')[0]
  add(el,'small',q.name+' · asked by '+personName(q.by)+' on '+date(q.since).split(',')[0])
  add(el,'h3',q.text)
@@ -41,7 +41,8 @@ function talkCard(box,q,write,after){
   button(row,'This one counts',()=>{const refs=Object.keys(keep);if(!refs.length){alert.textContent='Choose one of the statements.';return}send(row,{action:'settle',keep,base:base(refs)},'Noted. The other words stay in the history.')})
  }
  if(q.draft?.via)add(el,'p','Your assistant '+q.draft.via+' wrote this down for you. It counts after you save it.','tag')
- const words=add(add(el,'label','In your own words'),'textarea');words.rows=3;words.maxLength=2000;words.value=q.draft?.said||'';words.setAttribute('aria-label','In your own words')
+ const words=add(add(el,'label','In your own words'),'textarea');words.rows=3;words.className='own';words.maxLength=2000;words.value=q.draft?.said||'';words.setAttribute('aria-label','In your own words')
+ const helper=add(el,'div')
  const ticks={},use=q.parts.filter(p=>p.status!=='gone')
  if(several){
   const set=add(el,'fieldset');add(set,'legend','For which of these is it true?')
@@ -51,6 +52,7 @@ function talkCard(box,q,write,after){
   }
   add(set,'small','Tick only what you are sure about. The others stay open.')
  }
+ if(ai&&q.you)askingBack(helper,q,words,(text,refs)=>{words.value=text.slice(0,2000);if(refs)for(const [ref,c] of Object.entries(ticks))c.checked=refs.includes(ref)})
  const chosen=()=>several?use.filter(p=>ticks[p.ref].checked).map(p=>p.ref):use.map(p=>p.ref)
  add(el,'small','Please no passwords and no private details.')
  el.append(alert)
@@ -82,10 +84,10 @@ function talkCard(box,q,write,after){
 function talks(root,d,after){
  const today=[new Date().getFullYear(),String(new Date().getMonth()+1).padStart(2,'0'),String(new Date().getDate()).padStart(2,'0')].join('-')
  const wait=d.talks||[],aside=wait.filter(q=>q.paused&&q.paused>today),mine=wait.filter(q=>!aside.includes(q)&&q.you),others=wait.filter(q=>!aside.includes(q)&&!q.you)
- for(const q of mine)talkCard(root,q,d.can_write,after)
+ for(const q of mine)talkCard(root,q,d.can_write,after,d.ai)
  const fold=(title,list,draw)=>{if(!list.length)return;const box=add(root,'details','','invbox');add(box,'summary',title+' · '+list.length);for(const q of list)draw(box,q)}
- fold('Put aside',aside.filter(q=>q.you),(box,q)=>talkCard(box,q,d.can_write,after))
- fold('Questions for others',[...others,...aside.filter(q=>!q.you)],(box,q)=>talkCard(box,q,d.can_write,after))
+ fold('Put aside',aside.filter(q=>q.you),(box,q)=>talkCard(box,q,d.can_write,after,d.ai))
+ fold('Questions for others',[...others,...aside.filter(q=>!q.you)],(box,q)=>talkCard(box,q,d.can_write,after,d.ai))
  fold('Questions you asked',d.sent||[],(box,q)=>{
   const row=add(box,'div','','decision'),open=q.parts.filter(p=>['open','conflict'].includes(p.status)),none=q.parts.filter(p=>p.status==='unknown');add(row,'strong',q.text)
   add(row,'p',q.name+' · '+(q.state==='saved'?'Answered':q.state==='useless'?'Closed: it helps nobody':open.length?'Still open'+(q.parts.length>1?': '+open.map(p=>p.name).join(', '):''):'Not known'+(q.parts.length>1?': '+none.map(p=>p.name).join(', '):'')))
