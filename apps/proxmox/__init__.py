@@ -216,5 +216,24 @@ def live(settings,wanted):
     return said
 
 
+def dots(settings):
+    """The records, and the processor of each node. It often tells which computer it is."""
+    import httpx
+    rows,_=discover(settings)
+    with opened(settings,6) as client:
+        for row in rows:
+            if row["source"]!="pve_nodes" or not re.fullmatch(r"[A-Za-z0-9-]{1,63}",row["name"]):
+                continue
+            try:
+                response=client.get(settings["endpoint"]+f"/api2/json/nodes/{row['name']}/status")
+                response.raise_for_status()
+                name=response.json()["data"]["cpuinfo"]["model"]
+                if isinstance(name,str) and 2<len(name)<=120:
+                    row["fields"]["processor"]=" ".join(re.sub(r"\((?:R|TM|r|tm)\)|\bCPU\b","",name).split())
+            except (httpx.HTTPError,ValueError,KeyError,TypeError):
+                pass
+    return rows
+
+
 def test_connection(settings):
     return saved.test(discover)

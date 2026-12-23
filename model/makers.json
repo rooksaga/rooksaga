@@ -1,0 +1,387 @@
+{
+ "$comment": "SPDX-License-Identifier: Apache-2.0. One name for each maker, and other spellings that devices and tools report. Suggestions are welcome.",
+ "nobody": [
+  "IEEE Registration Authority",
+  "Private",
+  "Unknown",
+  "Not specified",
+  "Default string",
+  "System manufacturer",
+  "To be filled by O.E.M.",
+  "O.E.M.",
+  "Proxmox Server Solutions",
+  "QEMU",
+  "VMware",
+  "Xensource"
+ ],
+ "legal": [
+  "inc",
+  "incorporated",
+  "ltd",
+  "limited",
+  "llc",
+  "gmbh",
+  "ag",
+  "kg",
+  "co",
+  "corp",
+  "corporation",
+  "company",
+  "bv",
+  "nv",
+  "sa",
+  "sarl",
+  "srl",
+  "spa",
+  "ab",
+  "as",
+  "aps",
+  "oy",
+  "oyj",
+  "plc",
+  "pte",
+  "pty",
+  "kk",
+  "group",
+  "holding",
+  "holdings"
+ ],
+ "makers": {
+  "Acer": {},
+  "AMD": {
+   "also": [
+    "Advanced Micro Devices"
+   ]
+  },
+  "Anker": {
+   "also": [
+    "Anker Innovations"
+   ]
+  },
+  "Apple": {},
+  "Aqara": {
+   "also": [
+    "Lumi United Technology"
+   ]
+  },
+  "Arduino": {},
+  "ASRock": {
+   "also": [
+    "ASRock Incorporation"
+   ]
+  },
+  "ASUS": {
+   "also": [
+    "ASUSTek",
+    "ASUSTeK Computer"
+   ]
+  },
+  "AVM": {
+   "also": [
+    "AVM Audiovisuelles Marketing und Computersysteme",
+    "AVM Audiovisuelle Medien",
+    "FRITZ!"
+   ]
+  },
+  "Axis": {
+   "also": [
+    "Axis Communications"
+   ]
+  },
+  "Beelink": {
+   "also": [
+    "AZW"
+   ]
+  },
+  "Bosch": {
+   "also": [
+    "Robert Bosch",
+    "Bosch Smart Home"
+   ]
+  },
+  "Brother": {
+   "also": [
+    "Brother Industries"
+   ]
+  },
+  "Canon": {},
+  "Cisco": {
+   "also": [
+    "Cisco Systems",
+    "Cisco Meraki"
+   ]
+  },
+  "Crucial": {
+   "also": [
+    "Crucial Technology"
+   ]
+  },
+  "D-Link": {
+   "also": [
+    "D-Link International"
+   ]
+  },
+  "Danfoss": {},
+  "Dell": {
+   "also": [
+    "Dell EMC",
+    "Dell Technologies"
+   ]
+  },
+  "Devolo": {},
+  "Eaton": {},
+  "Epson": {
+   "also": [
+    "Seiko Epson"
+   ]
+  },
+  "Espressif": {
+   "also": [
+    "Espressif Systems"
+   ]
+  },
+  "Framework": {
+   "also": [
+    "Framework Computer"
+   ]
+  },
+  "Fujitsu": {
+   "also": [
+    "Fujitsu Technology Solutions",
+    "Fujitsu Siemens"
+   ]
+  },
+  "GIGABYTE": {
+   "also": [
+    "Giga-Byte Technology"
+   ]
+  },
+  "GL.iNet": {
+   "also": [
+    "GL Technologies"
+   ]
+  },
+  "Google": {
+   "also": [
+    "Nest",
+    "Nest Labs"
+   ]
+  },
+  "Hikvision": {
+   "also": [
+    "Hangzhou Hikvision Digital Technology"
+   ]
+  },
+  "HP": {
+   "also": [
+    "Hewlett-Packard"
+   ]
+  },
+  "HPE": {
+   "also": [
+    "Hewlett Packard Enterprise",
+    "Aruba",
+    "Aruba Networks"
+   ]
+  },
+  "Huawei": {
+   "also": [
+    "Huawei Technologies",
+    "Huawei Device"
+   ]
+  },
+  "Hunter Douglas": {},
+  "IKEA": {
+   "also": [
+    "IKEA of Sweden"
+   ]
+  },
+  "Intel": {
+   "also": [
+    "Intel Corporate"
+   ]
+  },
+  "JetKVM": {},
+  "Juniper": {
+   "also": [
+    "Juniper Networks"
+   ]
+  },
+  "Kingston": {
+   "also": [
+    "Kingston Technology"
+   ]
+  },
+  "Lenovo": {
+   "also": [
+    "Lenovo Mobile Communication"
+   ]
+  },
+  "LG": {
+   "also": [
+    "LG Electronics",
+    "LG Innotek"
+   ]
+  },
+  "Logitech": {
+   "also": [
+    "Logitech Far East"
+   ]
+  },
+  "Micron": {
+   "also": [
+    "Micron Technology"
+   ]
+  },
+  "MikroTik": {
+   "also": [
+    "Mikrotikls",
+    "Routerboard.com",
+    "Routerboard"
+   ]
+  },
+  "Minisforum": {
+   "also": [
+    "Micro Computer (HK) Tech"
+   ]
+  },
+  "MSI": {
+   "also": [
+    "Micro-Star",
+    "Micro-Star International",
+    "Micro-Star INTL"
+   ]
+  },
+  "Netgear": {},
+  "Nokia": {
+   "also": [
+    "Nokia Solutions and Networks"
+   ]
+  },
+  "NVIDIA": {},
+  "Panasonic": {},
+  "Philips": {
+   "also": [
+    "Philips Electronics",
+    "Koninklijke Philips"
+   ]
+  },
+  "QNAP": {
+   "also": [
+    "QNAP Systems"
+   ]
+  },
+  "Raspberry Pi": {
+   "also": [
+    "Raspberry Pi Trading",
+    "Raspberry Pi Foundation"
+   ]
+  },
+  "Realtek": {
+   "also": [
+    "Realtek Semiconductor"
+   ]
+  },
+  "Reolink": {
+   "also": [
+    "Reolink Innovation",
+    "Reolink Digital Technology"
+   ]
+  },
+  "Ruckus": {
+   "also": [
+    "Ruckus Wireless"
+   ]
+  },
+  "Samsung": {
+   "also": [
+    "Samsung Electronics",
+    "Samsung Electro-Mechanics"
+   ]
+  },
+  "SanDisk": {},
+  "Schneider Electric": {
+   "also": [
+    "APC",
+    "American Power Conversion"
+   ]
+  },
+  "Seagate": {
+   "also": [
+    "Seagate Technology"
+   ]
+  },
+  "Shelly": {
+   "also": [
+    "Allterco",
+    "Allterco Robotics"
+   ]
+  },
+  "Signify": {
+   "also": [
+    "Philips Lighting",
+    "Philips Hue",
+    "Signify Netherlands"
+   ]
+  },
+  "Sonos": {},
+  "Sony": {
+   "also": [
+    "Sony Interactive Entertainment"
+   ]
+  },
+  "Supermicro": {
+   "also": [
+    "Super Micro Computer"
+   ]
+  },
+  "Synology": {},
+  "TerraMaster": {
+   "also": [
+    "Noontec"
+   ]
+  },
+  "TP-Link": {
+   "also": [
+    "TP-Link Systems",
+    "TP-Link Technologies"
+   ]
+  },
+  "Tuya": {
+   "also": [
+    "Tuya Smart"
+   ]
+  },
+  "Ubiquiti": {
+   "also": [
+    "Ubiquiti Networks",
+    "UBNT",
+    "UniFi"
+   ]
+  },
+  "Ugreen": {},
+  "Western Digital": {
+   "also": [
+    "WDC",
+    "WD"
+   ]
+  },
+  "Xiaomi": {
+   "also": [
+    "Xiaomi Communications",
+    "Beijing Xiaomi Mobile Software"
+   ]
+  },
+  "Yamaha": {},
+  "Yealink": {
+   "also": [
+    "Yealink Network Technology"
+   ]
+  },
+  "Zyxel": {
+   "also": [
+    "Zyxel Communications"
+   ]
+  }
+ }
+}

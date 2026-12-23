@@ -26,6 +26,7 @@
 !knowledge.json
 !adapters/*.json
 !model/catalog.json
+!model/makers.json
 !model/services.json
 !model/questions.json
 !model/exchange.schema.json

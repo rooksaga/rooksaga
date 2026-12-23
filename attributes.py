@@ -1,11 +1,48 @@
 """Names, types and units of attributes come from model/catalog.json. An app translates, it never names.
 
 A new attribute is a reviewed change to the catalog, see model/GOVERNANCE.md."""
-from model.validate import CATALOG
+import json
+import re
+import unicodedata
+
+from model.validate import BASE, CATALOG
 
 LIST = CATALOG["attributes"]
+MAKERS = json.loads((BASE / "makers.json").read_text())
 UNITS = CATALOG["units"]
 TYPES = {"string": str, "integer": int, "boolean": bool}
+
+
+def spelled(text, legal=False):
+    """A name without case, accents, signs and, if wanted, without the form of the company."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD",text.casefold()) if not unicodedata.combining(c)).replace(".","")
+    words = re.findall(r"[^\W_]+",plain)
+    while legal and len(words) > 1 and words[-1] in MAKERS["legal"]:
+        words.pop()
+    return "".join(words)
+
+
+KNOWN = {spelled(n,True):name for name,row in MAKERS["makers"].items() for n in (name,*row.get("also",[]))} | {spelled(name):name for name in MAKERS["makers"]}
+NOBODY = {spelled(n,True) for n in MAKERS["nobody"]}
+
+
+def maker(text):
+    """The agreed name of a maker. A name that is not in the list stays as it is, without the form of the company."""
+    text = " ".join(str(text or "").split())
+    short = spelled(text,True)
+    if not short or short in NOBODY:
+        return ""
+    if short in KNOWN or spelled(text) in KNOWN:
+        return KNOWN.get(short) or KNOWN[spelled(text)]
+    words = text.replace(",", " ").split()
+    while len(words) > 1 and spelled(words[-1]) in MAKERS["legal"]:
+        words.pop()
+    return " ".join(words)
+
+
+def agreed(name, value):
+    """A value as the model writes it. Only names from a list of the model change, everything else stays."""
+    return maker(value) if LIST.get(name,{}).get("known") == "makers" and isinstance(value,str) else value
 
 
 def similar(name):

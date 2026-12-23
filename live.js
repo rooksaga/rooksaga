@@ -27,7 +27,7 @@ function reportedFacts(card,ref){
    sure(dd,same.some(f=>f.state==='seen')?'observed':'unknown',[...new Set(same.map(f=>f.source))].join(', ')+(same.some(f=>f.state==='seen')?' · last seen '+date(last):''))
   }
   const how=add(box,'details');how.open=!!open;add(how,'summary','How this was found')
-  for(const f of rows)add(how,'p',measure.label(f.attribute)+' '+measure.shown(f.attribute,f.value)+' · '+f.source+', '+f.how)
+  for(const f of rows)add(how,'p',measure.label(f.attribute)+' '+measure.shown(f.attribute,f.value)+(f.said?' (it says “'+f.said+'”)':'')+' · '+f.source+', '+f.how)
  }).catch(e=>add(box,'small',e.message))
 }
 // One box for all tools together: how it is, what is known about it, and who said so.
