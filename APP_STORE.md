@@ -343,11 +343,12 @@ There are two types of agents. The way of signing in decides which one it is.
 Agents, and says how long a connection is valid, 30 days at first. Then each person
 connects their own under Personal access in the profile, in one of two ways:
 
-- **Personal key**, for assistants on a computer. It is shown once, only its hash is
+- **Personal key**, for every assistant that can send one. The page lists the steps
+  for each. It is shown once, only its hash is
   stored, and a new one under the same name replaces it. The access provider is not
   asked at each request: the role of the last sign-in on the web counts. A sign-in
   that is refused ends all keys of the person, and an administrator can end them.
-- **Signing in at the access provider**, for assistants on the web or phone. Access
+- **Signing in at the access provider**, for assistants that cannot send a key. Access
   tokens need a `scope` and the group list, and may last one hour at most, so a
   removed group ends access within an hour. After the defined time the person renews
   the connection in the profile. Here an assistant is told apart by the name it
@@ -381,7 +382,8 @@ which tool and which record, without the question's text or the answer.
 example behind a tunnel, until you decide otherwise. Without a proxy that adds
 HTTPS, a token travels readable.
 
-**Assistants on the web or phone** have no field for a key. They need the
+**Assistants on the web or phone** need an address that is open on the internet.
+Claude takes a personal key there. ChatGPT has no field for one and needs the
 sign-in. If a sign-in gate stands in front of Rooksaga, it must let exactly
 two addresses through: `/mcp` and
 `/.well-known/oauth-protected-resource/mcp`. Rooksaga checks every request to

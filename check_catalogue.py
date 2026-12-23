@@ -66,6 +66,9 @@ with patch.object(devicecatalogue,"fetch",fetch), patch.object(devicecatalogue,"
     # Another way to write it is the same model. What looks alike is one question for all of them. What has no entry stays as it is.
     q = open_(); assert set(q) == {"Radio 5"}, q
     assert q["Radio 5"]["devices"] == ["Attic","Roof","Yard"] and q["Radio 5"]["options"] == ["Sky-Radio-5","Sky-Radio-5-Max"], q
+    # Which spelling stands in the question never depends on the order of the records.
+    same = [dict(maker="Skylink",model=m,name=n) for m,n in (("radio-5","Yard"),("Radio 5","Roof"),("Radio 5","Attic"))]
+    with connect() as db: assert {catalogue.questions(db,tenant,o)[0]["model"] for o in (same,same[::-1])} == {"Radio 5"}
     # While typing: unfinished words, in any order, with the maker in either field and in any spelling. An exact name comes first.
     assert hits("rad 5","sky")[0] == ("Skylink","Radio 5") and ("Skylink","Sky-Radio-5-Max") in hits("max radio") and hits("skylink box") == [("Skylink","Box-01")]
     assert hits("u6+") == [("Starworks","U6+")] and hits("u6") == [("Starworks","U6+"),("Starworks","U6-Lens")] and hits("dome switch","Skylink Ltd")[0] == ("Skylink","Dome-Switch")

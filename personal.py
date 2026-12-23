@@ -188,18 +188,22 @@ def register_personal(app, identity, connect):
     @app.get("/me/assistants")
     def show(user=Depends(identity)):
         from agents import connected_provider, switched_on
+        from integrations import current, manager
         from mcp_server import PATH, origin
         settings = switched_on(connect)
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
             mine = connections(db,user.tenant,days(settings),user.subject)
+            state = current(db,user.tenant,"mcp")
         every = said.get(("",""),dict(state="suggest",revision=0))
         web = bool(settings and settings.get("client_id") and connected_provider())
         for m in mine:
             row = said.get((m["way"],m["program"]),dict(state="suggest",revision=0))
             m.update(state=row["state"],revision=row["revision"])
-        return dict(on=allowed(settings),days=days(settings),path=PATH,address=origin()+PATH if origin() else None,
-                    client_id=settings["client_id"] if web else None,suggests=role(user) == "administrator",
+        # What an administrator needs to allow it from this page.
+        rules = dict(ready=state["installed"] and state["enabled"],revision=state["revision"],days=days(state["settings"])) if manager(user) else None
+        return dict(on=allowed(settings),days=days(settings),path=PATH,address=origin()+PATH if origin() else None,rules=rules,
+                    client_id=settings["client_id"] if web else None,provider=bool(connected_provider()),suggests=role(user) == "administrator",
                     all=dict(state=every["state"],revision=every["revision"]),programs=mine)
 
     @app.post("/me/assistants")

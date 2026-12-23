@@ -101,6 +101,11 @@ def search(rows, maker, model):
     return list(result.values())
 
 
+def usual(texts):
+    """The spelling most of them use. The order of the records must not decide it."""
+    return min(set(texts),key=lambda t:(-texts.count(t),t))
+
+
 def questions(db, tenant, assets):
     """Models that look like one of the list but are written in another way. One question for all devices of a model."""
     index = listed(db,tenant)
@@ -111,7 +116,10 @@ def questions(db, tenant, assets):
         key = (made(r["maker"]),fold(r["model"]))
         if all(key) and key not in choices:
             groups.setdefault(key,[]).append(r)
-    rows = [dict(maker=g[0]["maker"],model=g[0]["model"],devices=sorted(r["name"] for r in g),options=alike(index,g[0]["maker"],g[0]["model"])) for g in groups.values()]
+    rows = []
+    for g in groups.values():
+        maker, model = usual([r["maker"] for r in g]), usual([r["model"] for r in g])
+        rows.append(dict(maker=maker,model=model,devices=sorted(r["name"] for r in g),options=alike(index,maker,model)))
     return sorted((r for r in rows if r["options"]),key=lambda r:(r["maker"].casefold(),r["model"].casefold()))
 
 
