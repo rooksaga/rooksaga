@@ -2,23 +2,28 @@
 
 An assistant of a person sees what the person sees and suggests in their name. It never gives a right. It saves nothing,
 except what its person accepts in a talk, if an administrator left exactly this one that much (proposals.settle).
-An administrator allows this and says how long a connection lasts. There are two ways in: a personal key from the
-profile, or signing in at the connected access provider. The person can narrow each one. Nothing here can widen it."""
-from datetime import timedelta
+An administrator allows this and says how long a connection lasts. The way in is a personal key from the profile. Once
+an access provider is set up for assistants it takes both: the sign-in there says who the person is, the key says which
+assistant asks. The person can narrow each one. Nothing here can widen it."""
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
 import secrets
+import time
 from typing import Literal
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import Principal, role
 
 PREFIX = "omp_"
+# Where the key goes when the sign-in needs the usual place.
+HEADER = "X-Rooksaga-Key"
 ORDER = ("off","read","suggest","accept")
 UNNAMED = "Unnamed program"
 MOST = 20
@@ -35,6 +40,46 @@ def allowed(settings):
 def days(settings):
     given = (settings or {}).get("personal_days")
     return given if given in DAYS else USUAL
+
+
+# A new key can be looked at again for ten minutes. Until then it stays in the memory of this process and nowhere else:
+# not in the database, not in a backup, and gone after a restart.
+AGAIN = 10*60
+_new = {}
+
+
+def remember(tenant, account, key, token, kind):
+    forget()
+    _new[key] = dict(tenant=tenant,account=account,token=token,kind=kind,ends=time.monotonic()+AGAIN,until=datetime.now(timezone.utc)+timedelta(seconds=AGAIN))
+
+
+def forget(key=None):
+    now = time.monotonic()
+    for k in [k for k,r in list(_new.items()) if k == key or r["ends"] <= now]:
+        _new.pop(k,None)
+
+
+def still_shown(tenant, account, key):
+    """The new key, only for the person who created it and only within the ten minutes."""
+    forget()
+    row = _new.get(key)
+    return row if row and (row["tenant"],row["account"]) == (tenant,account) else None
+
+
+class KeyMissing(Exception):
+    """Signed in, but without a valid key of the same person. Only somebody who signed in ever reads this."""
+    TEXT = f"You are signed in, but the personal key is missing, has ended or belongs to somebody else. Send it in the header {HEADER}. You create one under Personal access in your profile."
+
+
+def pair(settings):
+    """Whether it takes both, the key and the sign-in at the access provider."""
+    from agents import same_provider
+    return bool(settings) and bool(settings.get("client_id")) and same_provider(settings.get("issuer"))
+
+
+def alone(settings):
+    """Whether an administrator also lets assistants in that sign in but cannot send a key."""
+    return bool(settings) and settings.get("personal_alone") == "on"
 
 
 def program(agent):
@@ -122,11 +167,20 @@ def person_now(db, tenant, account, name):
     return None if entry and not entry["active"] else Principal(tenant,account,name,role(user))
 
 
+def with_key(db, tenant, account, token, settings):
+    """Which assistant asks for somebody who signed in, and what it may do. A key of somebody else is worth nothing."""
+    from agents import digest
+    row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant,days=days(settings),hash=digest(token))).fetchone() if token.startswith(PREFIX) and len(token) < 200 else None
+    if not row or row["over"] or row["account"] != account or not person_now(db,tenant,account,row["name"]):
+        raise KeyMissing()
+    return row["program"], smaller(chosen(db,tenant,account),"key",row["program"])
+
+
 def by_key(connect, token, settings):
-    """The assistant that shows a personal key, as a Caller, or None."""
+    """The assistant that shows a personal key, as a Caller, or None. Not enough once the sign-in is set up too."""
     from agents import Caller, digest, tenant
     from reading import audience
-    if not allowed(settings):
+    if not allowed(settings) or pair(settings):
         return None
     with connect() as db:
         row = db.execute(KEY_ROWS+"AND k.key_hash=%(hash)s",dict(tenant=tenant(),days=days(settings),hash=digest(token))).fetchone()
@@ -166,6 +220,8 @@ class Choice(BaseModel):
 class NewKey(BaseModel):
     model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
     program: str = Field(min_length=1,max_length=40,pattern=r"^[^\x00-\x1f]*$")
+    # Which steps the page shows with it.
+    kind: str = Field(default="other",pattern=r"^[a-z-]{1,20}$")
 
 
 class Rules(BaseModel):
@@ -173,6 +229,8 @@ class Rules(BaseModel):
     revision: int = Field(ge=0)
     on: bool
     days: int
+    # Not said means that it stays as it is.
+    alone: bool | None = None
 
 
 class Whose(BaseModel):
@@ -199,12 +257,13 @@ def register_personal(app, identity, connect):
         web = bool(settings and settings.get("client_id") and connected_provider())
         for m in mine:
             row = said.get((m["way"],m["program"]),dict(state="suggest",revision=0))
-            m.update(state=row["state"],revision=row["revision"])
+            fresh = still_shown(user.tenant,user.subject,m["key"]) if m["key"] and not m["over"] else None
+            m.update(state=row["state"],revision=row["revision"],shown_until=fresh and fresh["until"])
         # What an administrator needs to allow it from this page.
         rules = dict(ready=state["installed"] and state["enabled"],revision=state["revision"],days=days(state["settings"])) if manager(user) else None
         return dict(on=allowed(settings),days=days(settings),path=PATH,address=origin()+PATH if origin() else None,rules=rules,
-                    client_id=settings["client_id"] if web else None,provider=bool(connected_provider()),suggests=role(user) == "administrator",
-                    all=dict(state=every["state"],revision=every["revision"]),programs=mine)
+                    client_id=settings["client_id"] if web else None,provider=bool(connected_provider()),pair=pair(settings),alone=alone(settings),header=HEADER,suggests=role(user) == "administrator",
+                    all=dict(state=every["state"],revision=every["revision"]),programs=mine,most=KEYS)
 
     @app.post("/me/assistants")
     def choose(c:Choice,user=Depends(identity)):
@@ -251,10 +310,25 @@ def register_personal(app, identity, connect):
             if said.get(("key",new.program),{}).get("state") == "off":
                 db.execute("INSERT INTO personal_access(tenant,account,way,program,state) VALUES (%s,%s,'key',%s,'suggest')",(user.tenant,user.subject,new.program))
             row = db.execute("""INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at)
-                VALUES (%s,%s,%s,%s,%s,now()+%s) RETURNING expires_at""",
+                VALUES (%s,%s,%s,%s,%s,now()+%s) RETURNING id,expires_at""",
                 (user.tenant,digest(token),user.subject,shown(user.display_name),new.program,timedelta(days=days(settings)))).fetchone()
-        # Shown once. It cannot be read again.
-        return dict(token=token,program=new.program,until=row["expires_at"])
+        remember(user.tenant,user.subject,row["id"],token,new.kind)
+        return look(row["id"],new.program,row["expires_at"],user)
+
+    def look(key, program, until, user):
+        kept = still_shown(user.tenant,user.subject,key)
+        return JSONResponse(jsonable_encoder(dict(token=kept["token"],kind=kept["kind"],program=program,until=until,shown_until=kept["until"])),headers={"Cache-Control":"no-store"})
+
+    @app.post("/me/assistants/keys/{token}/show")
+    def once_more(token:int,user=Depends(identity)):
+        """The same key again, while it is new. Afterwards nobody can read it, also not an administrator."""
+        from agents import switched_on
+        settings = switched_on(connect)
+        with connect() as db:
+            row = next((k for k in keys(db,user.tenant,days(settings),user.subject) if k["id"] == token and not k["over"]),None)
+        if not allowed(settings) or not row or not still_shown(user.tenant,user.subject,token):
+            raise HTTPException(410,"This key can no longer be shown. Create a new one.")
+        return look(token,row["program"],row["until"],user)
 
     @app.post("/me/assistants/keys/{token}/end")
     def end(token:int,user=Depends(identity)):
@@ -262,6 +336,7 @@ def register_personal(app, identity, connect):
             if not db.execute("SELECT 1 FROM personal_key WHERE id=%s AND tenant=%s AND account=%s",(token,user.tenant,user.subject)).fetchone():
                 raise HTTPException(404,"You have no such key.")
             db.execute("INSERT INTO personal_key_end(key,actor) VALUES (%s,%s) ON CONFLICT DO NOTHING",(token,user.subject))
+        forget(token)
         return {"ended":True}
 
     def administrator(user=Depends(identity)):
@@ -278,7 +353,7 @@ def register_personal(app, identity, connect):
         with connect() as db:
             state = current(db,user.tenant,"mcp")
             return dict(installed=state["installed"],enabled=state["enabled"],revision=state["revision"],on=allowed(state["settings"]),days=days(state["settings"]),
-                        choices=DAYS,sign_in=bool(state["settings"].get("client_id") and connected_provider()),
+                        choices=DAYS,pair=pair(state["settings"]),alone=alone(state["settings"]),sign_in=bool(state["settings"].get("client_id") and connected_provider()),
                         connections=connections(db,user.tenant,days(state["settings"])))
 
     @app.post("/agents/personal")
@@ -294,7 +369,7 @@ def register_personal(app, identity, connect):
                 raise HTTPException(409,"Agent access changed, or is not installed in the App Store. Reload.")
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
                 VALUES (%s,'mcp',%s,'connect',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],
-                Jsonb(state["settings"] | dict(personal="on" if r.on else "off",personal_days=r.days))))
+                Jsonb(state["settings"] | dict(personal="on" if r.on else "off",personal_days=r.days) | ({} if r.alone is None else dict(personal_alone="on" if r.alone else "off")))))
         return {"saved":True}
 
     @app.post("/agents/personal/end")

@@ -341,18 +341,29 @@ There are two types of agents. The way of signing in decides which one it is.
 
 **Personal agents** are off until an administrator allows them under Settings,
 Agents, and says how long a connection is valid, 30 days at first. Then each person
-connects their own under Personal access in the profile, in one of two ways:
+connects their own under Personal access in the profile, up to ten, each with its own
+key and its own rights:
 
-- **Personal key**, for every assistant that can send one. The page lists the steps
-  for each. It is shown once, only its hash is
-  stored, and a new one under the same name replaces it. The access provider is not
-  asked at each request: the role of the last sign-in on the web counts. A sign-in
-  that is refused ends all keys of the person, and an administrator can end them.
-- **Signing in at the access provider**, for assistants that cannot send a key. Access
-  tokens need a `scope` and the group list, and may last one hour at most, so a
-  removed group ends access within an hour. After the defined time the person renews
-  the connection in the profile. Here an assistant is told apart by the name it
-  gives itself, which is a label and no proof. "All of them" covers every name.
+- **Personal key.** It says which assistant asks. The page lists the steps for each.
+  For ten minutes the person can look at a new key again. During that time it is only in
+  the memory of the program. Stored is its hash, so afterwards nobody can read it. A new
+  key under the same name replaces the old one. A sign-in on the web that is refused
+  ends all keys of the person, and an administrator can end them.
+- **Signing in at the access provider.** It says who the person is. As soon as a client
+  ID for assistants is entered, it takes both, from the same person. The sign-in goes
+  into the header `Authorization`, the key into `X-Rooksaga-Key`. A key alone gets 401.
+  A sign-in without the right key gets 403 and a sentence that says what is missing.
+  Before this starts, Rooksaga names the assistants that have only a key. Their keys
+  stay valid, and their person connects them again.
+- **Without an access provider** the key alone is enough. The same is true while no
+  client ID for assistants is entered.
+
+Access tokens of the provider need a `scope` and the group list, and may last one hour
+at most, so a removed group ends access within an hour.
+
+Some assistants, such as ChatGPT, cannot send a key. With an access provider they stay
+out, unless an administrator allows assistants without a key under Settings, Agents. Then
+such a program is told apart by the name it gives itself, which is a label and no proof.
 
 **Machine agents** are set up in the App Store, under Agent access. Add one with its
 name, who is responsible and its group. Then there are two ways in:
@@ -383,8 +394,7 @@ example behind a tunnel, until you decide otherwise. Without a proxy that adds
 HTTPS, a token travels readable.
 
 **Assistants on the web or phone** need an address that is open on the internet.
-Claude takes a personal key there. ChatGPT has no field for one and needs the
-sign-in. If a sign-in gate stands in front of Rooksaga, it must let exactly
+If a sign-in gate stands in front of Rooksaga, it must let exactly
 two addresses through: `/mcp` and
 `/.well-known/oauth-protected-resource/mcp`. Rooksaga checks every request to
 the first one, and the second one only says where to sign in. Everything else

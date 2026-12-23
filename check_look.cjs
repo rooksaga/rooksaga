@@ -153,7 +153,7 @@ async function habits(b){
   await kind.selectOption(way);const ready=await p.locator('button:text-is("Create key")').count(),why=await p.locator('text=cannot send a key').count(),id=await p.locator('input[aria-label="Client ID"]').count()
   if(ready+why+id!==1)say('Personal access','does not say how to connect '+way)
  }
- await p.route('**/me/assistants/keys',r=>r.fulfill({json:{program:'Desk',token:'example-key-0000',until:'2027-01-22T12:00:00Z'}}));await kind.selectOption('claude-code')
+ await p.route('**/me/assistants/keys',r=>r.fulfill({json:{program:'Desk',kind:'claude-code',token:'example-key-0000',until:'2027-01-22T12:00:00Z',shown_until:'2026-12-23T12:10:00Z'}}));await kind.selectOption('claude-code');if(!await p.locator('text=/up to 10, each with its own key/').count())say('Personal access','does not say that several can be connected')
  const make=p.locator('button:text-is("Create key")')
  if(await make.isEnabled()){
   p.once('dialog',d=>d.accept());await make.click();const cmd=p.locator('input[aria-label="Command"]');await cmd.waitFor()
