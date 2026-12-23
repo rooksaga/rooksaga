@@ -111,6 +111,8 @@ const measure=(()=>{
  // Text a person typed to the exact value that is stored. Throws a sentence they can act on.
  function read(name,text){
   const r=row(name),said=text.trim()
+  // A week of times without a zone means the zone of the person who types it.
+  if(r?.form==='hours'&&said&&!said.includes('('))return said+' ('+Intl.DateTimeFormat().resolvedOptions().timeZone+')'
   if(!r||r.type==='string')return said
   if(r.type==='boolean'){
    if(/^(yes|true)$/i.test(said))return true

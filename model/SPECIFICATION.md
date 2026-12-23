@@ -37,7 +37,7 @@ Some entries also say how records from different sources find each other. The ca
 - `glance` orders the few attributes that a person wants to see first. All others follow.
 - `through_host` marks what a virtual machine shares with the machine it runs on, such as a switch port.
 - A maker in makers.json can have `look_up`, its official page where a person looks up a device by its serial number. Software only shows the link. It never opens the page itself and never puts the number into the address.
-- `form` says what a text has to look like: `mac` for MAC addresses, `place` for an IP address or a host name, `range` for a network such as 192.0.2.0/24.
+- `form` says what a text has to look like: `mac` for MAC addresses, `place` for an IP address or a host name, `range` for a network such as 192.0.2.0/24, `hours` for a week of times with a time zone, such as Mon-Fri 17:00-23:00 (Europe/Copenhagen). What needs something else is available only while that runs.
 - `least` and `most` are the limits of a number.
 - `known` names a list of agreed names, such as makers.json for makers. Other spellings of the same maker count as the same value. What a source wrote stays in its record.
 - `list` marks a text with several values, separated by a comma and a space.

@@ -84,6 +84,11 @@ a target design is complete.
 - **A computer about itself** reports with a token that belongs to one CI and can
   do nothing else (`own_report.py`). `/report` and the program are the only
   addresses besides health and sign-in that need no signed-in person.
+- **Rest, planned outage, outage.** Operating times and the time to start are
+  facts like every other (`hours.py`). Outside of them something rests. A
+  maintenance belongs to one change and is a planned outage. Silence inside of the
+  operating times is an outage and is counted. What needs something else follows
+  it, by the relationships that count for impact.
 - **From the machine upwards.** `purpose.py` builds one chain for a machine:
   capability, service, software, machine, host. Software is a CI of its own, so an
   update or a move does not touch the service. A capability is proposed only where

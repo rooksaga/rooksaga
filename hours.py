@@ -1,0 +1,208 @@
+"""When something is meant to run or to be available. One line for a week, with its time zone:
+
+    Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen)
+
+It is an attribute like every other, for every kind of CI and from every source. What needs something else is available only
+while that runs, by the same relationships as for impact. This says what should be. Nothing is switched on or off by it.
+
+Three things are kept apart. Outside of its operating times something rests, and that is no outage. A maintenance window is a
+planned outage inside of them, it belongs to one change and has an end (care.py, "in maintenance"). Everything else that is
+silent inside of them is an outage, and it can be counted: the operating time that was missed."""
+from datetime import datetime, time, timedelta, timezone
+import re
+from zoneinfo import ZoneInfo
+
+NAME, STARTUP = "operating_times", "startup_seconds"
+DAYS = ("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
+DAY = 1440
+PART = re.compile(r"(?i)(daily|mon|tue|wed|thu|fri|sat|sun)(?:\s*-\s*(mon|tue|wed|thu|fri|sat|sun))?\s+(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)")
+GRACE = timedelta(minutes=20)    # Starting takes a while. This long at least, before anybody is called.
+AHEAD = 9                        # Days. A week, and what crosses its ends.
+LONG = 90                        # Days back that are counted.
+
+
+def parse(text):
+    """The zone, and for each day of the week its spans in minutes. A span over midnight belongs to the day it starts on."""
+    found = re.fullmatch(r"(.+?)\s*\(([\w/+-]+)\)",str(text).replace("–","-").strip())
+    if not found:
+        return None
+    try:
+        zone = ZoneInfo(found[2])
+    except (KeyError,ValueError,OSError):
+        return None
+    week = [[] for _ in DAYS]
+    for piece in found[1].split(","):
+        m = PART.fullmatch(piece.strip())
+        if not m:
+            return None
+        start, end = int(m[3])*60+int(m[4]), int(m[5])*60+int(m[6])
+        if int(m[4]) > 59 or int(m[6]) > 59 or start >= DAY or end > DAY or start == end:
+            return None
+        first = 0 if m[1].lower() == "daily" else DAYS.index(m[1].capitalize())
+        last = 6 if m[1].lower() == "daily" else DAYS.index(m[2].capitalize()) if m[2] else first
+        if m[1].lower() == "daily" and m[2]:
+            return None
+        for n in range((last-first)%7+1):
+            week[(first+n)%7].append((start,end if end > start else end+DAY))
+    return zone, [joined(spans) for spans in week]
+
+
+def joined(spans):
+    result = []
+    for a,b in sorted(spans):
+        if result and a <= result[-1][1]:
+            result[-1] = (result[-1][0],max(b,result[-1][1]))
+        else:
+            result.append((a,b))
+    return result
+
+
+def usual(text):
+    """The one way of writing it, so that two sources that mean the same say the same. None if it is something else."""
+    plan = parse(text)
+    if not plan:
+        return None
+    zone, week = plan
+    clock = lambda m:"24:00" if m == DAY else f"{m%DAY//60:02d}:{m%60:02d}"
+    parts, day = [], 0
+    while day < 7:
+        last = day
+        while last < 6 and week[last+1] == week[day]:
+            last += 1
+        name = "Daily" if (day,last) == (0,6) else DAYS[day] if day == last else DAYS[day]+"-"+DAYS[last]
+        parts += [f"{name} {clock(a)}-{clock(b)}" for a,b in week[day]]
+        day = last+1
+    return ", ".join(parts)+f" ({zone.key})"
+
+
+def times(text, now, back=AHEAD):
+    """The spans around now as moments. The clock on the wall counts, so a change to summer time moves no start."""
+    zone, week = parse(text)
+    today, found = now.astimezone(zone).date(), []
+    moment = lambda day,m:datetime.combine(day+timedelta(days=m//DAY),time(m%DAY//60,m%60),zone).astimezone(timezone.utc)
+    for n in range(-back,AHEAD+1):
+        day = today+timedelta(days=n)
+        found += [(moment(day,a),moment(day,b)) for a,b in week[day.weekday()]]
+    return joined(found)
+
+
+def both(one, two):
+    return [(max(a,c),min(b,d)) for a,b in one for c,d in two if max(a,c) < min(b,d)]
+
+
+def said(item, name):
+    if "resolved" in item:
+        return item["resolved"].get(name,{}).get("value")
+    return item.get("fields",{}).get(name)
+
+
+def plan_of(item):
+    return said(item,NAME)
+
+
+def beneath(state):
+    """What each thing needs directly, by the same rule as for impact."""
+    from impact import SPREAD
+    under = {}
+    for e in state["relation"].values():
+        if e["active"] and SPREAD.get(e["name"]) == "yes":
+            under.setdefault(e["subject"],[]).append(e["target"])
+    return under
+
+
+def startup(state, ref):
+    """From switching on until it can be used: first what it needs, then itself. Things beside each other start together,
+    so the longest way counts. None if nobody said how long anything takes."""
+    under, known = beneath(state), []
+
+    def way(key, seen):
+        own = said(state["item"][key],STARTUP)
+        if type(own) is int:
+            known.append(key)
+        return (own if type(own) is int else 0)+max((way(k,seen | {k}) for k in under.get(key,()) if k not in seen),default=0)
+    total = way(ref,{ref})
+    return timedelta(seconds=total) if known else None
+
+
+def needed(state, ref):
+    """Itself and everything it needs. First what is nearest."""
+    under, found = beneath(state), [ref]
+    for key in found:
+        found += [k for k in sorted(under.get(key,[])) if k not in found]
+    return found
+
+
+def meant(state, ref, now=None):
+    """Whether it is meant to run now, since when, until when, and who decides that. None if nothing says so."""
+    now = now or datetime.now(timezone.utc)
+    by = [(k,plan_of(state["item"][k])) for k in needed(state,ref)]
+    by = [(k,text) for k,text in by if text and parse(text)]
+    if not by:
+        return None
+    spans = times(by[0][1],now)
+    for _,text in by[1:]:
+        spans = both(spans,times(text,now))
+    zone = parse(by[0][1])[0]
+    inside = next(((a,b) for a,b in spans if a <= now < b),None)
+    before, after = [b for _,b in spans if b <= now], [a for a,_ in spans if a > now]
+    on, since, until = bool(inside), inside[0] if inside else max(before,default=None), inside[1] if inside else min(after,default=None)
+    takes = startup(state,ref)
+    allowed = max(GRACE,takes or GRACE)
+    # What decides now: of several, only those that are off themselves.
+    off = [k for k,text in by if not any(a <= now < b for a,b in times(text,now))]
+    return dict(next=("Runs until " if on else "Next start ")+say(until,now,zone).removeprefix("at ") if until else "",week=weekly(by[0][1]) if len(by) == 1 else None,on=on,since=since,until=until,late=on and now-since >= allowed,allowed=allowed,starts_in=round(takes.total_seconds()) if takes else None,
+                ready=since+takes if on and takes and now < since+takes else None,zone=zone.key,
+                by=[dict(item=k,name=state["item"][k]["name"],times=text) for k,text in by],off=[k for k in off if k != ref],
+                says=("Meant to run"+(" until "+say(until,now,zone) if until else "")) if on else "Off as planned"+(", starts "+say(until,now,zone) if until else ""),
+                missed="Should be running since "+say(since,now,zone).removeprefix("at ") if on else "")
+
+
+def missed(state, ref, since, now):
+    """How much operating time passed between two moments. Only that counts, not the time in which it was meant to rest."""
+    texts = [t for t in (plan_of(state["item"][k]) for k in needed(state,ref)) if t and parse(t)]
+    if not texts or since >= now:
+        return timedelta(0)
+    back = min((now-since).days+2,LONG)
+    spans = [(since,now)]
+    for text in texts:
+        spans = both(spans,times(text,now,back))
+    return sum((b-a for a,b in spans),timedelta(0))
+
+
+def weekly(text):
+    """Operating hours of a normal week."""
+    return round(sum(b-a for spans in parse(text)[1] for a,b in spans)/60)
+
+
+def moment(value):
+    """What a tool gives as "since": a time with a zone, or nothing that could be counted from."""
+    try:
+        found = value if isinstance(value,datetime) else datetime.fromisoformat(str(value).replace("Z","+00:00"))
+        return found if found.tzinfo else None
+    except ValueError:
+        return None
+
+
+def say(moment, now, zone):
+    there, here = moment.astimezone(zone), now.astimezone(zone)
+    days = (there.date()-here.date()).days
+    return {0:"at ",1:"tomorrow at ",-1:"yesterday at "}.get(days,f"{there:%a} at ")+f"{there:%H:%M}"
+
+
+def compared(state, ref, answer, now=None):
+    """The answer of a tool beside what is meant. Only for something that is off or silent. A problem on something that runs stays one."""
+    plan = meant(state,ref,now) if answer["state"] == "off" or answer.get("silent") else None
+    if not plan:
+        return answer
+    answer = dict(answer,silent=True)
+    now = now or datetime.now(timezone.utc)
+    since = moment(answer.get("since"))
+    lost = missed(state,ref,since,now) if since else timedelta(0)
+    if lost >= plan["allowed"]:
+        # Silent through times in which it was meant to run. Resting now does not make that good.
+        h = round(lost.total_seconds()/3600)
+        count = f", {h} operating hour{'' if h == 1 else 's'} missed" if h else ""
+        return dict(answer,state="problem",says=(plan["missed"] if plan["on"] else "Did not run when it should")+count,planned=False,missed_hours=h)
+    if not plan["on"]:
+        return dict(answer,state="off",says=plan["says"],since=None,planned=True)
+    return dict(answer,state="problem",says=plan["missed"],planned=False) if plan["late"] else dict(answer,state="off",since=None,says="Starting"+(", ready about "+say(plan["ready"],now,ZoneInfo(plan["zone"])).removeprefix("at ") if plan["ready"] else " since "+say(plan["since"],now,ZoneInfo(plan["zone"])).removeprefix("at ")),planned=True)

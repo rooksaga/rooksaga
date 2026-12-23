@@ -1124,10 +1124,12 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      if(hint.length)note.textContent='This is usually called '+hint.map(h=>'“'+measure.label(h)+'”').join(' or ')+' here.'
      return
     }
+    b.placeholder=row.example||'Value'
     if(!b.value||b.value===was&&name===k)return
     try{
      const value=measure.read(name,b.value)
      if(row.unit)note.textContent='Saved as '+measure.exact(name,value)+', shown as '+measure.shown(name,value)
+     else if(value!==b.value.trim())note.textContent='Saved as '+value
     }catch(e){note.textContent=e.message}
    }
    a.oninput=b.oninput=explain

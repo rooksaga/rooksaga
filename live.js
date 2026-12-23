@@ -37,7 +37,7 @@ const WORST=['problem','warning','off','noted','working','unknown']
 function liveView(box,ref){
  const head=add(box,'div','','live');add(head,'h2','Right now')
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
- let parts=[],wait=30,facts=[]
+ let parts=[],wait=30,facts=[],meant=null
  const from=who=>[...new Set(who)].join(', ')
  const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+a.says,a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
  function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
@@ -55,6 +55,13 @@ function liveView(box,ref){
    for(const x of says){const p=add(state,'p',x.text+' ','now '+x.state);add(p,'small',from(x.who))}
    for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+m+'” ');add(q,'small',p.source.title)}
   }else add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':parts.length?'No connected tool knows this CI. That does not mean that it works.':'No connected tool can answer for this CI.')
+  // When it is meant to run, and who decides that: itself, or something that it needs.
+  if(meant){
+   // The first line says how it is. Here stand only the times, and whose they are.
+   const own=meant.by.some(b=>b.item===ref),said=lead?.answer.item.planned
+   add(state,'p','Operating times · '+meant.by.map(b=>b.times+(b.item===ref?'':' · from '+b.name)).join(' and ')+(meant.week?' · '+meant.week+' hours a week':'')+(meant.starts_in?' · usable about '+measure.shown('startup_seconds',meant.starts_in)+' after switching on':''))
+   if(!said&&meant.next)add(state,'p',meant.next+(own||meant.on?'':', together with '+meant.by.filter(b=>meant.off.includes(b.item)).map(b=>b.name).join(', ')))
+  }
   for(const hint of new Set(answers.map(p=>p.answer.hint).filter(Boolean)))add(state,'p',hint,'tag')
   // The model says what a fact is called, how it is written and which ones come first. No tool and no fact is named here.
   const first=facts.filter(f=>f.glance),MOST=12
@@ -92,7 +99,7 @@ function liveView(box,ref){
  function start(p){p.asked=Date.now();return ask(p)}
  ;(async()=>{
   try{
-   staticFacts(ref,d=>{facts=d.facts;draw()}).catch(()=>{})
+   staticFacts(ref,d=>{facts=d.facts;meant=d.meant;draw()}).catch(()=>{})
    const {sources,seconds}=await api('/inventory/live/'+encodeURIComponent(ref))
    wait=seconds
    parts=sources.map(source=>({source,held:source.slow>0}))
