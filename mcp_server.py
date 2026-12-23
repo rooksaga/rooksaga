@@ -54,18 +54,23 @@ SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
 TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
-         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
+         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_asset": ("personal",), "propose_contract": ("personal",), "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
          "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "look_after": ("personal",), "answer_card": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
 
 
-SUGGESTS = {"propose_change","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
+SUGGESTS = {"propose_change","propose_asset","propose_contract","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
 # The page behind a card in a chat, by the open extension "MCP Apps". Its address changes with its content, so no client keeps an old one.
 HERE = Path(__file__).parent
 CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
 CARD_AT = "ui://rooksaga/card-"+sha256(CARD.encode()).hexdigest()[:12]+".html"
+
+
+# What a person asks for, and the tool for it. Many assistants look for a tool by its name only, so "about" says it as well.
+FOR = {"a CI, a relationship, or the end of a CI":"propose_change","an asset: a device that they own":"propose_asset","a contract: something they pay for regularly":"propose_contract",
+       "several of these about one thing at once":"propose_together","a location":"propose_locations","an article":"propose_article","a change to an article":"propose_article_change","who looks after a CI":"look_after"}
 
 
 def may(caller, tool):
@@ -201,7 +206,7 @@ def build(connect):
             ways={k:w["title"] for k,w in ways_for(c).items()},
             **(dict(how_to=ways.words(way,"what the person told you")) if way in ways_for(c) else {}),
             you=c.name,acting_as="assistant of a person" if c.person else "agent",signed_in_with=c.way,
-            profile=c.profile,may=text_for(c),
+            profile=c.profile,may=text_for(c),**(dict(to_suggest=can) if (can := {k:t for k,t in FOR.items() if may(c,t)}) else {}),
             version=os.getenv("BUILD_VERSION","local"),revision=os.getenv("BUILD_REVISION","unknown"),note=agent_read.NOTE))
 
     @tool("explain_term","What a word means","Plain meaning and an example of a term of configuration or service management, the same words people see on the pages. Leave term empty for all names.")
@@ -319,17 +324,34 @@ def build(connect):
 
     @tool("propose_together","Propose an asset, its CI, a contract, relationships and an article at once",
           "For what your person tells you about one thing. One yes saves all of it. Only what they said or showed you: leave out the parts and fields you do not know, or ask. "
-          "asset: a device they own, with where and when it was bought. It is a record of its own, so a device in use needs both, the asset and its CI. This is the only way to suggest an asset. "
-          "contract: something they pay for again and again or until a day, such as hosting, a domain or support, with who is paid and how it renews. A single purchase is no contract. It can stand alone, or pay for the CI. This is the only way to suggest a contract. "
+          "asset: a device they own, with where and when it was bought. It is a record of its own, so a device in use needs both, the asset and its CI. Only an asset: propose_asset. "
+          "contract: something they pay for again and again or until a day, such as hosting, a domain or support, with who is paid and how it renews. A single purchase is no contract. Only a contract: propose_contract. "
           "Look for the CI with search first: if it exists, give ci with its revision, otherwise new_ci. links: how this CI is related to others that exist. "
           "article: only if there is something worth knowing next time. Never put a price, serial number, address or payment detail into a name, purpose, reason, evidence or article.",True,card=("model","app"))
     async def propose_together(ctx:Context, reason:str, evidence:str, ci:str="", revision:int=0, new_ci:together.NewCI|None=None, asset:together.Device|None=None,
                                links:list[together.Link]|None=None, article:together.Text|None=None, contract:together.Deal|None=None) -> dict:
+        return await together_as(ctx,"propose_together",ci,revision,new_ci,asset,links or [],article,reason,evidence,contract)
+
+    async def together_as(ctx, tool, ci, revision, new_ci, asset, links, article, reason, evidence, contract):
         def work(c):
-            if len(links or []) > 20:
+            if len(links) > 20:
                 raise HTTPException(422,"At most 20 relationships at once.")
-            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links or [],article,reason,evidence,contract))
-        return await suggest(ctx,"propose_together",ci[:64],work)
+            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links,article,reason,evidence,contract))
+        return await suggest(ctx,tool,ci[:64],work)
+
+    @tool("propose_asset","Propose an asset",
+          "An asset is a device that your person owns, such as from an order or a receipt, with where and when it was bought, price, serial number and warranty. One yes saves it. "
+          "If it is in use, look for its CI with search and give ci with its revision. If there is no CI yet, use propose_together with new_ci. Without a CI it is in stock or ordered. "
+          "Only what they said or showed you: leave out what you do not know, or ask. Never put a price, serial number or address into a name, reason or evidence.",True,card=("model","app"))
+    async def propose_asset(ctx:Context, asset:together.Device, reason:str, evidence:str, ci:str="", revision:int=0) -> dict:
+        return await together_as(ctx,"propose_asset",ci,revision,None,asset,[],None,reason,evidence,None)
+
+    @tool("propose_contract","Propose a contract",
+          "A contract is something that your person pays for again and again or until a day, such as from an invoice for hosting, a domain, a subscription, insurance or support: who is paid, how it renews, until when it can be cancelled, and the price. "
+          "One yes saves it. A single purchase is no contract, that is an asset. ci: what it pays for, from search, with its revision. It can stand alone too. "
+          "Ask how it renews if you do not know. Never put a price, customer number, address or payment detail into a name, reason or evidence.",True,card=("model","app"))
+    async def propose_contract(ctx:Context, contract:together.Deal, reason:str, evidence:str, ci:str="", revision:int=0) -> dict:
+        return await together_as(ctx,"propose_contract",ci,revision,None,None,[],None,reason,evidence,contract)
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "
