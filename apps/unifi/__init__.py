@@ -28,7 +28,7 @@ ID=r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 PATHS=re.compile(rf"/v1/sites(?:/{ID}/(?:devices/{ID}/statistics/latest|(?:devices|networks)(?:/{ID})?|clients))?")
 WIRED="type.eq('WIRED')"
 # The documented interface names the switch of a device, but not the port. An older one does, without a promise that it stays.
-# Everything still works without it. Its answer covers every connected device. Only the port of a wired one already known is read.
+# Everything still works without it. Its answer covers every connected device. Only the port, the maker of the network card and the model of wired ones are read.
 OLDER="/proxy/network/api"
 OLDER_PATHS=re.compile(r"/s/[a-z0-9]{1,32}/stat/(?:sta|device)")
 PAGE,MOST=200,5000
@@ -131,6 +131,16 @@ def plugged(get,site):
     return found
 
 
+def made(get,site):
+    """By MAC address: who made the network card, and the model if this console recognizes one of its own products."""
+    import httpx
+    try:
+        rows=get(f"/s/{site['internalReference']}/stat/sta",older=True)["data"]
+        return {plain(r["mac"]):dict(card_maker=text(r.get("oui") or ""),model=text(r.get("product_model") or "") if r.get("product_line") else "") for r in rows if r.get("is_wired")}
+    except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+        return {}
+
+
 def networks(get,place):
     """Networks with their VLAN and address range. A console from before they were offered has none to report."""
     import httpx
@@ -227,12 +237,19 @@ def dots(settings):
     """The records with what this console knows about the cable: the other end, and the network of the address."""
     from attributes import accept
     rows,_,wired=read(settings)
+    cards={}
+    with opened(settings) as get:
+        for site in pages(get,"/v1/sites"):
+            cards|=made(get,site)
     by_ref,by_mac={r["ref"]:r for r in rows},{c["mac"]:c for c in wired}
 
     def add(row):
         cable=by_mac.get(row["external"],{}) if row["source"]=="unifi_clients" else row
         above,network=by_ref.get(cable.get("uplink")),by_ref.get(cable.get("network"))
-        more=dict(plugged_into=above["name"]+(f", port {cable['port']}" if cable.get("port") else "") if above else "",network=network["name"] if network else "")
+        more=dict(plugged_into=above["name"]+(f", port {cable['port']}" if cable.get("port") else "") if above else "",network=network["name"] if network else "",**(cards.get(row["external"],{}) if row["source"]=="unifi_clients" else {}))
+        # It knows models of its own only, so the maker is certain too.
+        if row["source"]=="unifi_clients" and more.get("model"):
+            more["maker"]="Ubiquiti"
         return dict(row,fields=row["fields"]|accept(more,more))
     return [add(r) for r in rows if r["source"]!="unifi_networks"]
 

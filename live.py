@@ -257,7 +257,12 @@ def register_live(app, identity, connect):
     @app.get("/live/now")
     def tools(user=Depends(identity)):
         with connect() as db:
-            return {"sources":able(db,user.tenant,True),"seconds":60}
+            result = {"sources":able(db,user.tenant,True),"seconds":60}
+            asked = dots.feeds(db,user.tenant)
+            old = bool(asked) and dots.due(db,user.tenant,asked) is not False
+        if old:
+            dots.later(connect,user.tenant)
+        return result
 
     @app.get("/live/now/{provider}")
     def together(provider:str,connection:str="",view:str="everything",user=Depends(identity)):

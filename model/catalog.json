@@ -452,6 +452,17 @@
         "ncpu"
       ]
     },
+    "processor": {
+      "label": "Processor",
+      "type": "string",
+      "meaning": "Name of the processor as its maker writes it",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "cpu_model",
+        "cpu_name"
+      ]
+    },
     "memory_bytes": {
       "label": "Memory",
       "type": "integer",
@@ -577,7 +588,8 @@
         "manufacturer",
         "vendor",
         "brand"
-      ]
+      ],
+      "known": "makers"
     },
     "model": {
       "label": "Model",
@@ -589,6 +601,18 @@
         "model_name",
         "model_id"
       ]
+    },
+    "card_maker": {
+      "label": "Maker of the network card",
+      "type": "string",
+      "meaning": "Company that the MAC address is registered to. It often made the whole device, but not always",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "oui",
+        "mac_vendor"
+      ],
+      "known": "makers"
     },
     "width_mm": {
       "label": "Width",

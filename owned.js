@@ -63,7 +63,14 @@ async function ownedView(root,page,inventory,opened='',note=''){
   f.party=select(box,'Responsible',people,a?.party||'');f.place=select(box,'Place',[['','Not said'],...places],a?.place||'')
   const more=fold(box,'Maker, purchase and warranty',a)
   if(from)add(box,'p','Maker and model come from a connected source. Price, serial number and warranty are not known there. You can add them now or later.')
-  f.maker=input(more,'Maker',a?.maker);f.model=input(more,'Model',a?.model);f.serial=input(more,'Serial number',a?.serial)
+  const told=k=>a?.clues?.find(c=>c.attribute===k)?.value||''
+  f.maker=input(more,'Maker',a?.maker||told('maker'));f.model=input(more,'Model',a?.model||told('model'))
+  // Agreed names are offered while typing. Any other name can be entered as well.
+  if(!document.getElementById('makers')){const names=add(document.body,'datalist');names.id='makers'}
+  const names=document.getElementById('makers');names.replaceChildren();for(const m of d.makers||[])add(names,'option').value=m
+  f.maker.setAttribute('list','makers')
+  if(a?.clues?.length)add(more,'small','Your tools say · '+clue(a.clues))
+  f.serial=input(more,'Serial number',a?.serial)
   f.quantity=input(more,'How many equal ones',a?.quantity||1,'number');f.quantity.min=1
   f.bought_on=input(more,'Bought on',a?.bought_on,'date');f.supplier=input(more,'Bought from',a?.supplier)
   f.amount=input(more,'Price',a?.amount==null?'':(a.amount/100).toFixed(2));f.currency=input(more,'Currency, such as EUR',a?.currency);f.currency.maxLength=3
@@ -140,8 +147,10 @@ async function ownedView(root,page,inventory,opened='',note=''){
    await again('Saved: '+v.name,made.record)
   }),'primary')
  }
+ const clue=list=>list.map(c=>c.label+' '+c.value+' ('+c.source+')').join(' · ')
  function assetCard(box,a){
   add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.model].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
+  if(a.clues?.length)add(box,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
   const whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record)
   if(whole)add(box,'p','Part of · '+whole.name)
   if(parts.length)add(box,'p','Parts · '+names(parts))

@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 
-from attributes import LIST
+from attributes import LIST, agreed
 from reconcile import signals
 from websites import host
 
@@ -317,9 +317,12 @@ def summary(state, facts, key):
     result = {}
     for row in rows:
         entry = LIST[row["attribute"]]
-        value = readable(row["value"]) if isinstance(row["value"],str) else row["value"]
+        value = agreed(row["attribute"],readable(row["value"])) if isinstance(row["value"],str) else row["value"]
+        if value == "":
+            continue
+        said = row["value"] if entry.get("known") and value != row["value"] else ""
         same = attribute(next(iter(signs(IDENTIFIES,{row["attribute"]:value})),("",str(value))))[1]
-        result.setdefault((row["attribute"],same),dict(row,value=value,glance=entry.get("glance",0),
+        result.setdefault((row["attribute"],same),dict(row,value=value,said=said,glance=entry.get("glance",0),
             note="the cable of "+(hosts[0] if hosts else "its host") if entry.get("through_host") and guest else ""))
     return sorted(result.values(),key=lambda r:(r["glance"] or 99,r["attribute"],r["state"] != "seen"))
 

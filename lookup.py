@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import owned
+from attributes import maker
 from integrations import manager
 
 STATUS = {"full":"All updates","security":"Security updates only","ended":"No more updates"}
@@ -33,6 +34,11 @@ def refuse(status, text):
 
 def fold(text):
     return re.sub(r"[\W_]+","",text).casefold()
+
+
+def made(text):
+    """One maker, however it is written."""
+    return fold(maker(text) or text)
 
 
 def words(text):
@@ -66,7 +72,7 @@ def sites(db, tenant):
     found = {}
     for r in db.execute("SELECT DISTINCT ON (maker,host) maker,host,active FROM maker_site WHERE tenant=%s ORDER BY maker,host,id DESC",(tenant,)):
         if r["active"]:
-            found.setdefault(r["maker"],set()).add(r["host"])
+            found.setdefault(made(r["maker"]),set()).add(r["host"])
     return found
 
 
@@ -75,7 +81,7 @@ def sure(row, known):
     b = row["found"]
     if not b or b["status"] in NOTHING:
         return "open", NOTHING[b["status"]] if b else ""
-    host, mine = host_of(b["link"]), known.get(fold(row["maker"]),set())
+    host, mine = host_of(b["link"]), known.get(made(row["maker"]),set())
     if belongs(host,mine):
         if same_model(row["model"],b["named"]):
             return "maker", "A page of the maker names exactly this model."
@@ -102,7 +108,7 @@ def read(db, tenant):
 
 
 def key_of(r):
-    return fold(r["maker"]), fold(r["model"])
+    return made(r["maker"]), fold(r["model"])
 
 
 def devices(everything):
@@ -150,7 +156,7 @@ def for_agent(connect, c):
             ask(db,c.tenant,"rooksaga",r["maker"],r["model"])
         rows, known = read(db,c.tenant), sites(db,c.tenant)
         wanted = [r for r in rows.values() if r["open"] and not r["found"] and key_of(r) in group]
-        return dict(questions=[dict(id=r["id"],maker=r["maker"],model=r["model"],pages_of_the_maker=sorted(known.get(fold(r["maker"]),()))) for r in wanted[:20]],
+        return dict(questions=[dict(id=r["id"],maker=r["maker"],model=r["model"],pages_of_the_maker=sorted(known.get(made(r["maker"]),()))) for r in wanted[:20]],
                     more=max(len(wanted)-20,0),answers=[*STATUS,*NOTHING],
                     rules="Look for a page of the maker that names exactly this model. If a site asks programs not to read it, do not read it and answer “ask a person” with the link. "
                           "Shops and forums are no evidence. If sources disagree or you are not sure, answer “not found” and say what you saw.")
@@ -202,7 +208,7 @@ def for_people(db, tenant):
         b, mine = r["found"], group[key_of(r)]
         host = host_of(b["link"]) if b else ""
         # One small question can make this answer count: is it a page of the maker?
-        site = host if level == "open" and b and b["status"] in STATUS and host and not belongs(host,known.get(fold(r["maker"]),set()) | LISTS) \
+        site = host if level == "open" and b and b["status"] in STATUS and host and not belongs(host,known.get(made(r["maker"]),set()) | LISTS) \
             and (same_model(r["model"],b["named"]) or line_of(r["model"],b["named"])) else ""
         now = {(x["updates"],x["updates_until"]) for _,x in mine}
         result.append(dict(id=r["id"],seen=r["seen"],maker=r["maker"],model=r["model"],since=r["since"],answered=bool(b),level=level if b else "",sure=SURE[level] if b else "",
@@ -252,7 +258,7 @@ def register_lookup(app, identity, connect):
             rows, missing = for_people(db,user.tenant)
             helpers = any("maintain" == allowed(db,user.tenant,a) for a in active_agents(db,user.tenant))
             known = sites(db,user.tenant)
-        names = {fold(r["maker"]):r["maker"] for r in rows}
+        names = {made(r["maker"]):r["maker"] for r in rows}
         return dict(rows=rows,missing=len(missing),helpers=helpers,sites=[dict(maker=names.get(m,m),host=h) for m,v in sorted(known.items()) for h in sorted(v)])
 
     @app.post("/lookups")
@@ -307,7 +313,7 @@ def register_lookup(app, identity, connect):
         """A person says which addresses belong to a maker."""
         with connect() as db:
             lock(db,user.tenant)
-            if (s.host in sites(db,user.tenant).get(fold(s.maker),())) == s.active:
+            if (s.host in sites(db,user.tenant).get(made(s.maker),())) == s.active:
                 refuse(409,"This is known already.")
-            db.execute("INSERT INTO maker_site(tenant,maker,host,active,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,fold(s.maker),s.host,s.active,user.subject))
+            db.execute("INSERT INTO maker_site(tenant,maker,host,active,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,made(s.maker),s.host,s.active,user.subject))
         return dict(saved=True)
