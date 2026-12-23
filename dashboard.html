@@ -1434,13 +1434,13 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  const list=add(root,'section','','panel items table'),none=add(root,'p','Nothing matches.')
  for(const [id,o] of entries(d.item).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
   if(page==='Services'&&root_(o.category)!=='Service')continue
-  const known=k=>o.resolved[k]?.value
+  const said=(d.reported?.[id]||[]),known=k=>o.resolved[k]?.value??said.find(([a])=>a===k)?.[1]
   const row=button(list,'',()=>show('Inventory',page==='Services'?page:'Items',id),'item')
   add(row,'strong',o.name)
   add(row,'small',d.class[o.category].name)
   add(row,'small',[path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':word(life(o))].filter(Boolean).join(' · '))
   row.dataset.life=life(o)
-  row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))])].join(' ').toLowerCase()
+  row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))]),...said.map(([k,v])=>measure.shown(k,v))].join(' ').toLowerCase()
  }
  if(!list.children.length)none.textContent='No reviewed CIs yet.'
  old.onchange=query.oninput=()=>{
@@ -1517,7 +1517,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     for(const f of v.facts)add(all,'small',f.feed+' · '+say(f.value)+' · '+(seen?'last seen ':'')+date(f.observed)).title=measure.exact(k,f.value)
    }
   }
-  if(!facts.children.length)add(box,'p','No details recorded.')
+  if(!facts.children.length)add(box,'p','No details recorded.').dataset.none='1'
+  if(life(o)!=='retired')reportedFacts(box,id)
   explain(fold(box,'About the class '+d.class[o.category].name),classGuide(o.category))
   if(life(o)!=='retired'){
    const hit=top(left,'Impact','impact')

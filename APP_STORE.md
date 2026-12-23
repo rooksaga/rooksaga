@@ -669,6 +669,17 @@ To take part, an app says one word for each kind of record in its manifest:
 - `leads_to`: the record is something else and points at the machine, such as a
   website that forwards to its address.
 
+What stays the same for a while, such as an address, a switch port, a domain name
+or a role, is kept in the database with its source, the reason and the time. A
+machine that is switched off keeps it, marked as not seen now. How a machine is
+right now, such as running or its load, is asked when somebody looks and never
+kept. The model decides which is which: `kind` is `state` for the second group.
+
+The tools are read after each check of a source, and when somebody opens a
+machine and the last reading is older than an hour. A tool that does not answer
+changes nothing. The inventory itself is not changed: what should be recorded is
+accepted in Discovery, as always.
+
 Nothing else is needed. `dots.py` joins the records of all connected apps, and
 the box "Right now" shows the result with source and reason. An app that knows
 more than its discovery list can offer `dots(settings)`, which returns the same

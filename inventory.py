@@ -507,6 +507,8 @@ def register_inventory(app, identity, connect):
             resolve(state)
             import ends
             software = ends.warnings(ends.read(db,user.tenant,state))
+            import dots
+            facts = dots.stored(db,user.tenant)
         import leaving
         warned = leaving.warnings(state,software)
         for key,item in state["item"].items():
@@ -514,7 +516,9 @@ def register_inventory(app, identity, connect):
             item["warnings"] = warned.get(key,[])
         defaults = {k:settings.get(k, v) for k,v in ALL_DEFAULTS.items()}
         choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
-        return dict(state, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
+        # What the tools report stands beside the recorded attributes and is searched with them. It is no part of the inventory.
+        said_by_tools = {key:[[f["attribute"],dots.readable(f["value"]) if isinstance(f["value"],str) else f["value"]] for f in rows] for key,rows in facts.items()}
+        return dict(state, reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
                     feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user))
 
     @app.get("/inventory/history/{kind}/{ref}")
@@ -574,6 +578,8 @@ def register_inventory(app, identity, connect):
         autopilot.after_run(connect,user.tenant,provider,connection,run_id,result)
         result.pop("judged")
         components.after_run(connect,user.tenant,user.subject,provider)
+        import dots
+        dots.later(connect,user.tenant)
         return result
 
     @app.get("/inventory/runs")
