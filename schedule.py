@@ -167,6 +167,7 @@ def worker(connect):
 
         def loop():
             import alerts
+            import catalogue
             import clock
             import ends
             import public_names
@@ -182,6 +183,7 @@ def worker(connect):
                     used.tick(connect)
                     alerts.tick(connect)
                     public_names.tick(connect)
+                    catalogue.tick(connect)
                 except Exception as exc:
                     log.error("Schedule not checked: %s", type(exc).__name__)
 
