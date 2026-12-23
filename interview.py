@@ -5,6 +5,7 @@ about and for nothing else, so "only the new ones" leaves the others open. Earli
 Two people who say different things are not averaged: both stay, until somebody who looks after it decides.
 An assistant can write down an answer. It is a draft that only its person sees, and it counts after the person saved it."""
 from datetime import date, timedelta
+import re
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 import personal
+import veil
 from auth import role
 from inventory import RELATION_LABELS, relation_key, resolve, retired, snapshot
 
@@ -107,7 +109,7 @@ def draft_of(r, user):
     writers = (user.subject,personal.actor(user.subject))
     last = next((e for e in reversed(r["moves"]) if e["action"] == "draft" and e["actor"] in writers),None)
     done = max((e["id"] for e in r["events"] if e["actor"] == user.subject),default=0)
-    return dict(said=last["said"],covers=[ref for ref in last["covers"] if ref in r["scope"]],via=last["via"],at=last["recorded_at"]) if last and last["id"] > done and last["said"] else None
+    return dict(said=last["said"],covers=[ref for ref in last["covers"] if ref in r["scope"]],where=(last["facts"] or {}).get("where",""),via=last["via"],at=last["recorded_at"]) if last and last["id"] > done and last["said"] else None
 
 
 def view(r, state, user, you, entries):
@@ -125,7 +127,7 @@ def view(r, state, user, you, entries):
                 draft=draft_of(r,user) if you else None,
                 parts=[dict(ref=ref,name=item(ref)["name"] if item(ref) else "Gone",revision=item(ref)["revision"] if item(ref) else 0,
                             status="gone" if not item(ref) or retired(state,ref) else p["status"],unknown_by=p["unknown"],
-                            claims=[dict(id=c["id"],said=c["said"],by=c["actor"],via=c["via"],at=c["recorded_at"],you=c["actor"] == user.subject,
+                            claims=[dict(id=c["id"],said=c["said"],where=(c["facts"] or {}).get("where",""),by=c["actor"],via=c["via"],at=c["recorded_at"],you=c["actor"] == user.subject,
                                          changed=bool(item(ref)) and c["base"].get(ref) != item(ref)["revision"]) for c in p["claims"]]) for ref,p in r["parts"].items()])
 
 
@@ -173,12 +175,24 @@ def pick(r, state, covers):
     return refs
 
 
-def write_down(connect, user, via, key, seen, said, covers):
+def place_of(text):
+    """Where it can be looked up: a place in words, or a link. Kept as it was said, and never opened from here."""
+    text = " ".join((text or "").split())
+    if len(text) > 300 or not text.isprintable():
+        refuse(422,"Say in at most 300 characters where it can be looked up.")
+    # A link that lets everybody in is a key, and a key does not belong here.
+    if "://" in text and (veil.SECRET.search(text) or re.search(r"://[^/\s]*@",text)):
+        refuse(422,"This link seems to hold a password or a key. Name the place in words instead.")
+    return text
+
+
+def write_down(connect, user, via, key, seen, said, covers, where=""):
     """An assistant writes down what its person said. Nobody else sees it, and it counts only after the person saved it."""
     from questions import lock
     said = said.strip()
     if not said or len(said) > 2000 or "\0" in said:
         refuse(422,"Write down what the person said, at most 2000 characters.")
+    where = place_of(where)
     with connect() as db:
         lock(db,user.tenant)
         r, you, state, _ = found(db,user,key)
@@ -188,8 +202,8 @@ def write_down(connect, user, via, key, seen, said, covers):
             refuse(409,"This question changed. Read it again with my_questions.")
         refs = pick(r,state,covers)
         before = draft_of(r,user)
-        if not before or (before["said"],before["covers"]) != (said,refs):
-            add(db,key,"draft",personal.actor(user.subject),said,refs,via=via)
+        if not before or (before["said"],before["covers"],before["where"]) != (said,refs,where):
+            add(db,key,"draft",personal.actor(user.subject),said,refs,facts=dict(where=where) if where else None,via=via)
     return dict(status="draft",question=str(key),note="Written down, not saved. Your person confirms it on the page, under My tasks.")
 
 
@@ -214,12 +228,13 @@ def put_aside(connect, user, via, key, seen, until):
 OFFERED = "What should be known about this?"
 
 
-def offer(connect, user, via, item, said, covers):
+def offer(connect, user, via, item, said, covers, where=""):
     """Something nobody asked for. It waits as a draft in the tasks of the person, and only they can save it."""
     from questions import lock, waiting
     said = said.strip()
     if not said or len(said) > 2000 or "\0" in said:
         refuse(422,"Write down what the person said, at most 2000 characters.")
+    where = place_of(where)
     with connect() as db:
         lock(db,user.tenant)
         state, _, _, rows = context(db,user.tenant)
@@ -239,7 +254,7 @@ def offer(connect, user, via, item, said, covers):
         db.execute("INSERT INTO question(id,tenant,item,item_revision,keys,text,why,asked_by,about,scope) VALUES (%s,%s,%s,%s,'{}',%s,%s,%s,%s,%s)",
                    (key,user.tenant,item,at,OFFERED,"You told it to your assistant. Is it right, and for all of these?",user.subject,Jsonb([dict(kind="item",ref=item,revision=at),dict(kind="offer",ref=item,revision=at)]),scope))
         add(db,key,"passed",user.subject,party=me["id"])
-        add(db,key,"draft",personal.actor(user.subject),said,scope,via=via)
+        add(db,key,"draft",personal.actor(user.subject),said,scope,facts=dict(where=where) if where else None,via=via)
     return dict(status="draft",question=str(key),note="Written down, not saved. Your person confirms it on the page, under My tasks.")
 
 
@@ -270,6 +285,8 @@ class Turn(BaseModel):
     base: dict[str,int] = Field(default_factory=dict,max_length=MOST_PARTS)
     until: date | None = None
     party: UUID | None = None
+    # Where it can be looked up, for an answer.
+    where: str = Field(default="",max_length=400)
     # For different statements: which one counts, by part.
     keep: dict[str,int] = Field(default_factory=dict,max_length=MOST_PARTS)
 
@@ -391,7 +408,7 @@ def register_interview(app, identity, connect):
                     said, draft = t.said.strip(), draft_of(r,user)
                     if not said:
                         refuse(422,"Write an answer, or choose “I don't know”.")
-                    add(db,question,"answered",user.subject,said,refs,base=now,request=t.request,via=draft["via"] if draft and draft["said"] == said else "")
+                    add(db,question,"answered",user.subject,said,refs,facts=dict(where=place) if (place := place_of(t.where)) else None,base=now,request=t.request,via=draft["via"] if draft and draft["said"] == said else "")
             if t.action in ("pass","withdraw"):
                 return dict(question=str(question),state=t.action)
             r, you, state, entries = found(db,user,question)
