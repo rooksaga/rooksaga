@@ -166,7 +166,7 @@ def ask(tenant, state, ref, source, more=None):
     result = dict(source,at=at,error=error,item=None,around=[],hint="")
     if error:
         return result
-    said = {k:hours.compared(state,k,a) for k,a in said.items()}
+    said = {k:hours.compared(state,k,a,runs=hours.awake(said)) for k,a in said.items()}
     own = said.get(ref)
     result.update(item=own,around=[dict(item=k,name=state["item"][k]["name"],how=how,needed=up,**said[k]) for k,how,up in near if k in said])
     if own:
@@ -195,7 +195,7 @@ def whole(tenant, state, keys, source, more=None):
     wanted = {k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys if machine(state,k)}
     at, said, error = question(tenant,source,wanted) if wanted else (datetime.now(timezone.utc),{},"")
     rows, rest = [], 0
-    said = {k:hours.compared(state,k,a) for k,a in said.items()}
+    said = {k:hours.compared(state,k,a,runs=hours.awake(said)) for k,a in said.items()}
     # Only what does not answer at all. Something that runs with a problem of its own is never hidden behind another.
     failing = {k for k,a in said.items() if (a["state"] == "off" or a.get("silent")) and not a.get("planned")}
     along = {}

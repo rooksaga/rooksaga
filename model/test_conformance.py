@@ -54,7 +54,7 @@ class Exchange(unittest.TestCase):
             self.assertEqual(len({row["label"].casefold() for row in rows.values()}), len(rows))
         self.assertEqual(list(CATALOG["states"]), ["planned", "active", "phasing-out", "dormant", "archived", "retired"])
         # What lasts and what the clock says are two levels, and no word stands in both.
-        self.assertEqual(list(CATALOG["now"]), ["running", "resting", "maintenance"])
+        self.assertEqual(list(CATALOG["now"]), ["running", "resting", "on-demand", "maintenance"])
         self.assertFalse(set(CATALOG["now"]) & set(CATALOG["states"]))
 
     def test_questions(self):

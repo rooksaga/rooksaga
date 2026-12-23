@@ -86,7 +86,7 @@ a target design is complete.
   addresses besides health and sign-in that need no signed-in person.
 - **Two levels, and what is seen.** The lifecycle is chosen by a person and lasts:
   planned, active, phasing out, dormant, archived, retired (`care.state_of`). What
-  something should do now follows from the clock: running, resting or in
+  something should do now follows from the clock: running, resting, on demand or in
   maintenance (`planned.should`). It comes from operating times and planned
   outages, is never written, and so nothing has to be switched back. What the
   tools see is a third thing and is compared with it (`hours.compared`). A planned
@@ -108,7 +108,9 @@ a target design is complete.
   facts like every other (`hours.py`). Outside of them something rests. A
   maintenance belongs to one change and is a planned outage. Silence inside of the
   operating times is an outage and is counted. What needs something else follows
-  it, by the relationships that count for impact.
+  it, by the relationships that count for impact. "On demand" instead of a week
+  means that being off is no outage at any time, and nothing is counted. What needs
+  it is excused too, but only until a tool sees the thing itself running.
 - **From the machine upwards.** `purpose.py` builds one chain for a machine:
   capability, service, software, machine, host. Software is a CI of its own, so an
   update or a move does not touch the service. A capability is proposed only where

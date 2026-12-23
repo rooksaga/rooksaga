@@ -515,7 +515,7 @@
   },
   "operating-times": {
    "name": "Operating times",
-   "says": "The hours in which something is meant to run or to be available, week by week. Outside of them it rests, and that is no outage.",
+   "says": "The hours in which something is meant to run, week by week. Outside of them it rests, and that is no outage. “On demand” means that it runs only when somebody needs it.",
    "example": "The picture store runs from 17:00 to 23:00 on weekdays. At noon it is off, and everything is as it should be.",
    "also": [
     "service hours",
