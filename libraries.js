@@ -32,11 +32,11 @@ async function librariesView(root,lessons,focus){
   const said=add(row,'p',l&&!l.active?'Retired.':'');said.setAttribute('role','alert')
   const save=(active,note)=>async()=>{if(!name.value.trim()){said.textContent='Enter a name.';name.focus();return}
    const audience=picks.filter(([,c])=>c.checked).map(([a])=>a.id),more=active?audience.filter(id=>!l?.active||!l.audience.includes(id)):[],less=l?.active?l.audience.filter(id=>!active||!audience.includes(id)):[],called=ids=>ids.map(id=>d.audiences.find(a=>a.id===id)?.name||'a former audience').join(', ')
-   if((more.length||less.length)&&!confirm([more.length&&called(more)+' can read '+(l?.count?'the '+l.count+' articles':'everything')+' in “'+name.value+'” from now on.',less.length&&called(less)+' can no longer read it.'].filter(Boolean).join('\n')))return
+   if((more.length||less.length)&&!await askFirst([more.length&&called(more)+' can read '+(l?.count?'the '+l.count+' articles':'everything')+' in “'+name.value+'” from now on.',less.length&&called(less)+' can no longer read it.'].filter(Boolean).join('\n')))return
    try{const made=await api('/knowledge/libraries',{library:l?.library||null,revision:l?.revision||0,name:name.value,description:text.value,active,audience,contact:helper.value,opens:!!more.length});await go(l?now:made.library,note)}catch(e){said.textContent=e.message}}
   const tools=add(row,'div','','tools')
   button(tools,l?(l.active?'Save library':'Use it again'):'Add library',save(true,'Library saved.'))
-  if(l?.active&&l.library!==d.first)button(tools,'Retire',()=>{if(confirm('Retire “'+l.name+'”? Its '+l.count+' articles stay readable, and no new ones can be moved there.'))save(false,'Library retired.')()})
+  if(l?.active&&l.library!==d.first)button(tools,'Retire',async()=>{if(await askFirst('Retire “'+l.name+'”? Its '+l.count+' articles stay readable, and no new ones can be moved there.'))save(false,'Library retired.')()})
  }
 }
 async function browseLibrary(root,library,d,at,by=''){
@@ -118,6 +118,6 @@ async function libraryOf(box,article){
  line.hidden=!readers(before,false).length
  team.onchange=pick.onchange=async()=>{
   const more=readers(pick.value,team.checked).filter(a=>!readers(before,held).includes(a)).map(id=>d.audiences.find(a=>a.id===id)?.name||'a former audience')
-  if(more.length&&!confirm(more.join(', ')+' can read this article from now on.')){pick.value=before;team.checked=held;return}
+  if(more.length&&!await askFirst(more.join(', ')+' can read this article from now on.')){pick.value=before;team.checked=held;return}
   try{await api('/knowledge/articles/'+article+'/library',{before,library:pick.value,team_only:team.checked,opens:!!more.length});said.textContent='Saved. The text and its approval stay as they are.';d.team_only=[...d.team_only.filter(x=>x!==article),...(team.checked?[article]:[])];d.of[article]=pick.value;box.replaceChildren();libraryOf(box,article)}catch(e){said.textContent=e.message;pick.value=before;team.checked=held}}
 }

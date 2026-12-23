@@ -67,7 +67,7 @@ async function peopleView(root,note=''){
    button(box,'Connect',run(said,async()=>{
     if(!pick.value)throw Error('Choose who this is.')
     const x=docs.directory[pick.value]
-    if(x&&!confirm('Connect the sign-in “'+a.name+'” to '+x.name+'? Whoever signs in with it sees what '+x.name+' looks after.'))throw Error('Not connected.')
+    if(x&&!await askFirst('Connect the sign-in “'+a.name+'” to '+x.name+'? Whoever signs in with it sees what '+x.name+' looks after.'))throw Error('Not connected.')
     await api('/people/accounts',{account:a.account,revision:a.id,action:x?'link':'new',...(x?{person:x.id}:{name:name.value})})
     await loadNames();if(a.you)showProfile(await api('/auth/me'))
     return 'Connected.'
@@ -143,7 +143,7 @@ async function peopleView(root,note=''){
     if(right)add(row,'p','Role at the latest sign-in: '+word(right.role)+', through '+([...right.groups.map(id=>docs.directory[id]).filter(g=>g?.role===right.role).map(g=>g.name),...(right.base===right.role?['the sign-in app']:[])].join(' and ')||'a group that changed since')+'.')
     const said=status(row)
     if(!a.locked)button(row,'Undo this link',run(said,async()=>{
-     if(!confirm('Undo the link? The person keeps their role, but no longer counts as '+entry.name+'.'))throw Error('Nothing changed.')
+     if(!await askFirst('Undo the link? The person keeps their role, but no longer counts as '+entry.name+'.'))throw Error('Nothing changed.')
      await api('/people/accounts',{account:a.account,revision:a.id,action:'unlink'})
      await loadNames();if(a.you)showProfile(await api('/auth/me'))
      return 'Link undone.'
@@ -173,11 +173,11 @@ async function peopleView(root,note=''){
   button(box,entry.id?'Save':'Add '+entry.kind,run(said,async()=>{
    need([name])
    const left=active&&entry.active&&!active.checked?duties(entry.id).filter(d=>!d.through):[]
-   if(left.length&&!confirm(entry.name+' still looks after:\n\n'+left.slice(0,10).map(d=>'• '+d.text).join('\n')+(left.length>10?'\n… and '+(left.length-10)+' more':'')+'\n\nChoose someone else for these, or they have nobody. Deactivate anyway?'))throw Error('Nothing changed.')
+   if(left.length&&!await askFirst(entry.name+' still looks after:\n\n'+left.slice(0,10).map(d=>'• '+d.text).join('\n')+(left.length>10?'\n… and '+(left.length-10)+' more':'')+'\n\nChoose someone else for these, or they have nobody. Deactivate anyway?'))throw Error('Nothing changed.')
    const more=purpose?.read(),on=active?active.checked:true
    if(entry.role||more?.role){
     const lines=entry.id?effect(entry,{...more,active:on}):[]
-    if(!confirm((lines.length?'This changes the role of:\n\n'+lines.join('\n'):'Nobody who signed in before changes their role.')+(on&&more.role?'\n\nEveryone in “'+more.external+'” at the access provider gets '+word(more.role)+'. Rooksaga cannot list them beforehand.':'')+'\n\nIt counts from each person’s next sign-in renewal, after 15 minutes at most. Save?'))throw Error('Nothing changed.')
+    if(!await askFirst((lines.length?'This changes the role of:\n\n'+lines.join('\n'):'Nobody who signed in before changes their role.')+(on&&more.role?'\n\nEveryone in “'+more.external+'” at the access provider gets '+word(more.role)+'. Rooksaga cannot list them beforehand.':'')+'\n\nIt counts from each person’s next sign-in renewal, after 15 minutes at most. Save?'))throw Error('Nothing changed.')
    }
    await api('/directory',{...more,...(entry.id?{id:entry.id,revision:entry.revision}:{}),kind:entry.kind,name:name.value,active:on,members:members.filter(([,c])=>c.checked&&!more?.role).map(([id])=>id)})
    await loadNames()

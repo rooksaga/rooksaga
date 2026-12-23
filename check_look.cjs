@@ -38,6 +38,7 @@ function look(){
 async function open(b,kind){
  const [width,height,colorScheme]=WINDOWS[kind]
  const c=await b.newContext({viewport:{width,height},colorScheme,bypassCSP:true,httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000)
+ p.on('dialog',d=>{say('Questions','the browser asks “'+d.message()+'”, and it may suppress that');d.accept()})
  p.on('pageerror',e=>say(kind,String(e).slice(0,200)))
  p.on('request',r=>{if(!/^(data|blob):/.test(r.url())&&!r.url().startsWith(url))say(kind,'asks another server: '+r.url())})
  await p.goto(url,{waitUntil:'networkidle'})
@@ -95,6 +96,12 @@ async function pages(b,kind){
 }
 // What a person does with the menu, the choice of day and night, and an impatient finger.
 async function habits(b){
+ // A question belongs to the page, and only Continue is a yes.
+ {const p=await open(b,'phone'),ask=(...a)=>p.evaluate(a=>{window.told=undefined;askFirst(...a).then(x=>window.told=x)},a),told=()=>p.evaluate(()=>window.told),box=p.locator('dialog.asks')
+  for(const [how,want] of [[()=>box.locator('button:text-is("Continue")').click(),true],[()=>box.locator('button:text-is("Cancel")').click(),false],[()=>p.keyboard.press('Escape'),false]]){
+   await ask('End it now?\nSecond line');if(!await box.locator('p:text-is("Second line")').isVisible())say('Questions','shows only the first line');await how();await p.waitForTimeout(100);if(await told()!==want||await box.count())say('Questions','takes a wrong answer: '+await told())}
+  await ask('Describe it','What it shows');await box.locator('input').fill('A dome');await p.keyboard.press('Enter');await p.waitForTimeout(100);if(await told()!=='A dome')say('Questions','loses the words: '+await told())
+  await p.context().close()}
  let p=await open(b,'desk')
  const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(text.test?!text.test(now):now!==text)say(what,'shows '+now+' instead of '+text)}
  await p.click('nav [data-area=Inventory]');await want('Configuration items','Menu')
@@ -106,7 +113,7 @@ async function habits(b){
  const waiting=()=>p.textContent('.chip[data-kind=Duplicates]'),before=await waiting();await p.click('.decide article:not(.done):visible >> text=Accept');await p.waitForSelector('.decide article.done >> text=Undo decision')
  await p.waitForTimeout(600);if(await waiting()===before)say('Decisions','the number stays at '+before);await p.click('.decide article.done >> text=Undo decision');await p.waitForTimeout(800);if(await waiting()!==before)say('Decisions','undo does not bring it back: '+await waiting())
  // A form with the keyboard alone: open, save empty, see what is missing, fill in, save.
- p.on('dialog',d=>d.accept());await p.evaluate(()=>show('Inventory','Items'));await p.waitForTimeout(500);await p.focus('text=Add CI');await p.keyboard.press('Enter');await p.waitForSelector('dialog.sheet[open]')
+ await p.evaluate(()=>show('Inventory','Items'));await p.waitForTimeout(500);await p.focus('text=Add CI');await p.keyboard.press('Enter');await p.waitForSelector('dialog.sheet[open]')
  const at=()=>p.evaluate(()=>document.activeElement.parentElement.textContent),name='Dome lamp '+Date.now()%100000
  await p.focus('dialog.sheet[open] .primary');await p.keyboard.press('Enter');if(!/^Name.*fill this in/.test(await at()))say('Add CI','does not go to the first missing field: '+await at())
  await p.keyboard.type(name);await p.focus('dialog.sheet[open] .primary');await p.keyboard.press('Enter');if(!/^Purpose/.test(await at()))say('Add CI','does not go on to Purpose: '+await at())
@@ -156,7 +163,7 @@ async function habits(b){
  await p.route('**/me/assistants/keys',r=>r.fulfill({json:{program:'Desk',kind:'claude-code',token:'example-key-0000',until:'2027-01-22T12:00:00Z',shown_until:'2026-12-23T12:10:00Z'}}));await kind.selectOption('claude-code');if(!await p.locator('text=/up to 10, each with its own key/').count())say('Personal access','does not say that several can be connected')
  const make=p.locator('button:text-is("Create key")')
  if(await make.isEnabled()){
-  p.once('dialog',d=>d.accept());await make.click();const cmd=p.locator('input[aria-label="Command"]');await cmd.waitFor()
+  await make.click();const cmd=p.locator('input[aria-label="Command"]'),again=p.locator('dialog.asks button:text-is("Continue")');await cmd.or(again).first().waitFor();if(await again.count())await again.click();await cmd.waitFor()
   if((await cmd.inputValue()).includes('example-key'))say('Personal access','puts the key into the command, where the terminal keeps it')
   await p.click('button:text-is("Done")');await kind.waitFor();if(await p.locator('input[aria-label="Key"]').count())say('Personal access','shows the key a second time')
  }

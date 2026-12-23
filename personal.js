@@ -70,7 +70,7 @@ async function personalAccess(root,note='',fresh=null){
   pick.value=now.state
   const said=alertIn(box)
   pick.onchange=async()=>{
-   if(pick.value==='accept'&&!confirm('Let '+program+' save what you accept? Rooksaga cannot see your talk. It relies on '+program+' to show you everything and to wait for your yes. The history names you and '+program+'.')){pick.value=now.state;return}
+   if(pick.value==='accept'&&!await askFirst('Let '+program+' save what you accept? Rooksaga cannot see your talk. It relies on '+program+' to show you everything and to wait for your yes. The history names you and '+program+'.')){pick.value=now.state;return}
    try{await api('/me/assistants',{way,program,state:pick.value,revision:now.revision});await again(text[pick.value])}catch(e){said.textContent=e.message;pick.value=now.state}}
   return said
  }
@@ -110,9 +110,9 @@ async function personalAccess(root,note='',fresh=null){
    step('Put address and key into '+(kind.name||'the assistant')+(d.pair?', then sign in at your access provider and accept':'')+'. The next page shows you how, step by step.')
    step('Ask it something, such as “What do you find in Rooksaga?”.')
    const name=add(add(place,'label','Name, so that you recognize it later'),'input');name.maxLength=40;name.value=kind.name;name.placeholder='For example: My assistant'
-   const said=alertIn(place),make=button(add(place,'div','','tools'),'Create key',()=>{
+   const said=alertIn(place),make=button(add(place,'div','','tools'),'Create key',async()=>{
     const program=name.value.trim();if(!program){said.textContent='Enter a name, so that you recognize it later.';name.focus();return}
-    if(d.programs.some(p=>p.way==='key'&&!p.over&&p.program===program)&&!confirm(program+' has a key already. Create a new one? The old one ends.'))return
+    if(d.programs.some(p=>p.way==='key'&&!p.over&&p.program===program)&&!await askFirst(program+' has a key already. Create a new one? The old one ends.'))return
     makeKey(program,said,pick.value)
    },d.on?'primary':'')
    make.disabled=!d.on
@@ -133,9 +133,9 @@ async function personalAccess(root,note='',fresh=null){
   const said=p.over?alertIn(row):choose(row,'What '+p.program+' may do',p,p.way,p.program,{accept:p.program+' can save what you accept in your talk.',suggest:p.program+' can suggest. You accept on the page.',read:p.program+' can only read now.',off:p.program+' gets nothing from its next question on.'})
   const tools=add(row,'div','','tools')
   if(p.shown_until&&!fresh)button(tools,'Show the key · until '+measure.clock(p.shown_until),async()=>{try{await again('',await api('/me/assistants/keys/'+p.key+'/show',{}))}catch(e){said.textContent=e.message}})
-  if(d.on&&key)button(tools,p.over?'Connect again':'New key',()=>{if(p.over||confirm('Create a new key for '+p.program+'? The one it uses now ends.'))makeKey(p.program,said)}).setAttribute('aria-label',(p.over?'Connect again: ':'New key: ')+p.program)
+  if(d.on&&key)button(tools,p.over?'Connect again':'New key',async()=>{if(p.over||await askFirst('Create a new key for '+p.program+'? The one it uses now ends.'))makeKey(p.program,said)}).setAttribute('aria-label',(p.over?'Connect again: ':'New key: ')+p.program)
   if(d.on&&!key)button(tools,p.over?'Connect again':'Renew',async()=>{try{await api('/me/assistants',{way:p.way,program:p.program,state:p.over&&p.state==='off'?'suggest':p.state,revision:p.revision,renew:true});await again(p.program+' is connected for '+d.days+' days.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label',(p.over?'Connect again: ':'Renew: ')+p.program)
-  if(key)button(tools,'End',async()=>{if(!confirm('End the access of '+p.program+'? Its key stops working at once.'))return;try{await api('/me/assistants/keys/'+p.key+'/end',{});await again(p.program+' is disconnected.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End: '+p.program)
+  if(key)button(tools,'End',async()=>{if(!await askFirst('End the access of '+p.program+'? Its key stops working at once.'))return;try{await api('/me/assistants/keys/'+p.key+'/end',{});await again(p.program+' is disconnected.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End: '+p.program)
  }
  if(d.programs.some(p=>p.way==='provider'))add(list,'p','After signing in at the access provider, the name is what the program calls itself. To be sure that nobody asks for you, choose “Nothing” for all of them, and remove the access there too.')
  choose(add(list,'div','','decision'),'All of them, also new ones',d.all,'','',{suggest:'Your assistants can ask for you.',read:'All of your assistants can only read now.',off:'No assistant can ask for you any more.'})
@@ -168,8 +168,8 @@ async function personalAgents(root,note=''){
   const said=add(box,'p');said.setAttribute('role','alert')
   const save=async(on,text)=>{try{await api('/agents/personal',{revision:d.revision,on,days:+last.value});await again(text)}catch(e){said.textContent=e.message;last.value=d.days}}
   if(d.on)last.onchange=()=>save(true,'Saved.')
-  button(add(box,'div','','tools'),d.on?'Stop personal agents':'Allow personal agents',()=>{
-   if(d.on&&!confirm('Stop all personal agents? None of them gets an answer any more. Allowing them again brings back those that are still valid.'))return
+  button(add(box,'div','','tools'),d.on?'Stop personal agents':'Allow personal agents',async()=>{
+   if(d.on&&!await askFirst('Stop all personal agents? None of them gets an answer any more. Allowing them again brings back those that are still valid.'))return
    save(!d.on,d.on?'Stopped. No personal agent gets an answer.':'Allowed. Everybody finds this under Personal access in their profile.')
   },d.on?'':'primary')
   add(box,'p',d.pair?'It takes both: the personal key and the sign-in at the connected access provider.':'The personal key is enough. Once the sign-in for assistants is set up under Agent access, it takes both.')
@@ -187,7 +187,7 @@ async function personalAgents(root,note=''){
    const row=add(list,'div','','decision'),mine=d.connections.filter(c=>c.account===who);add(row,'strong',personName(who))
    for(const c of mine)add(row,'p',c.program+' · '+(c.way==='key'?'key':'sign-in')+' · '+(c.over?'ended ':'until ')+date(c.until)+' · '+(c.used?'last asked '+date(c.used):'has not asked yet'),c.over?'tag':'')
    const said=add(row,'p');said.setAttribute('role','alert')
-   if(mine.some(c=>c.way==='key'))button(row,'End all keys',async()=>{if(!confirm('End all keys of '+personName(who)+'? These assistants stop at once.'))return;try{await api('/agents/personal/end',{account:who});await again('The keys of '+personName(who)+' ended.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End all keys of '+personName(who))
+   if(mine.some(c=>c.way==='key'))button(row,'End all keys',async()=>{if(!await askFirst('End all keys of '+personName(who)+'? These assistants stop at once.'))return;try{await api('/agents/personal/end',{account:who});await again('The keys of '+personName(who)+' ended.')}catch(e){said.textContent=e.message}}).setAttribute('aria-label','End all keys of '+personName(who))
   }
  }
  const machine=add(root,'section','','invbox');add(machine,'h2','Machine agents')

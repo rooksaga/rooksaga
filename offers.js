@@ -35,7 +35,7 @@ function offersList(output,res,d,{provider,connection,title,done}){
  }
  const go=button(tools,'',()=>send(lines.filter(([t])=>t.checked).map(([,r])=>({ref:r.ref,action:res.offers[r.ref].action}))),'primary')
  const free=()=>lines.filter(([t,r])=>!t.checked&&res.offers[r.ref].action!=='refresh')
- const rest=button(tools,'',()=>{const left=free();if(confirm('Leave out '+left.length+' records? They come back only if '+title+' reports something else about them.'))send(left.map(([,r])=>({ref:r.ref,action:'skip'})))})
+ const rest=button(tools,'',async()=>{const left=free();if(await askFirst('Leave out '+left.length+' records? They come back only if '+title+' reports something else about them.'))send(left.map(([,r])=>({ref:r.ref,action:'skip'})))})
  function count(){
   const n=lines.filter(([t])=>t.checked).length,left=free().length
   go.textContent='Accept '+n;go.disabled=!n

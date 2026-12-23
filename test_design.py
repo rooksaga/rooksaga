@@ -71,6 +71,13 @@ class Design(unittest.TestCase):
                 if ".style" in line and not re.search(r"\.style\.transform|Object\.assign\(box\.style", line):
                     self.fail(f"{path.name}: {line.strip()[:80]}")
 
+    def test_questions_are_part_of_the_page(self):
+        """A browser may suppress its own questions. Then a button seems to do nothing. askFirst() in look.js asks inside the page."""
+        for path in PAGES + SCRIPTS:
+            for n, line in enumerate(path.read_text().splitlines(), 1):
+                if re.search(r"(?<![\w.])(confirm|alert|prompt)\(",line) and "articleEditor.keep()" not in line:
+                    self.fail(f"{path.name}:{n} asks with a question of the browser")
+
     def test_nothing_from_another_server(self):
         self.assertEqual([u for u in re.findall(r"url\(([^)]*)\)", CSS) if not u.startswith("/fonts/")], [])
         self.assertNotIn("@import", CSS)
