@@ -1584,18 +1584,25 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(admin){
    const state=fold(box,'Lifecycle · '+stateName(o))
    const dated=k=>d.care?.dated.includes(k)
-   const next=select(state,'State',(d.care?Object.keys(d.care.states):['planned','active','retired']).filter(k=>k!==life(o)||dated(k)).map(k=>[k,(d.care?.states[k]?.label||word(k))+(k===life(o)?' · new date':'')]))
+   // The state that a person chose. A maintenance by the clock is not one of them. Nothing is chosen in advance, least of all an end.
+   const kept=o.life?.state||'active'
+   const next=select(state,'New state',[['','Choose …'],...(d.care?Object.keys(d.care.states):['planned','active','retired']).filter(k=>k!==kept||dated(k)).map(k=>[k,(d.care?.states[k]?.label||word(k))+(k===kept?' · new date':'')])])
    const affected=add(state,'div'),again=add(state,'div');let anyway=null,leaving=null
    const until=input(again,'Look again on');until.type='date'
    const party=select(again,'Who looks again',[['','Choose'],...Object.values(who).filter(x=>x.active).map(x=>[x.id,x.name])])
    if(o.life?.party&&who[o.life.party]?.active)party.value=o.life.party
    next.onchange=()=>{
     affected.replaceChildren()
-    again.hidden=!dated(next.value)
+    again.hidden=!dated(next.value);if(!next.value)return
     if(d.care)add(affected,'p',d.care.states[next.value].meaning)
+    if(next.value==='maintenance'&&kept!=='maintenance'){
+     add(affected,'p','Do you know when it ends? Then plan an outage. The state changes by itself at the start and at the end.')
+     button(add(affected,'div','','tools'),'Plan an outage',()=>{panel.box.close();windowForm(root,d,{items:[{item:id,name:o.name}]},n=>go(page,n))})
+     add(affected,'small','Without a known end, go on below. Somebody then has to end it by hand.')
+    }
     if(!again.hidden)until.value=new Date(Date.now()+({maintenance:7,archived:365}[next.value]||90)*864e5).toISOString().slice(0,10)
     anyway=null
-    const coming=next.value==='active'&&['dormant','archived','retired'].includes(life(o))
+    const coming=next.value==='active'&&['dormant','archived','retired'].includes(kept)
     if(!coming&&next.value!=='retired')return
     const place=add(affected,'div');add(place,'p','Loading…')
     leaving??=api('/inventory/leaving/'+encodeURIComponent(id))
@@ -1613,10 +1620,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     }).catch(e=>{leaving=null;if(place.isConnected){place.replaceChildren();add(place,'p',e.message)}})
    }
    const why=input(state,'Reason for the change')
-   if(life(o)==='active')next.value='retired'
    state.ontoggle=()=>{if(state.open&&!affected.children.length)next.onchange()}
    again.hidden=!dated(next.value)
-   save(state,'Change state',()=>({kind:'item',action:'life',ref:id,life:next.value,reason:why.value,...(anyway?.checked?{anyway:true}:{}),...(dated(next.value)?{until:until.value,party:party.value}:{})}))
+   save(state,'Change state',()=>missing([next,why])?null:({kind:'item',action:'life',ref:id,life:next.value,reason:why.value,...(anyway?.checked?{anyway:true}:{}),...(dated(next.value)?{until:until.value,party:party.value}:{})}))
   }
   if(admin&&o.plan&&life(o)!=='retired'){
    const care=fold(box,'Use and care')
