@@ -119,6 +119,7 @@ async function graphView(parent,focus={}){
   }
  }
  function reconcile(){
+  openHere(parent,g.candidates.filter(c=>!c.prior).length)
   add(body,'p','Names and shared addresses are clues. Check independent evidence. Decisions keep both records and all source observations. They never merge login permissions.')
   if(!g.candidates.length)add(body,'p','No unresolved candidates.')
   if(g.more)add(body,'p','Additional matches exist. Narrow shared identifiers before reviewing all matches.')

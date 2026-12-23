@@ -16,7 +16,8 @@ NO_PAGE = {"Inventory", "Map", "Knowledge", "Evidence", "People", "Settings", "T
 
 def names():
     menu = PAGE[PAGE.index("const AREAS="):PAGE.index("const EARLIER=")]
-    return set(re.findall(r"'([A-Z][^']*)'", menu)) - NO_PAGE
+    kinds = re.search(r"const KINDS=\{(.*?)\}", SCRIPTS["decide.js"])[1]   # The kinds of a decision explain themselves too.
+    return (set(re.findall(r"'([A-Z][^']*)'", menu)) - NO_PAGE) | {a or b for a,b in re.findall(r"(?:'([^']+)'|(\w+)):", kinds)}
 
 
 def sentences():
