@@ -382,7 +382,8 @@
         "server_names"
       ],
       "glance": 2,
-      "list": true
+      "list": true,
+      "leads_here": true
     },
     "backend": {
       "label": "Forwards to",
@@ -441,7 +442,8 @@
       "kind": "configuration",
       "since": "0.2.0",
       "glance": 9,
-      "list": true
+      "list": true,
+      "leads_here": true
     },
     "cdn": {
       "label": "Content network (CDN)",

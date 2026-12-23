@@ -300,6 +300,15 @@ async function habits(b){
  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Sources','the names are wider than the window');if(process.env.LOOK_SHOTS)await used.locator('xpath=..').screenshot({path:process.env.LOOK_SHOTS+'/names-'+p.viewportSize().width+'.png'})
  await p.waitForLoadState('networkidle');await p.unroute('**/inventory/names')
  // One tap walks to a neighbour, a second one opens its details, and Back returns. What a source said is not a box of its own.
+ // Names that lead to a machine stand on the map too, although they are no boxes.
+ await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});await p.evaluate(()=>{staticFacts.forget();show('Map')});const ways=p.locator('.ways summary');await ways.waitFor().catch(()=>say('Map','says nothing about names at '+width))
+  if(!/^3 names lead to /.test(await ways.textContent()))say('Map','counts the names wrongly: '+await ways.textContent());await ways.click()
+  if(!await p.locator('.ways li:text-is("album.example.org")').isVisible()||await p.locator('.ways dt').count()!==2)say('Map','does not list the names')
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Map','the names are wider than the window at '+width);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/ways-'+width+'.png'})
+ }
+ await p.unroute('**/inventory/dots/*');await p.evaluate(()=>staticFacts.forget())
  let wrote=0;const watch=r=>{if(r.method()==='POST')wrote++};p.on('request',watch)
  for(const [width,height] of [[1280,800],[390,844]]){
   await p.setViewportSize({width,height});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map .node.centre');await p.waitForTimeout(400)

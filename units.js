@@ -27,6 +27,8 @@ const measure=(()=>{
  const saved=()=>{try{return !!localStorage.getItem(key)}catch{return false}}
  const row=name=>Object.hasOwn(list,name)?list[name]:null
  const label=name=>row(name)?.label||name
+ // Names that people type to get to this machine. The model says which facts are that.
+ const leadsHere=name=>!!row(name)?.leads_here
  const num=(n,extra=0)=>n.toLocaleString(want.numbers||undefined,{maximumFractionDigits:Math.min(20,(Math.abs(n)>=100?0:Math.abs(n)>=10?1:2)+extra)})
  function steps(n,base,names,extra){
   let i=0,left=Math.abs(n)
@@ -176,5 +178,5 @@ const measure=(()=>{
   const d=new Date(t),off=apartBy(wall(d).day,today()),name=off===0?'':off===1?'tomorrow ':off===-1?'yesterday ':Math.abs(off)<7?d.toLocaleDateString('en-GB',{timeZone:zone(),weekday:'short'})+' ':day(wall(d).day)+' '
   return before+(name||!/^(since|until|about|start|is) $/i.test(before)?name+'at ':'')+clock(d)
  })
- return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,other,read,date,day,today,dayIn,clock,words,zone,moment,typed,known:()=>Object.entries(list),row}
+ return {load,choose,saved,choices,get:()=>({...want}),label,shown,exact,apart,named,leadsHere,other,read,date,day,today,dayIn,clock,words,zone,moment,typed,known:()=>Object.entries(list),row}
 })()
