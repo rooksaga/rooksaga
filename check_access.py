@@ -21,7 +21,8 @@ from api import app
 from auth import basic_plugin
 
 client = TestClient(app)
-OPEN = {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-known/oauth-protected-resource/mcp"}
+# A computer that reports has no person: /report asks for the token of this one computer (check_own_report.py), and the program itself is a fixed text without a secret.
+OPEN = {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-known/oauth-protected-resource/mcp", "/report", "/report/computer.sh"}
 example = dict(question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox", name="newsreader-italic.woff2")
 routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)
           for method in route.methods if route.path not in OPEN]

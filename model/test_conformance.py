@@ -37,6 +37,9 @@ class Exchange(unittest.TestCase):
             for word in ("identifies", "leads_to"):
                 self.assertIn(row.get(word, "place"), ("mac", "number", "place"), name)
                 self.assertTrue(word not in row or row["type"] == "string" and row["kind"] != "state", name)
+            self.assertIn(row.get("form", "mac"), ("mac", "place", "range"), name)
+            self.assertTrue("form" not in row or row["type"] == "string", name)
+            self.assertTrue(not {"least", "most"} & set(row) or row["type"] == "integer", name)
         glance = [row["glance"] for row in CATALOG["attributes"].values() if "glance" in row]
         self.assertEqual(sorted(glance), list(range(1, len(glance) + 1)))
         labels = [row["label"].casefold() for row in CATALOG["attributes"].values()]

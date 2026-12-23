@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from attributes import LIST, TYPES
+from attributes import LIST, gate
 
 PER_CALL, PER_DAY = 20, 200
 
@@ -43,10 +43,10 @@ def add(connect, caller, observations):
                 refuse(422,f"Observation {n}: give the time with its zone, such as 2026-01-31T14:00:00+01:00. It cannot be in the future.")
             row = dict(service_id=o["item"],name=items[o["item"]]["name"],saw=saw,where=where,at=at.astimezone(timezone.utc).isoformat())
             if o.get("attribute"):
-                kind = LIST.get(o["attribute"])
-                if not kind or type(o.get("value")) is not TYPES[kind["type"]] or len(str(o["value"])) > 512:
-                    refuse(422,f"Observation {n}: this is not an agreed attribute, or the value has the wrong form.")
-                row.update(attribute=o["attribute"],value=o["value"])
+                good, refused = gate({o["attribute"]:o.get("value")},LIST)
+                if refused:
+                    refuse(422,f"Observation {n}: this is not an agreed attribute, or the value has the wrong form. {refused[0][1]}")
+                row.update(attribute=o["attribute"],value=good[o["attribute"]])
             elif "value" in o:
                 refuse(422,f"Observation {n}: name the attribute that the value belongs to.")
             rows.append(row)

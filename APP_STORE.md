@@ -675,6 +675,20 @@ machine that is switched off keeps it, marked as not seen now. How a machine is
 right now, such as running or its load, is asked when somebody looks and never
 kept. The model decides which is which: `kind` is `state` for the second group.
 
+**A computer about itself.** On the page of a CI, under Attributes, "Let this
+computer tell what it is" offers a small program for macOS and Linux. It reads
+maker, model, serial number, processor, memory, system and MAC addresses, shows
+everything first, and sends nothing without a yes. The report can also be
+pasted. A token is made for one computer, can only report for it, and ends with
+one click. This helps where a network tool sees only a network card, which can
+belong to a dock.
+
+**One gate for values.** Everything that enters passes `attributes.gate`: typed
+values, apps, reports of computers, suggestions of assistants and imported
+files. The rules are in the model: the type, the form of a MAC address, an IP
+address or a network, and the limits of a number. What does not fit is left out
+and named, never saved in a changed meaning.
+
 The tools are read after each check of a source, and when somebody opens a
 machine and the last reading is older than an hour. A tool that does not answer
 changes nothing. The inventory itself is not changed: what should be recorded is

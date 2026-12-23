@@ -190,6 +190,7 @@ pre.way{padding:16px;border-radius:10px;background:var(--alt);font:var(--text)/1
 h2.small{margin:6px 0 8px;font-size:var(--lead)}
 .nothing{max-width:640px;margin:18px 0;padding:20px 24px;border-radius:14px;background:var(--alt)}.nothing p{color:var(--ink)}.nothing p:last-child{margin:0}
 .wide .page:has(.map) .about{max-width:none}
+details>div>h4:not(:first-child){margin-top:26px}
 /* Loading shows only when it takes a moment, and holds its place from the start. */
 .wait{animation:appear 0s .5s both}@keyframes appear{from{visibility:hidden}to{visibility:visible}}
 .failed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 18px;border-radius:12px;background:var(--alt);color:var(--ink)}

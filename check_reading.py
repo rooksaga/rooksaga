@@ -89,7 +89,8 @@ assert sees("Sol") == {"House rules":["Quiet hours"]} and sees("far") == {}
 assert len(sum(sees("Altair").values(),[])) == 7 == len(sum(sees("Robin").values(),[])), "the team reads everything that is published"
 
 # Every address, also a new one: what is not named for guests is refused.
-open_routes = {"/health","/ready","/auth/me","/auth/callback","/.well-known/oauth-protected-resource/mcp"}
+# A computer that reports has no person: /report asks for the token of this one computer (check_own_report.py), and the program itself is a fixed text without a secret.
+open_routes = {"/health","/ready","/auth/me","/auth/callback","/.well-known/oauth-protected-resource/mcp","/report","/report/computer.sh"}
 example = dict(question=uuid4(),record=uuid4(),proposal=uuid4(),feedback=uuid4(),article=uuid4(),image=uuid4(),target=1,token=1,ref="none",kind="item",key="openrouter",action="test",provider="proxmox",name="newsreader-italic.woff2")
 refused = 0
 for route in app.routes:
