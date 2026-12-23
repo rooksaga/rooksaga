@@ -3,7 +3,7 @@ async function proposalsView(root,note=''){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
  let d
- try{d=await api('/proposals')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/proposals')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=text=>{root.replaceChildren();countTasks();return proposalsView(root,text)}
  function card(box,p){

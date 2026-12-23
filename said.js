@@ -4,11 +4,12 @@ function saidRow(box,s,open){
  if(open&&s.feedback)button(p,'Open the message',()=>show('Feedback'))
 }
 async function saidView(root){
- const said=add(root,'p','Loading…');said.setAttribute('role','status')
+ const said=add(root,'p','Loading…','wait');said.setAttribute('role','status')
  let d
- try{d=await api('/evidence/people')}catch(e){said.textContent=e.message;said.className='tag';return}
+ try{d=await api('/evidence/people')}catch(e){failed(said,e);return}
  if(!root.isConnected)return
- if(!d.said.length)add(root,'p','Nothing is marked yet. In Feedback, choose “It says something about…” on a message.')
+ said.className='';said.textContent=''
+ if(!d.said.length){add(root,'p','Nothing is marked yet. In Feedback, choose “It says something about…” on a message.');button(root,'Open Feedback',()=>show('Feedback'))}
  const by=new Map();for(const s of d.said)by.set(s.item,[...(by.get(s.item)||[]),s])
  for(const [item,rows] of by){
   const box=add(root,'article');add(box,'strong',rows[0].name);add(box,'small',' · '+(rows[0].people===1?'1 person':rows[0].people+' different people'))

@@ -65,6 +65,10 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     assert client.get("/auth/me", headers={"X-Authentik-Username":"sky"},
                       auth=("guide","guide"*6)).status_code == 401
     assert client.get("/auth/callback?code=missing&state=unknown").status_code == 401
+    # A person gets a page that says what to do. A program gets the same answer as before.
+    page = client.get("/auth/callback?code=missing&state=unknown",headers={"Accept":"text/html"})
+    assert page.status_code == 401 and "Signing in did not work" in page.text and "<script" not in page.text and "/look.css" not in page.text
+    assert client.get("/auth/callback?code=missing&state=unknown").json()["detail"].startswith("Sign-in failed")
     assert sign_in(groups=[]).status_code == 403
     assert sign_in(aud="other").status_code == 401
     assert sign_in(nonce="other").status_code == 401

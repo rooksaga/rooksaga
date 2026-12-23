@@ -3,7 +3,7 @@ const COPIED={machine:'Whole machine',export:'Its own export',database:'Database
 const COPYSAYS={proven:['Has a tested copy','good'],planned:['Has a copy, never tried','tag'],weak:['Has a copy with a weakness','bad'],gap:['No copy','bad'],'on purpose':['No copy, on purpose',''],'not needed':['Needs none','']}
 async function backupsView(root,inventory,opened='',note=''){
  const message=add(root,'p',note,'good'),body=add(root,'section');message.setAttribute('role','status')
- let d;try{d=await api('/backups')}catch(e){message.textContent=e.message;return}
+ let d;try{d=await api('/backups')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=text=>{root.replaceChildren();return backupsView(root,inventory,'',text)}
  const items=Object.entries(inventory.item).filter(([,o])=>o.life?.state!=='retired').map(([id,o])=>[id,o.name+' · '+inventory.class[o.category].name]).sort((a,b)=>a[1].localeCompare(b[1]))

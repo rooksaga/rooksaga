@@ -2,7 +2,7 @@
 async function personalAccess(root,note='',fresh=null){
  const message=add(root,'p',note,'good');message.setAttribute('role','status')
  let d
- try{d=await api('/me/assistants')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/me/assistants')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=(text,made)=>{root.replaceChildren();return personalAccess(root,text,made)}
  const part=title=>{const box=add(root,'section','','invbox');add(box,'h2',title);return box}
@@ -12,7 +12,7 @@ async function personalAccess(root,note='',fresh=null){
 
  const what=part('Assistants that ask for you')
  add(what,'p','An assistant such as Claude or ChatGPT can ask Rooksaga for you. It sees what you see, never more. If you lose a right, it loses it too.')
- add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under Evidence, Proposals, or publish the article. It never accepts, publishes or gives a right.':'It can send feedback for you if you want that. It changes nothing.')
+ add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under Evidence, Decisions, or publish the article. It never accepts, publishes or gives a right.':'It can send feedback for you if you want that. It changes nothing.')
  add(what,'small','The company behind the assistant gets to see what the assistant reads here. So connect only one that you trust with it.')
  if(!d.on)add(what,'p','Not possible at the moment. An administrator has to allow personal agents under Settings, Agents.','tag')
 
@@ -79,7 +79,7 @@ async function personalAccess(root,note='',fresh=null){
 async function personalAgents(root,note=''){
  const message=add(root,'p',note,'good');message.setAttribute('role','status')
  let d
- try{d=await api('/agents/personal')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/agents/personal')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=text=>{root.replaceChildren();return personalAgents(root,text)}
  const box=add(root,'section','','invbox');add(box,'h2','Personal agents')

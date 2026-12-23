@@ -11,7 +11,7 @@ async function overviewView(root,chosen){
   const b=button(bar,name,()=>{root.replaceChildren();return overviewView(root,key)})
   b.setAttribute('aria-pressed',key===view)
  }
- const status=add(root,'p','Loading…');status.setAttribute('role','status')
+ const status=add(root,'p','Loading…','wait');status.setAttribute('role','status')
  let d
  try{d=await api('/overview?view='+view)}catch(e){status.textContent=e.message;return}
  if(!root.isConnected||!bar.isConnected)return

@@ -1,9 +1,10 @@
 // What articles say about things: names the inventory does not know, and statements it says differently.
 async function toldView(root,note=''){
- const said=add(root,'p',note||'Loading…',note?'good':''),body=add(root,'div');said.setAttribute('role','status')
+ const said=add(root,'p',note||'Loading…',note?'good':'wait'),body=add(root,'div');said.setAttribute('role','status')
  let d,inv
- try{d=await api('/knowledge/told');if(d.manager)inv=await api('/inventory')}catch(e){said.textContent=e.message;said.className='tag';return}
+ try{d=await api('/knowledge/told');if(d.manager)inv=await api('/inventory')}catch(e){failed(said,e);return}
  if(!root.isConnected)return
+ said.className=note?'good':'';said.textContent=note
  const again=text=>{root.replaceChildren();return toldView(root,text)}
  const day=t=>date(t).split(',')[0]
  function sentence(box,a,text){

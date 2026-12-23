@@ -12,7 +12,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
  let d
- try{d=await api('/owned')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/owned')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=(text,open=opened)=>{root.replaceChildren();return ownedView(root,page,inventory,open,text)}
  const day=t=>measure.date(t+'T12:00:00').split(',')[0],away=t=>Math.round((Date.parse(t)-Date.parse(d.today))/864e5)

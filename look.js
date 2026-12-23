@@ -77,6 +77,12 @@ function icon(b,name){
  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',ICONS[name]);svg.append(line);b.prepend(svg)
 }
 
+// Something could not be loaded. Says what happened, that nothing was changed, and offers to try again.
+function failed(box,e,again=load){
+ box.textContent='';box.className='';const el=add(box,'span','','failed');el.setAttribute('role','alert')
+ add(el,'strong',e.message);add(el,'span',' Nothing was changed. ');button(el,'Try again',again)
+}
+
 // Words of a person look different from everything the application says.
 function quote(parent,words,from){
  const box=add(parent,'figure','','words');add(box,'blockquote',words);if(from)add(box,'figcaption',from)

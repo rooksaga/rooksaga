@@ -33,7 +33,7 @@ async function feedbackView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
  let d
- try{d=await api('/feedback')}catch(e){message.textContent=e.message;return}
+ try{d=await api('/feedback')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=(text,next=choice)=>{root.replaceChildren();countTasks();return feedbackView(root,text,next)}
  const CLOSED=['applied','declined','duplicate'],closed=f=>CLOSED.includes(f.stage)||f.kind==='thanks'&&f.stage==='acknowledged'

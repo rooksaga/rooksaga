@@ -1,0 +1,50 @@
+"""What a person sees when signing in does not work. Programs still get the same answer as JSON.
+
+Nobody is signed in here, so the page carries its few styles itself and loads nothing."""
+import re
+from pathlib import Path
+
+from fastapi import HTTPException
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import HTMLResponse
+
+LOGO = re.search(r'<div class="brand">(<svg.*?</svg>)', (Path(__file__).parent / "dashboard.html").read_text(), re.S)[1]
+SAYS = {
+    401: ("Signing in did not work", "This can happen when the sign-in page stood open for a long time. Start again.", "Sign in again"),
+    403: ("You cannot open Rooksaga yet", "Your sign-in worked, but your account is in no group that may open Rooksaga. Ask the person who runs it to add you, then try again.", "Try again"),
+    503: ("The sign-in service does not answer", "Rooksaga is running, but the service that checks who you are cannot be reached. Try again in a minute.", "Try again"),
+}
+PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@title@ · Rooksaga</title>
+<style>
+:root{color-scheme:light dark}body{margin:0;padding:12vh 24px 40px;background:light-dark(#fff,#1c1a2e);color:light-dark(#1c1a2e,#f4f0f6);font:16px/1.55 system-ui,sans-serif}
+main{max-width:480px;margin:auto}svg{width:56px;height:54px}.rook{fill:light-dark(#1c1a2e,#f3b3a6)}.bill{fill:light-dark(#b7aecb,#fff)}
+h1{margin:24px 0 10px;font-size:30px;line-height:1.2;letter-spacing:-.02em}p{margin:0 0 26px;color:light-dark(#5a5570,#bdb5cd)}
+a{display:inline-block;padding:10px 18px;border-radius:10px;background:light-dark(#00666b,#6fdccf);color:light-dark(#fff,#1c1a2e);font-weight:600;text-decoration:none}a:focus-visible{outline:3px solid light-dark(#0f8f86,#f4f0f6);outline-offset:3px}
+</style>
+</head>
+<body><main>@logo@<h1>@title@</h1><p>@text@</p><a href="/auth/login">@again@</a></main></body>
+</html>
+"""
+
+
+def door(status):
+    title, text, again = SAYS[status]
+    page = PAGE
+    for name, value in dict(title=title,text=text,again=again,logo=LOGO).items():
+        page = page.replace(f"@{name}@",value)
+    return page
+
+
+def register_door(app):
+    @app.exception_handler(HTTPException)
+    async def problem(request, exc):
+        # Only the two addresses a browser opens to sign in. The status stays what it was.
+        if (request.method == "GET" and request.url.path in ("/auth/login","/auth/callback") and exc.status_code in SAYS
+                and "text/html" in request.headers.get("accept","")):
+            return HTMLResponse(door(exc.status_code),exc.status_code,headers=exc.headers)
+        return await http_exception_handler(request,exc)
