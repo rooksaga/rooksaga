@@ -367,6 +367,8 @@ def register_owned(app, identity, connect):
                 steps = used.get(key,[])
                 now = steps[-1]["item"] if steps else None
                 shown["maker"] = agreed("maker",r["maker"]) or r["maker"]
+                # The page of the maker, for a person. The number is copied there by hand and never part of the address.
+                shown["look_up"] = MAKERS["makers"].get(shown["maker"],{}).get("look_up") if boss and r["serial"] else None
                 shown["clues"] = [c for c in clues(state,facts,now) if not shown.get(c["attribute"]) and (boss or c["attribute"] != "serial")] if now in state["item"] and not (r["maker"] and r["model"]) else []
                 shown.update(use=steps[-1]["id"] if steps else 0,item=now,services=services(state,now,cache) if now else [],
                              uses=[dict(item=s["item"],name=state["item"][s["item"]]["name"] if s["item"] else None,since=s["since"]) for s in steps],

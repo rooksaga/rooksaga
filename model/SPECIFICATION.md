@@ -36,6 +36,7 @@ Some entries also say how records from different sources find each other. The ca
 - `connects` marks a value that names another thing, and so suggests a relationship: `as` is the relationship, `to` the attribute of the other thing that has this value, `within`, if given, an attribute that both share, such as the cluster. A person confirms the relationship.
 - `glance` orders the few attributes that a person wants to see first. All others follow.
 - `through_host` marks what a virtual machine shares with the machine it runs on, such as a switch port.
+- A maker in makers.json can have `look_up`, its official page where a person looks up a device by its serial number. Software only shows the link. It never opens the page itself and never puts the number into the address.
 - `form` says what a text has to look like: `mac` for MAC addresses, `place` for an IP address or a host name, `range` for a network such as 192.0.2.0/24.
 - `least` and `most` are the limits of a number.
 - `known` names a list of agreed names, such as makers.json for makers. Other spellings of the same maker count as the same value. What a source wrote stays in its record.

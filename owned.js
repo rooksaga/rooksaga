@@ -165,6 +165,15 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(d.manager){
    const facts=[a.serial&&'Serial number '+a.serial,a.bought_on&&'bought '+day(a.bought_on),a.supplier&&'from '+a.supplier,a.amount!=null&&money(a.amount,a.currency)].filter(Boolean)
    if(facts.length)add(box,'p',facts.join(' · '))
+  if(a.look_up){
+   const row=add(box,'div','','tools'),told=add(box,'small');told.setAttribute('role','status')
+   button(row,'Look it up at '+a.maker,async()=>{
+    // Copied first, because the new page takes the focus. It learns nothing about this one.
+    const copied=navigator.clipboard?.writeText(a.serial)||Promise.reject();window.open(a.look_up,'_blank','noopener,noreferrer')
+    try{await copied;told.textContent='The serial number is copied. Paste it there. Then enter model and warranty under “Edit asset”, with “Maker” as the source.'}
+    catch{told.textContent='Enter the serial number there. Copying was not possible.'}
+   })
+  }
    if(a.note)add(box,'p',a.note)
    if(a.receipt){const l=add(box,'a','Receipt');l.href=a.receipt;l.target='_blank';l.rel='noopener noreferrer'}
   }
