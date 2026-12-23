@@ -1962,6 +1962,7 @@ setInterval(()=>{if(typed&&profile?.until&&$('#expired')&&profile.until*1000<Dat
 if(location.hash==='#sign-in-check')tab='App Store'
 if(location.hash.startsWith('#map='))tab='Map'
 if(location.hash.startsWith('#item='))tab='Inventory'
+if(location.hash==='#tasks')tab='My tasks'
 let back=null
 try{back=JSON.parse(sessionStorage.getItem('return'))}catch{}
 sessionStorage.removeItem('return')
