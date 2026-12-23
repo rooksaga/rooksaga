@@ -58,7 +58,9 @@
     "Anker Innovations"
    ]
   },
-  "Apple": {},
+  "Apple": {
+   "look_up": "https://checkcoverage.apple.com/"
+  },
   "Aqara": {
    "also": [
     "Lumi United Technology"
@@ -74,7 +76,8 @@
    "also": [
     "ASUSTek",
     "ASUSTeK Computer"
-   ]
+   ],
+   "look_up": "https://www.asus.com/support/warranty-status-inquiry/"
   },
   "AVM": {
    "also": [
@@ -126,7 +129,8 @@
    "also": [
     "Dell EMC",
     "Dell Technologies"
-   ]
+   ],
+   "look_up": "https://www.dell.com/support/contractservices/en-us/"
   },
   "Devolo": {},
   "Eaton": {},
@@ -175,14 +179,16 @@
   "HP": {
    "also": [
     "Hewlett-Packard"
-   ]
+   ],
+   "look_up": "https://support.hp.com/us-en/check-warranty"
   },
   "HPE": {
    "also": [
     "Hewlett Packard Enterprise",
     "Aruba",
     "Aruba Networks"
-   ]
+   ],
+   "look_up": "https://support.hpe.com/connect/s/warrantycheck"
   },
   "Huawei": {
    "also": [
@@ -215,7 +221,8 @@
   "Lenovo": {
    "also": [
     "Lenovo Mobile Communication"
-   ]
+   ],
+   "look_up": "https://pcsupport.lenovo.com/us/en/warranty-lookup"
   },
   "LG": {
    "also": [
@@ -269,7 +276,8 @@
   "QNAP": {
    "also": [
     "QNAP Systems"
-   ]
+   ],
+   "look_up": "https://www.qnap.com/en/service/product-warranty"
   },
   "Raspberry Pi": {
    "also": [
@@ -309,7 +317,8 @@
   "Seagate": {
    "also": [
     "Seagate Technology"
-   ]
+   ],
+   "look_up": "https://www.seagate.com/support/warranty-and-replacements/"
   },
   "Shelly": {
    "also": [
@@ -364,7 +373,8 @@
    "also": [
     "WDC",
     "WD"
-   ]
+   ],
+   "look_up": "https://support-en.wd.com/app/warrantystatusweb"
   },
   "Xiaomi": {
    "also": [

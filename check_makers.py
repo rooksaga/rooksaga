@@ -26,6 +26,13 @@ assert attributes.agreed("model","Dell Inc.") == "Dell Inc." and attributes.agre
 names = [attributes.spelled(n,True) for n,row in attributes.MAKERS["makers"].items() for n in (n,*row.get("also",[]))]
 assert len(set(names)) == len(names), [n for n in names if names.count(n) > 1]
 
+# The page of a maker belongs to the maker, is encrypted, and has no place for a number.
+from urllib.parse import urlsplit
+pages = {n:row["look_up"] for n,row in attributes.MAKERS["makers"].items() if "look_up" in row}; assert len(pages) >= 9
+for name,page in pages.items():
+    at = urlsplit(page); own = {attributes.spelled(n,True) for n in (name,*attributes.MAKERS["makers"][name].get("also",[]))}
+    assert at.scheme == "https" and at.hostname.split(".")[-2] in own and not at.query and not at.fragment and not at.username and not at.port, page
+
 client = TestClient(app)
 
 
@@ -68,6 +75,11 @@ with patch.object(integrations,"REGISTRY",dict(plan=Tool())), patch.object(integ
     assert "serial" not in {c["attribute"] for c in call("GET","/owned",by="visitor")["assets"][0]["clues"]} and "Minisforum" in call("GET","/owned")["makers"]
     own = {k:own[k] for k in ("name","kind","maker","record","revision")}; call("POST","/owned/assets",dict(own,model="Box 01",state="in use"))
     assert call("GET","/owned")["assets"][0]["clues"] == []
+    # The page of the maker stands there only with a serial number, a maker that has one, and for administrators.
+    def page(by="guide", **more):
+        name = "Disk "+uuid4().hex[:6]; call("POST","/owned/assets",dict(name=name,kind="Computer",**more)); return next(a for a in call("GET","/owned",by=by)["assets"] if a["name"] == name).get("look_up")
+    assert page(maker="Dell Inc.",serial="AB 12/9") == "https://www.dell.com/support/contractservices/en-us/" and page(maker="Dell Inc.",serial="AB 77",by="visitor") is None
+    assert page(maker="Dell") is None and page(maker="Minisforum",serial="X1") is None and page(maker="Unknown Works",serial="X2") is None
     # Suggested assets come with the maker, never with a guess from the network card.
     s = {a["name"]:a for a in call("GET","/owned/suggested")["assets"]}; assert s["Dome host"]["maker"] == "HP" and "Small computer" not in s
 
