@@ -33,6 +33,7 @@ Some entries also say how records from different sources find each other. The ca
 
 - `identifies` marks what can recognize a thing: `mac`, `number` or `place`. A place is an IP address or a full domain name. A plain name never identifies anything. Two network cards with different MAC addresses are different, even with the same IP address.
 - `leads_to` marks a value that points at another thing, such as the address that a forwarding rule sends its visitors to.
+- `connects` marks a value that names another thing, and so suggests a relationship: `as` is the relationship, `to` the attribute of the other thing that has this value, `within`, if given, an attribute that both share, such as the cluster. A person confirms the relationship.
 - `glance` orders the few attributes that a person wants to see first. All others follow.
 - `through_host` marks what a virtual machine shares with the machine it runs on, such as a switch port.
 - `form` says what a text has to look like: `mac` for MAC addresses, `place` for an IP address or a host name, `range` for a network such as 192.0.2.0/24.

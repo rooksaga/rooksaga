@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import findings
 from discovery import digest
-from reconcile import LINK_ONLY, candidates
+from reconcile import LINK_ONLY, candidates, steady
 
 # Only machines and network devices can sit on a port. A website or a service with the same address does not.
 ON_A_PORT = {"Compute", "Network"}
@@ -52,7 +52,7 @@ def suggest(state, index, proposals, uplinks, ports, wired):
     """Suggested connections between accepted items, and what else is plugged in."""
     from inventory import parents, retired
     by_ref = {r["ref"]:r for r in proposals}
-    ready = {ref:r["linked"] for ref,r in by_ref.items() if r["source"] not in LINK_ONLY and r["linked"] and r["unchanged"] and not retired(state,r["linked"])}
+    ready = {ref:r["linked"] for ref,r in by_ref.items() if r["source"] not in LINK_ONLY and steady(state,r) and not retired(state,r["linked"])}
     kind = {}
     for ref,item in ready.items():
         kind.setdefault(by_ref[ref]["source"],set()).add(item)

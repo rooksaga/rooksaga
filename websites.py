@@ -84,10 +84,11 @@ def candidates(rows):
 def connect(state, index, proposals):
     """The machine behind a website address, if exactly one item has the address that the proxy sends requests to."""
     from inventory import retired
+    from reconcile import steady
     found, names = [], routes_by_name(state)
     for row in proposals:
         route = row["linked"]
-        if row["source"] != "routes" or not route or not row["unchanged"] or retired(state,route):
+        if row["source"] != "routes" or not route or not steady(state,row) or retired(state,route):
             continue
         behind, why = leads(state,index,names,row["raw"],route)
         known = {e["target"] for e in state["relation"].values() if e["active"] and e["subject"] == route}

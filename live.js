@@ -4,11 +4,13 @@ const DOT={working:'●',warning:'▲',problem:'■',off:'○',noted:'≡',unkno
 // The tools are read again in the background if that was long ago, and then it is drawn once more.
 const staticFacts=(()=>{
  const asked=new Map()
- return (ref,draw)=>{
+ const read=(ref,draw)=>{
   let one=asked.get(ref)
   if(!one||Date.now()-one.at>4000){one={at:Date.now(),first:api('/inventory/dots/'+encodeURIComponent(ref))};one.next=one.first.then(d=>d.reading?new Promise(r=>setTimeout(r,5000)).then(()=>api('/inventory/dots/'+encodeURIComponent(ref))):null);one.next.catch(()=>{});asked.set(ref,one)}
   one.first.then(draw);one.next.then(d=>d&&draw(d),()=>{});return one.first
  }
+ // After a decision the old answer must not be drawn again.
+ read.forget=()=>asked.clear();return read
 })()
 const factValues=rows=>rows.map(f=>measure.shown(f.attribute,f.value)+(f.note?' ('+f.note+')':'')+(f.state==='unseen'?' · not seen since '+date(f.last_seen):''))
 // Everything the tools reported about a CI, beside the recorded attributes. Accepting a record in Discovery makes it one.
