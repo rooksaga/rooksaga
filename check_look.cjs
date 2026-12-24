@@ -332,7 +332,7 @@ async function habits(b){
  // The order of the sources: a numbered list, moved by dragging and with the arrows, on a phone and on a computer.
  const ranked=()=>({manager:true,revision:7,providers:['Manual','UniFi','Ansible','Gate / Machines'],fields:[
   {category:'Virtual machine',field:'address',label:'IP address',cis:13,differ:1,sources:{Ansible:13,UniFi:12,'Gate / Machines':13},order:['Manual','Ansible','Gate / Machines','UniFi'],out:[],rule:'',placed:0,classes:[{id:'Virtual machine',name:'Virtual machine'},{id:'Compute',name:'Compute'}],exceptions:[{item:'i',name:'Telescope',way:'locked',source:''}]},
-  {category:'Host',field:'mac',label:'MAC address',cis:1,differ:0,sources:{UniFi:1,Ansible:1},order:['UniFi'],out:['Ansible'],rule:'Host',placed:1,classes:[{id:'Host',name:'Host'}],exceptions:[]}]})
+  {category:'Host',field:'mac',label:'MAC address',cis:1,differ:0,best:'UniFi',against:{Ansible:1},sources:{UniFi:1,Ansible:1},order:['UniFi'],out:['Ansible'],rule:'Host',placed:1,classes:[{id:'Host',name:'Host'}],exceptions:[]}]})
  let ordered=null;await p.route('**/inventory/sources/order',r=>{if(r.request().method()==='POST'){ordered=r.request().postDataJSON();return r.fulfill({json:{saved:true}})}return r.fulfill({json:ranked()})})
  for(const w of [390,1280]){
   ordered=null;await p.setViewportSize({width:w,height:844});await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Inventory','Field sources'));await want('Authoritative sources','The order of the sources')
@@ -345,11 +345,31 @@ async function habits(b){
   await field.locator('.ranks li:has-text("Gate") button:text-is("Leave out")').click();if(!(await field.innerText()).includes('Left out'))say('Order of the sources','nothing says what is left out')
   if(!(await field.innerText()).includes('locked by a person'))say('Order of the sources','the exception does not stand out')
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Order of the sources','is wider than the screen at '+w)
+  const known=p.locator('details:has(>summary:has-text("MAC address"))').first();await known.locator('summary').first().click();await known.locator('.ranks li').first().waitFor();if(!/UniFi\s*recommended/.test(await known.innerText())||!(await known.innerText()).includes('knows this first hand'))say('Order of the sources','does not say which source is recommended')
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/ranks-'+w+'.png',fullPage:true})
   await field.locator('button:text-is("Save the order")').click();await p.locator('text=The order for IP address is saved.').waitFor()
   if(JSON.stringify([ordered?.order,ordered?.out,ordered?.category])!==JSON.stringify([['UniFi','Ansible','Manual'],['Gate / Machines'],'Virtual machine']))say('Order of the sources','saves '+JSON.stringify(ordered))
  }
  await p.unroute('**/inventory/sources/order')
+ // Every attribute of a class: who can fill it and how it is written. Assets have no order.
+ for(const w of [390,1280]){
+  await p.setViewportSize({width:w,height:844});await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Inventory','Field sources'));const pick=p.locator('label:has-text("Show") select').first();await pick.selectOption({label:'All of Compute / Virtual machine'})
+  const memory=p.locator('details:has(>summary strong:text-is("Memory"))').first();await memory.locator('summary').first().click();await memory.locator('h4:text-is("How it is written")').waitFor();const told=await memory.innerText()
+  if(!told.includes('unit byte')||!told.includes('Proxmox')||!told.includes('Which source counts'))say('Attributes of a class','the memory says '+told)
+  if(!await p.locator('h3:has-text("Live readings")').isVisible()||!/Power/.test(await p.locator('div:has(>h3:has-text("Live readings"))').innerText()))say('Attributes of a class','the readings do not stand apart')
+  const how=p.locator('details:has(>summary:has-text("How the sources find their CI"))');await how.locator('summary').click();if(!(await how.innerText()).includes('It never creates one'))say('Attributes of a class','does not say how a source finds its CI')
+  if(!await p.locator('summary:has-text("Only by hand")').count())say('Attributes of a class','the ones that only a person fills are missing')
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Attributes of a class','is wider than the screen at '+w)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/class-'+w+'.png',fullPage:true})
+  await p.locator('input[placeholder="Find an attribute or a source"]').fill('width');if(!await p.locator('strong:text-is("Width")').isVisible())say('Attributes of a class','the search does not find one that is folded away')
+  await pick.selectOption('assets');const model=p.locator('details:has(>summary strong:text-is("Model"))').first();await model.locator('summary').first().click();await model.locator('text=Device catalogue ·').waitFor()
+  if(await model.locator('.ranks').count())say('Attributes of a class','an asset has an order')
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/assets-'+w+'.png',fullPage:true})
+  await p.locator('label:has-text("Show") select').first().selectOption('')
+ }
+ // From the guide of the classes straight to the attributes of one.
+ await p.evaluate(()=>{classAt='';show('Knowledge',{page:'Class guide'})});const host=p.locator('details:has(>summary:text-is("Compute / Host"))').first();await host.locator('summary').click();await host.locator('button:text-is("All attributes and who fills them")').click()
+ await p.locator('summary:has-text("How the sources find their CI")').waitFor();if(await p.locator('label:has-text("Show") select').first().inputValue()!=='Host')say('CI class guide','the button opens another class');await p.evaluate(()=>{classAt=''})
  // On the CI: how many sources, which one is shown and why, and an exception that stands out.
  await p.evaluate(()=>{const box=document.createElement('section');box.id='why-test';document.querySelector('main').append(box);const at='2026-01-02T10:00:00Z',f=(feed,value)=>({feed,value,observed:at}),dl=add(box,'dl','','factlist')
   const put=(v,own)=>{add(dl,'dt','IP address');const dd=add(dl,'dd','192.0.2.1',own?'own':''),all=(own&&add(dd,'span','Exception','tag apart'),add(dd,'details'));sure(add(all,'summary'),factSure(v),sourcesWord(v));sourcesOf(all,v,{field:'address',item:'i',category:'Host',name:'Telescope',say:x=>x,seen:false,manager:true,revision:7,again:()=>{}});all.open=true}

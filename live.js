@@ -25,7 +25,8 @@ function reportedFacts(card,ref){
   add(box,'h4','Reported by your tools');const list=add(box,'dl','','factlist')
   for(const k of new Set(rows.map(f=>f.attribute))){
    const same=rows.filter(f=>f.attribute===k),last=same.map(f=>f.last_seen).sort().at(-1)
-   add(list,'dt',measure.label(k));const dd=add(list,'dd',factValues(same).join(', '))
+   add(list,'dt',measure.label(k));const dd=add(list,'dd',factValues(same).join(', ')),odd=same.find(f=>f.against!=null)
+   if(odd)add(dd,'span','differs from the recorded '+measure.shown(k,odd.against),'tag apart')
    sure(dd,same.some(f=>f.state==='seen')?'observed':'unknown',[...new Set(same.map(f=>f.source))].join(', ')+(same.some(f=>f.state==='seen')?' · last seen '+date(last):''))
   }
   const how=add(box,'details');how.open=!!open;add(how,'summary','How this was found')

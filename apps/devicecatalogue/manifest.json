@@ -7,6 +7,7 @@
   "version": "0.1.0",
   "category": "Public information",
   "capabilities": ["models.read"],
+  "normalizes": {"model": "Offers the agreed name of a model while you type, and asks once when a name looks like one of its list. Your answer counts for every asset of this model."},
   "description": "Knows about 18,000 devices by name, so you do not have to type maker and model, and equal devices are recognised as equal.",
   "access": "Downloads the names in the public NetBox device type library from GitHub, once a month and always the whole list. So nobody outside learns which devices you have. The library is maintained by its community and free to use under the licence CC0. Only names are used, no pictures.",
   "fields": [],

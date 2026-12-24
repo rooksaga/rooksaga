@@ -199,6 +199,15 @@ with patch.object(integrations,"REGISTRY",tools), patch.object(integrations,"cur
 records = [["unifi_clients",mac(3)],["routes","1"]]
 assert live.pick(dict(records=records,signs=[]),{("unifi_clients",mac(3)):"here"},[],("unifi_clients",)) == ("here","")
 assert live.pick(dict(records=[["routes","1"]],signs=[["IP address","192.0.2.3"]]),{},[({("IP address","192.0.2.3")},"host")],("hosts",)) == ("host","IP address")
+# A tool that reads another address than the recorded one is marked. The same value, a list and a second network card are not.
+import dots as reading
+one = lambda **f:dict(item={"m":dict(name="dome",category="Host",resolved={k:dict(value=v,priority="Manual",provisional=False,facts=[dict(feed="Manual",value=v)]) for k,v in f.items()})},relation={},**{"class":{"Host":dict(name="Host",parent="")}})
+seen = lambda name,value,state="seen":dict(attribute=name,value=value,source="Gate",how="same MAC",state=state,last_seen=None)
+marked = lambda state,*rows:{(r["attribute"],r["value"]):r["against"] for r in reading.summary(state,{"m":list(rows)},"m") if "against" in r}
+noted = one(address="192.0.2.5",mac="02:00:00:00:00:05",domains="a.example.org")
+assert marked(noted,seen("address","192.0.2.9")) == {("address","192.0.2.9"):"192.0.2.5"}
+assert marked(noted,seen("address","192.0.2.5"),seen("address","192.0.2.9")) == {} and marked(noted,seen("address","192.0.2.9","unseen")) == {}
+assert marked(noted,seen("mac","02:00:00:00:00:06"),seen("domains","b.example.org")) == {} and marked(one(),seen("address","192.0.2.9")) == {}
 print("PASS from MAC address to IP address, port and domain names, each with its source, kept while a machine is off")
 
 # No tool has a name in the part that connects them, on the server and on the page.

@@ -56,6 +56,30 @@ assert value(south)["value"] == "192.0.2.2"
 first = rows()[0]; assert first["field"] == "address" and first["differ"] == 1 and set(first["sources"]) == {WATCH,GATE,PLAN} and first["rule"] == "", first
 assert not any(r["category"] == "x" for r in rows()) and rows("reader") == rows()
 
+# All attributes of a class: who can fill them, also if no CI has a value and if the app is not connected.
+allof = lambda c,code=200,by="guide":call("GET","/inventory/sources/order?category="+c,code=code,by=by)
+def switch(app, on):
+    with connect() as db:
+        db.execute("INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings) VALUES (%s,%s,'guide','enable',true,%s,'{}')",(tenant,app,on)); db.commit()
+f = {r["field"]:r for r in allof("Virtual machine")["fields"]}
+assert f["memory_bytes"]["off"] == ["Proxmox"] and "Proxmox" not in f["memory_bytes"]["order"] and f["memory_bytes"]["cis"] == 0 and not f["memory_bytes"]["by_hand"], f["memory_bytes"]
+assert f["address"]["sources"] == first["sources"] | {WATCH:2} and f["address"]["cis"] == 2 and f["address"]["meaning"], f["address"]
+switch("proxmox",True); f = {r["field"]:r for r in allof("Virtual machine")["fields"]}
+assert f["memory_bytes"]["off"] == [] and "Proxmox" in f["memory_bytes"]["order"] and "unit byte" in f["memory_bytes"]["written"][0]
+assert f["memory_bytes"]["best"] == "Proxmox" and f["address"]["best"] == "" and f["address"]["against"] == {WATCH:1,GATE:1,PLAN:1}, f["address"]
+assert f["power_state"]["reading"] and f["width_mm"]["by_hand"] and f["width_mm"]["order"] == ["Manual"] and "storage_id" not in f and "vlan" in f and f["vlan"]["by_hand"]
+assert "02:00:00:00:00:01" in f["mac"]["written"][0] and "UniFi" in f["mac"]["off"]
+# A detail that an administrator skips is not filled by this source.
+save("mapping",ref="pve_qemu",category="Virtual machine",fields={"memory_bytes":"Skip","cpu_count":"processor"})
+f = {r["field"]:r for r in allof("Virtual machine")["fields"]}; assert f["memory_bytes"]["by_hand"] and "Proxmox" in f["processor"]["order"] and f["cpu_count"]["by_hand"], (f["memory_bytes"],f["processor"])
+# Each source says how it finds its CI. One that only adds details never creates a CI.
+m = {r["name"]:r for r in allof("Virtual machine")["matching"]}; clients = next(r for n,r in m.items() if "Machines on a cable" in n); assert clients["only"] and clients["by"] == ["MAC address","IP address"] and not clients["on"], clients
+guests = next(r for n,r in m.items() if "Virtual machines" in n); assert not guests["only"] and guests["on"] and guests["by"] == ["MAC address","hardware ID","name"] and guests["known"] == "its machine number" and "Power" not in guests["adds"], guests
+# Assets have no order. The maker has a list, the model an app that knows the names.
+a = allof("assets"); g = {r["field"]:r for r in a["fields"]}; assert "agreed name for each maker" in g["maker"]["written"][0] and "SNMP" in g["maker"]["off"]+g["maker"]["offers"] and "order" not in g["maker"] and g["amount"]["offers"] == []
+assert [(h["name"],h["on"]) for h in a["helpers"]["model"]] == [("Device catalogue",False)]; switch("devicecatalogue",True); assert allof("assets")["helpers"]["model"][0]["on"]
+before = rev(); assert allof("Virtual machine",by="reader")["fields"] and not allof("Virtual machine",by="reader")["manager"] and rev() == before; allof("Nothing",404)
+
 # An order counts for every CI of the class and for no other class. The next source fills a gap and overwrites nothing.
 order("Virtual machine",GATE,WATCH,PLAN)
 v = value(north); assert v["value"] == "192.0.2.101" and v["priority"] == GATE and v["decided"] and v["conflict"] and not v["provisional"], v
