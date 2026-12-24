@@ -62,6 +62,12 @@ def readable():
             and oidc_plugin.stored()["CLIENT_SECRET"] == SECRET+"signin" and connecting.kept(7) == SECRET+"renewal")
 
 
+def printed():
+    """What a log or a person would see if somebody printed the saved settings. One value was saved again on the way."""
+    proxmox.saved.pause("dome",True); proxmox.saved.pause("dome",False)
+    return "".join(f"{one.connections()} {one.connections()!r}" for one in (proxmox,unifi,loki))+f"{ansible.config()}"
+
+
 def plain():
     """Files that show something. Also the one that a stopped save would leave."""
     return [p.name for p in where.iterdir() if any(w in p.read_bytes() for w in (SECRET.encode(),b"example.org",b"token"))]
@@ -71,6 +77,7 @@ def plain():
 with patch.dict(os.environ,ROOKSAGA_KEY_DIR=""), patch.object(vault,"PLACE",empty.name):
     fill()
     assert vault.status() == "none" and readable() and len(plain()) == 8 and call("GET","/apps")["keys"]["state"] == "none"
+    assert SECRET not in printed() and "dome.example.org" in printed() and readable(), "printing the settings shows a key"
     vault.tick(); assert len(plain()) == 8
 
 # With the place, everything is readable at once. It is encrypted after a while, so that an update that fails can go back.

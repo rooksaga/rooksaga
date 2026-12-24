@@ -31,7 +31,7 @@ class Saved:
         except (FileNotFoundError,vault.Locked):
             return {}
         rows=saved["connections"] if "connections" in saved else [saved]
-        return {row["cluster"]:row for row in rows}
+        return {row["cluster"]:vault.hide(row) for row in rows}
 
     def config(self, alias=""):
         saved=self.connections()
