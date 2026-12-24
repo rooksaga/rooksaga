@@ -430,6 +430,21 @@ async function habits(b){
  if(gone?.machine!=='b1'||!await p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}))say('Applications','does not lead to the next one')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/next-390.png'})
  await p.setViewportSize(size);await p.unroute('**/inventory/applications/leave');apps.applications=kept;await p.evaluate(()=>{show('Decisions')})
+ // The usual service is filled in. What is here already is one press away, and an unknown program can be asked about.
+ const usual={key:'collaboration',name:'Collaboration',purpose:'People share files',kind:'Business service',item:'',here:'',near:[{item:'s3',name:'Club evenings'}]}
+ apps.ai={model:'club/owl',question:'What is this?\n- …'};apps.applications=[{...ask('b1','Sky Office'),typical:usual},{...ask('b2','Star Office'),typical:{...usual,item:'s2',here:'Photos'}},{...ask('b3','Moon Diary'),typical:null,private:false}]
+ let asked;await p.route('**/inventory/applications/typical',async r=>{asked=r.request().postDataJSON();return r.fulfill({json:{typical:{...usual,key:'',name:'Diary',purpose:'Members write',near:[]},cost:'Less than a cent.'}})})
+ await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{show('Decisions')})
+ const box=n=>p.locator('.decide article:has(h3:text-is("'+n+'"))'),office=box('Sky Office runs on observatory/b1'),its=(b,l)=>b.getByLabel(l,{exact:true}).inputValue();await office.waitFor()
+ if(await its(office,'Name of the service')!=='Collaboration'||await its(office,'What is it there for?')!=='People share files'||!(await office.innerText()).includes('You do not have it yet'))say('Applications','does not fill in the usual service')
+ if(await wide())say('Applications','the proposal is wider than a phone');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/usual-390.png',fullPage:true})
+ await office.getByRole('button',{name:'Use Club evenings'}).click();if(!await office.getByLabel('Club evenings depends on it').isChecked()||await office.getByLabel('Name of the service').evaluate(e=>e.value))say('Applications','keeps the new service beside the one that was chosen')
+ if(!await box('Star Office runs on observatory/b2').getByLabel('Photos depends on it').isChecked()||await box('Star Office runs on observatory/b2').getByLabel('Name of the service').evaluate(e=>e.value))say('Applications','does not tick the service that is here')
+ const diary=box('Moon Diary runs on observatory/b3');if(asked)say('Applications','asks a model by itself');if(!(await diary.innerText()).includes('Sends only the name “Moon Diary” to club/owl'))say('Applications','does not say what is sent')
+ if(process.env.LOOK_SHOTS)await diary.screenshot({path:process.env.LOOK_SHOTS+'/unknown-390.png'})
+ await diary.getByRole('button',{name:'Ask AI what it is'}).click();await diary.getByText('Proposed by AI, check it. Less than a cent.').waitFor();if(asked.software!=='Moon Diary'||await its(diary,'Name of the service')!=='Diary')say('Applications','does not use the answer of the model')
+ saved=null;apps.applications.length=3;await diary.getByRole('button',{name:'Save application'}).click();for(let n=0;n<20&&!saved;n++)await p.waitForTimeout(50);if(saved?.new_service?.name!=='Diary'||saved.new_service.typical!=='')say('Applications','sends something else than the proposal')
+ await p.unroute('**/inventory/applications/typical');delete apps.ai;apps.applications=kept;await p.setViewportSize(size);await p.evaluate(()=>{show('Decisions')})
  // What needs no question is one line and one yes for all.
  await p.route('**/inventory/applications/several',async r=>{together=r.request().postDataJSON();apps.applications.shift();return r.fulfill({json:{saved:1}})})
  const line=p.locator('.decide label:has-text("Films → Star Films → observatory/film-box")');await line.waitFor();if(!/2 containers: films_db, films_web · last heard 2 Jan 2026.* · installed by the automation role films/.test(await line.innerText()))say('Applications','does not say where a container was heard: '+await line.innerText())

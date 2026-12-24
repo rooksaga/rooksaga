@@ -37,6 +37,11 @@ def tokens(text):
     return {w for w in words if w} | {re.sub(r"[0-9]+$","",w) for w in words if re.sub(r"[0-9]+$","",w)} | {"".join(words)}
 
 
+def telling(row):
+    """The words by which a service of this kind is known. "And" stands in many names and says nothing."""
+    return (tokens(row["name"]) | set(row["words"]) | set(row["signs"]))-{"and","or","of","the"}
+
+
 def evidence(db, tenant, state):
     """Everything that carries a telling name: items, their records, parts of applications, and what waits in Evidence."""
     from components import latest as parts, named as with_state
@@ -78,6 +83,30 @@ def decisions(db, tenant):
         WHERE tenant=%s ORDER BY service,id DESC""",(tenant,)).fetchall()}
 
 
+def there(services, decided, key):
+    """The service that is here already for an entry of the list: decided earlier, or with a name that says the same."""
+    old = decided.get(key)
+    if old and old["item"] in services:
+        return old["item"]
+    row = SET[key]
+    own = telling(row)
+    same = [k for k,i in services.items() if own & tokens(i["name"])]
+    return same[0] if len(same) == 1 else None
+
+
+def nearby(services, decided, key):
+    """Other services that a person may mean instead: what the entry covers, what covers it, and what serves the same capability."""
+    keys = [*SET[key].get("covers",[]),*(k for k,r in SET.items() if key in r.get("covers",[])),*(k for c in CAPABILITIES.values() if key in c["services"] for k in c["services"])]
+    return list(dict.fromkeys(i for k in keys if k != key and (i := there(services,decided,k))))
+
+
+def settle(db, user, state, key, item, outcome):
+    """Remembers which service here an entry of the list is. The page of proposed services does not ask again."""
+    signs = next((p["signs"] for p in propose(db,user.tenant,state) if p["service"] == key),[])
+    db.execute("INSERT INTO starter_decision(tenant,service,outcome,item,signs,actor) VALUES (%s,%s,%s,%s,%s,%s)",
+               (user.tenant,key,outcome,item,Jsonb(signs),user.subject))
+
+
 def propose(db, tenant, state):
     from inventory import parents, retired
     known, said = evidence(db,tenant,state), decisions(db,tenant)
@@ -101,7 +130,7 @@ def propose(db, tenant, state):
         # A service that was removed on purpose is decided as well.
         if not because or last and (last["outcome"] != "declined" or signs <= set(last["signs"])):
             continue
-        own = tokens(row["name"]) | set(row["words"]) | set(row["signs"])
+        own = telling(row)
         same = [dict(id=k,name=i["name"]) for k,i in services.items() if own & tokens(i["name"])]
         because.sort(key=lambda b:(not b["strong"],b["name"].casefold()))
         result.append(dict(service=key,name=row["name"],kind=CLASSES[key],purpose=row["purpose"],questions=row["questions"],articles=row["articles"],

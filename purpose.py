@@ -120,15 +120,7 @@ def chain(db, tenant, state, ref, products=(), typed=()):
             known.add(plain(word))
             words[word] = (YOU,"")
 
-    def service_of(key):
-        """The one that is there already: decided earlier, or with a name that says the same."""
-        old = decided.get(key)
-        if old and old["item"] in services:
-            return old["item"]
-        row = starter.SET[key]
-        own = starter.tokens(row["name"]) | set(row["words"]) | set(row["signs"])
-        same = [k for k,i in services.items() if own & starter.tokens(i["name"])]
-        return same[0] if len(same) == 1 else None
+    service_of = lambda key:starter.there(services,decided,key)
 
     def add(id_, level, category, name, item, why, purpose="", **more):
         lines.append(dict(id=id_,level=level,kind=category,name=items[item]["name"] if item else name,item=item,why=why,purpose=purpose,**more))
@@ -247,9 +239,7 @@ def save(db, user, state, ref, lines, ticked):
     for l in lines:
         if l["id"] in on and l["id"].startswith("service:") and not l["done"]:
             key = l["id"].removeprefix("service:")
-            signs = next((p["signs"] for p in starter.propose(db,user.tenant,state) if p["service"] == key),[])
-            db.execute("INSERT INTO starter_decision(tenant,service,outcome,item,signs,actor) VALUES (%s,%s,%s,%s,%s,%s)",
-                       (user.tenant,key,"exists" if l["item"] else "added",made[l["id"]],dots.Jsonb(signs),user.subject))
+            starter.settle(db,user,state,key,made[l["id"]],"exists" if l["item"] else "added")
     return dict(new=new,links=links)
 
 
