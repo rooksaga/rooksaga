@@ -69,6 +69,7 @@
 <script src="/agents.js"></script>
 <script src="/parts.js"></script>
 <script src="/applications.js"></script>
+<script src="/advice.js"></script>
 <script src="/decide.js"></script>
 <script src="/wall.js"></script>
 <script src="/own_report.js"></script>
@@ -1037,9 +1038,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const el=add(add(box,'label',label),'select')
   for(const [id,title] of options)add(el,'option',title).value=id
   if(value!==undefined)el.value=value
-  if(['Class','Target class','Relationship'].includes(label)){
+  if(['Class','Target class','What do you want to say?'].includes(label)){
    const render=explain(box,null)
-   const update=()=>render(label==='Relationship'?d.relations[el.value]:classGuide(el.value))
+   const update=()=>render(label==='What do you want to say?'?d.relations[el.value]:classGuide(el.value))
    update()
    const help=el.parentElement.nextElementSibling
    help.id='guide-'+document.querySelectorAll('.guidance').length
@@ -1644,15 +1645,18 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   }
   if(admin&&life(o)!=='retired'){
    const rel=fold(box,'Add relationship')
-   const type=select(rel,'Relationship',choices(Object.keys(d.relations)))
-   const target=select(rel,'Related CI',[['','Select CI'],...items.filter(([k])=>k!==id&&life(d.item[k])!=='retired')])
+   // The question comes first, the term of the trade stands beside it.
+   const type=select(rel,'What do you want to say?',Object.keys(d.relations).sort((a,b)=>order(a)-order(b)).map(k=>[k,WORDS.links[k]?WORDS.links[k].asks+' · '+k:k]))
+   const target=select(rel,'Which CI?',[['','Select CI']])
+   const offer=()=>fitting(target,d,o,type.value,items.filter(([k])=>k!==id&&life(d.item[k])!=='retired'));offer()
    const sentence=add(rel,'div','','good')
    sentence.setAttribute('aria-live','polite')
    const readBack=()=>{sentence.replaceChildren();const to=d.item[target.value]?.name;if(to){add(sentence,'strong',o.name+' '+type.value+' '+to);inWords(sentence,type.value,o.name,to)}}
-   type.addEventListener('change',readBack)
-   target.addEventListener('change',readBack)
-   readBack()
    const reason=input(rel,'Evidence or reason')
+   const hint=adviceBefore(rel,()=>({subject:id,name:type.value,target:target.value}),()=>reason.value,text=>go(page,text));sentence.after(hint.box)
+   type.addEventListener('change',()=>{offer();readBack();hint.ask()})
+   target.addEventListener('change',()=>{readBack();hint.ask()})
+   readBack()
    save(rel,'Save relationship',()=>({kind:'relation',subject:id,name:type.value,target:target.value,reason:reason.value}))
    editor(fold(box,'Edit CI'),id,o)
   }

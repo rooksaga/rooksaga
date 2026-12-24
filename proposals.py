@@ -114,7 +114,11 @@ def meant(state, c):
         return []
     names = [state["item"][c[k]]["name"] for k in ("subject","target")]
     said = words.link(RELATION_LABELS.get(relation_key(c["name"]),c["name"]),*names)
-    return [("It would mean" if c["action"] != "undo" else "Until now"," ".join(said))] if said else []
+    rows = [("It would mean" if c["action"] != "undo" else "Until now"," ".join(said))] if said else []
+    if c["action"] != "undo":
+        import advice
+        rows += [("Worth a look",r["says"]) for r in advice.advise(advice.Look(state),c["subject"],relation_key(c["name"]),c["target"])[:1]]
+    return rows
 
 
 def involved(c):

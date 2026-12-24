@@ -1,0 +1,17 @@
+{
+  "$comment": "What usually makes a connection better. Rules for the page, the list and suggestions of assistants. They advise, they never change or refuse anything.",
+  "version": "0.1.0",
+  "stops": ["depends-on", "runs-on"],
+  "away": ["dormant", "archived", "retired"],
+  "backwards": {
+    "supports": {"from": ["Business service"], "to": ["Technical service", "Software", "Compute", "Network", "Delivery", "Hardware component"]},
+    "depends-on": {"from": ["Compute", "Network", "Hardware component"], "to": ["Business service"]}
+  },
+  "rules": {
+    "old": {"title": "It is not in use any more", "says": "{old} is not in use any more ({state}). {new} is the same application and is in use.", "there": "{subject} needs {new} already.", "other": "Connect {subject} with {new} instead."},
+    "between": {"title": "An application is in between", "says": "{new} runs on {target} and does this work.", "there": "{subject} needs {new} already, so this says it a second time.", "other": "Connect {subject} with {new} instead. That {subject} also needs {target} stays known."},
+    "twice": {"title": "It is said already", "says": "“{first}” is saved already.", "weaker": "It says more, because it also tells what fails.", "stronger": "The new one says more, because it also tells what fails. It can replace the other."},
+    "backwards": {"title": "The other way round is usual", "says": "Usually {target} comes first: “{turned}”."},
+    "circle": {"title": "It goes round in a circle", "says": "{path}. If one of them fails, all of them would fail. Usually one of these connections is not needed or stands the other way round."}
+  }
+}

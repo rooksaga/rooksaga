@@ -279,6 +279,15 @@ async function habits(b){
  if(!(await p.innerText('.decide')).includes('observatory/gate is installed on observatory/album and runs there.'))say('Connections','does not explain "runs on"')
  if(process.env.LOOK_SHOTS){const was=p.viewportSize();await p.setViewportSize({width:390,height:844});await p.screenshot({path:process.env.LOOK_SHOTS+'/connections-390.png',fullPage:true});await p.setViewportSize(was)}
  await p.unroute('**/inventory/connections');await p.evaluate(()=>show('Applications'))
+ // A connection that looks unusual says what is wrong and what would be better, and a person can say that it is right.
+ const twisted={rule:'between',title:'An application is in between',says:'Sky Album runs on observatory/box and does this work. Connect Photos with Sky Album instead.',do:'Use Sky Album instead',mark:'m1',better:{subject:'s',name:'depends-on',target:'p',says:'Photos depends on Sky Album'},ends:[],about:[{item:'s',name:'Photos'},{item:'b',name:'observatory/box'},{item:'p',name:'Sky Album'}],
+  subject:'s',name:'depends-on',target:'b',what:'Photos depends on observatory/box',label:'depends on',subject_name:'Photos',target_name:'observatory/box'};let calledRight=null
+ await p.route('**/inventory/advice',r=>{if(r.request().method()==='POST'){calledRight=r.request().postDataJSON();return r.fulfill({json:{done:'fine'}})}return r.fulfill({json:{manager:true,odd:calledRight?[]:[twisted],fine:calledRight?[{...twisted,by:'guide',at:new Date().toISOString()}]:[]}})})
+ await p.evaluate(()=>show('Advice'));const twist=p.locator('.decide article:has-text("Photos depends on observatory/box")').first();await twist.waitFor();const says=await twist.innerText()
+ if(!says.includes('Photos needs observatory/box to work.')||!says.includes('Better: Photos depends on Sky Album')||!await twist.locator('button:text-is("Use Sky Album instead")').count())say('Advice','does not say what would be better: '+says)
+ if(process.env.LOOK_SHOTS){const was=p.viewportSize();await p.setViewportSize({width:390,height:844});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Advice','is wider than a phone');await twist.screenshot({path:process.env.LOOK_SHOTS+'/advice-390.png'});await p.setViewportSize(was)}
+ await twist.locator('button:text-is("It is right like this")').click();await p.locator('text=You said these are right · 1').waitFor();if(calledRight?.answer!=='fine'||calledRight.mark!=='m1')say('Advice','does not remember that it is right')
+ await p.unroute('**/inventory/advice');await p.evaluate(()=>show('Applications'))
  // Names that only lead somewhere are no question. They are not ticked, not counted and folded away.
  await p.evaluate(()=>{const box=document.createElement('section');box.id='names-test';document.querySelector('.decide').append(box)
   const r=(ref,name,source,raw)=>({ref,name,source,raw,category:'Proxy route',fields:raw,state:{}})

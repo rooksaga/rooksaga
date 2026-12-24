@@ -96,6 +96,10 @@
    "title": "Connections",
    "says": "Relationships that your tools report, such as the host a machine runs on. They count for impact and the map after you accept them."
   },
+  "Advice": {
+   "title": "Worth a look",
+   "says": "Connections that are saved but look unusual, each with what would be better. Nothing changes until you decide."
+  },
   "Applications": {
    "title": "Applications",
    "says": "Programs that answer on your machines, such as a photo or file application. Each one becomes a CI between its service and its machine, with its version."
@@ -608,29 +612,35 @@
  },
  "links": {
   "depends on": {
+   "asks": "What does it need to work?",
    "says": "{a} needs {b} to work.",
    "fails": "If {b} fails, {a} fails too."
   },
   "runs on": {
+   "asks": "Where does it run?",
    "says": "{a} is installed on {b} and runs there.",
    "fails": "If {b} is off, {a} is off too."
   },
+  "part of": {
+   "asks": "What is it a part of?",
+   "says": "{a} is a part of {b}.",
+   "fails": "Whether {b} works without {a} is not known."
+  },
+  "supports": {
+   "asks": "What does it help?",
+   "says": "{a} helps {b}.",
+   "fails": "{b} also works without {a}."
+  },
   "routes to": {
+   "asks": "Where does it send visitors?",
    "says": "Requests reach {a} first. It passes them on to {b}.",
    "named": "Visitors of {names} reach {a} first. It passes them on to {b}.",
    "fails": "If {a} fails, nobody gets to {b} this way."
   },
-  "supports": {
-   "says": "{a} helps {b}.",
-   "fails": "{b} also works without {a}."
-  },
   "monitors": {
+   "asks": "What does it watch?",
    "says": "{a} watches whether {b} works.",
    "fails": "If {a} fails, {b} keeps running, but nobody is told about problems."
-  },
-  "part of": {
-   "says": "{a} is a part of {b}.",
-   "fails": "Whether {b} works without {a} is not known."
   }
  }
 }
