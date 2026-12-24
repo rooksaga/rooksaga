@@ -429,8 +429,10 @@ def register_applications(app, identity, connect):
             decided, spoken = starter.decisions(db,user.tenant), names_of_people(db,user.tenant) if boss else None
             model = ready(db,user.tenant) if boss else None
             for r in rows:
-                key = purpose.SIGNS.get(purpose.sign_of(r["software"]))
-                r["typical"] = typical(state,decided,key) if key and not any(s["chosen"] for s in r["services"]) else None
+                keys = purpose.SIGNS.get(purpose.sign_of(r["software"]),[])
+                # Of several, the one that is here already. Otherwise its main work.
+                usual = [typical(state,decided,k) for k in keys]
+                r["typical"] = next((u for u in usual if u["item"]),usual[0]) if usual and not any(s["chosen"] for s in r["services"]) else None
                 r["private"] = purpose.private(state,spoken,r["software"])
                 r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
             lost = containers.running(db,user.tenant,state)[1] if boss else []

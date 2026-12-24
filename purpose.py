@@ -27,7 +27,8 @@ ENOUGH = 2                # Services that belong together, before a capability i
 SAYS = ("automation_roles","software")
 YOU = "You"
 MOST = 12
-SIGNS = {sign:key for key,row in starter.SET.items() for sign in row["signs"]}
+# One program can do the work of several services, such as a gate that also answers names. The first one is its main work.
+SIGNS = {sign:[k for k,r in starter.SET.items() if sign in r["signs"]] for row in starter.SET.values() for sign in row["signs"]}
 
 
 class Product(BaseModel):
@@ -137,10 +138,9 @@ def chain(db, tenant, state, ref, products=(), typed=()):
         if any(l["id"] == id_ for l in lines):
             continue
         add(id_,2,SOFTWARE,f"{name} on {machine}",there[0] if there else None,"You said that it runs here" if source == YOU else f"{source} reports “{word}” · {how}",f"{name} on this machine",word=word,needs=p.needs if p else "")
-        key = p.service if p else SIGNS[sign]
-        if key in starter.SET:
+        for key in ([p.service] if p.service else []) if p else SIGNS[sign]:
             wanted.setdefault(("service",key),[]).append(id_)
-        elif p and p.new:
+        if p and not p.service and p.new:
             wanted.setdefault(("new",p.new),[]).append(id_)
     # What other program each one needs, by the word that stands for it. An unknown word or a circle counts as nothing.
     ids = {l["word"]:l["id"] for l in lines}
