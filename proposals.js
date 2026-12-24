@@ -60,6 +60,7 @@ async function oneDecision(root,key){
  const facts=add(box,'dl','','factlist'),fact=(k,v)=>{if(v){add(facts,'dt',k);add(facts,'dd',v)}}
  if(care){fact('Your words','“'+d.said+'”');for(const i of d.items)fact(i.name,i.now?'Now: '+i.now:'Nobody yet')}
  else{
+  for(const [k,v] of d.means||[])fact(k,v)
   fact('Reason',d.reason);fact('Evidence',d.evidence);fact('Purpose',d.purpose);fact('Place',d.place);for(const [k,v] of Object.entries(d.facts||{}))fact(measure.label(k),measure.shown(k,v))
   for(const [k,v,sum] of d.rows||[])fact(k,sum?money(sum.amount,sum.currency):v)
   if(article){fact('About',d.linked_to.map(l=>l.name).join(', '));fact('Library',d.library);fact('Responsible',d.responsible)}

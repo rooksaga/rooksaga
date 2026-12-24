@@ -51,21 +51,21 @@ for n in range(5):
     item(f"Machine {n}",automation_roles="base, prometheus_agent")
 
 now = offered()
-assert set(now) == {"files","photos","documents"}, set(now)
-assert now["files"]["sure"] and now["files"]["because"] == [dict(id=cloud,name="nextcloud01",what="Virtual machine",sign="nextcloud",strong=True)]
+assert set(now) == {"collaboration","photos","documents"}, set(now)
+assert now["collaboration"]["sure"] and now["collaboration"]["because"] == [dict(id=cloud,name="nextcloud01",what="Virtual machine",sign="nextcloud",strong=True)]
 assert now["photos"]["because"][0]["sign"] == "immich" and not now["documents"]["sure"] and now["documents"]["because"][0]["sign"] == "archive"
 # An agent on every machine is not the monitoring. The machine that carries its name is.
 item("prometheus"); assert offered()["monitoring"]["sure"] and len(offered()["monitoring"]["because"]) == 1
 
 # Nothing exists before a click, and one click settles the list.
 before = len(call("GET","/inventory")["item"])
-decide(dict(service="files",outcome="added"),dict(service="files",outcome="added"),code=409); decide(dict(service="email",outcome="added"),code=409)
-decide(dict(service="files",outcome="maybe"),code=422); decide(dict(service="files",outcome="exists",item=cloud),code=422)
+decide(dict(service="collaboration",outcome="added"),dict(service="collaboration",outcome="added"),code=409); decide(dict(service="email",outcome="added"),code=409)
+decide(dict(service="collaboration",outcome="maybe"),code=422); decide(dict(service="collaboration",outcome="exists",item=cloud),code=422)
 assert len(call("GET","/inventory")["item"]) == before
-assert decide(dict(service="files",outcome="added",name="Club files"),dict(service="photos",outcome="added"),dict(service="monitoring",outcome="declined")) == dict(added=2,connected=0,declined=1)
+assert decide(dict(service="collaboration",outcome="added",name="Club cloud"),dict(service="photos",outcome="added"),dict(service="monitoring",outcome="declined")) == dict(added=2,connected=0,declined=1)
 state = call("GET","/inventory"); made = {i["name"]:(k,i) for k,i in state["item"].items()}
-assert made["Club files"][1]["category"] == "Business service" and made["Photos"][1]["reason"] == starter.SET["photos"]["purpose"]
-assert {(r["subject"],r["target"],r["name"]) for r in state["relation"].values()} == {(made["Club files"][0],cloud,"depends-on"),(made["Photos"][0],pictures,"depends-on")}
+assert made["Club cloud"][1]["category"] == "Business service" and made["Photos"][1]["reason"] == starter.SET["photos"]["purpose"]
+assert {(r["subject"],r["target"],r["name"]) for r in state["relation"].values()} == {(made["Club cloud"][0],cloud,"depends-on"),(made["Photos"][0],pictures,"depends-on")}
 assert set(offered()) == {"documents"}, "a decision is not asked again"
 
 # A declined one comes back only with something new, and says what.

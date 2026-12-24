@@ -271,6 +271,14 @@ async function habits(b){
  await program.getByRole('button',{name:'Save application'}).click();await p.waitForTimeout(200);if(saved)say('Applications','saves a service without its purpose')
  await program.getByLabel('What would people lose without it?').fill('Old pictures');await program.getByRole('button',{name:'Save application'}).click();await p.getByText('Sky Album is saved. It runs on observatory/picture-box, and 1 service depends on it. 1 article is linked.').waitFor()
  if(!saved||saved.services.join()!=='s2'||saved.articles.join()!=='a1'||saved.use!=='development'||saved.name!=='Sky Album'||saved.new_service?.name!=='Memories'||saved.new_service.kind!=='Business service')say('Applications','sends something else than what was chosen')
+ // A term such as "routes to" is never alone. The sentence below says what it means and what happens if one fails.
+ const wire=(name,label,names,why)=>({subject:'g',subject_name:'observatory/gate',target:'a'+name,target_name:'observatory/album',name,label,source:'Gate',why,names,instead_of:[]})
+ await p.route('**/inventory/connections',r=>r.fulfill({json:{manager:true,connections:[wire('routes-to','routes to','album.example.org','album.example.org'),wire('runs-on','runs on','','Hostname · album')]}}))
+ await p.evaluate(()=>show('Connections'));const wired=p.locator('.decide article:has-text("observatory/gate routes to observatory/album")');await wired.waitFor();const spoken=await wired.innerText()
+ if(!spoken.includes('Visitors of album.example.org reach observatory/gate first. It passes them on to observatory/album.')||!spoken.includes('If observatory/gate fails, nobody gets to observatory/album this way.'))say('Connections','does not explain "routes to": '+spoken)
+ if(!(await p.innerText('.decide')).includes('observatory/gate is installed on observatory/album and runs there.'))say('Connections','does not explain "runs on"')
+ if(process.env.LOOK_SHOTS){const was=p.viewportSize();await p.setViewportSize({width:390,height:844});await p.screenshot({path:process.env.LOOK_SHOTS+'/connections-390.png',fullPage:true});await p.setViewportSize(was)}
+ await p.unroute('**/inventory/connections');await p.evaluate(()=>show('Applications'))
  // What needs no question is one line and one yes for all.
  await p.route('**/inventory/applications/several',async r=>{together=r.request().postDataJSON();apps.applications.shift();return r.fulfill({json:{saved:1}})})
  const line=p.locator('.decide label:has-text("Films → Star Films → observatory/film-box")');await line.waitFor();if(!/2 containers: films_db, films_web · last heard 2 Jan 2026.* · installed by the automation role films/.test(await line.innerText()))say('Applications','does not say where a container was heard: '+await line.innerText())

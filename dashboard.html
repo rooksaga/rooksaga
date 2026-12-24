@@ -1512,6 +1512,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    for(const [key,r] of entries(d.relation))if(r.active&&[r.subject,r.target].includes(id)){
     const link=fold(box,d.item[r.subject].name+' → '+r.label+' → '+d.item[r.target].name+onPort(r))
     add(link,'p',r.reason)
+    inWords(link,r.label,d.item[r.subject].name,d.item[r.target].name)
     if(Object.hasOwn(d.relations,r.label))explain(link,d.relations[r.label])
     feedbackButton(link,'relation',key,r.revision)
     if(admin)save(link,'Undo relationship',()=>({kind:'relation',action:'undo',subject:r.subject,target:r.target,name:r.name,reason:r.reason}))
@@ -1643,9 +1644,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const rel=fold(box,'Add relationship')
    const type=select(rel,'Relationship',choices(Object.keys(d.relations)))
    const target=select(rel,'Related CI',[['','Select CI'],...items.filter(([k])=>k!==id&&life(d.item[k])!=='retired')])
-   const sentence=add(rel,'p','','good')
+   const sentence=add(rel,'div','','good')
    sentence.setAttribute('aria-live','polite')
-   const readBack=()=>{sentence.textContent=o.name+' → '+type.value+' → '+(d.item[target.value]?.name||'…')}
+   const readBack=()=>{sentence.replaceChildren();const to=d.item[target.value]?.name;if(to){add(sentence,'strong',o.name+' '+type.value+' '+to);inWords(sentence,type.value,o.name,to)}}
    type.addEventListener('change',readBack)
    target.addEventListener('change',readBack)
    readBack()

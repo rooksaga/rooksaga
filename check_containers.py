@@ -138,6 +138,9 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
         db.execute("INSERT INTO app_answer(tenant,name,software,version) VALUES (%s,'files.example.org','Nextcloud','35.0.3')",(tenant,))
         db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,'domains',%s,'Gate','leads to the IP address','seen',%s)",(tenant,hut,Jsonb("files.example.org"),reading))
     seen.clear(); from apps import loki; assert containers.refresh(connect,tenant,"loki",loki,force=True) == 1 and len(seen) == 1, "later looks ask for one day"
+    # One application can stand behind one wide service or behind several small ones.
+    some = dict(item={k:dict(name=n) for k,n in (("c","Collaboration"),("f","Shared files"),("d","Club calendar"),("p","Photos"))})
+    assert applications.provides(some,"Nextcloud",list(some["item"]),{}) == {"c","f","d"} and applications.provides(some,"Seafile",list(some["item"]),{}) == {"f"}
     r = found()["Nextcloud","hut"]; assert (r["names"],r["versions"],r["containers"]) == (["files.example.org"],["35.0.3"],["nextcloud-app-1"]) and ("Grafana","hut") in found()
 
     # No answer keeps what was known, says so on the page, and is tried again later.

@@ -56,7 +56,7 @@ with patch.object(integrations,"REGISTRY",dict(desk=desk)), patch.object(integra
     # One suggestion for each machine behind the proxy, none for the proxy itself, and the names are the evidence.
     assert set(got) == {("north/gate","routes to",n) for n in ("north/album","north/music","north/plans")}, got
     first = got["north/gate","routes to","north/album"]; assert first["why"].startswith("club.example.org, ") and first["why"].endswith(" and 2 more") and "xn--" not in first["why"] and first["source"] == "Front desk" and not first["instead_of"], first
-    assert got["north/gate","routes to","north/music"]["why"] == "music.example.org"
+    assert got["north/gate","routes to","north/music"]["why"] == "music.example.org" == got["north/gate","routes to","north/music"]["names"]
     assert not [e for e in call("GET","/inventory")["relation"].values() if e["active"]], "nothing is related before somebody accepts it"
     # The way of each name, inside and outside. Without an answer from outside it says so.
     told = names(); assert told["club.example.org"]["inside"] == ["north/gate"] and told["music.example.org"]["inside"] == [] and told["club.example.org"]["item_name"] == "north/album" and {n["to"] for n in told.values()} == {None}

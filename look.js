@@ -194,11 +194,17 @@ const titleOf=page=>WORDS.pages[page]?.title||page
 const pageTitle=()=>titleOf(here||tab)
 
 // One list of words for the whole application: what a page is for, and what a term means.
-let WORDS={pages:{},terms:{}}
+let WORDS={pages:{},terms:{},links:{}}
 function meaning(parent,term){
  add(parent,'p',term.says)
  add(add(parent,'p'),'strong','Example').after(' '+term.example)
  if(term.also.length)add(parent,'small','Also called '+term.also.join(', '))
+}
+// What a connection means between these two, in plain words, and what happens if one fails. The same sentences as in words.py.
+function inWords(parent,label,a,b,names=''){
+ const said=WORDS.links[label];if(!said)return
+ const told={a,b,names},fill=text=>text.replace(/\{(a|b|names)\}/g,(_,k)=>told[k])
+ add(parent,'p',fill(names&&said.named||said.says));add(parent,'p',fill(said.fails),'hint')
 }
 // A heading with a question mark that explains the word where it stands.
 function headed(parent,title,id,tag='h3'){

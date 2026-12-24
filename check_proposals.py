@@ -149,6 +149,10 @@ async def main():
         link = dict(action="add_link",item=site,revision=item(site)["revision"],relationship="depends on",target=other,reason="Needs wind data",evidence="Settings page")
         second = said(await ask(client,key,"propose_change",**link))
         waits = wish("Connect the mast",second["proposal"])
+        # A connection is said in plain words, wherever somebody decides about it.
+        a, b = item(site)["name"], item(other)["name"]; plainly = f"{a} needs {b} to work. If {b} fails, {a} fails too."
+        assert next(p for p in call("GET","/proposals")["open"] if p["id"] == second["proposal"])["rows"] == [["It would mean",plainly]]
+        import words; assert words.link("routes to","gate","{a} album","album.example.org") == ["Visitors of album.example.org reach gate first. It passes them on to {a} album.","If gate fails, nobody gets to {a} album this way."] and words.link("x-own","a","b") == []
         ref = call("POST","/proposals/"+second["proposal"],dict(outcome="accepted"))["ref"]
         assert at(waits)["says"] == "Done" and at(waits)["steps"][-1]["said"] == "The change is made." and at(plain)["stage"] == "planned"
         edge = call("GET","/inventory")["relation"][ref]
