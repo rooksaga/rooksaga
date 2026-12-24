@@ -14,13 +14,14 @@ import named
 import words
 from discovery import digest
 from integrations import current, manager
-from providers import APPS
+from providers import APPS, LABELS
 from reconcile import LINK_ONLY, index_inventory
 
 DAYS, SHOWN = 7, 20
 STAYS = "This changed in the meantime. Look at it again."
 # Between what a person saw and what the source says now.
-ELSE = "The source says something else by now. Open Discovery and read it again."
+ELSE = "{} reports something else since this was written. This is how it is now. Look at it and answer again."
+GONE = "{} does not report this any more. Read it again under Discovery."
 
 
 def counted(n, one, many=""):
@@ -53,7 +54,6 @@ def of_findings(state, config, provider, connection, name, found, missing=()):
     """A card for each record of one source that waits. state is resolved."""
     from inventory import propose, retired
     from offers import offers
-    from providers import LABELS
     # What was left out or taken back before is open again when it waits here.
     free = dict(state,link={k:v for k,v in state["link"].items() if v["target"]})
     rows = [dict(ref=f["ref"],provider=LABELS[provider],instance=connection,source=f["source"],external=f["external"],name=f["name"],
@@ -302,13 +302,20 @@ def register_cards(app, identity, connect):
         # Leaving a CI as it is saves nothing. Keeping its name does: the source is known under the new one from then on.
         reads = lambda r:r.answer == "accept" or not cards[r.card].get("item") or cards[r.card]["what"] == "renamed"
         if any(cards[r.card].get("at") and reads(r) for r in a.replies):
-            rows = {r["ref"]:r for r in simulate(state,config,at["provider"],at["connection"])["rows"]}
+            found = simulate(state,config,at["provider"],at["connection"])
+            rows = {r["ref"]:r for r in found["rows"]}
+            other = []
             for r in a.replies:
                 card = cards[r.card]
                 row = rows.get(card["at"]["ref"])
                 if reads(r) and (not row or row["name"] != card["record"] or
                         (findings.called if card["what"] == "renamed" else lambda f:findings.mark([f]))(dict(findings.facts(row),ref=row["ref"])) != card["version"]):
-                    raise HTTPException(409,ELSE)
+                    other.append((card,row))
+            if other:
+                # Nothing is saved. The card shows from now on what the source says today, so that a person can answer without another reading.
+                with connect() as db:
+                    findings.renew(db,user.tenant,at["provider"],at["connection"],[row for _,row in other if row],found["plan"])
+                raise HTTPException(409,(ELSE if any(row for _,row in other) else GONE).format(LABELS[at["provider"]]))
         ids, said = [], []
         with connect() as db:
             lock(db,user.tenant,at["provider"] if at else "")

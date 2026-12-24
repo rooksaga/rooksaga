@@ -1170,6 +1170,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const name=input(box,'Name',o.name)
   const category=select(box,'Class',classes.filter(([k])=>k!=='service-offering'||o.service),o.category||(page==='Services'?'Technical service':'Host'))
   if(o.service){name.disabled=true;category.disabled=true}
+  const other=d.called?.[id];if(other){const hint=add(box,'p',other.by.join(', ')+' call it “'+other.name+'” now. ');name.parentElement.after(hint);button(hint,'Use this name',()=>{name.value=other.name},'link')}
   const place=select(box,'Location',locations,o.place)
   const reason=input(box,'Purpose',o.reason,'What does this support?')
   const read=fields(box,o.fields)
@@ -1542,6 +1543,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    }
   }
   if(admin)box=change
+  if(admin&&life(o)!=='retired')editor(fold(box,'Name, class, location and purpose'),id,o)
   if(admin){
    const state=fold(box,'Lifecycle · '+stateName(o))
    const dated=k=>d.care?.dated.includes(k)
@@ -1561,6 +1563,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     anyway=null
     const coming=next.value==='active'&&['dormant','archived','retired'].includes(kept)
     if(!coming&&next.value!=='retired')return
+    const other=!coming&&d.called?.[id]
+    if(other){
+     const same=add(affected,'div','','guidance');add(same,'strong','Was it only renamed?');add(same,'p',other.by.join(', ')+' call it “'+other.name+'” now. Then it is still there. Give it the new name and do not retire it. Its connections and its history stay.')
+     save(same,'Take the name '+other.name,()=>({kind:'item',ref:id,name:other.name,category:o.category,place:o.place||'',reason:o.reason,fields:o.fields}),'')
+    }
     const place=add(affected,'div');add(place,'p','Loading…')
     leaving??=api('/inventory/leaving/'+encodeURIComponent(id))
     leaving.then(r=>{
@@ -1610,7 +1617,6 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    target.addEventListener('change',()=>{readBack();hint.ask()})
    readBack()
    save(rel,'Save relationship',()=>({kind:'relation',subject:id,name:type.value,target:target.value,reason:reason.value}))
-   editor(fold(box,'Edit CI'),id,o)
   }
   box=card(1,'Sources and history','evidence')
   for(const [ref,r] of entries(d.link))if(r.target===id){

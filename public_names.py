@@ -5,6 +5,7 @@ for it any more, one that leads past the usual way, and one that nobody outside 
 Only names that a tool reported or a person wrote on a CI are asked for, once a day. Nothing is guessed, and no record becomes a CI."""
 from collections import Counter
 from datetime import timedelta
+from ipaddress import ip_address, ip_network
 import logging
 import os
 from urllib.parse import urlsplit
@@ -13,6 +14,7 @@ import httpx
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
 
 import dots
 from apps import publicnames
@@ -23,6 +25,28 @@ from websites import host
 log = logging.getLogger("rooksaga.public_names")
 APP, FRESH, AGAIN, MOST = "publicnames", timedelta(hours=23), timedelta(hours=3), 200
 INSIDE = ("local","localdomain","lan","home","internal","intranet","corp","private","test","example","invalid","localhost","onion","arpa")
+
+# Only a person inside gets to these, also if the public name service names them.
+OWN = [ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","fc00::/7","fe80::/10")]
+
+
+def reachable(address):
+    """Whether somebody outside could get there."""
+    try:
+        a = ip_address(address)
+    except ValueError:
+        return True
+    return not any(a.version == n.version and a in n for n in OWN)
+
+
+def right(db, tenant):
+    """What a person called right: each name with the addresses it led to then. Another address asks again."""
+    rows = db.execute("""SELECT DISTINCT ON (card) id,card,mark,answer FROM task_answer WHERE tenant=%s AND card LIKE 'name:%%' ORDER BY card,id DESC""",(tenant,)).fetchall()
+    return {(r["card"][5:],r["mark"]):r["id"] for r in rows if r["answer"] == "accept"}
+
+
+def mark(row):
+    return row["what"]+" "+" ".join(sorted(row["to"]))
 
 
 def known(db, tenant, state):
@@ -85,27 +109,29 @@ def answers(db, tenant):
 
 
 def read(db, tenant, state):
-    """One row for each name, first those that somebody should look at. what: left, other, inside, usual or unknown."""
+    """One row for each name, first those that somebody should look at. what: left, other, fine, inside, usual or unknown."""
     names = everywhere(db,tenant,state)
     good, last = answers(db,tenant)
     # The usual way in is the address that most names share. With less than three names there is no usual one.
-    ways = Counter(a for n,r in names.items() if r["answers"] and n in good for a in good[n]["body"]["to"])
+    ways = Counter(a for n,r in names.items() if r["answers"] and n in good for a in good[n]["body"]["to"] if reachable(a))
     way, share = ways.most_common(1)[0] if ways else ("",0)
     usual = set()
-    if share >= 3 and share*2 > sum(r["answers"] and n in good and bool(good[n]["body"]["to"]) for n,r in names.items()):
+    if share >= 3 and share*2 > sum(r["answers"] and n in good and any(map(reachable,good[n]["body"]["to"])) for n,r in names.items()):
         usual = {a for n,r in names.items() if r["answers"] and n in good and way in good[n]["body"]["to"] for a in good[n]["body"]["to"]}
-    rows = []
+    rows, agreed = [], right(db,tenant)
     for name,r in names.items():
         item, said = state["item"][r["item"]], good.get(name)
         over = lifecycle(item) in ("retired","archived")
         public = bool(said and said["body"]["to"])
         if said and not public and (over or not r["answers"]):
             continue        # Gone here and outside. Nothing is left of it.
-        what = "unknown" if not said else "inside" if not public else "left" if over or not r["answers"] else "other" if usual and not usual & set(said["body"]["to"]) else "usual"
+        what = "unknown" if not said else "left" if public and (over or not r["answers"]) else "inside" if not any(map(reachable,said["body"]["to"])) else "other" if usual and not usual & set(said["body"]["to"]) else "usual"
         why = "" if what != "left" else f"{item['name']} is marked as {lifecycle(item)}." if over else f"{r['source']} no longer answers for it."
         rows.append(dict(name=name,what=what,why=why,item=r["item"],item_name=item["name"],source=r["source"],via=said["body"]["via"] if said else [],to=said["body"]["to"] if said else [],
-                         read_at=said["recorded_at"] if said else None,stale=name in last and last[name]["problem"] != ""))
-    order = ("left","other","unknown","inside","usual")
+                         read_at=said["recorded_at"] if said else None,stale=name in last and last[name]["problem"] != "",answer=None))
+        if done := agreed.get((name,mark(rows[-1]))):
+            rows[-1].update(what="fine",answer=done)
+    order = ("left","other","unknown","inside","fine","usual")
     return sorted(rows,key=lambda r:(order.index(r["what"]),r["name"]))
 
 
@@ -139,6 +165,13 @@ def tick(connect):
     return refresh(connect,tenant) if tenant else 0
 
 
+class Agreed(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(max_length=255)
+    # What the person saw.
+    to: list[str] = Field(max_length=100)
+
+
 def register_public_names(app, identity, connect):
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -161,6 +194,18 @@ def register_public_names(app, identity, connect):
     def without_a_ci(user=Depends(administrator)):
         """Names inside that lead to a machine nobody has recorded. The tools are asked now, so a person has to want it."""
         return dots.loose(connect,user.tenant,"local_names")
+
+    @app.post("/inventory/names/right")
+    def agree(a:Agreed,user=Depends(administrator)):
+        """A person says that this name leads where it should. It is asked again only if it leads somewhere else."""
+        import cards
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            row = next((r for r in read(db,user.tenant,state) if r["name"] == a.name and r["what"] in ("other","left") and sorted(r["to"]) == sorted(a.to)),None)
+            if not row:
+                raise HTTPException(409,"This has changed. Look at it again.")
+            said = f"“{a.name}” leads to {', '.join(row['to'])} on purpose."
+            return dict(said=said,answers=[cards.keep(db,user,"name:"+a.name,mark(row),"accept",said,state["revision"])])
 
     @app.post("/inventory/names/refresh")
     def again(user=Depends(administrator)):

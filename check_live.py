@@ -197,7 +197,7 @@ overview = dict(hosts=[dict(id="h1",name="dome",address="192.0.2.50",state="crit
 with patch.object(node64,"session",lambda c,t:lambda *_:dict(structuredContent=overview)), patch.object(node64,"ready",lambda:True), \
      patch.object(node64,"origin",lambda:"https://node.invalid"), patch.dict(os.environ,NODE64_MCP_TOKEN="x"*20):
     said = node64.live(None,dict(a=want(address="192.0.2.50"),b=want([("hosts","h2")]),c=want(name="spare"),d=want(name="other")))
-assert said["a"]["state"] == "problem" and said["a"]["says"] == "No answer" and not said["a"]["readings"] and said["a"]["notes"] == ["Somebody is on it"] and trap in said["a"]["messages"][0]
+assert said["a"]["state"] == "problem" and said["a"]["says"] == "No answer" and not said["a"]["readings"] and said["a"]["notes"] == ["Acknowledged there"] and trap in said["a"]["messages"][0]
 assert said["b"]["readings"] == dict(cpu_percent=4,memory_percent=50) and said["c"]["says"] == "Not watched" and said["c"]["state"] == "unknown" and "d" not in said
 # Some problems come without a time, and one host is told in a way that nobody expected. All others still have their answer.
 overview["problems"] += [dict(host_id="h1",state="unknown",unreachable=True,untrusted=dict(service="Disk",detail="no data")),dict(host_id="h1",state="crit",unreachable=False,untrusted=dict(service="Fan")),dict(state="crit")]
@@ -225,4 +225,11 @@ for broken in (False,True):
         said = node64.live(None,dict(store=want(address="192.0.2.54"),half=want(address="192.0.2.55")))
     assert said["store"]["silent"] and said["store"]["says"] == "No answer" and said["store"]["messages"] == [] and said["store"]["since"] == (None if broken else "2026-12-17T22:02:33Z") and "In maintenance there" in said["store"]["notes"][0]
     assert not said["half"]["silent"] and any("Fan" in m for m in said["half"]["messages"])
+# What somebody acknowledged there is told, but it does not decide how the CI is. Another problem still does.
+disk, gone = dict(state="warn",since="2026-11-14T06:31:53Z",acknowledged=True,untrusted=dict(service="Disk",detail="2 media errors")), dict(state="unknown",since="2026-11-22T21:43:43Z",untrusted=dict(service="Guest",detail="gone"))
+rack = lambda state,*problems:node64.judged(dict(id="h9",state=state,services=12,cpu_percent=8),"",[dict(p,host_id="h9") for p in problems])
+one, both = rack("warn",disk), rack("crit",disk,gone)
+assert (one["state"],one["since"],one["messages"],one["settled"]) == ("working",None,[],["Disk: 2 media errors"]) and "acknowledged" in one["says"] and one["readings"] == dict(cpu_percent=8)
+assert (both["state"],both["since"],both["messages"],both["settled"]) == ("problem","2026-11-22T21:43:43Z",["Guest: gone"],["Disk: 2 media errors"])
+assert rack("crit",dict(disk,unreachable=True))["state"] == "problem", "something that is down stays down, also if somebody knows"
 print("PASS live answers come from the tools, one by one, and nothing of them stays")

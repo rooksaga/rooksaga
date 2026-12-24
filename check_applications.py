@@ -73,11 +73,12 @@ def write(title, text, **v):
 guide, story, other = write("How Sky Album keeps pictures","Read this first."), write("The club room","The sky album stands on the big table."), write("Sky watching","An album is nice.")
 draft = write("Sky Album, new","Later.",status="draft")
 show = lambda:call("GET","/inventory/applications")
+quick = lambda:{k:v for k,v in show().items() if k != "services"}
 jobs = lambda:[t for t in call("GET","/tasks")["tasks"] if t.get("page") == "Applications"]
 
 with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",fetch), patch.object(dots,"later",lambda c,t:dots.refresh(c,t)), patch.object(dots,"changes",dots.changes):
     # Off at first: nothing is asked, and the page says so.
-    applications.tick(connect); assert not asked and show() == dict(on=False,containers="off",unknown=[],applications=[],left_out=[],uses=dict(production="Production",test="Test",development="Development"),manager=True) and not jobs()
+    applications.tick(connect); assert not asked and quick() == dict(on=False,containers="off",unknown=[],applications=[],left_out=[],uses=dict(production="Production",test="Test",development="Development"),manager=True) and not jobs()
     store("install"); store("enable")
     # Reading the tools again would take away the facts of the invented gate, so here only the applications are a source.
     real = dots.feeds
@@ -99,7 +100,7 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         asked.clear(); applications.tick(connect); assert not asked, (asked,applications.own())
 
         pick = lambda r,**v:dict(machine=r["machine"],software=r["software"],name=r["software"],purpose="Keeps the pictures",services=[]) | v
-        call("POST","/inventory/applications",pick(album),403,"reader"); call("POST","/inventory/applications",pick(album,services=[maps]),409); call("POST","/inventory/applications",pick(album,software="Moon Map"),409)
+        call("POST","/inventory/applications",pick(album),403,"reader"); call("POST","/inventory/applications",pick(album,services=[box]),409); assert {s["name"] for s in show()["services"]} >= {"Films","Photos","Star maps"} and box not in {s["item"] for s in show()["services"]}; call("POST","/inventory/applications",pick(album,software="Moon Map"),409)
         call("POST","/inventory/applications",pick(album,item=hut),422); call("POST","/inventory/applications",pick(album,name="north/box"),409); call("POST","/inventory/applications",pick(album,purpose=""),422); call("POST","/inventory/applications",pick(album,articles=[other]),409)
         assert len(call("GET","/inventory")["item"]) == 6
         # Saved by mistake: one click takes back the CI, its relationships and the link in the article. Then it is asked again.
@@ -126,7 +127,7 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         down.add("album.example.org"); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0"; down.clear()
         # Something is there already: it gets the machine and the software, and keeps its name and purpose.
         old = save(name="Our star map",category="Software instance"); r = next(r for r in show()["applications"]); assert r["known"] == [dict(item=old,name="Our star map")]
-        call("POST","/inventory/applications",pick(stars,item=old,services=[maps])); inv = call("GET","/inventory"); assert (inv["item"][old]["name"],inv["item"][old]["reason"],inv["item"][old]["fields"]) == ("Our star map","Checked",dict(software="Star Map")) and not show()["applications"] and not jobs()
+        call("POST","/inventory/applications",pick(stars,item=old,services=[maps,films])); inv = call("GET","/inventory"); assert (inv["item"][old]["name"],inv["item"][old]["reason"],inv["item"][old]["fields"]) == ("Our star map","Checked",dict(software="Star Map")) and not show()["applications"] and not jobs()
         # Not needed is remembered, and can be asked again.
         ROUTES.append((hut,"map2.example.org")); PAGES["map2.example.org","/api/v"] = dict(major=7,minor=1); dots.refresh(connect,tenant); applications.tick(connect); [r] = show()["applications"]; assert r["machine_name"] == "north/hut" and not r["services"]
         out = dict(machine=hut,software="Star Map"); call("POST","/inventory/applications/leave",out|dict(left_out=True)); assert not show()["applications"] and show()["left_out"] == [dict(out,machine_name="north/hut")]

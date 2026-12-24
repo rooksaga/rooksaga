@@ -44,8 +44,17 @@ async function applicationsView(root,note='',answers=[]){
   const fresh=()=>{name.parentElement.hidden=purpose.parentElement.hidden=use.parentElement.hidden=!!known?.value};if(known)known.onchange=fresh;fresh()
   if(p.services.length)add(el,'p','Which services use '+p.software+'? They then depend on '+p.software+' instead of '+p.machine_name+' directly.')
   const picks=p.services.map(s=>{const c=field(s.name+' depends on it');c.type='checkbox';c.checked=s.chosen;c.value=s.item;return c})
-  // Nobody wrote down yet what the machine is there for, so the service can begin here.
-  const extra=add(el,'details');add(extra,'summary','Create a new service for it');extra.open=!p.services.length&&!p.containers.length
+  // Nothing says which service uses it, so a person can take any that exists.
+  const free=(d.services||[]).filter(s=>!p.services.some(x=>x.item===s.item))
+  if(free.length){
+   const more=field(p.services.length?'Another service that depends on it':'Which service depends on it?','select');add(more,'option','Choose a service …').value='';for(const s of free)add(more,'option',s.name).value=s.item
+   more.onchange=()=>{
+    const s=free.find(x=>x.item===more.value);if(!s)return
+    const c=field(s.name+' depends on it');c.type='checkbox';c.checked=true;c.value=s.item;more.parentElement.before(c.parentElement);picks.push(c)
+    more.selectedOptions[0].remove();more.value='';if(more.options.length===1)more.parentElement.hidden=true
+   }
+  }
+  const extra=add(el,'details');add(extra,'summary','Create a new service for it');extra.open=!free.length&&!p.services.length&&!p.containers.length
   const inside=(label,tag='input')=>add(add(extra,'label',label),tag)
   const service=inside('Name of the service'),lose=inside('What would people lose without it?'),kind=inside('Kind of service','select')
   service.maxLength=255;lose.maxLength=1000

@@ -148,22 +148,26 @@ def judged(host, by, problems, opened=None):
     if host.get("paused"):
         return answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
     open_ = sorted((p for p in problems if p.get("host_id") == host["id"]), key=lambda p: (p["state"] != "crit", p.get("since") or "~"))
+    # Somebody looked at these there and said so. They are still told, but they need nobody any more.
+    rest = [p for p in open_ if not p.get("acknowledged")]
     silent = bool(host.get("unreachable")) or any(p.get("unreachable") for p in open_) or nothing_measured(host, open_)
     # Not every problem says since when. The others still count.
-    since = min((p["since"] for p in open_ if p.get("since")), default=None)
+    since = min((p["since"] for p in (open_ if silent else rest) if p.get("since")), default=None)
     if silent and opened and opened.get(host["id"]):
         since = opened[host["id"]]
     notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
-    if any(p.get("acknowledged") for p in open_):
-        notes.append("Somebody is on it")
+    if len(rest) < len(open_) and silent:
+        notes.append("Acknowledged there")
     known = bool(host.get("maintenance") or any(p.get("in_maintenance") for p in open_) or nothing_measured(host, open_))
     if host.get("maintenance") or any(p.get("in_maintenance") for p in open_):
         notes.append("In maintenance there, so it sends no alert")
     # A list of values that are all unknown says nothing more than that there is no answer.
-    texts = [] if silent and not any(p.get("unreachable") for p in open_) else [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in open_ if isinstance(p.get("untrusted"), dict)]
-    return answer(HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "", {} if silent else {
+    told = lambda rows: [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in rows if isinstance(p.get("untrusted"), dict)]
+    texts, done = ([], []) if silent and not any(p.get("unreachable") for p in open_) else (told(open_), []) if silent else (told(rest), told([p for p in open_ if p.get("acknowledged")]))
+    calm = bool(open_) and not rest and not silent
+    return answer("working" if calm else HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "Works, its open problems are acknowledged" if calm else "", {} if silent else {
         k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
-        notes, texts, by, silent, known)
+        notes, texts, by, silent, known, done)
 
 
 def live(_, wanted):

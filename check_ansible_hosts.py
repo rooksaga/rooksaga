@@ -166,6 +166,14 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
     assert now["item"][dome]["name"] == "Dome computer" and not scan()["missing"] and now["source"][fresh["ref"]]["known_by"]["weak"]
     # Back: both links are as before.
     call("POST","/tasks/undo",dict(answers=a["answers"])); assert state()["link"][ref]["target"] == dome and not state()["link"][fresh["ref"]]["target"]
+    # Both names are linked to one CI, as it could happen before the link moved by itself. The source still has the CI, so nobody is asked whether it is gone.
+    row = rows(scan())["club","attic-pi"]; assert [m["item"] for m in scan()["missing"]] == [dome]
+    import clock, runs
+    from inventory import snapshot
+    with clock.connect() as db:
+        old = snapshot(db,tenant); lost = lambda s:[m["item"] for m in runs.absent(db,tenant,s,"ansible","")]
+        assert lost(old) == [dome]; old["source"].setdefault(row["ref"],row|dict(provider="Ansible")); old["link"][row["ref"]] = dict(target=dome); assert not lost(old)
+        old["item"]["other"] = {}; old["link"][row["ref"]] = dict(target="other"); assert lost(old) == [dome], "another CI says nothing about this one"
     # Without an address the same roles and groups say it, as long as only one can be meant.
     FILES["inventory/club/hosts.yml"] = keep; north = rows(scan())["club","north-pi"]
     pi = save("item",name="north-pi",category="Host",reason="Weather",place="",fields={}); north = rows(scan())["club","north-pi"]

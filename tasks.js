@@ -110,7 +110,7 @@ async function tasksView(root,note='',choice={}){
     try{const x=await api('/tasks/answer',{task:t.key,replies:clear.map(c=>({card:c.id,version:c.version,answer:'accept'}))})
      if(clear.length===t.cards.length)saved(el,x.said,x.answers),left=0,extra.remove()
      else await again(x.said)
-    }catch(e){said.textContent=e.message;all.disabled=false}
+    }catch(e){await again(e.message)}
    },'primary')
   }
   if(d.manager)button(top,t.key==='connections'?'Look at them as a list':'Decide in a list',()=>t.key==='connections'?show(t.page):openTask(t,true))

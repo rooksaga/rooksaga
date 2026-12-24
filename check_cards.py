@@ -119,8 +119,10 @@ assert c["values"] == [dict(attribute="version",before="7.2.1",after="7.2.1",rep
 start = world(); a = say(c,"no"); assert world() == start and "stays as it is" in a["said"] and not cards().keys() & {c["id"]}; scan(); assert c["id"] not in cards()
 undo(a); assert c["id"] in cards(); say(card("North wall"),"no"); rows[0]["fields"].update(version="7.4.0"); scan(); assert c["id"] in cards()
 # The source says something else than the card: nothing is saved.
-c = card("North wall"); rows[0]["fields"].update(version="7.5.0"); start = world(); say(c,code=409); assert world() == start
-scan(); a = say(card("North wall")); save("item",ref=item("North wall")["id"],name="North wall",category=item("North wall")["category"],fields=item("North wall")["fields"]); undo(a)
+c = card("North wall"); rows[0]["fields"].update(version="7.5.0"); start = world(); said = say(c,code=409); assert world() == start and "This is how it is now" in said["detail"]
+# The card says it by itself then. Nobody has to read the source again first.
+reads[0] = 0; fresh = card("North wall"); assert not reads[0] and fresh["version"] != c["version"] and [v.get("reported",v["after"]) for v in fresh["values"]] == ["7.5.0"], fresh["values"]
+a = say(fresh); save("item",ref=item("North wall")["id"],name="North wall",category=item("North wall")["category"],fields=item("North wall")["fields"]); undo(a)
 assert item("North wall")
 
 # Leaving out something new, and taking that back.
