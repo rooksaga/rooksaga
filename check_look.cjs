@@ -736,6 +736,14 @@ async function habits(b){
  await p.context().close();p=await open(b,'phone')
  await p.click('#more button');await p.click('nav [data-area=People]');await want('Users and groups','More on a phone')
  if(await p.evaluate(()=>document.querySelector('nav').classList.contains('open')))say('More on a phone','stays open')
+ // A person shows the fixed key of the account, and it can be copied. A local account has none.
+ const mine=p.locator('details.invbox:has(> summary:has-text("· you"))').first();await mine.locator('> summary').click();if((await mine.innerText()).includes('Fixed key'))say('A person on a phone','shows a key for a local account')
+ const mark='5e'.repeat(32);await p.route('**/people/accounts',async r=>{const x=await r.fetch(),rows=await x.json();for(const a of rows)if(a.you)a.account='https://login.example.org/#'+mark;return r.fulfill({response:x,json:rows})})
+ await p.evaluate(()=>show('Users and groups'));await mine.locator('> summary').click();const shown=await mine.innerText()
+ if(!shown.includes('Fixed key of the account: 5e5e5e5e…5e5e')||!shown.includes('never by a name or an email address'))say('A person on a phone','does not show the key of the account')
+ await mine.getByRole('button',{name:'Copy the key'}).click();await mine.getByRole('button',{name:/^(Copied|Select the key and copy it)$/}).waitFor()
+ if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('A person on a phone','is wider than the screen')
+ if(process.env.LOOK_SHOTS)await mine.screenshot({path:process.env.LOOK_SHOTS+'/person-390.png'})
  await p.context().close()
 }
 // What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.

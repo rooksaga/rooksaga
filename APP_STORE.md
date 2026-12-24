@@ -256,7 +256,7 @@ workers never read the same connection at once.
 
 The People page has one record for each user and group. Stewards and other
 assignments point to these records. When someone signs in for the first time,
-they get a user record. If a similar name already exists, nothing is connected:
+they get a user record. If the name could belong to a person who is here already, nothing is connected (a shared last name alone does not count):
 an administrator confirms on the People page who it is. Until then the person
 can work with their role, but nothing counts as assigned to them.
 
