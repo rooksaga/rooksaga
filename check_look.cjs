@@ -422,12 +422,17 @@ async function habits(b){
  const kept=apps.applications,ask=(machine,software)=>({...kept[0],machine,machine_name:'observatory/'+machine,software,name:software,purpose:'',clear:false,services:[]});let gone
  apps.applications=[ask('b1','Night Radio'),ask('b2','Old Clock'),ask('b3','Star Notes'),ask('b4','Garden Log'),ask('b5','Moon Diary')]
  await p.route('**/inventory/applications/leave',async r=>{gone=r.request().postDataJSON();apps.applications.shift();return r.fulfill({json:{done:true}})})
+ // The advice above arrives late, and must not push away what is said about the decision.
+ const late='**/inventory/advice';await p.route(late,async r=>{await new Promise(x=>setTimeout(x,1500));await r.continue().catch(()=>{})})
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{show('Decisions')})
  const turn=n=>p.locator('details[open]:has(> summary:text-is("'+n+'"))'),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Save application'}).waitFor();if(await p.getByRole('button',{name:'Save application'}).count()!==1||await wide())say('Applications','does not open exactly the first of many')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/turn-390.png',fullPage:true})
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Not needed'}).click();await turn('Old Clock runs on observatory/b2').getByRole('button',{name:'Not needed'}).waitFor()
- if(gone?.machine!=='b1'||!await p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}))say('Applications','does not lead to the next one')
+ const said=()=>p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect(),at=y=>document.elementFromPoint(r.left+20,y);return e.contains(at(r.top+2))&&e.contains(at(r.bottom-2))})
+ if(gone?.machine!=='b1'||!await said())say('Applications','does not lead to the next one')
+ await p.waitForFunction(()=>!document.querySelector('main p.wait:not([hidden])'));await p.waitForTimeout(200);if(!await said())say('Applications','loses the message when other lists arrive')
+ await p.unroute(late)
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/next-390.png'})
  await p.setViewportSize(size);await p.unroute('**/inventory/applications/leave');apps.applications=kept;await p.evaluate(()=>{show('Decisions')})
  // The usual service is filled in. What is here already is one press away, and an unknown program can be asked about.
