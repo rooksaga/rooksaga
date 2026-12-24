@@ -222,11 +222,19 @@ def propose_pack(connect, tenant, person, caller, reason, evidence, package):
         return keep(db,tenant,who,state,c,base_of(state,c),reason,evidence,caller,None,person,dict(id=None,revision=None))
 
 
+def room(db, tenant, who, article=None):
+    """Too many open suggestions help nobody. Changes and drafts of articles count together, a better version of an own draft does not."""
+    open_, = db.execute(f"""SELECT (SELECT count(*) FROM proposal p WHERE p.tenant=%s AND {WHO}=%s AND NOT EXISTS (SELECT 1 FROM proposal_end e WHERE e.proposal=p.id))
+        +(SELECT count(*) FROM (SELECT DISTINCT ON (article) article,author,status FROM knowledge_revision WHERE tenant=%s ORDER BY article,revision DESC) k
+          WHERE k.author=%s AND k.status='draft' AND k.article IS DISTINCT FROM %s) AS n""",(tenant,who,tenant,who,article)).fetchone().values()
+    if open_ >= MOST_OPEN:
+        refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first, and tell the person what is left.")
+
+
 def keep(db, tenant, who, state, body, base, reason, evidence, caller, agent, person, d):
     """Stores the suggestion, unless the same one waits or was rejected already."""
     earlier = db.execute(ROWS+f"AND {WHO}=%s ORDER BY p.recorded_at DESC",(tenant,who)).fetchall()
-    if sum(not r["outcome"] for r in earlier) >= MOST_OPEN:
-        refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first.")
+    room(db,tenant,who)
     said = {k:x for k,x in body.items() if k != "reason"}
     for r in earlier:
         if {k:x for k,x in r["change"].items() if k != "reason"} == said and r["base"] == base:

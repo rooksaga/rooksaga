@@ -213,6 +213,10 @@ look(gallery,422,runs=dict(value="yes",reason="x")); look(gallery,422,backup=dic
 look(gallery,use="development")
 assert state()["item"][gallery]["life"]["until"]==later and state()["item"][gallery]["fields"]=={"address":"192.0.2.50"}
 assert plan(gallery)["backup"]=="optional"
+# A cable or a camera holds no data. A person can still say that a copy is needed.
+import care
+assert [care.holds(k) for k in (["Host","Compute"],["Connected device","Compute"],["Network device","Network"],["Business service","Service"])] == [True,False,False,False]
+quiet=dict(care=dict(use="production")); assert [next(p["value"] for p in care.plan(i,data=False) if p["part"]=="backup") for i in (quiet,dict(care=dict(unique=True)))] == ["optional","yes"]
 life(gallery,"active")
 assert "until" not in state()["item"][gallery]["life"]
 # Fewer alarms, not less protection. What exists nowhere else is copied.

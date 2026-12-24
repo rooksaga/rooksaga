@@ -112,7 +112,9 @@ def checked(model, **values):
     try:
         return model(**values)
     except ValueError as wrong:
-        raise HTTPException(422,"Check: "+", ".join(str(e["loc"][0]) for e in wrong.errors())+".") from None
+        # The tool calls it reason, the article rationale.
+        names = {"rationale":"reason"}
+        raise HTTPException(422,"Check: "+", ".join(f"{names.get(str(e['loc'][0]),e['loc'][0])} ({e['msg'][:1].lower()+e['msg'][1:]})" for e in wrong.errors())+".") from None
 
 
 class Server(FastMCP):
@@ -399,7 +401,11 @@ def build(connect):
 
     def grant(c, items=()):
         """A machine agent needs a delegation. The assistant of an administrator does not: its person may change every article."""
-        return (lambda db,key:(None,None)) if c.person else proposals.for_article(c.tenant,c.agent,items)
+        given = (lambda db,key:(None,None)) if c.person else proposals.for_article(c.tenant,c.agent,items)
+        def look(db, key):
+            proposals.room(db,c.tenant,c.actor,key)
+            return given(db,key)
+        return look
 
     def about(items):
         if not 1 <= len(items) <= 20:

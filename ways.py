@@ -11,8 +11,8 @@ WAYS = {
         text="""Somebody says: {what}
 
 1. Find the item with search. If several fit, ask which one is meant.
-2. Read get_context: what it needs, what needs it, what fails with it, what does not fit, and its articles.
-3. Read get_live_state. It is from this moment. What the inventory says can be older than the problem.
+2. Read get_context: what it needs, what changed lately, what fails with it, what does not fit, and its articles.
+3. Read get_live_state, if live_state in that answer says that a tool can be asked. It is from this moment. What the inventory says can be older than the problem.
 4. Look first at what several broken things have in common, and at what changed last.
 
 Answer with:

@@ -532,7 +532,7 @@ def register_inventory(app, identity, connect):
         import leaving
         warned = leaving.warnings(state,software)
         for key,item in state["item"].items():
-            item["plan"] = care.plan(item,said.get((key,"loss"),{}).get("value") == "yes")
+            item["plan"] = care.plan(item,said.get((key,"loss"),{}).get("value") == "yes",care.holds(parents(state["class"],item["category"])))
             item["warnings"] = warned.get(key,[])
         defaults = {k:settings.get(k, v) for k,v in ALL_DEFAULTS.items()}
         choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
