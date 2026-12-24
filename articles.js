@@ -24,6 +24,24 @@ const keptText={
 }
 // Asks first when something typed would be lost.
 const dropArticle=async()=>(!articleEditor?.dirty||await askFirst('Discard unsaved article changes?'))&&leaveArticle(true)
+// A picture as a paragraph of its own. Everything else in the text stays as it is.
+function withPicture(text,at,picture){
+ const rows=text.split('\n'),before=rows.slice(0,at.end),after=rows.slice(at.end),out=[' '.repeat(at.indent||0)+picture]
+ if(before.length&&before.at(-1).trim())out.unshift('')
+ if(after.length&&after[0].trim())out.push('')
+ return [...before,...out,...after].join('\n')
+}
+// A photo of a phone is far larger than a page needs. Drawing it again also leaves out what is hidden in the file, such as the place.
+async function smaller(file,most=2000){
+ const photo=await createImageBitmap(file),by=Math.min(1,most/Math.max(photo.width,photo.height)),canvas=document.createElement('canvas'),pen=canvas.getContext('2d')
+ canvas.width=Math.max(1,Math.round(photo.width*by));canvas.height=Math.max(1,Math.round(photo.height*by))
+ pen.drawImage(photo,0,0,canvas.width,canvas.height);photo.close()
+ const png=file.type==='image/png'?canvas.toDataURL('image/png'):''
+ if(png&&png.length<2800000)return png
+ // A photo has no see-through parts. Without a white ground they would turn black.
+ pen.globalCompositeOperation='destination-over';pen.fillStyle='white';pen.fillRect(0,0,canvas.width,canvas.height)
+ return canvas.toDataURL('image/jpeg',.88)
+}
 // Leaving keeps the text. Only when the browser cannot keep it, ask first. This has to answer at once, so it is the one question of the browser itself.
 function leaveArticle(discard=false){
  if(!articleEditor)return true
@@ -260,10 +278,10 @@ async function articleSpace(parent,page,focus){
   let typed=()=>{}
   content.oninput=()=>{dirty();typed()}
   const help=panel(content,'Markdown and image options')
-  add(help,'p','Use headings, lists, links, tables, block quotes and fenced code. HTML is shown as text. Insert or paste a still PNG, JPEG or WebP up to 4 MiB. Add descriptive alt text. Remote images are disabled.')
+  add(help,'p','Use headings, lists, links, tables, block quotes and fenced code. HTML is shown as text. For a picture press “Picture here” in the preview, or paste it into the text. It stands on its own, between two paragraphs or below a point of a list. A large photo is made smaller here, and hidden details such as the place are not sent. Pictures of other websites are not loaded.')
   add(help,'pre','## Recovery steps\n\n1. Check **power**\n2. Read the [guide](https://example.org)\n\n> Record the outcome.')
   const attach=add(content,'div','','tools')
-  const upload=input(attach,'Insert image','','file')
+  const upload=input(attach,'Insert a picture where the cursor stands','','file')
   upload.accept='image/png,image/jpeg,image/webp'
   const grid=add(content,'div','','edit-grid')
   const label=add(grid,'label','Markdown')
@@ -271,6 +289,15 @@ async function articleSpace(parent,page,focus){
   const side=add(grid,'section')
   add(side,'strong','Preview')
   const preview=add(side,'div','','panel preview')
+  let spots=[],into=null
+  const choose=at=>{into=at;upload.click()}
+  // A thin line between the paragraphs of the preview, and below each point of a list.
+  function lines(view){
+   const line=(at,where,how)=>{const b=document.createElement('button');b.type='button';b.className='spot';b.textContent='Picture here';b.onclick=()=>choose(at);where[how](b)}
+   const blocks=[...view.children];if(!blocks.length||blocks.length!==spots.length)return
+   blocks.forEach((el,i)=>{const s=spots[i],points=[...el.children];if(s.points.length===points.length)s.points.forEach((p,j)=>line(p,points[j],'append'));line(s,el,'after')})
+   line({end:0,indent:0},blocks[0],'before')
+  }
   async function render(){
    const index=++sequence,source=text.value
    try{
@@ -284,27 +311,29 @@ async function articleSpace(parent,page,focus){
      if(files.has(id))image.src=files.get(id)
     }
     const view=add(preview,'div','','markdown')
-    view.append(template.content)
+    view.append(template.content);spots=result.spots;lines(view)
     if(!source)add(view,'small','Your formatted article will appear here.')
    }catch(e){if(index===sequence)preview.textContent=e.message}
   }
   function changed(){dirty();typed();clearTimeout(timer);timer=setTimeout(render,300)}
   text.oninput=changed
-  async function insert(file){
+  // at: the place that was pressed. Without one the picture stands after the paragraph or the point with the cursor, never inside it.
+  async function insert(file,at=null){
    if(!file)return
-   if(!upload.accept.split(',').includes(file.type)||file.size>4194304){fail(Error('Choose a still PNG, JPEG or WebP up to 4 MiB.'));return}
-   const alt=await askFirst('Describe the image for readers who cannot see it.','What it shows')
+   let data;try{data=await smaller(file)}catch{fail(Error('This picture cannot be read. Choose a photo or a screenshot that does not move.'));return}
+   const alt=await askFirst('Describe the picture for readers who cannot see it.','What it shows')
    if(!alt||!alt.trim())return
-   const id=crypto.randomUUID().replaceAll('-',''),reader=new FileReader()
-   reader.onload=()=>{
-    files.set(id,reader.result)
-    const syntax='!['+alt.replace(/[\\[\]\r\n]/g,' ').trim()+'](/knowledge/images/'+id+')'
-    text.setRangeText(syntax,text.selectionStart,text.selectionEnd,'end')
-    text.focus();changed()
+   const id=crypto.randomUUID().replaceAll('-','')
+   if(!at){
+    await render();const here=text.value.slice(0,text.selectionStart).split('\n').length-1,holds=s=>s.start<=here&&here<s.end,block=spots.find(holds)
+    at=block?.points.find(holds)||block||{end:here,indent:0}
    }
-   reader.readAsDataURL(file)
+   files.set(id,data)
+   text.value=withPicture(text.value,at,'!['+alt.replace(/[\\[\]\r\n]/g,' ').trim()+'](/knowledge/images/'+id+')')
+   changed()
   }
-  upload.onchange=()=>{insert(upload.files[0]);upload.value=''}
+  upload.onchange=()=>{const at=into;into=null;insert(upload.files[0],at);upload.value=''}
+  upload.oncancel=()=>{into=null}
   text.onpaste=e=>{
    const image=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'))
    if(image){e.preventDefault();insert(image)}

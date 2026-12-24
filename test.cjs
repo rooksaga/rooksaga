@@ -35,6 +35,15 @@ new Function('addEventListener','assert',source('detail.js')+`
 `)(()=>{},assert)
 console.log('Panel tests passed')
 
+// A picture between two paragraphs or below a point of a list. The rest of the text stays as it is.
+new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\n}\n/)[0]+`
+ const text='One\\n\\nTwo\\n',pic='![Lens](/x)'
+ assert.equal(withPicture(text,{end:1},pic),'One\\n\\n![Lens](/x)\\n\\nTwo\\n')
+ assert.equal(withPicture(text,{end:0},pic),'![Lens](/x)\\n\\nOne\\n\\nTwo\\n')
+ assert.equal(withPicture('1. Open\\n2. Wait',{end:1,indent:3},pic),'1. Open\\n\\n   ![Lens](/x)\\n\\n2. Wait')
+ assert.equal(withPicture('',{end:0},pic),'![Lens](/x)\\n')
+`)(assert)
+
 // What the map shows and where: cycles, shared records, large groups and stable places.
 new Function('addEventListener','assert',source('map.js')+`
  const nodes={},edges=[]
