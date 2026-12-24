@@ -517,6 +517,21 @@ async function habits(b){
   await p.click('main button:text-is("Save")');const box=p.locator('dialog[open]');await box.waitFor();if(!(await box.innerText()).includes('cannot be undone')||sent.length)say('History','does not ask first');await box.locator('button:text-is("Cancel")').click();if(sent.length)say('History','Cancel saved it')
   await p.click('main button:text-is("Save")');await p.locator('dialog[open] button:text-is("Continue")').click();await p.waitForSelector('main >> text=Saved.');if(sent.length!==1||sent[0].logs!==90||sent[0].versions!==null)say('History','saves something else: '+JSON.stringify(sent));for(const u of ['**/settings/history/would?*','**/settings/history'])await p.unroute(u)
  }
+ // What runs and what the automation asks for are two lines on the page of a CI, and an article shows lines for a settings file as such.
+ for(const [w,h] of [[1280,900],[390,844]]){
+  await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('My tasks'));await p.waitForSelector('h1')
+  const seen=await p.evaluate(async()=>{
+   const main=document.querySelector('main');main.replaceChildren()
+   const box=add(main,'div'),d=await api('/inventory'),ref=Object.keys(d.item)[0];staticFacts.forget()
+   const answer=await api('/inventory/dots/'+encodeURIComponent(ref)),fetched=window.fetch
+   window.fetch=(url,o)=>String(url).includes('/inventory/dots/')?Promise.resolve(new Response(JSON.stringify({...answer,reading:false,versions:[{says:'Runs 3.4.1',by:'told by the application'},{says:'Should be 3.4.2',by:'says the automation, default of the role album'}]}),{headers:{'content-type':'application/json'}})):fetched(url,o)
+   try{liveView(box,ref);await new Promise(r=>setTimeout(r,900))}finally{window.fetch=fetched;staticFacts.forget()}
+   return [...box.querySelectorAll('article p')].map(x=>x.textContent)
+  })
+  for(const want of ['Runs 3.4.1 told by the application','Should be 3.4.2 says the automation, default of the role album'])if(!seen.includes(want))say('Version','does not say “'+want+'”: '+seen.join(' / '))
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Version','scrolls sideways at '+w)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/versions-'+w+'.png'})
+ }
  // Questions about a new name: two answers, and the old name is on the second one.
  for(const [w,h] of [[1280,900],[390,844]]){
   await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('My tasks'));await p.waitForSelector('h1')

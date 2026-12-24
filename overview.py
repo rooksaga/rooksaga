@@ -132,7 +132,7 @@ class Page:
 
     def attention(self):
         """Gaps without a task: nobody is asked for these yet."""
-        rows, wrong = [], leaving.warnings(self.state,ends.warnings(ends.read(self.db,self.tenant,self.state)),dots.having(dots.stored(self.db,self.tenant),"watched_as"))
+        rows, wrong = [], leaving.warnings(self.state,ends.noted(self.db,self.tenant,self.state),dots.having(dots.stored(self.db,self.tenant),"watched_as"))
         for key in self.scope():
             item = self.items[key]
             said = next((w["text"] for w in wrong.get(key,[]) if w["level"] == "gap"),None)

@@ -19,6 +19,7 @@ async function endsBox(box){
   if(r.ended)add(el,'p','No more security updates'+(r.ends?' since '+day(r.ends):'')+'.','tag')
   else if(r.ends)add(el,'p','Security updates until '+day(r.ends)+'.',r.days<=90?'tag':'')
   else add(el,'p',r.known?'It still gets security updates. The list names no end.':!r.version?'The version is not known.':r.product===''?'The list has nothing about it.':r.product?'The list does not know this version.':'It is not clear which entry of the list this is.')
+  if(r.version)add(el,'small',{running:'By the version that runs, ',recorded:'By the version somebody recorded, ',planned:'By the version the automation asks for, not by one that is known to be installed, '}[r.basis]+r.version+'.')
   if(services.length)add(el,'p','Services that rely on it · '+services.join(', '))
   const on=add(el,'p','On ');rows.forEach((x,n)=>{if(n)on.append(' ');button(on,x.name,()=>show('Inventory','Items',x.item))})
   if(r.read_at){const a=add(add(el,'small','Read '+day(r.read_at.slice(0,10))+(r.stale?', and it could not be read again since':'')+' · '),'a','endoflife.date');a.href=r.link;a.target='_blank';a.rel='noreferrer'}

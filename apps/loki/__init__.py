@@ -70,13 +70,19 @@ def hosts(settings):
 
 
 def containers(settings, start, end):
-    """Machine to the containers that wrote something in this time. Only the two names are asked for, never a line."""
+    """Machine to the containers that wrote something in this time, each with the name and version of its image if the collector
+    sends them. Only these labels are read, never a line."""
     found = {}
     for row in ask(settings,"series",**{"match[]":'{container=~".+",host=~".+"}'},start=moment(start),end=moment(end)):
         host, name = row["host"], row["container"]
         if all(isinstance(v,str) and 0 < len(v) <= 255 and v.isprintable() for v in (host,name)):
-            found.setdefault(host,set()).add(name)
-    return {h:sorted(n)[:500] for h,n in sorted(found.items())[:2000]}
+            said = found.setdefault(host,{}).setdefault(name,(set(),set()))
+            for values,label in zip(said,("image","image_version")):
+                if isinstance(v := row.get(label),str) and 0 < len(v) <= 120 and v.isprintable():
+                    values.add(v)
+    # Two versions within one day are an update. Which one came last is seen with the next look.
+    one = lambda values:next(iter(values)) if len(values) == 1 else ""
+    return {h:{n:[one(v) for v in said] for n,said in sorted(names.items())[:500]} for h,names in sorted(found.items())[:2000]}
 
 
 def test_connection(_):

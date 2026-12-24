@@ -17,9 +17,14 @@ log = logging.getLogger("rooksaga.containers")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
 # The first look goes back a week, day by day. What was not heard for a month is not suggested any more.
 FIRST, SHOWN, QUIET = 7, timedelta(days=30), timedelta(hours=36)
+VERSION = re.compile(r"[vV]?[0-9][0-9A-Za-z.~+-]{0,40}")
 NUMBER = re.compile(r"[-_][0-9]+$")
 # A second word that names a part of an application, not another application.
 PARTS = frozenset("app web server api frontend backend worker cron scheduler proxy gateway init start setup migrate db database postgres postgresql mysql mariadb mongo mongodb redis valkey memcached cache queue search storage backup exporter sidecar agent vpn".split())
+
+
+# What an image is built on says nothing about the application in it.
+BASES = frozenset("alpine arch base baseimage busybox debian distroless fedora image linux official rocky ubi ubuntu wolfi".split())
 
 
 def sources():
@@ -49,6 +54,27 @@ def grouped(names, apart=()):
     return {w:sorted(r) for w,r in result.items()}
 
 
+def built_as(image):
+    """The application that an image is made for, by the first word of its name. Empty for a helper or a bare system."""
+    from starter import HELPERS
+    own = words(image.split("/")[-1].split(":")[0])
+    return own[0] if own and not own[0].isdigit() and not set(own) & BASES and own[0] not in PARTS | HELPERS else ""
+
+
+def by_image(groups, images, apart=()):
+    """An image names its application better than the name that somebody gave the container. Word to its containers, the
+    words before, and the versions that the images say."""
+    result = {}
+    for word,rows in groups.items():
+        said = {n:w for n in rows if (w := built_as(images.get(n,("",""))[0]))}
+        only = set(said.values()) if len(set(said.values())) == 1 else set()
+        row = result.setdefault(word if not only or only & set(apart) or word in apart else next(iter(only)),dict(rows=[],also=[],versions=set()))
+        row["rows"] += rows
+        row["also"].append(word)
+        row["versions"] |= {images[n][1] for n in said if only and VERSION.fullmatch(images[n][1])}
+    return {w:dict(rows=sorted(r["rows"]),also=r["also"],versions=sorted(r["versions"])) for w,r in result.items()}
+
+
 def spelled(word):
     """How people write it. An unknown name stays as it is, only with a capital letter if it is one plain word."""
     from apps.appversions import KNOWN
@@ -59,13 +85,14 @@ def spelled(word):
 
 
 def heard(db, tenant):
-    """(machine name, container) to the last time it wrote something, from the database."""
+    """(machine name, container) to the last time it wrote something and what its image said then, from the database."""
     on, last = [k for k in sources() if wanted(db,tenant,k)], {}
     if on:
         for r in db.execute("SELECT heard,heard_at FROM container_reading WHERE tenant=%s AND source=ANY(%s) AND problem='' AND heard_at>now()-%s",(tenant,on,SHOWN)).fetchall():
             for host,names in r["heard"].items():
                 for n in names:
-                    last[host,n] = max(last.get((host,n),r["heard_at"]),r["heard_at"])
+                    if (host,n) not in last or last[host,n][0] < r["heard_at"]:
+                        last[host,n] = (r["heard_at"],*(names[n] if isinstance(names,dict) else ("","")))
     return last, on
 
 
@@ -90,18 +117,18 @@ def running(db, tenant, state):
     if not last:
         return {}, []
     hosts = {}
-    for (host,name),at in last.items():
-        hosts.setdefault(host,{})[name] = at
+    for (host,name),said in last.items():
+        hosts.setdefault(host,{})[name] = said
     known, apart, found = machines(state,sorted(hosts),on[0]), split(db,tenant), {}
     now, title = datetime.now(timezone.utc), sources()[on[0]].manifest["name"]
     for host,names in sorted(hosts.items()):
         if not (item := known.get(host)):
             continue
         mine = {w for m,w in apart if m == item}
-        for word,rows in grouped(names,mine).items():
-            at = max(names[n] for n in rows)
-            found[item,spelled(word)] = dict(names=[],versions=[],source=title,read_at=at,containers=rows,heard=at,quiet=now-at > QUIET,
-                                             word=word,apart=next((w for w in mine if words(rows[0])[:1] == [w]),""))
+        for word,group in by_image(grouped(names,mine),{n:said[1:] for n,said in names.items()},mine).items():
+            rows, at = group["rows"], max(names[n][0] for n in group["rows"])
+            found[item,spelled(word)] = dict(names=[],versions=group["versions"],also=[spelled(w) for w in group["also"]],source=title,read_at=at,containers=rows,heard=at,quiet=now-at > QUIET,
+                                             word=word,apart=next((w for w in mine if w in (words(rows[0])[:1] or [""])+[built_as(names[rows[0]][1])]),""))
     return found, sorted(set(hosts)-set(known))
 
 

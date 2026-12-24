@@ -51,13 +51,14 @@ function logForm(card,a,result,refresh,status){
  add(card,'p','A log server often has no sign-in of its own. Then every machine that reaches it can read all logs. Allow only the machines that need it.','tag')
  if(a.endpoint){
   const row=add(card,'label','Find applications in containers'),tick=add(row,'input');tick.type='checkbox';tick.checked=!!a.settings?.containers
-  add(card,'p','Once a day Rooksaga reads which container wrote a log on which machine. Only the names, no message. You decide what becomes a CI.','hint')
+  add(card,'p','Once a day Rooksaga reads which container wrote a log on which machine. Only the names, no message. If your log collector sends them, the name and version of the image are read as well. You decide what becomes a CI.','hint')
   tick.onchange=async()=>{
    tick.disabled=true;result.textContent=tick.checked?'Looking for containers…':'Saving…'
    try{const d=await api('/apps/loki/containers',{on:tick.checked,revision:a.revision});await refresh();status.textContent=d.message}
    catch(e){result.textContent=e.message;tick.checked=!tick.checked;tick.disabled=false}
   }
-  if(a.enabled&&tick.checked)button(add(card,'div','','tools'),'Open the applications',()=>show('Applications'))
+  const more=add(card,'div','','tools');if(a.enabled&&tick.checked)button(more,'Open the applications',()=>show('Applications'))
+  button(more,'How to get the versions as well',()=>show('Knowledge',{page:'Library',lesson:'see-which-version-a-container-runs'}))
  }
  const at=add(add(card,'label','Address of the log server'),'input');at.type='url';at.placeholder='http://192.0.2.60:3100';at.value=a.endpoint||'';at.autocomplete='off'
  const go=button(card,a.endpoint?'Save this address':'Connect',async()=>{

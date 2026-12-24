@@ -83,6 +83,8 @@ a target design is complete.
   source calls differently is one question with one yes. So is a new record that has
   the address, the hardware ID or the roles of one that is no longer reported.
   No app decides about identity, it only says in its manifest how it knows a record.
+- **Planned is not installed.** `version` is what runs, `planned_version` is what the
+  automation asks for. `versions.py` puts them side by side and never makes one of both.
 - **An attribute can suggest a relationship.** The model says it with `connects`, for example
   from the address where visitors arrive to the proxy that has it. `dots.connections` reads
   only that rule, so a new app gets suggestions without new code.

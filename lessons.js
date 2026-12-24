@@ -37,5 +37,5 @@ async function ownLibrary(box,kind,ref){
 }
 function lessonText(box,l){
  add(box,'h2',l.title);add(box,'p',l.intro,'lead')
- for(const [title,text] of l.sections){add(box,'h3',title);add(box,'p',text)}
+ for(const [title,text] of l.sections){add(box,'h3',title);add(box,/\n {2}/.test(text)?'pre':'p',text)}
 }

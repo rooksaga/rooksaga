@@ -12,7 +12,7 @@
     "inventory.read"
   ],
   "description": "Find the hosts of your Ansible inventories and the roles that playbooks give them, from GitHub or Forgejo. Nothing is executed.",
-  "access": "GET requests only. Reads inventories and playbooks. From variables only the address of a host is used. For a role you choose, lists of plain names can be read. AI is only asked when you send a question, and you see its text first.",
+  "access": "GET requests only. Reads inventories and playbooks. From variables only the address of a host is used, and the plain version in the defaults of a role that installs an application you have as a CI. For a role you choose, lists of plain names can be read. AI is only asked when you send a question, and you see its text first.",
   "setup": "Paste the repository URL and a read-only token for private access. If the URL field is missing, sign in again and reload this page.",
   "mappings": [
     {
@@ -46,7 +46,8 @@
     "answers": [
       "Which machines are managed by automation?",
       "What is this machine meant to be?",
-      "Which parts belong to an application?"
+      "Which parts belong to an application?",
+      "Which version should be installed?"
     ],
     "connects": [],
     "examples": [

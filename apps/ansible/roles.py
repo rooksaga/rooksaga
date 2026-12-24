@@ -1,7 +1,7 @@
 """What one role installs. Reads its task files, and its variables only to find plain lists of names.
 
 The name of such a list is free, so a person confirms once which list holds the components.
-No value of a variable leaves this file, except the entries of a list somebody asked for."""
+No value of a variable leaves this file, except the entries of a list somebody asked for and a plain version."""
 import re
 
 from . import content, listing, opened, parsed
@@ -12,6 +12,8 @@ ENTRY = re.compile(r"[A-Za-z0-9@][A-Za-z0-9_.@/:+ -]{0,59}")
 SECRET = re.compile(r"secret|passw|passphrase|token|credential|api_?key|private|vault|pin\b|salt",re.I)
 LOOPS = ("loop","with_items","with_list","with_flattened")
 MOST = 200
+# A plain version, such as 3.4.2, v3.4 or 3.4.2-slim. Anything that is put together during a run does not look like this.
+VERSION = re.compile(r"[vV]?[0-9]{1,8}(\.[0-9]{1,8}){0,3}([-+][A-Za-z0-9.]{1,24})?")
 # What an entry says about itself, next to its name. An entry without such a word is installed and on.
 STATES = {**dict.fromkeys(("absent","removed","uninstalled"),"leaving"),**dict.fromkeys(("disabled","stopped","off","no","false"),"off"),
           **dict.fromkeys(("present","installed","enabled","started","latest","on","yes","true"),"")}
@@ -45,6 +47,26 @@ def names(settings):
     with opened(settings) as get:
         listing(get,settings,wanted=wanted)
     return sorted(found)
+
+
+def versions(settings, wanted):
+    """Role to its variables that end in "version" and hold a plain one. Only from the defaults, and no other value is looked at."""
+    wanted, found = {r for r in wanted if ROLE.fullmatch(r)}, {}
+    default = lambda role,path: re.fullmatch(r"defaults/main\.ya?ml",folder(role,path) or "")
+    with opened(settings) as get:
+        _, files = listing(get,settings,wanted=lambda path: any(default(r,path) for r in wanted))
+        for role in sorted(wanted):
+            paths = [p for p in files if default(role,p)]
+            # The same name in two places: nobody can say which one is used.
+            if len(paths) != 1:
+                continue
+            try:
+                doc = parsed(content(get,files,paths[0]),anchors=True)
+            except ValueError:
+                continue
+            found[role] = {n:v for n,v in (doc.items() if isinstance(doc,dict) else ()) if isinstance(n,str) and NAME.fullmatch(n) and
+                           n.split("_")[-1] == "version" and not SECRET.search(n) and isinstance(v,str) and VERSION.fullmatch(v)}
+    return found
 
 
 def state(block):

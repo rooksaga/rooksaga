@@ -313,6 +313,13 @@
         "firmwareversion"
       ]
     },
+    "planned_version": {
+      "label": "Planned version",
+      "type": "string",
+      "meaning": "Version that the automation asks for. Another one can be installed",
+      "kind": "configuration",
+      "since": "0.2.0"
+    },
     "kind": {
       "label": "Kind",
       "type": "string",

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps import endoflife
 from integrations import current, manager
 from inventory import lifecycle, parents, resolve, snapshot
+import versions
 
 log = logging.getLogger("rooksaga.ends")
 APP, ALL = "endoflife", "*"
@@ -71,18 +72,20 @@ def read(db, tenant, state):
         return []
     import dots
     # What an application says about itself today is newer than what somebody wrote down.
-    told = {k:f["value"] for k,rows in dots.stored(db,tenant).items() for f in rows if f["attribute"] == "version" and f["how"] == "told by the application"}
+    # What the automation asks for only counts where nobody knows what is installed.
+    told = {k:versions.of(rows) for k,rows in dots.stored(db,tenant).items()}
     good, last = answers(db,tenant)
     chosen, listed, today = matches(db,tenant), good[ALL]["body"] if ALL in good else [], db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
     rows = []
     for key,software,version in installed(state):
-        version = told.get(key,version)
+        runs, should = told.get(key,(None,None))
+        version, basis = (runs["value"],"running") if runs else (version,"recorded") if version else (should["value"],"planned") if should else ("","")
         product = product_of(software,chosen,listed)
         said = good.get(product) if product else None
         line = line_of(version,said["body"]["releases"]) if said and version else None
         ends = date.fromisoformat(line["ends"]) if line and line["ends"] else None
         ended = bool(line) and (ends <= today if ends else line["ended"] is True)
-        rows.append(dict(item=key,name=state["item"][key]["name"],software=software,version=version,product=product,line=line["name"] if line else "",
+        rows.append(dict(item=key,name=state["item"][key]["name"],software=software,version=version,basis=basis,product=product,line=line["name"] if line else "",
             ends=ends,ended=ended,known=bool(line) and (bool(ends) or line["ended"] is not None),newest=line["newest"] if line else "",
             read_at=said["recorded_at"] if said else None,stale=bool(said) and last[product]["problem"] != "",
             days=(ends-today).days if ends else None,link="https://endoflife.date/"+product if product else ""))
@@ -98,6 +101,17 @@ def warnings(rows):
             found[r["item"]] = [dict(level="gap",text=f"{what} gets no more security updates"+(f" since {r['ends']}" if r["ends"] else "")+", says endoflife.date.")]
         elif r["days"] is not None and r["days"] <= YEAR:
             found[r["item"]] = [dict(level="gap" if r["days"] <= SOON else "note",text=f"{what} gets security updates until {r['ends']}, says endoflife.date.")]
+        if r["basis"] == "planned" and r["item"] in found:
+            found[r["item"]][0]["text"] += " That is the version the automation asks for. Nobody knows which one is installed."
+    return found
+
+
+def noted(db, tenant, state):
+    """All that is worth knowing about the software of each item."""
+    import dots
+    found = warnings(read(db,tenant,state))
+    for key,rows in versions.warnings(dots.stored(db,tenant)).items():
+        found.setdefault(key,[]).extend(rows)
     return found
 
 
