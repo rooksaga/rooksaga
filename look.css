@@ -255,7 +255,7 @@ main:has(>.rail){position:relative;padding-left:400px}.rail{position:absolute;in
 
 /* The order of the sources of a field. */
 .ranks{list-style:none;margin:12px 0;padding:0}.ranks li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--rule);background:var(--ground)}.ranks li.held{background:var(--alt);outline:2px solid var(--act);outline-offset:-1px;user-select:none}
-.ranks .grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:10px 8px;color:var(--soft);font-size:20px;line-height:1}.field{flex:1;min-width:0;padding:8px 0}.field>span{font-weight:400}.field>.tag{font-weight:600}.ranks .who strong{font-size:var(--text)}.ranks .place{min-width:1em;font-weight:600;text-align:right}.ranks .who{flex:1;min-width:0}.ranks .who small{display:block}.ranks button{min-width:44px;margin:0}
+.ranks .grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:10px 8px;color:var(--soft);font-size:var(--lead);line-height:1}.field{flex:1;min-width:0;padding:8px 0}.field>span{font-weight:400}.field>.tag{font-weight:600}.ranks .who strong{font-size:var(--text)}.ranks .place{min-width:1em;font-weight:600;text-align:right}.ranks .who{flex:1;min-width:0}.ranks .who small{display:block}.ranks button{min-width:44px;margin:0}
 .apart{margin-left:8px}small.block{display:block}.factlist dd.own{border-left:3px solid var(--care);padding-left:10px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:600px){.ranks li{flex-wrap:wrap;gap:6px}.ranks .leave{margin-left:auto}.ranks .who{flex:1 1 40%}}
 
