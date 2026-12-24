@@ -84,6 +84,10 @@ with patch.object(publicnames,"fetch",fetch):
     assert got["old.example.org"]["why"] == "Gate no longer answers for it." and got["attic.example.org"]["why"] == "Attic box is marked as retired." and "inside.example.org" not in got
     # The record is removed outside, and nothing is left of it here.
     del PUBLIC["old.example.org"]; call("POST","/inventory/names/refresh",{}); assert "old.example.org" not in rows()
+    # A mailbox at a provider never passes the own proxy, so a person writes its address. Where it leads is asked like for the others.
+    save(name="Club mail",category="Software",fields=dict(web_addresses="https://mail.club.example.org/box, printer.local")); PUBLIC["mail.club.example.org"] = PUBLIC["shop.example.org"]; public_names.tick(connect)
+    mail = rows()["mail.club.example.org"]; assert (mail["item_name"],mail["source"],mail["via"],mail["to"]) == ("Club mail","a person",["shops.example.com"],["198.51.100.4"]) and "printer.local" not in rows(), mail
+    assert "mail.club.example.org" not in cdn(), "no tool answers for it"
     # No answer changes nothing that is known, says so, and does not go on asking. No address of the service gets out.
     down.append(1); before = rows(); asked.clear(); call("POST","/inventory/names/refresh",{}); assert len(asked) == 3
     after = rows(); assert {n:(r["what"],r["to"]) for n,r in after.items()} == {n:(r["what"],r["to"]) for n,r in before.items()} and sum(r["stale"] for r in after.values()) == 3 and "secret" not in json.dumps(after)

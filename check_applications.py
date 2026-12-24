@@ -119,6 +119,8 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         assert {"Sky Album","Photos"} <= {x["name"] for x in call("GET","/inventory/impact/"+box)["affected"]}
         facts = lambda:{f["attribute"]:(f["value"],f["source"],f["how"]) for f in call("GET","/inventory/dots/"+key)["facts"] if not f["recorded"]}
         assert facts()["version"] == ("2.1.0","Find applications","told by the application"), facts()
+        # Where people open it stands on the application, not only on its machine, and the search finds it.
+        assert facts()["web_addresses"][0] == "album.example.org" and key in [r["id"] for r in call("GET","/find?text=album.example.org")["items"]["rows"]]
         # A new version comes by itself. No answer changes nothing, and its reason stays in the log.
         PAGES["album.example.org","/version"]["release"] = "2.2.0"; asked.clear(); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0" and ("album.example.org","/api/v") not in asked, "asks first what answered the last time"
         down.add("album.example.org"); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0"; down.clear()
@@ -129,6 +131,12 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         ROUTES.append((hut,"map2.example.org")); PAGES["map2.example.org","/api/v"] = dict(major=7,minor=1); dots.refresh(connect,tenant); applications.tick(connect); [r] = show()["applications"]; assert r["machine_name"] == "north/hut" and not r["services"]
         out = dict(machine=hut,software="Star Map"); call("POST","/inventory/applications/leave",out|dict(left_out=True)); assert not show()["applications"] and show()["left_out"] == [dict(out,machine_name="north/hut")]
         call("POST","/inventory/applications/leave",out|dict(left_out=True),409); call("POST","/inventory/applications/leave",out|dict(left_out=False)); assert len(show()["applications"]) == 1
+        # An application that says nothing about itself gets the names of its machine, if it is the only one there. With two, nobody guesses.
+        cabin = save(name="north/cabin",category="Host"); mill = save(name="Paper mill",category="Software instance"); save("relation",name="runs-on",subject=mill,target=cabin)
+        ROUTES.append((cabin,"paper.example.org")); again = lambda ref:(dots.refresh(connect,tenant),dots.refresh(connect,tenant),[(f["value"],f["how"]) for f in call("GET","/inventory/dots/"+ref)["facts"] if f["attribute"] == "web_addresses"])[2]
+        assert again(mill) == [("paper.example.org","the only application on this machine")], again(mill)
+        press_ = save(name="Printing press",category="Software instance"); save("relation",name="runs-on",subject=press_,target=cabin); assert again(mill) == [] == again(press_)
+        ROUTES.pop()
         # Rooksaga knows its own address and version. It asks nobody, and a new version shows with the next look.
         with patch.object(mcp_server,"origin",lambda:"https://dev.club.example.org"), patch.dict(os.environ,BUILD_VERSION="0.0.7"):
             ROUTES.append((desk,"dev.club.example.org")); dots.refresh(connect,tenant); asked.clear(); applications.tick(connect); assert not asked, (asked,applications.own())
