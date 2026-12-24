@@ -405,12 +405,16 @@ async def main():
             # Where things are: a location inside a new one, and a host with all that runs on it, in one suggestion.
             hall, shedm = save("item",name="north/host",category="Host",fields=dict(memory_bytes=1024)), save("item",name="north/vm",category="Virtual machine"); deep = save("item",name="north/app",category="Virtual machine")
             save("relation",subject=shedm,target=hall,name="runs on"); save("relation",subject=deep,target=shedm,name="runs on"); inv = lambda:call("GET","/inventory")
+            # Which devices have none. Not what runs on another one, and no service. A location takes them off the list.
+            lost = lambda:ask(mine,"list_gaps",kind="unplaced"); first = {g["item_id"]:g for g in (await lost())["gaps"]}
+            assert first[hall]["runs_on_it"] == 2 and not {shedm,deep} & set(first) and all(inv()["item"][k]["category"] not in ("Business service","Technical service","Software instance") for k in first), first
             spots = lambda **v:ask(mine,"propose_locations",**(dict(reason="Asked for",evidence="Said in the talk") | v))
             two = await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")]); assert isinstance(two,dict), two
             assert two["what"] == "2 new locations · Say where 4 CIs are" and two["rows"][2:] == [["New location","North hall · Site"],["New location","North hall / Shelf"],["In North hall","Lens box"],["In Shelf · 3","north/app, north/host, north/vm"]] and two["card"] is True, two
             assert not inv()["place"] and "waits already" in await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")])
             assert (await press(two))["outcome"] == "accepted"; now = inv(); at = {p["name"]:k for k,p in now["place"].items()}
             assert now["place"][at["Shelf"]]["parent"] == at["North hall"] and [now["item"][k]["place"] for k in (hall,shedm,deep,lens)] == [at["Shelf"]]*3+[at["North hall"]]
+            assert hall not in {g["item_id"] for g in (await lost())["gaps"]}
             assert now["item"][hall]["reason"] == "Checked" and now["item"][hall]["fields"] == dict(memory_bytes=1024), "only the location is new"
             assert call("GET","/inventory/history/place/"+at["North hall"])[0]["proposed_by"] == "assistant:"+SKY and {p["type"] for p in (await ask(mine,"list_choices"))["places"]} == {"Site",""}
             # Rename and move. What has a location stays there, unless the person named it.

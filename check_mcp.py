@@ -168,7 +168,7 @@ async def main():
             assert isinstance(await ask(client,one["token"],"browse",**wrong),str), wrong
         # The page and the tool report the same gaps.
         page, listed_gaps = call("GET","/knowledge/gaps"), await ask(client,one["token"],"list_gaps")
-        assert listed_gaps["totals"] == {k:len(v) for k,v in page.items()} and listed_gaps["total"] == sum(map(len,page.values()))
+        assert listed_gaps["totals"] == {k:len(v) for k,v in page.items()} | dict(unplaced=listed_gaps["totals"]["unplaced"]) and listed_gaps["total"] == sum(listed_gaps["totals"].values())
         assert [g["item_id"] for g in (await ask(client,one["token"],"list_gaps",kind="missing"))["gaps"]] == [g["item"] for g in page["missing"]] == [server]
         assert "reviews" in await ask(client,one["token"],"list_gaps",kind="secrets")
         for wrong in ("Gallery","' OR 1=1",str(uuid4())):

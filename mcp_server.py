@@ -317,7 +317,7 @@ def build(connect):
     async def get_context(ctx:Context, id:str) -> dict:
         return await run(ctx,"get_context",id[:64],lambda db,c:agent_read.context(db,c.tenant,agent_read.identifier(id,False)))
 
-    @tool("list_gaps","What is missing","Articles to review, CIs without guidance, sources that disagree and services without dependencies. kind: reviews, missing, conflicts or unmapped.")
+    @tool("list_gaps","What is missing","Articles to review, CIs without guidance, sources that disagree, services without dependencies, and devices without a location. kind: reviews, missing, conflicts, unmapped or unplaced.")
     async def list_gaps(ctx:Context, kind:str="", offset:int=0) -> dict:
         return await run(ctx,"list_gaps",kind if kind in agent_read.KINDS else "",lambda db,c:agent_read.gaps(db,c.tenant,kind,offset))
 
@@ -397,7 +397,7 @@ def build(connect):
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "
-          "Read list_choices first, so that no location is recorded twice. Only what your person said: ask where something is, never conclude it from a name.",True,card=("model","app"))
+          "Read list_choices first, so that no location is recorded twice. list_gaps with kind unplaced has the devices without one, with their addresses. Ask your person once which network or which devices are where, and never conclude it from a name or an address alone.",True,card=("model","app"))
     async def propose_locations(ctx:Context, reason:str, evidence:str, places:list[locations.Location]|None=None, there:list[locations.There]|None=None) -> dict:
         def work(c):
             if len(places or []) > 30 or len(there or []) > locations.MOST:

@@ -1244,7 +1244,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    // Only what stands somewhere by itself. A service stands nowhere, and a virtual machine is where its host is.
    const kin=id=>id?[d.class[id]?.name,...kin(d.class[id]?.parent)]:[],carried=new Set(entries(d.relation).filter(([,e])=>e.active&&['runs-on','part-of'].includes(e.name)).map(([,e])=>e.subject))
    const homeless=entries(d.item).filter(([k,v])=>!v.place&&life(v)!=='retired'&&!carried.has(k)&&kin(v.category).some(c=>['Compute','Network device','Hardware component'].includes(c)))
-   if(homeless.length){const box=fold(root,'Without a location · '+homeless.length);add(box,'p','Services and programs are not counted, and what runs on a machine is where the machine is. Open a CI to set its location, or tell your assistant: “Put these machines and all that runs on them in the workshop.”')
+   if(homeless.length){const box=fold(root,'Without a location · '+homeless.length);add(box,'p','Services and programs are not counted, and what runs on a machine is where the machine is. Open a CI to set its location, or ask your assistant: “Which devices have no location? Ask me where they are.”')
     const row=add(box,'div','','tools');for(const [k,v] of homeless.sort((a,b)=>a[1].name.localeCompare(b[1].name)))button(row,v.name,()=>show('Inventory','Items',k))}
   }
   return
