@@ -422,12 +422,17 @@ async function habits(b){
  const kept=apps.applications,ask=(machine,software)=>({...kept[0],machine,machine_name:'observatory/'+machine,software,name:software,purpose:'',clear:false,services:[]});let gone
  apps.applications=[ask('b1','Night Radio'),ask('b2','Old Clock'),ask('b3','Star Notes'),ask('b4','Garden Log'),ask('b5','Moon Diary')]
  await p.route('**/inventory/applications/leave',async r=>{gone=r.request().postDataJSON();apps.applications.shift();return r.fulfill({json:{done:true}})})
+ // The advice above arrives late, and must not push away what is said about the decision.
+ const late='**/inventory/advice';await p.route(late,async r=>{await new Promise(x=>setTimeout(x,1500));await r.continue().catch(()=>{})})
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{show('Decisions')})
  const turn=n=>p.locator('details[open]:has(> summary:text-is("'+n+'"))'),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Save application'}).waitFor();if(await p.getByRole('button',{name:'Save application'}).count()!==1||await wide())say('Applications','does not open exactly the first of many')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/turn-390.png',fullPage:true})
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Not needed'}).click();await turn('Old Clock runs on observatory/b2').getByRole('button',{name:'Not needed'}).waitFor()
- if(gone?.machine!=='b1'||!await p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight}))say('Applications','does not lead to the next one')
+ const said=()=>p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect(),at=y=>document.elementFromPoint(r.left+20,y);return e.contains(at(r.top+2))&&e.contains(at(r.bottom-2))})
+ if(gone?.machine!=='b1'||!await said())say('Applications','does not lead to the next one')
+ await p.waitForFunction(()=>!document.querySelector('main p.wait:not([hidden])'));await p.waitForTimeout(200);if(!await said())say('Applications','loses the message when other lists arrive')
+ await p.unroute(late)
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/next-390.png'})
  await p.setViewportSize(size);await p.unroute('**/inventory/applications/leave');apps.applications=kept;await p.evaluate(()=>{show('Decisions')})
  // The usual service is filled in. What is here already is one press away, and an unknown program can be asked about.
@@ -736,6 +741,14 @@ async function habits(b){
  await p.context().close();p=await open(b,'phone')
  await p.click('#more button');await p.click('nav [data-area=People]');await want('Users and groups','More on a phone')
  if(await p.evaluate(()=>document.querySelector('nav').classList.contains('open')))say('More on a phone','stays open')
+ // A person shows the fixed key of the account, and it can be copied. A local account has none.
+ const mine=p.locator('details.invbox:has(> summary:has-text("· you"))').first();await mine.locator('> summary').click();if((await mine.innerText()).includes('Fixed key'))say('A person on a phone','shows a key for a local account')
+ const mark='5e'.repeat(32);await p.route('**/people/accounts',async r=>{const x=await r.fetch(),rows=await x.json();for(const a of rows)if(a.you)a.account='https://login.example.org/#'+mark;return r.fulfill({response:x,json:rows})})
+ await p.evaluate(()=>show('Users and groups'));await mine.locator('> summary').click();const shown=await mine.innerText()
+ if(!shown.includes('Fixed key of the account: 5e5e5e5e…5e5e')||!shown.includes('never by a name or an email address'))say('A person on a phone','does not show the key of the account')
+ await mine.getByRole('button',{name:'Copy the key'}).click();await mine.getByRole('button',{name:/^(Copied|Select the key and copy it)$/}).waitFor()
+ if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('A person on a phone','is wider than the screen')
+ if(process.env.LOOK_SHOTS)await mine.screenshot({path:process.env.LOOK_SHOTS+'/person-390.png'})
  await p.context().close()
 }
 // What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.

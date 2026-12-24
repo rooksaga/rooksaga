@@ -270,3 +270,5 @@ main:has(>.rail){position:relative;padding-left:400px}.rail{position:absolute;in
 .guest .text{line-height:1.65}.guest .text :is(img,table,pre){max-width:100%}.guest .text img{height:auto;border-radius:12px}.guest .text :is(table,pre){display:block;overflow-x:auto}
 .guest .help{padding:14px 18px;border-radius:12px;background:var(--alt)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* decide.js keeps the place itself while lists arrive. The browser must not move it a second time. */
+main:has(.filling){overflow-anchor:none}

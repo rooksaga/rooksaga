@@ -67,6 +67,12 @@ async function decideView(root,only=''){
  let settled=false
  const bar=add(root,'div','','chips'),none=add(root,'p','Loading…','wait'),body=add(root,'div','','decide');bar.setAttribute('role','group');bar.setAttribute('aria-label','Which kind')
  none.setAttribute('role','status')
+ // A list that arrives later must not push away what a person is already working on.
+ let held=null
+ const top=part=>part.getBoundingClientRect().top+scrollY
+ const watch=new ResizeObserver(()=>{if(!held||!root.isConnected)return;const now=top(held.part);scrollBy(0,now-held.at);held.at=now})
+ body.classList.add('filling');watch.observe(root)
+ body.addEventListener('click',e=>{const part=e.target.closest('.decide>section');if(part&&!settled)held={part,at:top(part)}})
  // A kind that could not be read counts as unknown, never as nothing.
  const total=()=>kinds.some(k=>count[k]===null)?null:kinds.reduce((n,k)=>n+(count[k]||0),0)
  function draw(){
@@ -88,4 +94,6 @@ async function decideView(root,only=''){
  await Promise.all(kinds.map(async k=>{try{await DECIDE[k](parts[k].lastChild)}catch(e){add(parts[k].lastChild,'p',e.message,'tag')}if(!(k in count))parts[k].touched=true,parts[k].lastChild.tell(null)}))
  settled=true
  if(root.isConnected)draw()
+ // The last list still counts, so the watch ends one picture later.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{watch.disconnect();body.classList.remove('filling')}))
 }

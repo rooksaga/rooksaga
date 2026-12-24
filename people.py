@@ -31,15 +31,21 @@ def shown(name):
     return text or "Unnamed"
 
 
+def same_word(a, b):
+    """Two parts of a name that can mean the same: equal, shortened, or an initial."""
+    return a == b or min(len(a),len(b)) != 2 and (a.startswith(b) or b.startswith(a))
+
+
 def similar(name, entries):
-    """User records this account could belong to. A hint for a person."""
+    """User records this account could belong to. A hint for a person. Every part of the shorter name has to fit,
+    because a shared last name alone says that two people are related, not that they are one."""
     mine = words(name)
     result = []
     for key,row in entries.items():
         other = words(row["name"])
         joined, theirs = "".join(sorted(mine)), "".join(sorted(other))
-        if row["kind"] == "user" and (mine & other or joined == theirs or any(
-                len(a) > 2 and len(b) > 2 and (a.startswith(b) or b.startswith(a)) for a in mine for b in other)):
+        short, long = sorted((mine,other),key=len)
+        if row["kind"] == "user" and (joined == theirs or short and all(any(same_word(a,b) for b in long) for a in short)):
             result.append(key)
     return result
 

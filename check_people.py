@@ -68,6 +68,10 @@ assert seen["Sky"]["similar"] == [sky] == seen["sky.moon@club.example"]["similar
 assert seen["sky.moon@club.example"]["name"] == "sky.moon"
 entries = {"a":dict(kind="user",name="Ásta Björk"),"b":dict(kind="user",name="Orion"),"g":dict(kind="group",name="Asta")}
 assert similar("asta@club.example",entries) == ["a"] and similar("bjork.asta",entries) == ["a"] and not similar("Vega",entries)
+# A shared last name is no question. A part of the whole name is, also with an initial, and so is the same name in one word.
+family = {k:dict(kind="user",name=n) for k,n in dict(s="Sky Miller",r="River Miller",t="Tester Blue").items()}
+assert similar("Luna Miller",family) == [] and similar("Tester Red",family) == [] and similar("Miller",family) == ["s","r"]
+assert similar("Sky",family) == similar("s.miller",family) == similar("skymiller",family) == ["s"] and similar("Sky Luna Miller",family) == ["s"]
 
 # Only an administrator of this organization decides, on what they saw.
 for name in ("Sky","Rigel","helper","elsewhere"):

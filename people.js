@@ -50,7 +50,7 @@ async function peopleView(root,note=''){
  const open=accounts.filter(a=>a.state!=='linked'&&!a.locked)
  if(open.length){
   add(body,'h2','Sign-ins without a person · '+open.length)
-  add(body,'p','Someone signed in, and a similar name already exists or the link was undone. A name does not prove who it is. Ask the person if you are not sure.')
+  add(body,'p','Someone signed in, and the name could belong to a person who is here already, or the link was undone. A name does not prove who it is. Ask the person if you are not sure.')
   for(const a of open){
    const box=add(body,'article')
    add(box,'strong',a.name+(a.you?' · this is you':''))
@@ -139,6 +139,12 @@ async function peopleView(root,note=''){
    for(const a of accounts.filter(a=>a.person===entry.id)){
     const row=add(box,'div','','decision')
     add(row,'p','Signs in as '+a.name+' · connected '+date(a.recorded_at)+(a.you?' · this is you':''))
+    // The sign-in recognizes the account by this key. A local account has none, there the name counts.
+    if(a.account.includes('#')){
+     const key=a.account.slice(a.account.lastIndexOf('#')+1),line=add(row,'p','Fixed key of the account: '),short=add(line,'code',key.length>16?key.slice(0,8)+'…'+key.slice(-4):key);short.title=key
+     add(row,'p','It stays the same when the name changes. Rooksaga recognizes the person by it, never by a name or an email address.','hint')
+     const copy=button(add(row,'div','','tools'),'Copy the key',async()=>{try{await navigator.clipboard.writeText(key);copy.textContent='Copied'}catch{short.textContent=key;getSelection().selectAllChildren(short);copy.textContent='Select the key and copy it'}},'quiet')
+    }
     const right=rights.accounts.find(r=>r.account===a.account)
     if(right)add(row,'p','Role at the latest sign-in: '+word(right.role)+', through '+([...right.groups.map(id=>docs.directory[id]).filter(g=>g?.role===right.role).map(g=>g.name),...(right.base===right.role?['the sign-in app']:[])].join(' and ')||'a group that changed since')+'.')
     const said=status(row)
