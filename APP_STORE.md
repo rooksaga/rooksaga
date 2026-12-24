@@ -664,9 +664,10 @@ so remove the app and connect again after going back.
 In My tasks → Discovery preview each Proxmox connection. Check counts for partial ACLs.
 No scheduled sync, automatic creation, deletion or credential discovery runs.
 The cluster alias, resource type and native ID identify each observation.
-Guests keep their identity on host migration. VM IDs may be reused. Verify
-renames independently, undo outdated links and never reuse a cluster alias for
-another installation. Shared stores use one cluster-wide ID, local stores
+Guests keep their identity on host migration. A new name is asked about once
+under My tasks, and the CI stays the same. VM IDs may be reused: another
+hardware ID, or another name together with another MAC address, asks whether it
+is a new machine. Never reuse a cluster alias for another installation. Shared stores use one cluster-wide ID, local stores
 include the node. Review suggested placements after both items are linked.
 Existing relationships are never silently replaced.
 
@@ -771,6 +772,9 @@ under `discovery`, and the application goes by this word and never by a name:
     "what": "name"      a name in the name service and what it leads to
     "what": "watched"   something that monitoring asks regularly
 
+`known_by` says by which sign the source knows a record again: `mac`, `number`,
+`id`, `connection` or `name`. Without it, `name` is assumed, which the page of the
+CI marks as weak: under a new name such a source reports something new.
 `may_change` lists the attributes that can change without the record being
 another thing. An app for a tool that is asked over the web uses `apps/web.py`: the
 manifest says under `connect` which fields the form has, and the class refuses every

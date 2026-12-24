@@ -37,7 +37,7 @@ def find(db, tenant, text, boss=False):
     facts = open_to(stored(db,tenant),boss)
     for key,item in state["item"].items():
         kind, rests = lineage(state,item["category"]), lifecycle(item)
-        offer("items",item["name"]," ".join([item["reason"],*kind,*(str(v["value"]) for v in item["resolved"].values() if v.get("value") is not None),*(readable(str(f["value"])) for f in facts.get(key,[]))]),
+        offer("items",item["name"]," ".join([item["reason"],*item.get("earlier",()),*kind,*(str(v["value"]) for v in item["resolved"].values() if v.get("value") is not None),*(readable(str(f["value"])) for f in facts.get(key,[]))]),
               dict(id=key,name=item["name"],about=kind[0]+("" if rests == "active" else " · "+rests)))
     for row in published(db,tenant):
         offer("articles",row["title"],row["markdown"],dict(id=str(row["article"]),name=row["title"],about="Article"+(" · needs a check" if row["expired"] or row["overdue"] else "")))

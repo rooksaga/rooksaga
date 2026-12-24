@@ -14,7 +14,7 @@ import wiring
 
 # These sources are responsible for what they report, so a record without a match is something new.
 KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks"}
-NAMES = {"name or hostname","short hostname"}
+NAMES = {"name or hostname","short hostname","earlier name"}
 MOST = 1000
 
 
@@ -57,7 +57,7 @@ def offers(state, result):
             continue
         target, reasons = row["matches"][0], set(row["match_reasons"][row["matches"][0]])
         item, lineage = state["item"][target], set(parents(state["class"],state["item"][target]["category"]))
-        taken = any(link["target"] == target and state["source"][k].get("provider") == row["provider"] for k,link in state["link"].items())
+        taken = any(link["target"] == target and k != row.get("successor_of") and state["source"][k].get("provider") == row["provider"] for k,link in state["link"].items())
         if retired(state,target) or taken and row["provider"] in ("Proxmox","UniFi") or row["provider"] == "Proxmox" and "Compute" not in lineage:
             continue
         against = sorted(field for field,v in row["fields"].items() if field not in row["state"]
@@ -65,8 +65,10 @@ def offers(state, result):
         strong = reasons & SAME or "IP address" in reasons and (reasons & NAMES or row["source"] in LINK_ONLY)
         alone = len(claims[target]) == 1
         found[ref] = dict(action="link",target=target,sure=bool(strong and alone and not against),
-                          why="Same "+" and ".join(sorted(r if r in SAME or r == "IP address" else "name" for r in reasons if r != "short hostname" or not reasons & {"name or hostname"}))+
+                          why="Same "+" and ".join(sorted(r if r in SAME or r in ("IP address","earlier name",row.get("same")) else "name" for r in reasons if r != "short hostname" or not reasons & {"name or hostname"}))+
                           ("" if alone else ", like another record of this source")+(". Not the same: "+", ".join(dict.fromkeys(against)) if against else ""))
+        if gone := row.get("successor_of"):
+            found[ref].update(sure=False,why=f"Same {row['same']} as “{state['source'][gone]['name']}”, which is no longer reported")
     for ref,offer in found.items():
         if plan[ref][0] == "known":
             offer.update(sure=False,known=True)

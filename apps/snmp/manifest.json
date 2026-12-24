@@ -19,9 +19,9 @@
   "live": {"about": "Asks the device itself when somebody opens its CI.", "answers": ["Whether it answers", "How many network ports are in use", "Whether newer firmware is available, if the maker says so"], "attributes": ["uptime_seconds"]},
   "dots": {"snmp_storage": "is", "snmp_network": "is", "snmp_devices": "is"},
   "discovery": {
-    "snmp_storage": {"feed": "Storage systems", "class": "storage-system", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location"]},
-    "snmp_network": {"feed": "Switches and routers", "class": "network-device", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location"]},
-    "snmp_devices": {"feed": "Other devices", "class": "connected-device", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location", "device_kind"]}
+    "snmp_storage": {"feed": "Storage systems", "class": "storage-system", "known_by": "connection", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location"]},
+    "snmp_network": {"feed": "Switches and routers", "class": "network-device", "known_by": "connection", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location"]},
+    "snmp_devices": {"feed": "Other devices", "class": "connected-device", "known_by": "connection", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location", "device_kind"]}
   },
   "about": {
     "group": "sources",

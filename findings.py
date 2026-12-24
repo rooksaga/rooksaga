@@ -70,7 +70,7 @@ def again(db, tenant, at, seen):
     """An answer was taken back, so the record waits again as it was shown. The next reading corrects it if needed."""
     for row in db.execute("""SELECT id,ref,body FROM discovery_finding WHERE tenant=%s AND provider=%s AND connection=%s AND ref=%s
             AND action<>'done' ORDER BY id DESC LIMIT 20""",(tenant,at["provider"],at["connection"],at["ref"])).fetchall():
-        if mark([dict(row["body"],ref=row["ref"])]) == seen:
+        if seen in (mark([f := dict(row["body"],ref=row["ref"])]),called(f)):
             db.execute("""INSERT INTO discovery_finding(tenant,provider,connection,ref,run_id,action,reason,body)
                 SELECT tenant,provider,connection,ref,run_id,action,reason,body FROM discovery_finding WHERE id=%s""",(row["id"],))
             return
@@ -94,6 +94,11 @@ def waiting(db, tenant, state, provider, connection):
 def mark(rows):
     """A short sign for exactly these records and values. What a person did not see is never accepted."""
     return sha256(json.dumps(sorted([f["ref"],f["fields"]] for f in rows),sort_keys=True,default=str).encode()).hexdigest()[:32]
+
+
+def called(f):
+    """The same with the name of the record, where the name is what a person decides about."""
+    return sha256((mark([f])+f["name"]).encode()).hexdigest()[:32]
 
 
 def sources(db, user, state):

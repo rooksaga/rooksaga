@@ -83,10 +83,13 @@ def decide(state, result):
         if action == "refresh":
             before = state["source"][ref]["raw"]
             changed = sorted(k for k in row["raw"] if before.get(k) != row["raw"][k] and k not in row["state"])
-            add("detail",[ref,{k:row["raw"][k] for k in changed}],row["name"]+": "+", ".join(changed),ref=ref,item=row["linked"],fields={k:row["raw"][k] for k in changed})
+            add("detail",[ref,{k:row["raw"][k] for k in changed}],row["name"]+": "+(", ".join(changed) or "its new name"),ref=ref,item=row["linked"],fields={k:row["raw"][k] for k in changed})
             continue
         # A decision that a person made before, also one that was taken back, is not repeated or overruled here.
         if row["linked"] or ref in state["link"] or ref in state["source"] or row["raw"].get("template") or action not in ("review","create"):
+            continue
+        # Whether something has a new name is for a person to say.
+        if row.get("successor_of"):
             continue
         if row["matches"]:
             target = row["matches"][0]

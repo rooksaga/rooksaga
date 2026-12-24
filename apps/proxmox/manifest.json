@@ -10,7 +10,7 @@
     "inventory.read"
   ],
   "description": "Review nodes, virtual machines, LXC containers and storage before linking them to inventory.",
-  "access": "Reads the resources of the cluster, and from the settings of nodes and machines the network and the slots and ports that a machine takes for itself, over verified HTTPS. No guest commands or changes to Proxmox.",
+  "access": "Reads the resources of the cluster, and from the settings of nodes and machines the network, the hardware ID, and the slots and ports that a machine takes for itself, over verified HTTPS. No guest commands or changes to Proxmox.",
   "fields": [],
   "setup": "Enter the server address, cluster alias, token ID and token secret.",
   "mappings": [
@@ -85,9 +85,11 @@
     "pve_qemu": {
       "feed": "Virtual machines",
       "class": "virtual-machine",
+      "known_by": "number",
       "attributes": [
         "guest_name",
         "mac",
+        "uuid",
         "vmid",
         "virtualization_node",
         "cpu_count",
@@ -105,6 +107,7 @@
     "pve_lxc": {
       "feed": "LXC containers",
       "class": "container",
+      "known_by": "number",
       "attributes": [
         "guest_name",
         "mac",

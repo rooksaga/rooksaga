@@ -18,6 +18,11 @@ function sentence(g,e){
  if(e.relation==='holds role')return a+' holds a role for '+name(e.context)+': '+b+'.'
  return a+' '+(PHRASES[e.relation]||e.relation)+' '+b+'.'
 }
+// By which sign a source knows a CI again. Only a name is weak: under a new one it reports something new.
+function recognised(el,source,before=''){
+ const by=source.known_by;if(!by)return
+ add(el,'p',before+'It is recognised by '+by.by+'.'+(by.weak?' That is weak: with a new name it looks like something new there.':''),by.weak?'tag':'')
+}
 // Short words shown next to a connection, on the map, in lists and in the panel.
 function marks(e){
  const out=[]
@@ -223,6 +228,8 @@ function detailPanel(parent,g,actions){
     add(into,'p','Inventory changed. Reopen the map to see current facts.')
     return
    }
+   if(item.earlier?.length)add(into,'p','Earlier names: '+item.earlier.join(', '))
+   for(const [ref,l] of Object.entries(data.link))if(l.target===key.slice(5)){const s=data.source[ref];recognised(into,s,s.feed+' calls it “'+s.name+'”. ')}
    const fields=Object.entries(item.resolved)
    if(!fields.length)add(into,'p','No facts recorded for this CI.')
    for(const [field,r] of fields){

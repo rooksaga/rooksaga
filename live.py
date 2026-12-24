@@ -27,7 +27,8 @@ SLOW = 4.0         # Seconds. A source that took longer waits for a click the ne
 KEEP = 30          # Ten people looking at one machine ask once.
 NEAR = 40          # Direct neighbours in one answer.
 CLOSER = 6         # Items for which an app may ask one more question each.
-SURE = ("MAC", "IP address", "name or hostname")
+# An earlier name counts last: a tool may still use it, or know the machine under both.
+SURE = ("MAC", "IP address", "name or hostname", "earlier name")
 _kept, _took, _lock = {}, {}, threading.Lock()
 _lists = {}
 
@@ -51,6 +52,8 @@ def pick(want, records, rows, kinds=None):
         return next((r for r in linked if r is not None),None), ""
     for kind in SURE:
         signs = {tuple(s) for s in want["signs"] if s[0] == kind}
+        if kind == "earlier name":
+            signs = {(k,value) for _,value in signs for k in ("name or hostname","short hostname")}
         hits = [row for own,row in rows if signs & own]
         if len(hits) == 1:
             return hits[0], kind
@@ -81,7 +84,7 @@ def about(state, provider, connection, key, more=()):
     """How a tool can recognize an item: records a person linked, its addresses and name, and what other tools add (more)."""
     item = state["item"][key]
     linked = [state["source"][ref] for ref,link in state["link"].items() if link["target"] == key]
-    signs = set(more).union(signals(item["name"],item["fields"]),*(signals(row["name"],row["fields"]) for row in linked))
+    signs = set(more).union(signals(item["name"],item["fields"]),*(signals(row["name"],row["fields"]) for row in linked),{("earlier name",t) for t in item.get("known_as",())})
     return dict(records=sorted([row["source"],row["external"]] for row in linked if row["provider"].casefold() == provider
                                and (not connection or row["instance"] == connection)),
                 signs=sorted([kind,str(value)] for kind,value in signs if kind in SURE))

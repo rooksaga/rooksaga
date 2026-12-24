@@ -349,6 +349,25 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert post(scan,{})["plan"][vm["ref"]][0]=="review"
     wires.update(good)
     assert all(r["unchanged"] for r in post(scan,{})["rows"][:2])
+    # The hardware ID is learned without a question. A machine number that was given to a new machine never changes the old CI by itself.
+    place=f"nodes/{resources[1]['node']}/qemu/112/config"; mine="0b5c7d1e-1111-4222-8333-0123456789ab"
+    wires[place]=dict(good[place],smbios1=f"uuid={mine.upper()},base64=1"); result=post(scan,{})
+    assert result["rows"][1]["raw"]["uuid"]==mine and result["plan"][vm["ref"]][0]=="refresh",result["plan"][vm["ref"]]
+    post(apply,dict(provider="proxmox",proof=result["batch"],reason="Know it by its hardware")); assert post(scan,{})["rows"][1]["unchanged"]
+    # Another network card in the same machine is still a look, but the same machine.
+    wires[place]=dict(wires[place],net0="virtio=02:00:00:00:0C:01,bridge=vmbr0"); assert "new machine" not in post(scan,{})["plan"][vm["ref"]][1]
+    known,called=state(),resources[1]["name"]; old=known["link"][vm["ref"]]["target"]
+    resources[1]["name"]="Other lamp"; wires[place]=dict(net0="virtio=02:00:00:00:0C:09,bridge=vmbr0",smbios1="uuid=0b5c7d1e-1111-4222-8333-000000000000")
+    result=post(scan,{}); assert result["plan"][vm["ref"]]==["review","It has another hardware ID than before. Is it a new machine"] and not [p for p in result["placements"] if p["guest"]==old],result["plan"][vm["ref"]]
+    find=lambda:next((t["key"],c) for t in client.get("/tasks").json()["tasks"] for c in t.get("cards",()) if c["what"]=="other")
+    def say(**more):
+        key,c=find(); return post("/tasks/answer",dict(task=key,replies=[dict(card=c["id"],version=c["version"],answer="accept",**more)]))
+    assert find()[1]["question"]==f"“Other lamp” stands where “{known['item'][old]['name']}” was. Is it a new machine?",find()
+    a=say(); now=state(); assert len(now["item"])==len(known["item"])+1 and now["item"][old]["resolved"]!=now["item"][now["link"][vm["ref"]]["target"]]["resolved"] and now["link"][vm["ref"]]["target"]!=old
+    assert now["item"][old]["name"]==known["item"][old]["name"]; post("/tasks/undo",dict(answers=a["answers"])); assert state()["link"][vm["ref"]]["target"]==old
+    # The same machine after all, such as one that was restored with a new number.
+    a=say(target=old); assert "It is still" in a["said"] and state()["link"][vm["ref"]]["target"]==old and len([i for i in state()["item"].values() if not i.get("withdrawn")])==len([i for i in known["item"].values() if not i.get("withdrawn")])
+    post("/tasks/undo",dict(answers=a["answers"])); resources[1]["name"]=called; wires[place]=dict(good[place],smbios1=f"uuid={mine}"); assert post(scan,{})["rows"][1]["unchanged"]
     # A person can say that a record is not needed. Nothing is created, and it stays away until it changes.
     pattern=dict(type="qemu",node="sky",name="Lamp pattern",vmid=9000,maxcpu=2,status="stopped",template=1)
     resources.append(pattern)

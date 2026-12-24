@@ -125,7 +125,8 @@ def networks(settings,data):
             nets=[told[k] for k in sorted((k for k in told if re.fullmatch(r"net[0-9]+",k)),key=lambda k:int(k[3:]))]
             macs=[found[0].lower() for n in nets if (found:=re.search(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}",n))]
             fixed=addresses([v for n in nets for v in re.findall(r"(?:^|,)ip=([^,]+)",n)]) if kind=="lxc" else []
-            return dict(mac=", ".join(macs),address=fixed[0] if fixed else None,uses_device=taken(told,settings["cluster"]+"/"+node) if kind=="qemu" else None)
+            system=re.search(r"(?:^|,)uuid=([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})(?:,|$)",str(told.get("smbios1") or ""))
+            return dict(mac=", ".join(macs),uuid=system[1].lower() if system else None,address=fixed[0] if fixed else None,uses_device=taken(told,settings["cluster"]+"/"+node) if kind=="qemu" else None)
         except httpx.HTTPStatusError as exc:
             # Refused is about the rights of the token. Another error is about the node, so it is left alone.
             if exc.response.status_code not in (401,403):
