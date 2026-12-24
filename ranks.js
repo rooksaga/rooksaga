@@ -39,7 +39,7 @@ async function sourceOrder(root,classes,note=''){
 function howFound(root,rows){
  const box=add(root,'details','','invbox');add(box,'summary','How the sources find their CI · '+rows.length)
  for(const r of rows){
-  const p=add(box,'p');add(p,'strong',r.name);add(p,'span',r.on?(r.only?'only adds details':'connected'):'not connected','tag')
+  const p=add(box,'p');add(p,'strong',r.name+' ');add(p,'span',r.on?(r.only?'only adds details':'connected'):'not connected','tag')
   add(p,'small','Adds '+r.adds.join(', ')+'.','block')
   add(p,'small',(r.only?'It completes a CI that has the same ':'It suggests the CI with the same ')+r.by.join(', or the same ')+(r.only?'. It never creates one.':'. If none fits, you can create one.')+' A person confirms the first time. After that it is recognised by '+r.known+'.','block')
  }
@@ -79,8 +79,8 @@ function orderOf(box,d,f,again,open=false){
   for(const [i,s] of order.entries()){
    const li=add(list,'li');li.dataset.source=s
    if(d.manager&&order.length>1){const grip=add(li,'span','⠿','grip');grip.title='Drag to change the order';grip.setAttribute('aria-hidden','true');grip.onpointerdown=e=>drag(e,li)}
-   add(li,'span',String(i+1),'place');const w=add(li,'span','','who');add(w,'strong',s==='Manual'?'Entered by hand':s);if(s===f.best)add(w,'span','recommended','tag');add(w,'small',has(s))
-   if(!d.manager)continue
+   add(li,'span',String(i+1),'place');const w=add(li,'span','','who');add(w,'strong',s==='Manual'?'Entered by hand':s);if(s===f.best)w.append(' ');if(s===f.best)add(w,'span','recommended','tag');add(w,'small',has(s))
+   if(!d.manager||order.length<2)continue
    const up=button(li,'↑',()=>move(s,-1),'up'),down=button(li,'↓',()=>move(s,1),'down')
    up.setAttribute('aria-label','Move '+s+' up');down.setAttribute('aria-label','Move '+s+' down');up.disabled=!i;down.disabled=i===order.length-1
    if(s!=='Manual'&&order.length>1)button(li,'Leave out',()=>{order=order.filter(x=>x!==s);out.push(s);touched()},'leave').setAttribute('aria-label','Leave out '+s)
