@@ -66,8 +66,9 @@ def feeds(db, tenant):
                        for n,saved in names.items() if not saved.get("paused")]
     from own_report import feed
     from applications import feed as running
+    from signins import feed as signed_in
     from versions import feed as planned_versions
-    return result+[f for f in (feed(db,tenant),running(db,tenant),planned_versions(db,tenant)) if f]
+    return result+[f for f in (feed(db,tenant),running(db,tenant),signed_in(db,tenant),planned_versions(db,tenant)) if f]
 
 
 def read(feed):
@@ -467,7 +468,7 @@ def connections(state, facts):
                     names = ", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "")
                     result.append(dict(subject=start,subject_name=state["item"][start]["name"],target=end,target_name=state["item"][end]["name"],name=link["as"],
                                        label=RELATION_LABELS.get(link["as"],link["as"]),source=source,
-                                       why=names or f"{entry['label']} · {value}",names=names,
+                                       why=names or f"{entry['label']} · {value}",names=names,ask=link.get("ask",""),
                                        instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list"))))
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 

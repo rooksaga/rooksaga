@@ -882,6 +882,25 @@ that Traefik found through Docker has an address only this machine knows, so its
 belong to this machine too. In Nginx Proxy Manager a container stands with its plain name.
 Such a website stays without a machine, until a CI has this name.
 
+## Authentik
+
+Reads which applications people sign in to, once a day, only names and web addresses.
+It has no part in signing in to Rooksaga. That is set up separately, see SSO.md.
+
+1. Under Directory, Roles create a role and give it the global permission “Can view
+   Application”, and nothing else.
+2. Under Directory, Users choose New Service Account. Put it into a group with this role.
+3. Under Directory, Tokens and App passwords create a token for it with the intent API
+   Token. Enter it here with the address that people see when they sign in.
+
+It needs Authentik 2026.11 or newer. An older one shows such an account only its own
+applications, and Rooksaga says so. A full administrator token is never needed.
+
+An application without a CI appears under My tasks, Applications, if a tool says on which
+machine its web address answers. For one with a CI you are asked once whether it depends
+on the sign-in. Some applications have a sign-in of their own as well, so nothing is saved
+without your answer. An entry without a provider is only a link and is left out.
+
 ## UniFi Network
 
 Reads network devices, networks with their VLAN, and what is connected by cable

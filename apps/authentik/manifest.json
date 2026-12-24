@@ -1,0 +1,36 @@
+{
+  "id": "authentik",
+  "name": "Authentik",
+  "icon": "M10 2.500a7.500 7.500 0 1 0 0 15a7.500 7.500 0 1 0 0-15zM8.200 8.500a1.800 1.800 0 1 0 3.600 0a1.800 1.800 0 1 0-3.600 0M10 10.300v4M10 12.500h1.800",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "fresh": true,
+  "capabilities": ["signins.read"],
+  "description": "Which applications people sign in to with Authentik, and which of them nobody has described yet.",
+  "access": "Reads the list of applications once a day, only their names and web addresses, and keeps them. People, groups, passwords and keys are never asked for.",
+  "fields": [],
+  "setup": "Create an account in Authentik that may only view applications, then enter the address, a short name and its token.",
+  "connect": {
+    "example": "https://login.example.org",
+    "fields": [
+      {"key": "secret", "label": "API token", "secret": true, "hint": "A token of an account that may only view applications. It is not the client secret of the sign-in."}
+    ]
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Shows what people can no longer open if the sign-in fails.",
+    "answers": ["Which applications stop letting people in if the sign-in fails?", "Which applications do people use that nobody has described here?"],
+    "steps": [
+      ["Create a role", "In Authentik open Directory, Roles and create one, such as Rooksaga. Under Permissions assign the global permission “Can view Application”, and nothing else"],
+      ["Create an account", "Under Directory, Users choose New Service Account. Put it into a group that has this role"],
+      ["Create a token", "Under Directory, Tokens and App passwords create a token for this account with the intent API Token, and copy its key"],
+      ["Connect it here", "Enter the address that people see when they sign in, a short name and the token. Authentik has to be version 2026.11 or newer"],
+      ["Decide", "Missing applications appear under My tasks, Applications. For the others you are asked whether they depend on the sign-in"]
+    ],
+    "connects": [],
+    "examples": [],
+    "never": ["Changes anything in Authentik", "Reads people, groups, passwords or keys", "Has a part in signing in. With or without this app, that works the same", "Says that something depends on the sign-in without asking you"]
+  }
+}

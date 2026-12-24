@@ -182,6 +182,7 @@ def worker(connect):
             import ends
             import nightly
             import public_names
+            import signins
             import used
             import vault
             cleaned = None
@@ -196,6 +197,7 @@ def worker(connect):
                     alerts.tick(connect)
                     public_names.tick(connect)
                     containers.tick(connect)
+                    signins.tick(connect)
                     applications.tick(connect)
                     catalogue.tick(connect)
                     vault.tick()

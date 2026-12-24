@@ -17,6 +17,7 @@ import care
 import containers
 import mentions
 import public_names
+import signins
 from apps import appversions
 from integrations import current, manager
 import starter
@@ -74,7 +75,50 @@ def running(db, tenant, state):
                 found[same].update(versions=r["versions"],told=versions.CONTAINER)
         else:
             found[machine,software] = r
+    # What people sign in to under a name of its own, if nothing else says what answers there.
+    people = signins.known(db,tenant)
+    where, noted = (public_names.known(db,tenant,state), written(state)) if people else ({},{})
+    single = only(state,where,people)
+    for name,r in people.items():
+        at = where.get(name)
+        if not at or not at["answers"] or retired(state,at["item"]) or name in noted or name in single or any(name in f["names"] for f in found.values()):
+            continue
+        machine = at["item"]
+        same = next((k for k in found if k[0] == machine and k[1].casefold() == r["name"].casefold()),(machine,r["name"]))
+        found.setdefault(same,dict(names=[],versions=[],source=r["source"],read_at=None))["names"].append(name)
     return found
+
+
+def only(state, where, people):
+    """Web address to the one program on a machine, if people sign in to one address there and no more. Then both are the same,
+    even if the access provider calls it by another name."""
+    names, there = {}, {}
+    for name in people:
+        if (at := where.get(name)) and at["answers"]:
+            names.setdefault(at["item"],[]).append(name)
+    for k,m in edges(state,"runs-on"):
+        if k in programs(state):
+            there.setdefault(m,set()).add(k)
+    return {n[0]:next(iter(there[m])) for m,n in names.items() if len(n) == 1 and len(there.get(m,())) == 1}
+
+
+def written(state):
+    """Web address to the program on which a person wrote it down."""
+    return {websites.host(n):k for k in programs(state) for n in str(state["item"][k]["fields"].get("web_addresses") or "").split(", ") if n}
+
+
+def addressed(db, tenant):
+    """Web address to the application that answers there, if it has a CI."""
+    state = snapshot(db,tenant)
+    said, result = feed(db,tenant), written(state)
+    for row in said["app"].discover(None)[0] if said else ():
+        for name in row["fields"].get("web_addresses","").split(", "):
+            if name:
+                result.setdefault(name,row["item"])
+    if people := signins.known(db,tenant):
+        for name,k in only(state,public_names.known(db,tenant,state),people).items():
+            result.setdefault(name,k)
+    return result
 
 
 def programs(state):
@@ -359,7 +403,10 @@ def register_applications(app, identity, connect):
             for r in rows:
                 r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
             lost = containers.running(db,user.tenant,state)[1] if boss else []
-            return dict(on=current(db,user.tenant,APP)["enabled"],containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
+            people = signins.known(db,user.tenant) if boss else {}
+            where = public_names.known(db,user.tenant,state) if people else {}
+            nowhere = sorted({r["name"] for n,r in people.items() if n not in where and n not in written(state)},key=str.casefold)
+            return dict(on=current(db,user.tenant,APP)["enabled"],nowhere=nowhere,containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
 
     @app.post("/inventory/applications")
     def accept(n:Named,user=Depends(administrator)):

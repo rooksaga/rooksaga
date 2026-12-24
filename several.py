@@ -36,8 +36,12 @@ def register_several(store, identity, connect):
     def script(user=Depends(identity)):
         return FileResponse("connect.js",media_type="text/javascript")
 
+    from integrations import REGISTRY
     from providers import APPS
-    for app in (a for a in APPS.values() if hasattr(a,"connections")):
+    # Sources of discovery, and other apps with the same form for their connections.
+    for app in {**APPS,**{k:a for k,a in REGISTRY.items() if a.manifest.get("connect")}}.values():
+        if not hasattr(app,"connections"):
+            continue
         routes(store,identity,connect,app)
 
 
@@ -114,6 +118,9 @@ def routes(store, identity, connect, app):
             raise HTTPException(502,"TLS certificate verification failed. Check the hostname and add the trusted public CA certificate if privately issued.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
             raise HTTPException(502,"Could not verify access. Check network, TLS trust and visible resources.") from None
+        if "signins.read" in app.manifest.get("capabilities",()):
+            import signins
+            signins.refresh(connect,user.tenant,force=True)
         return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review in My tasks → Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")

@@ -463,6 +463,20 @@
       "glance": 11,
       "list": true
     },
+    "signs_in_at": {
+      "label": "People sign in at",
+      "type": "string",
+      "meaning": "Web address of the access provider that lets people into this application",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "glance": 12,
+      "list": true,
+      "connects": {
+        "as": "depends-on",
+        "to": "web_addresses",
+        "ask": "Accept it only if people cannot get in without this sign-in. Some applications have a sign-in of their own as well."
+      }
+    },
     "watched_as": {
       "label": "Watched by monitoring",
       "type": "string",

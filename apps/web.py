@@ -50,7 +50,7 @@ class Web(Saved):
     def __init__(self, manifest, paths, send=()):
         """paths: one pattern for everything that may be read. send: the few exact paths that take a sign-in."""
         super().__init__(manifest["id"],manifest["id"].upper()+"_PRIVATE_DIR")
-        self.rules = manifest["discovery"]
+        self.rules = manifest.get("discovery",{})
         self.label, self.fields, self.paths, self.send = manifest["name"], manifest["connect"]["fields"], re.compile(paths), send
 
     def names(self, alias, source, entries):

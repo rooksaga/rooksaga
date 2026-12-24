@@ -104,6 +104,7 @@ async function applicationsView(root,note='',answers=[]){
   const el=add(root,'details');add(el,'summary',p.software+' runs on '+p.machine_name);el.ontoggle=()=>{if(el.open&&el.children.length===1)form(add(el,'div'),p)}
  }
  if(d.unknown.length)add(root,'p',(d.unknown.length===1?'One machine has':d.unknown.length+' machines have')+' containers but no clear CI: '+d.unknown.slice(0,8).join(', ')+'. Add the machine first, then its applications show here.','hint')
+ if(d.nowhere?.length)add(root,'p','People also sign in to '+d.nowhere.slice(0,8).join(', ')+(d.nowhere.length>8?' and '+(d.nowhere.length-8)+' more':'')+'. No tool says on which machine '+(d.nowhere.length===1?'it answers':'they answer')+', so nothing is suggested. Add such an application yourself under Configuration items, with its web address.','hint')
  if(d.left_out.length){
   const out=add(root,'details');add(out,'summary','Not needed · '+d.left_out.length)
   for(const p of d.left_out){const row=add(out,'div','','tools');add(row,'span',p.software+' on '+p.machine_name);button(row,'Ask again',act(out,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:false});await again('It is asked again.')}))}
