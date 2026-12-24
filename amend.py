@@ -1,4 +1,4 @@
-"""A contract or an asset that is saved already, changed in a talk and decided once. Only what is named changes.
+"""A contract, an asset or a CI that is saved already, changed in a talk and decided once. Only what is named changes.
 It is saved by the function that its page uses, and only if nobody changed the record in between."""
 from datetime import date
 from typing import Literal
@@ -9,7 +9,7 @@ from pydantic import Field, create_model
 import attributes
 import contracts
 import owned
-from inventory import retired
+from inventory import Change, change, resolve, retired
 from together import Deal, Device, Strict, cents, refuse
 
 KIND = "amend"
@@ -31,6 +31,14 @@ Contract = optional("ContractChange",Deal,("also_pays_for",),
     empty=(list[Literal["start","end","renews_on","renew_months","price","website","includes","number","customer","document","support"]],Field(default_factory=list,description="Fields that are wrong and have no value")))
 Asset = optional("AssetChange",Device,("state","in_use_since"),
     empty=(list[Literal["maker","model","serial","bought_on","seller","price","warranty_until"]],Field(default_factory=list,description="Fields that are wrong and have no value")))
+class CI(Strict):
+    """What changes at a CI. Everything that is left out stays."""
+    name: str|None = Field(default=None,min_length=1,max_length=255)
+    purpose: str|None = Field(default=None,min_length=1,max_length=1000)
+    facts: dict[str,str|int|bool] = Field(default_factory=dict,max_length=40,description="Attributes by their name, as in get_item")
+    empty: list[str] = Field(default_factory=list,max_length=40,description="Attributes that are wrong and have no value")
+
+
 # An assistant may write these, and never reads what is there.
 ON_PAGE = ("number","customer","document")
 KEPT_AS = dict(price="amount",price_covers_months="period",includes="lines",seller="supplier")
@@ -130,7 +138,40 @@ def package(db, tenant, state, kind, key, revision, changes, reason):
                 names=names | ({p["ref"]:name(state,everything,p["ref"]) for p in [*row.get("pays_for",[]),*new.get("pays_for",[])]} if "pays_for" in new else {}))
 
 
+def package_ci(state, ref, revision, changes, reason):
+    """The same for a CI. What is there now is what its page shows, also when a source reported it."""
+    if ref not in state["item"] or retired(state,ref):
+        refuse(422,"Use the ID from search, of a CI that is not retired.")
+    resolve(state)
+    item = state["item"][ref]
+    if item["revision"] != revision:
+        refuse(409,f"The CI is at revision {item['revision']} now. Read it again before you propose.")
+    now = {k:v.get("value") for k,v in item["resolved"].items()} | item["fields"]
+    known = lambda k:k in attributes.LIST or k in now
+    if strange := next((k for k in changes.facts if not known(k)),None):
+        refuse(422,f"“{strange[:64]}” is no attribute. Use one of: "+", ".join(sorted(attributes.LIST))+".")
+    if both := set(changes.facts) & set(changes.empty):
+        refuse(422,f"“{min(both)}” cannot have a value and be empty.")
+    if lost := next((k for k in changes.empty if k not in item["fields"]),None):
+        refuse(422,f"“{lost[:64]}” was not entered by a person here, so it cannot be emptied.")
+    good, wrong = attributes.gate(changes.facts,own=True)
+    if wrong:
+        refuse(422," ".join(why for _,why in wrong))
+    new = {"fact:"+k:v for k,v in good.items() if v != now.get(k)} | {"fact:"+k:None for k in changes.empty}
+    new |= {k:v.strip() for k,v in (("name",changes.name),("reason",changes.purpose)) if v and v.strip() != item[k]}
+    if not new:
+        refuse(422,"Nothing would change: the CI says this already.")
+    old = {k:now.get(k[5:]) if k.startswith("fact:") else item[k] for k in new}
+    return dict(kind=KIND,ref=ref,action="",reason=reason,record=ref,what="CI",revision=revision,called=item["name"],new=new,old=old,names={})
+
+
+def fact(field, v):
+    return "nothing" if v in (None,"") else attributes.readable(v,attributes.LIST.get(field,{}))
+
+
 def involved(c):
+    if c["what"] == "CI":
+        return [c["ref"]]
     return [p["ref"] for p in c["new"].get("pays_for",[]) if p["kind"] == "item" and p not in c["old"]["pays_for"]]
 
 
@@ -159,6 +200,9 @@ def say(c, field, v):
 def rows(state, c, responsible=True):
     """Each line says what it will be and what it is now. A price has a line of its own for each, so that a page can write the number as its person does."""
     result, new, old = [], c["new"], c["old"]
+    if c["what"] == "CI":
+        label = lambda k:{"name":"Name","reason":"Purpose"}.get(k) or attributes.LIST.get(k[5:],{}).get("label",k[5:])
+        return [[label(k),f"{fact(k[5:],v)} (until now {fact(k[5:],old[k])})"] for k,v in new.items()]
     for field,label in LABELS[c["what"]].items():
         if field == "currency" or field not in new and not (field == "amount" and "currency" in new):
             continue
@@ -175,6 +219,9 @@ def rows(state, c, responsible=True):
 
 
 def warnings(db, tenant, state, c):
+    if c["what"] == "CI":
+        row = state["item"].get(c["ref"])
+        return [] if row and row["revision"] == c["revision"] and not retired(state,c["ref"]) else ["Somebody changed this CI since it was suggested. Reject it, and your assistant can suggest it again."]
     row = owned.records(db,tenant).get(c["record"])
     return [] if row and row["revision"] == c["revision"] else [f"Somebody changed this {c['what']} since it was suggested. Reject it, and your assistant can suggest it again."]
 
@@ -185,6 +232,18 @@ def long(c):
 
 def apply(db, user, c, author, account, note):
     """All other fields stay as they are."""
+    if c["what"] == "CI":
+        from inventory import snapshot
+        state = snapshot(db,user.tenant)
+        item = state["item"].get(c["ref"])
+        if not item or item["revision"] != c["revision"]:
+            refuse(409,"Somebody changed this CI since it was suggested. Your assistant can suggest it again.")
+        facts = {k[5:]:v for k,v in c["new"].items() if k.startswith("fact:")}
+        said = {k:v for k,v in facts.items() if v is not None}
+        # The person confirms these values, so they count more than what a source says.
+        saved = change(db,user,state,Change(revision=state["revision"],kind="item",ref=c["ref"],name=c["new"].get("name",item["name"]),category=item["category"],place=item["place"],
+            reason=c["new"].get("reason",item["reason"]) or note,fields={k:v for k,v in item["fields"].items() if k not in facts} | said,corrected=sorted(said)),None)["ref"]
+        return c["ref"], saved
     row = owned.records(db,user.tenant).get(c["record"])
     if not row or row["revision"] != c["revision"]:
         refuse(409,f"Somebody changed this {c['what']} since it was suggested. Your assistant can suggest it again.")
