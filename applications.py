@@ -1,7 +1,7 @@
-"""Applications that answer behind a proxy. Each one becomes a CI of its own between the service and the machine.
+"""Applications that answer behind a proxy or run in containers. Each becomes a CI of its own between the service and the machine.
 
-A tool reports which name leads to which machine. The app says what answers there and in which version. Together that is a
-suggestion, and a person decides. After that the version is a reported fact of the CI, read again every day."""
+A tool reports which name leads to which machine, and an app says what answers there and in which version. A log collector
+names the containers. Together that is a suggestion, and a person decides. After that the version is a reported fact of the CI, read again every day."""
 from datetime import timedelta
 import logging
 import os
@@ -14,10 +14,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import care
+import containers
 import mentions
 import public_names
 from apps import appversions
 from integrations import current, manager
+import starter
 import websites
 from inventory import Care, Change, change, parents, retired, snapshot
 
@@ -57,6 +59,15 @@ def running(db, tenant, state):
             row["names"].append(name)
             if said["version"] and said["version"] not in row["versions"]:
                 row["versions"].append(said["version"])
+    # The same application behind a proxy and in containers is one suggestion.
+    for (machine,software),r in containers.running(db,tenant,state)[0].items():
+        if retired(state,machine):
+            continue
+        same = next((k for k in found if k[0] == machine and k[1].casefold() == software.casefold()),None)
+        if same:
+            found[same].update({k:r[k] for k in ("containers","heard","quiet","word","apart")})
+        else:
+            found[machine,software] = r
     return found
 
 
@@ -79,7 +90,22 @@ def choices(db, tenant):
     return {(r["machine"],r["software"]) for r in rows if r["left_out"]}
 
 
-def waiting(state, found, left_out=()):
+def provides(state, software, services, decided):
+    """The services this product is known for, such as a picture album for the photos. The list comes with the model."""
+    own = starter.tokens(software)
+    hits = [(k,r) for k,r in starter.SET.items() if own & set(r["signs"])]
+    return {s for s in services for k,r in hits
+            if decided.get(k) == s or (starter.tokens(r["name"]) | set(r["words"]) | set(r["signs"])) & starter.tokens(state["item"][s]["name"])}
+
+
+def installs(facts, software):
+    """What the automation says about this machine: the role that installs it, "" if none does, None if it says nothing."""
+    roles = [r for f in facts if f["attribute"] == "automation_roles" for r in str(f["value"]).split(", ")]
+    own = starter.tokens(software)
+    return next((r for r in roles if not starter.helper(r) and own & starter.tokens(r)),"") if roles else None
+
+
+def waiting(state, found, left_out=(), decided=None, facts=None):
     """Applications without a CI, with the services that could depend on them."""
     have, name = recorded(state), lambda k:state["item"][k]["name"]
     needs, on = edges(state,"depends-on"), edges(state,"runs-on")
@@ -87,18 +113,44 @@ def waiting(state, found, left_out=()):
     for (machine,software),r in found.items():
         if (machine,software.casefold()) in have or (machine,software) in left_out:
             continue
-        services = sorted({s for s,t in needs if t == machine and "Service" in parents(state["class"],state["item"][s]["category"]) and not retired(state,s)},key=lambda k:(name(k).casefold(),k))
+        # A service that already uses another application here may use this one too.
+        here = {machine} | {k for k in programs(state) if (k,machine) in on}
+        services = sorted({s for s,t in needs if t in here and "Service" in parents(state["class"],state["item"][s]["category"]) and not retired(state,s)},key=lambda k:(name(k).casefold(),k))
         use = (state["item"][machine].get("care") or {}).get("use") or next((HINT[w] for n in r["names"] if (w := n.split(".")[0]) in HINT),"")
+        fits = provides(state,software,services,decided or {})
+        # A single service is a clear answer only if nothing else runs on this machine.
+        only = len(services) == 1 and not any((k,machine) in on for k in programs(state)) and sum(m == machine for m,_ in found) == 1
         # A program that is there already and says nothing else about its software, or is on this machine.
         there = [k for k in programs(state) if software.casefold() in name(k).casefold() or (k,machine) in on and not state["item"][k]["fields"].get("software")]
         result.append(dict(machine=machine,machine_name=name(machine),software=software,versions=r["versions"],names=r["names"],source=r["source"],use=use,
-                           services=[dict(item=s,name=name(s),chosen=len(services) == 1) for s in services],
+                           services=[dict(item=s,name=name(s),chosen=s in fits or only and not fits) for s in services],
+                           containers=r.get("containers",[]),heard=r.get("heard"),quiet=r.get("quiet",False),word=r.get("word",""),apart=r.get("apart",""),
+                           # The containers of one application can have another name than the application. A person sees what is there.
+                           beside=[] if fits else sorted({name(k) for k in programs(state) if (k,machine) in on} | {s for m,s in found if m == machine and s != software and found[m,s]["names"]},key=str.casefold),
+                           installed_by=installs((facts or {}).get(machine,[]),software),
                            known=[dict(item=k,name=name(k)) for k in sorted(there,key=lambda k:(name(k).casefold(),k))]))
     return sorted(result,key=lambda r:(r["software"].casefold(),r["machine_name"].casefold(),r["machine"]))
 
 
+def clear(state, rows):
+    """Marks what can be saved in one list: no CI that could be meant already, and a name and a purpose that need no person."""
+    taken = {i["name"].casefold() for k,i in state["item"].items() if not retired(state,k)}
+    for r in rows:
+        many = sum(o["software"] == r["software"] for o in rows) > 1 or r["software"].casefold() in taken
+        r["name"] = f"{r['software']} on {r['machine_name']}" if many else r["software"]
+        uses = [s["name"] for s in r["services"] if s["chosen"]]
+        r["purpose"] = "Provides "+" and ".join(uses) if uses else ""
+        r["clear"] = bool(uses) and not r["known"] and r["name"].casefold() not in taken
+    return rows
+
+
 def open_ones(db, tenant, state):
-    return waiting(state,running(db,tenant,state),choices(db,tenant))
+    import dots
+    found = running(db,tenant,state)
+    if not found:
+        return []
+    decided = {k:r["item"] for k,r in starter.decisions(db,tenant).items() if r["item"]}
+    return waiting(state,found,choices(db,tenant),decided,dots.stored(db,tenant))
 
 
 def feed(db, tenant):
@@ -176,6 +228,78 @@ class Left(Strict):
     left_out: bool
 
 
+class One(Strict):
+    machine: str = Field(min_length=1,max_length=128)
+    software: str = Field(min_length=1,max_length=120)
+    services: list[str] = Field(default_factory=list,max_length=200)
+    articles: list[str] = Field(default_factory=list,max_length=100)
+
+
+class Many(Strict):
+    applications: list[One] = Field(min_length=1,max_length=200)
+
+
+class Apart(Strict):
+    machine: str = Field(min_length=1,max_length=128)
+    word: str = Field(min_length=1,max_length=255)
+    apart: bool
+
+
+def because(software, row):
+    """Where the suggestion comes from, as the reason of the new relationship."""
+    return f"{software} answers at {row['names'][0]}, reported by {row['source']}" if row["names"] else f"The containers of {software} write their logs there, reported by {row['source']}"
+
+
+def save(db, user, n, row=None):
+    """The CI, the machine it runs on, the services that depend on it and the articles about it. All of it or nothing."""
+    state = snapshot(db,user.tenant)
+    row = row or next((r for r in open_ones(db,user.tenant,state) if (r["machine"],r["software"]) == (n.machine,n.software)),None)
+    if not row or not set(n.services) <= {s["item"] for s in row["services"]}:
+        raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
+    if not set(n.articles) <= {a["article"] for a in mentions.naming(db,user.tenant,n.software)}:
+        raise HTTPException(409,"An article changed meanwhile. Look at it again.")
+    if n.use and n.use not in care.USES:
+        raise HTTPException(422,"Choose what it is used for from the list.")
+    if n.new_service and n.new_service.kind not in SERVICES:
+        raise HTTPException(422,"Choose a business service or a technical service.")
+    if n.item:
+        if n.item not in {k["item"] for k in row["known"]}:
+            raise HTTPException(422,"Choose one of the CIs that are offered.")
+        old = state["item"][n.item]
+        body = dict(ref=n.item,name=old["name"],category=old["category"],place=old["place"],reason=old["reason"],fields=old["fields"]|dict(software=n.software))
+    else:
+        name = " ".join(n.name.split())
+        if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
+            raise HTTPException(409,f"There is a CI “{name}” already. Choose it from the list, or take another name.")
+        body = dict(name=name,category=CLASS,place=state["item"][n.machine]["place"] or "",reason=n.purpose,fields=dict(software=n.software))
+    item = change(db,user,state,Change(revision=state["revision"],kind="item",**body),None)["ref"]
+    state = snapshot(db,user.tenant)
+    services = list(dict.fromkeys(n.services))
+    if n.new_service:
+        name = " ".join(n.new_service.name.split())
+        if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
+            raise HTTPException(409,f"There is a CI “{name}” already. Take another name for the new service.")
+        services.append(change(db,user,state,Change(revision=state["revision"],kind="item",name=name,category=n.new_service.kind,reason=n.new_service.purpose),None)["ref"])
+        state = snapshot(db,user.tenant)
+    wanted = [(item,"runs-on",n.machine)]+[(s,"depends-on",item) for s in services]
+    for subject,kind,target in wanted:
+        if (subject,target) not in edges(state,kind):
+            change(db,user,state,Change(revision=state["revision"],kind="relation",subject=subject,target=target,name=kind,
+                                        reason=because(n.software,row)),None)
+    # The way to the machine leads through the application now, so the shortcut ends. Its history stays.
+    for service in services:
+        state = snapshot(db,user.tenant)
+        if (service,n.machine) in edges(state,"depends-on"):
+            change(db,user,state,Change(revision=state["revision"],kind="relation",action="undo",subject=service,target=n.machine,name="depends-on",
+                                        reason=f"Depends on {n.software}, which runs on it"),None)
+    for article in dict.fromkeys(n.articles):
+        mentions.attach(db,user,article,item,f"Linked to {n.software}, which the article names")
+    if n.use and not n.item:
+        state = snapshot(db,user.tenant)
+        change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=n.purpose,care=Care(use=n.use)),None)
+    return dict(item=item,services=len(services),articles=len(set(n.articles)))
+
+
 def register_applications(app, identity, connect):
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -194,58 +318,48 @@ def register_applications(app, identity, connect):
             name = lambda k:state["item"].get(k,{}).get("name","is gone")
             out = [dict(machine=m,machine_name=name(m),software=s) for m,s in sorted(choices(db,user.tenant))]
             # Names of websites that nobody decided about are for administrators, as everywhere.
-            rows = open_ones(db,user.tenant,state) if boss else []
+            rows = clear(state,open_ones(db,user.tenant,state)) if boss else []
             for r in rows:
                 r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
-            return dict(on=current(db,user.tenant,APP)["enabled"],applications=rows,left_out=out if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
+            lost = containers.running(db,user.tenant,state)[1] if boss else []
+            return dict(on=current(db,user.tenant,APP)["enabled"],containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
 
     @app.post("/inventory/applications")
     def accept(n:Named,user=Depends(administrator)):
-        """The CI, the machine it runs on, the services that depend on it and the articles about it. All of it or nothing."""
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
+            made = save(db,user,n)
+        import dots
+        dots.later(connect,user.tenant)
+        return made
+
+    @app.post("/inventory/applications/several")
+    def accept_several(m:Many,user=Depends(administrator)):
+        """The ticked ones of the list, with exactly the services and articles that were shown. All of them or none."""
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             state = snapshot(db,user.tenant)
-            row = next((r for r in open_ones(db,user.tenant,state) if (r["machine"],r["software"]) == (n.machine,n.software)),None)
-            if not row or not set(n.services) <= {s["item"] for s in row["services"]}:
-                raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
-            if not set(n.articles) <= {a["article"] for a in mentions.naming(db,user.tenant,n.software)}:
-                raise HTTPException(409,"An article changed meanwhile. Look at it again.")
-            if n.use and n.use not in care.USES:
-                raise HTTPException(422,"Choose what it is used for from the list.")
-            if n.new_service and n.new_service.kind not in SERVICES:
-                raise HTTPException(422,"Choose a business service or a technical service.")
-            if n.item:
-                if n.item not in {k["item"] for k in row["known"]}:
-                    raise HTTPException(422,"Choose one of the CIs that are offered.")
-                old = state["item"][n.item]
-                body = dict(ref=n.item,name=old["name"],category=old["category"],place=old["place"],reason=old["reason"],fields=old["fields"]|dict(software=n.software))
-            else:
-                name = " ".join(n.name.split())
-                if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
-                    raise HTTPException(409,f"There is a CI “{name}” already. Choose it from the list, or take another name.")
-                body = dict(name=name,category=CLASS,place=state["item"][n.machine]["place"] or "",reason=n.purpose,fields=dict(software=n.software))
-            item = change(db,user,state,Change(revision=state["revision"],kind="item",**body),None)["ref"]
-            state = snapshot(db,user.tenant)
-            services = list(dict.fromkeys(n.services))
-            if n.new_service:
-                name = " ".join(n.new_service.name.split())
-                if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
-                    raise HTTPException(409,f"There is a CI “{name}” already. Take another name for the new service.")
-                services.append(change(db,user,state,Change(revision=state["revision"],kind="item",name=name,category=n.new_service.kind,reason=n.new_service.purpose),None)["ref"])
-                state = snapshot(db,user.tenant)
-            wanted = [(item,"runs-on",n.machine)]+[(s,"depends-on",item) for s in services]
-            for subject,kind,target in wanted:
-                if (subject,target) not in edges(state,kind):
-                    change(db,user,state,Change(revision=state["revision"],kind="relation",subject=subject,target=target,name=kind,
-                                                reason=f"{n.software} answers at {row['names'][0]}, reported by {row['source']}"),None)
-            for article in dict.fromkeys(n.articles):
-                mentions.attach(db,user,article,item,f"Linked to {n.software}, which the article names")
-            if n.use and not n.item:
-                state = snapshot(db,user.tenant)
-                change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=n.purpose,care=Care(use=n.use)),None)
+            rows = {(r["machine"],r["software"]):r for r in clear(state,open_ones(db,user.tenant,state)) if r["clear"]}
+            if len({(o.machine,o.software) for o in m.applications}) != len(m.applications):
+                raise HTTPException(422,"Decide about each one once.")
+            for o in m.applications:
+                if not (row := rows.get((o.machine,o.software))) or set(o.services) != {s["item"] for s in row["services"] if s["chosen"]}:
+                    raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
+                save(db,user,Named(machine=o.machine,software=o.software,name=row["name"],purpose=row["purpose"],services=o.services,articles=o.articles,use=row["use"]),row)
         import dots
         dots.later(connect,user.tenant)
-        return dict(item=item,services=len(services),articles=len(set(n.articles)))
+        return dict(saved=len(m.applications))
+
+    @app.post("/inventory/applications/split")
+    def apart(c:Apart,user=Depends(administrator)):
+        """Containers with a similar name are applications of their own, or one after all."""
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
+            state = snapshot(db,user.tenant)
+            if not any(r["machine"] == c.machine and c.word == (r["word"] if c.apart else r["apart"]) and (len(r["containers"]) > 1 or not c.apart) for r in open_ones(db,user.tenant,state)):
+                raise HTTPException(409,"This was decided meanwhile. Look at it again.")
+            db.execute("INSERT INTO container_split(tenant,machine,word,apart,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,c.machine,c.word,c.apart,user.subject))
+        return dict(done=True)
 
     @app.post("/inventory/applications/leave")
     def leave(l:Left,user=Depends(administrator)):

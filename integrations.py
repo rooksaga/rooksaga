@@ -344,7 +344,8 @@ def register(store, identity, connect):
             if not snapshot:
                 raise HTTPException(404, "Backup unavailable")
             settings = snapshot["settings"]
-            if settings:
+            # Checked against the form of the app. A checkmark alone has no form.
+            if settings and (REGISTRY[key].manifest["fields"] or REGISTRY[key].manifest.get("mappings")):
                 transition(REGISTRY[key], {"installed": True}, "configure", settings)
             db.execute("""
                 INSERT INTO integration_event

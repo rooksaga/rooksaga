@@ -1,4 +1,15 @@
-// Applications that answer behind a proxy. The app knows what runs and where, a person says what it is there for.
+// Applications that answer behind a proxy or run in containers. The app knows what runs and where, a person says what it is there for.
+const serviceNames=p=>p.services.filter(s=>s.chosen).map(s=>s.name)
+function applicationSays(p){
+ const says=[]
+ if(p.names.length)says.push('Answers at '+p.names.slice(0,3).join(', ')+(p.names.length>3?' and '+(p.names.length-3)+' more':''))
+ if(p.versions.length)says.push('version '+p.versions.join(' and '))
+ if(p.containers.length)says.push((p.containers.length===1?'container ':p.containers.length+' containers: ')+p.containers.slice(0,4).join(', ')+(p.containers.length>4?' and '+(p.containers.length-4)+' more':''))
+ if(p.quiet)says.push('last heard '+measure.date(p.heard))
+ if(p.installed_by)says.push('installed by the automation role '+p.installed_by)
+ else if(p.installed_by==='')says.push('no automation role names it')
+ return says.join(' · ')
+}
 async function applicationsView(root,note=''){
  const said=add(root,'p',note,note?'good':'');said.setAttribute('role','status')
  let d;try{d=await api('/inventory/applications')}catch(e){failed(said,e,()=>{root.replaceChildren();return applicationsView(root)});root.tell?.(null);return}
@@ -6,28 +17,34 @@ async function applicationsView(root,note=''){
  openHere(root,d.applications.length)
  const again=text=>{root.replaceChildren();return applicationsView(root,text)}
  const act=(box,work)=>async()=>{const b=[...box.querySelectorAll('button')];for(const x of b)x.disabled=true;try{await work()}catch(e){said.textContent=e.message;said.className='tag';for(const x of b)x.disabled=false}}
- if(!d.applications.length)add(root,'p',!d.manager?'An administrator decides about applications.':d.on?'No application waits for a decision.':'The app “Find applications” notices which applications run on your machines. It is not switched on.')
- if(d.manager&&!d.on&&d.applications.length)add(root,'p','Other applications are noticed by the app “Find applications”. It is not switched on.')
- if(d.manager&&!d.on)button(add(root,'div','','tools'),'Open it in the App Store',()=>show('App Store','appversions'))
- for(const p of d.applications){
-  const el=add(root,'article');add(el,'h3',p.software+' runs on '+p.machine_name)
-  sure(add(el,'p'),'observed','It answers at '+p.names.slice(0,3).join(', ')+(p.names.length>3?' and '+(p.names.length-3)+' more':'')+' '+(p.versions.length?'· version '+p.versions.join(' and '):''))
-  add(el,'p','Saved as a software instance, one installed copy with its own version. '+p.source+' says that the name leads to '+p.machine_name+'.','hint')
+ const reads=d.on||d.containers!=='off'
+ if(!d.applications.length)add(root,'p',!d.manager?'An administrator decides about applications.':reads?'No application waits for a decision.':'Two apps notice which applications run on your machines. Neither is switched on.')
+ if(d.containers==='failed')add(root,'p','The log server did not answer the last time. The containers below are from before.','tag')
+ if(d.manager&&(!d.on||d.containers==='off')){
+  const row=add(root,'div','','tools')
+  if(!d.on)button(row,'Find what answers behind a proxy',()=>show('App Store','appversions'))
+  if(d.containers==='off')button(row,'Find what runs in containers',()=>show('App Store','loki'))
+ }
+ const save=async(p,body)=>api('/inventory/applications',{machine:p.machine,software:p.software,...body})
+ function form(el,p){
+  sure(add(el,'p'),'observed',applicationSays(p))
+  add(el,'p','Saved as a software instance, one installed copy with its own version.'+(p.names.length?' '+p.source+' says that the name leads to '+p.machine_name+'.':''),'hint')
+  if(p.beside.length)add(el,'p','Also on this machine: '+p.beside.join(', ')+'. If this is the same under another name, press “Not needed”.')
   const field=(label,tag='input')=>add(add(el,'label',label),tag)
   let known
   if(p.known.length){
    known=field('Is it here already?','select');add(known,'option','No, create it').value=''
    for(const c of p.known)add(known,'option','Yes, '+c.name).value=c.item
   }
-  const name=field('Name');name.value=p.software
-  const purpose=field('What is it there for?');if(p.services.length===1)purpose.value='Provides '+p.services[0].name
+  const name=field('Name');name.value=p.name
+  const purpose=field('What is it there for?');purpose.value=p.purpose
   const use=field('Used for','select');add(use,'option','Not decided yet').value='';for(const [k,text] of Object.entries(d.uses))add(use,'option',text).value=k
   use.value=p.use
   const fresh=()=>{name.parentElement.hidden=purpose.parentElement.hidden=use.parentElement.hidden=!!known?.value};if(known)known.onchange=fresh;fresh()
-  if(p.services.length>1)add(el,'p','These services depend on '+p.machine_name+'. Tick those that use '+p.software+'.')
+  if(p.services.length)add(el,'p','Which services use '+p.software+'? They then depend on '+p.software+' instead of '+p.machine_name+' directly.')
   const picks=p.services.map(s=>{const c=field(s.name+' depends on it');c.type='checkbox';c.checked=s.chosen;c.value=s.item;return c})
   // Nobody wrote down yet what the machine is there for, so the service can begin here.
-  const extra=add(el,'details');add(extra,'summary','Create a new service for it');extra.open=!p.services.length
+  const extra=add(el,'details');add(extra,'summary','Create a new service for it');extra.open=!p.services.length&&!p.containers.length
   const inside=(label,tag='input')=>add(add(extra,'label',label),tag)
   const service=inside('Name of the service'),lose=inside('What would people lose without it?'),kind=inside('Kind of service','select')
   service.maxLength=255;lose.maxLength=1000
@@ -41,12 +58,42 @@ async function applicationsView(root,note=''){
    const begun=service.value.trim()||lose.value.trim()
    if(begun){extra.open=true;if(missing([service,lose])){for(const x of row.querySelectorAll('button'))x.disabled=false;return}}
    const services=picks.filter(c=>c.checked).map(c=>c.value)
-   const made=await api('/inventory/applications',{machine:p.machine,software:p.software,services,...(begun?{new_service:{name:service.value.trim(),purpose:lose.value.trim(),kind:kind.value}}:{}),articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
+   const made=await save(p,{services,...(begun?{new_service:{name:service.value.trim(),purpose:lose.value.trim(),kind:kind.value}}:{}),articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
    await again((known?.value?p.known.find(k=>k.item===known.value).name:name.value.trim())+' is saved. It runs on '+p.machine_name+(made.services?', and '+made.services+(made.services===1?' service depends':' services depend')+' on it.':'.')+(made.articles?' '+made.articles+(made.articles===1?' article is':' articles are')+' linked.':''))
   }))
   button(row,'Not needed',act(el,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:true});await again('Noted. It is not asked again.')}))
+  const divide=(word,apart,text)=>act(el,async()=>{await api('/inventory/applications/split',{machine:p.machine,word,apart});await again(text)})
+  if(p.apart)button(row,'Put them together again',divide(p.apart,false,'They are one application again.'),'quiet')
+  else if(p.containers.length>1)button(row,'These are several applications',divide(p.word,true,'Each container is listed on its own now.'),'quiet')
   button(row,'Open '+p.machine_name,()=>show('Inventory','Items',p.machine),'quiet')
  }
+ // What needs no question comes in one list. The rest is one click away.
+ const easy=d.applications.filter(p=>p.clear),rest=d.applications.filter(p=>!p.clear)
+ if(easy.length){
+  const panel=add(root,'section'),lines=[]
+  add(panel,'h3','Save together · '+easy.length)
+  add(panel,'p','Untick what is wrong. Each one becomes a CI between the service and its machine. Nothing is saved before you press the button.')
+  for(const p of easy){
+   const line=add(panel,'label','','tick'),tick=add(line,'input'),text=add(line,'span');tick.type='checkbox';tick.checked=true;tick.onchange=()=>count()
+   add(text,'strong',serviceNames(p).join(', ')+' → '+p.name+' → '+p.machine_name)
+   const titled=p.articles.filter(a=>a.why==='named in the title')
+   add(text,'small',applicationSays(p)+(titled.length?' · links the article '+titled.map(a=>'“'+a.title+'”').join(', '):''))
+   lines.push([tick,p,titled])
+   const more=add(panel,'details');add(more,'summary','Change '+p.name);more.ontoggle=()=>{if(more.open&&more.children.length===1)form(add(more,'div'),p)}
+  }
+  const go=button(add(panel,'div','','tools'),'',act(panel,async()=>{
+   const list=lines.filter(([t])=>t.checked)
+   const made=await api('/inventory/applications/several',{applications:list.map(([,p,titled])=>({machine:p.machine,software:p.software,services:p.services.filter(s=>s.chosen).map(s=>s.item),articles:titled.map(a=>a.article)}))})
+   await again(made.saved===1?'1 application is saved, with its machine and its service.':made.saved+' applications are saved, with their machines and services.')
+  }),'primary')
+  const count=()=>{const n=lines.filter(([t])=>t.checked).length;go.textContent='Save '+n;go.disabled=!n};count()
+ }
+ if(rest.length&&easy.length)add(root,'h3','These need an answer · '+rest.length)
+ for(const p of rest){
+  if(rest.length<4){const el=add(root,'article');add(el,'h3',p.software+' runs on '+p.machine_name);form(el,p);continue}
+  const el=add(root,'details');add(el,'summary',p.software+' runs on '+p.machine_name);el.ontoggle=()=>{if(el.open&&el.children.length===1)form(add(el,'div'),p)}
+ }
+ if(d.unknown.length)add(root,'p',(d.unknown.length===1?'One machine has':d.unknown.length+' machines have')+' containers but no clear CI: '+d.unknown.slice(0,8).join(', ')+'. Add the machine first, then its applications show here.','hint')
  if(d.left_out.length){
   const out=add(root,'details');add(out,'summary','Not needed · '+d.left_out.length)
   for(const p of d.left_out){const row=add(out,'div','','tools');add(row,'span',p.software+' on '+p.machine_name);button(row,'Ask again',act(out,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:false});await again('It is asked again.')}))}

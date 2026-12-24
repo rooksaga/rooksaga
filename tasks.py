@@ -274,7 +274,7 @@ def found(db, tenant, user):
     if apps := applications.open_ones(db,tenant,state):
         names = [f"{a['software']} on {a['machine_name']}" for a in apps]
         task("applications",sha256(repr(names).encode()).hexdigest()[:16],"connection",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
-             "It answers there and has no CI yet. Say which service uses it." if len(apps) == 1 else "They answer there and have no CI yet. Say which services use them.",today,None,"New records belong to nobody yet",page="Applications")
+             "It runs there and has no CI yet. Say which service uses it." if len(apps) == 1 else "They run there and have no CI yet. Say which services use them.",today,None,"New records belong to nobody yet",page="Applications")
 
     for p in proposals.waiting(db,tenant):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]

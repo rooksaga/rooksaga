@@ -812,6 +812,17 @@ Notices which applications answer behind a connected proxy, and in which version
 - **Used for** is filled in from the machine, or from a name that begins with dev, test or staging. A person confirms it.
 - The version on the CI is a reported fact. The app for end dates uses it before a version that somebody wrote down.
 
+### Applications in containers
+
+One checkmark in the app Loki logs, "Find applications in containers". It is off at the start, and there is nothing else to set up.
+
+- **What it reads:** once a day the names of machines and containers that wrote a log, and nothing else. No message is asked for. The first look goes back a week.
+- **How it groups:** containers with the same first word belong to one application, such as its web part, its database and its cache. That is a guess by name. "These are several applications" takes a group apart.
+- **What it suggests:** in the same list as above. An application that answers behind a proxy and runs in containers is one suggestion. The page says whether an automation role installs it, too.
+- **Service, application, machine:** the service a product is known for is ticked already. After the yes the service depends on the application, and its direct link to the machine ends. So the failure of one application no longer looks like the failure of everything on that machine.
+- **A quiet container** shows when it was last heard. It is never called stopped, and nothing is retired. A container that was quiet for a month is not suggested any more.
+- **Limits:** a log server does not know images and versions. A container that never writes a log stays unknown. A machine without a clear CI is named, and its applications wait until it has one.
+
 ## Public names
 
 A reverse proxy knows which names it answers for. It does not know where everybody else is sent. This app asks the public name service of Cloudflare, once a day, and shows the result under Evidence, Sources:
