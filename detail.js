@@ -158,6 +158,19 @@ function detailPanel(parent,g,actions){
   const purpose=n.purpose||n.evidence
   value(list,'Purpose',purpose||'Not recorded',purpose?'':'missing')
   value(list,'Status',statusText(n))
+  // Where people open it. The machine below may serve many names, so only its own ones stand here.
+  if(n.kind==='item'){
+   const title=add(list,'dt','Web address'),open=add(list,'dd');title.hidden=open.hidden=true
+   staticFacts(key.slice(5),d=>{
+    open.replaceChildren()
+    const names=d.facts.filter(f=>f.attribute==='web_addresses'&&f.state==='seen').flatMap(f=>f.value.split(/,\s*/)).filter((x,i,all)=>/^(https?:\/\/)?[a-z0-9.-]+(:\d+)?(\/\S*)?$/i.test(x)&&all.indexOf(x)===i)
+    // One application can serve many websites. The first ones are enough at a glance.
+    const rest=names.length>5?document.createElement('details'):null;if(rest)add(rest,'summary',names.length-4+' more')
+    for(const [i,x] of names.entries()){const a=add(add(rest&&i>3?rest:open,'div'),'a',x.replace(/^https?:\/\//i,''));a.href=/^https?:/i.test(x)?x:'https://'+x;a.target='_blank';a.rel='noreferrer'}
+    if(rest)open.append(rest)
+    title.hidden=open.hidden=!names.length
+   }).catch(()=>{})
+  }
   if(n.kind==='item'){
    const places=g.edges.filter(e=>e.source===key&&e.relation==='located in')
    value(list,'Location',places.map(e=>name(e.target)).join(', ')||'Not recorded',places.length?'':'missing')

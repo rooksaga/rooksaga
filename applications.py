@@ -156,11 +156,28 @@ def open_ones(db, tenant, state):
 
 
 def feed(db, tenant):
-    """The versions of the applications that have a CI, in the form of every other source. None if there is nothing to tell."""
+    """The version and the web addresses of the applications that have a CI, in the form of every other source. None if there is nothing to tell."""
     state = snapshot(db,tenant)
-    have = recorded(state)
-    rows = [dict(ref=f"app:{k}",item=k,how="told by the application",source="application",external=k,name="",fields=dict(software=software,version=r["versions"][0]))
-            for (machine,software),r in running(db,tenant,state).items() if (k := have.get((machine,software.casefold()))) and len(r["versions"]) == 1]
+    have, found, rows = recorded(state), running(db,tenant,state), []
+
+    def say(key, how, **fields):
+        rows.append(dict(ref=f"app:{key}:{len(rows)}",item=key,how=how,source="application",external=key,name="",fields=fields))
+    for (machine,software),r in found.items():
+        if key := have.get((machine,software.casefold())):
+            if len(r["versions"]) == 1:
+                say(key,"told by the application",software=software,version=r["versions"][0])
+            if r["names"]:
+                say(key,"told by the application",web_addresses=", ".join(sorted(r["names"])))
+    # Other applications say nothing about themselves. If only one runs on a machine, the names that lead there are its own.
+    # With several, nobody guesses: a person writes the address on the CI.
+    mine, on = set(programs(state)), edges(state,"runs-on")
+    known = public_names.known(db,tenant,state)
+    for machine in sorted({m for k,m in on if k in mine}):
+        there = {k for k,m in on if m == machine and k in mine}
+        others = [w for m,w in found if m == machine and (m,w.casefold()) not in have]
+        names = sorted(n for n,r in known.items() if r["answers"] and r["item"] == machine and not any(n in f["names"] for f in found.values()))
+        if len(there) == 1 and not others and names:
+            say(*there,"the only application on this machine",web_addresses=", ".join(names))
     if not rows and not current(db,tenant,APP)["enabled"]:
         return None
     return dict(provider=APP,connection="",title=appversions.manifest["name"],app=SimpleNamespace(manifest={"dots":{"application":"is"}},discover=lambda _:(rows,{})))

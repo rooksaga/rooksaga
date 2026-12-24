@@ -2,11 +2,12 @@
 where everybody else is sent. Together they show what neither shows alone: a name that is still public although nothing answers
 for it any more, one that leads past the usual way, and one that nobody outside can find.
 
-Only names that a tool reported are asked for, once a day. Nothing is guessed, and no record becomes a CI."""
+Only names that a tool reported or a person wrote on a CI are asked for, once a day. Nothing is guessed, and no record becomes a CI."""
 from collections import Counter
 from datetime import timedelta
 import logging
 import os
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import Depends, HTTPException
@@ -36,6 +37,17 @@ def known(db, tenant, state):
             row = found.setdefault(name,dict(name=name,item=r["item"],source=r["source"],answers=False))
             if r["state"] != "gone":
                 row.update(item=r["item"],source=r["source"],answers=True)
+    return found
+
+
+def everywhere(db, tenant, state):
+    """These, and the web addresses that a person wrote on a CI, such as the mailbox at a provider. No tool sees those, because they never pass it."""
+    found = known(db,tenant,state)
+    for key,item in state["item"].items():
+        for part in str(item["fields"].get("web_addresses") or "").split(","):
+            name = host(urlsplit(part.strip() if "://" in part else "//"+part.strip()).hostname)
+            if name and "." in name and name.rsplit(".",1)[1] not in INSIDE and publicnames.NAME.fullmatch(name):
+                found.setdefault(name,dict(name=name,item=key,source="a person",answers=True))
     return found
 
 
@@ -74,7 +86,7 @@ def answers(db, tenant):
 
 def read(db, tenant, state):
     """One row for each name, first those that somebody should look at. what: left, other, inside, usual or unknown."""
-    names = known(db,tenant,state)
+    names = everywhere(db,tenant,state)
     good, last = answers(db,tenant)
     # The usual way in is the address that most names share. With less than three names there is no usual one.
     ways = Counter(a for n,r in names.items() if r["answers"] and n in good for a in good[n]["body"]["to"])
@@ -102,7 +114,7 @@ def refresh(connect, tenant, force=False):
     with connect() as db:
         if not current(db,tenant,APP)["enabled"]:
             return 0
-        names, (good, last) = known(db,tenant,snapshot(db,tenant)), answers(db,tenant)
+        names, (good, last) = everywhere(db,tenant,snapshot(db,tenant)), answers(db,tenant)
         now = db.execute("SELECT now() AS at").fetchone()["at"]
     due = [n for n in sorted(names,key=lambda n:(n in last,last[n]["recorded_at"] if n in last else now,n))
            if n not in last or force or now-last[n]["recorded_at"] > (AGAIN if last[n]["problem"] else FRESH)][:MOST]

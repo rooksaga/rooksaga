@@ -496,6 +496,14 @@ async function habits(b){
   await p.click('main button:text-is("Save")');const box=p.locator('dialog[open]');await box.waitFor();if(!(await box.innerText()).includes('cannot be undone')||sent.length)say('History','does not ask first');await box.locator('button:text-is("Cancel")').click();if(sent.length)say('History','Cancel saved it')
   await p.click('main button:text-is("Save")');await p.locator('dialog[open] button:text-is("Continue")').click();await p.waitForSelector('main >> text=Saved.');if(sent.length!==1||sent[0].logs!==90||sent[0].versions!==null)say('History','saves something else: '+JSON.stringify(sent));for(const u of ['**/settings/history/would?*','**/settings/history'])await p.unroute(u)
  }
+ // Where people open an application stands on its first page, as a link.
+ await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[{attribute:'web_addresses',value:'album.example.org, https://rented.example.net/mail, javascript:alert(1), c.example.org, d.example.org, e.example.org, f.example.org',source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false}],connections:[],unread:[],demand:[]}}))
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});await p.evaluate(async()=>{const d=await api('/inventory');staticFacts.forget();show('Map',{key:'item:'+Object.keys(d.item)[0]})});await p.waitForSelector('svg.map .node.centre');if(!await p.locator('main dt:text-is("Web address")').count())await p.locator('svg.map .node.centre').click()
+  const link=p.locator('dd a[href="https://album.example.org"]').first();await link.waitFor().catch(()=>say('Details','does not show the web address at '+width));const all=await p.locator('dd a[target=_blank]').evaluateAll(x=>x.map(a=>a.getAttribute('href')));if(all.some(h=>!h.startsWith('https://'))||!all.includes('https://rented.example.net/mail')||!await p.locator('dd summary:text-is("2 more")').count())say('Details','writes the addresses wrongly: '+all.join(' '));if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/address-'+width+'.png'})
+  if(width===390)await p.locator('button:text-is("Close")').first().click().catch(()=>{})
+ }
+ await p.unroute('**/inventory/dots/*');await p.evaluate(()=>staticFacts.forget())
  // Names that lead to a machine stand on the map too, although they are no boxes.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))
  for(const [width,height] of [[1280,800],[390,844]]){

@@ -435,6 +435,15 @@
         "shows": "domains"
       }
     },
+    "web_addresses": {
+      "label": "Web address",
+      "type": "string",
+      "meaning": "Names under which people open it in a browser. The domains of a machine say what is forwarded to it, for all of its applications",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "glance": 11,
+      "list": true
+    },
     "watched_as": {
       "label": "Watched by monitoring",
       "type": "string",
