@@ -13,7 +13,7 @@ trap 'from down -v >/dev/null 2>&1 || true; to down -v >/dev/null 2>&1 || true; 
 fail() { echo "FAIL $1"; exit 1; }
 for place in from to; do
   mkdir -p "$work/$place"; (umask 077; mkdir "$work/$place/secrets")
-  cp "$here/compose.release.yaml" "$here/restore.sh" "$work/$place/"
+  cp "$here/compose.release.yaml" "$here/restore.sh" "$here/emergency.sh" "$work/$place/"
   for name in db_password app_password; do openssl rand -hex 32 | tr -d '\n' > "$work/$place/secrets/$name"; chmod 444 "$work/$place/secrets/$name"; done
 done
 ACCOUNT="{\"guide\":{\"tenant\":\"club\",\"token\":\"$login\",\"role\":\"administrator\"}}"
@@ -46,8 +46,20 @@ if (cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash restore.sh "$work/roo
 grep -q "not empty" "$work/log" || { tail -5 "$work/log"; fail "it does not say why"; }
 # The same without encryption: no key is asked for, and it says what is missing.
 to down -v >/dev/null 2>&1
+printf "ROOKSAGA_IMAGE=%s\nROOKSAGA_PORT=8087\n" "$ROOKSAGA_IMAGE" > "$work/to/.env"
 path=/settings/backup/way ask 8086 -d '{"way":"open"}' >/dev/null
 path=/settings/backup/file ask 8086 > "$work/open.tar.gz"
 (cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash restore.sh "$work/open.tar.gz" </dev/null) >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "the restore without a key stops"; }
 grep -q "connect the apps again" "$work/log" || fail "it does not say what is missing"
+# No account came along. It starts, lets nobody in, and the code from the server opens it.
+to up -d >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "it does not start without a sign-in"; }
+ready 8087
+at() { curl -s --max-time 10 -o /dev/null -w '%{http_code}' "$@"; }
+[ "$(at -u "guide:$login" http://127.0.0.1:8087/inventory)" = 503 ] || fail "somebody gets in without a sign-in"
+code=$(cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash emergency.sh | sed -n 's/^    //p')
+key=$(curl -s --max-time 10 -D - -o /dev/null --data-urlencode "code=$code" http://127.0.0.1:8087/emergency | sed -n 's/^set-cookie: \(__Host-rooksaga-emergency=[^;]*\).*/\1/Ip')
+[ -n "$key" ] && [ "$(at -H "Cookie: $key" http://127.0.0.1:8087/settings/backup)" = 200 ] || fail "emergency access does not open"
+(cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash emergency.sh end >/dev/null)
+[ "$(at -H "Cookie: $key" http://127.0.0.1:8087/settings/backup)" = 503 ] || fail "emergency access does not end"
+if to logs app 2>&1 | grep -q "$code"; then fail "the code stands in the log"; fi
 echo "The way back works"

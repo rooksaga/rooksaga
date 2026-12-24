@@ -37,7 +37,7 @@ A passed test uses the same rules as the real sign-in. It cannot see whether a p
 
 4. Check the setup as described above, with an account in the administrator group. Then set AUTH_PLUGIN=oidc. This one switch stays on the server on purpose, so that a mistake in the App Store cannot lock everyone out. If you also change APP_STORE_ADMIN, enter the stored app keys again, because they belong to the previous administrator setting.
 5. Recreate the application after the database migration succeeds. Test a new browser session, a denied account and a recorded review. GET /auth/me returns the display name and stable issuer#subject. It also returns the role. Older basic reviews keep their original names. Do not rewrite them automatically.
-6. Way back: restore AUTH_PLUGIN=basic, the previous APP_STORE_ADMIN and the previous ACCOUNTS securely, then recreate the app. The same way helps if nobody can sign in because the main key is lost: sign in with the local account, start with a new main key in the App Store and enter the sign-in again. The saved sign-in settings can stay. They have no effect until the next switch. Keep upstream access controls active.
+6. If nobody can sign in at all, `bash emergency.sh` on the server opens emergency access for one hour. RESTORE.md has the steps. Way back: restore AUTH_PLUGIN=basic, the previous APP_STORE_ADMIN and the previous ACCOUNTS securely, then recreate the app. The same way helps if nobody can sign in because the main key is lost: sign in with the local account, start with a new main key in the App Store and enter the sign-in again. The saved sign-in settings can stay. They have no effect until the next switch. Keep upstream access controls active.
 
 ## Roles
 

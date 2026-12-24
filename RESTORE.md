@@ -8,7 +8,7 @@ The name of the file says which version made it. Install this version or a newer
 
 ## 2. Prepare an empty installation
 
-Copy `compose.release.yaml` and `restore.sh` into an empty folder. Make new passwords for the database. The old ones are not needed.
+Copy `compose.release.yaml`, `restore.sh` and `emergency.sh` into an empty folder. Make new passwords for the database. The old ones are not needed.
 
     mkdir -m 700 secrets
     openssl rand -hex 32 | tr -d '\n' > secrets/db_password
@@ -32,7 +32,24 @@ Sign in, open an article with a picture, and check one connected app under Setti
 
 ## A backup without encryption
 
-If the name ends with `-not-encrypted-with-passwords.tar.gz`, it needs no key and brings everything back. If it ends with `-not-encrypted.tar.gz`, it needs no key either, but it holds no main key, no keys of connected apps and no secrets of the sign-in. The restore says so. Before you start, add `ACCOUNTS` or the secret of your access provider to `.env`, and connect the apps again afterwards.
+If the name ends with `-not-encrypted-with-passwords.tar.gz`, it needs no key and brings everything back. If it ends with `-not-encrypted.tar.gz`, it needs no key either, but it holds no main key, no keys of connected apps and no secrets of the sign-in. The restore says so. Rooksaga starts all the same and lets nobody in. Open emergency access, set up the sign-in, and connect the apps again.
+
+## If nobody can sign in
+
+This happens after a restore without passwords, and also when the sign-in service was on the machine that broke. On the server, in the folder of the installation:
+
+    bash emergency.sh
+
+It shows a code for one use in the next 15 minutes. Open the address of Rooksaga with `/emergency` at the end and enter the code. This browser is an administrator for one hour.
+
+Without https, or if a proxy in front asks for a sign-in of its own, open Rooksaga on the server itself. From your computer this goes through SSH: `ssh -L 8080:127.0.0.1:8080 you@server`, then `http://localhost:8080/emergency`.
+
+Then repair the sign-in:
+
+- **With an access provider:** Settings, App Store, the sign-in app. Enter the settings, and give Rooksaga a new secret at the provider. Set `AUTH_PLUGIN=oidc` in `.env` and start Rooksaga again.
+- **With local accounts:** write `AUTH_PLUGIN=basic` and `ACCOUNTS` into `.env`. SSO.md shows how they look. Then start Rooksaga again.
+
+Sign in the usual way and close emergency access with `bash emergency.sh end`. For seven days every administrator sees that it was used.
 
 ## About the main key
 

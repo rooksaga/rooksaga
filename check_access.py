@@ -24,7 +24,9 @@ client = TestClient(app)
 # A computer that reports has no person: /report asks for the token of this one computer (check_own_report.py), and the program itself is a fixed text without a secret.
 # A program that connects by the open standard has no person yet. These say where to sign in, or need a code that a signed-in person allowed (check_connect.py).
 CONNECT = {"/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/mcp", "/assistants/authorize", "/assistants/register", "/assistants/token"}
-OPEN = CONNECT | {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-known/oauth-protected-resource/mcp", "/report", "/report/computer.sh", "/open/{what}"}
+OPEN = CONNECT | {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-known/oauth-protected-resource/mcp", "/report", "/report/computer.sh", "/open/{what}",
+                  # The way in when nobody can sign in. It takes only a code that a command on the server made (check_emergency.py).
+                  "/emergency", "/emergency/end"}
 example = dict(item="none", question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox", name="newsreader-italic.woff2")
 routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)
           for method in route.methods if route.path not in OPEN]

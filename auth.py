@@ -1,10 +1,10 @@
-"""Select one authentication plugin per deployment. No fallback between modes."""
+"""Select one authentication plugin per deployment. No fallback between modes. Only a command on the server opens another way in, see emergency.py."""
 import json
 import os
 import secrets
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBasic
 
 ROLES = ("guest", "reader", "reviewer", "administrator", "agent")
@@ -57,23 +57,53 @@ def auth_apps():
     }
 
 
+def missing(mode):
+    """Whether there is no sign-in at all, as after a restore without passwords. A wrong one still stops the start."""
+    if mode == "basic":
+        return not os.getenv("ACCOUNTS")
+    import vault
+    from oidc_plugin import current, store_path
+    return not (os.getenv("APP_STORE_TENANT") and vault.closed(store_path())) and not current()["CLIENT_SECRET"]
+
+
+def nobody(app):
+    def say(request: Request = None):
+        raise HTTPException(503, "Nobody can sign in, because this installation has no sign-in yet. The person who runs the server "
+                            "can open emergency access with the command: bash emergency.sh. RESTORE.md has the steps.")
+    app.get("/auth/login")(say)
+    return say
+
+
 def install_auth(app, connect):
+    import emergency
     plugins = auth_apps()
     mode = os.getenv("AUTH_PLUGIN", "basic")
     if mode not in plugins:
         raise RuntimeError("Unknown authentication plugin")
-    authenticate = plugins[mode][2](app, connect)
+    chosen = nobody(app) if missing(mode) else plugins[mode][2](app, connect)
+    emergency.register_emergency(app, connect)
+    by_name = "auth" in chosen.__code__.co_varnames[:chosen.__code__.co_argcount]
+
+    def authenticate(request: Request, auth=Depends(HTTPBasic(auto_error=False))):
+        return emergency.found(connect, request) or chosen(auth if by_name else request)
 
     @app.get("/auth/me")
     def me(user=Depends(authenticate)):
         from people import arrive
         granted = role(user)
+        if user.subject == emergency.WHO and granted == "administrator":
+            # Nobody under People, and no preferences.
+            return {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted, "until": user.until, "person": None, "emergency": {"until": user.until}}
         result = {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted,
                 "until": user.until, "person": arrive(connect, user, granted)}
         if result["person"]:
             from people import keeper
             with connect() as db:
                 result["people"] = keeper(db, user)
+        if granted == "administrator":
+            with connect() as db:
+                if at := emergency.lately(db):
+                    result["emergency"] = {"used": at}
         if mode == "oidc" and user.role not in (None, "agent"):
             from groups import through
             with connect() as db:

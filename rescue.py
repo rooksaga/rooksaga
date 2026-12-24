@@ -358,7 +358,7 @@ def command():
             f.writelines(f"{k}='{v}'\n" for k,v in did["settings"].items() if "'" not in v and "\n" not in v)
     print(f"Restored: version {did['version']} from {did['made']}, {did['rows']} rows in {did['tables']} tables, {did['files']} private files.")
     if not did["whole"]:
-        print("The backup holds no passwords. Set up the sign-in in .env and connect the apps again in the App Store.")
+        print("The backup holds no passwords. Start Rooksaga, open emergency access with: bash emergency.sh. Then set up the sign-in and connect the apps again.")
     if did["converted"]:
         print(f"Converted to {build()['version']} with {len(did['converted'])} later steps.")
 

@@ -1852,6 +1852,14 @@ api('/about').then(info=>{
 }).catch(()=>{})
 const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
 const clock=t=>measure.clock(t*1000)
+// Emergency access is never quiet: this browser sees that it uses it, and every administrator that it was used.
+function emergencyNote(e){
+ const old=$('#emergency');if(old)old.remove();if(!e)return
+ const box=add($('#msg').parentElement,'aside','','problem');box.id='emergency';$('#msg').before(box)
+ if(e.used){add(box,'strong','Emergency access was used '+date(e.used)+'.');add(box,'span',' If that was none of you, look at who can sign in to the server.');return}
+ add(box,'strong','Emergency access until '+new Date(e.until*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.');add(box,'span',' Repair the sign-in under Settings, App Store. Then end it here. ')
+ button(box,'End emergency access',async()=>{await fetch('/emergency/end',{method:'POST',redirect:'manual'});location.href='/'})
+}
 function showProfile(user){
  // Another person signed in from this browser. Never send the first person's text in their name.
  if(profile&&profile.subject!==user.subject){if(articleEditor)articleEditor.dirty=false;return location.reload()}
@@ -1860,6 +1868,7 @@ function showProfile(user){
  myRole=user.role
  $('#settings-tab').hidden=myRole!=='administrator'
  $('#expired').hidden=true
+ emergencyNote(user.emergency)
  const menu=$('#user'), box=$('#user>div'), named=myRole?myRole[0].toUpperCase()+myRole.slice(1):'No role'
  menu.hidden=false;menu.dataset.letter=(user.person?.name||user.name||'?').trim()[0].toUpperCase()
  const called=user.person?.state==='linked'&&user.person.name||user.name
