@@ -56,14 +56,14 @@ SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
 TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
-         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_asset": ("personal",), "propose_contract": ("personal",), "list_contracts_and_assets": ("personal",), "propose_contract_change": ("personal",), "propose_asset_change": ("personal",), "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
+         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_asset": ("personal",), "propose_contract": ("personal",), "list_contracts_and_assets": ("personal",), "propose_contract_change": ("personal",), "propose_asset_change": ("personal",), "propose_ci_change": ("personal",), "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
          "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "look_after": ("personal",), "answer_card": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
 
 
-SUGGESTS = {"propose_change","propose_asset","propose_contract","propose_contract_change","propose_asset_change","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
+SUGGESTS = {"propose_change","propose_asset","propose_contract","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
 # The page behind a card in a chat, by the open extension "MCP Apps". Its address changes with its content, so no client keeps an old one.
 HERE = Path(__file__).parent
 CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
@@ -72,7 +72,7 @@ CARD_AT = "ui://rooksaga/card-"+sha256(CARD.encode()).hexdigest()[:12]+".html"
 
 # What a person asks for, and the tool for it. Many assistants look for a tool by its name only, so "about" says it as well.
 FOR = {"a CI, a relationship, or the end of a CI":"propose_change","an asset: a device that they own":"propose_asset","a contract: something they pay for regularly":"propose_contract",
-       "a change to a contract":"propose_contract_change","a change to an asset":"propose_asset_change",
+       "a change to a contract":"propose_contract_change","a change to an asset":"propose_asset_change","a change to a CI: its facts, name or purpose, or the hours in which it runs":"propose_ci_change",
        "several of these about one thing at once":"propose_together","a location":"propose_locations","an article":"propose_article","a change to an article":"propose_article_change","who looks after a CI":"look_after"}
 
 
@@ -375,6 +375,14 @@ def build(connect):
           "Give only the fields that change, all others stay. Where it is used, a repair or its end is entered on the page. One yes saves it. Never put a price, serial number or address into a reason or evidence.",True,card=("model","app"))
     async def propose_asset_change(ctx:Context, id:str, revision:int, changes:amend.Asset, reason:str, evidence:str) -> dict:
         return await suggest(ctx,"propose_asset_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"asset",id,revision,changes,reason,evidence)))
+
+    @tool("propose_ci_change","Propose a change to a CI",
+          "For a CI that is there already: its facts, name or purpose. id and revision: from get_item. Give only what changes, all else stays. One yes saves it. "
+          "When it runs, such as the power schedule in a picture of its settings, is the fact operating_times: one line for the week with the time zone, "
+          "for example Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen), or Daily 07:00-01:00 (Europe/Copenhagen), or On demand. A picture mostly shows switching on and off as separate lines: "
+          "join them, leave out what is not ticked, and ask if a day has no end or if you do not know the time zone.",True,card=("model","app"))
+    async def propose_ci_change(ctx:Context, id:str, revision:int, changes:amend.CI, reason:str, evidence:str) -> dict:
+        return await suggest(ctx,"propose_ci_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_ci_change(connect,c.tenant,c.subject,c.key,id,revision,changes,reason,evidence)))
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "
