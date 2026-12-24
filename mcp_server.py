@@ -353,7 +353,8 @@ def build(connect):
 
     @tool("propose_contract","Propose a contract",
           "A contract is something that your person pays for again and again or until a day, such as from an invoice for hosting, a domain, a subscription, insurance or support: who is paid, how it renews, until when it can be cancelled, what is included, and the price with tax. "
-          "One yes saves it. If it is saved already, use propose_contract_change. A single purchase is no contract, that is an asset. ci: what it pays for, from search, with its revision. It can stand alone too. "
+          "One yes saves it. If it is saved already, use propose_contract_change. A single purchase is no contract, that is an asset. ci: what it pays for or covers, from search, with its revision. It can stand alone too. "
+          "From a document, such as a PDF: read all of it first, fill in every field that it answers in one call, and say afterwards what it does not say. evidence: the name of the document and the pages. support: how to reach them, who may contact and what is promised. Take phone numbers, times and article numbers exactly as written. Leave out names that are not under People, and say so. Never a password, PIN or bank account. "
           "Ask how it renews if you do not know. Never put a price, customer number, address or payment detail into a name, reason or evidence.",True,card=("model","app"))
     async def propose_contract(ctx:Context, contract:together.Deal, reason:str, evidence:str, ci:str="", revision:int=0) -> dict:
         return await together_as(ctx,"propose_contract",ci,revision,None,None,[],None,reason,evidence,contract)
@@ -364,8 +365,8 @@ def build(connect):
         return await run(ctx,"list_contracts_and_assets",what,lambda db,c:amend.listed(db,c.tenant,snapshot(db,c.tenant),what,words[:200]))
 
     @tool("propose_contract_change","Propose a change to a contract",
-          "For a contract that is saved already: other dates, another price, what is included, what it pays for, or that it ended. id and revision: from list_contracts_and_assets. "
-          "Give only the fields that change, all others stay. includes replaces the whole list. One yes saves it. Never put a price, customer number, address or payment detail into a reason or evidence.",True,card=("model","app"))
+          "For a contract that is saved already: other dates, another price, what is included, what it pays for, how support is reached, or that it ended. id and revision: from list_contracts_and_assets. "
+          "Give only the fields that change, all others stay. includes replaces the whole list. In support only the fields that you give change, and a list in it is replaced as a whole. One yes saves it. Never put a price, customer number, address or payment detail into a reason or evidence.",True,card=("model","app"))
     async def propose_contract_change(ctx:Context, id:str, revision:int, changes:amend.Contract, reason:str, evidence:str) -> dict:
         return await suggest(ctx,"propose_contract_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"contract",id,revision,changes,reason,evidence)))
 

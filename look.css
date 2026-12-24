@@ -79,6 +79,7 @@ label select{display:block;width:100%}
 label>input,label>select{max-width:720px}
 label:has(>input[type=checkbox],>input[type=radio]):not(.tick){display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:12px;min-height:44px}label>input[type=checkbox],label>input[type=radio]{margin:0}
 textarea,pre{font:var(--small)/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+label>.hint{display:block}.part{margin:24px 0}.part h3{margin:0 0 4px}.part>small{display:block;margin:0 0 8px}
 fieldset{margin:12px 0;padding:6px 16px 12px;border:0;border-top:1px solid var(--rule)}legend{padding:0;font-weight:600}
 .tick{display:flex;gap:12px;align-items:flex-start;margin:10px 0;font-weight:400}.tick input{margin:2px 0 0}.tick strong,.tick small{display:block}
 label,.tools,.decision,details{margin:16px 0}p+button{margin-top:6px}button+.invbox,button+p{margin-top:18px}.tools label{margin:0}.tools>input[type=search]{flex:1 1 280px;width:auto}.tools:has(>label>input:not([type=checkbox]),>label>select){align-items:flex-end}

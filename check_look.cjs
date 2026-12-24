@@ -257,6 +257,28 @@ async function habits(b){
  const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main details[open] summary:has-text("'+card+' · in use")')
  await p.click('main details[open] button:text-is("Create its CI")');if(await form.locator('input').first().inputValue()!==card||await form.locator('label:has-text("Class") select').inputValue()!=='Hardware component')say('Assets','the CI of a part does not start with its name and class')
  await form.locator('label:has-text("Purpose") input').fill('Draws the sky');await form.locator('.primary').click();await p.waitForSelector('main .itemhead');if(!(await p.innerText('main')).includes(card)||await p.locator('main button:text-is("Create its CI")').count())say('Assets','the new CI did not open')
+ // A contract starts with its type. A support contract asks how to reach them, and shows only what its promise needs.
+ {
+  const sizeNow=p.viewportSize(),care='Mount care '+Date.now(),choose=label=>form.locator('label:has-text("'+label+'") > select'),rowIn=(legend,n)=>form.locator('fieldset').filter({has:p.locator('legend:text-is("'+legend+' · '+n+'")')})
+  await p.evaluate(()=>show('Inventory','Contracts'));await p.click('main button:has-text("Add contract"):visible');await choose('Type').waitFor()
+  if(await form.locator('h3:text-is("How to contact")').isVisible())say('Contracts','asks a plain contract how support is reached')
+  await choose('Type').selectOption('support');await form.getByLabel('Title',{exact:true}).fill(care);await form.getByLabel('Provider',{exact:true}).fill('Polar Optics');await choose('How it goes on').selectOption('none')
+  if(await form.getByText('It includes support').isVisible())say('Contracts','asks a support contract whether it includes support')
+  if(await form.locator('h3:text-is("Agreed times")').isVisible())say('Contracts','asks for agreed times without an SLA')
+  await form.locator('.primary').click();await form.getByText('Support needs a way to contact').waitFor()
+  await form.getByRole('button',{name:'Add one: How to contact'}).click();const way=rowIn('How to contact',1);await way.locator('label:has-text("Number or address") input').fill('+1 555 0100');await way.locator('label:has-text("When to use it") input').fill('Only if the dome cannot close')
+  await form.getByRole('button',{name:'Add one: How to contact'}).click();await rowIn('How to contact',2).getByRole('button',{name:'Remove from How to contact'}).click();if(await rowIn('How to contact',2).count())say('Contracts','a way to contact cannot be removed')
+  await choose('What is promised').selectOption('sla');await form.getByRole('button',{name:'Add one: Agreed times'}).click();await rowIn('Agreed times',1).locator('label:has-text("Time to answer") input').fill('4 hours')
+  await form.getByText('What was bought').click();await form.getByRole('button',{name:'Add one: Lines'}).click();await rowIn('Lines',1).locator('input').first().fill('Gold support');await rowIn('Lines',1).locator('label:has-text("SKU") input').fill('GS-24')
+  for(const [width,height] of [[1280,900],[390,844]]){await p.setViewportSize({width,height});if(await form.evaluate(d=>d.scrollWidth>d.clientWidth+1))say('Contracts','the form is wider than '+width);if(process.env.LOOK_SHOTS)await form.locator('h3:text-is("How to contact")').evaluate(h=>h.scrollIntoView());if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/contract-form-'+width+'.png'})}
+  await form.locator('.primary').click();const open=p.locator('main details[open]').filter({hasText:care});await open.waitFor();const says=await open.innerText()
+  for(const word of ['Support · Polar Optics','+1 555 0100','Only if the dome cannot close','SLA','answer within 4 hours','1 × Gold support · SKU GS-24'])if(!says.includes(word))say('Contracts','does not show '+word)
+  if(await open.locator('a[href="tel:+15550100"]').count()!==1)say('Contracts','a phone number cannot be pressed')
+  if(process.env.LOOK_SHOTS)for(const [width,height] of [[1280,900],[390,844]]){await p.setViewportSize({width,height});await open.screenshot({path:process.env.LOOK_SHOTS+'/contract-'+width+'.png'})}
+  await p.setViewportSize(sizeNow);await open.getByRole('button',{name:'Edit',exact:true}).click();await way.waitFor()
+  if(await way.locator('label:has-text("Number or address") input').inputValue()!=='+1 555 0100'||await rowIn('Agreed times',1).locator('label:has-text("Time to answer") input').inputValue()!=='4 hours'||await rowIn('Lines',1).locator('label:has-text("SKU") input').inputValue()!=='GS-24')say('Contracts','does not open with what was saved')
+  await p.keyboard.press('Escape')
+ }
  // A part that two machines take is named once, and a component that moved is offered first.
  const parts={manager:true,left_out:['north/dome · USB port 9-9'],parts:[{places:['north/dome · PCI 03:00','north/dome · PCI 04:00'],spots:['PCI 03:00','PCI 04:00'],host:'north/dome',source:'Machine room',users:[{item:'a',name:'Film machine'},{item:'b',name:'Game machine'}],known:[]},{places:['north/dome · USB port 3-5'],spots:['USB port 3-5'],host:'north/dome',source:'Machine room',users:[{item:'c',name:'Weather station'}],known:[{item:'d',name:'Radio stick',needed:true},{item:'e',name:'Picture card',needed:false}]}]};let sent=null
  // Applications that answer on a machine: the version, the services to choose from and the articles that name it.

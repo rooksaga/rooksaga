@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, create_model
 
 import attributes
+import contracts
 import owned
 from inventory import retired
 from together import Deal, Device, Strict, cents, refuse
@@ -27,21 +28,25 @@ Contract = optional("ContractChange",Deal,("also_pays_for",),
     state=(Literal["active","ended"]|None,Field(default=None,description="ended: it is over and nothing is paid any more")),
     also_pays_for=(list[str],Field(default_factory=list,max_length=20,description="IDs of more CIs that it pays for, from search")),
     no_longer_pays_for=(list[str],Field(default_factory=list,max_length=20,description="IDs from pays_for that it does not pay for any more")),
-    empty=(list[Literal["start","end","renews_on","renew_months","price","website","includes"]],Field(default_factory=list,description="Fields that are wrong and have no value")))
+    empty=(list[Literal["start","end","renews_on","renew_months","price","website","includes","number","customer","document","support"]],Field(default_factory=list,description="Fields that are wrong and have no value")))
 Asset = optional("AssetChange",Device,("state","in_use_since"),
     empty=(list[Literal["maker","model","serial","bought_on","seller","price","warranty_until"]],Field(default_factory=list,description="Fields that are wrong and have no value")))
+# An assistant may write these, and never reads what is there.
+ON_PAGE = ("number","customer","document")
 KEPT_AS = dict(price="amount",price_covers_months="period",includes="lines",seller="supplier")
 # In the order of the page. The label, and the name in the record.
 LABELS = dict(
-    contract=dict(name="Name",provider="Provider",state="State",lines="Includes",amount="Price",currency="Currency",period="Paid for each",usage_based="Changes with the use",start="Runs since",end="Runs until",
-                  renewal="Renewal",renews_on="Renews on",renew_months="Renews for",notice_days="Cancel before",website="Website",pays_for="Pays for"),
+    contract=dict(name="Name",provider="Provider",kind="Type",number="Contract number",customer="Customer number",state="State",lines="Includes",amount="Price",currency="Currency",period="Paid for each",usage_based="Changes with the use",start="Runs since",end="Runs until",
+                  renewal="Renewal",renews_on="Renews on",renew_months="Renews for",notice_days="Cancel before",website="Website",document="Document",support="Support",pays_for="Pays for"),
     asset=dict(name="Name",kind="Kind",quantity="How many",maker="Maker",model="Model",serial="Serial number",bought_on="Bought on",supplier="Seller",amount="Price",currency="Currency",
                warranty_until="Warranty until",warranty_from="Warranty date from"))
 MODELS = dict(contract=(owned.Contract,owned.SaveContract),asset=(owned.Asset,owned.SaveAsset))
 
 
 def listed(db, tenant, state, kind, words):
-    """What is saved, with the ID and revision that a change needs. Numbers of customers, contacts and notes stay on the page."""
+    """What is saved, with the ID and revision that a change needs. Numbers of customers and contracts, links to documents and notes stay on the page."""
+    from articles import directory
+    entries = directory(db,tenant)
     everything, used, said = owned.records(db,tenant), owned.uses(db,tenant), words.casefold().split()
     found = []
     for key,r in everything.items():
@@ -54,13 +59,15 @@ def listed(db, tenant, state, kind, words):
             continue
         row = dict(id=key,what=r["type"],revision=r["revision"])
         for field,label in LABELS[r["type"]].items():
-            if field not in ("amount","currency","pays_for") and r[field] not in (None,"",[],False):
+            if field not in ("amount","currency","pays_for","support",*ON_PAGE) and r[field] not in (None,"",[],False):
                 row[next((k for k,v in KEPT_AS.items() if v == field),field)] = r[field]
         if r["amount"] is not None:
             row |= dict(price=f"{r['amount']/100:.2f}",currency=r["currency"])
         if r["type"] == "contract":
             row["pays_for"] = [dict(id=p["ref"],name=n) for p,n in zip(r["pays_for"],about)]
-            row["not_recorded"] = [k for k,f in (("includes","lines"),("price","amount"),("start","start")) if r[f] in (None,[])]
+            row["not_recorded"] = [k for k,f in (("includes","lines"),("price","amount"),("start","start"),("number","number"),("customer","customer"),("support","support")) if r[f] in (None,"",[])]
+            if s := r["support"]:
+                row["support"] = {k:v for k,v in s.items() if v not in ("",[])} | dict(may_contact=[entries[p]["name"] for p in s["may_contact"] if p in entries])
         else:
             row |= dict(state=r["state"],in_use_for=dict(id=steps[-1]["item"],name=about[0]) if about else None)
         found.append(row)
@@ -94,6 +101,16 @@ def package(db, tenant, state, kind, key, revision, changes, reason):
         k = KEPT_AS.get(k,k)
         new[k] = fields[k].get_default(call_default_factory=True)
         new |= dict(currency="") if k == "amount" else dict(warranty_from="") if k == "warranty_until" else {}
+    names = {}
+    if new.get("lines"):
+        new["lines"] = [contracts.Line(**line).model_dump() for line in new["lines"]]
+    if new.get("support"):
+        # Only what was named changes. A list is replaced as a whole.
+        from articles import directory
+        entries, was = directory(db,tenant), row["support"] or {}
+        new["support"] = contracts.Support(**(was | new["support"])).model_dump(mode="json")
+        new["support"]["may_contact"] = contracts.people(entries,new["support"]["may_contact"],was.get("may_contact",()))
+        names = {p:entries[p]["name"] for p in [*new["support"]["may_contact"],*was.get("may_contact",())] if p in entries}
     if "maker" in new:
         new["maker"] = attributes.agreed("maker",new["maker"]) or new["maker"]
     if more or less:
@@ -110,7 +127,7 @@ def package(db, tenant, state, kind, key, revision, changes, reason):
         refuse(422,"One device stands behind a CI. Suggest the others as an asset of their own.")
     return dict(kind=KIND,ref="",action="",reason=reason,record=key,what=kind,revision=revision,called=row["name"],
                 new=new,old={k:row[k] for k in {*new,*(("amount","currency") if {"amount","currency"} & {*new} else ())}},
-                names={p["ref"]:name(state,everything,p["ref"]) for p in [*row.get("pays_for",[]),*new.get("pays_for",[])]} if "pays_for" in new else {})
+                names=names | ({p["ref"]:name(state,everything,p["ref"]) for p in [*row.get("pays_for",[]),*new.get("pays_for",[])]} if "pays_for" in new else {}))
 
 
 def involved(c):
@@ -129,7 +146,9 @@ def say(c, field, v):
     if field in ("period","renew_months"):
         return owned.PERIODS[v]
     if field == "lines":
-        return ", ".join(f"{l['quantity']} × {l['name']}" for l in v)
+        return owned.lines_of(v)
+    if field == "kind" and c["what"] == "contract":
+        return contracts.KINDS[v]
     if field == "pays_for":
         return ", ".join(c["names"].get(p["ref"],"is gone") for p in v)
     if field == "renewal":
@@ -143,7 +162,11 @@ def rows(state, c, responsible=True):
     for field,label in LABELS[c["what"]].items():
         if field == "currency" or field not in new and not (field == "amount" and "currency" in new):
             continue
-        if field == "amount":
+        if field == "support":
+            result += [list(r) for r in contracts.changed(new[field],old[field],c["names"])]
+        elif field in ON_PAGE:
+            result.append([label,say(c,field,new[field])+(" (until now another one)" if old[field] else "")])
+        elif field == "amount":
             for text,r in ((label,old|new),(label+" until now",old)):
                 result.append([text,f"{r['amount']/100:.2f} {r['currency']}",dict(amount=r["amount"],currency=r["currency"])] if r["amount"] is not None else [text,"nothing"])
         else:

@@ -95,6 +95,9 @@ a target design is complete.
   cannot disagree. An answer reads the source again and saves only what the person saw. `task_answer` keeps which records
   an answer wrote, so Undo can put back what was there, as long as nobody worked on it since. What a person corrects on a
   card is their own statement (`corrected`) and wins for this CI. The value of the source stays beside it.
+- **A field of a contract is written once.** `contracts.py` holds type, lines and support, each field with its label,
+  explanation and rule. The form (`fields.js`), the lines of a suggestion and the tool of an assistant are made from it.
+  A new field is one line there. A contract from before is brought up to date while it is read (`grown`).
 - **Advice never blocks.** `advice.py` says before saving, and for the connections that exist,
   what would be better. The rules and their words are in `model/advice.json`. A rule speaks only
   if it can name the better way. "It is right like this" is kept in `advice_answer`.

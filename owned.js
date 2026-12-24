@@ -140,6 +140,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  }
  function contractForm(box,c){
   const f={}
+  f.kind=select(box,'Type',Object.entries(d.contract_kinds),c?.kind||'other')
   f.name=input(box,'Title',c?.name);f.provider=input(box,'Provider',c?.provider);f.party=select(box,'Responsible',people,c?.party||'')
   f.renewal=select(box,'How it goes on',[['automatic','Renews by itself'],['by hand','Must be renewed by hand'],['prepaid','Prepaid'],['none','Ends, or has no date']],c?.renewal||'automatic')
   f.renews_on=input(box,'Next renewal, or paid until',c?.renews_on,'date');f.renew_months=select(box,'Renews for',[['','Not said'],...Object.entries(d.periods)],c?.renew_months||'')
@@ -152,21 +153,26 @@ async function ownedView(root,page,inventory,opened='',note=''){
   const pick=select(box,'It pays for',[['','Add a CI or a device …'],...items.map(([v,t])=>['item:'+v,t]),...d.assets.map(a=>['asset:'+a.record,a.name+' · device'])])
   const draw=()=>{list.replaceChildren();for(const [k,n] of chosen)button(list,n+' ×',()=>{chosen.delete(k);draw();pick.focus()}).setAttribute('aria-label','Remove '+n)}
   pick.onchange=()=>{if(pick.value){chosen.set(pick.value,pick.selectedOptions[0].textContent);pick.value='';draw()}};draw()
-  const more=fold(box,'Dates, contact and lines',c)
+  // What was bought and how support is reached. Their fields come from the server.
+  const bought=fold(box,'What was bought',c?.lines.length),lines=partForm(bought,[{key:'lines',label:'Lines',hint:'',value:[],fields:d.line_fields}],{lines:c?.lines||[]},people.slice(1))
+  const has=add(box,'label','','tick'),hasTick=add(has,'input');hasTick.type='checkbox';hasTick.checked=!!c?.support;add(has,'span','It includes support')
+  const help=add(box,'section'),support=partForm(help,d.support_fields,c?.support,people.slice(1))
+  const helps=()=>f.kind.value==='support'||hasTick.checked,settle=()=>{has.hidden=f.kind.value==='support';help.hidden=!helps();if(f.kind.value==='licence')bought.open=true}
+  f.kind.addEventListener('change',settle);hasTick.addEventListener('change',settle);settle()
+  const more=fold(box,'Dates, numbers and note',c)
   f.state=select(more,'State',[['active','Active'],['ended','Ended']],c?.state||'active');f.start=input(more,'Start',c?.start,'date');f.end=input(more,'End',c?.end,'date')
-  f.holder=input(more,'In whose name',c?.holder);f.customer=input(more,'Customer number',c?.customer);f.website=input(more,'Customer page',c?.website);f.website.placeholder='https://'
-  f.contact=input(more,'Support contact',c?.contact);f.payment=input(more,'Paid with, in words such as “club card”',c?.payment);f.payment.maxLength=60;f.payment_ends=input(more,'Payment method ends',c?.payment_ends,'date')
+  f.holder=input(more,'In whose name',c?.holder);f.number=input(more,'Contract number',c?.number);f.customer=input(more,'Customer number',c?.customer);f.website=input(more,'Customer page',c?.website);f.website.placeholder='https://'
+  f.payment=input(more,'Paid with, in words such as “club card”',c?.payment);f.payment.maxLength=60;f.payment_ends=input(more,'Payment method ends',c?.payment_ends,'date')
   f.document=input(more,'Link to the document',c?.document);f.document.placeholder='https://';f.note=input(more,'Note',c?.note)
-  const lines=add(add(more,'label','What it covers, one per line, such as “5 x Mailbox”'),'textarea');lines.rows=3;lines.value=(c?.lines||[]).map(l=>l.quantity+' x '+l.name).join('\n')
   const own=add(more,'label','','tick'),ownTick=add(own,'input');ownTick.type='checkbox';ownTick.checked=c?.counts==='ai';add(own,'span','The AI calls of Rooksaga itself are part of this contract')
   const said=alertIn(box)
   button(add(box,'div','','tools'),c?'Save contract':'Add contract',run(box,said,async()=>{
    const v=Object.fromEntries(Object.entries(f).map(([k,el])=>[k,el.value.trim()]))
-   need([f.name,f.provider])
+   need([f.name,f.provider,...box.querySelectorAll('fieldset input:required')].filter(el=>!el.closest('[hidden]')))
    if(/\d[\d ]{11,}\d/.test([v.payment,v.note,v.customer].join('\n'))&&!await askFirst('One of these looks like a card or account number. Never store those here. Save anyway?'))return
    const made=await api('/owned/contracts',{...v,usage_based:f.usage_based.checked,counts:ownTick.checked?'ai':'',notice_days:+v.notice_days||0,amount:cents(v.amount),currency:v.currency.toUpperCase(),
     ...Object.fromEntries(['party','start','end','renews_on','payment_ends'].map(k=>[k,v[k]||null])),renew_months:+v.renew_months||null,period:+v.period||null,
-    lines:lines.value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d{1,5})\s*[x×]\s+(.+)$/i);return m?{quantity:+m[1],name:m[2]}:{quantity:1,name:l}}),
+    ...lines(),support:helps()?support():null,
     pays_for:[...chosen.keys()].map(k=>({kind:k.slice(0,k.indexOf(':')),ref:k.slice(k.indexOf(':')+1)})),...(c?{record:c.record,revision:c.revision}:{})})
    await again('Saved: '+v.name,made.record)
   }),'primary')
@@ -215,11 +221,14 @@ async function ownedView(root,page,inventory,opened='',note=''){
  }
  // What is paid against what is used. Who has a place is visible to administrators only.
  function usageOf(box,c){
+  const sku=n=>{const s=c.lines.find(l=>l.name===n)?.sku;return s?' · SKU '+s:''}
+  // Help is not used up, so nobody has to count it.
+  if(c.kind==='support'){for(const l of c.lines)add(box,'p',l.quantity+' × '+l.name+sku(l.name));return}
   const u=c.usage,post=(what,body)=>api('/owned/contracts/'+c.record+'/'+what,body),said=alertIn(box)
   const parties=people.filter(([v])=>v)
   for(const l of u.lines){
    const el=add(box,'div','','seats')
-   add(el,'p',l.paid+' × '+l.name+' · '+(l.used==null?'nobody counted how many are in use':l.used+' in use'+(l.free?' · '+l.free+' free':'')+' · checked '+day(l.at)))
+   add(el,'p',l.paid+' × '+l.name+sku(l.name)+' · '+(l.used==null?'nobody counted how many are in use':l.used+' in use'+(l.free?' · '+l.free+' free':'')+' · checked '+day(l.at)))
    if(l.over)add(el,'p',l.over+' more in use than paid. That can break the terms.','tag')
    if(l.idle)add(el,'p',l.free+' free for more than 90 days. Do you still need them?','tag')
    for(const w of l.who)if(!w.there)add(el,'p',w.name+' has a place, but is not active any more.','tag')
@@ -245,16 +254,17 @@ async function ownedView(root,page,inventory,opened='',note=''){
  }
  function contractCard(box,c){
   actions(box,[['Edit','Change '+c.name,b=>contractForm(b,c),'primary']])
-  add(box,'p',c.provider+(c.holder?' · in the name of '+c.holder:''))
+  add(box,'p',(c.kind==='other'?'':d.contract_kinds[c.kind]+' · ')+c.provider+(c.holder?' · in the name of '+c.holder:''))
   if(c.idle)add(box,'p','It pays for nothing that is still in use.','tag')
-  add(box,'p',c.pays.length?'Pays for · '+c.pays.map(p=>p.name||'something that is not there any more').join(', '):'Nobody said yet what it pays for.');affected(box,c)
+  add(box,'p',c.pays.length?(c.kind==='support'?'Covers · ':'Pays for · ')+c.pays.map(p=>p.name||'something that is not there any more').join(', '):'Nobody said yet what it '+(c.kind==='support'?'covers.':'pays for.'));affected(box,c)
   if(c.cost)add(box,'p',money(c.cost.year,c.cost.currency)+' per year · '+money(c.cost.month,c.cost.currency)+' per month'+(c.usage_based?' · plus a part that varies with use':''))
   else if(d.manager)add(box,'p',c.amount!=null?money(c.amount,c.currency)+' once'+(c.usage_based?' · plus a part that varies with use':''):c.usage_based?'The cost varies with use.':'No price recorded.')
   for(const x of c.dates)add(box,'p',x.what+' · '+when(x.on),away(x.on)<0?'tag':'')
   if(c.responsible)add(box,'p','Responsible · '+c.responsible)
+  helpBox(box,c.helps)
   if(c.usage)usageOf(box,c)
   if(d.manager){
-   const facts=[c.customer&&'Customer number '+c.customer,c.contact&&'support '+c.contact,c.payment&&'paid with '+c.payment].filter(Boolean)
+   const facts=[!c.helps&&c.number&&'Contract number '+c.number,!c.helps&&c.customer&&'Customer number '+c.customer,c.payment&&'paid with '+c.payment].filter(Boolean)
    if(facts.length)add(box,'p',facts.join(' · '))
    if(c.note)add(box,'p',c.note)
   }
@@ -297,4 +307,5 @@ async function ownedBy(box,id,device){
  for(const a of d.devices)button(box,a.name+' · since '+day(a.since)+(a.updates==='ended'?' · no more updates':a.updates==='security'?' · security updates only':''),()=>show('Inventory','Assets',a.record),'item')
  for(const a of d.earlier)button(box,'Earlier · '+a.name+' · '+day(a.since)+' to '+day(a.until),()=>show('Inventory','Assets',a.record),'item')
  for(const c of d.contracts)button(box,'Paid by · '+c.name+' · '+c.provider+(c.cost?' · '+money(c.cost.year,c.cost.currency)+' per year':'')+(c.usage_based?' · varies with use':'')+(c.shared?' · shared with others':''),()=>show('Inventory','Contracts',c.record),'item')
+ for(const c of d.contracts)if(c.support){add(box,'p','If you need help · '+c.provider+(c.over?' · the contract ended on '+day(c.over):''),c.over?'tag':'');helpBox(box,c.support)}
 }

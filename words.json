@@ -400,12 +400,50 @@
    "example": "The club pays a provider each year for its website. The contract says until when it can be cancelled.",
    "also": [
     "subscription",
-    "licence",
-    "support contract"
+    "licence"
    ],
    "see": [
     "asset",
-    "service"
+    "service",
+    "supportcontract",
+    "sku"
+   ]
+  },
+  "supportcontract": {
+   "name": "Support contract",
+   "says": "A contract with a provider who helps when something fails. It says how to reach them, who may do that and what they promise.",
+   "example": "If the dome motor fails, Vega calls the maker. The contract says that somebody answers within four hours.",
+   "also": [
+    "vendor support",
+    "third-level support"
+   ],
+   "see": [
+    "contract",
+    "sla"
+   ]
+  },
+  "sla": {
+   "name": "SLA",
+   "says": "Service level agreement: times that a provider promises, such as to answer within 4 hours. Best effort means help without such a promise.",
+   "example": "“Dome cannot close: answer within 30 minutes, repair within 8 working hours.”",
+   "also": [
+    "service level agreement",
+    "best effort"
+   ],
+   "see": [
+    "supportcontract"
+   ]
+  },
+  "sku": {
+   "name": "SKU",
+   "says": "Stock keeping unit: the article number of the provider. It says exactly what was bought.",
+   "example": "“GS-24” on the invoice stands for Gold support for 24 months.",
+   "also": [
+    "article number",
+    "stock keeping unit"
+   ],
+   "see": [
+    "contract"
    ]
   },
   "lifecycle": {
