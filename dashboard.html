@@ -108,7 +108,24 @@ function button(parent,text,action,cls=''){
 // The version this page came from. An answer from another one means that the server was updated.
 let running=''
 async function api(path,data){
- const zone={'X-Rooksaga-Zone':measure.zone()},response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1',...zone},body:JSON.stringify(data)}:{headers:zone})
+ const zone={'X-Rooksaga-Zone':measure.zone()},away=r=>!r||r.status>=502&&!/json/.test(r.headers.get('content-type')||'')
+ let response
+ // An update takes some seconds. Reading is asked again, writing never is.
+ for(let n=1;;n++){
+  response=await fetch(path,{redirect:'manual',...data?{method:'POST',headers:{'Content-Type':'application/json','X-Rooksaga':'1',...zone},body:JSON.stringify(data)}:{headers:zone}}).catch(()=>null)
+  if(data||n===3||!away(response))break
+  await new Promise(go=>setTimeout(go,2000*n))
+ }
+ if(away(response))throw Error('Rooksaga does not answer. Look at your connection. If it is being updated, it is back in a minute.')
+ // A sign-in in front of Rooksaga has ended and answers in its place. Only a new page gets there, and it comes back to where the person was.
+ if(response.type==='opaqueredirect'){
+  if(!typed&&Date.now()-(sessionStorage.getItem('gate')||0)>30000){
+   sessionStorage.setItem('gate',Date.now());sessionStorage.setItem('return',JSON.stringify({tab:sub||tab,repeat:!!data}));location.reload()
+   return new Promise(()=>{})
+  }
+  $('#expired').hidden=false
+  throw Error('Your sign-in has ended. Use the sign-in link at the top.'+(typed?' Your text is kept.':''))
+ }
  const version=response.headers.get('X-Rooksaga-Revision')
  let result;try{result=await response.json()}catch{throw Error('Rooksaga did not give a proper answer ('+response.status+').')}
  if(version){

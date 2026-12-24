@@ -454,6 +454,19 @@ async function habits(b){
   if(!sent[1]?.open||sent[1].secret!=='invented'||await p.locator('main input[type=password]:visible').first().inputValue())say('Uptime Kuma','the key was not sent once, or it stays in the field')
   await p.unroute('**/apps/uptimekuma/connect')
  }
+ // A sign-in in front of Rooksaga has ended: it answers every question with a way to its own page. The page loads again by itself, once.
+ {
+  const gone=r=>r.fulfill({status:302,headers:{location:'http://127.0.0.1:9/sign-in'}}),back=()=>p.waitForFunction(()=>!window.same,null,{timeout:15000}),items=()=>p.waitForSelector('main .items li, main .items button',{timeout:15000})
+  await p.evaluate(()=>{sessionStorage.removeItem('gate');window.same=true;typed=false});await p.route('**/inventory',gone);await p.evaluate(()=>{show('Inventory','Items')})
+  await back().catch(()=>say('Ended gate','stays on a page that cannot load'));await p.waitForSelector('#expired:not([hidden])',{timeout:15000}).catch(()=>say('Ended gate','turns in circles, or does not say what to do'))
+  await p.unroute('**/inventory',gone);await p.evaluate(()=>{show('Inventory','Items')});await items().catch(()=>say('Ended gate','does not come back'))
+  // Something is typed: the page never loads again by itself.
+  await p.evaluate(()=>{sessionStorage.removeItem('gate');window.same=true;typed=true});await p.route('**/inventory',gone);await p.evaluate(()=>{show('Inventory','Items')});await p.waitForSelector('#expired:not([hidden])').catch(()=>say('Ended gate','does not say that the sign-in ended'))
+  if(!await p.evaluate(()=>window.same))say('Ended gate','throws away what was typed');await p.unroute('**/inventory',gone);await p.evaluate(()=>{typed=false;$('#expired').hidden=true})
+  // An update takes some seconds. Nobody has to press anything.
+  let asked=0;const restart=r=>++asked<3?(asked<2?r.abort():r.fulfill({status:502,contentType:'text/html',body:'<h1>Bad Gateway</h1>'})):r.continue()
+  await p.route('**/inventory',restart);await p.evaluate(()=>{show('Inventory','Items')});await items().catch(()=>say('Restart','the list does not come back by itself'));if(asked<3)say('Restart','was not tried');await p.unroute('**/inventory',restart)
+ }
  // A backup needs a recovery key that a person showed once. The page tells the next step and no other.
  for(const [width,height] of [[390,844],[1280,800]]){
   const wide=n=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth).then(x=>x&&say('Backup',n+' is wider than the window')),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/backup-'+n+'-'+width+'.png',fullPage:true})
