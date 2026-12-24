@@ -199,6 +199,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
    if(a.updates_from){p.append(' · ');const l=add(p,'a','Page of the maker');l.href=a.updates_from;l.target='_blank';l.rel='noopener noreferrer'}
    if(d.manager){const said=alertIn(box);button(add(box,'div','','tools'),'Still true, I looked today',run(box,said,async()=>{await api('/owned/assets/'+a.record+'/checked',{revision:a.revision});await again('Noted for '+a.name+'.',a.record)}))}
   }
+  if(!d.manager&&a.amount!=null)add(box,'p',money(a.amount,a.currency))
   if(d.manager){
    const facts=[a.serial&&'Serial number '+a.serial,a.bought_on&&'bought '+day(a.bought_on),a.supplier&&'from '+a.supplier,a.amount!=null&&money(a.amount,a.currency)].filter(Boolean)
    if(facts.length)add(box,'p',facts.join(' · '))
@@ -258,7 +259,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(c.idle)add(box,'p','It pays for nothing that is still in use.','tag')
   add(box,'p',c.pays.length?(c.kind==='support'?'Covers · ':'Pays for · ')+c.pays.map(p=>p.name||'something that is not there any more').join(', '):'Nobody said yet what it '+(c.kind==='support'?'covers.':'pays for.'));affected(box,c)
   if(c.cost)add(box,'p',money(c.cost.year,c.cost.currency)+' per year · '+money(c.cost.month,c.cost.currency)+' per month'+(c.usage_based?' · plus a part that varies with use':''))
-  else if(d.manager)add(box,'p',c.amount!=null?money(c.amount,c.currency)+' once'+(c.usage_based?' · plus a part that varies with use':''):c.usage_based?'The cost varies with use.':'No price recorded.')
+  else if(d.manager||c.amount!=null)add(box,'p',c.amount!=null?money(c.amount,c.currency)+' once'+(c.usage_based?' · plus a part that varies with use':''):c.usage_based?'The cost varies with use.':'No price recorded.')
   for(const x of c.dates)add(box,'p',x.what+' · '+when(x.on),away(x.on)<0?'tag':'')
   if(c.responsible)add(box,'p','Responsible · '+c.responsible)
   helpBox(box,c.helps)

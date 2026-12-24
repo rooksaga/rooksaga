@@ -278,6 +278,11 @@ async function habits(b){
   await p.setViewportSize(sizeNow);await open.getByRole('button',{name:'Edit',exact:true}).click();await way.waitFor()
   if(await way.locator('label:has-text("Number or address") input').inputValue()!=='+1 555 0100'||await rowIn('Agreed times',1).locator('label:has-text("Time to answer") input').inputValue()!=='4 hours'||await rowIn('Lines',1).locator('label:has-text("SKU") input').inputValue()!=='GS-24')say('Contracts','does not open with what was saved')
   await p.keyboard.press('Escape')
+  // An owner is no administrator: the price is there, and nothing that only an administrator may see or do.
+  await p.route('**/owned',async r=>{const d=await(await r.fetch()).json();d.manager=false;d.contracts=d.contracts.filter(c=>c.name===care).map(({usage,support,...c})=>({...c,amount:1200,currency:'EUR',period:12,cost:{year:1200,month:100,currency:'EUR'}}));d.assets=[];await r.fulfill({json:d})})
+  await p.evaluate(()=>show('Inventory','Contracts'));await p.click('main summary:has-text("'+care+'")');await p.locator('main details[open]:has-text("per year")').waitFor()
+  if(await p.locator('main button:text-is("Edit"):visible,main button:has-text("Add contract"):visible').count())say('Contracts','offers changes to an owner')
+  await p.unroute('**/owned')
  }
  // A part that two machines take is named once, and a component that moved is offered first.
  const parts={manager:true,left_out:['north/dome · USB port 9-9'],parts:[{places:['north/dome · PCI 03:00','north/dome · PCI 04:00'],spots:['PCI 03:00','PCI 04:00'],host:'north/dome',source:'Machine room',users:[{item:'a',name:'Film machine'},{item:'b',name:'Game machine'}],known:[]},{places:['north/dome · USB port 3-5'],spots:['USB port 3-5'],host:'north/dome',source:'Machine room',users:[{item:'c',name:'Weather station'}],known:[{item:'d',name:'Radio stick',needed:true},{item:'e',name:'Picture card',needed:false}]}]};let sent=null

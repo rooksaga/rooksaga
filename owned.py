@@ -28,6 +28,8 @@ PERIODS = {1:"month",3:"3 months",6:"6 months",12:"year",24:"2 years",36:"3 year
 # Only administrators see these. Everyone else learns that the record exists, not what it costs or its numbers.
 PRIVATE = {"asset":("serial","supplier","amount","currency","receipt","note"),
            "contract":("customer","number","support","amount","currency","period","usage_based","lines","counts","payment","document","note")}
+# What an owner sees too.
+PRICE = {"asset":("amount","currency"),"contract":("amount","currency","period","usage_based","lines")}
 SOON = 30
 UNCONFIRMED = timedelta(days=365)
 Text = Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
@@ -277,6 +279,27 @@ def waiting(db, tenant, today):
             yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,**first)
 
 
+def owning(db, tenant):
+    """Every person or group that owns something or is responsible for something that has a price."""
+    from tasks import recorded_owners
+    return {p for found in recorded_owners(db,tenant).values() for p in found} | {r["party"] for r in records(db,tenant).values() if r["party"]}
+
+
+def prices(db, tenant, state, everything, used, entries, me, boss):
+    """Whether this person sees the price of a record. It is the one right that owning something gives, and it is decided only here."""
+    from tasks import Finder, members, recorded_owners
+    if boss or not me:
+        return lambda r:boss
+    finder = Finder(state,entries,{},recorded_owners(db,tenant))
+    mine = lambda parties:any(me in members(entries,p) for p in parties)
+    def of(kind, ref):
+        if kind == "asset":
+            r = everything.get(ref)
+            return bool(r) and (mine([r["party"]] if r["party"] else []) or bool(used.get(ref)) and bool(used[ref][-1]["item"]) and of("item",used[ref][-1]["item"]))
+        return ref in state["item"] and mine(finder.owners_of(ref))
+    return lambda r:of("asset",r["record"]) if r["type"] == "asset" else mine([r["party"]] if r["party"] else []) or any(of(p["kind"],p["ref"]) for p in r["pays_for"])
+
+
 def for_item(db, tenant, state, key, boss, me=None):
     """Devices behind an item, now and earlier, and the contracts that pay for it or for its device."""
     from articles import directory
@@ -288,7 +311,8 @@ def for_item(db, tenant, state, key, boss, me=None):
                 a = everything[asset]
                 (ended if until else devices).append(dict(record=asset,name=a["name"],kind=a["kind"],since=s["since"],until=until,updates=a["updates"]))
     mine, entries, today = [dict(kind="item",ref=key),*(dict(kind="asset",ref=d["record"]) for d in devices)], directory(db,tenant), today_of(db)
-    covers = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if boss else None,usage_based=c["usage_based"] if boss else None,
+    may = prices(db,tenant,state,everything,used,entries,me,boss)
+    covers = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if may(c) else None,usage_based=c["usage_based"] if may(c) else None,
                    shared=len(c["pays_for"]) > 1,support=contracts.shown(c,entries,me,boss),over=c["end"] if c["end"] and day(c["end"]) < today else None)
               for k,c in everything.items() if c["type"] == "contract" and c["state"] == "active" and any(p in mine for p in c["pays_for"])]
     return dict(devices=devices,earlier=sorted(ended,key=lambda d:d["until"],reverse=True),contracts=covers)
@@ -471,9 +495,11 @@ def register_owned(app, identity, connect):
             models = catalogue.questions(db,user.tenant,[r for r in everything.values() if r["type"] == "asset" and r["state"] not in GONE]) if boss else []
             more = {r["maker"] for r in catalogue.listed(db,user.tenant).values()} if boss else set()
             compared = {k:usage.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss else {}
+            may = prices(db,user.tenant,state,everything,used,entries,me,boss)
         rows = {"asset":[],"contract":[]}
         for key,r in everything.items():
-            shown = {k:v for k,v in r.items() if boss or k not in PRIVATE[r["type"]] and k != "actor"}
+            paid = may(r)
+            shown = {k:v for k,v in r.items() if boss or k not in PRIVATE[r["type"]] and k != "actor" or paid and k in PRICE[r["type"]]}
             shown["responsible"] = entries[r["party"]]["name"] if r["party"] in entries else None
             if r["type"] == "asset":
                 steps = used.get(key,[])
@@ -493,7 +519,9 @@ def register_owned(app, identity, connect):
                 help_ = contracts.shown(r,entries,me,boss)
                 shown.update(helps=help_,**({k:r[k] for k in contracts.NUMBERS} if help_ and help_["may"] else {}))
                 if boss:
-                    shown.update(cost=cost(r),usage=compared[key])
+                    shown.update(usage=compared[key])
+                if paid:
+                    shown.update(cost=cost(r))
             rows[r["type"]].append(shown)
         for kind in rows:
             rows[kind].sort(key=lambda r:(r["name"].casefold(),r["record"]))

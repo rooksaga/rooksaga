@@ -90,11 +90,14 @@ def administers(db, tenant, account):
 
 
 def protected(db, tenant):
-    """People whose record only an administrator changes: administrators, and members of a group that gives a right.
+    """People whose record only an administrator changes: administrators, members of a group that gives a right, and owners, who see prices.
     Otherwise somebody could connect their own sign-in to such a person."""
     from articles import directory
     from groups import RIGHTS
-    return {str(r["person"]) for r in links(db,tenant).values() if r["state"] == "linked" and administers(db,tenant,r["account"])} | {
+    from owned import owning
+    from tasks import members
+    entries = directory(db,tenant)
+    return {m for p in owning(db,tenant) for m in members(entries,p)} | {str(r["person"]) for r in links(db,tenant).values() if r["state"] == "linked" and administers(db,tenant,r["account"])} | {
         str(m) for g in directory(db,tenant).values() if g["active"] and RIGHTS & set(g["purposes"]) for m in g["members"]}
 
 
@@ -103,6 +106,7 @@ def may_change(db, user, entry):
     from articles import directory
     from groups import RIGHTS, ready_made
     from integrations import manager
+    from owned import owning
     if manager(user):
         return
     lock(db,user.tenant)
@@ -110,7 +114,7 @@ def may_change(db, user, entry):
         raise HTTPException(403,"Article administrator required")
     entries = directory(db,user.tenant)
     old = (entries | ready_made(entries)).get(str(entry.id),{})
-    if (str(entry.id) in protected(db,user.tenant) or old.get("role") or entry.role or entry.external.strip()
+    if (str(entry.id) in protected(db,user.tenant) | owning(db,user.tenant) or old.get("role") or entry.role or entry.external.strip()
             or RIGHTS & {*old.get("purposes",()),*entry.purposes}):
         raise HTTPException(403,"This gives somebody a right, or belongs to somebody who has one. Ask an administrator.")
 
