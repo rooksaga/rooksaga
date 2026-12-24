@@ -12,6 +12,8 @@ OPEN = tuple(STATES)
 DATED = ("phasing-out", "dormant", "archived")
 LONGEST = timedelta(days=3*366)
 PARTS = {"runs": "Runs", "updates": "Updates", "monitored": "Monitoring", "backup": "Backup"}
+# What holds data that can be lost: machines, storage and software. A cable, a camera or a part inside of a machine holds none.
+HOLDS, EMPTY = {"Compute","Software","Storage"}, {"Connected device","Hardware component"}
 CHANGEABLE = ("updates", "monitored", "backup")
 WORDS = {"yes": "Yes", "no": "No", "optional": "Not needed", "may": "May run", "interrupted": "Interrupted",
          "progress": "In progress", "muted": "Muted", "security": "Security updates only", "copy": "The copy only"}
@@ -24,10 +26,16 @@ def state_of(item):
     return "active" if state == "maintenance" else state
 
 
-def usual(state, use, unique, works=False):
+def holds(lineage):
+    """Whether this class usually holds data. A person can still say that a copy is needed, or not."""
+    kinds = set(lineage)
+    return bool(kinds & HOLDS) and not kinds & EMPTY
+
+
+def usual(state, use, unique, works=False, data=True):
     """An item without a stated use counts as production, so a forgotten field hides no problem."""
     important = use in ("", "production")
-    copy = "yes" if important or unique else "optional"
+    copy = "yes" if important and data or unique else "optional"
     if state == "planned":
         return dict(runs="may", updates="optional", monitored="optional", backup="yes" if unique else "optional")
     if works and state in ("active", "phasing-out"):
@@ -43,10 +51,10 @@ def usual(state, use, unique, works=False):
     return dict(runs="yes", updates="yes", monitored="yes" if important else "optional", backup=copy)
 
 
-def plan(item, irreplaceable=False):
-    """irreplaceable: a person said that something would be lost which nobody can make again."""
+def plan(item, irreplaceable=False, data=True):
+    """irreplaceable: a person said that something would be lost which nobody can make again. data: see holds()."""
     care = item.get("care", {})
-    normal = usual(state_of(item), care.get("use", ""), care.get("unique", False) or irreplaceable, bool(item.get("window")))
+    normal = usual(state_of(item), care.get("use", ""), care.get("unique", False) or irreplaceable, bool(item.get("window")),data)
     result = []
     for part,value in normal.items():
         own = care.get("exceptions", {}).get(part)

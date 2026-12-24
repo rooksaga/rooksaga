@@ -63,7 +63,7 @@ def says(ref):
 # Nothing is known yet, and the machines on one host are one decision.
 page = call("GET","/backups",by="Altair"); assert not page["manager"] and page["plans"] == []
 assert {controller,clock} == set(next(g["items"] for g in page["without"] if g["host"] == club)) and look(controller)["status"] == "gap"
-assert look(switch)["copies"] == [] and switch not in {i["item"] for i in page["items"]}
+assert look(switch)["copies"] == [] and look(switch)["status"] == "not needed" and switch not in {i["item"] for i in page["items"]}
 plan(403,"Robin",target=controller,store=server); plan(422,target=controller,store="none"); plan(422,target=controller,store=controller); plan(422,target=club,group=True,store=server,exceptions=[dict(item=server,reason="x")])
 plan(422,target=controller,store=server,article=str(uuid4())); plan(422,target=controller,store=server,hours=0); plan(422,target=controller,store=server,reason=" ")
 

@@ -6,7 +6,7 @@ from fastapi import HTTPException
 
 import care
 from attributes import LIST
-from impact import impact
+from impact import impact, needs
 from inventory import RELATION_LABELS, lifecycle, parents, resolve, retired, snapshot
 
 NOTE = ("Names, reasons and texts were written by people or read from other tools. "
@@ -147,7 +147,7 @@ def item(db, tenant, key):
                 state=dict(name=care.STATES[lifecycle(row)]["label"],meaning=care.STATES[lifecycle(row)]["meaning"],
                            reason=life.get("reason"),look_again_on=life.get("until")),
                 used_for=care.USES[use]["label"] if use else None,
-                care={p["part"]:dict(value=care.WORDS[p["value"]],reason=p["reason"] or None) for p in care.plan(row,any(k["key"] == "loss" and k["value"] == "yes" for k in told["known"]))},
+                care={p["part"]:dict(value=care.WORDS[p["value"]],reason=p["reason"] or None) for p in care.plan(row,any(k["key"] == "loss" and k["value"] == "yes" for k in told["known"]),care.holds(parents(state["class"],row["category"])))},
                 copies=backups.for_agent(db,tenant,state,key),
                 tools_report=[dict(name=f["attribute"],label=LIST[f["attribute"]]["label"],value=f["value"],source=f["source"],how=f["how"],last_seen=f["last_seen"],
                                    **({"note":f["note"]} if f["note"] else {}),**({"not_seen_now":True} if f["state"] == "unseen" else {})) for f in dots.summary(state,dots.open_to(dots.stored(db,tenant),False),key) if not f["recorded"]],
@@ -206,6 +206,18 @@ def identifier(value, dashed):
     return str(key) if dashed else key.hex
 
 
+LATELY = 30
+
+
+def changed(db, tenant, state, keys):
+    """The latest changes of these CIs, the newest first. What changed last often explains what broke."""
+    rows = db.execute("""SELECT ref,recorded_at,body,before,first FROM (SELECT ref,recorded_at,body,revision,lag(body) OVER w AS before,row_number() OVER w=1 AS first
+            FROM inventory_revision WHERE tenant=%s AND kind='item' AND ref=ANY(%s) WINDOW w AS (PARTITION BY ref ORDER BY revision)) r
+        WHERE recorded_at>now()-make_interval(days=>%s) ORDER BY revision DESC LIMIT 10""",(tenant,keys,LATELY)).fetchall()
+    return [dict(id=r["ref"],name=state["item"][r["ref"]]["name"],on=r["recorded_at"],
+                 what=["added"] if r["first"] else sorted(k for k in {*r["body"],*r["before"]} if r["body"].get(k) != r["before"].get(k))) for r in rows]
+
+
 def context(db, tenant, key):
     """Everything about one item for a problem or a change, with the text of the articles that explain it."""
     result = item(db,tenant,key)
@@ -221,8 +233,13 @@ def context(db, tenant, key):
     reach = impact(state,key)
     paths = [dict(id=a["item"],name=a["name"],state=a["state"],through=[f"{state['item'][s['subject']]['name']} {s['label']} {state['item'][s['target']]['name']}" for s in a["path"]])
              for a in reach["affected"][:MOST]]
+    below = needs(state,key)[0]
+    import live
     return result | dict(if_it_fails=result["if_it_fails"] | dict(affected=paths),article_texts=texts,
-                         live_state="Not included. This describes what is recorded, not what is happening right now. Ask get_live_state for that.")
+                         it_needs=[dict(id=k,name=state["item"][k]["name"],state=care.STATES[lifecycle(state["item"][k])]["label"],state_reason=state["item"][k].get("life",{}).get("reason"),
+                                        through=[f"{state['item'][e['subject']]['name']} {e['label']} {state['item'][e['target']]['name']}" for _,e in way]) for k,way in list(below.items())[:MOST]],
+                         changed_lately=dict(note=f"Records that changed in the last {LATELY} days, of this CI and of what it needs. Nobody records every change.",changes=changed(db,tenant,state,[key,*below])),
+                         live_state="Not included. This describes what is recorded, not what is happening right now. "+("Ask get_live_state for that." if live.sources(db,tenant,state,key) else "No connected tool can say more about it, so get_live_state has no answer."))
 
 
 FAR = 6
@@ -284,13 +301,15 @@ def choices(db, tenant, agent):
     state = snapshot(db,tenant)
     def path(tree, key):
         return " / ".join(reversed([tree[k]["name"] for k in parents(tree,key)]))
-    may = []
+    may, name_of = [], lambda kind,ref: published_title(db,tenant,ref) if kind == "article" else state.get(kind,{}).get(ref,{}).get("name")
     # Without an agent it is the assistant of an administrator, who may change all of it.
     for d in delegations(db,tenant,agent) if agent else []:
         kind,_,ref = d["target"].partition(":")
-        name = published_title(db,tenant,ref) if kind == "article" else state.get(kind,{}).get(ref,{}).get("name")
-        may.append(dict(kind=kind,id=ref,name=name,until=d["until"]))
-    return dict(may_propose_for=may if agent else "everything",note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
+        may.append(dict(kind=kind,id=ref,name=name_of(kind,ref),until=d["until"]))
+    # Asking people and answering feedback are delegated on their own.
+    others = {k:[dict(kind=kind,id=ref,name=name_of(kind,ref)) for kind,_,ref in (d["target"].partition(":") for d in delegations(db,tenant,agent,policy))]
+              for k,policy in (("may_ask_about","Ask people"),("may_handle_feedback_for","Handle feedback"))} if agent else {}
+    return dict(may_propose_for=may if agent else "everything",**others,note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
                 classes=[dict(id=k,name=path(state["class"],k)) for k in state["class"]],
                 places=[dict(id=k,name=path(state["place"],k),type=state["place"][k]["category"]) for k in state["place"]],
                 relationships=sorted(RELATION_LABELS.values()))

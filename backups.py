@@ -22,7 +22,6 @@ HELPS = {"machine":"Brings everything back as it was, on a similar host.","expor
          "database":"Brings the data back. The software has to be there again first.","files":"Brings single files back."}
 # If the second one is lost, the first one is lost too. A cable or a network takes no data with it.
 CARRIES = {"runs-on","part-of"}
-NEEDS = {"Compute","Software","Storage"}
 DEEP = 6
 
 
@@ -174,7 +173,7 @@ class Copies:
 
     def needs(self, key, lasting=()):
         """yes, optional or no by the care plan, and a reason if somebody decided otherwise."""
-        return next((p["value"],p["reason"]) for p in care.plan(self.state["item"][key],key in lasting) if p["part"] == "backup")
+        return next((p["value"],p["reason"]) for p in care.plan(self.state["item"][key],key in lasting,care.holds(parents(self.state["class"],self.state["item"][key]["category"]))) if p["part"] == "backup")
 
     def places(self, keys):
         """Whether all of them are known to stand in one place."""
@@ -289,8 +288,7 @@ def register_backups(app, identity, connect):
             read = [[str(a["article"]),a["title"]] for a in db.execute(f"SELECT article,title FROM ({PUBLIC}) a WHERE status='published' ORDER BY title",(user.tenant,))]
         rows, hosts = [], {}
         for key,item in state["item"].items():
-            lineage = set(parents(state["class"],item["category"]))
-            if retired(state,key) or not lineage & NEEDS and key not in copies.direct:
+            if retired(state,key) or not care.holds(parents(state["class"],item["category"])) and key not in copies.direct and copies.needs(key,keep)[0] != "yes":
                 continue
             j = copies.judge(key,proven,today,keep)
             host = next((e["target"] for e in state["relation"].values() if e["active"] and e["name"] == "runs-on" and e["subject"] == key),"")

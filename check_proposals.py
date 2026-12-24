@@ -99,7 +99,7 @@ async def main():
 
         # The role alone is not enough. A delegation says for which part.
         assert "No current delegation" in await ask(client,key,"propose_change",**retire)
-        assert said(await ask(client,key,"list_choices"))["may_propose_for"] == []
+        assert said(await ask(client,key,"list_choices"))["may_propose_for"] == [] == said(await ask(client,key,"list_choices"))["may_ask_about"]
         call("POST","/graph/records",dict(type="delegation",source="entity:"+helper["id"],target="item:"+site,until="2099-01-01",policy="Propose draft",evidence="x",authority="x"),403,by="Robin")
         delegate("item:"+site)
         before = rows()
@@ -196,6 +196,16 @@ async def main():
         assert said(await ask(client,key,"get_proposal",id=fresh["article"]))["proposals"][0]["status"].startswith("accepted")
         assert "Unexpected" in str(await ask(client,key,"propose_article",items=[host],title="x",markdown="x",reason="x",status="published")) or \
             next(d for d in call("GET","/knowledge/articles")["latest"] if d["title"] == "x")["status"] == "draft"
+
+        # Changes and drafts count together. At the limit nothing new comes in, but a better version of an own draft does.
+        import proposals
+        waits = sum(p["status"] == "waiting" for p in said(await ask(client,key,"get_proposal"))["proposals"]); own_draft = said(await ask(client,key,"propose_article",items=[host],title="Night plan",markdown="Dim it.",reason="Asked for"))
+        most, proposals.MOST_OPEN = proposals.MOST_OPEN, waits+1
+        for tool,values in (("propose_article",dict(items=[host],title="One more",markdown="x",reason="Gap")),("propose_change",new|dict(name="One more"))):
+            assert "wait already" in await ask(client,key,tool,**values), tool
+        proposals.MOST_OPEN = most; assert own_draft["status"] == "waiting"
+        # Every value that does not fit is named as the tool calls it, with the reason.
+        long = await ask(client,key,"propose_article_change",id=guide,revision=1,markdown="x",reason="y"*451); assert "reason (" in long and "450" in long, long
 
         # An ended delegation and a retired agent stop at once.
         call("POST","/graph/records",dict(type="delegation",source="entity:"+helper["id"],target="place:"+dome,until="2099-01-01",policy="Propose draft",

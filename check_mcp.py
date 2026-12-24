@@ -142,7 +142,10 @@ async def main():
         # One call for a problem: how it reaches others, who helps, and the text that explains it.
         whole = await ask(client,one["token"],"get_context",id=server)
         assert whole["if_it_fails"]["affected"][0]["through"] == ["Gallery depends on Gallery"] and "Support: nobody confirmed" in whole["unknown"]
-        assert "Not included" in whole["live_state"] and whole["article_texts"] == []
+        assert "Not included" in whole["live_state"] and "no answer" in whole["live_state"] and whole["article_texts"] == []
+        # What it needs, with its state, and what changed lately in all of that.
+        above = await ask(client,one["token"],"get_context",id=next(k for k,i in call("GET","/inventory")["item"].items() if i["name"] == "Gallery" and k != server))
+        assert [n["id"] for n in above["it_needs"]] == [server] and above["it_needs"][0]["state"] == "Active" and {c["id"] for c in above["changed_lately"]["changes"]} == {above["id"],server}, above["it_needs"]
         call("POST","/graph/records",dict(type="relationship",name="supports",source="directory:"+crew,target="item:"+telescope,origin="confirmed",evidence="Agreed",authority="Club"))
         call("POST","/graph/records",dict(type="relationship",name="supports",source="directory:"+crew,target="item:"+server,origin="inferred",evidence="Repaired it once",authority="Club"))
         whole = await ask(client,one["token"],"get_context",id=telescope)
