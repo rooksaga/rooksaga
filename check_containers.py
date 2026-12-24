@@ -106,7 +106,7 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     before = len(call("GET","/inventory")["item"])
     several([one(album)],403,"reader"); several([one(album),one(screen,services=[photos])],409); several([one(album),one(album)],422); several([one(got["mini-map","south"])],409); several([one(album),one(screen,articles=["x"])],409)
     assert len(call("GET","/inventory")["item"]) == before and ("Photos","depends-on","north") in edges()
-    assert several([one(album),one(screen),one(git)]) == dict(saved=3)
+    all_ = several([one(album),one(screen),one(git)]); assert all_["saved"] == len(set(all_["answers"])) == 3
     now = edges(); assert {("Photos","depends-on","Immich"),("Immich","runs-on","north"),("Films and music","depends-on","Jellyfin"),("Jellyfin","runs-on","north"),("Source code","depends-on","Forgejo"),("Forgejo","runs-on","hut")} <= now
     assert not {(s,t) for s,n,t in now if n == "depends-on"} & {("Photos","north"),("Films and music","north"),("Source code","hut")}, "the way leads through the application"
     ids = {i["name"]:k for k,i in call("GET","/inventory")["item"].items()}

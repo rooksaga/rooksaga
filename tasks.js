@@ -14,14 +14,19 @@ function openTask(t,boss){
  if(t.item)return show('Inventory','Items',t.item)
  if(t.kind==='restore')return show('Inventory','Backups',t.record)
  if(t.kind==='owned'||t.kind==='lookup')return show('Inventory',t.page,t.record)
- if(t.page==='Graph')return show('Graph',{page:'Reconciliation'})
+ if(t.key==='same:graph'||t.page==='Graph')return show('Duplicates')
  if(t.page)return show(t.page)
 }
+// Tasks whose decision has a list of its own.
+const INSIDE={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:old':box=>successors(box)}
 async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
  let d
  try{d=await api('/tasks')}catch(e){failed(message,e);return}
+ // What agents propose stands on the card too, so it is read once for all of them.
+ const asked={}
+ if(d.tasks.some(t=>t.kind==='proposal'))try{for(const p of (await api('/proposals')).open)asked['proposal:'+p.id]=p}catch{}
  if(!root.isConnected)return
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
@@ -59,18 +64,37 @@ async function tasksView(root,note='',choice={}){
   if(t.note)add(el,'p','Note · '+t.note)
   if(t.offer)add(el,'p',t.offer.by+' thinks that this is yours'+(t.offer.lasting?', from now on':'')+(t.offer.note?': '+t.offer.note:'.'),'tag')
   if(t.refused)add(el,'p',t.refused+'.','tag')
-  if(!t.offer&&!t.cards)add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
+  if(!t.offer&&!t.cards&&!asked[t.key]&&!INSIDE[t.key])add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
   if(t.taken)add(el,'p',t.you_took?'You work on this.':t.taken_name+' works on this.','good')
   const said=add(el,'p');said.setAttribute('role','alert')
   if(t.cards)return decide(el,t,said)
+  if(t.kind==='proposal'&&asked[t.key])return proposed(el,t,said)
+  if(INSIDE[t.key])return inside(el,t,said)
   const row=add(el,'div','','tools')
   rest(el,t,said,row)
  }
+ // Everything about who does it, and when, is one line below the answers.
+ function others(t){
+  const extra=document.createElement('details');extra.className='other'
+  add(extra,'summary',t.mine?'Not now, or not me':'Goes to '+t.for);add(extra,'p',(t.mine?'Why you: ':'')+t.why+'.','who')
+  return [extra,add(extra,'div','','tools')]
+ }
+ function proposed(el,t,said){
+  const [extra,other]=others(t)
+  proposalCard(el,asked[t.key],{boss:d.manager,titled:false,done:async(text,answers)=>{savedLine(el,text,answers,again);await countTasks()}})
+  el.append(extra);rest(extra,t,said,other)
+ }
+ // Kinds with a list of their own. It opens inside of the task, and the task goes when the list is empty.
+ function inside(el,t,said){
+  const [extra,other]=others(t),box=add(el,'details','','cards'),body=add(box,'div','','decide');box.prepend(add(document.createElement('div'),'summary','Decide here'))
+  body.tell=n=>{if(n===0&&box.dataset.read)countTasks()}
+  box.ontoggle=()=>{if(box.open&&!box.dataset.read){box.dataset.read='1';INSIDE[t.key](body)}}
+  if(!d.manager&&t.key!=='same:evidence')box.remove(),add(el,'small','An administrator decides this.')
+  el.append(extra);rest(extra,t,said,other)
+ }
  // The decision itself, on the card. Many of one kind stand in one list, each one opens where it is.
  function decide(el,t,said){
-  // Three answers stand in front. Everything about who does it, and when, is one line below.
-  const one=t.cards.length===1,extra=document.createElement('details'),other=(add(extra,'summary',t.mine?'Not now, or not me':'Goes to '+t.for),add(extra,'p',(t.mine?'Why you: ':'')+t.why+'.','who'),add(extra,'div','','tools'))
-  extra.className='other'
+  const one=t.cards.length===1,[extra,other]=others(t)
   let left=t.cards.length
   // The others of this list still wait, so the task is a new version of itself.
   const saved=async(at,text,answers)=>{
@@ -111,7 +135,7 @@ async function tasksView(root,note='',choice={}){
    return
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||['feedback','owned','restore'].includes(t.kind)
-  if(t.cards);
+  if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
   else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only administrators can open drafts for now.':'An administrator decides this.')

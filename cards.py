@@ -86,7 +86,7 @@ def of_findings(state, config, provider, connection, name, found):
             result[ref] = card
             continue
         offer, again = given.get(ref), "You said" in f["reason"]
-        card |= dict(category=row["category"],kind=state["class"].get(row["category"],{}).get("name",row["category"]),place=state["place"].get(row["place"],{}).get("name",""),doubt=reason if again else "",matches=[dict(item=k,name=state["item"][k]["name"],why=row["match_reasons"][k]) for k in row["matches"]],
+        card |= dict(category=row["category"],doubt=reason if again else "",matches=[dict(item=k,name=state["item"][k]["name"],why=row["match_reasons"][k]) for k in row["matches"]],
                      own=row["source"] not in LINK_ONLY,how=offer["why"] if offer else "")
         if row["raw"].get("template"):
             card |= dict(what="look",question=f"“{title}” is a template. Leave it out?",says="A template is a pattern for new machines, not a machine itself.")
@@ -95,7 +95,7 @@ def of_findings(state, config, provider, connection, name, found):
             card |= dict(what="same",target=key,sure=offer["sure"],values=values(state,key,row),question=f"Is “{title}” your “{state['item'][key]['name']}”?",
                          says=f"If yes, “{state['item'][key]['name']}” keeps its name and gets what {name} knows.")
         elif offer:
-            card |= dict(what="new",sure=offer["sure"],values=values(state,"",row),question=f"Add “{title}” to your inventory?",
+            card |= dict(what="new",lines=[[k,None,v] for k,v in (("Class",state["class"].get(row["category"],{}).get("name",row["category"])),("Location",state["place"].get(row["place"],{}).get("name"))) if v],sure=offer["sure"],values=values(state,"",row),question=f"Add “{title}” to your inventory?",
                          says="It is connected and not in your inventory yet." if offer["sure"] else "")
         else:
             card |= dict(what="choose",values=values(state,"",row),question=f"Which CI is “{title}”?",how="",
@@ -114,6 +114,24 @@ def of_connections(found):
                            ends=dict(subject=c["subject"],subject_name=c["subject_name"],name=c["name"],label=c["label"],target=c["target"],target_name=c["target_name"]),
                            instead_of=c["instead_of"]))
     return result
+
+
+def wanted(state, c):
+    """What a proposed CI or change of a CI would look like afterwards, in the form of a card."""
+    from inventory import judged
+    old = state["item"].get(c["ref"])
+    blank = dict(name=None,category="",place="",reason=None,fields={},observed=None,actor="")
+    links = [(state["source"][k]["feed"],state["source"][k],k) for k,link in state["link"].items() if old and link["target"] == c["ref"]]
+    now, then = old or blank, dict(old or blank,category=c["category"],fields=c["fields"])
+    before, after = (judged(state,i,[("Manual",i,c["ref"]),*links]) if i["category"] else {} for i in (now,then))
+    rows = []
+    for field in sorted(before.keys()|after.keys()):
+        a, b, own = before.get(field,{}).get("value"), after.get(field,{}).get("value"), c["fields"].get(field)
+        if a != b or own != now["fields"].get(field):
+            rows.append(dict(attribute=field,before=a,after=b,**({"reported":own} if own is not None and own != b else {})))
+    name = lambda kind,key:state[kind].get(key,{}).get("name")
+    lines = [["Name",now["name"],c["name"]],["Class",name("class",now["category"]),name("class",c["category"])],["Location",name("place",now["place"]),name("place",c["place"])],["Purpose",now["reason"],c["reason"]]]
+    return dict(values=rows,lines=[[k,a or None,b or None] for k,a,b in lines if (a or "") != (b or "") and not (k == "Purpose" and old)])
 
 
 def refused(db, tenant, undone=False):
@@ -160,6 +178,14 @@ def lock(db, tenant, provider=""):
     db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(tenant,))
     if provider:
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(tenant,provider))
+
+
+def keep(db, user, card, mark, answer, text, start, at=None, articles=()):
+    """Notes what an answer wrote since this revision, so that it can be taken back."""
+    wrote = [[w["kind"],w["ref"],w["r"]] for w in db.execute("""SELECT kind,ref,max(revision) AS r FROM inventory_revision
+        WHERE tenant=%s AND revision>%s GROUP BY kind,ref ORDER BY 3""",(user.tenant,start)).fetchall()]
+    return db.execute("INSERT INTO task_answer(tenant,card,mark,answer,said,body,actor) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+        (user.tenant,card,mark,answer,text,Jsonb(dict(start=start,wrote=wrote,at=at,articles=list(articles))),user.subject)).fetchone()["id"]
 
 
 def record(db, user, state, card, row, r):
@@ -255,10 +281,7 @@ def register_cards(app, identity, connect):
                     dots.settle(db,user,before,pair,r.answer == "accept",other)
                     end = before["item"][other]["name"] if other else e["target_name"]
                     text = f"“{e['subject_name']}” {e['label']} “{end}”." if r.answer == "accept" else f"Noted. “{e['subject_name']}” {e['label']} “{end}” is not suggested again."
-                wrote = [[w["kind"],w["ref"],w["r"]] for w in db.execute("""SELECT kind,ref,max(revision) AS r FROM inventory_revision
-                    WHERE tenant=%s AND revision>%s GROUP BY kind,ref ORDER BY 3""",(user.tenant,start)).fetchall()]
-                ids.append(db.execute("INSERT INTO task_answer(tenant,card,mark,answer,said,body,actor) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
-                    (user.tenant,r.card,r.version,r.answer,text,Jsonb(dict(start=start,wrote=wrote,at=card.get("at"))),user.subject)).fetchone()["id"])
+                ids.append(keep(db,user,r.card,r.version,r.answer,text,start,card.get("at")))
                 said.append(text)
         return dict(said=said[0] if len(said) == 1 else f"{len(said)} decisions are saved.",answers=ids)
 
@@ -266,6 +289,7 @@ def register_cards(app, identity, connect):
     def undo(b:Back,user=Depends(administrator)):
         """Puts back what was there before. Refuses if somebody worked on it since, because that would be lost."""
         import leaving
+        import mentions
         with connect() as db:
             lock(db,user.tenant)
             rows = db.execute("""SELECT a.*,u.id AS undone FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id
@@ -281,7 +305,12 @@ def register_cards(app, identity, connect):
                     (user.tenant,body["start"],Jsonb(body["wrote"]))).fetchall()}
                 if any(last[kind,ref]["revision"] != revision for kind,ref,revision in body["wrote"]):
                     raise HTTPException(409,f"This was changed since, so it cannot be taken back here: {row['said']} Change it on the page of the CI.")
-                for kind,ref,_ in body["wrote"]:
+                for article,ref in body.get("articles",[]):
+                    mentions.detach(db,user,article,ref,"Taken back: "+row["said"])
+                # What leads to a new CI goes first, so that only what others built on it can stop this.
+                for kind,ref,_ in sorted(body["wrote"],key=lambda w:w[0] == "item"):
+                    if kind == "item":
+                        state = snapshot(db,user.tenant)
                     now, old = last[kind,ref]["body"], was.get((kind,ref))
                     if old is not None:
                         write(db,user,kind,ref,old)
@@ -292,11 +321,11 @@ def register_cards(app, identity, connect):
                     elif kind == "item":
                         # Somebody may have built on it: then it is retired on its page, where the open points are shown.
                         if any(e["active"] and ref in (e["subject"],e["target"]) for e in state["relation"].values()) or any(
-                                k != body["at"]["ref"] and link["target"] == ref for k,link in state["link"].items()) or [p for p in leaving.points(db,user.tenant,state,ref) if p.get("page")]:
+                                k != (body["at"] or {}).get("ref") and link["target"] == ref for k,link in state["link"].items()) or [p for p in leaving.points(db,user.tenant,state,ref) if p.get("page")]:
                             raise HTTPException(409,f"“{now['name']}” is used already. Retire it on its page instead.")
                         write(db,user,kind,ref,dict(now,withdrawn=True,life=dict(state="retired",reason="Added and taken back")))
                 if body["at"]:
                     findings.again(db,user.tenant,body["at"],row["mark"])
                 db.execute("INSERT INTO task_answer(tenant,card,mark,answer,said,body,undoes,actor) VALUES (%s,%s,%s,'undone',%s,'{}',%s,%s)",
                            (user.tenant,row["card"],row["mark"],row["said"],row["id"],user.subject))
-        return dict(said="Taken back. It is as before.")
+        return dict(said="Taken back. It is as before."+(" The proposal itself stays decided." if any(r["card"].startswith("proposal:") for r in rows) else ""))

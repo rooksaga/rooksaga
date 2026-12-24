@@ -102,11 +102,17 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         call("POST","/inventory/applications",pick(album),403,"reader"); call("POST","/inventory/applications",pick(album,services=[maps]),409); call("POST","/inventory/applications",pick(album,software="Moon Map"),409)
         call("POST","/inventory/applications",pick(album,item=hut),422); call("POST","/inventory/applications",pick(album,name="north/box"),409); call("POST","/inventory/applications",pick(album,purpose=""),422); call("POST","/inventory/applications",pick(album,articles=[other]),409)
         assert len(call("GET","/inventory")["item"]) == 6
+        # Saved by mistake: one click takes back the CI, its relationships and the link in the article. Then it is asked again.
+        links = lambda:next(a for a in call("GET","/knowledge/articles")["published"] if a["article"] == guide)["links"]
+        wrong = call("POST","/inventory/applications",pick(album,services=[photos],articles=[guide],new_service=dict(name="Slide shows",purpose="Evenings",kind="Business service"))); assert links() and not any(r["software"] == "Sky Album" for r in show()["applications"])
+        assert call("GET","/tasks")["lately"][0]["said"] == "Sky Album runs on north/box · saved."
+        call("POST","/tasks/undo",dict(answers=wrong["answers"])); inv = call("GET","/inventory"); assert not links() and inv["item"][wrong["item"]]["life"]["state"] == "retired"
+        assert not any(e["active"] for e in inv["relation"].values() if wrong["item"] in (e["subject"],e["target"])) and any(r["software"] == "Sky Album" for r in show()["applications"])
         made = call("POST","/inventory/applications",pick(album,services=[photos],articles=[guide])); key = made["item"]; inv = call("GET","/inventory")
         assert inv["class"][inv["item"][key]["category"]]["name"] == "Software instance" and {(e["subject"],e["name"],e["target"]) for e in inv["relation"].values() if key in (e["subject"],e["target"])} == {(key,"runs-on",box),(photos,"depends-on",key)}
         # Only the link is new in the article. A person approved the text before, and has to look at it again on the same day as before.
         with connect() as db:
-            one, two = db.execute("SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision",(tenant,guide)).fetchall()
+            one, two = db.execute("SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision",(tenant,guide)).fetchall()[-2:]
             assert two["links"] == [dict(kind="item",ref=key,inherit=False,origin="name")] and {k for k in one if one[k] != two[k]} == {"revision","links","note","recorded_at"}, two
             assert db.execute("SELECT count(*) AS n FROM knowledge_revision WHERE tenant=%s AND article=%s",(tenant,story)).fetchone()["n"] == 1
         # The machine reaches the service through the application now, and the version stands on the CI.

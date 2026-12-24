@@ -147,7 +147,7 @@ async function personalAccess(root,note='',fresh=null){
 
  const what=part('What an assistant can do')
  add(what,'p','It sees what you see. If you lose a right, it loses it too.')
- add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under Evidence, Decisions, or publish the article. For an assistant that you know you can choose that it saves what you accept in your talk. It never gives a right.':'It can send feedback for you if you want that. It changes nothing.')
+ add(what,'p',d.suggests?'It can suggest changes in your name. Nothing changes until you accept it under My tasks, or publish the article. For an assistant that you know you can choose that it saves what you accept in your talk. It never gives a right.':'It can send feedback for you if you want that. It changes nothing.')
  add(what,'small','The company behind the assistant gets to see what the assistant reads here. So connect only one that you trust with it.')
  button(add(root,'div','','tools'),'Back to your page',()=>show('You'))
 }

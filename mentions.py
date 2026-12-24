@@ -117,6 +117,11 @@ def naming(db, tenant, name):
     return rows
 
 
+def linked(db, tenant, article, ref):
+    last = db.execute("SELECT links FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(tenant,article)).fetchone()
+    return bool(last) and any((l["kind"],l["ref"]) == ("item",ref) for l in last["links"])
+
+
 def attach(db, user, article, ref, note):
     """Links a published article to one more CI. Only the link is new: text, approval, steward and review date stay as they are."""
     db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,str(article)))
@@ -133,6 +138,20 @@ def attach(db, user, article, ref, note):
             steward,cadence,expires,approved_by,scope,delegation,delegation_revision
         FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
         (Jsonb([dict(kind="item",ref=ref,inherit=False,origin="name")]),note[:500],user.subject,user.tenant,article,last["revision"]))
+
+
+def detach(db, user, article, ref, note):
+    """Takes such a link away again. A link that the author set stays, and so does everything else."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,str(article)))
+    last = db.execute("SELECT revision,links FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(user.tenant,article)).fetchone()
+    left = [l for l in last["links"] if (l["kind"],l["ref"],l.get("origin")) != ("item",ref,"name")] if last else []
+    if last and len(left) < len(last["links"]):
+        db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
+                steward,cadence,expires,approved_by,scope,delegation,delegation_revision)
+            SELECT tenant,article,revision+1,title,markdown,status,%s,images,review_on,%s,%s,decision_id,
+                steward,cadence,expires,approved_by,scope,delegation,delegation_revision
+            FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
+            (Jsonb(left),note[:500],user.subject,user.tenant,article,last["revision"]))
 
 
 def refused(db, tenant, article, text):

@@ -51,6 +51,7 @@
 <script src="/people.js"></script>
 <script src="/cards.js"></script>
 <script src="/tasks.js"></script>
+<script src="/sources.js"></script>
 <script src="/proposals.js"></script>
 <script src="/feedback.js"></script>
 <script src="/owned.js"></script>
@@ -262,50 +263,6 @@ function websitePreview(root,preview,inventory){
 
 const onPort=r=>r.ports?.length?' · port '+r.ports.join(', '):''
 const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',snmp:'SNMP',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
-async function sourceFindings(box){
- if(myRole==='administrator')readTogether(add(box,'div'))
- add(box,'h2','From connected sources')
- const note=add(box,'p','Loading…')
- note.setAttribute('role','status')
- try{
-  const {sources}=await api('/inventory/findings')
-  note.textContent=sources.length?'Reported, but not accepted yet. Nothing here is in your inventory.':'No source is connected yet.'
-  if(!sources.length)button(box,'Open the App Store',()=>show('App Store'))
-  for(const s of sources){
-   const title=sourceName(s)
-   const part=add(box,'details','','invbox')
-   const line=add(part,'summary','');withAppIcon(line,s.provider,title);add(line,'span',title+' · '+s.findings.length+' waiting'+(s.missing.length?' · '+s.missing.length+' missing':''))
-   add(part,'p',s.run?'Last read '+date(s.run.finished_at)+(s.run.trigger==='schedule'?' by itself':' by '+personName(s.run.actor))+' · '+s.run.outcome+(s.run.problem?' · '+s.run.problem:''):'Not read yet.')
-   const go=ref=>show('Inventory','Discovery',{provider:s.provider,connection:s.connection,ref})
-   button(part,'Read now',()=>go(''))
-   if(s.websites?.candidates.length)websitePreview(part,s.websites)
-   for(const m of s.missing)add(part,'p','Missing · '+m.name+' · linked to '+m.item_name+' · in '+m.missed+' complete '+(m.missed===1?'run':'runs')+' · last seen '+date(m.last_seen),'tag')
-   const list=add(part,'div'),more=button(part,'',()=>page())
-   let shown=0
-   function page(){
-    for(const f of s.findings.slice(shown,shown+=25)){
-     const row=add(list,'article')
-     add(row,'strong',f.name)
-     add(row,'p',f.feed+' · '+f.reason)
-     add(row,'small',Object.entries(f.fields).map(([k,v])=>measure.label(k)+': '+measure.shown(k,v)).join(' · '))
-     add(row,'p','First seen '+date(f.first_seen)+(f.changed!==f.first_seen?' · changed '+date(f.changed):''))
-     button(row,'Decide',()=>go(f.ref))
-    }
-    more.textContent='Show '+Math.min(25,s.findings.length-shown)+' more'
-    more.hidden=shown>=s.findings.length
-   }
-   page()
-  }
-  const {parts}=await api('/inventory/compared').catch(()=>({parts:[]}))
-  if(parts.length&&box.isConnected){
-   add(box,'h2','Do the sources know the same machines?')
-   for(const p of parts){
-    const part=add(box,'details','','invbox');add(part,'summary',p.title+' · '+p.rows.length+(p.what==='only'?'':' of '+p.of));add(part,'p',p.text)
-    const line=add(part,'div','','tools');for(const r of p.rows)button(line,r.name+(r.use==='test'||r.use==='development'?' · '+r.use:''),()=>r.item?show('Inventory','Items',r.item):show('Inventory','Discovery',{provider:'ansible',connection:'',ref:r.ref}))
-   }
-  }
- }catch(e){note.textContent=e.message}
-}
 function catalogue(focus,filter){
  const interview=sub==='Interviews'
  const tools=add(main,'div','','tools'), search=add(tools,'input','','grow')
@@ -342,6 +299,7 @@ function catalogue(focus,filter){
 // Where every page lives. Work is in the menu, settings are for administrators.
 const AREAS=['My tasks','Overview','Inventory','Map','Knowledge','Evidence','People','Settings']
 const PAGES={
+ 'My tasks':()=>['My tasks','Decisions',...(myRole==='administrator'?['Discovery']:[])],
  Evidence:()=>groupsOf('Evidence').flatMap(([,pages])=>pages),
  People:()=>['Users and groups','Responsibilities'],
  Settings:()=>['App Store','Agents','Classes','Field sources','Tasks','Import and export','Usage','Activity'],
@@ -352,7 +310,7 @@ function groupsOf(area){
  if(area==='Inventory')return [['',['Items','Services','Planned','Assets','Contracts','Ending soon','Backups','Locations']]]
  if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
  if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Dependencies','Class guide','Reference model']]]
- if(area==='Evidence')return [['To decide',[...(admin?['Discovery']:[]),'Decisions']],['Conversations',['Feedback','From people','Interviews']],['From systems',[...(admin?['Sources']:[]),'Observations']]]
+ if(area==='Evidence')return [['From systems',[...(admin?['Sources']:[]),'Observations']],['Conversations',['Feedback','From people','Interviews']]]
  return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
 }
 const openPage=(area,page)=>['Map','Knowledge'].includes(area)?show(area,{page}):area==='Inventory'?show(area,page):show(page)
@@ -372,7 +330,7 @@ function place(next,focus){
  if(moved&&(admin||!PAGES.Settings().includes(moved)||moved==='Activity'))return place(moved)
  if(!admin&&['Classes','Field sources'].includes(next))return {area:'Inventory',focus:next}
  if(!admin&&next==='Agents')return {area:'Map',focus:{page:next}}
- if(next in KINDS)return {area:'Evidence',page:'Decisions',focus:next}
+ if(next in KINDS)return {area:'My tasks',page:'Decisions',focus:next}
  for(const [area,pages] of Object.entries(PAGES)){
   if(pages().includes(next))return {area,page:next,focus}
   if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
@@ -398,7 +356,7 @@ function showMatches(root,rows,pairs){
   const last=pair.history.at(-1),decided=last && last.outcome!=='undo'
   const card=add(root,'article',decided?'':'');if(decided)card.className='done'
   if(decided)add(card,'small',labels[last.outcome])
-  add(card,'h3',(decided?'':'Same service? ')+title(a)+(title(a)===title(b)?' in both sources':' and '+title(b)))
+  add(card,'h3',title(a)===title(b)?'“'+title(a)+'” in both sources'+(decided?'':': one thing or two?'):'“'+title(a)+'” and “'+title(b)+'”'+(decided?'':': one thing or two?'))
   add(card,'p','Why: '+a.source+' and '+b.source+' use the same ID, '+a.external_id+'.')
   const both=add(card,'div','','pair')
   for(const item of [a,b]){
@@ -416,7 +374,8 @@ function showMatches(root,rows,pairs){
     add(log,'p',labels[d.outcome]+' by '+personName(d.reviewer)+' · '+date(d.reviewed_at)+' · #'+d.evidence_a+' + #'+d.evidence_b)
   }
   if(!canReview())continue
-  const actions=decided?[['undo','Undo decision']]:[['link','Accept'],['separate','Not this']]
+  const actions=decided?[['undo','Undo decision']]:[['link','One thing'],['separate','Two things']]
+  if(!decided)add(card,'p','One thing: both records count for the same CI, and both stay as evidence. Two things: they stay apart, and you are not asked again.','hint')
   const choices=add(card,'div','','tools')
   for(const [outcome,label] of actions){
    const button=add(choices,'button',label,'')
@@ -465,7 +424,7 @@ function show(next,focus,filter){
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
- if(tab==='My tasks')return tasksView(add(main,'div'))
+ if(tab==='My tasks'&&(!sub||sub===tab))return tasksView(add(main,'div'))
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
  if(tab==='Map')return graphView(add(main,'div'),focus)
  if(tab==='Knowledge')return knowledgeView(focus)
@@ -1288,29 +1247,6 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    button(root,'Open the App Store',()=>show('App Store'))
   }
   for(const {provider,title,connection} of d.feeders.filter(f=>f.ready)){
-  if(admin){
-   const box=fold(root,'Check '+title+' regularly')
-   box.ontoggle=()=>{if(box.open&&!box.dataset.read){box.dataset.read='1';plan()}}
-   const area=add(box,'div'),said=add(box,'p')
-   said.setAttribute('role','status')
-   async function plan(change){
-    const where='/inventory/schedule'
-    try{
-     const s=await(change?api(where,{provider,connection,...change}):api(where+'?provider='+provider+(connection?'&connection='+encodeURIComponent(connection):'')))
-     area.replaceChildren();said.textContent=''
-     add(area,'strong',{off:'Off',on:'On',paused:'Paused',stopped:'Stopped · needs a new approval'}[s.state],s.state==='on'?'good':'tag')
-     if(s.reason)add(area,'p',s.reason)
-     if(s.actor&&s.state!=='stopped')add(area,'p',(s.state==='on'?'Allowed':'Paused')+' by '+personName(s.actor)+' · '+date(s.recorded_at)+(s.next?' · next check '+date(s.next):''))
-     add(area,'p','Rooksaga reads this source by itself and notes what is new, changed or missing. It never changes the inventory and makes no AI call. A change to the connection or the mappings stops it until you approve again.')
-     if(s.state==='on'){button(area,'Pause',()=>plan({action:'pause',minutes:s.minutes,revision:s.revision}));return}
-     const every=select(area,'How often',s.intervals.map(m=>[String(m),m===1440?'Once a day':m===60?'Every hour':'Every '+m/60+' hours']),String(s.minutes))
-     const on=button(area,'Turn on',()=>plan({action:'on',minutes:Number(every.value),revision:s.revision}),'primary')
-     on.disabled=!s.ready
-     if(!s.ready){add(area,'p','First run a complete preview with “Preview '+title+'”. Then check again here.');button(area,'Check again',()=>plan())}
-    }catch(e){said.textContent=e.message}
-   }
-  }
-  if(admin)autopilotBox(root,title,provider,connection)
   const scan=button(root,'Preview '+title,async()=>{
    scan.disabled=true;output.textContent='Reading permitted sources…'
    try{

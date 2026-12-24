@@ -179,7 +179,13 @@ async def main():
         fourth = said(await ask(client,key,"propose_change",**new|dict(name="Star Gallery")))
         shown = call("GET","/proposals")["open"][0]
         assert shown["similar"] == [dict(id=site,name="Star gallery")] and shown["purpose"] == "Takes photos" and shown["place"] == "Dome"
-        assert item(call("POST","/proposals/"+fourth["proposal"],dict(outcome="accepted"))["ref"])["fields"] == {"memory_bytes":4096}
+        # What would be saved is shown as on every card. A corrected value counts, and it can be taken back.
+        assert shown["card"]["values"] == [dict(attribute="memory_bytes",before=None,after=4096)] and ["Name",None,"Star Gallery"] in shown["card"]["lines"], shown["card"]
+        path = "/proposals/"+fourth["proposal"]
+        call("POST",path,dict(outcome="accepted",values=dict(cpu_count=2)),422)
+        made = call("POST",path,dict(outcome="accepted",values=dict(memory_bytes=8192)))
+        assert item(made["ref"])["fields"] == {"memory_bytes":8192} and made["answers"]
+        assert "stays decided" in call("POST","/tasks/undo",dict(answers=made["answers"]))["said"] and item(made["ref"])["life"]["state"] == "retired"
 
         # Articles become drafts. The agent cannot publish, and one draft at a time.
         change = dict(id=guide,revision=1,markdown="Restart it twice.",reason="One restart is not enough")

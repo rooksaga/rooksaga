@@ -194,8 +194,8 @@ async function habits(b){
  await p.goBack();await want('Configuration items','Back')
  await p.evaluate(()=>show('Graph'));await want(/^Around |^Service map$/,'An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
- await p.evaluate(()=>show('Duplicates'));await want('Decisions','An earlier address');await p.waitForSelector('.decide article:not(.done):visible')
- const waiting=()=>p.textContent('.chip[data-kind=Duplicates]'),before=await waiting();await p.click('.decide article:not(.done):visible >> text=Accept');await p.waitForSelector('.decide article.done >> text=Undo decision')
+ await p.evaluate(()=>show('Duplicates'));await want('All suggestions','An earlier address');await p.waitForSelector('.decide article:not(.done):visible')
+ const waiting=()=>p.textContent('.chip[data-kind=Duplicates]'),before=await waiting();await p.click('.decide article:not(.done):visible >> button:text-is("One thing")');await p.waitForSelector('.decide article.done >> text=Undo decision')
  await p.waitForTimeout(600);if(await waiting()===before)say('Decisions','the number stays at '+before);await p.click('.decide article.done >> text=Undo decision');await p.waitForTimeout(800);if(await waiting()!==before)say('Decisions','undo does not bring it back: '+await waiting())
  // A form with the keyboard alone: open, save empty, see what is missing, fill in, save.
  await p.evaluate(()=>show('Inventory','Items'));await p.waitForTimeout(500);await p.focus('text=Add CI');await p.keyboard.press('Enter');await p.waitForSelector('dialog.sheet[open]')
@@ -355,7 +355,7 @@ async function habits(b){
   const errand=(key,title,cards,over)=>({key,version:'t1',kind:'finding',title,ask:'Rack says more than your inventory has.',since:'2026-01-02',why:'Nobody is recorded for this',mine:true,shared:true,services:1,count:cards.length,cards,...over})
   const archive=deck('a','details','Update “Archive” with 3 changes?',{item:'i1',target:'i1',values:[{attribute:'model',before:null,after:'TS-900'},{attribute:'memory_bytes',before:4294967296,after:8589934592},{attribute:'version',before:'5.2.1',after:'5.2.1',reported:'5.2.0'}]})
   let pile=[errand('one','Update “Archive” with 3 changes?',[archive]),
-   errand('fresh','Add “Chart printer with a rather long name” to your inventory?',[deck('n','new','Add “Chart printer” to your inventory?',{category:'Host',kind:'Host',place:'',own:true,matches:[],values:[{attribute:'model',before:null,after:'Chart printer 7'}],says:'It is connected and not in your inventory yet.'})]),
+   errand('fresh','Add “Chart printer with a rather long name” to your inventory?',[deck('n','new','Add “Chart printer” to your inventory?',{category:'Host',lines:[['Class',null,'Host']],own:true,matches:[],values:[{attribute:'model',before:null,after:'Chart printer 7'}],says:'It is connected and not in your inventory yet.'})]),
    errand('ends','“Camera computer” runs on “Dome host”. Is that right?',[deck('c','connection','“Camera computer” runs on “Dome host”. Is that right?',{at:undefined,on:null,how:'Host · dome-1',says:'Camera computer is installed on Dome host and runs there. If Dome host is off, Camera computer is off too.',instead_of:['Rack host'],ends:{subject:'x',subject_name:'Camera computer',name:'runs-on',label:'runs on',target:'y',target_name:'Dome host'}})],{kind:'connection'}),
    errand('many','Update 3 CIs with what Rack says now?',['north','south','west'].map(n=>deck('m'+n,'details','Update “'+n+'” with 1 new detail?',{item:n,values:[{attribute:'mac',before:null,after:'02:00:00:00:00:01'}]})))]
   await p.setViewportSize({width,height})
@@ -388,6 +388,33 @@ async function habits(b){
   await p.locator('.saved button').first().click();await p.waitForTimeout(400);if(sentCards[4]?.answers?.[0]!==7||!(await p.locator('main').innerText()).includes('Taken back'))say('My tasks','Undo does not work')
   await p.locator('summary:has-text("Decided in the last days")').click();if(!(await p.locator('.lately').innerText()).includes('“Gate” is updated.'))say('My tasks','does not show what was decided')
   for(const u of ['**/tasks','**/tasks/answer','**/tasks/undo'])await p.unroute(u)
+ }
+ // A proposal of an assistant has the same card: now, afterwards, a change by the person, and a no with a reason. The other kinds open where they are.
+ for(const [width,height] of [[1280,800],[390,844]]){
+  const posted=[],pitch={id:'11111111-1111-4111-8111-111111111111',by:'guide',what:'Change “Archive”',recorded_at:'2026-01-02T07:10:00Z',items:[{id:'i1',name:'Archive'}],similar:[],rows:[],reason:'The label says so',evidence:'A photo',fields:{model:'TS-900'},warn:[],left:[],outcome:null,
+   card:{lines:[['Name','Archiv','Archive']],values:[{attribute:'model',before:'TS-9',after:'TS-900'}]}}
+  const chore=(key,title,over)=>({key,version:'1',title,ask:'',since:'2026-01-02',why:'Nobody is recorded for this',mine:true,shared:true,services:0,...over})
+  await p.setViewportSize({width,height});await p.route('**/proposals',r=>r.fulfill({json:{open:[pitch],done:[],manager:true}}))
+  await p.route('**/tasks',async r=>{const got=await r.fetch();r.fulfill({response:got,json:{...await got.json(),manager:true,lately:[],tasks:[chore('proposal:'+pitch.id,'Change “Archive”',{kind:'proposal',page:'Proposals'}),chore('same:evidence','Possible duplicates',{kind:'identity',ask:'1 pair looks alike.',page:'Identity review'})]}})})
+  await p.route('**/proposals/*',r=>{posted.push(r.request().postDataJSON());r.fulfill({json:{outcome:'accepted',ref:'i1',answers:[9]}})})
+  await p.evaluate(()=>show('My tasks'));const pitched=p.locator('main article:has(h2:has-text("Change “Archive”"))');await pitched.locator('.vals').waitFor()
+  const spoken=(await pitched.innerText()).replace(/\s+/g,' ');for(const text of ['Archiv Archive','TS-9 TS-900','The label says so','Proposed by'])if(!spoken.includes(text))say('My tasks','a proposal does not show '+text+': '+spoken)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/cards-proposal-'+width+'.png',fullPage:true});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('My tasks','a proposal is wider than the window')
+  await pitched.locator('button:text-is("No")').click();await pitched.locator('button:text-is("Send my answer")').click();if(posted.length||!(await pitched.innerText()).includes('Write a few words'))say('My tasks','rejects without a reason')
+  await pitched.locator('button:text-is("Back")').click();await pitched.locator('button:text-is("Change")').click();await pitched.locator('input[aria-label="Model"]').fill('TS-901');await pitched.locator('button:text-is("Save with my changes")').click();await p.locator('.saved').waitFor()
+  if(posted[0]?.outcome!=='accepted'||posted[0].values?.model!=='TS-901')say('My tasks','does not send the corrected proposal: '+JSON.stringify(posted[0]))
+  const alike=p.locator('main article:has(h2:has-text("Possible duplicates"))');await alike.locator('summary:text-is("Decide here")').click();await alike.locator('button:text-is("Two things")').first().waitFor()
+  for(const u of ['**/tasks','**/proposals','**/proposals/*'])await p.unroute(u)
+ }
+ // Evidence is only for reading: one line for each source, what it says and its settings one click away.
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});const spot={ref:'r1',name:'north',feed:'Rack',action:'create',reason:'New',fields:{mac:'02:00:00:00:00:01'},first_seen:'2026-01-02T07:10:00Z',changed:'2026-01-02T07:10:00Z'},ran={finished_at:'2026-01-02T07:10:00Z',trigger:'schedule',outcome:'complete',problem:''}
+  await p.route('**/inventory/findings',r=>r.fulfill({json:{sources:[{provider:'proxmox',connection:'dome',run:ran,findings:[spot],missing:[]},{provider:'unifi',connection:'',run:ran,findings:[],missing:[]}]}}))
+  await p.evaluate(()=>show('Sources'));const lines=p.locator('.source');await lines.nth(1).waitFor();const text=(await lines.allInnerTexts()).join(' | ')
+  if(!text.includes('1 decision in My tasks')||!text.includes('Nothing to do'))say('Sources','does not say what is to do: '+text);await lines.first().locator('summary:text-is("What it says")').click()
+  if(!(await lines.first().innerText()).includes('02:00:00:00:00:01'))say('Sources','does not show what the source said');if(await p.locator('.sources button:visible').filter({hasText:/Accept|Decide|Link|Create/}).count())say('Sources','a decision is possible in Evidence')
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Sources','is wider than the window');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/sources-'+width+'.png'})
+  await p.unroute('**/inventory/findings')
  }
  // Names that lead to a machine stand on the map too, although they are no boxes.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))

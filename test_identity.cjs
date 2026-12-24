@@ -11,8 +11,8 @@ const show=render((parent,tag,text)=>{const el={tag,text};elements.push(el);retu
 const rows=[1,2].map(id=>({id,source:'Club '+id,batch:'1',external_id:'7',received_at:"2026-01-01T10:00:00Z",observation:{name:"Example"}}))
 async function test(){
  for(const [history,action,outcome] of [
-  [[], 'Accept','link'],
-  [[], 'Not this','separate'],
+  [[], 'One thing','link'],
+  [[], 'Two things','separate'],
   [[{id:12,outcome:'link',evidence_a:1,evidence_b:2,reviewed_at:'2026-01-01T10:00:00Z'}], 'Undo decision','undo']
  ]){
   elements.length=0
@@ -26,6 +26,6 @@ async function test(){
  show({tell:n=>open=n},rows,[{first:1,second:2,history:[]}])
  assert.equal(open,1,'one pair waits')
  assert.ok(!elements.some(el=>el.tag==='button'))
- assert.ok(elements.some(el=>el.text==='Same service? Example in both sources'))
+ assert.ok(elements.some(el=>el.text==='“Example” in both sources: one thing or two?'))
 }
 test().catch(error=>{console.error(error);process.exitCode=1})

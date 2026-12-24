@@ -2,7 +2,7 @@
  "pages": {
   "My tasks": {
    "title": "My tasks",
-   "says": "What waits for you, and why it is yours. The most urgent comes first."
+   "says": "What needs a decision by you, and why it is yours. Nothing changes until you accept it."
   },
   "Overview": {
    "title": "Overview",
@@ -86,11 +86,11 @@
   },
   "Discovery": {
    "title": "Discovery",
-   "says": "Connected sources report what they find, and you decide what becomes a CI. A matching name or address does not prove that two things are the same."
+   "says": "Read a source now and decide about many records in one list. A matching name or address does not prove that two things are the same."
   },
   "Decisions": {
-   "title": "Decisions",
-   "says": "Everything that waits for somebody to decide: connections and records of your tools, proposals of agents, and what articles suggest. Nothing changes until you accept it."
+   "title": "All suggestions",
+   "says": "Every open suggestion in one list, by kind, also those that are nobody's task. Nothing changes until you accept it."
   },
   "Connections": {
    "title": "Connections",
@@ -138,7 +138,7 @@
   },
   "Sources": {
    "title": "Sources",
-   "says": "What the connected sources reported, and what still waits for a decision."
+   "says": "What your tools say, only for reading. When something here needs a decision, it comes to My tasks."
   },
   "Observations": {
    "title": "Observations",

@@ -1,8 +1,8 @@
 // A decision on one card: what is recorded now, what would be saved, and the same three answers everywhere.
 // What a source said and what would be in the inventory afterwards. In the change form the last column can be written in.
 function valuesTable(el,card,edit){
- const now=card.values.some(v=>v.before!=null),read=[]
- if(!card.values.length&&!edit&&card.what!=='new')return ()=>({})
+ const lines=card.lines||[],now=card.values.some(v=>v.before!=null)||lines.some(([,a])=>a!=null),read=[]
+ if(!card.values.length&&!edit&&!lines.length)return ()=>({})
  const t=add(el,'table','','vals'),head=add(add(t,'thead'),'tr');add(head,'th','Detail');if(now)add(head,'th','Now');add(head,'th',now?'After you accept':'What is saved','to')
  const body=add(t,'tbody'),shown=(k,v)=>v==null?'not clear':measure.shown(k,v)
  const line=(title,before,after,field)=>{
@@ -11,7 +11,7 @@ function valuesTable(el,card,edit){
   field.setAttribute('aria-label',title);c.append(field);return c
  }
  if(edit)for(const [title,field] of edit)line(title,'—','',field)
- else if(card.what==='new')for(const [title,text] of [['Class',card.kind],['Location',card.place]])if(text)line(title,'—',text)
+ if(!edit?.length)for(const [title,a,b] of lines)line(title,a??'empty',b??'empty')
  for(const v of card.values){
   const k=v.attribute,gone=v.after==null&&v.reported==null,told=v.after??v.reported
   if(!edit||gone){
