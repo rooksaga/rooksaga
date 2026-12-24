@@ -166,7 +166,7 @@
   },
   "Field sources": {
    "title": "Authoritative sources",
-   "says": "When sources disagree about an attribute, the authoritative source wins. Set it per class and attribute."
+   "says": "When two tools report the same attribute, the order here says which one is shown. It counts for every CI of the class. One CI can be an exception."
   },
   "Tasks": {
    "title": "Unassigned tasks",

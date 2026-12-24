@@ -19,7 +19,7 @@ function sure(parent,kind,text=SURE[kind][0]){
 }
 
 // What a fact or a connection stands on. A connection of the structure itself, such as a class, needs no mark.
-const factSure=v=>v.conflict||v.value===null||v.value===undefined?'unknown':v.facts.every(f=>f.feed==='Manual')?'reported':'observed'
+const factSure=v=>v.conflict&&!v.decided||v.value===null||v.value===undefined?'unknown':v.facts.every(f=>f.feed==='Manual')?'reported':'observed'
 const edgeSure=e=>e.review?(e.review.stale?'unknown':'confirmed'):e.stale?'unknown':e.origin==='confirmed'?'confirmed':e.origin==='discovered'?'observed':
  ['inferred','derived'].includes(e.origin)||e.inherited?'inferred':e.origin==='declared'?'reported':''
 

@@ -79,8 +79,8 @@ def gaps(db, tenant, state=None):
             facts = [dict(source=f["feed"],value=f["value"],observed=f["observed"]) for f in v["facts"]]
             # An observation counts until somebody saved the fact again, for whatever reason.
             newer = [dict(source="Seen by an agent, "+o["where"],value=o["value"],observed=o["at"]) for o in seen_by_agents.get((key,field),[])
-                     if differs(field,v["value"],o["value"]) and o["at"] > max(f["observed"] for f in v["facts"])]
-            if v["conflict"] or newer:
+                     if differs(field,v["value"],o["value"]) and o["at"] > max((f["observed"] for f in v["facts"]),default=o["at"])]
+            if v["conflict"] and not v["decided"] or newer:
                 conflicts.append(dict(row,field=field,facts=facts+newer))
         if list(parents(state["class"],item["category"]))[-1] == "Service" and not any(
                 e["active"] and e["name"] == "depends-on" for e in uses.get(key,[])):

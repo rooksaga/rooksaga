@@ -52,6 +52,7 @@
 <script src="/people.js"></script>
 <script src="/cards.js"></script>
 <script src="/keeping.js"></script>
+<script src="/ranks.js"></script>
 <script src="/rescue.js"></script>
 <script src="/tasks.js"></script>
 <script src="/sources.js"></script>
@@ -1238,17 +1239,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   return
  }
  if(page==='Field sources'){
-  add(root,'p','Explicit class and field rules take priority. The sources below lead on the attributes they know best. All other fields default to Manual. Node64 is secondary unless explicitly selected. Missing primary values are provisional.')
-  for(const [key,fields] of entries(d.primary_rules))add(root,'p',d.feeds[key]+' · '+fields.map(measure.label).join(', '))
-  if(admin){
-   const box=fold(root,'Set field priority'),cat=select(box,'Class',classes,'Host')
-   const field=input(box,'Attribute','','Hostname'),feed=select(box,'Primary source',choices(d.providers))
-   save(box,'Save priority',()=>({kind:'policy',category:cat.value,name:measure.named(field.value),target:feed.value}))
-  }
-  for(const [id,v] of entries(d.policy)){
-   const box=fold(root,path(d.class,v.category)+' · '+measure.label(v.name)+' → '+v.target)
-   history(box,'policy',id)
-  }
+  sourceOrder(add(root,'div'),classes)
   return
  }
  if(page==='Discovery'){
@@ -1490,13 +1481,12 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const say=measure.apart(k,v.facts.map(f=>f.value)),seen=measure.row(k)?.kind==='state',latest=v.facts.map(f=>f.observed).sort().at(-1)
    add(facts,'dt',measure.label(k))
    const kind=factSure(v)
-   const dd=add(facts,'dd',v.value===null||v.value===undefined?'Unresolved':say(v.value)),plain=v.facts.length===1&&!v.conflict
-   const from=plain?v.facts[0].feed+' · '+(seen?'last seen ':'')+date(latest):(v.conflict?'Sources disagree':v.facts.length+' sources agree')
-   if(plain)sure(dd,kind,from).title=measure.exact(k,v.facts[0].value)+' · Primary '+v.priority+(v.provisional?' · provisional':'')
+   const dd=add(facts,'dd',v.value===null||v.value===undefined?'Unresolved':say(v.value)),plain=v.facts.length===1&&!v.conflict&&!v.own&&!v.unused
+   if(v.own){dd.classList.add('own');add(dd,'span',v.own.way==='corrected'?'Corrected by hand':'Exception','tag apart')}
+   if(plain)sure(dd,kind,v.facts[0].feed+' · '+(seen?'last seen ':'')+date(latest)).title=measure.exact(k,v.facts[0].value)+' · '+whyFact(v)
    else{
-    const all=add(dd,'details');sure(add(all,'summary'),kind,from)
-    add(all,'small','Primary · '+v.priority+(v.provisional?' · provisional':''))
-    for(const f of v.facts)add(all,'small',f.feed+' · '+say(f.value)+' · '+(seen?'last seen ':'')+date(f.observed)).title=measure.exact(k,f.value)
+    const all=add(dd,'details');sure(add(all,'summary'),kind,sourcesWord(v))
+    sourcesOf(all,v,{field:k,item:id,category:o.category,name:o.name,say,seen,manager:admin&&life(o)!=='retired',revision:d.revision,again:()=>go(page,'Saved.')})
    }
   }
   if(!facts.children.length)add(box,'p','No details recorded.').dataset.none='1'

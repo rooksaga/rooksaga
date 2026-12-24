@@ -39,9 +39,9 @@ class Schedule(BaseModel):
 
 
 def basis(state, config):
-    """Fingerprint of everything an administrator relied on: the connection, the mapping and who leads a field.
-    Each change to an app or one of its connections raises its revision."""
-    rules = sorted((kind,ref,row["revision"]) for kind in ("mapping","policy") for ref,row in state[kind].items())
+    """Fingerprint of everything an administrator relied on: the connection and the mapping. The order of the sources only says which
+    value is shown, and an administrator sets it on purpose, so it is no part of it. Each change to an app or one of its connections raises its revision."""
+    rules = sorted((kind,ref,row["revision"]) for kind in ("mapping",) for ref,row in state[kind].items())
     return digest([config["revision"], config["enabled"], rules])
 
 
@@ -100,7 +100,7 @@ def run_due(connect, tenant, provider, connection):
             config = current(db,tenant,provider)
             if basis(state,config) != plan["basis"]:
                 write(db,tenant,provider,connection,"stopped",plan["minutes"],plan["basis"],plan["run_id"],WORKER,
-                      "The connection, a mapping or a field priority changed. Preview again and turn it on.")
+                      "The connection or a mapping changed. Preview again and turn it on.")
                 return "stopped"
         user = SimpleNamespace(tenant=tenant,subject=WORKER)
         result = None
@@ -216,7 +216,7 @@ def view(db, tenant, provider, connection):
     mark = basis(snapshot(db,tenant),current(db,tenant,provider))
     state, reason = (plan["state"], plan["reason"]) if plan else ("off", "")
     if state == "on" and plan["basis"] != mark:
-        state, reason = "stopped", "The connection, a mapping or a field priority changed. Preview again and turn it on."
+        state, reason = "stopped", "The connection or a mapping changed. Preview again and turn it on."
     return dict(state=state,reason=reason,revision=plan["id"] if plan else 0,
                 minutes=plan["minutes"] if plan else 360,intervals=INTERVALS,
                 actor=plan["actor"] if plan else "",recorded_at=plan["recorded_at"] if plan else None,

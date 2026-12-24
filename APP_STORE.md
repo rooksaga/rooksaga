@@ -243,8 +243,8 @@ Service questions are optional. With OpenRouter enabled, a confirmed request may
 Each connection can be read on a schedule: every hour, every 6 hours or once a
 day. It is off at first. Read the source once, then open "Settings of this
 source" under Evidence → Sources and turn it on. The approval belongs to that preview.
-If the connection, a mapping or a field priority changes, the schedule stops
-until an administrator previews and approves again.
+If the connection or a mapping changes, the schedule stops until an administrator
+previews and approves again. The order of the sources does not stop it.
 
 A scheduled run records what is new, needs review or is missing under "Recent
 runs". What it said stands under Evidence → Sources, only for reading. What needs

@@ -138,7 +138,7 @@ class Page:
             said = next((w["text"] for w in wrong.get(key,[]) if w["level"] == "gap"),None)
             if said:
                 rows.append(dict(what="care",item=key,name=item["name"],text=said))
-            fields = sorted(f for f,v in item["resolved"].items() if v["conflict"])
+            fields = sorted(f for f,v in item["resolved"].items() if v["conflict"] and not v["decided"])
             if fields:
                 rows.append(dict(what="conflict",item=key,name=item["name"],fields=fields))
             if self.service(key) and lifecycle(item) not in RESTING:

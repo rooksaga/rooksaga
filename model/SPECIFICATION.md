@@ -46,7 +46,7 @@ Some entries also say how records from different sources find each other. The ca
 
 An example: one source knows the MAC address of a camera computer, a second the MAC and IP address, a third a website that forwards to this IP address. Together they say which website the camera computer answers for. A counterexample: two records are both called "camera". Nothing follows from that.
 
-A consumer may apply a local priority per class and field. Prefer the nearest ancestor rule. Without a rule prefer reviewed manual data. If the primary is absent, mark fallback values provisional. If the highest available rank disagrees, leave the selection unresolved. Authority does not transfer across systems with the file. Preserve user review, correction and undo history locally.
+A consumer may apply a local order of the sources per class and field, leave a source out, and make an exception on one item. The first source that says something counts. The ones below fill a gap. Prefer the nearest ancestor rule. Without a rule prefer reviewed manual data. If the primary is absent, mark fallback values provisional. If the highest available rank disagrees, leave the selection unresolved. Authority does not transfer across systems with the file. Preserve user review, correction and undo history locally.
 
 ## An example to read in both directions
 

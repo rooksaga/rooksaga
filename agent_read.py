@@ -113,7 +113,11 @@ def item(db, tenant, key):
         listed = LIST.get(field,{})
         entry = dict(name=field,label=listed.get("label",field),unit=listed.get("unit"),value=v["value"],
                      conflict=v["conflict"],provisional=v["provisional"],
-                     sources=[dict(source=f["feed"],value=f["value"],observed=f["observed"]) for f in v["facts"]])
+                     shown_from=v["priority"] if not v["provisional"] else None,sources=[dict(source=f["feed"],value=f["value"],observed=f["observed"]) for f in v["facts"]])
+        if own := v.get("own"):
+            entry["exception"] = "A person locked this value on this CI" if own["way"] == "locked" else "On this CI another source comes first" if own["way"] == "source" else "A person corrected this value"
+        if v.get("unused"):
+            entry["not_used"] = [dict(source=f["feed"],value=f["value"]) for f in v["unused"]]
         if listed.get("kind") == "state":
             entry["last_seen_only"] = "Read some time ago. It does not say how things are now."
         facts.append(entry)
