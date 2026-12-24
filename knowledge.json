@@ -150,6 +150,20 @@
     ]
   },
   {
+    "topic": "AI and privacy",
+    "id": "rules-for-assistants",
+    "apps": ["mcp"],
+    "title": "Write rules for your assistants",
+    "intro": "An assistant cannot know that one network is in the observatory and another one in the club house. Write it down once as rules, in your own words. Every assistant reads them before it suggests something, and asks you only what they do not answer.",
+    "sections": [
+      ["Write them","Open Knowledge, Articles, New article, and choose “Rules for assistants”. Start with the example, change it and publish it. You can also tell your assistant what is true here and ask it to write the rules. You read them before they count."],
+      ["What belongs in them","Which network or address range is at which place. How you name machines. What you do not want to record. Short sentences that a new colleague would understand."],
+      ["What you see","A suggestion names the rule it followed, with its version. If a suggestion is wrong because of a rule, you know which text to correct."],
+      ["What rules cannot do","They give no assistant more rights, and they save nothing. Each suggestion waits until a person accepts it. No password belongs in them."],
+      ["Who reads them","Your team and its assistants. Guests never see them, whatever library they stand in. Drafts, archived rules and rules after their last day are given to nobody."]
+    ]
+  },
+  {
     "topic": "Rights and references",
     "id": "how-the-keys-of-your-apps-are-kept",
     "title": "How the keys of your apps are kept",

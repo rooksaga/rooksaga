@@ -50,7 +50,8 @@ def visible(db, tenant, mine):
     for r in db.execute(f"SELECT {COLUMNS},markdown,images FROM ({PUBLIC}) a WHERE status='published'",(tenant,)):
         key = str(r["article"])
         library = known.get(home.get(key,FIRST),known[FIRST])
-        if mine is None or not r["expired"] and key not in team and open_to(library,mine):
+        # Rules for assistants are for the team and its assistants only.
+        if mine is None or r["type"] != "rules" and not r["expired"] and key not in team and open_to(library,mine):
             result[key] = dict(r,article=key,library=library)
     return result
 

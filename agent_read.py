@@ -340,7 +340,8 @@ def choices(db, tenant, agent):
     # Asking people and answering feedback are delegated on their own.
     others = {k:[dict(kind=kind,id=ref,name=name_of(kind,ref)) for kind,_,ref in (d["target"].partition(":") for d in delegations(db,tenant,agent,policy))]
               for k,policy in (("may_ask_about","Ask people"),("may_handle_feedback_for","Handle feedback"))} if agent else {}
-    return dict(may_propose_for=may if agent else "everything",**others,note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
+    import rules
+    return dict(rules=rules.given(db,tenant),about_the_rules=rules.NOTE,may_propose_for=may if agent else "everything",**others,note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
                 classes=[dict(id=k,name=path(state["class"],k)) for k in state["class"]],
                 places=[dict(id=k,name=path(state["place"],k),type=state["place"][k]["category"]) for k in state["place"]],
                 relationships=sorted(RELATION_LABELS.values()))

@@ -113,6 +113,10 @@ for key in (secret,opening,inner,common,draft,strange):
     r = web.get("/reading/articles/"+key,auth=("Kim",login)); assert (r.status_code,r.text) == (404,'{"detail":"Article unavailable"}'), key
     r = web.post("/feedback",auth=("Kim",login),json=dict(kind="problem",target_kind="article",target=key,revision=1,text="Broken")); assert (r.status_code,r.json()["detail"]) == (404,"Unknown record")
 assert web.post("/feedback",auth=("Kim",login),json=dict(kind="problem",target_kind="item",target=router,revision=1,text="Broken")).status_code == 404
+# Rules for assistants are for the team, also in a library that is open to everybody.
+orders = article("Order of the marmots","Marmots live at 192.0.2.",cabin); assert orders in json.dumps(call("GET","/reading",by="Kim")) and call("GET","/reading/search?text=marmots",by="Kim")["found"]
+call("POST","/knowledge/articles",dict(article=orders,revision=call("GET","/knowledge/articles/"+orders)["revision"],status="published",type="rules",title="Order of the marmots",markdown="Marmots live at 192.0.2.",steward=steward,links=[]))
+assert orders not in json.dumps(call("GET","/reading",by="Kim")) and not call("GET","/reading/search?text=marmots",by="Kim")["found"] and web.get("/reading/articles/"+orders,auth=("Kim",login)).status_code == 404 and orders in json.dumps(call("GET","/reading",by="Altair"))
 # A question that no article answers goes to the library it was asked in. A library that is not open does not exist.
 question = lambda target,code=200,**v:call("POST","/feedback",dict(dict(kind="question",target_kind="library",target=target,revision=0,text="Where is the wood?"),**v),code,"Kim")
 for hidden in (dome,plain,FIRST,strange,"x"): question(hidden,404)

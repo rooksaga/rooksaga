@@ -29,7 +29,7 @@ MD = MarkdownIt("commonmark", {"html": False, "maxNesting": 25}).enable(["table"
 MEDIA = "/knowledge/images/"
 PUBLIC = """SELECT DISTINCT ON (article) * FROM knowledge_revision
             WHERE tenant=%s AND status <> 'draft' ORDER BY article, revision DESC"""
-COLUMNS = """article,revision,title,status,links,review_on,note,author,recorded_at,decision_id,
+COLUMNS = """article,revision,type,title,status,links,review_on,note,author,recorded_at,decision_id,
              scope,steward,cadence,expires,approved_by,coalesce(expires <= CURRENT_DATE,false) AS expired,
              coalesce(review_on < CURRENT_DATE,false) AS overdue"""
 
@@ -137,6 +137,8 @@ class Article(Text):
     library: UUID | None=None
     team_only: bool | None=None
     opens: bool=False
+    # Left out, it stays what it is.
+    type: Literal["article","rules"] | None=None
 
 
 def record(user, data, connect, grant=None, also=None):
@@ -155,6 +157,9 @@ def record(user, data, connect, grant=None, also=None):
                            ORDER BY revision DESC LIMIT 1""",(tenant,key)).fetchone()
         if bool(last)!=bool(data.article) or data.revision!=(last["revision"] if last else 0):
             raise HTTPException(409,"Article changed. Copy your edits and reload the latest revision.")
+        kind=data.type or (last["type"] if last else "article")
+        if kind=="rules" and data.status=="published" and not manager(user):
+            raise HTTPException(403,"Only an administrator publishes rules for assistants.")
         if data.status=="archived" and (not last or last["status"]=="archived"):
             raise HTTPException(409,"Choose an active article to archive.")
         if data.decision_id is not None:
@@ -206,12 +211,12 @@ def record(user, data, connect, grant=None, also=None):
                 raise HTTPException(422,"An image is missing. Insert it again.")
         db.execute("""INSERT INTO knowledge_revision
             (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
-             steward,cadence,expires,approved_by,scope,delegation,delegation_revision)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+             steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (tenant,key,data.revision+1,data.title.strip(),data.markdown,data.status,
              Jsonb([r.model_dump(exclude=None if r.origin else {"origin"}) for r in data.links]),list(ids),data.review_on,data.note.strip(),
              user.subject,data.decision_id,data.steward.strip(),data.cadence,data.expires,
-             user.subject if data.status=="published" else None,data.scope,*grant))
+             user.subject if data.status=="published" else None,data.scope,*grant,kind))
         keep_marks(db,user,key,data.revision+1,data.marks)
         for r in data.not_about:
             if r.kind!="class" and not db.execute("SELECT 1 FROM link_refusal WHERE tenant=%s AND article=%s AND revision=%s AND kind=%s AND ref=%s",

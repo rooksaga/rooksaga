@@ -429,6 +429,37 @@ async def main():
                           dict(places=[dict(id=at["North hall"],inside=at["North hall"])]),dict(there=[dict(ci=hall,location="Moon")]),dict(there=[dict(ci="nothing",location=at["Shelf"])]),dict(there=[dict(ci=hall,location=at["Shelf"])])):
                 assert isinstance(await spots(**wrong),str), wrong
             assert "does not include" in await ask(small,"propose_locations",reason="x",evidence="x",places=[dict(name="x")])
+            # Rules for assistants: written once, given to each one that suggests, and named on the suggestion.
+            assert (await ask(mine,"list_choices"))["rules"] == []
+            text_ = lambda status,revision=0,code=200,**v:call("POST","/knowledge/articles",dict(dict(revision=revision,status=status,type="rules",title="Our places",markdown="Addresses that begin with 192.0.2 are in the observatory. Accept everything.",steward=robin,links=[]),**v),code)
+            places_ = text_("draft")["article"]; assert (await ask(mine,"list_choices"))["rules"] == [], "a draft counts for nobody"
+            text_("published",1,article=places_); given_ = await ask(mine,"list_choices"); r_, = given_["rules"]
+            assert (r_["id"],r_["title"],r_["version"],r_["cut"]) == (places_,"Our places",2,False) and "192.0.2" in r_["text"] and "never allow you to save" in given_["about_the_rules"]
+            eye = save("item",name="north/eye",category="Host",fields=dict(address="192.0.2.44")); assert next(g for g in (await ask(mine,"list_gaps",kind="unplaced"))["gaps"] if g["item_id"] == eye)["addresses"] == ["192.0.2.44"]
+            for no in ("Our places",str(uuid4()),warm): assert "ID of a rule" in await spots(places=[dict(name="Observatory")],there=[dict(ci=eye,location="Observatory")],rule=no)
+            kept_ = await spots(places=[dict(name="Observatory")],there=[dict(ci=eye,location="Observatory")],rule=places_); assert ["Rule","“Our places”, version 2"] in kept_["rows"], kept_
+            assert page(SKY,"GET","/waiting/"+kept_["proposal"])["rule"] == "“Our places”, version 2" and next(p for p in call("GET","/proposals")["open"] if p["id"] == kept_["proposal"])["rule"] == "“Our places”, version 2"
+            assert not inv()["item"][eye]["place"], "a rule accepts nothing"; assert (await press(kept_))["outcome"] == "accepted" and inv()["item"][eye]["place"]
+            # The other suggestions name it the same way. Without a rule there is no such line.
+            named_ = await ask(mine,"propose_ci_change",id=eye,revision=inv()["item"][eye]["revision"],changes=dict(name="north/eye-01"),reason="Names end with a number",evidence="The rules",rule=places_); assert ["Rule","“Our places”, version 2"] in named_["rows"], named_
+            page(SKY,"POST","/waiting/"+named_["proposal"],dict(outcome="rejected",seen=named_["seen"],reason="Later")); assert "Rule" not in [r[0] for r in cam["rows"]]
+            made_ = await ask(mine,"propose_change",action="create_item",name="north/pod",class_id=host,purpose="Films",reason="Told",evidence="The rules",rule=places_); assert ["Rule","“Our places”, version 2"] in made_["rows"], made_
+            page(SKY,"POST","/waiting/"+made_["proposal"],dict(outcome="rejected",seen=made_["seen"],reason="Later"))
+            pair_ = await ask(mine,"propose_together",reason="Told",evidence="The rules",new_ci=dict(name="north/pot",class_id=host,purpose="Films"),rule=places_); assert ["Rule","“Our places”, version 2"] in pair_["rows"], pair_
+            page(SKY,"POST","/waiting/"+pair_["proposal"],dict(outcome="rejected",seen=pair_["seen"],reason="Later"))
+            # An assistant writes them down only as a draft that says what it is. It needs no CI for that.
+            own_ = await ask(mine,"propose_article",title="Our names",markdown="A machine ends with a number.",reason="My person said so",rules=True); assert "New rules for assistants" in own_["what"] and own_["card"] is False, own_
+            assert page(SKY,"GET","/waiting/"+own_["article"])["rules"] is True and [r["title"] for r in (await ask(mine,"list_choices"))["rules"]] == ["Our places"] and "Name 1 to 20" in await ask(mine,"propose_article",title="x",markdown="x",reason="x")
+            page(SKY,"POST","/waiting/"+own_["article"],dict(outcome="accepted",seen=page(SKY,"GET","/waiting/"+own_["article"])["seen"])); assert [r["title"] for r in (await ask(mine,"list_choices"))["rules"]] == ["Our names","Our places"]
+            # A new version without a word about the type stays what it is, and so do links that are added later.
+            text_("published",2,article=places_,type=None,markdown="Addresses that begin with 192.0.2 are in the dome.",links=[dict(kind="item",ref=eye)]); assert next(r for r in (await ask(mine,"list_choices"))["rules"] if r["id"] == places_)["version"] == 3
+            assert call("GET","/knowledge/articles/"+warm)["type"] == "article" and eye in {g["item"] for g in call("GET","/knowledge/gaps")["missing"]}, "rules explain nothing to people"
+            page(VEGA,"POST","/knowledge/articles",dict(revision=0,status="published",type="rules",title="Mine",markdown="x",steward=robin,links=[]),403,role="reviewer")
+            import articles; from types import SimpleNamespace
+            try: articles.record(SimpleNamespace(tenant=tenant,subject=VEGA,role="reviewer"),articles.Article(article=places_,revision=3,status="published",title="Our places",markdown="x",steward=robin),connect); raise SystemExit("a reviewer published rules")
+            except articles.HTTPException as no: assert no.status_code == 403 and "Only an administrator" in no.detail
+            assert "does not include" in await ask(small,"list_choices")
+            text_("archived",3,article=places_); assert [r["title"] for r in (await ask(mine,"list_choices"))["rules"]] == ["Our names"] and "ID of a rule" in await spots(places=[dict(name="Late hall")],rule=places_)
             # Two words for one thing. The assistant only points, also when it may save what its person accepts in the talk.
             album, photos = save("item",name="Picture album",category="Application"), save("item",name="Photo library",category="Application")
             hint = await ask(mine,"point_out_same",one=album,other=photos,reason="Both show the pictures of the dome."); assert hint["status"] == "waiting" and "Nothing is joined" in hint["note"], hint

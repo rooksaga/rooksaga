@@ -9,6 +9,7 @@ function proposalCard(el,p,{boss,done,titled=true}){
   const read=values?valuesTable(inner,values,change?[]:undefined):()=>({})
   if(!values)for(const [k,v] of Object.entries(p.fields||{}))add(inner,'p',measure.label(k)+' · '+measure.shown(k,v))
   if(p.article){const text=add(inner,'details','','invbox');add(text,'summary','The text of the article');markdownView(text,p.article.html)}
+  if(p.rule)add(inner,'p','Because of the rule '+p.rule)
   if(p.reason)add(inner,'p','Reason · '+p.reason)
   if(p.evidence)add(inner,'p','Evidence · '+p.evidence)
   add(inner,'p','Proposed by '+personName(p.by)+', '+date(p.recorded_at)+(p.part?' · may propose for '+p.part:'')+'.','who')
@@ -69,12 +70,12 @@ async function oneDecision(root,key){
   add(box,'h2','Nothing to decide here');add(box,'p',e.message);add(box,'p','It was decided already, or it was suggested to somebody else. You are signed in as '+(profile?.name||'you')+'.','tag');tasks();return}
  if(!root.isConnected)return
  const care=d.kind==='care',article=d.kind==='article'
- add(box,'h2',care?d.what:article?d.title:d.what);add(box,'p',care?'You said it to your assistant.':'Your assistant suggests '+(article?(d.replaces?'a new text for this article.':'this new article.'):'this change.'))
+ add(box,'h2',care?d.what:article?d.title:d.what);add(box,'p',care?'You said it to your assistant.':'Your assistant suggests '+(article?(d.rules?(d.replaces?'a new text for these rules. Every assistant that may suggest something gets them.':'these new rules. Every assistant that may suggest something gets them.'):d.replaces?'a new text for this article.':'this new article.'):'this change.'))
  const facts=add(box,'dl','','factlist'),fact=(k,v)=>{if(v){add(facts,'dt',k);add(facts,'dd',v)}}
  if(care){fact('Your words','“'+d.said+'”');for(const i of d.items)fact(i.name,i.now?'Now: '+i.now:'Nobody yet')}
  else{
   for(const [k,v] of d.means||[])fact(k,v)
-  fact('Reason',d.reason);fact('Evidence',d.evidence);fact('Purpose',d.purpose);fact('Place',d.place);for(const [k,v] of Object.entries(d.facts||{}))fact(measure.label(k),measure.shown(k,v))
+  fact('Rule',d.rule);fact('Reason',d.reason);fact('Evidence',d.evidence);fact('Purpose',d.purpose);fact('Place',d.place);for(const [k,v] of Object.entries(d.facts||{}))fact(measure.label(k),measure.shown(k,v))
   for(const [k,v,sum] of d.rows||[])fact(k,sum?money(sum.amount,sum.currency):v)
   if(article){fact('About',d.linked_to.map(l=>l.name).join(', '));fact('Library',d.library);fact('Responsible',d.responsible)}
  }

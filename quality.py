@@ -14,6 +14,9 @@ class Guidance:
     def __init__(self, state, articles):
         self.state, self.direct, self.near = state, {}, []
         for doc in articles:
+            # Rules tell assistants how to suggest. They explain nothing to people.
+            if doc.get("type") == "rules":
+                continue
             refs = {l["ref"] for l in doc["links"] if l["kind"] == "item"}
             if doc["scope"]:
                 refs.add(str(doc["scope"]).replace("-",""))

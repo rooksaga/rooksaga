@@ -729,6 +729,13 @@ async function steady(b){
   const host=await add({name:n+' host',category:'Host'}),guest=await add({name:n+' guest',category:'Virtual machine'});await add({kind:'relation',subject:guest,name:'runs on',target:host});await add({name:n+' service',category:'Business service'})},mark)
  await p.evaluate(()=>{openPage('Inventory','Locations')});const lost=p.locator('details:has(> summary:has-text("Without a location"))');await lost.locator('> summary').click();const named=(await lost.locator('button').allInnerTexts()).filter(x=>x.startsWith(mark))
  if(named.join()!==mark+' host')say('Locations','lists '+(named.join()||'nothing')+' as without a location')
+ // Rules for assistants have a short form of their own, and an article gets the whole one back.
+ await p.evaluate(()=>{openPage('Knowledge','Articles')});await p.click('button:text-is("New article")');const what=p.locator('label:has-text("What are you writing?") select'),people=()=>p.locator('main .for-people:visible').count(),whole=await people()
+ await what.selectOption('rules');await p.click('button:text-is("Start with an example")');await p.waitForSelector('.preview h2');if(whole<4||await people()||await p.locator('.spot:visible').count())say('Rules for assistants','the form shows what is only for articles')
+ if(!/observatory/.test(await p.locator('main textarea').first().inputValue()))say('Rules for assistants','the example is missing');// Publish stands above and below a long form.
+ for(const x of await p.evaluate(look))if(!x.endsWith('Publish, Publish'))say('Rules for assistants',x)
+ if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/rules-form.png',fullPage:true})
+ await what.selectOption('article');if(await people()!==whole)say('Rules for assistants','an article does not get its form back')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/roles-390.png',fullPage:true})
  await p.context().close()
 }

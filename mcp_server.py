@@ -82,7 +82,7 @@ ICON = Icon(src="data:image/png;base64,"+b64encode((HERE/"icon.png").read_bytes(
 # What a person asks for, and the tool for it. Many assistants look for a tool by its name only, so "about" says it as well.
 FOR = {"a CI, a relationship, or the end of a CI":"propose_change","an asset: a device that they own":"propose_asset","a contract: something they pay for regularly":"propose_contract",
        "a change to a contract":"propose_contract_change","a change to an asset":"propose_asset_change","a change to a CI: its facts, name or purpose, or the hours in which it runs":"propose_ci_change",
-       "several of these about one thing at once":"propose_together","a location":"propose_locations","two CIs that are the same thing, written down twice":"point_out_same","an article":"propose_article","a change to an article":"propose_article_change","who looks after a CI":"look_after"}
+       "several of these about one thing at once":"propose_together","a location":"propose_locations","two CIs that are the same thing, written down twice":"point_out_same","an article, or rules for assistants":"propose_article","a change to an article":"propose_article_change","who looks after a CI":"look_after"}
 
 
 def may(caller, tool):
@@ -325,17 +325,17 @@ def build(connect):
     async def browse(ctx:Context, library:str="", by:str="", service:str="", place:str="", kind:str="") -> dict:
         return await run(ctx,"browse",library[:64],lambda db,c:agent_read.browse(db,c.tenant,library,by,dict(service=service,place=place,kind=kind)))
 
-    @tool("list_choices","What you may propose for","Your delegations, and the IDs of classes and places and the names of relationships for propose_change.")
+    @tool("list_choices","What you may propose for, and the rules here","Read it before you suggest something. The rules that the administrators wrote for assistants, such as which network is at which place, your delegations, and the IDs of classes and places and the names of relationships for propose_change.")
     async def list_choices(ctx:Context) -> dict:
         return await run(ctx,"list_choices","",lambda db,c:agent_read.choices(db,c.tenant,c.agent))
 
     @tool("propose_change","Propose an inventory change",
           "action: create_item (name, class_id, purpose, optional place_id and facts), add_link or undo_link (item, relationship, target) or "
-          "retire_item (item). Give the item's current revision, a reason and your evidence. Nothing changes until a person accepts it. "
+          "retire_item (item). Give the item's current revision, a reason and your evidence. rule: the ID of the rule from list_choices that you followed, if one says so. Nothing changes until a person accepts it. "
           "If your person told you more about the same thing, such as that they own it, or something worth an article, use propose_together, if you have it.",True,card=("model","app"))
     async def propose_change(ctx:Context, action:str, reason:str, evidence:str, item:str="", revision:int=0, name:str="", class_id:str="",
-                             place_id:str="", purpose:str="", facts:dict[str,str|int|bool]|None=None, relationship:str="", target:str="") -> dict:
-        return await suggest(ctx,"propose_change",item[:64],lambda c:linked(c,"proposal",proposals.propose(connect,c.tenant,c.agent,c.key,action,reason,evidence,revision,person=c.subject if c.person else "",
+                             place_id:str="", purpose:str="", facts:dict[str,str|int|bool]|None=None, relationship:str="", target:str="", rule:str="") -> dict:
+        return await suggest(ctx,"propose_change",item[:64],lambda c:linked(c,"proposal",proposals.propose(connect,c.tenant,c.agent,c.key,action,reason,evidence,revision,person=c.subject if c.person else "",rule=rule,
             item=item,name=name,category=class_id,place=place_id,purpose=purpose,fields=facts or {},relationship=relationship,target=target)))
 
     @tool("propose_together","Propose an asset, its CI, a contract, relationships and an article at once",
@@ -343,16 +343,16 @@ def build(connect):
           "asset: a device they own, with where and when it was bought. It is a record of its own, so a device in use needs both, the asset and its CI. Only an asset: propose_asset. "
           "contract: something they pay for again and again or until a day, such as hosting, a domain or support, with who is paid and how it renews. A single purchase is no contract. Only a contract: propose_contract. "
           "Look for the CI with search first: if it exists, give ci with its revision, otherwise new_ci. links: how this CI is related to others that exist. "
-          "article: only if there is something worth knowing next time. Never put a price, serial number, address or payment detail into a name, purpose, reason, evidence or article.",True,card=("model","app"))
+          "article: only if there is something worth knowing next time. rule: the ID of the rule from list_choices that you followed, if one says so. Never put a price, serial number, address or payment detail into a name, purpose, reason, evidence or article.",True,card=("model","app"))
     async def propose_together(ctx:Context, reason:str, evidence:str, ci:str="", revision:int=0, new_ci:together.NewCI|None=None, asset:together.Device|None=None,
-                               links:list[together.Link]|None=None, article:together.Text|None=None, contract:together.Deal|None=None) -> dict:
-        return await together_as(ctx,"propose_together",ci,revision,new_ci,asset,links or [],article,reason,evidence,contract)
+                               links:list[together.Link]|None=None, article:together.Text|None=None, contract:together.Deal|None=None, rule:str="") -> dict:
+        return await together_as(ctx,"propose_together",ci,revision,new_ci,asset,links or [],article,reason,evidence,contract,rule)
 
-    async def together_as(ctx, tool, ci, revision, new_ci, asset, links, article, reason, evidence, contract):
+    async def together_as(ctx, tool, ci, revision, new_ci, asset, links, article, reason, evidence, contract, rule=""):
         def work(c):
             if len(links) > 20:
                 raise HTTPException(422,"At most 20 relationships at once.")
-            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links,article,reason,evidence,contract))
+            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links,article,reason,evidence,contract,rule))
         return await suggest(ctx,tool,ci[:64],work)
 
     @tool("propose_asset","Propose an asset",
@@ -388,21 +388,21 @@ def build(connect):
         return await suggest(ctx,"propose_asset_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"asset",id,revision,changes,reason,evidence)))
 
     @tool("propose_ci_change","Propose a change to a CI",
-          "For a CI that is there already: its facts, name or purpose. id and revision: from get_item. Give only what changes, all else stays. One yes saves it. "
+          "For a CI that is there already: its facts, name or purpose. id and revision: from get_item. Give only what changes, all else stays. One yes saves it. rule: the ID of the rule from list_choices that you followed, if one says so. "
           "When it runs, such as the power schedule in a picture of its settings, is the fact operating_times: one line for the week with the time zone, "
           "for example Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen), or Daily 07:00-01:00 (Europe/Copenhagen), or On demand. A picture mostly shows switching on and off as separate lines: "
           "join them, leave out what is not ticked, and ask if a day has no end or if you do not know the time zone.",True,card=("model","app"))
-    async def propose_ci_change(ctx:Context, id:str, revision:int, changes:amend.CI, reason:str, evidence:str) -> dict:
-        return await suggest(ctx,"propose_ci_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_ci_change(connect,c.tenant,c.subject,c.key,id,revision,changes,reason,evidence)))
+    async def propose_ci_change(ctx:Context, id:str, revision:int, changes:amend.CI, reason:str, evidence:str, rule:str="") -> dict:
+        return await suggest(ctx,"propose_ci_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_ci_change(connect,c.tenant,c.subject,c.key,id,revision,changes,reason,evidence,rule)))
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "
-          "Read list_choices first, so that no location is recorded twice. list_gaps with kind unplaced has the devices without one, with their addresses. Ask your person once which network or which devices are where, and never conclude it from a name or an address alone.",True,card=("model","app"))
-    async def propose_locations(ctx:Context, reason:str, evidence:str, places:list[locations.Location]|None=None, there:list[locations.There]|None=None) -> dict:
+          "Read list_choices first: it has the locations that exist and the rules of this place. If a rule says where something is, give its ID as rule. list_gaps with kind unplaced has the devices without one, with their addresses. What no rule answers, ask your person once, such as which network is where. Never conclude it from a name or an address alone.",True,card=("model","app"))
+    async def propose_locations(ctx:Context, reason:str, evidence:str, places:list[locations.Location]|None=None, there:list[locations.There]|None=None, rule:str="") -> dict:
         def work(c):
             if len(places or []) > 30 or len(there or []) > locations.MOST:
                 raise HTTPException(422,f"At most 30 locations and {locations.MOST} CIs at once.")
-            return linked(c,"proposal",proposals.propose_locations(connect,c.tenant,c.subject,c.key,places or [],there or [],reason,evidence))
+            return linked(c,"proposal",proposals.propose_locations(connect,c.tenant,c.subject,c.key,places or [],there or [],reason,evidence,rule))
         return await suggest(ctx,"propose_locations","",work)
 
     @tool("point_out_same","Point out that two CIs are the same","Two CIs that describe one and the same thing under different names, such as “Picture album” and “Photo library”. one and other: their IDs. "
@@ -443,12 +443,15 @@ def build(connect):
     def handed(c, made):
         return linked(c,"article",made | dict(status="waiting",note="Not published. A person decides. Ask with get_proposal."))
 
-    @tool("propose_article","Propose a new article","A new draft about one or several CIs (items: their IDs from search). A person reads and accepts it.",True,card=("model","app"))
-    async def propose_article(ctx:Context, items:list[str], title:str, markdown:str, reason:str) -> dict:
+    @tool("propose_article","Propose a new article","A new draft about one or several CIs (items: their IDs from search). A person reads and accepts it. "
+          "rules: true only if your person wants to write down rules for assistants, such as which network is at which place. They need no items.",True,card=("model","app"))
+    async def propose_article(ctx:Context, title:str, markdown:str, reason:str, items:list[str]|None=None, rules:bool=False) -> dict:
         def work(c):
-            keys = about(items)
+            if rules and not c.person:
+                raise HTTPException(403,"Only the assistant of a person can suggest rules.")
+            keys = [] if rules and not items else about(items or [])
             made = record(author(c),checked(Article,revision=0,status="draft",title=title,markdown=markdown,note="Agent suggestion · "+reason,
-                          links=[dict(kind="item",ref=key) for key in keys]),connect,grant(c,keys))
+                          type="rules" if rules else None,links=[dict(kind="item",ref=key) for key in keys]),connect,grant(c,keys))
             return handed(c,made)
         return await suggest(ctx,"propose_article",(items or [""])[0][:64],work)
 
