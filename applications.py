@@ -18,7 +18,7 @@ import containers
 import mentions
 import public_names
 import signins
-from apps import appversions
+from apps import appversions, openrouter
 from integrations import current, manager
 import starter
 import versions
@@ -152,7 +152,17 @@ def provides(state, software, services, decided):
     # One application can do the work of several services. Whoever records them one by one is right as well.
     hits = [(k,starter.SET[k]) for k in dict.fromkeys([*direct,*(c for k in direct for c in starter.SET[k].get("covers",[]))])]
     return {s for s in services for k,r in hits
-            if decided.get(k) == s or (starter.tokens(r["name"]) | set(r["words"]) | set(r["signs"])) & starter.tokens(state["item"][s]["name"])}
+            if decided.get(k) == s or starter.telling(r) & starter.tokens(state["item"][s]["name"])}
+
+
+def typical(state, decided, key="", name="", purpose=""):
+    """The usual service for a program: the one that is here already, or a new one to fill in, and those that a person may mean instead."""
+    here = {k:state["item"][k] for k in usable(state)}
+    row = starter.SET.get(key) or dict(name=name,purpose=purpose)
+    item = starter.there(here,decided,key) if key else next((k for k,i in here.items() if i["name"].casefold() == name.casefold()),None)
+    near = [k for k in (starter.nearby(here,decided,key) if key else ()) if k != item]
+    return dict(key=key,name=row["name"],purpose=row["purpose"],kind=starter.CLASSES.get(key,SERVICES[0]),item=item or "",here=here[item]["name"] if item else "",
+                near=[dict(item=k,name=here[k]["name"]) for k in near])
 
 
 def installs(facts, software):
@@ -281,6 +291,13 @@ class New(Strict):
     name: str = Field(min_length=1,max_length=255)
     purpose: str = Field(min_length=1,max_length=1000)
     kind: str = Field(max_length=40)
+    # The entry of the list that it was proposed from. The next program of this kind is offered this service, whatever its name is.
+    typical: str = Field(default="",max_length=20)
+
+
+class Which(Strict):
+    machine: str = Field(min_length=1,max_length=128)
+    software: str = Field(min_length=1,max_length=120)
 
 
 class Named(Strict):
@@ -339,6 +356,8 @@ def save(db, user, n, row=None):
         raise HTTPException(422,"Choose what it is used for from the list.")
     if n.new_service and n.new_service.kind not in SERVICES:
         raise HTTPException(422,"Choose a business service or a technical service.")
+    if n.new_service and n.new_service.typical and n.new_service.typical not in starter.SET:
+        raise HTTPException(422,"This service is not on the list. Look at it again.")
     if n.item:
         if n.item not in {k["item"] for k in row["known"]}:
             raise HTTPException(422,"Choose one of the CIs that are offered.")
@@ -358,6 +377,8 @@ def save(db, user, n, row=None):
             raise HTTPException(409,f"There is a CI “{name}” already. Take another name for the new service.")
         services.append(change(db,user,state,Change(revision=state["revision"],kind="item",name=name,category=n.new_service.kind,reason=n.new_service.purpose),None)["ref"])
         state = snapshot(db,user.tenant)
+        if n.new_service.typical:
+            starter.settle(db,user,state,n.new_service.typical,services[-1],"added")
     wanted = [(item,"runs-on",n.machine)]+[(s,"depends-on",item) for s in services]
     for subject,kind,target in wanted:
         if (subject,target) not in edges(state,kind):
@@ -382,6 +403,11 @@ def save(db, user, n, row=None):
 
 
 def register_applications(app, identity, connect):
+    import purpose
+    from logs import known as names_of_people
+    from talk import ready
+    from usage import Meter
+
     def administrator(user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
@@ -400,13 +426,18 @@ def register_applications(app, identity, connect):
             out = [dict(machine=m,machine_name=name(m),software=s) for m,s in sorted(choices(db,user.tenant))]
             # Names of websites that nobody decided about are for administrators, as everywhere.
             rows = clear(state,open_ones(db,user.tenant,state)) if boss else []
+            decided, spoken = starter.decisions(db,user.tenant), names_of_people(db,user.tenant) if boss else None
+            model = ready(db,user.tenant) if boss else None
             for r in rows:
+                key = purpose.SIGNS.get(purpose.sign_of(r["software"]))
+                r["typical"] = typical(state,decided,key) if key and not any(s["chosen"] for s in r["services"]) else None
+                r["private"] = purpose.private(state,spoken,r["software"])
                 r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
             lost = containers.running(db,user.tenant,state)[1] if boss else []
             people = signins.known(db,user.tenant) if boss else {}
             where = public_names.known(db,user.tenant,state) if people else {}
             nowhere = sorted({r["name"] for n,r in people.items() if n not in where and n not in written(state)},key=str.casefold)
-            return dict(on=current(db,user.tenant,APP)["enabled"],nowhere=nowhere,containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
+            return dict(ai=dict(model=model["settings"].get("model",""),question=purpose.question(["…"])) if model else None,on=current(db,user.tenant,APP)["enabled"],nowhere=nowhere,containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
 
     @app.post("/inventory/applications")
     def accept(n:Named,user=Depends(administrator)):
@@ -416,6 +447,26 @@ def register_applications(app, identity, connect):
         import dots
         dots.later(connect,user.tenant)
         return made
+
+    @app.post("/inventory/applications/typical")
+    def ask(w:Which,user=Depends(administrator)):
+        """Asks the connected model what an unknown program is. It gets the name of the program and nothing about this place. Nothing is saved."""
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            if not any((r["machine"],r["software"]) == (w.machine,w.software) for r in open_ones(db,user.tenant,state)):
+                raise HTTPException(409,"This was decided meanwhile. Look at it again.")
+            if purpose.private(state,names_of_people(db,user.tenant),w.software):
+                raise HTTPException(422,"This word is part of a name here, so it is not sent. Say yourself what it is there for.")
+            decided, model = starter.decisions(db,user.tenant), ready(db,user.tenant)
+        if not model:
+            raise HTTPException(409,"No language model is connected. Say yourself what it is there for.")
+        meter = Meter(connect,user,"purpose")
+        try:
+            found = purpose.usable(openrouter.generate(model["settings"],purpose.question([w.software]),limit=900,meter=meter),[w.software])["products"]
+        except (ValueError,TypeError,KeyError,IndexError,AttributeError,httpx.HTTPError):
+            raise HTTPException(502,meter.explain("The model gave no useful answer. Say yourself what it is there for.")) from None
+        p = found[0] if found else dict(service="",new="",purpose="")
+        return dict(typical=typical(state,decided,p["service"],p["new"],p["purpose"]) if p["service"] or p["new"] and p["purpose"] else None,cost=meter.note)
 
     @app.post("/inventory/applications/several")
     def accept_several(m:Many,user=Depends(administrator)):

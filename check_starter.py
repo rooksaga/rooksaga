@@ -44,6 +44,9 @@ for key,row in starter.SET.items():
     assert starter.CLASSES[key] in ("Business service","Technical service") and all(s == "".join(starter.re.split("[^a-z0-9]",s)) for s in row["signs"]), key
 assert starter.tokens("photos01") == {"photos01","photos"} and "homeassistant" in starter.tokens("home-assistant") and "n8n" in starter.tokens("n8n-02")
 
+# "And" in two names is no reason to take one for the other.
+two = dict(a=dict(name="Films and music"),b=dict(name="Contacts of the club")); assert starter.there(two,{},"calendar") == "b" and starter.there(two,{},"media") == "a" and starter.there(two,{},"network") is None
+
 assert offered() == {}
 call("GET","/starter",code=403,by="visitor"); call("POST","/starter",dict(revision=0,choices=[]),403,by="visitor")
 cloud = item("nextcloud01"); pictures = item("Attic box",automation_roles="immich, base"); paper = item("Paper shelf",category="Host",hostname="archive.club.example")

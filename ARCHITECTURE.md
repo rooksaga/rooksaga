@@ -233,6 +233,10 @@ accepts the list with one click, and a service that exists already is connected 
 not created again. A decision is kept in `starter_decision`. A declined service
 comes back only when something new speaks for it.
 
+The same list proposes the service of a program that was found on a machine (`applications.typical`). What is here
+already comes first, then what is near it. For a program that the list does not know, a person can ask the connected
+model. It gets the name of the program and the list, and Rooksaga compares the answer with the services here.
+
 ## Questions to people
 
 `model/questions.json` says what people should be able to say about a service. Each question names what its answer

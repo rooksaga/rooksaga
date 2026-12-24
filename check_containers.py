@@ -17,6 +17,7 @@ os.environ.update(LOKI_PRIVATE_DIR=folder.name,AUTH_PLUGIN="basic",APP_STORE_ADM
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
 import containers
 import dots
+import starter
 from api import app, connect
 
 # How names belong together, without a database.
@@ -146,6 +147,42 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     # No answer keeps what was known, says so on the page, and is tried again later.
     down.add(1); containers.refresh(connect,tenant,"loki",loki,force=True); assert show()["containers"] == "failed" and ("Grafana","hut") in found(); down.clear()
     assert "secret address" not in json.dumps(show())
+    # The usual service of a program is proposed, and what is here already comes first.
+    WROTE.update({("south","onlyoffice"):range(9),("hut","collabora"):range(9),("north","starbook"):range(9),("south","hut-helper"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
+    shed = save(name="File shed",category="Business service"); count = lambda:len(call("GET","/inventory")["item"]); had = count(); by = lambda:{r["software"].casefold():r for r in show()["applications"]}
+    usual = by()["onlyoffice"]["typical"]
+    assert usual == dict(key="collaboration",name="Collaboration",purpose=starter.SET["collaboration"]["purpose"],kind="Business service",item="",here="",near=[dict(item=shed,name="File shed")]), usual
+    # Whoever calls it something else types the name once. The next program of the same kind is offered that one.
+    new = dict(name="Club cloud",purpose=usual["purpose"],kind=usual["kind"],typical="collaboration")
+    office = dict(machine=south,software=by()["onlyoffice"]["software"],name="Office of the club",purpose="Letters")
+    call("POST","/inventory/applications",dict(office,new_service=dict(new,typical="spaceships")),422); assert count() == had
+    call("POST","/inventory/applications",dict(office,new_service=new)); assert ("Club cloud","depends-on","Office of the club") in edges()
+    usual = by()["collabora"]["typical"]; assert (usual["here"],[n["name"] for n in usual["near"]]) == ("Club cloud",["File shed"]), usual
+    assert usual["item"] == next(k for k,i in call("GET","/inventory")["item"].items() if i["name"] == "Club cloud")
+
+    # A program that is not on the list: a person can ask the model. It gets the name of the program and nothing about this place.
+    ask, book = lambda r,code=200,by="guide":call("POST","/inventory/applications/typical",dict(machine=r["machine"],software=r["software"]),code,by), by()["starbook"]
+    assert book["typical"] is None and not book["private"] and show()["ai"] is None and "No language model" in ask(book,409)["detail"]
+    import talk
+    from apps import openrouter
+    sent, script, current = [], [], talk.current
+    def model(settings, prompt, limit, meter):
+        sent.append(prompt); answer = script.pop(0)
+        if isinstance(answer,Exception):
+            raise answer
+        return answer if isinstance(answer,str) else json.dumps(dict(words=[dict(dict(word=book["software"],product=True,name="StarBook"),**answer)]))
+    with patch.object(talk,"current",lambda db,t,k:dict(enabled=True,revision=3,settings=dict(model="club/owl"))), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
+        had = count(); assert show()["ai"]["model"] == "club/owl" and not sent, "looking asks nobody"
+        ask(book,403,"reader"); hidden = by()["hut-helper"]; assert hidden["private"]; assert "not sent" in ask(hidden,422)["detail"] and not sent
+        script.append(dict(service="collaboration")); assert ask(book)["typical"]["here"] == "Club cloud"
+        assert "- "+book["software"] in sent[0] and not [w for w in ("north","south","hut","Club cloud","File shed","Immich",tenant) if w in sent[0].split("List:")[0]], sent[0]
+        script.append(dict(service="",new="Observation diary",purpose="Members write down what they saw")); r = ask(book)["typical"]; assert (r["name"],r["item"],r["near"],r["kind"]) == ("Observation diary","",[],"Business service")
+        script.append(dict(service="",new="file shed",purpose="x")); assert ask(book)["typical"]["item"] == shed, "a service with this name is here already"
+        script.append(dict(product=False)); assert ask(book)["typical"] is None
+        for wrong in ("no idea",httpx.ReadTimeout("secret")):
+            script.append(wrong); assert "secret" not in ask(book,502)["detail"]
+        assert count() == had, "asking saves nothing"
+
     # Not needed is remembered. Without the checkmark nothing is asked, and nothing is suggested. What was saved stays.
     call("POST","/inventory/applications/leave",dict(machine=hut,software="Grafana",left_out=True)); assert ("Grafana","hut") not in found()
     tick(False); seen.clear(); assert containers.tick(connect) == 0 and not seen and {k for k in found()} == {("Nextcloud","hut")} and ("Photos","depends-on","Immich") in edges()

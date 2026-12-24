@@ -28,6 +28,7 @@ async function applicationsView(root,note='',answers=[]){
  }
  const save=async(p,body)=>api('/inventory/applications',{machine:p.machine,software:p.software,...body})
  function form(el,p){
+  let drop=()=>{}
   sure(add(el,'p'),'observed',applicationSays(p))
   add(el,'p','Saved as a software instance, one installed copy with its own version.'+(p.names.length?' '+p.source+' says that the name leads to '+p.machine_name+'.':''),'hint')
   if(p.beside.length)add(el,'p','Also on this machine: '+p.beside.join(', ')+'. If this is the same under another name, press “Not needed”.')
@@ -37,6 +38,7 @@ async function applicationsView(root,note='',answers=[]){
    known=field('Is it here already?','select');add(known,'option','No, create it').value=''
    for(const c of p.known)add(known,'option','Yes, '+c.name).value=c.item
   }
+  const idea=add(el,'div');idea.setAttribute('role','status')
   const name=field('Name');name.value=p.name
   const purpose=field('What is it there for?');purpose.value=p.purpose
   const use=field('Used for','select');add(use,'option','Not decided yet').value='';for(const [k,text] of Object.entries(d.uses))add(use,'option',text).value=k
@@ -45,10 +47,12 @@ async function applicationsView(root,note='',answers=[]){
   if(p.services.length)add(el,'p','Which services use '+p.software+'? They then depend on '+p.software+' instead of '+p.machine_name+' directly.')
   const picks=p.services.map(s=>{const c=field(s.name+' depends on it');c.type='checkbox';c.checked=s.chosen;c.value=s.item;return c})
   // Nothing says which service uses it, so a person can take any that exists.
+  let more
   const free=(d.services||[]).filter(s=>!p.services.some(x=>x.item===s.item))
   if(free.length){
-   const more=field(p.services.length?'Another service that depends on it':'Which service depends on it?','select');add(more,'option','Choose a service …').value='';for(const s of free)add(more,'option',s.name).value=s.item
+   more=field(p.services.length?'Another service that depends on it':'Which service depends on it?','select');add(more,'option','Choose a service …').value='';for(const s of free)add(more,'option',s.name).value=s.item
    more.onchange=()=>{
+    drop()
     const s=free.find(x=>x.item===more.value);if(!s)return
     const c=field(s.name+' depends on it');c.type='checkbox';c.checked=true;c.value=s.item;more.parentElement.before(c.parentElement);picks.push(c)
     more.selectedOptions[0].remove();more.value='';if(more.options.length===1)more.parentElement.hidden=true
@@ -60,6 +64,36 @@ async function applicationsView(root,note='',answers=[]){
   service.maxLength=255;lose.maxLength=1000
   for(const [v,l] of [['Business service','Business service, people use it'],['Technical service','Technical service, other programs use it']])add(kind,'option',l).value=v
   add(extra,'p','Leave both fields empty if there is no new service.','hint')
+  // What a program is usually there for. It only fills in the form, and says where it comes from.
+  let entry=''
+  function propose(t,by){
+   idea.replaceChildren();entry='';if(!purpose.value)purpose.value=t.purpose
+   const usual='Programs like '+p.software+' usually belong to the service “'+t.name+'”. ',take=(item,text)=>{
+    const there=picks.find(c=>c.value===item);if(there)there.checked=true;else if(more){more.value=item;more.onchange()}
+    idea.replaceChildren();add(idea,'p',text)
+   }
+   if(t.item)take(t.item,usual+(t.here===t.name?'You have it already, and it is ticked.':'Here that is “'+t.here+'”, and it is ticked.'))
+   else{
+    service.value=t.name;lose.value=t.purpose;kind.value=t.kind;extra.open=true;entry=t.key
+    add(idea,'p',usual+'You do not have it yet, so it is filled in below as a new one. If you call it something else, change the name.')
+    drop=sure=>{if(entry!==t.key||!sure&&service.value!==t.name)return;service.value=lose.value='';entry='';extra.open=false;idea.replaceChildren()}
+    if(t.near.length){add(idea,'p','Or does it belong to one that you have?');const row=add(idea,'div','','tools');for(const s of t.near)button(row,'Use '+s.name,()=>{drop(true);take(s.item,'“'+s.name+'” is ticked, and no new service is made.')})}
+   }
+   if(by)add(idea,'small',by)
+  }
+  if(p.typical)propose(p.typical)
+  else if(d.ai&&!p.services.some(s=>s.chosen)){
+   if(p.private)add(idea,'small','“'+p.software+'” is also part of a name here, so the AI is not asked about it.')
+   else{
+    const row=add(idea,'div','','tools'),ask=button(row,'Ask AI what it is',async()=>{
+     ask.disabled=true;ask.textContent='Asking …'
+     try{const a=await api('/inventory/applications/typical',{machine:p.machine,software:p.software});if(a.typical)propose(a.typical,'Proposed by AI, check it. '+(a.cost||''));else{idea.replaceChildren();add(idea,'p','The AI does not know this program. Say yourself what it is there for.')}}
+     catch(e){idea.replaceChildren();add(idea,'p',e.message,'tag')}
+    })
+    add(idea,'small','Sends only the name “'+p.software+'” to '+(d.ai.model||'the connected model')+', and nothing about this place.')
+    const all=add(idea,'details');add(all,'summary','See the whole text');add(all,'pre',d.ai.question.replace('…',p.software),'way').tabIndex=0
+   }
+  }
   if(p.articles.length)add(el,'p',p.articles.length===1?'One article names '+p.software+'. Tick it to link it.':p.articles.length+' articles name '+p.software+'. Tick those that are about it.')
   const reads=p.articles.map(a=>{const c=field(a.title+' · '+a.why);c.type='checkbox';c.checked=a.why==='named in the title';c.value=a.article;return c})
   const row=add(el,'div','','tools')
@@ -68,7 +102,7 @@ async function applicationsView(root,note='',answers=[]){
    const begun=service.value.trim()||lose.value.trim()
    if(begun){extra.open=true;if(missing([service,lose])){for(const x of row.querySelectorAll('button'))x.disabled=false;return}}
    const services=picks.filter(c=>c.checked).map(c=>c.value)
-   const made=await save(p,{services,...(begun?{new_service:{name:service.value.trim(),purpose:lose.value.trim(),kind:kind.value}}:{}),articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
+   const made=await save(p,{services,...(begun?{new_service:{name:service.value.trim(),purpose:lose.value.trim(),kind:kind.value,typical:entry}}:{}),articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
    await again((known?.value?p.known.find(k=>k.item===known.value).name:name.value.trim())+' is saved. It runs on '+p.machine_name+(made.services?', and '+made.services+(made.services===1?' service depends':' services depend')+' on it.':'.')+(made.articles?' '+made.articles+(made.articles===1?' article is':' articles are')+' linked.':''),made.answers)
   }))
   button(row,'Not needed',act(el,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:true});await again('Noted. It is not asked again.')}))
