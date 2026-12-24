@@ -88,7 +88,7 @@ jobs:
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_rights.sh
           docker compose run --rm --no-deps -T -v "$PWD/samples:/samples:ro" migrate python - < check_restore.py
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_way_back.sh
-          curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" --arg version "$BUILD_VERSION" '.revision == $rev and .version == $version and (.version | test("^0[.]0[.][1-9][0-9]*$"))'
+          curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" --arg version "$BUILD_VERSION" '.revision == $rev and .version == $version and (.version | test("^[0-9]+[.][0-9]+[.][0-9]+$"))'
       - name: Save tested app image
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
         run: |

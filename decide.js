@@ -81,7 +81,7 @@ async function decideView(root,only=''){
  }
  for(const k of kinds){
   const part=parts[k]=add(body,'section');add(part,'h2',KINDS[k]);add(part,'p',WORDS.pages[k].says,'hint')
-  const box=add(part,'div');box.tell=n=>{part.touched||=settled;count[k]=n;if(root.isConnected)draw()}
+  const box=add(part,'div');box.tell=n=>{part.touched||=settled||count[k]>0;count[k]=n;if(root.isConnected)draw()}
  }
  draw()
  // One kind that fails does not take the others with it. Its own message says what happened.
