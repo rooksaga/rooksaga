@@ -1,0 +1,87 @@
+"""An invented observatory club wrote some things down twice. Rooksaga finds them, joins them after a yes, and leaves real pairs alone."""
+import json
+import os
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+tenant, login = uuid4().hex, uuid4().hex
+os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
+    {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
+from api import app, connect
+
+client = TestClient(app)
+
+
+def call(method, path, body=None, code=200, by="guide"):
+    r = client.request(method,path,auth=(by,login),headers={"X-Rooksaga":"1"},json=body)
+    assert r.status_code == code, (method,path,r.status_code,r.text[:300])
+    return r.json()
+
+
+def save(kind="item", **body):
+    return call("POST","/inventory",dict(dict(reason="Checked"),**body,kind=kind,revision=call("GET","/inventory")["revision"])).get("ref")
+
+
+tie = lambda s,name,t:save("relation",subject=s,target=t,name=name)
+show = lambda by="guide":call("GET","/inventory/doubles",by=by)["pairs"]
+seen = lambda:{(p["goes"]["name"],p["stays"]["name"]) for p in show()}
+pair = lambda p:dict(goes=p["goes"]["item"],stays=p["stays"]["item"])
+
+
+def edges():
+    s = call("GET","/inventory"); n = lambda k:s["item"][k]["name"]
+    return {(n(e["subject"]),e["name"],n(e["target"])) for e in s["relation"].values() if e["active"]}
+
+
+call("GET","/auth/me"); guide = next(k for k,e in call("GET","/knowledge/articles")["directory"].items() if e["name"] == "guide")
+north, old = save(name="north01",category="Virtual machine"), save(name="north",category="Virtual machine")
+site, door, help_ = (save(name=n,category=c) for n,c in (("Club website","Business service"),("Sign-in","Technical service"),("Star chat","Business service")))
+# The same application three times: without a machine, on the new one and on the old one.
+plain, here, there = save(name="Page Maker",category="Application",reason="Writes the pages"), save(name="Page Maker on north01",category="Software instance"), save(name="Page on north",category="Software instance")
+tie(here,"runs on",north); tie(there,"runs on",old)
+for a in (plain,here,there): tie(site,"depends on",a)
+tie(plain,"supports",site); tie(help_,"depends on",plain); tie(plain,"depends on",door)
+
+# Only the one that says nothing about its machine is the same thing. A reader is not asked.
+one, = show(); assert (one["goes"]["name"],one["stays"]["name"]) == ("Page Maker","Page Maker on north01") and one["why"] == ["the same name, without the machine in it"], one
+assert one["stays"]["runs_on"] == ["north01"] and one["left"] == [] and sorted(one["moves"]) == ["Page Maker on north01 depends on Sign-in","Star chat depends on Page Maker on north01"], one
+assert show("reader") == [] and call("POST","/inventory/doubles/join",pair(one),403,"reader")
+# Both pages point to each other, so nobody misses what is written on the other one.
+assert call("GET",f"/inventory/dots/{plain}",by="reader")["twin"] == dict(item=here,name="Page Maker on north01") and call("GET",f"/inventory/dots/{here}")["twin"]["item"] == plain and call("GET",f"/inventory/dots/{north}")["twin"] is None
+assert any(t["key"] == "same:twice" and t["count"] == 1 for t in call("GET","/tasks")["tasks"])
+
+# What cannot be moved is named, and nothing is joined before.
+article = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Write a page",markdown="Press New.",steward=guide,links=[dict(kind="item",ref=plain)]))["article"]
+assert show()[0]["left"] == ["The article “Write a page” is about it."]; before = edges()
+assert "Write a page" in call("POST","/inventory/doubles/join",pair(one),422)["detail"] and edges() == before
+call("POST","/knowledge/articles",dict(article=article,revision=1,status="published",title="Write a page",markdown="Press New.",steward=guide,links=[dict(kind="item",ref=here)]))
+
+# One yes: the connections move, nothing is said twice, and the other one is retired with its history.
+done = call("POST","/inventory/doubles/join",pair(one)); assert done["retired"] == "Page Maker" and sorted(done["moved"]) == sorted(one["moves"]), done
+assert edges() == {("Page Maker on north01","runs-on","north01"),("Page on north","runs-on","north"),("Club website","depends-on","Page Maker on north01"),("Club website","depends-on","Page on north"),
+                   ("Star chat","depends-on","Page Maker on north01"),("Page Maker on north01","depends-on","Sign-in")}, edges()
+gone = call("GET","/inventory")["item"][plain]; assert gone["life"]["state"] == "retired" and "written down twice" in gone["life"]["reason"] and gone["reason"] == "Writes the pages"
+assert show() == [] and call("POST","/inventory/doubles/join",pair(one),409) and call("GET",f"/inventory/dots/{here}")["twin"] is None
+
+# Two installations on two machines, a part with the same name, another family, and three of a kind are no mistake.
+south = save(name="south01",category="Host"); two = save(name="Page Maker on south01",category="Software instance"); tie(two,"runs on",south)
+save(name="Page Maker",category="Software component"); save(name="Page Maker",category="Network device")
+for n in ("lens 1","lens 2"): save(name=n,category="Host")
+for _ in range(3): save(name="Dome lamp",category="Connected device")
+assert show() == [], seen()
+
+# The same number is a clear sign, also with another name. A person says that they are two, and is not asked again.
+a, b = save(name="Box in the shed",category="Host",fields=dict(serial="STAR-0001")), save(name="shed01",category="Storage system",fields=dict(serial="star-0001"))
+p, = show(); assert p["why"] == ["the same serial number"] and {p["goes"]["item"],p["stays"]["item"]} == {a,b}
+call("POST","/inventory/doubles/apart",pair(p),403,"reader"); call("POST","/inventory/doubles/apart",pair(p)); assert show() == []
+
+# A fact that only the other one has is never lost.
+x, y = save(name="Rain gauge",category="Connected device",fields=dict(model="RG-1")), save(name="rain-gauge",category="Connected device"); tie(y,"depends on",north)
+p, = show(); assert p["goes"]["item"] == x and "RG-1" in p["left"][0] and p["why"] == ["the same words in the name"], p
+
+# The copy on a machine that is switched off is found by its words, although nobody knows this product.
+from datetime import date, timedelta
+call("POST","/inventory",dict(kind="item",action="life",ref=old,life="dormant",until=str(date.today()+timedelta(days=60)),party=guide,reason="Moved",revision=call("GET","/inventory")["revision"]))
+r, = call("GET","/inventory/advice")["odd"]; assert r["what"] == "Club website depends on Page on north" and "Page Maker on north01 is the same application" in r["says"] and r["do"] == "Remove this one", r
+print("PASS one thing written down twice is found, joined after a yes, and real pairs are left alone")

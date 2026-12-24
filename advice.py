@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import care
+import doubles
 import starter
 from discovery import digest
 from integrations import manager
@@ -51,6 +52,11 @@ class Look:
         said = str(self.state["item"][key]["fields"].get("software") or "").casefold()
         machine = set().union(set(),*(starter.tokens(self.name(h)) for h in self.hosts(key)))
         return ({said} if said else set()) | (starter.tokens(self.name(key))-machine) & SIGNS
+
+    def alike(self, a, b):
+        """Whether two programs have the same words in the name, without their machines. One may say more: “Mail” and “Mail server”."""
+        one, two = ({w for w in doubles.words(self.name(k)) if w not in doubles.JOINS}-{w for h in self.hosts(k) for w in doubles.words(self.name(h))} for k in (a,b))
+        return bool(one and two and (one <= two or two <= one))
 
     def away(self, key):
         """Why this one is not in use: its own state, or that of the machine it runs on."""
@@ -94,7 +100,8 @@ def advise(look, subject, name, target):
         text = SAYS[rule]["says"].format(**names,**more,new=look.name(new))+" "+SAYS[rule]["there" if have else "other"].format(**names,new=look.name(new))
         found.append(row(look,rule,edge,[subject,target,new],text,None if have else (subject,"depends-on",new),do="" if have and not there else "Remove this one" if have else "Use "+look.name(new)+" instead"))
     if name == "depends-on" and "Software" in other and (state := look.away(target)):
-        same = [k for k in look.state["item"] if k != target and "Software" in look.family(k) and not look.away(k) and look.hosts(k) and look.product(k) & look.product(target)]
+        same = [k for k in look.state["item"] if k != target and "Software" in look.family(k) and not look.away(k) and look.hosts(k)
+                and (look.product(k) & look.product(target) or (subject,"depends-on",k) in look.all and look.alike(k,target))]
         # Only one that is in use can be meant. Among several, one that is connected already.
         new = [k for k in same if (subject,"depends-on",k) in look.all] or (same if len(same) == 1 else [])
         if new:

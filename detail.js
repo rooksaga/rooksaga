@@ -165,9 +165,11 @@ function detailPanel(parent,g,actions){
   value(list,'Status',statusText(n))
   // Where people open it. The machine below may serve many names, so only its own ones stand here.
   if(n.kind==='item'){
-   const title=add(list,'dt','Web address'),open=add(list,'dd');title.hidden=open.hidden=true
+   const twin=document.createElement('p'),title=add(list,'dt','Web address'),open=add(list,'dd');title.hidden=open.hidden=twin.hidden=true;list.before(twin)
    staticFacts(key.slice(5),d=>{
-    open.replaceChildren()
+    open.replaceChildren();twin.replaceChildren();twin.hidden=!d.twin
+    // What somebody looks for here may be written there.
+    if(d.twin){add(twin,'span','This looks like the same as “'+d.twin.name+'”. What is missing here may be there. ');button(twin,'Open '+d.twin.name,()=>show('Inventory','Items',d.twin.item),'quiet');if(myRole==='administrator')button(twin,'Decide',()=>show('Duplicates'),'quiet')}
     const names=d.facts.filter(f=>f.attribute==='web_addresses'&&f.state==='seen').flatMap(f=>f.value.split(/,\s*/)).filter((x,i,all)=>/^(https?:\/\/)?[a-z0-9.-]+(:\d+)?(\/\S*)?$/i.test(x)&&all.indexOf(x)===i)
     // One application can serve many websites. The first ones are enough at a glance.
     const rest=names.length>5?document.createElement('details'):null;if(rest)add(rest,'summary',names.length-4+' more')

@@ -365,6 +365,10 @@ def found(db, tenant, user):
     if old:
         task("same:old",old,"identity","Replaced machines?",f"{old} {'machine is' if old == 1 else 'machines are'} switched off, and one with almost the same name runs. {'Is it' if old == 1 else 'Are they'} still needed?",
              None,None,"Machines without a responsible person",count=old,page="Identity review",administrators=True)
+    from doubles import open_pairs as doubles
+    if twins := len(doubles(db,tenant,state)):
+        task("same:twice",twins,"identity","Written down twice?",f"{twins} {'pair of CIs looks' if twins == 1 else 'pairs of CIs look'} like the same thing. Join them, or say that both are needed.",
+             None,None,"Records that may be the same have no owner yet",count=twins,page="Identity review",administrators=True)
     for key,n,page in (("same:evidence",len(pairs),"Identity review"),("same:graph",len(graph["candidates"]),"Graph")):
         if n:
             task(key,n,"identity","Possible duplicates",f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?",

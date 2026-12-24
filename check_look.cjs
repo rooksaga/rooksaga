@@ -317,7 +317,17 @@ async function habits(b){
  if(!says.includes('Photos needs observatory/box to work.')||!says.includes('Better: Photos depends on Sky Album')||!await twist.locator('button:text-is("Use Sky Album instead")').count())say('Advice','does not say what would be better: '+says)
  if(process.env.LOOK_SHOTS){const was=p.viewportSize();await p.setViewportSize({width:390,height:844});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Advice','is wider than a phone');await twist.screenshot({path:process.env.LOOK_SHOTS+'/advice-390.png'});await p.setViewportSize(was)}
  await twist.locator('button:text-is("It is right like this")').click();await p.locator('text=You said these are right · 1').waitFor();if(calledRight?.answer!=='fine'||calledRight.mark!=='m1')say('Advice','does not remember that it is right')
- await p.unroute('**/inventory/advice');await p.evaluate(()=>show('Applications'))
+ await p.unroute('**/inventory/advice')
+ // One thing that was written down twice: what stays, what moves, and one button. What cannot be moved is named instead.
+ const once=(item,name,kind,runs_on,connections,tools)=>({item,name,kind,purpose:'',runs_on,connections,tools}),album=once('a','Sky Album','Application',[],2,0),onBox=once('b','Sky Album on observatory/box','Software instance',['observatory/box'],3,1)
+ let joined=null;await p.route('**/inventory/doubles**',r=>{if(r.request().method()==='POST'){joined=r.request().postDataJSON();return r.fulfill({json:{stays:onBox.name,retired:album.name,moved:['x']}})}
+  return r.fulfill({json:{manager:true,pairs:joined?[]:[{goes:album,stays:onBox,why:['the same name, without the machine in it'],moves:['Photos depends on Sky Album on observatory/box'],left:[]},{goes:once('c','Lens','Host',[],0,0),stays:once('d','lens','Host',[],1,2),why:['the same name'],moves:[],left:['The article “Clean the lens” is about it.']}]}})})
+ await p.evaluate(()=>show('Duplicates'));const twice=p.locator('.decide article:has-text("Sky Album and Sky Album on observatory/box")').first(),stuck=p.locator('.decide article:has-text("Clean the lens")').first();await twice.waitFor();const both=await twice.innerText()
+ if(!both.includes('runs on observatory/box · 3 connections · known to 1 record of your tools')||!both.includes('Added to it: Photos depends on Sky Album on observatory/box.')||!both.includes('you can restore it'))say('Duplicates','does not say what happens: '+both)
+ if(await stuck.locator('button:has-text("It is the same")').count()||!(await stuck.innerText()).includes('look at this first'))say('Duplicates','offers to join although something is left')
+ if(process.env.LOOK_SHOTS){const was=p.viewportSize();for(const w of [390,1280]){await p.setViewportSize({width:w,height:844});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Duplicates','is wider than the window of '+w);await p.screenshot({path:process.env.LOOK_SHOTS+'/doubles-'+w+'.png'})}await p.setViewportSize(was)}
+ await twice.locator('button:text-is("It is the same, keep Sky Album on observatory/box")').click();await p.locator('text=Joined. “Sky Album on observatory/box” stays').waitFor();if(joined?.goes!=='a'||joined.stays!=='b')say('Duplicates','joins the wrong way')
+ await p.unroute('**/inventory/doubles**');await p.evaluate(()=>show('Applications'))
  // Names that only lead somewhere are no question. They are not ticked, not counted and folded away.
  await p.evaluate(()=>{const box=document.createElement('section');box.id='names-test';document.querySelector('.decide').append(box)
   const r=(ref,name,source,raw)=>({ref,name,source,raw,category:'Proxy route',fields:raw,state:{}})
@@ -562,9 +572,10 @@ async function habits(b){
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/renamed-'+w+'.png'})
  }
  // Where people open an application stands on its first page, as a link.
- await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[{attribute:'web_addresses',value:'album.example.org, https://rented.example.net/mail, javascript:alert(1), c.example.org, d.example.org, e.example.org, f.example.org',source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false}],connections:[],unread:[],demand:[]}}))
+ await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[{attribute:'web_addresses',value:'album.example.org, https://rented.example.net/mail, javascript:alert(1), c.example.org, d.example.org, e.example.org, f.example.org',source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false}],twin:{item:'x',name:'Sky Album on observatory/box'},connections:[],unread:[],demand:[]}}))
  for(const [width,height] of [[1280,800],[390,844]]){
   await p.setViewportSize({width,height});await p.evaluate(async()=>{const d=await api('/inventory');staticFacts.forget();show('Map',{key:'item:'+Object.keys(d.item)[0]})});await p.waitForSelector('svg.map .node.centre');if(!await p.locator('main dt:text-is("Web address")').count())await p.locator('svg.map .node.centre').click()
+  await p.locator('text=This looks like the same as “Sky Album on observatory/box”').first().waitFor().catch(()=>say('Details','does not point to the other record at '+width));if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/twin-'+width+'.png'})
   const link=p.locator('dd a[href="https://album.example.org"]').first();await link.waitFor().catch(()=>say('Details','does not show the web address at '+width));const all=await p.locator('dd a[target=_blank]').evaluateAll(x=>x.map(a=>a.getAttribute('href')));if(all.some(h=>!h.startsWith('https://'))||!all.includes('https://rented.example.net/mail')||!await p.locator('dd summary:text-is("2 more")').count())say('Details','writes the addresses wrongly: '+all.join(' '));if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/address-'+width+'.png'})
   if(width===390)await p.locator('button:text-is("Close")').first().click().catch(()=>{})
  }
