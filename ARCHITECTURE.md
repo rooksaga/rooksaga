@@ -170,6 +170,11 @@ a target design is complete.
   the checksums of the database steps. A restore takes the same steps, puts the rows in, and then takes the
   later steps, so there is no second way to convert old data. A step that does more than add needs a
   kept build of the version before it, named in RESTORE.md.
+- **Emergency access.** `emergency.py` is the only way in beside the chosen sign-in. A command on
+  the server opens it with a code for one use, and one browser is an administrator for an hour. It works
+  without any sign-in service. Code and session are kept as checksums and are in no backup. Every
+  administrator sees for seven days that it was used. Without accounts or provider settings the
+  application starts and lets nobody in. Wrong settings stop the start.
 - **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
   lies in a volume of its own. The database, exports and logs never hold a key or a private
   file. APP_STORE.md, "Encrypted keys", has the states and the way back.

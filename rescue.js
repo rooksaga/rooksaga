@@ -9,7 +9,7 @@ async function rescueView(root,note=''){
  // Three kinds of file. Each says its own risk before it is chosen, and an open file asks once more.
  const kinds={
   encrypted:['Encrypted, with passwords (recommended)','Only your recovery key opens it, and a restore brings everything back. If you lose the key, nobody can open the backup, not even the makers of Rooksaga.'],
-  open:['Not encrypted, without passwords','You need no key. Whoever gets the file can read your devices, addresses, articles, contracts and people. After a restore you set up the sign-in and connect the apps again.',
+  open:['Not encrypted, without passwords','You need no key. Whoever gets the file can read your devices, addresses, articles, contracts and people. After a restore you open emergency access on the server, set up the sign-in and connect the apps again.',
    'Whoever gets this file can read your devices, addresses, articles, contracts and people. Passwords are left out. Continue without encryption?'],
   'open-with-passwords':['Not encrypted, with passwords','You need no key, and a restore brings everything back. Whoever gets the file can read everything and get into your connected systems at once.',
    'This file holds the passwords to your connected systems, and nothing protects it. Whoever finds it can use them at once. Keep it only where you alone can open it. Continue all the same?']}
@@ -62,5 +62,5 @@ async function rescueView(root,note=''){
   add(root,'p','Rooksaga knows that it sent the file. It cannot know whether you still have it.','hint')}
  if(locked){const k=step('Do you still have the key?','Last checked '+date(d.checked.at)+' by '+personName(d.checked.actor)+'. Try it once a year.')
  enter(k,'Check the key');button(add(k,'div','','tools'),'Make a new key',make)}
- add(root,'p','To restore, you need a new, empty installation, the file'+(locked?' and the key':'')+'. RESTORE.md, which comes with Rooksaga, has each step.','hint')
+ add(root,'p','To restore, you need a new, empty installation'+(locked?', the file and the key':' and the file')+'. RESTORE.md, which comes with Rooksaga, has each step.','hint')
 }
