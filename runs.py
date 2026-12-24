@@ -61,10 +61,13 @@ def absent(db, tenant, state, provider, connection):
     """Records missing from the latest complete run, how often in a row, and when they were last returned."""
     latest = db.execute("""SELECT missing FROM discovery_run WHERE tenant=%s AND provider=%s AND connection=%s
         AND outcome='complete' AND trigger<>'agent' ORDER BY id DESC LIMIT 1""",(tenant,provider,connection)).fetchone()
-    result = []
-    for ref in latest["missing"] if latest else []:
+    result, gone = [], set(latest["missing"] if latest else [])
+    # The same source still returns the CI, only under another name. Then the earlier record is no news.
+    still = {(state["link"][ref]["target"],row["source"]) for ref,row in state["source"].items() if ref not in gone and state["link"].get(ref,{}).get("target")
+             and row.get("provider","").casefold()==provider and row.get("instance")==(connection or row.get("instance"))}
+    for ref in sorted(gone):
         target = state["link"].get(ref,{}).get("target")
-        if not target or state["item"][target].get("life",{}).get("state")=="retired":
+        if not target or state["item"][target].get("life",{}).get("state")=="retired" or (target,state["source"][ref]["source"]) in still:
             continue
         seen = db.execute("""SELECT id,finished_at FROM discovery_run WHERE tenant=%s AND provider=%s AND connection=%s
             AND outcome='complete' AND trigger<>'agent' AND NOT missing ? %s ORDER BY id DESC LIMIT 1""",

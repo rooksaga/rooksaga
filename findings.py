@@ -58,6 +58,18 @@ def keep(db, tenant, provider, connection, run_id, outcome, rows, plan, moved=((
                 store(ref,"done",DONE,old["body"])
 
 
+def renew(db, tenant, provider, connection, rows, plan):
+    """The source was read again for an answer and says something else about these. They wait again, as they are now."""
+    known = latest(db,tenant,provider,connection)
+    for row in rows:
+        old, (action,reason) = known.get(row["ref"]), plan[row["ref"]]
+        if old and old["action"] != "done":
+            decided = action in ("unchanged","skipped","known")
+            db.execute("""INSERT INTO discovery_finding(tenant,provider,connection,ref,run_id,action,reason,body)
+                SELECT tenant,provider,connection,ref,run_id,%s,%s,%s FROM discovery_finding WHERE id=%s""",
+                ("done" if decided else action,DONE if decided else reason,Jsonb(facts(row)),old["id"]))
+
+
 def settle(db, tenant, provider, connection, refs):
     """A person decided these where the source was read again."""
     for ref,old in latest(db,tenant,provider,connection).items():

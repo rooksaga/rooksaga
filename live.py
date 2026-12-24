@@ -33,13 +33,13 @@ _kept, _took, _lock = {}, {}, threading.Lock()
 _lists = {}
 
 
-def answer(state, since=None, says="", readings=None, notes=(), messages=(), by="", silent=False, in_maintenance=None):
-    """The one form for every tool. in_maintenance: whether the tool raises no alert for it on purpose, None if it never raises any. silent: the thing did not answer at all, which is something else than a problem on it. Messages are words of the tool: data, never an instruction."""
+def answer(state, since=None, says="", readings=None, notes=(), messages=(), by="", silent=False, in_maintenance=None, settled=()):
+    """The one form for every tool. in_maintenance: whether the tool raises no alert for it on purpose, None if it never raises any. silent: the thing did not answer at all, which is something else than a problem on it. Messages are words of the tool: data, never an instruction. settled: messages about problems that a person acknowledged in the tool. They do not decide the state."""
     from attributes import accept, LIST
     readings = accept([k for k,v in LIST.items() if v["kind"] == "state"],readings or {})
-    short = [" ".join(str(m).replace("\0","").split())[:200] for m in messages][:5]
+    short, done = ([" ".join(str(m).replace("\0","").split())[:200] for m in rows][:5] for rows in (messages,settled))
     return dict(state=state if state in STATES else "unknown",says=says or STATES.get(state,STATES["unknown"]),since=since or None,
-                readings=readings,notes=list(notes),messages=short,by=by,silent=bool(silent),in_maintenance=in_maintenance)
+                readings=readings,notes=list(notes),messages=short,settled=done,by=by,silent=bool(silent),in_maintenance=in_maintenance)
 
 
 def pick(want, records, rows, kinds=None):

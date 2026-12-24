@@ -20,6 +20,25 @@ def like(a, b):
     return bool(tokens(a) & tokens(b)) or clean(a) == clean(b)
 
 
+def elsewhere(state):
+    """CI to the name that its tools use now, if it is another one: at least two of them agree, and fewer still use the name of the CI."""
+    from inventory import retired
+    said = {}
+    for ref,link in state["link"].items():
+        if link["target"] and ref in state["source"]:
+            source = state["source"][ref]
+            said.setdefault(link["target"],{}).setdefault(clean(source["name"]),(source["name"],set()))[1].add(source["feed"])
+    found = {}
+    for key,names in said.items():
+        if key not in state["item"] or retired(state,key):
+            continue
+        own = state["item"][key]["name"]
+        name, tools = max(names.values(),key=lambda n:(len(n[1]),n[0]))
+        if len(tools) > 1 and not like(own,name) and len(tools) > len({t for n,who in names.values() if like(own,n) for t in who}):
+            found[key] = dict(name=name,by=sorted(tools))
+    return found
+
+
 def before(old, name):
     """The names that a CI had until now, if it is called this from now on. The newest is last."""
     had = [n for n in (*old.get("earlier",()),old["name"]) if clean(n) != clean(name)]

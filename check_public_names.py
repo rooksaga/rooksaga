@@ -77,6 +77,16 @@ with patch.object(publicnames,"fetch",fetch):
     assert got["stars.example.org"]["via"] == ["club.edge.example.net"] and got["shop.example.org"]["to"] == ["198.51.100.4"] and got["shop.example.org"]["item_name"] == "Shop desk" and got["moon.example.org"]["to"] == ["2001:db8::7"]
     # Once a day is enough. A person can ask at once.
     asked.clear(); public_names.tick(connect); assert not asked; call("POST","/inventory/names/refresh",{}); assert set(asked) == {*PUBLIC,"inside.example.org"}
+    # A public name with an address of the own network gets nobody there from outside. It leads nowhere else.
+    was = PUBLIC["moon.example.org"]; PUBLIC["moon.example.org"] = [(1,"10.0.0.7")]; call("POST","/inventory/names/refresh",{}); assert (rows()["moon.example.org"]["what"],rows()["moon.example.org"]["to"]) == ("inside",["10.0.0.7"])
+    PUBLIC["moon.example.org"] = was; call("POST","/inventory/names/refresh",{}); assert rows()["moon.example.org"]["what"] == "other"
+    # A person says that a name leads where it should. It is settled until it leads somewhere else, and can be asked again.
+    yes = lambda name,code=200,by="guide",**v:call("POST","/inventory/names/right",dict(name=name,to=rows()[name]["to"])|v,code,by)
+    a = yes("shop.example.org"); assert a["said"] == "“shop.example.org” leads to 198.51.100.4 on purpose." and rows()["shop.example.org"]["what"] == "fine" and rows()["moon.example.org"]["what"] == "other"
+    yes("shop.example.org",409); yes("club.example.org",409); yes("moon.example.org",409,to=["192.0.2.1"]); yes("moon.example.org",403,"reader")
+    PUBLIC["shop.example.org"], keep = PUBLIC["moon.example.org"], PUBLIC["shop.example.org"]; call("POST","/inventory/names/refresh",{}); assert rows()["shop.example.org"]["what"] == "other", "it leads somewhere else now"
+    PUBLIC["shop.example.org"] = keep; call("POST","/inventory/names/refresh",{}); assert rows()["shop.example.org"]["what"] == "fine"
+    call("POST","/tasks/undo",dict(answers=[rows()["shop.example.org"]["answer"]])); assert rows()["shop.example.org"]["what"] == "other"
     # The proxy no longer answers for a name, and a machine is retired. Both names are still public: they are left over and stand first.
     tell(web,"old.example.org","gone"); tell(web,"inside.example.org","gone")
     save(action="life",ref=attic,name="Attic box",life="retired",anyway=True)

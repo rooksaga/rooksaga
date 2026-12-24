@@ -48,14 +48,18 @@ async function namesBox(box){
   if(r.why)add(el,'p','Still public. '+r.why)
   if(r.to.length)add(el,'p','Leads to '+r.to.join(', ')+(r.via.length?', through '+r.via.join(', '):''))
   add(el,'small',(r.read_at?'Asked '+date(r.read_at)+(r.stale?', and there was no answer since':''):'Not answered yet')+' · known from '+r.source)
-  button(add(el,'div','','tools'),r.item_name,()=>show('Inventory','Items',r.item))
+  const row=add(el,'div','','tools'),send=(path,body)=>async e=>{e.currentTarget.disabled=true;try{const x=await api(path,body);box.replaceChildren();await namesBox(box);const top=add(box,'p',x.said,'good');top.setAttribute('role','status');box.children[0].after(top)}catch(x){said.textContent=x.message;said.scrollIntoView()}}
+  if(r.what==='other'||r.what==='left')button(row,r.what==='left'?'It stays on purpose':'That is right',send('/inventory/names/right',{name:r.name,to:r.to}))
+  if(r.what==='fine')button(row,'Ask again',send('/tasks/undo',{answers:[r.answer]}))
+  button(row,'Open '+r.item_name,()=>show('Inventory','Items',r.item),'quiet')
  }
  const many=(n,one,more)=>n+' '+(n===1?one:more)
  for(const [what,title,text] of [
-  ['left',n=>many(n,'name is left over','names are left over'),'Everybody is still sent there. Remove the name record if you do not need it, or somebody else could answer in its place.'],
-  ['other',n=>many(n,'name leads','names lead')+' somewhere else','Most of your names share one address. These do not. That can be right, for example for a shop at another provider.'],
+  ['left',n=>many(n,'name is left over','names are left over'),'Everybody is still sent there. Remove the name record where you manage your names, or somebody else could answer in its place. If it stays on purpose, say so.'],
+  ['other',n=>many(n,'name leads','names lead')+' somewhere else','Most of your names share one address. These do not. That can be right, for example for a shop at another provider. Then say so, and it is asked again only if the name leads elsewhere. If it is wrong, change the name record where you manage your names.'],
   ['unknown',n=>many(n,'name was','names were')+' not answered yet','That says nothing about them. They are asked again by themselves.'],
-  ['inside',n=>many(n,'name is','names are')+' not public','Nobody outside can find them. That is right for something that is only for inside.'],
+  ['inside',n=>many(n,'name is','names are')+' not public','Nobody outside gets there. Either no public record exists, or it names an address of your own network. That is right for something that is only for inside.'],
+  ['fine',n=>many(n,'name is','names are')+' right, as you said','They are asked again only if they lead somewhere else.'],
   ['usual',n=>many(n,'name leads','names lead')+' where you expect it','They share the usual address, or there are too few names to know a usual one.']]){
   const rows=d.rows.filter(r=>r.what===what);if(!rows.length)continue
   const part=add(box,'details','','invbox');part.open=what==='left';add(part,'summary',title(rows.length));add(part,'p',text)

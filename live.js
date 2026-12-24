@@ -34,6 +34,8 @@ function reportedFacts(card,ref){
  }).catch(e=>add(box,'small',e.message))
 }
 // One box for all tools together: how it is, what is known about it, and who said so.
+// A tool writes its moments in UTC. A person reads them in their own time zone.
+const inZone=text=>text.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z/g,at=>date(at))
 const WORST=['problem','warning','off','noted','working','unknown']
 function liveView(box,ref){
  const head=add(box,'div','','live');add(head,'h2','Right now')
@@ -54,7 +56,8 @@ function liveView(box,ref){
    const says=[];for(const p of [...knows].sort((a,b)=>!!b.answer.item.readings.uptime_seconds-!!a.answer.item.readings.uptime_seconds)){const a=p.answer.item,had=says.find(x=>x.state===a.state);if(had)had.who.push(p.source.title);else says.push({state:a.state,text:line(a),who:[p.source.title]})}
    says.sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state))
    for(const x of says){const p=add(state,'p',x.text+' ','now '+x.state);add(p,'small',from(x.who))}
-   for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+m+'” ');add(q,'small',p.source.title)}
+   for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',p.source.title)}
+   for(const p of knows)for(const m of p.answer.item.settled||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',p.source.title+' · acknowledged there')}
   }else add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':parts.length?'No connected tool knows this CI. That does not mean that it works.':'No connected tool can answer for this CI.')
   if(window_)add(state,'p',(lead?.answer.item.says?.startsWith('In maintenance')?'':measure.words(window_.says)+' · ')+window_.why+(window_.of.length?' · because of '+window_.of.join(', '):''),window_.running?'':'tag')
   if(demand.length)add(state,'p','Operating times · On demand'+(demand.some(x=>x.item===ref)?'':' · because of '+demand.map(x=>x.name).join(', ')))

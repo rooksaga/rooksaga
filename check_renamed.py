@@ -162,4 +162,12 @@ with patch("apps.unifi.dots",lambda settings:json.loads(json.dumps(rows))):
 # Only administrators decide.
 rows[0]["name"] = "north-ap"; scan(); say(card("north-ap"),code=403,by="helper"); say(card("north-ap"),code=403,by="visitor")
 private.cleanup()
+
+# Afterwards: the tools agree on another name than the CI has. Two of them are needed, and a domain makes no other name.
+import named
+def told(own, *said):
+    return named.elsewhere(dict(item={"m":dict(name=own,category="Host")},link={str(i):dict(target="m") for i in range(len(said))},source={str(i):dict(name=n,feed=f) for i,(f,n) in enumerate(said)}))
+assert told("dome",("Gate","north-dome"),("Watch","north-dome"),("Plan","dome"),("Plan","north-dome")) == {"m":dict(name="north-dome",by=["Gate","Plan","Watch"])}
+assert told("dome",("Gate","north-dome"),("Watch","dome")) == told("dome",("Gate","dome.example.org"),("Watch","dome.example.org")) == told("dome",("Gate","a"),("Watch","b")) == {}
+assert told("dome",("Gate","north-dome"),("Watch","north-dome"),("Plan","dome"),("Shed","dome")) == {}
 print("PASS a new name stays one CI, is asked about once, and earlier names still find it")

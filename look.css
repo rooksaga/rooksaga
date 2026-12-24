@@ -87,7 +87,7 @@ label,.tools,.decision,details{margin:16px 0}p+button{margin-top:6px}button+.inv
 
 /* Rows, lists and cards. Lines instead of boxes. */
 .row,.tools{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}
-section,.grow{min-width:0}.grow{flex:1}
+section,.grow{min-width:0}.grow{flex:1 1 8em}
 .panel{margin-bottom:18px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
 .panel>:not(button){margin-block:12px}
 article{margin-bottom:16px;padding:20px;border-radius:14px;background:var(--alt);overflow-wrap:anywhere}

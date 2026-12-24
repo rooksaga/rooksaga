@@ -36,7 +36,7 @@ function whoSays(el,card){
 }
 // One card. done(text, answers) is called when it is saved. first: its main button stands out.
 function decisionCard(el,card,{task,boss,first=true,done,more}){
- const inner=add(el,'div')
+ const inner=add(el,'div');let note
  async function draw(change=false){
   inner.replaceChildren()
   if(card.says)add(inner,'p',card.says)
@@ -50,15 +50,21 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
    valuesTable(inner,card)
   }
   whoSays(inner,card)
-  said=add(inner,'p');said.setAttribute('role','alert')
+  said=note=add(inner,'p');said.setAttribute('role','alert')
   const row=add(inner,'div','','tools')
   if(!boss){add(row,'small','An administrator decides this.');more?.(row);return}
   const send=(answer,more={})=>async()=>{
    for(const b of row.querySelectorAll('button'))b.disabled=true
+   const free=()=>{for(const b of row.querySelectorAll('button'))b.disabled=false}
+   let reply;try{reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{}),...more}}catch(e){note.textContent=e.message;free();return}
    try{
-    const reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{}),...more}
     const x=await api('/tasks/answer',{task,replies:[reply]});done(x.said,x.answers)
-   }catch(e){said.textContent=e.message;for(const b of row.querySelectorAll('button'))b.disabled=false}
+   }catch(e){
+    // The source says something else by now. The card shows it here, nobody has to go and read it again.
+    const now=(await api('/tasks').catch(()=>({tasks:[]}))).tasks.find(t=>t.cards?.some(c=>c.id===card.id)),fresh=now?.cards.find(c=>c.id===card.id)
+    if(fresh&&fresh.version!==card.version){card=fresh;task=now.key;await draw()}else free()
+    note.textContent=e.message
+   }
   }
   const main=first?'primary':'',choose=card.what==='choose'
   const words={details:['Accept','No, leave it as it is'],new:['Add it','I do not need it'],same:['Yes, it is the same','I do not need it'],connection:['Yes, connect them','No'],choose:['','I do not need it'],renamed:['Take the new name','Keep “'+card.keeps+'”'],moved:['Yes, it is the new name','I do not need it'],other:['Yes, it is new'],look:['','No, leave it as it is']}[card.what]

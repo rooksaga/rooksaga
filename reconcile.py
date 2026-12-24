@@ -174,6 +174,9 @@ def plan_discovery(rows, state, complete):
         shared = {k:[ref for ref in seen[k] if ref != row["ref"] and (not row["linked"] or kind[ref] == row["source"])] for k in keys}
         if twins := {ref for refs in shared.values() for ref in refs}:
             what = sorted({SAYS.get(k[0],k[0]) for k,refs in shared.items() if refs})
+            if row["linked"] and all(state["link"].get(ref,{}).get("target") not in (None,"",row["linked"]) for ref in twins):
+                # A person made two CIs of them already. Then this is no question any more, only something to know.
+                return "review", f"It has the same {' and '.join(what)} as {', '.join(sorted(name[ref] for ref in twins))}. Both are CIs of their own and stay so. One was probably copied from the other"
             return "review", f"It has the same {' and '.join(what)} as {', '.join(sorted(name[ref] for ref in twins))}. Is it the same machine, or was one copied from the other"
         old = state["source"].get(row["ref"])
         if not row["linked"]:

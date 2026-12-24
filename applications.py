@@ -91,6 +91,11 @@ def recorded(state):
     return {(m,str(state["item"][k]["fields"].get("software") or "").casefold()):k for k in programs(state) for s,m in on if s == k}
 
 
+def usable(state):
+    """Every service that is in use. A person knows which one uses an application, also if nothing says so yet."""
+    return {k for k,i in state["item"].items() if i["category"] in state["class"] and "Service" in parents(state["class"],i["category"]) and not retired(state,k)}
+
+
 def choices(db, tenant):
     rows = db.execute("SELECT DISTINCT ON (machine,software) machine,software,left_out FROM app_choice WHERE tenant=%s ORDER BY machine,software,id DESC",(tenant,)).fetchall()
     return {(r["machine"],r["software"]) for r in rows if r["left_out"]}
@@ -282,7 +287,7 @@ def save(db, user, n, row=None):
     state = snapshot(db,user.tenant)
     start = state["revision"]
     row = row or next((r for r in open_ones(db,user.tenant,state) if (r["machine"],r["software"]) == (n.machine,n.software)),None)
-    if not row or not set(n.services) <= {s["item"] for s in row["services"]}:
+    if not row or not set(n.services) <= {s["item"] for s in row["services"]} | usable(state):
         raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
     if not set(n.articles) <= {a["article"] for a in mentions.naming(db,user.tenant,n.software)}:
         raise HTTPException(409,"An article changed meanwhile. Look at it again.")
@@ -354,7 +359,7 @@ def register_applications(app, identity, connect):
             for r in rows:
                 r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
             lost = containers.running(db,user.tenant,state)[1] if boss else []
-            return dict(on=current(db,user.tenant,APP)["enabled"],containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
+            return dict(on=current(db,user.tenant,APP)["enabled"],containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
 
     @app.post("/inventory/applications")
     def accept(n:Named,user=Depends(administrator)):
