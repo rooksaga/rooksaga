@@ -75,7 +75,7 @@ function appPage(view,a,data,settings){
  const card=(n,title)=>{const c=add(columns[Math.min(n,columns.length-1)],'article');add(c,'h3',title);return c}
  const list=(box,rows)=>{const ul=add(box,'ul','','plain');for(const x of rows)add(ul,'li',x)}
  if(a.about){
-  const what=card(0,'What it helps you to answer');list(what,a.about.answers)
+  const what=card(0,'What it helps you to answer');list(what,a.about.answers);appLessons(add(what,'div'),a.id)
   if(a.about.steps){const way=card(0,'How it works, step by step');const steps=add(way,'ol');for(const [title,text] of a.about.steps){const one=add(steps,'li');add(one,'strong',title+'. ');add(one,'span',text)}}
  }
  if(a.discovery){

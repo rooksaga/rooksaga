@@ -23,7 +23,7 @@ ARG REVISION=local
 ARG BRANCH=local
 ARG VERSION=local
 ENV BUILD_REVISION=$REVISION BUILD_BRANCH=$BRANCH BUILD_VERSION=$VERSION
-LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.source="https://github.com/rooksaga/rooksaga" org.opencontainers.image.licenses="AGPL-3.0-only"
+LABEL org.opencontainers.image.title="Rooksaga" org.opencontainers.image.version=$VERSION org.opencontainers.image.revision=$REVISION org.opencontainers.image.source="https://github.com/rooksaga/rooksaga" org.opencontainers.image.licenses="AGPL-3.0-only"
 RUN install -d -m 700 -o 10001 /var/lib/muninn-private /var/lib/rooksaga-key
 USER 10001
 CMD ["uvicorn","api:app","--host","0.0.0.0","--port","8080","--no-access-log"]

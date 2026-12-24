@@ -69,14 +69,19 @@
   {
     "topic": "Evidence",
     "id": "see-which-version-a-container-runs",
+    "apps": ["loki"],
     "title": "See which version a container runs",
     "intro": "A log server knows which container writes on which machine. If the log collector sends two labels more, Rooksaga also sees which application the image was built for and in which version. That is the version that really runs.",
     "sections": [
       ["What it changes", "Most images carry their own name and version as labels. With them the CI of an application says “Runs 3.4.1, said by the container it runs in”. Containers with different names count as one application if their images say the same name. Without the labels everything works as before, and nothing is guessed."],
       ["Add the labels to the collector", "On each machine, open the settings of your log collector where it names the containers. The two labels have to be called image and image_version. In Grafana Alloy, these lines belong into the block discovery.relabel that already sets the label container."],
       ["Lines for Grafana Alloy", "rule {\n  source_labels = [\"__meta_docker_container_label_org_opencontainers_image_title\"]\n  target_label  = \"image\"\n}\nrule {\n  source_labels = [\"__meta_docker_container_label_org_opencontainers_image_version\"]\n  target_label  = \"image_version\"\n}"],
+      ["Several machines", "Each machine has its own collector, so each one needs the lines. If a tool such as Ansible writes the settings, change its template once and roll it out. Start with one machine and see if its logs still arrive."],
       ["Check it", "Restart the collector and wait until the container has written a log. Rooksaga looks once a day. To look at once, untick and tick “Find applications in containers” in the app of your log server."],
-      ["What can be missing or wrong", "Some images have no such labels. Some only carry those of the system they are built on, so a version counts only if the image also names an application. On the day of an update two versions are heard, and the new one appears with the next look."]
+      ["See what an image says", "This shows the name and the version that an image carries. Empty lines mean that it has none."],
+      ["Command on the machine of the container", "docker inspect my-container --format \\\n  '{{index .Config.Labels \"org.opencontainers.image.title\"}}\n   {{index .Config.Labels \"org.opencontainers.image.version\"}}'"],
+      ["What can be missing or wrong", "Some images have no such labels. Some only carry those of the system they are built on, so a version counts only if the image also names an application. On the day of an update two versions are heard, and the new one appears with the next look."],
+      ["If you build images yourself", "Give them the labels org.opencontainers.image.title and org.opencontainers.image.version. Rooksaga’s own image has both."]
     ]
   },
   {
@@ -123,6 +128,7 @@
   {
     "topic": "AI and privacy",
     "id": "connect-your-assistant",
+    "apps": ["mcp"],
     "title": "Connect your assistant",
     "intro": "An assistant such as Claude, Codex or ChatGPT can look things up here while you talk to it. If you sign in at an access provider, you need only the address of Rooksaga. Without one you need a personal key too. Both stand under Personal access in your profile.",
     "sections": [

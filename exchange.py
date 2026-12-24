@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from model.validate import CATALOG, SCHEMA, validate, unique
 from attributes import gate
 from discovery import digest
-from integrations import manager
+from integrations import REGISTRY, manager
 from reconcile import signals, index_inventory, candidates
 import lessons
 from inventory import CLASS_IDS, snapshot, write, resolve, require, change, Change, retired
@@ -194,7 +194,7 @@ def register_exchange(app,identity,connect):
     def knowledge(user=Depends(identity)):
         with connect() as db:
             library, editor, state = lessons.shown(db,user), lessons.may_write(db,user), snapshot(db,user.tenant)
-        return dict(lessons=[dict(l,editor=editor) for l in library],about=[k for k,i in state["item"].items() if lessons.about(i) and not retired(state,k)],catalog=CATALOG,schema=SCHEMA,example=EXAMPLE,
+        return dict(lessons=[dict(l,editor=editor) for l in library],apps={k:REGISTRY[k].manifest["name"] for l in library for k in l.get("apps",())},about=[k for k,i in state["item"].items() if lessons.about(i) and not retired(state,k)],catalog=CATALOG,schema=SCHEMA,example=EXAMPLE,
                     manager=manager(user),profiles=PROFILES,
                     references=re.findall(r"^\| \[([^\]]+)\]\((https://[^)]+)\) \| (.+?) \|",
                                           (BASE/"model/REFERENCES.md").read_text(),re.M))

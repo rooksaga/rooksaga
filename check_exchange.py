@@ -23,6 +23,9 @@ client.auth=("guide",token)
 knowledge=client.get("/knowledge").json()
 assert len(knowledge["references"])>=5
 assert [l["id"] for l in knowledge["lessons"]]==[l["id"] for l in LESSONS] and len(LESSONS)>=9
+# An article may belong to an app. The page of the app names it, so the app has to exist.
+apps={a["id"]:a["name"] for a in client.get("/apps").json()["apps"]}
+assert knowledge["apps"]=={k:apps[k] for l in LESSONS for k in l.get("apps",())} and "loki" in knowledge["apps"]
 archive=zipfile.ZipFile(io.BytesIO(client.get("/knowledge/kit").content))
 assert set(archive.namelist())==set(KIT)
 assert token.encode() not in b"".join(archive.read(k) for k in KIT)

@@ -532,6 +532,16 @@ async function habits(b){
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Version','scrolls sideways at '+w)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/versions-'+w+'.png'})
  }
+ // The page of an app names the articles about it, and such an article leads back to the app.
+ for(const [w,h] of [[1280,900],[390,844]]){
+  await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('App Store','loki'))
+  const link=p.getByRole('button',{name:'See which version a container runs'});await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','is not named on the page of the app'))
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/app-article-'+w+'.png',fullPage:true})
+  await link.click();await p.waitForSelector('article h2:text("See which version a container runs")')
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Article of an app','scrolls sideways at '+w)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/article-'+w+'.png',fullPage:true})
+  await p.getByRole('button',{name:/^Open the app/}).click();await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','does not lead back to the app'))
+ }
  // Questions about a new name: two answers, and the old name is on the second one.
  for(const [w,h] of [[1280,900],[390,844]]){
   await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('My tasks'));await p.waitForSelector('h1')
