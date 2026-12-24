@@ -176,7 +176,9 @@ a target design is complete.
   an open file instead: without the main key, the private files and the secret settings, or with them. The rows go out as they are, with
   the checksums of the database steps. A restore takes the same steps, puts the rows in, and then takes the
   later steps, so there is no second way to convert old data. A step that does more than add needs a
-  kept build of the version before it, named in RESTORE.md.
+  kept build of the version before it, named in `bridges.json`.
+  `restore.sh` takes an older backup through it, and `test_steps.py` refuses such a step
+  without it. `samples/` holds a backup of each release, and every build restores all of them.
 - **The automatic backup.** `nightly.py` decides when, `targets.py` alone writes to a share, by SMB
   or NFS, and `rescue.py` makes the file as for a download. An administrator chooses the target in the settings, and it is tested
   before it is saved. The password lies with the private files. Each file is read back and compared, and

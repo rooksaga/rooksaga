@@ -15,6 +15,14 @@ if sys.argv[1:] == ["prepare"]:
     sys.exit()
 
 
+if sys.argv[1:] == ["carry"]:
+    # Real backups go to each server and come back, and check_way_back.sh restores what came back.
+    for t,name in ((smb,"rooksaga-0.0.1-2027-01-01-0100.tar.age"),(nfs,"rooksaga-0.0.1-2027-01-01-0100-not-encrypted.tar.gz")):
+        with Target(t) as target, open("/carry/to-"+t["kind"],"rb") as f, open("/carry/from-"+t["kind"],"wb") as back:
+            target.put(name,iter(lambda:f.read(70001),b"")); back.writelines(target.read(name)); target.remove(name)
+    sys.exit()
+
+
 def refused(word, t, do=lambda t:t.test()):
     try:
         with Target(t) as target:
@@ -48,6 +56,13 @@ for t in (smb,nfs):
             assert str(e) == "stop"
         assert set(target.names()) == {"rooksaga-a.tar.age"}
         target.remove("rooksaga-a.tar.age"); assert target.names() == {}
+# A folder that has room for the test and not for a backup. Nothing of it stays.
+with Target(smb | dict(folder="small")) as target:
+    try:
+        target.put("rooksaga-d.tar.age",(os.urandom(100000) for _ in range(30))); raise SystemExit("a full target took a backup")
+    except Trouble as e:
+        assert "is full" in str(e), e
+    assert target.names() == {}
 # The tool of the library reads the same that Rooksaga wrote.
 with Target(nfs) as target:
     raw = os.urandom(300001); target.put("rooksaga-c.tar.age",[raw])

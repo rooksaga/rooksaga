@@ -71,6 +71,10 @@ The file has the open format age, so it opens without Rooksaga:
 
 The tables are text files. The private files stay encrypted with the main key, which lies in the folder `key`. So delete everything again when you are done.
 
-## Before a major change
+## If the backup is older than a major change
 
-Database steps that only add something can always be taken later. If a step does more, the last version before it is kept for good, and it is named here. There is none so far.
+Database steps that only add something can always be taken later. Before a step that does more, the last version is kept for good, and `bridges.json` names it with its checksum. There is none so far.
+
+You do not have to do anything about it. If your backup is older than such a version, `restore.sh` says so and fetches the kept one. That version puts the backup into a database of its own, without a network, and makes a newer backup out of it. Then the present version goes on. The kept version never runs as the application, and it is gone afterwards. Your backup file stays as it is.
+
+If a step cannot convert your data, the message names the step, and nothing is changed. Report it with the name of the step. The message holds nothing from your data.

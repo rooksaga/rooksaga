@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import logging
 import os
 import subprocess
 import tempfile
@@ -21,6 +22,7 @@ import vault
 from api import app, connect
 
 client, UTC = TestClient(app), timezone.utc
+logged = []; ear = logging.Handler(); ear.emit = lambda r:logged.append(r.getMessage()); logging.getLogger().addHandler(ear); logging.getLogger().setLevel(logging.INFO)
 at = lambda text:datetime.fromisoformat(text).replace(tzinfo=UTC)
 
 
@@ -72,6 +74,8 @@ class Shed:
                     shed.files[name] = self.done if shed.wrong != "liar" else self.done[::-1]
 
             def write(self, piece):
+                if shed.wrong == "full":
+                    raise OSError("no room")
                 self.done += piece
 
             def read(self, n):
@@ -131,6 +135,10 @@ assert plain.returncode == 0 and tenant.encode() in plain.stdout
 assert "is there already" in call("POST","/settings/backup/target/now",{},422)["detail"] or len(Shed.files) == 2
 Shed.files.clear(); Shed.wrong = "liar"
 assert "came back changed" in call("POST","/settings/backup/target/now",{},422)["detail"] and not Shed.files
+# The target stops in the middle: its own reason is said and noted, and nothing half stays.
+Shed.wrong = "full"
+assert call("POST","/settings/backup/target/now",{},422)["detail"] == "The shed does not answer." and not Shed.files
+assert call("GET","/settings/backup/target")["failed"]["body"]["says"] == "The shed does not answer."
 Shed.wrong = None
 whole, rescue.pack = rescue.pack, lambda *_:1/0
 assert "could not finish" in call("POST","/settings/backup/target/now",{},422)["detail"] and not Shed.files
@@ -249,4 +257,5 @@ evening[1]["operating_times"] = "Daily 19:00-23:00 (Europe/London)"; assert "19:
 nightly.rests = kept_rests
 targets.KINDS["smb"] = real
 tasks = client.get("/tasks",auth=("guide",login)); assert tasks.status_code == 200, tasks.text[:200]
+assert logged and not [m for m in logged if "made-up-pass" in m or "AGE-SECRET" in m], "a secret stands in the log"
 print("The automatic backup is right")
