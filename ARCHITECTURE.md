@@ -84,6 +84,9 @@ a target design is complete.
   record is: a machine (`is`), a thing of its `own`, a name that only `leads_to` something, or
   a `part` of the tool. Names and parts are evidence. They make no task and wait for nobody.
   A build fails if an app does not say it.
+- **The word counts, not the tool.** What a record is about (`website`, `name`, `watched`) stands in the manifest of its
+  app. `providers.py` collects it, and the rest of the application asks for the kind. A new proxy or a new monitoring tool
+  needs no line outside of its folder, except its name in the two lists of apps.
 - **One decision, one card.** `cards.py` turns what waits into a question with the values now and afterwards.
   "Afterwards" is worked out by the same rules that show a CI (`judged` in `inventory.py`), so the card and the inventory
   cannot disagree. An answer reads the source again and saves only what the person saw. `task_answer` keeps which records

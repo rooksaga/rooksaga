@@ -722,6 +722,18 @@ To take part, an app says one word for each kind of record in its manifest:
 - `leads_to`: the record is something else and points at the machine, such as a
   website that forwards to its address.
 
+Three kinds of records mean the same in every tool. An app says it with one word
+under `discovery`, and the application goes by this word and never by a name:
+
+    "what": "website"   a website address and where the requests go
+    "what": "name"      a name in the name service and what it leads to
+    "what": "watched"   something that monitoring asks regularly
+
+`may_change` lists the attributes that can change without the record being
+another thing. An app for a tool that is asked over the web uses `apps/web.py`: the
+manifest says under `connect` which fields the form has, and the class refuses every
+path that the app did not name.
+
 What stays the same for a while, such as an address, a switch port, a domain name
 or a role, is kept in the database with its source, the reason and the time. A
 machine that is switched off keeps it, marked as not seen now. How a machine is
@@ -767,6 +779,28 @@ Nothing else is needed. `dots.py` joins the records of all connected apps, and
 the box "Right now" shows the result with source and reason. An app that knows
 more than its discovery list can offer `dots(settings)`, which returns the same
 kind of records. A build fails if a mapping does not fit the model.
+
+## Uptime Kuma
+
+Shows on each CI whether Uptime Kuma can reach it, and which machines nobody
+watches. Version 2 is recommended. Version 1 works too, but there a renamed check
+counts as a new one, because version 1 tells no number.
+
+1. In Uptime Kuma open Settings, API Keys, and add a key. From then on its page
+   `/metrics` asks for a key.
+2. In the App Store open Uptime Kuma. Enter its address, a short name and the key.
+   Several connections are possible.
+3. Open a CI. A check belongs to the CI that has its address or its name.
+
+- **Reads only `/metrics`.** Any other address is refused inside of the app, before
+  a request leaves. It never adds, changes or pauses a check.
+- **A check is no CI and no task.** Its name is kept as a fact on the machine,
+  under "Watched by monitoring". A paused check counts as not watched.
+- **How it is** is asked when somebody looks, and never kept. A certificate that
+  ends within 14 days is mentioned.
+- **Without encryption:** many of these tools have no encryption at home. Rooksaga
+  says so and sends the key only after a person agreed. An own certificate is
+  accepted after a person compared its fingerprint.
 
 ## UniFi Network
 
