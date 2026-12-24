@@ -17,7 +17,7 @@ async function graphView(parent,focus={}){
   // This view stands alone on another page. Everything else is on the map.
   if(focus.bare&&p!==page)return show('Map',{page:p,key})
   page=p;body.replaceChildren()
-  if(!focus.bare)markPage(p)
+  if(!focus.bare&&body.isConnected)markPage(p)
   if(p==='Explore')explore(key)
   else if(p==='Portfolio')portfolio()
   else if(p==='Activity')activity()
@@ -99,9 +99,9 @@ async function graphView(parent,focus={}){
  function manage(p){
   const agents=p==='Agents',org=p==='Organization'
   if(agents&&g.manager)personalAgents(add(body,'section'))
-  add(body,'p',org?'Use a person for a human and a user account for a login. Connect them under Relationships. Directory groups can hold assignments.':
-   agents?'What machine agents may change: an active agent with access can read this organization’s graph and published articles. Say for which article, CI, class or place it may propose changes, until an end date. An administrator decides about every proposal.':
-   'Connect records or assign a role for a defined period. Review source relationships directly in Explore. End dates are exclusive.')
+  add(body,'p',org?'A person can have several user accounts. Under Relationships you connect them, and you say who is responsible for what.':
+   agents?'What agents without a person may suggest: they read the map and the published articles. You choose what each one may suggest changes for, and until when. An administrator decides about every suggestion.':
+   'Here you connect people, teams and services, or say who has which role, and until when. On the end date itself it no longer counts. What your tools reported is on the map.')
   if(org)button(body,'Users and groups',()=>show('People'))
   if(g.manager){
    for(const [type,caption] of (org?[['entity','New organization record']]:agents?[['delegation','Let an agent propose changes']]:[['relationship','New relationship'],['assignment','Assign role']]))
@@ -121,7 +121,7 @@ async function graphView(parent,focus={}){
  }
  function reconcile(){
   openHere(parent,g.candidates.filter(c=>!c.prior).length)
-  add(body,'p','Names and shared addresses are clues. Check independent evidence. Decisions keep both records and all source observations. They never merge login permissions.')
+  add(body,'p','Two records that could be the same person, team or thing. Say whether they are. Both records stay, and nobody gets more rights through it.')
   if(!g.candidates.length)add(body,'p','No unresolved candidates.')
   if(g.more)add(body,'p','Additional matches exist. Narrow shared identifiers before reviewing all matches.')
   for(const candidate of g.candidates){

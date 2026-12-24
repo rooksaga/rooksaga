@@ -193,6 +193,18 @@ function markPage(page){
 const titleOf=page=>WORDS.pages[page]?.title||page
 const pageTitle=()=>titleOf(here||tab)
 
+// A page that needs longer says so. It is never just empty.
+let patience=0
+function waiting(){
+ const filled=()=>[...main.children].some(e=>!e.matches('h1,.pages,.about,.loading')&&e.innerText.trim())
+ clearTimeout(patience)
+ patience=setTimeout(()=>{
+  if(filled())return
+  const p=add(main,'p','Loading…','loading'),seen=new MutationObserver(()=>{if(filled()||!p.isConnected){p.remove();seen.disconnect()}})
+  p.setAttribute('role','status');seen.observe(main,{childList:true,subtree:true,characterData:true})
+ },400)
+}
+
 // One list of words for the whole application: what a page is for, and what a term means.
 let WORDS={pages:{},terms:{},links:{}}
 function meaning(parent,term){

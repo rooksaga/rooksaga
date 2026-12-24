@@ -224,7 +224,7 @@ textarea.own{font:500 var(--lead)/1.45 var(--serif)}.talk{margin:12px 0 18px;pad
 .meaning{margin:0 0 16px;padding:14px 16px 6px;border-radius:12px;background:var(--pick)}.meaning :is(p,small){color:var(--ink)}.meaning small{display:block}.meaning strong{color:var(--ink)}.meaning .quiet{padding:0}
 .glossary{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:16px}.glossary article{margin:0}.glossary h2{margin:0 0 8px}.glossary small{display:block}.glossary .quiet{padding:0 14px 0 0;min-height:44px}
 /* How sure something is. look.js draws the pattern. */
-.sure{display:inline-flex;align-items:center;gap:9px;font-size:var(--small);color:var(--soft)}.sure svg{flex:none;width:46px;height:8px;fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round}.sure.unknown svg{stroke:var(--soft)}
+summary .sure{white-space:nowrap}.sure{display:inline-flex;align-items:center;gap:9px;font-size:var(--small);color:var(--soft)}.sure svg{flex:none;width:46px;height:8px;fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round}.sure.unknown svg{stroke:var(--soft)}
 .reading .selected{border-radius:10px}
 .left{max-width:560px;margin:14vh auto;padding:0 20px}
 

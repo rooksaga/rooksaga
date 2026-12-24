@@ -365,6 +365,7 @@ function frame(){
  pageRow()
  add(main,'p','','about')
  markPage(here)
+ waiting()
 }
 function showMatches(root,rows,pairs){
  const byId=new Map(rows.map(r=>[r.id,r]))
@@ -980,7 +981,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  let current=''
  // After a change on the page of an item, that item stays open.
  function go(p,n=''){frame();inventoryView(p,n,p===page?current:'')}
- if(tab==='Inventory'&&parent===main)markPage(page)
+ // An answer that comes late must not put its title on the page that a person opened meanwhile.
+ if(tab==='Inventory'&&parent===main&&root.isConnected)markPage(page)
  function path(tree,id){
   const parts=[]
   while(id){parts.unshift(tree[id].name);id=tree[id].parent}
@@ -1238,7 +1240,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    add(box,'p',members.map(([,v])=>v.name).join(' · ')||'No directly assigned CIs')
    if(admin&&o.revision)node(box,id,o)
   }
-  if(kind==='place')add(root,'p','Unassigned · '+entries(d.item).filter(([,v])=>!v.place).length)
+  const homeless=entries(d.item).filter(([,v])=>!v.place&&life(v)!=='retired').length
+  if(kind==='place'&&homeless)add(root,'p',homeless===1?'1 CI has no location yet. You can set it on the page of the CI, under Change.':homeless+' CIs have no location yet. You can set it on the page of each CI, under Change.')
   return
  }
  if(page==='Field sources'){
@@ -1246,9 +1249,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   return
  }
  if(page==='Discovery'){
-  button(root,'Review existing identities',()=>show('Graph',{page:'Reconciliation'}))
+  button(root,'Look for duplicates',()=>show('Graph',{page:'Reconciliation'}))
   const mappings=fold(root,'Class, attribute and location mappings')
-  add(mappings,'p','Inventory overrides take precedence over App Store suggestions. Map a field to Skip to omit it from the displayed CI. Original observations remain in reviewed evidence.')
+  add(mappings,'p','For each source you choose the class, the location and the attribute that each of its fields fills. Skip leaves a field out. What the source said stays under Evidence.')
   for(const [key,label] of entries(d.feeds)){
    const rule=d.mapping[key]||{},box=fold(mappings,label)
    const cat=select(box,'Target class',[['Skip','Skip'],...classes],rule.category||d.defaults[key])
@@ -1261,10 +1264,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const off=d.feeders.filter(f=>!f.ready)
   if(off.length){
    add(root,'p',(d.feeders.length===off.length?'No source is connected yet. You can connect ':'Not connected or paused: ')+off.map(f=>f.title).join(', ')+'.')
-   button(root,'Open the App Store',()=>show('App Store'))
   }
+  const single=add(root,'div','','tools')
+  if(off.length)button(single,'Open the App Store',()=>show('App Store'))
   for(const {provider,title,connection} of d.feeders.filter(f=>f.ready)){
-  const scan=button(root,'Preview '+title,async()=>{
+  const scan=button(single,'Preview '+title,async()=>{
    scan.disabled=true;output.textContent='Reading permitted sources…'
    try{
     const res=await api('/inventory/discover?provider='+provider+(connection?'&connection='+encodeURIComponent(connection):''),{})
@@ -1380,7 +1384,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     if(wanted&&![...changes,...names].some(r=>r.ref===wanted))add(output,'p','The record you came from needs no decision any more, or the source no longer returns it.','tag').scrollIntoView()
     query.oninput=()=>{for(const box of list.children)box.hidden=!box.textContent.toLowerCase().includes(query.value.toLowerCase())}
    }catch(e){output.textContent=e.message}finally{scan.disabled=false}
-  },'primary')
+  })
   const wanted=opened?.provider===provider&&opened.connection===connection?opened.ref:null
   if(wanted!==null)setTimeout(()=>scan.click())
   }
@@ -1843,7 +1847,7 @@ async function knowledgeView(focus){
  function page(name){
   if(!leaveArticle())return
   body.replaceChildren()
-  if(!focus?.bare&&!bare)markPage(name)
+  if(!focus?.bare&&!bare&&root.isConnected)markPage(name)
   if(['Articles','Quality','Dependencies','Service ownership'].includes(name))articleSpace(body,name,focus)
   else if(name==='Library')librariesView(add(body,'section'),library,focus)
   else if(name==='Reference model')model()

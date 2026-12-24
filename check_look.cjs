@@ -709,12 +709,30 @@ async function habits(b){
  if(await p.evaluate(()=>document.querySelector('nav').classList.contains('open')))say('More on a phone','stays open')
  await p.context().close()
 }
+// What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.
+async function steady(b){
+ const p=await open(b,'phone');let wait=0
+ await p.route(u=>/^\/(graph|graph\/manage|knowledge)$/.test(u.pathname),async r=>{if(wait)await new Promise(f=>setTimeout(f,wait));await r.continue().catch(()=>{})})
+ // The braces matter: with a returned promise the browser would wait for the whole page.
+ wait=1500;for(const [area,page] of [['Knowledge','Reference model'],['Map','Portfolio']]){
+  await p.evaluate(([a,s])=>{openPage(a,s)},[area,page]);await p.waitForSelector('.loading',{timeout:1300}).catch(()=>say(page,'stays empty while it loads'));await p.waitForSelector('.loading',{state:'detached'}).catch(()=>say(page,'says Loading for ever'))
+  await p.evaluate(()=>{show('History')});await p.waitForTimeout(200);await p.evaluate(([a,s])=>{openPage(a,s)},[area,page]);await p.waitForTimeout(60);await p.evaluate(()=>{show('History')});await p.waitForTimeout(1900);const title=await p.textContent('h1');if(title!=='History')say(page,'puts its title on the next page: '+title)
+ }
+ wait=0;const role=(role,hosts,more)=>({role,hosts,software:null,guess:role,recorded:false,...more})
+ await p.route('**/inventory/installed',r=>r.fulfill({json:{machines:3,gone:[],offers:[],roles:[role('base',['dome','pier']),role('star-map',['dome']),role('gallery',['pier'],{recorded:true})]}}))
+ await p.evaluate(()=>show('From automation'));const ask=p.locator('main section:has(h2:text-is("Which of these are programs?"))').last();await ask.waitFor();const says=await ask.innerText()
+ if(!/You can skip this/.test(says)||!/“star-map” is a recipe that only dome gets/.test(says))say('From automation','does not explain its question: '+says.slice(0,160))
+ if(/gallery/.test(says))say('From automation','asks about a program that is a CI already');if(await ask.locator('text=base · 2 machines').isVisible())say('From automation','puts groundwork first')
+ for(const x of await p.evaluate(look))say('From automation',x)
+ if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/roles-390.png',fullPage:true})
+ await p.context().close()
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await card(b);await habits(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
