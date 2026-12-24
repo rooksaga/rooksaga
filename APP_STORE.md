@@ -857,6 +857,10 @@ task goes through come first. Look at the names and confirm. This is needed once
 per list. After that it is read again each time Ansible is read, and the page
 says what is new or gone.
 
+An entry can say more than its name. `state: absent` means to be removed, and
+`enabled: false` or `state: disabled` means switched off. Such entries are shown apart and do
+not count as components. If only a run decides it, the page says that it is not clear.
+
 If a model is connected, you can ask it which list fits. You see the exact text
 before it is sent: titles of tasks, module names and names of lists. Entries,
 values and names from your inventory are not in it. Without a model you choose

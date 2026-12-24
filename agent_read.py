@@ -156,7 +156,7 @@ def item(db, tenant, key):
                                  answers=[dict(about=k["label"],value=k["shown"],words=k["said"] or None,on=k["at"]) for k in told["known"]],
                                  notes=[dict(asked=n["asked"],words=n["said"],**({"where":n["where"]} if n.get("where") else {}),on=n["at"],**(dict(true_for=n["name"],others_say_different=n["differs"]) if "about" in n else {})) for n in told["notes"][-10:]],
                                  nobody_said=[dict(asked=g["asked"],about=g["name"]) for g in told["gaps"][:20]]) if told["known"] or told["notes"] or told["gaps"] else None,
-                components=[dict(names=s["names"],source=f"Ansible role {s['role']}. What should be installed, not what is.",read=s["read_at"],problem=s["problem"] or None)
+                components=[dict(names=s["names"],switched_off=s["off"],to_be_removed=s["leaving"],state_unclear=s["unclear"],source=f"Ansible role {s['role']}. What should be installed, not what is.",read=s["read_at"],problem=s["problem"] or None)
                             for s in shown(db,tenant,key)],
                 responsible=dict(name=people[party]["name"],why=why) if party else None,
                 support=helpers,facts=facts,connections=links[:100],connections_total=len(links),articles=docs[:MOST],articles_total=len(docs),

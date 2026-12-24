@@ -33,6 +33,11 @@ groupware_tokens: [one, two]
 groupware_people:
   - {{name: chart, note: {secret}}}
   - {{name: atlas}}
+groupware_choices:
+  - {{name: polls, state: present, enabled: true}}
+  - {{name: letters, enabled: false}}
+  - {{name: old chat, state: absent, enabled: true}}
+  - {{name: games, state: "{{{{ {secret} }}}}"}}
 groupware_keys_of_door: [{key}]
 groupware_mixed: [mail, "{{{{ {secret} }}}}"]
 """,
@@ -123,7 +128,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
     # Only roles with variables. Only plain lists. Nothing that sounds or looks like a secret, and no value.
     assert call("GET","/components/roles")["roles"] == ["closed","groupware"]
     found = lists(); assert found["model"] is None
-    assert [(l["name"],l["count"],l["used"]) for l in found["lists"]] == [("groupware_addons",3,True),("groupware_folders",2,True),("groupware_people",2,False)]
+    assert [(l["name"],l["count"],l["used"]) for l in found["lists"]] == [("groupware_addons",3,True),("groupware_folders",2,True),("groupware_choices",4,False),("groupware_people",2,False)]
     assert "encrypted" in lists("closed",502)["detail"]; lists("bare",502); lists("..",502); lists("groupware/../closed",502)
     assert names("groupware_addons")["names"] == ["mail","calendar","bookkeeping"] and names("groupware_people")["names"] == ["chart","atlas"]
     for hidden in ("groupware_tokens","groupware_keys_of_door","groupware_mixed","groupware_admin","groupware_port"):
@@ -151,6 +156,13 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
             assert call("POST","/components/ask",ask)["list"] is None
         assert not of(office), "An answer saves nothing"
 
+    # An entry may say that it is off or shall go. That is no component that is there, and what only a run decides is not guessed.
+    said_so = dict(names=["polls"],off=["letters"],leaving=["old chat"],unclear=["games"])
+    choices = names("groupware_choices"); assert {k:choices[k] for k in said_so} == said_so
+    garden = save("item",name="Garden groupware",category="Software instance",reason="Second one",place="")
+    assert call("POST","/components",dict(item=garden,role="groupware",list="groupware_choices",seen=choices["seen"]))["count"] == 1
+    assert {k:of(garden)[0][k] for k in said_so} == said_so and not of(office)
+
     # A person confirms what they have seen. From then on no model is needed.
     seen = names("groupware_addons")["seen"]
     good = dict(item=office,role="groupware",list="groupware_addons",seen=seen,asked=True)
@@ -173,6 +185,10 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
     FILES["roles/groupware/defaults/main.yml"] = keep.replace("groupware_addons","groupware_parts"); scan(); lost = of(office)[0]
     assert "not in this role any more" in lost["problem"] and lost["names"] == ["mail","bookkeeping","maps"]
     FILES["roles/groupware/defaults/main.yml"] = keep; scan(); assert not of(office)[0]["problem"]
+    # Switching one on is a change of the list, and no new name.
+    FILES["roles/groupware/defaults/main.yml"] = keep.replace("{name: letters, enabled: false}","{name: letters, enabled: true}"); scan(); again = of(garden)[0]
+    assert again["names"] == ["polls","letters"] and not again["off"] and not again["added"] and not again["removed"]
+    FILES["roles/groupware/defaults/main.yml"] = keep
     # A repository that does not answer spoils neither the run nor the list.
     broken.add("roles/groupware/defaults/main.yml"); assert scan()["outcome"] == "complete" and of(office)[0]["names"]; broken.clear()
 
