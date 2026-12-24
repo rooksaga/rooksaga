@@ -12,6 +12,9 @@ ENTRY = re.compile(r"[A-Za-z0-9@][A-Za-z0-9_.@/:+ -]{0,59}")
 SECRET = re.compile(r"secret|passw|passphrase|token|credential|api_?key|private|vault|pin\b|salt",re.I)
 LOOPS = ("loop","with_items","with_list","with_flattened")
 MOST = 200
+# What an entry says about itself, next to its name. An entry without such a word is installed and on.
+STATES = {**dict.fromkeys(("absent","removed","uninstalled"),"leaving"),**dict.fromkeys(("disabled","stopped","off","no","false"),"off"),
+          **dict.fromkeys(("present","installed","enabled","started","latest","on","yes","true"),"")}
 
 
 class Unreadable(ValueError):
@@ -44,8 +47,15 @@ def names(settings):
     return sorted(found)
 
 
+def state(block):
+    """"" if the part is meant to be there and on, otherwise off, leaving, or unclear when it is only decided during a run."""
+    said = [STATES.get(str(block[k]).casefold(),"unclear") for k in ("state","enabled") if k in block]
+    return next((s for s in ("leaving","off","unclear") if s in said),"")
+
+
 def plain(value):
-    """Entries of a list, if all of them are plain names. A list of blocks counts when each block has a name."""
+    """Entries of a list, if all of them are plain names. A list of blocks counts when each block has a name.
+    An entry that is not simply there and on comes with its state."""
     if not isinstance(value,list) or not 0 < len(value) <= MOST:
         return None
     rows = [v.get("name") if isinstance(v,dict) else v for v in value]
@@ -54,7 +64,10 @@ def plain(value):
     # A long run of letters and digits is more likely a key than a name.
     if any(re.search(r"[A-Za-z0-9]{25,}",v) for v in rows):
         return None
-    return list(dict.fromkeys(rows))
+    states = {}
+    for v,name in zip(value,rows):
+        states.setdefault(name,state(v) if isinstance(v,dict) else "")
+    return [dict(name=n,state=s) if s else n for n,s in states.items()]
 
 
 def read(settings, role):

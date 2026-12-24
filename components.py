@@ -18,9 +18,20 @@ from usage import Meter
 
 GONE = "The list is not in this role any more. The names below are from the last time it was there. Choose the list again."
 
+ALL = ("","off","leaving","unclear")
+
 
 def refuse(status, text):
     raise HTTPException(status,text)
+
+
+def named(entries, *states):
+    """Names of the entries in one of these states. "" is there and on."""
+    return [e["name"] if isinstance(e,dict) else e for e in entries if (e["state"] if isinstance(e,dict) else "") in states]
+
+
+def sorted_out(entries):
+    return dict(names=named(entries,""),off=named(entries,"off"),leaving=named(entries,"leaving"),unclear=named(entries,"unclear"))
 
 
 def latest(db, tenant, item=None):
@@ -34,9 +45,9 @@ def shown(db, tenant, item):
     for r in latest(db,tenant,item):
         before = db.execute("""SELECT entries FROM component_list WHERE tenant=%s AND item=%s AND role=%s AND list=%s AND id<%s AND active
             ORDER BY id DESC LIMIT 1""",(tenant,item,r["role"],r["list"],r["id"])).fetchone()
-        old = before["entries"] if before else r["entries"]
-        result.append(dict(id=r["id"],role=r["role"],list=r["list"],names=r["entries"],problem=r["problem"],read_at=r["recorded_at"],origin=r["origin"],
-                           added=[n for n in r["entries"] if n not in old],removed=[n for n in old if n not in r["entries"]]))
+        now, old = named(r["entries"],*ALL), named(before["entries"] if before else r["entries"],*ALL)
+        result.append(dict(id=r["id"],role=r["role"],list=r["list"],**sorted_out(r["entries"]),problem=r["problem"],read_at=r["recorded_at"],origin=r["origin"],
+                           added=[n for n in now if n not in old],removed=[n for n in old if n not in now]))
     return result
 
 
@@ -174,7 +185,7 @@ def register_components(app, identity, connect):
         found = reading(user,lambda s: roles.read(s,role))[1].get(list)
         if not found:
             refuse(404,"This list is not in the role.")
-        return dict(names=found,seen=digest(found))
+        return dict(sorted_out(found),seen=digest(found))
 
     @app.post("/components/ask")
     def ask(a:Ask,user=Depends(administrator)):
@@ -208,7 +219,7 @@ def register_components(app, identity, connect):
                 refuse(422,"This list is already used here.")
             write(db,user.tenant,user.subject,dict(item=c.item,role=c.role,list=c.list,entries=found,problem="",source=settings["repository"],
                                                     origin="model" if c.asked else "person",active=True))
-        return dict(count=len(found))
+        return dict(count=len(named(found,"")))
 
     @app.post("/components/read")
     def again(i:Item,user=Depends(administrator)):

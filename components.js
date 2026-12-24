@@ -1,4 +1,6 @@
 // On the page of an application: what it consists of, and for administrators where that is written down.
+const PART_STATES=[['off','Switched off'],['leaving','To be removed'],['unclear','Not clear whether it is on']]
+function partNames(box,s){if(s.names.length)add(box,'p',s.names.join(', '));for(const [k,label] of PART_STATES)if(s[k].length)add(box,'p',label+' · '+s[k].join(', '))}
 async function componentsOf(box,id,name){
  let d
  try{d=await api('/components/item/'+encodeURIComponent(id))}catch(e){return add(box,'p',e.message)}
@@ -7,7 +9,7 @@ async function componentsOf(box,id,name){
  const again=text=>{box.querySelectorAll(':scope > :not(summary)').forEach(x=>x.remove());return componentsOf(box,id,name).then(()=>{const p=box.querySelector('p[role=status]');if(p)p.textContent=text})}
  const run=work=>async e=>{const b=e?.currentTarget;if(b)b.disabled=true;said.textContent='';try{await work()}catch(x){said.textContent=x.message;if(b)b.disabled=false}}
  for(const s of d.sets){
-  const part=add(box,'article');add(part,'strong',s.names.length+(s.names.length===1?' component':' components'));add(part,'p',s.names.join(', '))
+  const part=add(box,'article');add(part,'strong',s.names.length+(s.names.length===1?' component':' components'));partNames(part,s)
   if(s.added.length)add(part,'p','New since the reading before · '+s.added.join(', '))
   if(s.removed.length)add(part,'p','No longer in the list · '+s.removed.join(', '))
   if(s.problem)add(part,'p',s.problem,'tag')
@@ -49,7 +51,7 @@ async function componentsOf(box,id,name){
     try{
      const n=await api('/components/names?role='+encodeURIComponent(role)+'&list='+encodeURIComponent(chosen))
      if(list.value!==chosen)return
-     add(show,'p',n.names.join(', '))
+     partNames(show,n)
      button(show,'These are components of '+name,run(async()=>{await api('/components',{item:id,role,list:chosen,seen:n.seen,asked:asked===chosen});await again('Saved. The list is read again each time Ansible is read.')}),'primary')
     }catch(e){add(show,'p',e.message)}
    }

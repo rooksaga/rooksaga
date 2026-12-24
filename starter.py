@@ -39,7 +39,7 @@ def tokens(text):
 
 def evidence(db, tenant, state):
     """Everything that carries a telling name: items, their records, parts of applications, and what waits in Evidence."""
-    from components import latest as parts
+    from components import latest as parts, named as with_state
     from findings import waiting
     from inventory import parents, retired
     from providers import APPS, connections
@@ -57,7 +57,7 @@ def evidence(db, tenant, state):
         rows.append(dict(id=key,name=item["name"],what=item["category"],kinds=set(parents(state["class"],item["category"])),named=named,words=named.union(*(tokens(t) for t in texts))))
     for row in parts(db,tenant):
         if row["item"] in state["item"] and not retired(state,row["item"]):
-            rows.append(dict(id=row["item"],name=state["item"][row["item"]]["name"],what="part of it",named=set(),words=set().union(set(),*(tokens(n) for n in row["entries"]))))
+            rows.append(dict(id=row["item"],name=state["item"][row["item"]]["name"],what="part of it",named=set(),words=set().union(set(),*(tokens(n) for n in with_state(row["entries"],"")))))
     for provider in APPS:
         if current(db,tenant,provider)["enabled"]:
             for connection in connections(provider):
