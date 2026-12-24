@@ -158,6 +158,8 @@ function mapExplorer(body,g,requested,parts){
  sign(zooms,'+','Zoom in',()=>zoom(1.25))
  sign(zooms,'−','Zoom out',()=>zoom(.8))
  sign(zooms,'⤢','Fit view',()=>fit())
+ // On a phone the details would cover the map. So the record that was tapped says its name above the menu, and one button opens it.
+ const card=add(main,'div','','mapcard'),carded=add(card,'div'),openIt=button(card,'Open',()=>choose({type:'node',id:s.centre}),'primary');openIt.dataset.pick='map:open'
  const summary=add(main,'p')
  const legend=add(main,'div','','legend');legend.setAttribute('aria-label','What the lines mean')
  for(const kind of ['confirmed','observed','reported','inferred'])sure(legend,kind)
@@ -252,6 +254,7 @@ function mapExplorer(body,g,requested,parts){
   if(about&&heading)heading.textContent={out:'What '+about+' needs',in:'What needs '+about}[s.direction]||'Around '+about
   moreText.textContent=['Filter',s.direction&&direction.selectedOptions[0]?.textContent,s.relation].filter(Boolean).join(' · ')
   drawMap()
+  carded.replaceChildren();add(carded,'strong',nodes[s.centre].label||nodes[s.centre].name);add(carded,'small',typeName(g,nodes[s.centre]));openIt.setAttribute('aria-label','Open '+nodes[s.centre].name)
   drawWays()
   drawList()
   summary.textContent='Showing '+model.keys.length+' of '+keys.length+' records and '+model.edges.length+' connections.'+
@@ -413,6 +416,7 @@ function mapExplorer(body,g,requested,parts){
   drawer.open(s.selected);mark()
   // The details take room from the map, so what is around the centre is fitted into what is left.
   if(!slim.matches){fit(false);store(false)}
+  else if(chart.getBoundingClientRect().bottom>card.getBoundingClientRect().top)chart.scrollIntoView({block:'start'})
  }
  function choose(next){
   const from=document.activeElement
