@@ -724,6 +724,11 @@ async function steady(b){
  if(!/You can skip this/.test(says)||!/“star-map” is a recipe that only dome gets/.test(says))say('From automation','does not explain its question: '+says.slice(0,160))
  if(/gallery/.test(says))say('From automation','asks about a program that is a CI already');if(await ask.locator('text=base · 2 machines').isVisible())say('From automation','puts groundwork first')
  for(const x of await p.evaluate(look))say('From automation',x)
+ // Only what stands somewhere by itself can lack a location: the host, not its virtual machine and not the service.
+ const mark='Lamp '+Date.now();await p.evaluate(async n=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{kind:'item',reason:'Test',revision:d.revision,...v})).ref}
+  const host=await add({name:n+' host',category:'Host'}),guest=await add({name:n+' guest',category:'Virtual machine'});await add({kind:'relation',subject:guest,name:'runs on',target:host});await add({name:n+' service',category:'Business service'})},mark)
+ await p.evaluate(()=>{openPage('Inventory','Locations')});const lost=p.locator('details:has(> summary:has-text("Without a location"))');await lost.locator('> summary').click();const named=(await lost.locator('button').allInnerTexts()).filter(x=>x.startsWith(mark))
+ if(named.join()!==mark+' host')say('Locations','lists '+(named.join()||'nothing')+' as without a location')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/roles-390.png',fullPage:true})
  await p.context().close()
 }
