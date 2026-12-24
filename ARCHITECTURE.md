@@ -170,6 +170,11 @@ a target design is complete.
   the checksums of the database steps. A restore takes the same steps, puts the rows in, and then takes the
   later steps, so there is no second way to convert old data. A step that does more than add needs a
   kept build of the version before it, named in RESTORE.md.
+- **The automatic backup.** `nightly.py` decides when, `targets.py` alone writes to a share, by SMB
+  or NFS, and `rescue.py` makes the file as for a download. An administrator chooses the target in the settings, and it is tested
+  before it is saved. The password lies with the private files. Each file is read back and compared, and
+  only files that this installation made are ever removed. The operating times of the CI with the
+  address of the target say whether it runs at that hour. A restored copy does not write until a person turns it on.
 - **Emergency access.** `emergency.py` is the only way in beside the chosen sign-in. A command on
   the server opens it with a code for one use, and one browser is an administrator for an hour. It works
   without any sign-in service. Code and session are kept as checksums and are in no backup. Every
