@@ -47,6 +47,7 @@ assert starter.tokens("photos01") == {"photos01","photos"} and "homeassistant" i
 # "And" in two names is no reason to take one for the other.
 two = dict(a=dict(name="Films and music"),b=dict(name="Contacts of the club")); assert starter.there(two,{},"calendar") == "b" and starter.there(two,{},"media") == "a" and starter.there(two,{},"network") is None
 
+pair = dict(c=dict(name="Source code"),t=dict(name="Automatic tasks"),f=dict(name="File storage")); assert starter.nearby(pair,{},"code") == [] and starter.nearby(pair,{},"collaboration") == ["f"]
 assert offered() == {}
 call("GET","/starter",code=403,by="visitor"); call("POST","/starter",dict(revision=0,choices=[]),403,by="visitor")
 cloud = item("nextcloud01"); pictures = item("Attic box",automation_roles="immich, base"); paper = item("Paper shelf",category="Host",hostname="archive.club.example")

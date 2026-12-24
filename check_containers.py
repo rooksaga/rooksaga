@@ -148,10 +148,13 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     down.add(1); containers.refresh(connect,tenant,"loki",loki,force=True); assert show()["containers"] == "failed" and ("Grafana","hut") in found(); down.clear()
     assert "secret address" not in json.dumps(show())
     # The usual service of a program is proposed, and what is here already comes first.
-    WROTE.update({("south","onlyoffice"):range(9),("hut","collabora"):range(9),("north","starbook"):range(9),("south","hut-helper"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
+    WROTE.update({("south","onlyoffice"):range(9),("hut","collabora"):range(9),("north","starbook"):range(9),("south","hut-helper"):range(9),("hut","node64"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
     shed = save(name="File shed",category="Business service"); count = lambda:len(call("GET","/inventory")["item"]); had = count(); by = lambda:{r["software"].casefold():r for r in show()["applications"]}
     usual = by()["onlyoffice"]["typical"]
     assert usual == dict(key="collaboration",name="Collaboration",purpose=starter.SET["collaboration"]["purpose"],kind="Business service",item="",here="",near=[dict(item=shed,name="File shed")]), usual
+    # One program can do the work of two services. The main one is proposed, or the one that is here.
+    assert [by()["node64"]["typical"][k] for k in ("key","item","near")] == ["web-access","",[]]
+    names_ = save(name="Name service",category="Technical service"); assert by()["node64"]["typical"]["item"] == names_; had = count()
     # Whoever calls it something else types the name once. The next program of the same kind is offered that one.
     new = dict(name="Club cloud",purpose=usual["purpose"],kind=usual["kind"],typical="collaboration")
     office = dict(machine=south,software=by()["onlyoffice"]["software"],name="Office of the club",purpose="Letters")

@@ -95,8 +95,8 @@ def there(services, decided, key):
 
 
 def nearby(services, decided, key):
-    """Other services that a person may mean instead: what the entry covers, what covers it, and what serves the same capability."""
-    keys = [*SET[key].get("covers",[]),*(k for k,r in SET.items() if key in r.get("covers",[])),*(k for c in CAPABILITIES.values() if key in c["services"] for k in c["services"])]
+    """Other services that a person may mean instead: what the entry covers, and what covers it."""
+    keys = [*SET[key].get("covers",[]),*(k for k,r in SET.items() if key in r.get("covers",[]))]
     return list(dict.fromkeys(i for k in keys if k != key and (i := there(services,decided,k))))
 
 
