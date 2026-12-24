@@ -1,4 +1,4 @@
-"""Counts and messages from one Loki log server. GET requests to three paths, nothing else, and nothing is kept."""
+"""Counts and messages from one Loki log server. GET requests to four paths, nothing else, and no message is kept."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
@@ -16,7 +16,7 @@ saved = Saved("loki","LOKI_PRIVATE_DIR")
 key_path, ready, connections, config = saved.key_path, saved.ready, saved.connections, saved.config
 # It says what a machine complains about, not whether it works. So it is not asked for the first page or for neighbours.
 WIDE = False
-PATHS = {"label/host/values","query","query_range"}
+PATHS = {"label/host/values","query","query_range","series"}
 BAD, SOME = ("error","err","critical","crit","fatal","emerg","emergency","alert","severe","panic"), ("warn","warning")
 LARGEST, LINES = 4_000_000, 500
 
@@ -67,6 +67,16 @@ def hosts(settings):
     now = datetime.now(timezone.utc)
     found = ask(settings,"label/host/values",start=moment(now-timedelta(days=1)),end=moment(now)) or []
     return [h for h in found if isinstance(h,str) and 0 < len(h) <= 255][:2000]
+
+
+def containers(settings, start, end):
+    """Machine to the containers that wrote something in this time. Only the two names are asked for, never a line."""
+    found = {}
+    for row in ask(settings,"series",**{"match[]":'{container=~".+",host=~".+"}'},start=moment(start),end=moment(end)):
+        host, name = row["host"], row["container"]
+        if all(isinstance(v,str) and 0 < len(v) <= 255 and v.isprintable() for v in (host,name)):
+            found.setdefault(host,set()).add(name)
+    return {h:sorted(n)[:500] for h,n in sorted(found.items())[:2000]}
 
 
 def test_connection(_):

@@ -168,6 +168,34 @@ def register_logs(app, identity, connect):
             raise HTTPException(422,loki.WRONG) from None
         return await run_in_threadpool(save,user,revision,settings)
 
+    class Containers(BaseModel):
+        model_config = ConfigDict(extra="forbid",strict=True)
+        on: bool
+        revision: int = Field(ge=0)
+
+    @app.post("/apps/loki/containers")
+    def find_containers(c:Containers,user=Depends(identity)):
+        """The one checkmark: whether the names of the containers are read once a day."""
+        import containers
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('loki'))",(user.tenant,))
+            state = current(db,user.tenant,"loki")
+            if not state["installed"] or not loki.ready() or state["revision"] != c.revision:
+                raise HTTPException(409,"Connect the log server first, or refresh the App Store.")
+            db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
+                VALUES (%s,'loki',%s,'containers',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],Jsonb(state["settings"] | dict(containers=c.on))))
+        if not c.on or not state["enabled"]:
+            return {"message":"Saved. Rooksaga looks for containers once the app is switched on." if c.on else "Saved. Containers are not read any more."}
+        containers.refresh(connect,user.tenant,"loki",loki,force=True)
+        with connect() as db:
+            if containers.trouble(db,user.tenant):
+                return {"message":"Saved, but the log server did not answer. It is asked again later."}
+            found = {(h,n) for h,n in containers.heard(db,user.tenant)[0]}
+        hosts = len({h for h,_ in found})
+        return {"message":f"Found {len(found)} container{'' if len(found) == 1 else 's'} on {hosts} machine{'' if hosts == 1 else 's'}. The applications wait under Evidence, Decisions, Applications."}
+
     def save(user, revision, settings):
         import httpx
 

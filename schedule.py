@@ -170,6 +170,7 @@ def worker(connect):
             import applications
             import catalogue
             import clock
+            import containers
             import ends
             import public_names
             import used
@@ -185,6 +186,7 @@ def worker(connect):
                     used.tick(connect)
                     alerts.tick(connect)
                     public_names.tick(connect)
+                    containers.tick(connect)
                     applications.tick(connect)
                     catalogue.tick(connect)
                     vault.tick()

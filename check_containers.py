@@ -1,0 +1,147 @@
+"""An invented club runs nine containers on three machines. Its log server knows their names. That gives a few suggestions,
+each between a service and its machine, and nothing is saved before a person says yes."""
+from datetime import datetime, timedelta, timezone
+import json
+import os
+import tempfile
+from unittest.mock import patch
+from uuid import uuid4
+
+import httpx
+from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
+
+tenant, login = uuid4().hex, uuid4().hex
+folder = tempfile.TemporaryDirectory()
+os.environ.update(LOKI_PRIVATE_DIR=folder.name,AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
+    {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
+import containers
+import dots
+from api import app, connect
+
+# How names belong together, without a database.
+G = containers.grouped
+assert G(["album_server","album_postgres","album_redis"]) == {"album":["album_postgres","album_redis","album_server"]}
+assert G(["club-app-1"]) == {"club":["club-app-1"]} and G(["mini-map","radio"]) == {"mini-map":["mini-map"],"radio":["radio"]} and G(["star-web"]) == {"star":["star-web"]}
+assert G(["mini-map","mini-chess"]) == {"mini":["mini-chess","mini-map"]} and G(["mini-map","mini-chess"],{"mini"}) == {"mini-map":["mini-map"],"mini-chess":["mini-chess"]}
+assert G(["---"]) == {"---":["---"]} and containers.spelled("radio") == "Radio" and containers.spelled("mini-map") == "mini-map" and containers.spelled("homeassistant") == "Home Assistant"
+
+client, real, seen, down = TestClient(app), httpx.Client, [], set()
+NOW = datetime.now(timezone.utc)
+# (machine, container) to the days ago on which it wrote something.
+WROTE = {("north","immich_server"):range(9),("north","immich_postgres"):range(9),("north","immich_redis"):range(9),("north","jellyfin"):range(9),
+         ("south","mini-map"):range(9),("south","mini-chess"):[3],("hut","forgejo-app-1"):range(9),("hut","forgejo-db-1"):range(9),("nowhere","radio"):range(9)}
+
+
+def handle(q):
+    seen.append((q.method,q.url.path,dict(q.url.params)))
+    if down:
+        raise httpx.ConnectError("secret address")
+    if q.url.path.endswith("/values"):
+        return httpx.Response(200,json=dict(status="success",data=["north","south"]))
+    assert q.url.path.endswith("/series"), q.url.path
+    start, end = (datetime.fromtimestamp(int(q.url.params[k])/10**9,timezone.utc) for k in ("start","end"))
+    rows = [dict(host=h,container=c,job="docker") for (h,c),days in WROTE.items() if any(start < NOW-timedelta(days=d,minutes=5) <= end for d in days)]
+    return httpx.Response(200,json=dict(status="success",data=rows+[dict(host="north",container="bad\nname")]))
+
+
+def call(method, path, body=None, code=200, by="guide"):
+    r = client.request(method,path,auth=(by,login),headers={"X-Rooksaga":"1"},json=body)
+    assert r.status_code == code, (method,path,r.status_code,r.text[:300])
+    return r.json()
+
+
+def save(kind="item", **body):
+    return call("POST","/inventory",dict(body,kind=kind,reason="Checked",revision=call("GET","/inventory")["revision"])).get("ref")
+
+
+def edges():
+    inv = call("GET","/inventory")
+    names = {k:i["name"] for k,i in inv["item"].items()}
+    return {(names[e["subject"]],e["name"],names[e["target"]]) for e in inv["relation"].values() if e["active"]}
+
+
+store = lambda:next(a for a in call("GET","/apps")["apps"] if a["id"] == "loki")
+show = lambda:call("GET","/inventory/applications")
+found = lambda:{(a["software"],a["machine_name"]):a for a in show()["applications"]}
+series = lambda:[p for _,u,p in seen if u.endswith("/series")]
+tick = lambda on,code=200,by="guide":call("POST","/apps/loki/containers",dict(on=on,revision=store()["revision"]),code,by)
+one = lambda a,**v:dict(machine=a["machine"],software=a["software"],services=[s["item"] for s in a["services"] if s["chosen"]]) | v
+
+with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransport(handle),**{x:v for x,v in k.items() if x != "verify"})), patch.object(dots,"later",lambda *a:None):
+    north, south, hut = (save(name=n,category="Host") for n in ("north","south","hut"))
+    photos, films, chess = (save(name=n,category="Business service") for n in ("Photos","Films and music","Chess evening"))
+    code = save(name="Source code",category="Technical service")
+    for s,t in ((photos,north),(films,north),(chess,south),(code,hut)): save("relation",subject=s,target=t,name="depends on")
+    call("POST","/apps/loki/install",dict(revision=0)); tick(True,409)
+    call("POST","/apps/loki/connect",dict(endpoint="http://10.0.0.60:3100",revision=store()["revision"]))
+    # Off at first: nothing is asked and nothing appears.
+    seen.clear(); assert containers.tick(connect) == 0 and not seen and show()["applications"] == [] and show()["containers"] == "off"
+    tick(True,403,"reader"); assert not seen
+    said = tick(True)["message"]; assert said.startswith("Found 9 containers on 4 machines."), said
+    # Only names are asked for, a week back at first, and once a day after that.
+    assert len(series()) == 7 == len(seen) and {p["match[]"] for p in series()} == {'{container=~".+",host=~".+"}'} and all(m == "GET" for m,*_ in seen)
+    seen.clear(); assert containers.tick(connect) == 0 and not seen
+    got = found(); assert set(got) == {("Immich","north"),("Jellyfin","north"),("mini","south"),("Forgejo","hut")} or set(got) == {("Immich","north"),("Jellyfin","north"),("Mini","south"),("Forgejo","hut")}, set(got)
+    assert show()["unknown"] == ["nowhere"] and show()["containers"] == ""
+    album, screen, mini, git = got["Immich","north"], got["Jellyfin","north"], got["Mini","south"], got["Forgejo","hut"]
+    assert album["containers"] == ["immich_postgres","immich_redis","immich_server"] and not album["quiet"] and album["source"] == "Loki logs" and album["installed_by"] is None
+    # The service a product is known for is ticked. An unknown one on a machine is no reason to guess.
+    ticked = lambda a:[s["name"] for s in a["services"] if s["chosen"]]
+    assert (ticked(album),ticked(screen),ticked(git)) == (["Photos"],["Films and music"],["Source code"]) and album["clear"] and album["purpose"] == "Provides Photos"
+    [job] = [t for t in call("GET","/tasks")["tasks"] if t.get("page") == "Applications"]; assert "Immich on north" in job["title"]
+    assert call("GET","/inventory/applications",by="reader")["applications"] == []
+
+    # A group that is wrong is taken apart, and can be put together again.
+    split = lambda word,apart,code=200,by="guide",at=south:call("POST","/inventory/applications/split",dict(machine=at,word=word,apart=apart),code,by)
+    split("mini",True,403,"reader"); split("other",True,409); split("mini",True); split("mini",True,409)
+    got = found(); assert {k for k in got if k[1] == "south"} == {("mini-map","south"),("mini-chess","south")}
+    assert got["mini-chess","south"]["quiet"] and not got["mini-map","south"]["quiet"] and (NOW-datetime.fromisoformat(got["mini-chess","south"]["heard"])).days in (2,3), "last heard three days ago"
+    # Two applications on one machine: a single service says nothing about which one it uses.
+    assert not ticked(got["mini-chess","south"]) and not got["mini-chess","south"]["clear"]
+    split("mini",False); assert ("Mini","south") in found(); split("mini",True)
+
+    # One yes for the list. All of it or nothing, and only what was shown.
+    several = lambda rows,code=200,by="guide":call("POST","/inventory/applications/several",dict(applications=rows),code,by)
+    before = len(call("GET","/inventory")["item"])
+    several([one(album)],403,"reader"); several([one(album),one(screen,services=[photos])],409); several([one(album),one(album)],422); several([one(got["mini-map","south"])],409); several([one(album),one(screen,articles=["x"])],409)
+    assert len(call("GET","/inventory")["item"]) == before and ("Photos","depends-on","north") in edges()
+    assert several([one(album),one(screen),one(git)]) == dict(saved=3)
+    now = edges(); assert {("Photos","depends-on","Immich"),("Immich","runs-on","north"),("Films and music","depends-on","Jellyfin"),("Jellyfin","runs-on","north"),("Source code","depends-on","Forgejo"),("Forgejo","runs-on","hut")} <= now
+    assert not {(s,t) for s,n,t in now if n == "depends-on"} & {("Photos","north"),("Films and music","north"),("Source code","hut")}, "the way leads through the application"
+    ids = {i["name"]:k for k,i in call("GET","/inventory")["item"].items()}
+    hit = lambda name:{x["name"] for x in call("GET","/inventory/impact/"+ids[name])["affected"]}
+    assert hit("Jellyfin") == {"Films and music"} and {"Photos","Films and music","Immich","Jellyfin"} <= hit("north"), (hit("Jellyfin"),hit("north"))
+    assert {k[1] for k in found()} == {"south"}, "decided ones are not asked again"
+    # One with a question goes through its own form. The other application on the machine is still offered the same service.
+    a = found()["mini-chess","south"]; call("POST","/inventory/applications",dict(machine=south,software="mini-chess",name="Chess board",purpose="Plays chess",services=[chess]))
+    assert ("Chess evening","depends-on","Chess board") in edges() and [s["name"] for s in found()["mini-map","south"]["services"]] == ["Chess evening"] and not ticked(found()["mini-map","south"])
+
+    # What the automation says stands beside it, and an answer behind a proxy is the same application, not a second one.
+    with connect() as db:
+        reading = db.execute("INSERT INTO fact_reading(tenant,sources) VALUES (%s,%s) RETURNING id",(tenant,Jsonb({"Automation":1}))).fetchone()["id"]
+        db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,'automation_roles',%s,'Automation','same name','seen',%s)",(tenant,south,Jsonb("base, mini-map"),reading))
+    assert found()["mini-map","south"]["installed_by"] == "mini-map"
+    WROTE.update({("hut","nextcloud-app-1"):range(9),("hut","grafana"):range(9)})
+    import public_names, applications
+    from apps import appversions
+    key = next(a for a in call("GET","/apps")["apps"] if a["id"] == "appversions"); call("POST","/apps/appversions/install",dict(revision=key["revision"]))
+    key = next(a for a in call("GET","/apps")["apps"] if a["id"] == "appversions"); call("POST","/apps/appversions/enable",dict(revision=key["revision"]))
+    with connect() as db:
+        db.execute("INSERT INTO app_answer(tenant,name,software,version) VALUES (%s,'files.example.org','Nextcloud','35.0.3')",(tenant,))
+        db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,'domains',%s,'Gate','leads to the IP address','seen',%s)",(tenant,hut,Jsonb("files.example.org"),reading))
+    seen.clear(); from apps import loki; assert containers.refresh(connect,tenant,"loki",loki,force=True) == 1 and len(seen) == 1, "later looks ask for one day"
+    r = found()["Nextcloud","hut"]; assert (r["names"],r["versions"],r["containers"]) == (["files.example.org"],["35.0.3"],["nextcloud-app-1"]) and ("Grafana","hut") in found()
+
+    # No answer keeps what was known, says so on the page, and is tried again later.
+    down.add(1); containers.refresh(connect,tenant,"loki",loki,force=True); assert show()["containers"] == "failed" and ("Grafana","hut") in found(); down.clear()
+    assert "secret address" not in json.dumps(show())
+    # Not needed is remembered. Without the checkmark nothing is asked, and nothing is suggested. What was saved stays.
+    call("POST","/inventory/applications/leave",dict(machine=hut,software="Grafana",left_out=True)); assert ("Grafana","hut") not in found()
+    tick(False); seen.clear(); assert containers.tick(connect) == 0 and not seen and {k for k in found()} == {("Nextcloud","hut")} and ("Photos","depends-on","Immich") in edges()
+    # The checkmark survives a backup of the settings.
+    tick(True); call("POST","/apps/loki/backup",dict(revision=store()["revision"])); tick(False)
+    call("POST","/apps/loki/restore",dict(revision=store()["revision"],backup_id=store()["backups"][0]["id"])); assert store()["settings"]["containers"] is True
+for file in ("containers.py","applications.py","applications.js"):
+    text = open(file).read().casefold(); assert not [w for w in ("loki","immich","jellyfin","docker") if w in text.replace("'loki'","")], file+" names a product"
+print("PASS containers become a few applications between their services and machines, after one yes")

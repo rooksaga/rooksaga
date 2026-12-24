@@ -132,8 +132,8 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     fresh()
     for problem in (dict(error=httpx.ReadTimeout(SECRET)),dict(status=500),dict(body="[]"),dict(body="{"+SECRET)):
         gone.update(problem); call("GET",read,code=502); fresh(); assert ask(host)["error"]; gone.clear(); fresh()
-    # Only reading, only three paths, and nothing was written about it.
-    assert used == {("GET","/loki/api/v1/"+p) for p in loki.PATHS}
+    # Only reading, only three paths without the checkmark, and nothing was written about it.
+    assert used == {("GET","/loki/api/v1/"+p) for p in loki.PATHS-{"series"}}
     after = rows(); assert {k for k in after if after[k] != before[k]} <= {"inventory_revision"} and after["inventory_revision"] == before["inventory_revision"]+1
     call("POST","/apps/loki/disable",dict(revision=store()["revision"])); call("GET",read,code=404)
     call("POST","/apps/loki/remove",dict(revision=store()["revision"])); assert not loki.ready()
