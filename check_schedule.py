@@ -243,7 +243,7 @@ past(2)
 count = len(reads)
 assert tick() is None and show()["state"] == "paused" and show()["next"] is None and len(reads) == count
 
-# A changed mapping, field priority or app ends the approval before the source is read.
+# A changed mapping or app ends the approval before the source is read.
 scan()
 turn("on")
 post("/inventory",dict(revision=state()["revision"],kind="mapping",ref="hosts",category="Host"))
@@ -254,11 +254,9 @@ assert tick() == "stopped" and tick() is None and len(reads) == count
 turn("on",409)
 scan()
 turn("on")
+# The order of the sources only says which value is shown, so the check goes on.
 post("/inventory",dict(revision=state()["revision"],kind="policy",category="Host",name="group",target="Manual"))
-past(2)
-assert tick() == "stopped"
-scan()
-turn("on")
+assert show()["state"] == "on"
 app_action("disable")
 past(2)
 count = len(reads)

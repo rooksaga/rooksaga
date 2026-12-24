@@ -56,14 +56,6 @@ const shortStatus=n=>n.life==='retired'?'Retired':n.active===false?'Inactive':({
 const typeName=(g,n)=>g.nodes['class:'+n.category]?.name||(n.kind==='class'?'Class':n.kind==='place'?'Location':n.kind==='item'?'CI':
  n.kind==='article'?'Article':n.kind==='user'?'User':n.kind==='group'?'Group':n.kind||'Record')
 
-// Why this value is shown, in one sentence.
-function whyFact(r){
- const feeds=new Set(r.facts.map(f=>f.feed))
- if(r.value==null)return 'Sources say different things, and '+r.priority+' leads here but says nothing. Nothing is chosen until a person decides.'
- if(r.conflict)return feeds.has(r.priority)?'Shown because '+r.priority+' leads on this. Another source says something else.':'Sources say different things. '+r.priority+' leads on this and says nothing.'
- if(r.provisional)return 'Provisional: '+r.priority+' leads on this and has not said anything yet.'
- return feeds.size>1?'All sources agree. '+r.priority+' leads on this.':'Main source · '+r.priority
-}
 // What changed from one version to the next. Values are shown the same way as everywhere else.
 function changesBetween(a,b,name=x=>x){
  const flat=(o,path='')=>Object.entries(o||{}).flatMap(([k,v])=>v&&typeof v==='object'&&!Array.isArray(v)?flat(v,path+k+'.'):[[path+k,v]])
@@ -238,9 +230,11 @@ function detailPanel(parent,g,actions){
     const say=measure.apart(field,r.facts.map(f=>f.value))
     const row=add(into,'details','','invbox')
     const answer=r.value==null?'Unresolved':say(r.value)
-    add(row,'summary',measure.label(field)+' · '+answer+(r.conflict?' · sources disagree':'')+(r.provisional?' · provisional':''))
+    const n=new Set(r.facts.map(f=>f.feed)).size
+    add(row,'summary',measure.label(field)+' · '+answer+(r.own?' · exception':r.conflict&&!r.decided?' · sources disagree':n>1?' · '+n+' sources':'')+(r.provisional?' · provisional':''))
     add(row,'small',whyFact(r))
     for(const f of r.facts)add(row,'p',f.feed+' · '+say(f.value)+' · '+date(f.observed)).title=measure.exact(field,f.value)
+    for(const f of r.unused||[])add(row,'p',f.feed+' · '+say(f.value)+' · not used')
    }
   })
  }

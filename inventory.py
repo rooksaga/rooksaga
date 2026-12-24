@@ -64,14 +64,14 @@ def read_relation(body):
     key = RELATION_KEYS.get(body["name"], body["name"])
     return dict(body, name=key, label=RELATION_LABELS.get(key, key))
 
-PROVIDERS = ["Manual", "Proxmox", "Ansible", "UniFi", "SNMP", "Home Assistant", *FEEDS.values()]
+PROVIDERS = ["Manual", *(LABELS[k] for k in APPS if k != "node64"), *FEEDS.values()]
 PVE_CLASSES={k:CATALOG["classes"][v["class"]]["label"] for k,v in proxmox.RULES.items()}
 OTHERS=[(LABELS[p],k,rule) for p,app in APPS.items() if p!="node64" for k,rule in app.manifest["discovery"].items()]
 OF_SOURCE={k:p for p,app in APPS.items() for k in app.manifest["discovery"]}
 ALL_DEFAULTS={**DEFAULTS,**{k:CATALOG["classes"][rule["class"]]["label"] for _,k,rule in OTHERS}}
 ALL_FEEDS={**FEEDS,**{k:label+" / "+rule["feed"] for label,k,rule in OTHERS}}
 # What stays the same when only the state or the care of an item changes.
-KEPT = ("name", "category", "place", "fields", "reason", "service", "care", "corrected", "earlier")
+KEPT = ("name", "category", "place", "fields", "reason", "service", "care", "corrected", "earlier", "own")
 KINDS = ["class", "place", "item", "relation", "source", "link", "policy", "mapping"]
 # Worked out for each preview and never saved with a source.
 PREVIEW_ONLY = ("matches","match_reasons","priorities","match_priorities","renamed","linked","unchanged",
@@ -169,33 +169,50 @@ def parents(tree, key):
         key = tree[key]["parent"]
 
 
-def primary(state,category,field):
+def ranking(state, category, field):
+    """The order of the sources for one attribute of a class: (order, left out, the class whose rule it is or "")."""
     lineage=list(parents(state["class"],category))
     for cls in lineage:
-        selected=state["policy"].get(digest([cls,field]))
-        if selected:
-            return selected["target"]
-    return leader(lineage,field)
+        rule=state["policy"].get(digest([cls,field]))
+        if rule and rule["target"]:
+            return rule.get("order") or [rule["target"]], set(rule.get("out",())), cls
+    return [leader(lineage,field)], set(), ""
+
+
+def primary(state,category,field):
+    return ranking(state,category,field)[0][0]
 
 
 def judged(state, item, rows):
-    """What each attribute of one CI is, from everything that was said about it. rows: (feed, what was said, its ref)."""
+    """What each attribute of one CI is, from everything that was said about it. rows: (feed, what was said, its ref).
+    The first source in the order that says something is shown. An exception on the CI comes before the order of its class."""
     grouped, result = {}, {}
     for feed,row,ref in rows:
         for field,value in row["fields"].items():
             name = agreed(field,value) or value
             grouped.setdefault(field, []).append(dict(feed=feed, value=name,
                 ref=ref, observed=row["observed"], actor=row["actor"], **({"said":value} if name != value else {})))
-    for field, facts in grouped.items():
-        # A person corrected what the source says about this CI. That counts more than who usually leads.
-        own = field in item.get("corrected",()) and any(f["feed"] == "Manual" for f in facts)
-        priority = "Manual" if own else primary(state,item["category"],field)
-        chosen = [f for f in facts if f["feed"] == priority]
+    for field, said in grouped.items():
+        order, out, ruled = ranking(state,item["category"],field)
+        own = item.get("own",{}).get(field)
+        if not own and field in item.get("corrected",()) and any(f["feed"] == "Manual" for f in said):
+            own = dict(way="corrected",source="Manual")
+        if own and own.get("source"):
+            order, out = [own["source"],*(s for s in order if s != own["source"])], out-{own["source"]}
+        facts = [f for f in said if f["feed"] not in out]
+        chosen = next((c for s in order if (c := [f for f in facts if f["feed"] == s])),[])
+        # If none of them says anything, what a person wrote counts, or what all others say alike.
         best = chosen or [f for f in facts if f["feed"] == "Manual"] or facts
         unique = len({digest(f["value"]) for f in best}) == 1
-        result[field] = dict(priority=priority, facts=facts,
-            value=best[0]["value"] if unique else None, provisional=not chosen,
-            conflict=len({digest(f["value"]) for f in facts}) > 1)
+        value, differ = best[0]["value"] if unique else None, len({digest(f["value"]) for f in facts}) > 1
+        if own and own["way"] == "locked":
+            value, differ = own["value"], any(digest(f["value"]) != digest(own["value"]) for f in facts)
+        locked = bool(own and own["way"] == "locked")
+        result[field] = dict(priority="Manual" if locked else chosen[0]["feed"] if chosen else order[0], leads=order[0], facts=facts,
+            value=value, provisional=not chosen and not locked, conflict=differ,
+            # A person decided what counts here, so different values are no open question.
+            decided=bool(value is not None and (own or ruled and chosen)), rule=ruled,
+            **({"own":own} if own else {}), **({"unused":[f for f in said if f["feed"] in out]} if out else {}))
     return result
 
 
@@ -394,6 +411,9 @@ def change(db, user, state, c, proposal, ports=None):
             body["earlier"]=had
         if stands := sorted({k for k in (*existing.get("corrected",()),*c.corrected) if k in body["fields"]}):
             body["corrected"]=stands
+        # An exception stays, except where a person wrote a new value now.
+        if own := {k:v for k,v in existing.get("own",{}).items() if k not in c.corrected and c.fields.get(k) == before.get(k)}:
+            body["own"]=own
         if c.category=="service-offering" or existing.get("service"):
             require(existing.get("service") and c.category=="service-offering" and name==existing["name"],
                     "Manage offering names and parent services under People → Responsibilities.")
@@ -439,7 +459,7 @@ def change(db, user, state, c, proposal, ports=None):
     elif kind == "policy":
         require(c.category in classes and name and c.target in PROVIDERS)
         ref = digest([c.category, name])
-        body = dict(category=c.category, name=name, target=c.target)
+        body = dict(category=c.category, name=name, target=c.target, order=[c.target], out=[])
     elif kind == "mapping":
         if ref in PVE_CLASSES:
             require(c.category=="Skip" or (c.category in classes and "Compute" in parents(classes,c.category)
