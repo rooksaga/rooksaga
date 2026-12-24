@@ -1,0 +1,16 @@
+{
+  "about": "Where makers keep what a device is. A device that is not listed still gives what the common standards offer. Numbers of makers come from the public IANA registry of enterprise numbers.",
+  "own": [
+    {"maker": "QNAP", "software": "QuTS hero", "kind": "storage", "model": "1.3.6.1.4.1.55062.2.12.3.0", "serial": "1.3.6.1.4.1.55062.2.12.5.0", "version": "1.3.6.1.4.1.55062.2.12.6.0", "newer": "1.3.6.1.4.1.55062.2.12.7.0"},
+    {"maker": "QNAP", "software": "QTS", "kind": "storage", "model": "1.3.6.1.4.1.55062.1.12.3.0", "serial": "1.3.6.1.4.1.55062.1.12.5.0", "version": "1.3.6.1.4.1.55062.1.12.6.0", "newer": "1.3.6.1.4.1.55062.1.12.7.0"},
+    {"maker": "QNAP", "kind": "storage", "model": "1.3.6.1.4.1.24681.1.2.12.0", "serial": "1.3.6.1.4.1.24681.1.4.1.1.1.1.1.2.1.4.1"},
+    {"maker": "Synology", "software": "DSM", "kind": "storage", "model": "1.3.6.1.4.1.6574.1.5.1.0", "serial": "1.3.6.1.4.1.6574.1.5.2.0", "version": "1.3.6.1.4.1.6574.1.5.3.0", "newer": "1.3.6.1.4.1.6574.1.5.4.0"},
+    {"maker": "MikroTik", "software": "RouterOS", "kind": "network", "model": "1.3.6.1.4.1.14988.1.1.7.9.0", "serial": "1.3.6.1.4.1.14988.1.1.7.3.0", "version": "1.3.6.1.4.1.14988.1.1.4.4.0"},
+    {"maker": "APC", "kind": "UPS", "model": "1.3.6.1.4.1.318.1.1.1.1.1.1.0", "serial": "1.3.6.1.4.1.318.1.1.1.1.2.3.0", "version": "1.3.6.1.4.1.318.1.1.1.1.2.1.0"}
+  ],
+  "numbers": {
+    "9": "Cisco", "11": "HP", "171": "D-Link", "253": "Xerox", "318": "APC", "367": "Ricoh", "534": "Eaton", "641": "Lexmark", "674": "Dell", "890": "Zyxel",
+    "1248": "Epson", "1347": "Kyocera", "1602": "Canon", "2011": "Huawei", "2435": "Brother", "2636": "Juniper", "3808": "CyberPower", "4526": "Netgear",
+    "6574": "Synology", "11863": "TP-Link", "12356": "Fortinet", "14988": "MikroTik", "18334": "Konica Minolta", "24681": "QNAP", "41112": "Ubiquiti", "47196": "HPE", "55062": "QNAP"
+  }
+}

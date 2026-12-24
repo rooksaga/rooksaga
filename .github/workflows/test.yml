@@ -107,7 +107,7 @@ jobs:
       fail-fast: false
       matrix:
         parts:
-          - inventory proxmox ansible ansible_hosts components installed unifi devices live loki starter autopilot
+          - inventory proxmox ansible ansible_hosts components installed unifi snmp devices live loki starter autopilot
           - reading offers operate questions interview backups lookup ends leaving used impact schedule attributes people
           - tasks handover mcp personal connect proposals feedback owned libraries groups keepers overview exchange articles mentions told move lessons usage find dots routes applications makers own_report talk connections follow purpose hours alerts clock vault public_names catalogue card planned parts
     steps:

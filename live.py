@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException
 from discovery import digest
 from integrations import current
 from apps import loki
+from apps.saved import Told
 import dots
 import hours
 from providers import APPS as SOURCES, LABELS as NAMES
@@ -104,7 +105,7 @@ def sources(db, tenant, state, ref):
     """The tools that can be asked about this item or its direct neighbours."""
     if not machine(state,ref) and not around(state,ref):
         return []
-    return able(db,tenant)
+    return [s for s in able(db,tenant) if not getattr(APPS[s["provider"]],"ONE",False) or about(state,s["provider"],s["connection"],ref)["records"]]
 
 
 def connections(provider):
@@ -142,6 +143,8 @@ def question(tenant, source, wanted):
         with _lock:
             _kept[mark] = (now,at,said)
         _took[tenant,provider,connection] = time.monotonic()-now
+    except Told as exc:
+        return at, {}, f"Could not ask {LABELS[provider]}. {exc}"
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 429:
             return at, {}, f"{LABELS[provider]} was asked too often. Try again in a minute."

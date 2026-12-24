@@ -259,7 +259,7 @@ function websitePreview(root,preview,inventory){
 }
 
 const onPort=r=>r.ports?.length?' · port '+r.ports.join(', '):''
-const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
+const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',snmp:'SNMP',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
 async function sourceFindings(box){
  if(myRole==='administrator')readTogether(add(box,'div'))
  add(box,'h2','From connected sources')
@@ -890,6 +890,7 @@ async function appStore(open=''){
     if(a.enabled)button(card,uni?'Review network devices':'Review Proxmox inventory',()=>show('Inventory','Discovery'))
    }
    if(a.id==='loki')logForm(card,a,result,refresh,status)
+   if(a.id==='snmp')deviceForm(card,a,result,refresh,status)
    if(a.id==='mcp')agentAccess(add(card,'section'),'',null,async said=>{await refresh();status.textContent=said})
    if(a.id==='openrouter'){
     const secret=add(add(card,'label','OpenRouter API key'),'input')
@@ -937,7 +938,7 @@ async function appStore(open=''){
      finally{key.value='';pending=false;connect.disabled=false}
     },'primary')
     if(a.has_key)add(card,'p','MCP key saved. Remove this app to forget it.','good')
-   }else if(!['proxmox','unifi','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
+   }else if(!['proxmox','unifi','snmp','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
    if(a.mappings?.length){
     const mapping=add(card,'details')
     add(mapping,'summary','Class mapping · '+(Object.keys(a.settings).length?'Saved':'Suggested'))

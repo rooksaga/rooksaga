@@ -1,10 +1,10 @@
 """Every source that discovery can read. A new one is added here, and nowhere else by name."""
-from apps import ansible, node64, proxmox, unifi
+from apps import ansible, node64, proxmox, snmp, unifi
 
-APPS = {"node64":node64, "proxmox":proxmox, "unifi":unifi, "ansible":ansible}
-LABELS = {"node64":"Node64", "proxmox":"Proxmox", "unifi":"UniFi", "ansible":"Ansible"}
+APPS = {"node64":node64, "proxmox":proxmox, "unifi":unifi, "snmp":snmp, "ansible":ansible}
+LABELS = {"node64":"Node64", "proxmox":"Proxmox", "unifi":"UniFi", "snmp":"SNMP", "ansible":"Ansible"}
 # Which source knows an attribute best, for items of a class. Empty stands for every class.
-LEADS = (("Compute",frozenset(proxmox.PRIMARY),"Proxmox"), ("Network device",frozenset(unifi.LEADS),"UniFi"),
+LEADS = (("Storage system",frozenset(snmp.LEADS),"SNMP"), ("Connected device",frozenset(snmp.LEADS),"SNMP"), ("Compute",frozenset(proxmox.PRIMARY),"Proxmox"), ("Network device",frozenset(unifi.LEADS),"UniFi"),
          ("Network segment",frozenset(unifi.NETWORK),"UniFi"), ("",frozenset(ansible.LEADS),"Ansible"))
 
 
