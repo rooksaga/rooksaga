@@ -543,7 +543,7 @@ def register_inventory(app, identity, connect):
             said = questions.told(questions.read(db,user.tenant))
             resolve(state)
             import ends
-            software = ends.warnings(ends.read(db,user.tenant,state))
+            software = ends.noted(db,user.tenant,state)
             import dots
             facts = dots.open_to(dots.stored(db,user.tenant),manager(user))
         import leaving

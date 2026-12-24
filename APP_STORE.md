@@ -928,18 +928,27 @@ Notices which applications answer behind a connected proxy, and in which version
 - **Links to articles:** only the link is new. The text, its approval, its steward and its review date stay as they are.
 - **Rooksaga itself** is noticed under its own address without asking anybody, also when this app is off. Its CI shows the library that comes with Rooksaga, always in the version that runs.
 - **Used for** is filled in from the machine, or from a name that begins with dev, test or staging. A person confirms it.
-- The version on the CI is a reported fact. The app for end dates uses it before a version that somebody wrote down.
+- The version on the CI is a reported fact. The app for end dates uses it before a version that somebody wrote down. Where nobody knows the version that runs, it uses the one that the automation asks for, and says so.
+
+### The version that the automation asks for
+
+If the app for Ansible is connected and a role installs an application that is a CI, the CI shows "Should be 3.4.2, says the automation".
+
+- **What it reads:** the defaults of this role, and of them only variables that end in `version` and hold a plain one, such as `album_version: "3.4.2"`. Anything calculated, encrypted or named like a secret is not read, and no other value leaves the role. Roles without a CI are not opened.
+- **Which one counts:** its name has to consist of the words of the role and the application. `album_database_version` belongs to a helper and is left out. If two could be meant, none is shown.
+- **Limits:** a value that is set for one machine somewhere else in the inventory is not seen. A planned version is never called installed. If it differs from the one that runs for more than a day, the page of the CI says so. That is a note and no alarm.
 
 ### Applications in containers
 
 One checkmark in the app Loki logs, "Find applications in containers". It is off at the start, and there is nothing else to set up.
 
-- **What it reads:** once a day the names of machines and containers that wrote a log, and nothing else. No message is asked for. The first look goes back a week.
+- **What it reads:** once a day the names of machines and containers that wrote a log, and nothing else. No message is asked for. The first look goes back a week. The two labels of an image, see below, come with the names.
 - **How it groups:** containers with the same first word belong to one application, such as its web part, its database and its cache. That is a guess by name. "These are several applications" takes a group apart.
 - **What it suggests:** in the same list as above. An application that answers behind a proxy and runs in containers is one suggestion. The page says whether an automation role installs it, too.
 - **Service, application, machine:** the service a product is known for is ticked already. After the yes the service depends on the application, and its direct link to the machine ends. So the failure of one application no longer looks like the failure of everything on that machine.
 - **A quiet container** shows when it was last heard. It is never called stopped, and nothing is retired. A container that was quiet for a month is not suggested any more.
-- **Limits:** a log server does not know images and versions. A container that never writes a log stays unknown. A machine without a clear CI is named, and its applications wait until it has one.
+- **Image and version:** if the log collector sends the labels `image` and `image_version` with a container, the version counts as running, and the image decides which application it is. An image that only names the system it is built on counts for nothing. The article "See which version a container runs" has the lines for the collector.
+- **Limits:** without these labels a log server does not know images and versions. A container that never writes a log stays unknown. A machine without a clear CI is named, and its applications wait until it has one.
 
 ## Public names
 

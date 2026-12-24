@@ -1672,7 +1672,7 @@ async function knowledgeView(focus){
    add(read,'p',lesson.intro,'lead')
    for(const [title,paragraph] of lesson.sections){
     add(read,'h3',title)
-    add(read,'p',paragraph)
+    add(read,/\n {2}/.test(paragraph)?'pre':'p',paragraph)
    }
    lessonTools(add(read,'div'),lesson,async id=>{Object.assign(k,await api('/knowledge'));filter(id)})
    const next=add(read,'div','','row')

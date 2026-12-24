@@ -20,6 +20,7 @@ import public_names
 from apps import appversions
 from integrations import current, manager
 import starter
+import versions
 import websites
 from inventory import Care, Change, change, parents, retired, snapshot
 
@@ -59,13 +60,18 @@ def running(db, tenant, state):
             row["names"].append(name)
             if said["version"] and said["version"] not in row["versions"]:
                 row["versions"].append(said["version"])
+    have, left_out = recorded(state), choices(db,tenant)
     # The same application behind a proxy and in containers is one suggestion.
     for (machine,software),r in containers.running(db,tenant,state)[0].items():
         if retired(state,machine):
             continue
+        # Its image can say another name than the containers did before. What somebody decided under that name still counts.
+        software = next((a for a in (software,*r["also"]) if (machine,a.casefold()) in have or (machine,a) in left_out),software)
         same = next((k for k in found if k[0] == machine and k[1].casefold() == software.casefold()),None)
         if same:
             found[same].update({k:r[k] for k in ("containers","heard","quiet","word","apart")})
+            if not found[same]["versions"]:
+                found[same].update(versions=r["versions"],told=versions.CONTAINER)
         else:
             found[machine,software] = r
     return found
@@ -165,9 +171,9 @@ def feed(db, tenant):
     for (machine,software),r in found.items():
         if key := have.get((machine,software.casefold())):
             if len(r["versions"]) == 1:
-                say(key,"told by the application",software=software,version=r["versions"][0])
+                say(key,r.get("told") or (versions.CONTAINER if not r["names"] else versions.TOLD),software=software,version=r["versions"][0].lstrip("vV"))
             if r["names"]:
-                say(key,"told by the application",web_addresses=", ".join(sorted(r["names"])))
+                say(key,versions.TOLD,web_addresses=", ".join(sorted(r["names"])))
     # Other applications say nothing about themselves. If only one runs on a machine, the names that lead there are its own.
     # With several, nobody guesses: a person writes the address on the CI.
     mine, on = set(programs(state)), edges(state,"runs-on")

@@ -37,7 +37,7 @@ const WORST=['problem','warning','off','noted','working','unknown']
 function liveView(box,ref){
  const head=add(box,'div','','live');add(head,'h2','Right now')
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
- let parts=[],wait=30,facts=[],meant=null,window_=null,demand=[]
+ let parts=[],wait=30,facts=[],meant=null,window_=null,demand=[],versions=[]
  const from=who=>[...new Set(who)].join(', ')
  const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+measure.words(a.says),a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
  function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
@@ -64,6 +64,8 @@ function liveView(box,ref){
    add(state,'p','Operating times · '+meant.by.map(b=>measure.shown('operating_times',b.times)+(b.item===ref?'':' · from '+b.name)).join(' and ')+(meant.week?' · '+meant.week+' hours a week':'')+(meant.starts_in?' · usable about '+measure.shown('startup_seconds',meant.starts_in)+' after switching on':''))
    if(!said&&meant.next)add(state,'p',measure.words(meant.next)+(own||meant.on?'':', together with '+meant.by.filter(b=>meant.off.includes(b.item)).map(b=>b.name).join(', ')))
   }
+  // What runs and what the automation asks for are two lines, never one.
+  for(const v of versions){const p=add(state,'p',v.says+' ');add(p,'small',v.by)}
   for(const hint of new Set(answers.map(p=>p.answer.hint).filter(Boolean)))add(state,'p',hint,'tag')
   // The model says what a fact is called, how it is written and which ones come first. No tool and no fact is named here.
   const first=facts.filter(f=>f.glance),MOST=12
@@ -101,7 +103,7 @@ function liveView(box,ref){
  function start(p){p.asked=Date.now();return ask(p)}
  ;(async()=>{
   try{
-   staticFacts(ref,d=>{facts=d.facts;meant=d.meant;window_=d.window;demand=d.demand||[];draw()}).catch(()=>{})
+   staticFacts(ref,d=>{facts=d.facts;meant=d.meant;window_=d.window;demand=d.demand||[];versions=d.versions||[];draw()}).catch(()=>{})
    const {sources,seconds}=await api('/inventory/live/'+encodeURIComponent(ref))
    wait=seconds
    parts=sources.map(source=>({source,held:source.slow>0}))
