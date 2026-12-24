@@ -32,6 +32,17 @@ SETTLED = 300
 started = time.monotonic()
 
 
+class Hidden(str):
+    """A key or a password. It works like any other text, but whoever prints the settings around it does not see it."""
+    def __repr__(self):
+        return "'hidden'"
+
+
+def hide(settings):
+    """The settings of one connection, safe to print."""
+    return {k:Hidden(v) if k in ("secret","privacy","password","token") and isinstance(v,str) else v for k,v in settings.items()}
+
+
 class Locked(ValueError):
     """A private file cannot be opened. The text names no key and no file."""
 

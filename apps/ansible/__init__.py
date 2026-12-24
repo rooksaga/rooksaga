@@ -30,7 +30,7 @@ def ready():
 def config():
     if not ready():
         raise ValueError()
-    return json.loads(vault.read(key_path()))
+    return vault.hide(json.loads(vault.read(key_path())))
 
 
 def save_key(settings):

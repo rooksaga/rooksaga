@@ -193,7 +193,7 @@ a target design is complete.
   application starts and lets nobody in. Wrong settings stop the start.
 - **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
   lies in a volume of its own. The database, exports and logs never hold a key or a private
-  file. APP_STORE.md, "Encrypted keys", has the states and the way back.
+  file. Whoever prints the settings of a connection sees "hidden" instead of the key. APP_STORE.md, "Encrypted keys", has the states and the way back.
 - **A card in the chat.** `/mcp` serves one page, `card.html`, by the open extension "MCP
   Apps". The chat program shows it in a closed frame. It loads nothing and knows only the
   answer of the tool. Its button calls `answer_card`, which only the card may call, and that
