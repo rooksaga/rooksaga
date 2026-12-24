@@ -24,7 +24,9 @@ PARTS = frozenset("app web server api frontend backend worker cron scheduler pro
 
 
 # What an image is built on says nothing about the application in it.
-BASES = frozenset("alpine arch base baseimage busybox debian distroless fedora image linux official rocky ubi ubuntu wolfi".split())
+BASES = frozenset("alpine arch base baseimage busybox debian distroless fedora linux rocky ubi ubuntu wolfi".split())
+# Words that only say that it is an image, as in "Photos server image".
+PLAIN = frozenset("container image images official".split())
 
 
 def sources():
@@ -57,7 +59,7 @@ def grouped(names, apart=()):
 def built_as(image):
     """The application that an image is made for, by the first word of its name. Empty for a helper or a bare system."""
     from starter import HELPERS
-    own = words(image.split("/")[-1].split(":")[0])
+    own = [w for w in words(image.split("/")[-1].split(":")[0]) if w not in PLAIN]
     return own[0] if own and not own[0].isdigit() and not set(own) & BASES and own[0] not in PARTS | HELPERS else ""
 
 
@@ -67,11 +69,13 @@ def by_image(groups, images, apart=()):
     result = {}
     for word,rows in groups.items():
         said = {n:w for n in rows if (w := built_as(images.get(n,("",""))[0]))}
-        only = set(said.values()) if len(set(said.values())) == 1 else set()
-        row = result.setdefault(word if not only or only & set(apart) or word in apart else next(iter(only)),dict(rows=[],also=[],versions=set()))
+        # A helper beside it may come from somewhere else. What agrees with the name of the containers counts then.
+        first = {(words(word) or [word])[0]} & set(said.values())
+        only = set(said.values()) if len(set(said.values())) == 1 else first
+        row = result.setdefault(word if not only or first or only & set(apart) or word in apart else next(iter(only)),dict(rows=[],also=[],versions=set()))
         row["rows"] += rows
         row["also"].append(word)
-        row["versions"] |= {images[n][1] for n in said if only and VERSION.fullmatch(images[n][1])}
+        row["versions"] |= {images[n][1] for n in said if said[n] in only and VERSION.fullmatch(images[n][1])}
     return {w:dict(rows=sorted(r["rows"]),also=r["also"],versions=sorted(r["versions"])) for w,r in result.items()}
 
 

@@ -1676,6 +1676,7 @@ async function knowledgeView(focus){
    }
    lessonTools(add(read,'div'),lesson,async id=>{Object.assign(k,await api('/knowledge'));filter(id)})
    const next=add(read,'div','','row')
+   for(const app of lesson.apps||[])button(next,'Open the app “'+k.apps[app]+'”',()=>show('App Store',app))
    button(next,'Class and relationship guide',()=>show('Inventory','Guide'))
    if(k.manager)button(next,'Open portability',()=>page('Portability'))
    for(const entry of list.children)entry.classList.toggle('selected',entry.dataset.title===lesson.title)

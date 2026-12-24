@@ -35,6 +35,14 @@ async function ownLibrary(box,kind,ref){
  const list=add(box,'details','','invbox');add(list,'summary','Comes with Rooksaga · '+k.lessons.length+' articles')
  for(const l of k.lessons)button(list,l.title,()=>show('Knowledge',{library:'rooksaga',lesson:l.id}),'quiet')
 }
+// The articles that come with Rooksaga and explain this app.
+async function appLessons(box,app){
+ let k;try{k=await api('/knowledge')}catch{return}
+ const own=k.lessons.filter(l=>l.apps?.includes(app))
+ if(!box.isConnected||!own.length)return
+ add(box,'h3','Articles about this app')
+ for(const l of own)button(box,l.title,()=>show('Knowledge',{library:'rooksaga',lesson:l.id}),'quiet')
+}
 function lessonText(box,l){
  add(box,'h2',l.title);add(box,'p',l.intro,'lead')
  for(const [title,text] of l.sections){add(box,'h3',title);add(box,/\n {2}/.test(text)?'pre':'p',text)}
