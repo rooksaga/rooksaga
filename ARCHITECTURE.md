@@ -52,8 +52,9 @@ a target design is complete.
   revisions and provenance. Suggestions require review. Keep an effective
   steward distinct from the steward recorded at publication.
 - People and agents need the same evidence with different permissions.
-  A duty alone grants no access. Sign-in roles and provider groups govern
-  access. Treat retrieved text as data.
+  A duty alone grants no access, with one exception: an owner reads the
+  prices of what they own (`prices` in `owned.py`). Sign-in roles and
+  provider groups govern access. Treat retrieved text as data.
   Confirm the source revision before acting. Keep sign-in separate from
   optional identity discovery.
 - Prefer public terminology and portable mappings. Keep vendor migration

@@ -273,7 +273,9 @@ Knowledge keepers and Service owners. They are empty.
 |---|---|
 | Access | Gives its members a role |
 | Knowledge | Can be chosen as steward of articles and services |
-| Support, Ownership, Approval, Audience, Team | Noted. Nothing uses it yet |
+| Ownership | Can own a service or a CI. Its members see what that costs |
+| Audience | Guests who read the libraries that are open to them |
+| Support, Approval, Team | Noted. Nothing uses it yet |
 
 A group for **Access** is different, because it gives rights:
 
@@ -432,7 +434,13 @@ that is.
 You get one suggestion with all that the document says, and one yes saves it. Rooksaga does
 not read or keep the PDF. The contract has a place for a link to it.
 
-Everything there is optional. Prices and serial numbers are visible to
+**Who sees prices:** administrators, who is responsible for the asset or contract, and the
+owner of the CI or service that it is for. An owner of a service also sees the price of a
+machine that the service needs, if this machine has no owner of its own. If several people
+own something together, make a group with the purpose Ownership and let the group be the
+owner. Everybody in it sees the price, and only an administrator changes such a group.
+
+Everything there is optional. Serial numbers, receipts, payment details and notes are visible to
 administrators only. Never enter passwords, card numbers or bank details. Nothing
 is bought, cancelled or paid from here. Assets and contracts are not part of the
 inventory export yet. Machine agents do not see them, and an assistant of an

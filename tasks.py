@@ -101,6 +101,17 @@ class Finder:
         steward = self.stewards.get(key)
         return {steward} if steward and members(self.entries,steward) else set()
 
+    def owners_of(self, key):
+        """Who owns it: its own owner, or else the one of its service, or else those of the nearest services that need it. Never a steward."""
+        own = lambda k:{p for p in self.owners.get(k,()) if members(self.entries,p)}
+        found = own(key) or own(self.state["item"][key].get("service"))
+        for a in [] if found else sorted(self.affected(key),key=lambda a:len(a["path"])):
+            if found and len(a["path"]) > near:
+                break
+            if more := own(a["item"]):
+                found, near = found | more, len(a["path"])
+        return found
+
     def affected(self, key):
         if key not in self.cache:
             self.cache[key] = [a for a in impact(self.state,key)["affected"]

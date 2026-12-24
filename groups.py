@@ -10,7 +10,7 @@ from fastapi import HTTPException
 PURPOSES = {
     "access": dict(label="Access",text="Gives its members a role."),
     "support": dict(label="Support",text="Helps when something fails."),
-    "ownership": dict(label="Ownership",text="Answers for a service or a CI."),
+    "ownership": dict(label="Ownership",text="Answers for a service or a CI, and sees what it costs."),
     "knowledge": dict(label="Knowledge",text="Keeps articles correct. Can be chosen as steward."),
     "approval": dict(label="Approval",text="Decides about suggested changes."),
     "audience": dict(label="Audience",text="Guests. They read the libraries that are open to them, and nothing else."),
@@ -19,7 +19,7 @@ PURPOSES = {
     "team": dict(label="Team",text="People who belong together, without a duty."),
 }
 # These already decide something. The others are noted until a function uses them.
-USED = ("access","knowledge","audience","lessons","people")
+USED = ("access","ownership","knowledge","audience","lessons","people")
 # Being in one of these gives a right. Only an administrator changes such a group, or the people in it.
 RIGHTS = {"access","audience","lessons","people"}
 # The access provider decides who is in these.
