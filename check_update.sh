@@ -10,7 +10,9 @@ case "$*" in
 "compose "*"ps -q db") echo db;;
 "compose "*"ps -q app") echo app;;
 "info "*) echo rootless;;
-"pull "*|"tag "*|"compose "*"config --quiet") :;;
+"pull "*|"tag old "*|"tag sha256:"*|"compose "*"config --quiet") :;;
+"image inspect "*image.version*) echo "${VERSION:-0.1.3}";;
+"tag new "*release-*) echo "$3" >> kept;;
 "image inspect "*RepoDigests*) echo ghcr.io/rooksaga/rooksaga@sha256:example;;
 "image inspect "*) echo new;;
 "inspect "*) cat image;;
@@ -43,3 +45,7 @@ test "$(cat image)" = old
 bash update-dev.sh
 test "$(cat image)" = new
 bash update-dev.sh
+# Only a release is kept under a name of its own.
+test ! -e kept
+echo old >image; VERSION=0.2.0 bash update-dev.sh
+test "$(cat kept)" = ghcr.io/rooksaga/rooksaga:release-0.2.0

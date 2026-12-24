@@ -26,4 +26,7 @@ test -s "$tmp/preview.tar"
 gzip -c "$tmp/preview.tar" | "${sshcmd[@]}" "docker load"
 image="ghcr.io/$repo:sha-$sha"
 "${sshcmd[@]}" "cd $folder && test \"\$(docker image inspect --format '{{index .Config.Labels \"org.opencontainers.image.revision\"}}' '$image')\" = '$sha' && bash update-dev.sh \"\$(docker image inspect --format '{{.Id}}' '$image')\""
+version=$("${sshcmd[@]}" "docker image inspect --format '{{index .Config.Labels \"org.opencontainers.image.version\"}}' '$image'")
+# A release is kept here too, in case that the server is lost.
+if [[ "$version" =~ ^[0-9]+\.[0-9]+\.0$ ]]; then mkdir -p "$state/releases"; gzip -c "$tmp/preview.tar" > "$state/releases/rooksaga-$version.tar.gz"; fi
 printf '%s\n' "$sha" > "$state/last"

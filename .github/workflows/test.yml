@@ -20,8 +20,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # The third number counts what was merged, so every deployment has a higher one. The first two are raised by hand for a release.
-      - run: echo "BUILD_VERSION=0.0.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+      # The third number counts what was merged since the last release, so every deployment has a higher one.
+      - run: echo "BUILD_VERSION=$(bash version.sh)" >> "$GITHUB_ENV"
       - run: python3 -m unittest -v && python3 -m unittest discover -s model -v && node test.cjs && node test_identity.cjs && node --test name-records.test.cjs
       - run: docker compose up -d --build
       - run: docker compose exec -T app python < check_roles.py
@@ -83,6 +83,7 @@ jobs:
         run: |
           bash -n update-dev.sh
           bash -n mac-sync.sh
+          bash -n step-back.sh
           bash check_update.sh
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_rights.sh
           docker compose run --rm --no-deps -T -v "$PWD/samples:/samples:ro" migrate python - < check_restore.py
@@ -154,8 +155,17 @@ jobs:
           retention-days: 3
       - if: failure()
         run: docker compose logs --tail 60
+  way_back:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker build -q -t rooksaga-step:new .
+      - run: ROOKSAGA_IMAGE=rooksaga-step:new bash check_step_back.sh
   publish:
-    needs: [verify, features, look]
+    needs: [verify, features, look, way_back]
     if: vars.ENABLE_GHCR == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     concurrency: publish-development
