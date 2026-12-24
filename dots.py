@@ -296,16 +296,16 @@ def due(db, tenant, asked):
     return set(last["sources"]) != {f["title"] for f in asked} or age > (AGAIN if None in last["sources"].values() else HOUR)
 
 
-def refresh(connect, tenant, wait=False):
-    """Reads every connected tool once and keeps what changed. Two readings never run at the same time."""
+def refresh(connect, tenant, wait=False, started=None):
+    """Reads every connected tool once and keeps what changed. Two readings never run at the same time: this one begins when the other
+    has ended, so it knows everything that was saved before it was asked for. wait: one that somebody else just finished is enough."""
     from inventory import snapshot
     with connect() as lease:
         # The lock belongs to this database session. If the worker dies, it is free again.
         lease.autocommit = True
-        if not lease.execute("SELECT pg_try_advisory_lock(hashtext(%s),hashtext('dots')) AS ok",(tenant,)).fetchone()["ok"]:
-            if not wait:
-                return False
-            lease.execute("SELECT pg_advisory_lock(hashtext(%s),hashtext('dots'))",(tenant,))
+        lease.execute("SELECT pg_advisory_lock(hashtext(%s),hashtext('dots'))",(tenant,))
+        if started:
+            started()
         with connect() as db:
             state, asked, before = snapshot(db,tenant), feeds(db,tenant), stored(db,tenant)
             if wait and due(db,tenant,asked) is False:
@@ -356,12 +356,25 @@ def loose(connect, tenant, name):
     return dict(names=sorted(found,key=lambda r:r["name"]),silent=sorted(f["title"] for f,rows in told if rows is None))
 
 
+_queued, _gate = set(), threading.Lock()
+
+
 def later(connect, tenant):
-    """The same without anybody waiting for it."""
+    """The same without anybody waiting for it. One that has not begun yet will see this change too, so it is enough."""
+    with _gate:
+        if tenant in _queued:
+            return
+        _queued.add(tenant)
+
+    def begun():
+        with _gate:
+            _queued.discard(tenant)
+
     def work():
         try:
-            refresh(connect,tenant)
+            refresh(connect,tenant,started=begun)
         except Exception as exc:
+            begun()
             log.error("Connecting the dots failed: %s",type(exc).__name__)
     threading.Thread(target=work,daemon=True,name="dots").start()
 

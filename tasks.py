@@ -23,6 +23,7 @@ import backups
 import handover
 import lessons
 import lookup
+import nightly
 import people
 import proposals
 import interview
@@ -339,6 +340,9 @@ def found(db, tenant, user):
     for t in result:
         near = [t["item"],*(a["item"] for a in finder.affected(t["item"]))] if soon and t.get("item") in state["item"] else []
         t["urgent"] = max((soon.get(i,0) for i in near),default=0)
+
+    for key,version,title,ask,since in nightly.open_tasks(db,tenant,state):
+        task(key,version,"backup",title,ask,clock.day_of(since),None,"Only an administrator sees the backups",overdue=True,page="Backup",administrators=True)
 
     pairs = [p for p in collisions(db,tenant) if not p["history"] or p["history"][-1]["outcome"] == "undo"]
     graph = project(db,tenant,review=True)

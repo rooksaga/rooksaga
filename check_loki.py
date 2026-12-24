@@ -65,7 +65,9 @@ def rows():
     with connect() as db:
         names = [r["tablename"] for r in db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'").fetchall()]
         names = [n for n in names if db.execute("SELECT has_table_privilege(%s,'SELECT') AS ok",(n,)).fetchone()["ok"]]
-        return {n:db.execute(f'SELECT count(*) AS n FROM "{n}"').fetchone()["n"] for n in names}
+        # Other checks may still be at work in the same database.
+        own = {r["table_name"] for r in db.execute("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='tenant'").fetchall()}
+        return {n:db.execute(f'SELECT count(*) AS n FROM "{n}"'+(" WHERE tenant=%s" if n in own else ""),(tenant,) if n in own else ()).fetchone()["n"] for n in names}
 
 
 # Which addresses are possible: protected ones, or ones inside the own network.

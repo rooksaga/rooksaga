@@ -33,10 +33,12 @@ def save(kind, **body):
 def rows():
     with connect() as db:
         names = [r["tablename"] for r in db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'").fetchall()]
+        # Other checks may still be at work in the same database.
+        own = {r["table_name"] for r in db.execute("SELECT table_name FROM information_schema.columns WHERE table_schema='public' AND column_name='tenant'").fetchall()}
         counts = {}
         for name in sorted(names):
             if db.execute("SELECT has_table_privilege(%s,'SELECT') AS ok",(name,)).fetchone()["ok"]:
-                counts[name] = db.execute(f'SELECT count(*) AS n FROM "{name}"').fetchone()["n"]
+                counts[name] = db.execute(f'SELECT count(*) AS n FROM "{name}"'+(" WHERE tenant=%s" if name in own else ""),(tenant,) if name in own else ()).fetchone()["n"]
     return counts
 
 

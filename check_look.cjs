@@ -467,6 +467,14 @@ async function habits(b){
   let asked=0;const restart=r=>++asked<3?(asked<2?r.abort():r.fulfill({status:502,contentType:'text/html',body:'<h1>Bad Gateway</h1>'})):r.continue()
   await p.route('**/inventory',restart);await p.evaluate(()=>{show('Inventory','Items')});await items().catch(()=>say('Restart','the list does not come back by itself'));if(asked<3)say('Restart','was not tried');await p.unroute('**/inventory',restart)
  }
+ // On a phone a tap in the map says what it is and offers to open it, and nothing covers what was tapped.
+ {
+  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>show('Map'));const box=p.locator('[data-pick^="map:node:"]'),card=p.locator('.mapcard');await box.nth(1).waitFor();const key=await box.nth(1).getAttribute('data-pick'),called=(await box.nth(1).getAttribute('aria-label')).split(', ')[0]
+  await box.nth(1).click();await p.waitForTimeout(600);if(!(await card.innerText()).includes(called))say('Map','the card does not name what was tapped')
+  const at=await p.evaluate(k=>[document.querySelector('[data-pick="'+k+'"]'),document.querySelector('.mapcard'),document.querySelector('nav')].map(e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom]}),key);if(at[0][0]<0||at[0][1]>at[1][0]||at[1][1]>at[2][0])say('Map','the card covers what was tapped: '+JSON.stringify(at))
+  await card.locator('button:text-is("Open")').click();const open=p.locator('.detail.open');await open.waitFor();if(!(await open.innerText()).includes(called))say('Map','Open shows something else');await open.locator('button:text-is("Close")').click()
+  await p.setViewportSize({width:1280,height:800});if(await card.isVisible())say('Map','the card also stands beside the details of a wide window')
+ }
  // A backup needs a recovery key that a person showed once. The page tells the next step and no other.
  for(const [width,height] of [[390,844],[1280,800]]){
   const wide=n=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth).then(x=>x&&say('Backup',n+' is wider than the window')),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/backup-'+n+'-'+width+'.png',fullPage:true})
@@ -487,6 +495,19 @@ async function habits(b){
    await kind(way).click();await box.locator('button:text-is("Continue")').click();await p.waitForSelector('main >> text='+after);if(!await kind(way).isChecked())say('Backup',way+' is not kept');await wide(way);await shot(way)
   }
   await kind('encrypted').click();await p.waitForSelector('main >> text=New backups are encrypted.')
+  // The automatic backup. Nothing is saved for a server that does not answer, and a wrong password is never shown again.
+  const auto=p.locator('main section.card:has(h2:text-is("Automatic backup"))'),into=(n,v)=>auto.locator('label:has-text("'+n+'") input').first().fill(v)
+  await auto.locator('summary, button').filter({hasText:'Set up the automatic backup'}).click();await into('Server','127.0.0.1');await into('Share','keep');await into('Account','club');await into('Password','made-up-word');await into('Every day at','05:00')
+  await wide('the target');await shot('target');await auto.locator('button:text-is("Test access")').click()
+  await p.waitForFunction(()=>[...document.querySelectorAll('main section [role=status]')].some(x=>/answer|reach/.test(x.textContent))).catch(()=>say('Backup','does not say that the server gives no answer'))
+  if((await auto.innerText()).includes('made-up-word'))say('Backup','shows the password');await shot('no-answer')
+  await auto.locator('select').selectOption('nfs');if(await auto.locator('label:has-text("Password")').isVisible())say('Backup','asks for a password that NFS does not use')
+  // How it looks when it runs, with a server that rests at night.
+  const rest={kind:'smb',server:'store.example',share:'keep',folder:'rooksaga',account:'club',time:'02:00',zone:'Asia/Kolkata',on:true},day='2031-05-04T20:30:00Z'
+  await p.route('**/settings/backup/target',r=>r.fulfill({json:{target:rest,made:{at:day,body:{bytes:5e6,kept:4,name:'rooksaga-1.tar.age'}},failed:null,next:day,rests:{name:'Store',times:'Daily 07:00-23:00 (Asia/Kolkata)'},clash:'Store is off at 02:00. 07:30 fits every day.',first:'05:00'}}))
+  await p.evaluate(()=>show('Backup'));await auto.locator('button:text-is("Back up now")').waitFor();const says=await auto.innerText()
+  if(!says.includes('\\\\store.example\\keep\\rooksaga')||!says.includes('02:00')||!says.includes('07:30 fits')||!says.includes('4 kept'))say('Backup','does not say where, when and what fits: '+says.slice(0,200))
+  await wide('the running target');await shot('running');await p.unroute('**/settings/backup/target')
  }
  // How long history is kept: what goes is said before it is saved, and only Continue is a yes.
  for(const [width,height] of [[1280,800],[390,844]]){

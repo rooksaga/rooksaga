@@ -57,6 +57,12 @@ A new installation would make a main key of its own, and that one cannot open th
 
 If somebody else may have the old machine, change the main key afterwards under Settings, App Store, and make new keys at the connected apps.
 
+## The automatic backup
+
+It is off after a restore, because the old installation and the new one must not write to the same place. Open Settings, Backup, look at the target and turn it on. If the restore had no passwords, enter the one of the share again.
+
+To fetch a file from the share, you need no Rooksaga. The names start with `rooksaga-` and hold the version and the day.
+
 ## Only read what is inside
 
 The file has the open format age, so it opens without Rooksaga:

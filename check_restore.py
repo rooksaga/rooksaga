@@ -104,6 +104,13 @@ try:
     assert did["whole"] and (full["key"]/"main").read_bytes() == b"made up key"
     refused(file,"rk_no8","needs the recovery key",None)
 
+    # The copy knows the target, and does not write there before a person turned it on.
+    with connect("rk_new") as db:
+        db.execute("INSERT INTO rescue_event(tenant,action,body,actor) VALUES ('observatory','target',%s,'guide')",(psycopg.types.json.Jsonb(dict(kind="smb",server="store.example",time="05:00",on=True)),))
+    fresh("rk_two"); back(save("rk_new",there,"0.0.6"),"rk_two")
+    says = lambda name:connect(name).execute("SELECT body FROM rescue_event WHERE action='target' ORDER BY id DESC LIMIT 1").fetchone()[0]
+    assert says("rk_new")["on"] and says("rk_two") == says("rk_new") | dict(on=False,restored=True)
+
     # What must not happen.
     refused(file,"rk_no1","does not open",rescue.new_key()[0])
     half = work/"half.age"; half.write_bytes(file.read_bytes()[:-1000]); refused(half,"rk_no2","damaged")

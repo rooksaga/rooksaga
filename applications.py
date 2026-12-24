@@ -266,6 +266,8 @@ class Apart(Strict):
 
 def because(software, row):
     """Where the suggestion comes from, as the reason of the new relationship."""
+    if row.get("why"):
+        return row["why"]
     return f"{software} answers at {row['names'][0]}, reported by {row['source']}" if row["names"] else f"The containers of {software} write their logs there, reported by {row['source']}"
 
 
