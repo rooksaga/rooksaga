@@ -2,14 +2,37 @@
 const KINDS={Connections:'Connections',Advice:'Worth a look',Components:'Components',Applications:'Applications',Proposals:'Proposals',Duplicates:'Reconciliation','From automation':'From automation','From articles':'From articles'}
 // A list tells the page around it how many entries are open, also after each decision.
 const openHere=(root,count)=>root.tell?.(count)
+// One thing that was written down as two CIs. Joining moves the connections, and nothing is deleted.
+async function doubles(box,note=''){
+ let d;try{d=await api('/inventory/doubles')}catch(e){failed(add(box,'p'),e);openHere(box,null);return}
+ if(!box.isConnected)return
+ openHere(box,d.pairs.length)
+ if(note){const p=add(box,'p',note,'good');p.setAttribute('role','status')}
+ if(!d.pairs.length)return
+ add(box,'h2','Written down twice?')
+ for(const p of d.pairs){
+  const el=add(box,'article');add(el,'h3',p.goes.name+' and '+p.stays.name);add(el,'p','They have '+p.why.join(' and ')+'.')
+  for(const [o,what] of [[p.stays,'stays'],[p.goes,'goes']]){
+   const line=add(el,'p');add(line,'strong',o.name+' · '+what);add(line,'br');add(line,'small',[o.kind,o.runs_on.length?'runs on '+o.runs_on.join(', '):'no machine',o.connections+(o.connections===1?' connection':' connections'),o.tools?'known to '+o.tools+(o.tools===1?' record':' records')+' of your tools':''].filter(Boolean).join(' · '))
+  }
+  if(p.left.length){add(el,'p','Before they can be joined, look at this first:');const ul=add(el,'ul');for(const x of p.left)add(ul,'li',x)}
+  else add(el,'p',(p.moves.length?'Added to it: '+p.moves.join(', ')+'. ':'Everything it is connected with is known at “'+p.stays.name+'” already. ')+'“'+p.goes.name+'” is retired. It keeps its history, and you can restore it.')
+  const row=add(el,'div','','tools'),said=add(el,'p');said.setAttribute('role','status')
+  const send=(way,text)=>async()=>{try{const x=await api('/inventory/doubles/'+way,{goes:p.goes.item,stays:p.stays.item});staticFacts.forget();box.replaceChildren();return doubles(box,text(x))}catch(e){said.textContent=e.message;said.className='tag'}}
+  if(!p.left.length)button(row,'It is the same, keep '+p.stays.name,send('join',x=>'Joined. “'+x.stays+'” stays, “'+x.retired+'” is retired.'))
+  button(row,'They are two different things',send('apart',()=>'Noted. You are not asked again about these two.'))
+  for(const o of [p.goes,p.stays])button(row,'Open '+o.name,()=>show('Inventory','Items',o.item),'quiet')
+ }
+}
 async function duplicatesView(root){
- const admin=myRole==='administrator',counts=[null,null,admin?null:0],boxes=[0,1,2].map(i=>{const box=add(root,'div');box.tell=n=>{counts[i]=n;all()};return box})
+ const admin=myRole==='administrator',counts=[null,null,null,admin?null:0],boxes=[0,1,2,3].map(i=>{const box=add(root,'div');box.tell=n=>{counts[i]=n;all()};return box})
  // One part that cannot be read makes the number unknown.
- const all=()=>openHere(root,counts.includes(null)?null:counts[0]+counts[1]+counts[2])
+ const all=()=>openHere(root,counts.includes(null)?null:counts.reduce((a,b)=>a+b))
  await Promise.all([
-  successors(boxes[0]),
-  api('/identity').then(pairs=>showMatches(boxes[1],rows,pairs)).catch(e=>{failed(add(boxes[1],'p'),e);boxes[1].tell(null)}),
-  admin?graphView(boxes[2],{page:'Reconciliation',bare:true}):null,
+  doubles(boxes[0]),
+  successors(boxes[1]),
+  api('/identity').then(pairs=>showMatches(boxes[2],rows,pairs)).catch(e=>{failed(add(boxes[2],'p'),e);boxes[2].tell(null)}),
+  admin?graphView(boxes[3],{page:'Reconciliation',bare:true}):null,
  ])
  all()
 }

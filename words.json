@@ -122,7 +122,7 @@
   },
   "Duplicates": {
    "title": "Reconciliation",
-   "says": "Two sources can report the same CI under different names. Here you decide what belongs together. Both records are kept."
+   "says": "Two sources can report the same CI under different names, or somebody wrote it down twice. Here you decide what belongs together. Nothing is deleted."
   },
   "Feedback": {
    "title": "Feedback",

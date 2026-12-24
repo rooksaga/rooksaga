@@ -36,6 +36,7 @@ from catalogue import register_catalogue
 from compared import register_compared
 from handover import register_handover
 from successor import register_successor
+from doubles import register_doubles
 from logs import register_logs
 from move import register_move
 from told import register_told
@@ -121,6 +122,7 @@ register_leaving(app, identity, connect)
 register_used(app, identity, connect)
 register_handover(app, identity, connect)
 register_successor(app, identity, connect)
+register_doubles(app, identity, connect)
 register_mentions(app, identity, connect)
 register_lessons(app, identity, connect)
 register_told(app, identity, connect)
