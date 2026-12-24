@@ -38,8 +38,8 @@ def tokens(text):
 
 
 def telling(row):
-    """The words by which a service of this kind is known. "And" stands in many names and says nothing."""
-    return (tokens(row["name"]) | set(row["words"]) | set(row["signs"]))-{"and","or","of","the"}
+    """The words by which a service of this kind is known. "And" or "service" stands in many names and says nothing."""
+    return (tokens(row["name"]) | set(row["words"]) | set(row["signs"]))-{"and","or","of","the","service","services","application","applications"}
 
 
 def evidence(db, tenant, state):
