@@ -1,6 +1,7 @@
 """The address /mcp for agents. Off until an administrator enables it in the App Store.
 
 Every request is checked on its own. The caller comes from agents.py, the answers from agent_read.py."""
+from base64 import b64encode
 import logging
 import os
 import re
@@ -17,7 +18,7 @@ from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import Icon, ToolAnnotations
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -70,6 +71,11 @@ SUGGESTS = {"propose_change","propose_asset","propose_contract","propose_contrac
 HERE = Path(__file__).parent
 CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
 CARD_AT = "ui://rooksaga/card-"+sha256(CARD.encode()).hexdigest()[:12]+".html"
+
+
+# What a client shows beside the name. The picture itself and no address, and a PNG and no SVG, because
+# Claude takes nothing else. It has to stay between 64 and 128 pixels and under 10 KB.
+ICON = Icon(src="data:image/png;base64,"+b64encode((HERE/"icon.png").read_bytes()).decode(),mimeType="image/png",sizes=["128x128"])
 
 
 # What a person asks for, and the tool for it. Many assistants look for a tool by its name only, so "about" says it as well.
@@ -133,7 +139,7 @@ class Server(FastMCP):
 def build(connect):
     from articles import AgentDraft, Article, record, suggest_change
     # Every request carries its own token, so sessions and the check of host names add nothing here.
-    server = Server("Rooksaga",instructions=INSTRUCTIONS,stateless_http=True,json_response=True,log_level="WARNING",
+    server = Server("Rooksaga",instructions=INSTRUCTIONS,icons=[ICON],stateless_http=True,json_response=True,log_level="WARNING",
                      max_request_body_size=64*1024,transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
 
     def answer(caller, tool, target, work, writes=False):

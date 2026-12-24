@@ -1,5 +1,6 @@
 """Assistants of an invented stargazing club connect. Both ways in only read, and each can be ended alone."""
 import asyncio
+import base64
 import json
 import os
 import time
@@ -59,7 +60,7 @@ codex, claude = agent("Codex"), agent("Claude")
 
 
 def rpc(client, bearer, method="tools/call", name=None, headers=None, **arguments):
-    params = dict(name=name,arguments=arguments) if name else {}
+    params = dict(name=name,arguments=arguments) if name else arguments
     return client.post("/mcp",json=dict(jsonrpc="2.0",id=1,method=method,params=params),
                        headers={"Accept":"application/json, text/event-stream",**({"Authorization":"Bearer "+bearer} if bearer else {}),**(headers or {})})
 
@@ -124,6 +125,12 @@ async def main():
             assert web.get(path,headers={"Authorization":"Bearer "+one["token"]}).status_code == 401
         for path in ("/mcp/","/inventory","/agents/tokens"):
             assert (await client.post(path,json={},headers={"Authorization":"Bearer "+one["token"]})).status_code in (403,404), path
+
+        # The icon travels with the first answer, in the only form that every client takes.
+        first_ = (await rpc(client,one["token"],"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo=dict(name="x",version="1"))).json()["result"]["serverInfo"]
+        picture, = first_["icons"]; raw = base64.b64decode(picture["src"].removeprefix("data:image/png;base64,"))
+        wide, high = (int.from_bytes(raw[n:n+4],"big") for n in (16,20))
+        assert raw.startswith(b"\x89PNG") and 64 <= wide == high <= 128 and picture["sizes"] == [f"{wide}x{high}"] and len(raw) < 10_000 and len(json.dumps(first_)) < 16_000
 
         # Two items with one name stay two. Drafts do not exist for an agent.
         found = await ask(client,one["token"],"search",text="gallery")
