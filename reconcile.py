@@ -119,6 +119,8 @@ def pairs(nodes,state,skip,limit=250):
 # What tells machines apart and was not always reported.
 # These records say more about an item that is there. They never become one.
 LINK_ONLY = {"unifi_clients"}
+# What an app reports, but nobody has to decide: names that only lead to something, and parts of the tool itself.
+KNOWN = {source:how for app in APPS.values() for source,how in app.manifest.get("dots",{}).items() if how in ("leads_to","part")}
 LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac"}, "pve_lxc": {"mac", "address"}, "routes": {"cdn"}}
 
 
@@ -140,6 +142,9 @@ def plan_discovery(rows, state, complete):
         life = state["item"].get(row["linked"], {}).get("life", {}).get("state")
         if life == "retired":
             return "review", "The CI is retired here, but the source still reports it"
+        if not row["linked"] and row["source"] in KNOWN:
+            return "known", ("A name that leads to something. Rooksaga uses it to find connections." if KNOWN[row["source"]] == "leads_to" else
+                             "A part of the tool that reports it.")+" It needs no decision."
         if not complete:
             return "review", "Incomplete scan"
         if row["linked"] and row["raw"].get("template") and not state["source"][row["ref"]]["raw"].get("template"):

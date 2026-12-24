@@ -80,6 +80,10 @@ a target design is complete.
 - **An attribute can suggest a relationship.** The model says it with `connects`, for example
   from the address where visitors arrive to the proxy that has it. `dots.connections` reads
   only that rule, so a new app gets suggestions without new code.
+- **Only a thing is a question.** Each app says in its manifest under `dots` what a kind of
+  record is: a machine (`is`), a thing of its `own`, a name that only `leads_to` something, or
+  a `part` of the tool. Names and parts are evidence. They make no task and wait for nobody.
+  A build fails if an app does not say it.
 - **Reported is not recorded.** Facts and connections of tools stand beside the
   inventory. A person accepts what should become part of it.
 - **An app maps, it does not decide.** It says for each kind of record whether it

@@ -12,7 +12,7 @@ import websites
 import wiring
 
 # These sources are responsible for what they report, so a record without a match is something new.
-KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks","routes"}
+KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks"}
 NAMES = {"name or hostname","short hostname"}
 MOST = 1000
 
@@ -40,7 +40,7 @@ def offers(state, result):
         if action == "refresh":
             found[ref] = dict(action="refresh",target=row["linked"],sure=True,why="New details from the source that leads on them")
             continue
-        if row["linked"] or action not in ("review","create") or row["raw"].get("template"):
+        if row["linked"] or action not in ("review","create","known") or row["raw"].get("template"):
             continue
         # Said before that it is not needed, or taken back: only a look at the record itself decides.
         if ref in state["link"]:
@@ -66,6 +66,9 @@ def offers(state, result):
         found[ref] = dict(action="link",target=target,sure=bool(strong and alone and not against),
                           why="Same "+" and ".join(sorted(r if r in SAME or r == "IP address" else "name" for r in reasons if r != "short hostname" or not reasons & {"name or hostname"}))+
                           ("" if alone else ", like another record of this source")+(". Not the same: "+", ".join(dict.fromkeys(against)) if against else ""))
+    for ref,offer in found.items():
+        if plan[ref][0] == "known":
+            offer.update(sure=False,known=True)
     for ref,name in behind.items():
         if ref in found and name:
             found[ref]["leads"] = name

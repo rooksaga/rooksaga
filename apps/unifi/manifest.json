@@ -17,7 +17,7 @@
     {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, switch port, network and maker of the network card, only for machines that you already have"}
   ],
   "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine is on a cable right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
-  "dots": {"unifi_devices": "is", "unifi_clients": "is"},
+  "dots": {"unifi_devices": "is", "unifi_clients": "is", "unifi_networks": "own"},
   "discovery": {
     "unifi_devices": {
       "feed": "Network devices",

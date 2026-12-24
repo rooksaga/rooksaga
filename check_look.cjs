@@ -279,6 +279,18 @@ async function habits(b){
  if(!(await p.innerText('.decide')).includes('observatory/gate is installed on observatory/album and runs there.'))say('Connections','does not explain "runs on"')
  if(process.env.LOOK_SHOTS){const was=p.viewportSize();await p.setViewportSize({width:390,height:844});await p.screenshot({path:process.env.LOOK_SHOTS+'/connections-390.png',fullPage:true});await p.setViewportSize(was)}
  await p.unroute('**/inventory/connections');await p.evaluate(()=>show('Applications'))
+ // Names that only lead somewhere are no question. They are not ticked, not counted and folded away.
+ await p.evaluate(()=>{const box=document.createElement('section');box.id='names-test';document.querySelector('.decide').append(box)
+  const r=(ref,name,source,raw)=>({ref,name,source,raw,category:'Proxy route',fields:raw,state:{}})
+  offersList(box,{batch:'b',rows:[r('m','telescope','hosts',{address:'192.0.2.9'}),...[1,2,3].map(i=>r('n'+i,'sky'+i+'.example.org','names',{domains:'sky'+i+'.example.org'}))],
+   offers:{m:{action:'link',target:'i',sure:true,why:'Same address'},...Object.fromEntries([1,2,3].map(i=>['n'+i,{action:'create',target:'',sure:false,known:true,why:'Nothing here has its name'}]))}},
+   {item:{i:{name:'Telescope'}},class:{},feeds:{hosts:'Gate / Machines',names:'Gate / Names'}},{provider:'gate',connection:'',title:'Gate',done:()=>{}})})
+ const led=p.locator('#names-test'),folded=led.locator('details:has-text("Known, no decision needed · 3")')
+ if(!(await led.innerText()).includes('Decide together · 1')||!await led.locator('button:text-is("Accept 1")').count()||/Not needed: the other/.test(await led.innerText()))say('Discovery','web names are counted as open: '+await led.innerText())
+ if(await folded.evaluate(e=>e.open)||await folded.locator('input:checked').count())say('Discovery','web names are open or ticked')
+ await folded.locator('summary').click();if(!(await folded.innerText()).includes('to find connections'))say('Discovery','does not say what the names are for')
+ if(process.env.LOOK_SHOTS){const was=p.viewportSize();await p.setViewportSize({width:390,height:844});await led.screenshot({path:process.env.LOOK_SHOTS+'/known-390.png'});await p.setViewportSize(was)}
+ await p.evaluate(()=>document.querySelector('#names-test').remove())
  // What needs no question is one line and one yes for all.
  await p.route('**/inventory/applications/several',async r=>{together=r.request().postDataJSON();apps.applications.shift();return r.fulfill({json:{saved:1}})})
  const line=p.locator('.decide label:has-text("Films → Star Films → observatory/film-box")');await line.waitFor();if(!/2 containers: films_db, films_web · last heard 2 Jan 2026.* · installed by the automation role films/.test(await line.innerText()))say('Applications','does not say where a container was heard: '+await line.innerText())

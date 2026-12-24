@@ -78,7 +78,7 @@
       "memory_percent"
     ]
   },
-  "dots": {"hosts": "is", "routes": "leads_to", "records": "leads_to"},
+  "dots": {"node": "own", "modules": "part", "hosts": "is", "routes": "leads_to", "records": "leads_to"},
   "discovery": {
     "node": {
       "feed": "Node",
