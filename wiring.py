@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import findings
 from discovery import digest
-from reconcile import LINK_ONLY, candidates, steady
+from reconcile import LINK_ONLY, UPLINK, candidates, steady
 
 # Only machines and network devices can sit on a port. A website or a service with the same address does not.
 ON_A_PORT = {"Compute", "Network"}
@@ -82,7 +82,7 @@ def suggest(state, index, proposals, uplinks, ports, wired):
 
     for ref,item in sorted(ready.items()):
         if uplinks.get(ref) in by_ref:
-            compare(item,{uplinks[ref]:ports.get(ref) or []},"Uplink")
+            compare(item,{uplinks[ref]:ports.get(ref) or []},UPLINK.get(by_ref[ref]["source"],"Uplink"))
 
     def fits(client):
         found = {}

@@ -1,5 +1,5 @@
 // Read every connected source in the right order and accept what is clear, in one step.
-const FIRST=['proxmox','unifi','snmp','ansible','node64']
+const FIRST=['proxmox','unifi','snmp','homeassistant','ansible','node64']
 function readTogether(box){
  const head=add(box,'article'),row=add(head,'div','','tools'),said=add(head,'p'),out=add(head,'div')
  said.setAttribute('role','status')

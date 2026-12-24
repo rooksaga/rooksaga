@@ -8,8 +8,17 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from apps import proxmox, snmp, unifi
+from apps import homeassistant, proxmox, snmp, unifi
 from apps.saved import Told
+
+APPS = {app.manifest["id"]:app for app in (proxmox, unifi, snmp, homeassistant)}
+
+
+class Choice(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: int = Field(ge=0)
+    cluster: str = Field(max_length=63)
+    chosen: list[str] = Field(max_length=1000)
 
 
 class Connection(BaseModel):
@@ -29,7 +38,7 @@ def strange(db, app, tenant, alias, rows):
 
 
 def register_several(store, identity, connect):
-    for app in (proxmox, unifi, snmp):
+    for app in APPS.values():
         routes(store,identity,connect,app)
 
 
@@ -76,7 +85,8 @@ def routes(store, identity, connect, app):
                         raise HTTPException(409,"The certificate is not the one you confirmed. Nothing was saved. Connect again and compare it.")
                 elif old.get("endpoint") == settings["endpoint"]:
                     settings["ca"] = old["ca"]
-            rows, _ = app.discover(settings)
+            settings.update({k:old[k] for k in getattr(app,"KEEP",()) if k in old})
+            rows, status = (app.look if hasattr(app,"look") else app.discover)(settings)
             with connect() as db:
                 if not same and old.get("endpoint") != settings["endpoint"] and strange(db,app,user.tenant,settings["cluster"],rows):
                     raise HTTPException(409,"None of the reviewed records under this alias exist at this address. "
@@ -103,7 +113,7 @@ def routes(store, identity, connect, app):
             raise HTTPException(502,"TLS certificate verification failed. Check the hostname and add the trusted public CA certificate if privately issued.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
             raise HTTPException(502,"Could not verify access. Check network, TLS trust and visible resources.") from None
-        return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review in Inventory → Discovery."}
+        return {"message":app.welcome(rows,status) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review in Inventory → Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")
     def change(body:Connection,user=Depends(identity)):
@@ -127,3 +137,52 @@ def routes(store, identity, connect, app):
                 return {"message":f"{body.cluster} removed. Its inventory stays. "+getattr(app,"REMOVED",f"Revoke the token in {app.LABEL}.")}
             app.pause(body.cluster,body.action == "pause")
         return {"message":f"{body.cluster} is {'paused' if body.action=='pause' else 'active again'}."}
+
+    if not hasattr(app,"choices"):
+        return
+
+    def used(user, alias):
+        """What the inventory uses already. It cannot be left out here, only in the inventory."""
+        from inventory import snapshot
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+        return {row["external"] for ref,row in state["source"].items() if row.get("provider") == app.LABEL and row.get("instance") == alias and state["link"].get(ref,{}).get("target")}
+
+    def settings_of(user, alias):
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        with connect() as db:
+            state = current(db,user.tenant,key)
+        if not state["enabled"] or alias not in app.connections():
+            raise HTTPException(404,"Unknown connection")
+        return app.config(alias), state
+
+    @store.get(f"/apps/{key}/choices",name=f"choices_{key}")
+    def choices(connection:str,user=Depends(identity)):
+        """What can be chosen, read now and stored nowhere."""
+        settings, _ = settings_of(user,connection)
+        try:
+            rows, left = app.choices(settings)
+        except Told as exc:
+            raise HTTPException(502,str(exc)) from None
+        kept = used(user,connection)
+        return {"rows":[dict(r,used=r["id"] in kept) for r in rows],"left_out":[dict(why=k,count=n) for k,n in sorted(left.items(),key=lambda x:-x[1])]}
+
+    @store.post(f"/apps/{key}/choose",name=f"choose_{key}")
+    def choose(body:Choice,user=Depends(identity)):
+        settings, state = settings_of(user,body.cluster)
+        if state["revision"] != body.revision:
+            raise HTTPException(409,f"Refresh the {app.LABEL} installation.")
+        try:
+            settings = app.choose(settings,body.chosen,used(user,body.cluster))
+        except Told as exc:
+            raise HTTPException(502,str(exc)) from None
+        with connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,key))
+            if current(db,user.tenant,key)["revision"] != body.revision or body.cluster not in app.connections():
+                raise HTTPException(409,f"Refresh the {app.LABEL} installation.")
+            db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings,connection)
+                        VALUES (%s,%s,%s,'choose',true,%s,%s,%s)""",(user.tenant,key,user.subject,state["enabled"],Jsonb(state["settings"]),body.cluster))
+            app.save_key(settings)
+        count = len(settings["chosen"])
+        return {"message":f"{count} device{'' if count == 1 else 's'} chosen. Next: open Discovery and confirm {'it' if count == 1 else 'them'}." if count else "Nothing is chosen."}

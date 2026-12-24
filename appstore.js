@@ -171,3 +171,91 @@ function deviceForm(card,a,result,refresh,status){
  version.onchange=shape;shape();pick.onchange()
  if(a.enabled)button(card,'Review in Discovery',()=>show('Inventory','Discovery'))
 }
+// One connection is one home. After connecting, a person chooses which devices come along.
+function homeForm(card,a,result,refresh,status){
+ const saved=a.connections||[],entry=(caption,type='text',more='')=>{const label=add(card,'label',caption),x=add(label,'input');x.type=type;x.autocomplete=type==='password'?'new-password':'off';x.spellcheck=false;if(more)add(label,'small',more);return x}
+ const choosing=add(card,'div');for(const c of saved)if(!c.paused)chooseDevices(choosing,a,c,refresh,status)
+ if(saved.length)add(card,'h3','Connections')
+ const pick=add(add(card,'label','Home'),'select')
+ add(pick,'option','Add a new home').value=''
+ for(const c of saved)add(pick,'option',c.cluster+' · '+c.endpoint+(c.paused?' · paused':'')).value=c.cluster
+ pick.parentElement.hidden=!saved.length
+ const at=entry('Address of Home Assistant','url');at.placeholder='https://home.example.org'
+ const warn=add(card,'p','Without https the token travels readable through your network. Use the address that starts with https if you have one.','tag')
+ const name=entry('Short name');name.placeholder='Example: observatory'
+ const token=entry('Token','password','A long-lived access token of a user that is no administrator. Rooksaga only asks for the list of devices and rooms. But such a token could also switch devices, so treat it like a password.')
+ const old=()=>saved.find(c=>c.cluster===pick.value),plain=()=>{warn.hidden=!/^http:/i.test(at.value.trim())}
+ async function send(control,path,body){
+  if(control.disabled)return
+  control.disabled=true;result.textContent='Asking Home Assistant…'
+  try{const said=await api('/apps/homeassistant/'+path,{...body,revision:a.revision});token.value='';await refresh();status.textContent=said.message}
+  catch(e){result.textContent=e.message;if(path==='connect'&&!body.same_cluster&&e.message.startsWith('None of the reviewed records')&&await askFirst('This home has none of the devices that you confirmed for '+pick.value+'. Is it really the same one?')){control.disabled=false;return send(control,path,{...body,same_cluster:true})}}
+  finally{control.disabled=false}
+ }
+ const go=button(card,'Connect',()=>{
+  const need=[['the address',at],['a short name',name],['the token',token]].filter(([,x])=>!x.value.trim())
+  if(need.length){result.textContent='Still missing: '+need.map(([n])=>n).join(', ')+'.';need[0][1].focus();return}
+  if(!/^https?:\/\//i.test(at.value.trim())){result.textContent='The address starts with https:// or http://.';at.focus();return}
+  if(!/^[a-z0-9][a-z0-9_-]*$/.test(name.value.trim().toLowerCase())){result.textContent='Use only the letters a to z, numbers, - or _ in the short name.';name.focus();return}
+  return send(go,'connect',{endpoint:at.value,cluster:name.value,secret:token.value,replace:!!pick.value})
+ },saved.length?'':'primary')
+ const pause=button(card,'Pause this home',()=>send(pause,'connection',{cluster:pick.value,action:old().paused?'resume':'pause'}))
+ const forget=button(card,'Remove this home',async()=>{if(await askFirst('Forget the address, the token and the choice of devices of '+pick.value+'? CIs and what was confirmed stay.'))send(forget,'connection',{cluster:pick.value,action:'disconnect'})})
+ pick.onchange=()=>{
+  const c=old();at.value=c?.endpoint||'';name.value=c?.cluster||'';name.disabled=!!c;token.value=result.textContent='';plain()
+  pause.hidden=forget.hidden=!c;pause.textContent=c?.paused?'Resume this home':'Pause this home';go.textContent=c?'Replace address and token':saved.length?'Connect another home':'Connect'
+ }
+ at.oninput=plain;pick.onchange()
+}
+// The list is read when somebody wants to see it, and only the choice is saved.
+function chooseDevices(box,a,c,refresh,status){
+ const part=add(box,'section','','invbox');add(part,'h3','Devices from '+c.cluster)
+ add(part,'p',c.chosen?c.chosen+(c.chosen===1?' device is':' devices are')+' chosen.':'No device is chosen yet, so nothing comes from this home.')
+ const row=add(part,'div','','tools'),said=add(part,'p');said.setAttribute('role','status')
+ const open=button(row,c.chosen?'Change the choice':'Choose devices',async()=>{
+  open.disabled=true;said.textContent='Reading the list…'
+  try{draw(await api('/apps/homeassistant/choices?connection='+encodeURIComponent(c.cluster)));said.textContent='';row.hidden=true}catch(e){said.textContent=e.message}
+  finally{open.disabled=false}
+ },c.chosen?'':'primary')
+ if(c.chosen)button(row,'Confirm in Discovery',()=>show('Inventory','Discovery'),'primary')
+ function draw(list){
+  list.rows.sort((x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true}))
+  const ticks=new Map(),byId=new Map(list.rows.map(r=>[r.id,r])),behind=id=>list.rows.filter(r=>r.through===id),body=add(part,'div')
+  const find=add(add(body,'label','Search'),'input');find.type='search'
+  const rooms=add(body,'div'),foot=add(body,'div'),count=add(foot,'p');count.setAttribute('role','status')
+  const tally=()=>{const n=[...ticks.values()].filter(t=>t.checked).length;count.textContent=n?n+' chosen':'Nothing chosen'}
+  const line=(into,r,more='')=>{
+   const label=add(into,'label','','tick'),t=add(label,'input'),text=add(label,'span');t.type='checkbox';t.checked=r.chosen||r.used;t.disabled=r.used
+   add(text,'strong',r.name);add(text,'small',[r.what,more,r.used&&'in your inventory'].filter(Boolean).join(' · '))
+   ticks.set(r.id,t);label.dataset.words=(r.name+' '+r.what+' '+r.room).toLowerCase()
+   t.onchange=()=>{if(t.checked&&r.through&&ticks.has(r.through))ticks.get(r.through).checked=true;if(!t.checked)for(const x of behind(r.id))if(!ticks.get(x.id).disabled)ticks.get(x.id).checked=false;tally()}
+  }
+  const top=list.rows.filter(r=>!byId.has(r.through)),names=[...new Set(top.map(r=>r.room))].sort((x,y)=>!x-!y||x.localeCompare(y))
+  for(const room of names){
+   const group=add(rooms,'section','','invbox');add(group,'h4',room||'Without a room')
+   for(const r of top.filter(r=>r.room===room)){
+    line(group,r)
+    const inner=behind(r.id)
+    if(inner.length){const d=add(group,'details');add(d,'summary',inner.length+(inner.length===1?' device':' devices')+' connected through '+r.name);for(const x of inner)line(d,x,x.room);d.open=inner.some(x=>x.chosen)}
+   }
+  }
+  find.oninput=()=>{
+   const q=find.value.trim().toLowerCase()
+   for(const l of rooms.querySelectorAll('.tick'))l.hidden=!!q&&!l.dataset.words.includes(q)
+   for(const d of rooms.querySelectorAll('details')){const hit=!!d.querySelector('.tick:not([hidden])');d.hidden=!hit;if(q&&hit)d.open=true}
+   for(const g of rooms.children)g.hidden=!g.querySelector('.tick:not([hidden])')
+  }
+  if(!list.rows.length)add(rooms,'p','No device can be offered. Give the devices a room in Home Assistant first.')
+  if(list.left_out.length){const d=add(foot,'details');add(d,'summary',list.left_out.reduce((n,x)=>n+x.count,0)+' entries are not on this list');for(const x of list.left_out)add(d,'p',x.why+' · '+x.count);add(d,'small','A device appears here once it has a room in Home Assistant.')}
+  const end=add(foot,'div','','tools')
+  const keep=button(end,'Save the choice',async()=>{
+   if(keep.disabled)return
+   keep.disabled=true;said.textContent='Saving…'
+   try{const r=await api('/apps/homeassistant/choose',{cluster:c.cluster,chosen:[...ticks].filter(([,t])=>t.checked).map(([id])=>id),revision:a.revision});await refresh();status.textContent=r.message;status.scrollIntoView({block:'nearest'})}
+   catch(e){said.textContent=e.message;foot.append(said)}
+   finally{keep.disabled=false}
+  },'primary')
+  button(end,'Close',()=>{body.remove();row.hidden=false})
+  tally()
+ }
+}

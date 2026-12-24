@@ -165,13 +165,13 @@ def parents(tree, key):
         key = tree[key]["parent"]
 
 
-def primary(state,category,field):
+def primary(state,category,field,said=()):
     lineage=list(parents(state["class"],category))
     for cls in lineage:
         selected=state["policy"].get(digest([cls,field]))
         if selected:
             return selected["target"]
-    return leader(lineage,field)
+    return leader(lineage,field,said)
 
 
 def resolve(state):
@@ -193,7 +193,7 @@ def resolve(state):
         item = state["item"][key]
         item["resolved"] = {}
         for field, facts in fields.items():
-            priority = primary(state,item["category"],field)
+            priority = primary(state,item["category"],field,{f["feed"] for f in facts})
             chosen = [f for f in facts if f["feed"] == priority]
             best = chosen or [f for f in facts if f["feed"] == "Manual"] or facts
             unique = len({digest(f["value"]) for f in best}) == 1
@@ -274,10 +274,13 @@ def preview(state, appstate,provider="node64",connection="",got=None):
         shown=state_fields(key,names)
         # Compare the saved record itself. An older saved proof still included state.
         same=bool(linked and old) and digest(reviewed_part({k:old.get(k) for k in mapped},names))==proof
+        def lead(key, cls):
+            """Who leads on each field once this record belongs to the item."""
+            facts = [(state["item"][key]["fields"],"Manual"),*((state["source"][ref]["fields"],state["source"][ref]["feed"]) for ref,l in state["link"].items() if l["target"] == key)] if key else []
+            return {f:primary(state,cls,f,{feed for held,feed in facts if f in held}|{mapped["feed"]}) for f in fields}
         proposals.append(dict(mapped,proof=proof,matches=list(reasons),match_reasons=reasons,linked=linked,
-                              priorities={f:primary(state,effective,f) for f in fields},
-                              match_priorities={target:{f:primary(state,state["item"][target]["category"],f)
-                                                for f in fields} for target in reasons},
+                              priorities=lead(linked,effective),
+                              match_priorities={target:lead(target,state["item"][target]["category"]) for target in reasons},
                               renamed=bool(linked and old.get("name")!=row["name"]),
                               unchanged=same,
                               state={f:v for f,v in fields.items() if f in shown},

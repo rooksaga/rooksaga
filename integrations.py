@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps import official_registry
 from auth import auth_apps, role
 from usage import Meter
-from several import register_several
+from several import APPS as SEVERAL, register_several
 import vault
 
 REGISTRY = official_registry()
@@ -109,8 +109,8 @@ def register(store, identity, connect):
                     if key == "node64" and app.ready():
                         state["endpoint"] = app.origin() + "/mcp"
                         state["has_key"] = vault.text(app.key_path()) is not None
-                    if key in ("proxmox","unifi","snmp") and app.ready():
-                        state["connections"]=[dict(cluster=c["cluster"],endpoint=c["endpoint"],paused=c.get("paused",False)) for c in app.connections().values()]
+                    if key in SEVERAL and app.ready():
+                        state["connections"]=[dict(cluster=c["cluster"],endpoint=c["endpoint"],paused=c.get("paused",False),**({"chosen":len(c["chosen"])} if "chosen" in c else {})) for c in app.connections().values()]
                     if key == "loki" and app.ready():
                         state["endpoint"] = app.config()["endpoint"]
                     if key=="ansible" and app.ready():
@@ -165,7 +165,7 @@ def register(store, identity, connect):
         import findings
         import runs
         from inventory import snapshot
-        from providers import APPS, connections
+        from providers import APPS, LABELS, connections
         if not manager(user):
             raise HTTPException(403, "Administrator required")
         if key not in REGISTRY:
@@ -175,7 +175,7 @@ def register(store, identity, connect):
         with connect() as db:
             state = snapshot(db, user.tenant)
             linked = {link["target"] for ref, link in state["link"].items()
-                      if link["target"] and state["source"][ref].get("provider", "").casefold() == key}
+                      if link["target"] and state["source"][ref].get("provider") == LABELS[key]}
             rows = []
             for name in connections(key):
                 past = runs.history(db, user.tenant, key, name, 1)
@@ -373,7 +373,7 @@ def register(store, identity, connect):
                     (tenant,app_id,actor,action,installed,enabled,settings)
                     VALUES (%s,%s,%s,%s,%s,%s,%s)
                 """, (user.tenant, key, user.subject, action, installed, enabled, Jsonb(config)))
-                if key in ("node64","openrouter","proxmox","unifi","snmp","ansible","loki") and action == "remove":
+                if key in ("node64","openrouter","ansible","loki",*SEVERAL) and action == "remove":
                     vault.remove(app.key_path())
                 return {"message": "App Store updated"}
             if body.settings or not state["installed"] or not app.ready():
