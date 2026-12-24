@@ -1,0 +1,47 @@
+{
+  "id": "snmp",
+  "name": "Devices by SNMP",
+  "icon": "M4 2.500h12v5H4zM4 7.500h12v5H4zM6.500 5h.1M6.500 10h.1M10 12.500v5M6.500 17.500h7",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "capabilities": ["inventory.read"],
+  "description": "Ask storage systems, printers, power supplies with a battery and switches of any maker what they are: maker, model, serial number and version.",
+  "access": "Reads name, place, maker, model, serial number, version and network cards of the devices that you enter here, one connection for each. Asks no other address. Never writes to a device.",
+  "fields": [],
+  "setup": "Switch on SNMP in the device, then enter its address, a short name and the sign-in.",
+  "mappings": [
+    {"source": "snmp_storage", "label": "Storage systems", "targets": ["Storage system", "Host", "Skip"], "attributes": "Maker, model, serial number, system and version, MAC and IP address, place"},
+    {"source": "snmp_network", "label": "Switches and routers", "targets": ["Network device", "Host", "Skip"], "attributes": "Maker, model, serial number, version, MAC and IP address, place"},
+    {"source": "snmp_devices", "label": "Other devices", "targets": ["Connected device", "Host", "Storage system", "Network device", "Skip"], "attributes": "Printers, power supplies with a battery and everything else: what the device tells about itself"}
+  ],
+  "live": {"about": "Asks the device itself when somebody opens its CI.", "answers": ["Whether it answers", "How many network ports are in use", "Whether newer firmware is available, if the maker says so"], "attributes": ["uptime_seconds"]},
+  "dots": {"snmp_storage": "is", "snmp_network": "is", "snmp_devices": "is"},
+  "discovery": {
+    "snmp_storage": {"feed": "Storage systems", "class": "storage-system", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location"]},
+    "snmp_network": {"feed": "Switches and routers", "class": "network-device", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location"]},
+    "snmp_devices": {"feed": "Other devices", "class": "connected-device", "attributes": ["mac", "address", "maker", "model", "serial", "software", "version", "location", "device_kind"]}
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Devices say themselves what they are, whoever made them.",
+    "answers": ["Which model is this, and what is its serial number?", "Which system version runs on it?", "Is newer firmware available?"],
+    "steps": [
+      ["Switch on SNMP in the device", "Choose version 3 with SHA and AES, and create a user that may only read"],
+      ["Open the way", "If a firewall stands between Rooksaga and the device, allow UDP port 161 from Rooksaga to this one address"],
+      ["Connect it here", "Each device is a connection of its own. Add as many as you like"],
+      ["Confirm it in Discovery", "The device is recognized by its MAC address or serial number if you have it already"]
+    ],
+    "connects": [],
+    "examples": [
+      {
+        "source": "snmp_storage",
+        "said": "Star archive, 1.3.6.1.4.1.6574, DS-9000",
+        "becomes": "Star archive",
+        "fields": {"maker": "Synology", "model": "DS-9000", "serial": "STAR0001", "version": "7.2"}
+      }
+    ],
+    "never": ["Searches your network for devices", "Changes anything in a device", "Measures load, temperature or disks. That is the work of your monitoring"]
+  }
+}

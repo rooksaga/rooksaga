@@ -8,7 +8,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from apps import proxmox, unifi
+from apps import proxmox, snmp, unifi
+from apps.saved import Told
 
 
 class Connection(BaseModel):
@@ -28,7 +29,7 @@ def strange(db, app, tenant, alias, rows):
 
 
 def register_several(store, identity, connect):
-    for app in (proxmox, unifi):
+    for app in (proxmox, unifi, snmp):
         routes(store,identity,connect,app)
 
 
@@ -86,6 +87,8 @@ def routes(store, identity, connect, app):
                             VALUES (%s,%s,%s,'connect',true,true,%s,%s)""",
                             (user.tenant,key,user.subject,Jsonb(state["settings"]),settings["cluster"]))
                 app.save_key(settings)
+        except Told as exc:
+            raise HTTPException(502,str(exc)) from None
         except httpx.HTTPStatusError as exc:
             raise HTTPException(502,f"{app.LABEL} HTTP {exc.response.status_code}. Check token permissions and address.") from None
         except httpx.ConnectError as exc:
@@ -100,7 +103,7 @@ def routes(store, identity, connect, app):
             raise HTTPException(502,"TLS certificate verification failed. Check the hostname and add the trusted public CA certificate if privately issued.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
             raise HTTPException(502,"Could not verify access. Check network, TLS trust and visible resources.") from None
-        return {"message":f"{settings['cluster']} connected. {len(rows)} resources visible. Review in Inventory → Discovery."}
+        return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review in Inventory → Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")
     def change(body:Connection,user=Depends(identity)):
@@ -121,6 +124,6 @@ def routes(store, identity, connect, app):
                         (user.tenant,key,user.subject,body.action,state["enabled"] and not last,Jsonb(state["settings"]),body.cluster))
             if body.action == "disconnect":
                 app.forget(body.cluster)
-                return {"message":f"{body.cluster} removed. Its inventory stays. Revoke the token in {app.LABEL}."}
+                return {"message":f"{body.cluster} removed. Its inventory stays. "+getattr(app,"REMOVED",f"Revoke the token in {app.LABEL}.")}
             app.pause(body.cluster,body.action == "pause")
         return {"message":f"{body.cluster} is {'paused' if body.action=='pause' else 'active again'}."}

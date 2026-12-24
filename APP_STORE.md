@@ -646,6 +646,31 @@ capacity_bytes. Other fields default to Manual. The closest explicit class
 rule wins. Map custom target fields and set their own priorities. A missing
 primary produces provisional evidence and competing observations remain visible.
 
+## Devices by SNMP
+
+Storage systems, printers, power supplies with a battery, switches and anything
+else that speaks SNMP say what they are: maker, model, serial number, system and
+version, MAC addresses and place. It is one app for every maker.
+
+1. Switch on SNMP in the device. Choose version 3 with SHA and AES, and create a
+   user that may only read.
+2. If a firewall is in between, allow UDP port 161 from Rooksaga to this address.
+3. Enter the address, a short name and the sign-in in the App Store. One
+   connection is one device, and there can be many. One that sleeps does not hold
+   up the others.
+4. Confirm the record in Discovery.
+
+Only the addresses that you enter are asked. Nothing is searched and nothing is
+written. The app tries the safe methods of version 3 (SHA-2 or SHA-1, with AES)
+and remembers the one that fits. MD5 and DES are not supported. Version 2 works
+too, but its password travels readable through the network. Only IPv4 is
+supported.
+
+Where a maker keeps model and serial number is a line in `apps/snmp/makers.json`.
+Without a line, the device gives what the common standards offer: the parts list
+(ENTITY-MIB), the printer standard and the one for power supplies. Nothing is
+guessed. Load, temperature and disks belong to your monitoring.
+
 ## How things are right now
 
 Open an item in the inventory. **Right now** asks the connected tools about it
@@ -656,6 +681,7 @@ and about what is directly around it:
 | Node64 | Working or with a problem, since when, open problems, load |
 | Proxmox | Running or switched off, since when, load, the node it is on |
 | UniFi | Online or offline, ports in use, newer firmware, seen on a cable |
+| SNMP | Whether the device answers, how long it runs, ports in use, newer firmware |
 
 - Every tool is asked on its own. One that took more than four seconds gets a
   **Load now** button the next time, and the page does not wait for it.

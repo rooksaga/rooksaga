@@ -170,6 +170,7 @@ def plan_discovery(rows, state, complete):
                    "pve_nodes": {"cpu_count", "memory_bytes", "version"},
                    "unifi_devices": {"version"},
                    "unifi_clients": {"address"},
+                   "snmp_storage": {"version"}, "snmp_network": {"version"}, "snmp_devices": {"version"},
                    "ansible_hosts": {"automation_groups", "automation_roles"},
                    "routes": {"cdn", "redirects_to"},
                    "hosts": {"group"}}.get(row["source"], set())

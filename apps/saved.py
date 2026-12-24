@@ -7,6 +7,10 @@ from pathlib import Path
 import vault
 
 
+class Told(ValueError):
+    """A sentence for a person, written in the app. It holds no address, no name and no answer of the source."""
+
+
 class Saved:
     def __init__(self, app, folder):
         self.app, self.folder = app, folder
@@ -78,6 +82,9 @@ class Saved:
                 continue
             try:
                 results.append(f"{alias}: {len(discover(saved)[0])} resources")
+            except Told as exc:
+                failed+=1
+                results.append(f"{alias}: {exc}")
             except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
                 failed+=1
                 results.append(f"{alias}: cannot be read, check network, certificate and token")

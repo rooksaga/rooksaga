@@ -5,7 +5,7 @@ from integrations import current, manager
 from inventory import lifecycle, parents, snapshot
 from leaving import watched
 
-RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","hosts"}
+RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","hosts","snmp_storage","snmp_network","snmp_devices"}
 USED = ("active","phasing-out")
 
 

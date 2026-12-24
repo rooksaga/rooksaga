@@ -13,6 +13,7 @@ import websites
 import wiring
 from discovery import discover, DEFAULTS, digest, FEEDS
 from apps import ansible, openrouter, proxmox, unifi
+from apps.saved import Told
 from providers import APPS, LABELS, connections, feeders, leader
 from attributes import LIST, agreed, gate, renamed
 import care
@@ -63,7 +64,7 @@ def read_relation(body):
     key = RELATION_KEYS.get(body["name"], body["name"])
     return dict(body, name=key, label=RELATION_LABELS.get(key, key))
 
-PROVIDERS = ["Manual", "Proxmox", "Ansible", "UniFi", "Home Assistant", *FEEDS.values()]
+PROVIDERS = ["Manual", "Proxmox", "Ansible", "UniFi", "SNMP", "Home Assistant", *FEEDS.values()]
 PVE_CLASSES={k:CATALOG["classes"][v["class"]]["label"] for k,v in proxmox.RULES.items()}
 OTHERS=[(LABELS[p],k,rule) for p,app in APPS.items() if p!="node64" for k,rule in app.manifest["discovery"].items()]
 ALL_DEFAULTS={**DEFAULTS,**{k:CATALOG["classes"][rule["class"]]["label"] for _,k,rule in OTHERS}}
@@ -223,7 +224,7 @@ def preview(state, appstate,provider="node64",connection="",got=None):
         else:
             app = APPS[provider]
             rows, status = app.discover(app.config(connection) if hasattr(app,"connections") else app.config())
-    except ansible.GitLookupError as exc:
+    except (ansible.GitLookupError,Told) as exc:
         # These texts are written in the app and hold no address and no answer.
         raise HTTPException(502, str(exc)) from None
     except (ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError, httpx.HTTPError):

@@ -218,6 +218,9 @@
 !apps/saved.py
 !apps/unifi/__init__.py
 !apps/unifi/manifest.json
+!apps/snmp/__init__.py
+!apps/snmp/manifest.json
+!apps/snmp/makers.json
 !apps/loki/__init__.py
 !apps/loki/manifest.json
 !apps/endoflife/__init__.py
