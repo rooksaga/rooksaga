@@ -165,7 +165,7 @@ class Answer(Pair):
 
 def register_advice(app, identity, connect):
     @app.get("/advice.js")
-    def script():
+    def script(user=Depends(identity)):
         return FileResponse("advice.js",media_type="text/javascript")
 
     def allowed(user):
