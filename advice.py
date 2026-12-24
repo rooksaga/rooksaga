@@ -75,9 +75,9 @@ def sentence(look, edge):
     return f"{look.name(edge[0])} {RELATION_LABELS.get(edge[1],edge[1])} {look.name(edge[2])}"
 
 
-def row(look, rule, edge, about, text, better=None, ends=(), do=""):
-    """better: the connection to save instead. ends: connections that it replaces. do: what the button says."""
-    return dict(rule=rule,title=SAYS[rule]["title"],says=text,do=do,mark=digest([rule,*edge,*sorted(about)]),about=[dict(item=k,name=look.name(k)) for k in dict.fromkeys(about)],
+def row(look, rule, edge, about, text, better=None, ends=(), do="", ask=None):
+    """ask: what only a person can say, with a name that is likely. better: the connection to save instead. ends: connections that it replaces. do: what the button says."""
+    return dict(rule=rule,title=SAYS[rule]["title"],says=text,do=do,ask=ask,mark=digest([rule,*edge,*sorted(about)]),about=[dict(item=k,name=look.name(k)) for k in dict.fromkeys(about)],
                 better=dict(subject=better[0],name=better[1],target=better[2],says=sentence(look,better)) if better else None,ends=[list(e) for e in ends])
 
 
@@ -104,6 +104,8 @@ def advise(look, subject, name, target):
         new = [k for k in here if (subject,"depends-on",k) in look.all] or [k for k in here if does(look,k,subject)]
         if new:
             instead("between",order(new)[0])
+        elif not here and other & set(RULES["missing"]):
+            found.append(row(look,"missing",edge,[target,subject],SAYS["missing"]["says"].format(**names),ask=dict(machine=look.name(target),likely=likely(look,subject,target))))
     twins = [e for e in ((target,"supports",subject),(subject,"supports",target)) if name in STOPS and e in look.all]
     twins += [e for e in ((target,"depends-on",subject),(subject,"depends-on",target),(subject,"runs-on",target)) if name == "supports" and e in look.all]
     twins += [(subject,"runs-on",target)] if name == "depends-on" and (subject,"runs-on",target) in look.all else []
@@ -128,6 +130,14 @@ def does(look, program, service):
     """Whether this program is known for the work of the service."""
     from applications import provides
     return any(service in provides(look.state,said,[service],look.services) for said in (look.state["item"][program]["fields"].get("software"),look.name(program)) if said)
+
+
+def likely(look, service, machine):
+    """The product that the name of the machine says, if it is known for the work of this service. Otherwise nothing."""
+    from applications import provides
+    from containers import spelled
+    fits = [w for w in sorted(starter.tokens(look.name(machine)) & SIGNS) if service in provides(look.state,w,[service],look.services)]
+    return spelled(fits[0]) if len(fits) == 1 else ""
 
 
 def answers(db, tenant):
@@ -161,6 +171,8 @@ class Answer(Pair):
     mark: str = Field(max_length=128)
     answer: str = Field(pattern="^(better|fine|again)$")
     reason: str = Field(default="", max_length=1000)
+    # Which application does the work, if the advice asks for it.
+    application: str = Field(default="", max_length=120)
 
 
 def register_advice(app, identity, connect):
@@ -203,6 +215,16 @@ def register_advice(app, identity, connect):
                 db.execute("INSERT INTO advice_answer(tenant,mark,fine,actor) VALUES (%s,%s,%s,%s)",(user.tenant,a.mark,a.answer == "fine",user.subject))
                 return dict(done=a.answer)
             better, there = advice["better"], edge in look.all
+            if advice["ask"]:
+                name = " ".join(a.application.split())
+                if not name or not there:
+                    raise HTTPException(422,"Write the name of the application.")
+                import applications
+                taken = any(i["name"].casefold() == name.casefold() and lifecycle(i) != "retired" for i in state["item"].values())
+                called = f"{name} on {look.name(a.target)}" if taken else name
+                applications.save(db,user,applications.Named(machine=a.target,software=name,name=called,purpose="Provides "+look.name(a.subject),services=[a.subject]),
+                                  dict(services=[dict(item=a.subject)],known=[],names=[],why=f"A person said that {name} does this on {look.name(a.target)}"))
+                return dict(done="better",saved=f"{look.name(a.subject)} depends on {called}, which runs on {look.name(a.target)}",ended=[sentence(look,edge)])
             if not advice["do"]:
                 raise HTTPException(422,"There is nothing to change by itself here.")
             reason = a.reason.strip() or advice["title"]+". "+advice["says"]
