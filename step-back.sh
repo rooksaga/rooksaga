@@ -41,7 +41,7 @@ docker tag "$now" "$repo:previous-local"
 start() { dc up --no-deps --no-build --pull never -d app >/dev/null 2>&1; }
 ready() {
   for _ in {1..20}; do
-    if curl --max-time 3 -fsS "http://$(dc port app 8080)/ready" >/dev/null 2>&1; then return 0; fi
+    if curl --max-time 3 -fsS "http://$(dc port app 8080 2>/dev/null)/ready" >/dev/null 2>&1; then return 0; fi
     sleep 2
   done
   return 1
