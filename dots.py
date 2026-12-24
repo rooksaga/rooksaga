@@ -3,7 +3,8 @@ another turns that into an IP address, a third knows the names that lead there.
 
 The model decides, not the tools. model/catalog.json says what a fact is called, what it means, whether it can recognize a
 machine (identifies), whether it points at one (leads_to) and what a person wants to see first (glance). An app only maps to it.
-Its manifest says under "dots" for each kind of record whether it "is" the machine or only "leads_to" one. This file names no tool.
+Its manifest says under "dots" what each kind of record is: it "is" a machine, it is something of its "own" such as a network,
+it only "leads_to" one, or it is a mere "part" of the tool. Only the first two are ever a question. This file names no tool.
 An app that knows more than its discovery list offers `dots(settings)`, with the same kind of records.
 
 Only a MAC address, a serial number or an address leads on, never a plain name. An address that two machines claim leads nowhere.
@@ -40,13 +41,13 @@ def wrong(manifest):
     said, rules = manifest.get("dots"), manifest.get("discovery",{})
     if said is None:
         return ["dots: say for each kind of record whether it is a machine, leads to one, or leave it empty"] if rules else []
-    found = []
+    found = [f"dots: say what {source} is. Without it, a person would be asked about every single one" for source in rules if source not in said]
     for source,how in said.items():
         names = set(rules.get(source,{}).get("attributes",[]))
         if source not in rules:
             found.append(f"dots: {source} is not a kind of record of this app")
-        elif how not in ("is","leads_to"):
-            found.append(f"dots: {source} can be a machine (is) or lead to one (leads_to)")
+        elif how not in ("is","own","leads_to","part"):
+            found.append(f"dots: {source} can be a machine (is), a thing of its own (own), lead to one (leads_to) or be a part of the tool (part)")
         elif how == "leads_to" and not names & set(LEADS_TO):
             found.append(f"dots: {source} reports nothing that leads anywhere")
     return found
@@ -148,7 +149,7 @@ def follow(state, told, before=None):
     for feed,rows in told:
         for row in rows or []:
             how = feed["app"].manifest["dots"].get(row["source"])
-            if how:
+            if how in ("is","leads_to"):
                 left.append((feed,row,how == "leads_to",None if how == "leads_to" else {"target":row["item"]} if row.get("item") else state["link"].get(row["ref"])))
 
     def take(key, feed, row, points, how):
@@ -334,7 +335,7 @@ def loose(connect, tenant, name):
     calls = {}
     for feed,rows in told:
         for r in rows or []:
-            if feed["app"].manifest["dots"].get(r["source"]) not in (None,"leads_to"):
+            if feed["app"].manifest["dots"].get(r["source"]) == "is":
                 for sign in signs(IDENTIFIES,r["fields"]):
                     calls.setdefault(sign,[]).append(dict(name=r["name"],source=feed["title"],provider=feed["provider"],connection=feed["connection"],ref=r["ref"],
                                                           decided=bool(state["link"].get(r["ref"],{}).get("target") or state["link"].get(r["ref"],{}).get("action") == "skip")))

@@ -3,14 +3,16 @@ function offersList(output,res,d,{provider,connection,title,done}){
  const rows=res.rows.filter(r=>res.offers?.[r.ref])
  if(!rows.length)return
  const panel=add(output,'section','','invbox'),lines=[]
- add(panel,'h2','Decide together · '+rows.length)
- add(panel,'p','Suggested from what '+title+' says. Untick what is wrong. Nothing is saved before you accept.')
+ const known=r=>!!res.offers[r.ref].known,open=rows.filter(r=>!known(r)),names=rows.filter(known)
+ add(panel,'h2',open.length?'Decide together · '+open.length:'Nothing to decide')
+ if(open.length)add(panel,'p','Suggested from what '+title+' says. Untick what is wrong. Nothing is saved before you accept.')
  const says=r=>{const o=res.offers[r.ref];return o.action==='link'?'is “'+d.item[o.target].name+'”':o.action==='refresh'?'new details for “'+d.item[o.target].name+'”':'new · '+(d.class[r.category]?.name||r.category)+(o.leads?' · leads to “'+o.leads+'”':'')}
- function part(label,list,open){
+ function part(label,list,open,text){
   if(!list.length)return
   const box=add(panel,'details');box.open=open
   add(box,'summary',label+' · '+list.length)
-  if(list.length>5){const all=button(add(box,'div','','tools'),'',()=>{const on=mine.some(([t])=>!t.checked);for(const [t] of mine)t.checked=on;count()});all.dataset.all='1'}
+  if(text)add(box,'p',text)
+  if(list.length>5&&!text){const all=button(add(box,'div','','tools'),'',()=>{const on=mine.some(([t])=>!t.checked);for(const [t] of mine)t.checked=on;count()});all.dataset.all='1'}
   const mine=list.map(r=>{
    const line=add(box,'label','','tick'),tick=add(line,'input'),text=add(line,'span')
    tick.type='checkbox';tick.checked=res.offers[r.ref].sure;tick.onchange=()=>count()
@@ -20,8 +22,9 @@ function offersList(output,res,d,{provider,connection,title,done}){
   })
   const all=box.querySelector('[data-all]');if(all)all.refresh=()=>{all.textContent=mine.some(([t])=>!t.checked)?'Tick all':'Untick all'}
  }
- part('Clear',rows.filter(r=>res.offers[r.ref].sure),true)
- part('Less certain',rows.filter(r=>!res.offers[r.ref].sure),!rows.some(r=>res.offers[r.ref].sure))
+ part('Clear',open.filter(r=>res.offers[r.ref].sure),true)
+ part('Less certain',open.filter(r=>!res.offers[r.ref].sure),!open.some(r=>res.offers[r.ref].sure))
+ part('Known, no decision needed',names,false,'Names that lead to something else, and parts of a tool. Rooksaga uses the names to find connections. Tick one only if you want it as a CI of its own, for example to record who looks after it.')
  const reason=add(add(panel,'label','Reason'),'input'),said=add(panel,'p'),tools=add(panel,'div','','tools')
  reason.value='As reported by '+title;reason.placeholder='How do you know?';reason.maxLength=1000
  said.setAttribute('role','status')
@@ -34,11 +37,11 @@ function offersList(output,res,d,{provider,connection,title,done}){
   }catch(e){said.textContent=e.message;count()}
  }
  const go=button(tools,'',()=>send(lines.filter(([t])=>t.checked).map(([,r])=>({ref:r.ref,action:res.offers[r.ref].action}))),'primary')
- const free=()=>lines.filter(([t,r])=>!t.checked&&res.offers[r.ref].action!=='refresh')
+ const free=()=>lines.filter(([t,r])=>!t.checked&&!known(r)&&res.offers[r.ref].action!=='refresh')
  const rest=button(tools,'',async()=>{const left=free();if(await askFirst('Leave out '+left.length+' records? They come back only if '+title+' reports something else about them.'))send(left.map(([,r])=>({ref:r.ref,action:'skip'})))})
  function count(){
   const n=lines.filter(([t])=>t.checked).length,left=free().length
-  go.textContent='Accept '+n;go.disabled=!n
+  go.textContent='Accept '+n;go.disabled=!n;go.hidden=!n&&!open.length
   rest.textContent='Not needed: the other '+left;rest.hidden=!left;rest.disabled=false
   for(const b of panel.querySelectorAll('[data-all]'))b.refresh()
  }

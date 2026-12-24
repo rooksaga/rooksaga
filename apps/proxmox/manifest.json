@@ -63,7 +63,7 @@
       "uptime_seconds"
     ]
   },
-  "dots": {"pve_nodes": "is", "pve_qemu": "is", "pve_lxc": "is"},
+  "dots": {"pve_nodes": "is", "pve_qemu": "is", "pve_lxc": "is", "pve_storage": "own"},
   "discovery": {
     "pve_nodes": {
       "feed": "Nodes",

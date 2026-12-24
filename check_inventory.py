@@ -68,7 +68,7 @@ with patch("inventory.discover",return_value=(routes+rows,{"proxy_hosts":"1","mo
     site=result["websites"]["candidates"][0]
     assert site["name"]=="moon.invalid" and site["routes"][0]["port"]==443
     stored=client.get("/inventory/findings").json()["sources"][0]["websites"]
-    assert stored["waiting"] and stored["candidates"]==[site]
+    assert stored["waiting"] and stored["candidates"]==[], "a web name waits for nobody"
 assert routes[0]["fields"]["port"]==443 and rows[0]["ref"]!=routes[0]["ref"]
 assert not list(normalize("dns64_config",{"records":[{"type":"TXT"}]},origin))
 save("mapping",ref="hosts",category=child,place=room,fields={"group":"team"})

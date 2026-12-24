@@ -276,7 +276,7 @@ async function sourceFindings(box){
    add(part,'p',s.run?'Last read '+date(s.run.finished_at)+(s.run.trigger==='schedule'?' by itself':' by '+personName(s.run.actor))+' · '+s.run.outcome+(s.run.problem?' · '+s.run.problem:''):'Not read yet.')
    const go=ref=>show('Inventory','Discovery',{provider:s.provider,connection:s.connection,ref})
    button(part,'Read now',()=>go(''))
-   if(s.websites)websitePreview(part,s.websites)
+   if(s.websites?.candidates.length)websitePreview(part,s.websites)
    for(const m of s.missing)add(part,'p','Missing · '+m.name+' · linked to '+m.item_name+' · in '+m.missed+' complete '+(m.missed===1?'run':'runs')+' · last seen '+date(m.last_seen),'tag')
    const list=add(part,'div'),more=button(part,'',()=>page())
    let shown=0
@@ -1348,7 +1348,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
       add(panel,'p',row.name+' · '+measure.label(k)+' · '+measure.shown(k,v)+(k in row.saved&&row.saved[k]!==v?' · saved '+measure.shown(k,row.saved[k]):''))
     }
     const declined=res.rows.filter(r=>res.plan[r.ref][0]==='skipped')
-    const changes=res.rows.filter(r=>!r.unchanged&&!declined.includes(r))
+    const names=res.rows.filter(r=>res.plan[r.ref][0]==='known')
+    const changes=res.rows.filter(r=>!r.unchanged&&!declined.includes(r)&&!names.includes(r))
     const pattern=r=>!!r.raw.template&&!r.linked
     const off=r=>!pattern(r)&&/^(stopped|offline)$/.test(r.raw.power_state||'')
     const count=action=>changes.filter(r=>res.plan[r.ref][0]===action).length
@@ -1356,7 +1357,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     // Decided together above. Here is each record on its own, for what is not clear.
     const together=res.rows.some(r=>res.offers?.[r.ref]),each=together?fold(output,'Look at each record · '+changes.length):output
     if(together&&wanted)each.open=true
-    add(each,together?'p':'h2',title+' · Simulation · '+count('create')+' to create · '+count('refresh')+' to refresh · '+count('review')+' for individual review · '+(res.rows.length-changes.length-declined.length)+' unchanged'+(declined.length?' · '+declined.length+' not needed':''))
+    add(each,together?'p':'h2',title+' · Simulation · '+count('create')+' to create · '+count('refresh')+' to refresh · '+count('review')+' for individual review · '+(res.rows.length-changes.length-declined.length-names.length)+' unchanged'+(names.length?' · '+names.length+' known, no decision needed':'')+(declined.length?' · '+declined.length+' not needed':''))
     const asleep=changes.filter(r=>res.plan[r.ref][0]==='create'&&off(r))
     if(asleep.length)add(each,'p',(asleep.length===1?'1 new machine is':asleep.length+' new machines are')+' switched off: '+asleep.map(r=>r.name).join(', ')+'. If you no longer use '+(asleep.length===1?'it':'them')+', choose “Not needed here” below before applying the batch.','tag')
     if(!together)add(each,'p','Only new Proxmox guests and eligible changes to linked CIs can be applied together. Other sources never create CIs in this batch. Connections are confirmed on their own above. Applying also saves the current state of reviewed records.')
@@ -1375,10 +1376,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      },'primary')
     }
     const query=input(each,'Filter proposals'),list=add(each,'section')
-    for(const row of changes){
+    const led=names.length?fold(each,'Known, no decision needed · '+names.length):null
+    for(const row of [...changes,...names]){
      const [decision,explanation]=res.plan[row.ref]
-     const box=fold(list,decision+' · '+row.name+' · '+(pattern(row)?(row.raw.guest_type==='lxc'?'Container':'VM')+' template':row.feed)+(off(row)?' · switched off':''))
-     if(row.ref===wanted){box.open=true;requestAnimationFrame(()=>box.scrollIntoView())}
+     const box=fold(names.includes(row)?led:list,decision+' · '+row.name+' · '+(pattern(row)?(row.raw.guest_type==='lxc'?'Container':'VM')+' template':row.feed)+(off(row)?' · switched off':''))
+     if(row.ref===wanted){box.open=true;if(names.includes(row))led.open=true;requestAnimationFrame(()=>box.scrollIntoView())}
      add(box,'p',explanation)
      if(!pattern(row)){
       add(box,'p',path(d.class,row.category)+' · '+(path(d.place,row.place)||'Unassigned'))
@@ -1420,7 +1422,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
       save(part,'Bring back',()=>({kind:'link',ref:row.ref,action:'undo',reason:'Brought back for review'}),'')
      }
     }
-    if(wanted&&!changes.some(r=>r.ref===wanted))add(output,'p','The record you came from needs no decision any more, or the source no longer returns it.','tag').scrollIntoView()
+    if(wanted&&![...changes,...names].some(r=>r.ref===wanted))add(output,'p','The record you came from needs no decision any more, or the source no longer returns it.','tag').scrollIntoView()
     query.oninput=()=>{for(const box of list.children)box.hidden=!box.textContent.toLowerCase().includes(query.value.toLowerCase())}
    }catch(e){output.textContent=e.message}finally{scan.disabled=false}
   },'primary')

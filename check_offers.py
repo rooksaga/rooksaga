@@ -81,8 +81,13 @@ assert client.post("/inventory",auth=("guide",login),headers={"X-Rooksaga":"1"},
 
 # Websites: routes are new, names in the name service are a question, and address plus name is the same machine.
 r, o = scan("node64")
-assert o["gallery"] == ("create","",True) and o["twin"][2] is False and o["TWIN"][2] is False and o["old.example.org"] == ("create","",False)
+assert o["gallery"] == ("create","",False) and o["twin"][2] is False and o["TWIN"][2] is False and o["old.example.org"] == ("create","",False)
 assert o["Star host"] == ("link",star,True) and o["Camera"] == ("link",camera,False) and o["Lamp"] == ("link",lamp,False) and o["Sundial"] == ("create","",False)
+# A web name is evidence. It waits for nobody and makes no task, in any source that says so. A machine still does.
+kinds = {x["name"]:(x["source"],r["plan"][x["ref"]][0],bool(r["offers"][x["ref"]].get("known"))) for x in r["rows"]}
+assert all((action == "known") == (source in ("routes","records")) == known for source,action,known in kinds.values()), kinds
+asked = {f["name"] for x in call("GET","/inventory/findings")["sources"] if x["provider"] == "node64" for f in x["findings"]}
+assert "Star host" in asked and not asked & {k for k,v in kinds.items() if v[1] == "known"}, asked
 why = {x["name"]:r["offers"][x["ref"]]["why"] for x in r["rows"]}; assert why["Star host"] == "Same IP address and name" and "Not the same: address" in why["Camera"], why
 lead = {x["name"]:r["offers"][x["ref"]].get("leads") for x in r["rows"] if x["ref"] in r["offers"]}; assert lead["gallery"] == "Gallery machine" and not lead["twin"] and not lead["Camera"], lead
 # The address that UniFi knows leads from the website to the machine, and both are accepted in one step. A service with the same address is not the machine.
@@ -93,7 +98,7 @@ edges = lambda:{(e["subject"],e["target"]) for e in state()["relation"].values()
 assert edges() == {(site,gallery)}
 # An address that only sends visitors on leads to the website, not to a machine. A website taken back is suggested as a connection again.
 node.append(row("Node64","routes","www-gallery",domains="pictures.example.org",redirects_to="gallery.example.org",cdn="CDN64")); node.append(row("Node64","routes","lost",domains="lost.example.org",redirects_to="nowhere.example.org"))
-r, o = scan("node64"); assert o["www-gallery"] == ("create","",True) and next(r["offers"][x["ref"]].get("leads") for x in r["rows"] if x["name"] == "www-gallery") == "gallery"
+r, o = scan("node64"); assert o["www-gallery"] == ("create","",False) and next(r["offers"][x["ref"]].get("leads") for x in r["rows"] if x["name"] == "www-gallery") == "gallery"
 assert decide(r,"node64",**{"www-gallery":"create","lost":"create"})["connected"] == 1
 r, o = scan("node64"); onward = next(x["linked"] for x in r["rows"] if x["name"] == "www-gallery"); assert edges() == {(site,gallery),(onward,site)} and onward in json.dumps(call("GET","/inventory/impact/"+gallery))
 assert state()["item"][onward]["resolved"]["cdn"]["value"] == "CDN64"

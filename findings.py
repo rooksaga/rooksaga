@@ -43,7 +43,7 @@ def keep(db, tenant, provider, connection, run_id, outcome, rows, plan, moved=((
     open_now = set()
     for row in rows:
         action, reason = plan[row["ref"]]
-        if action in ("unchanged","skipped"):
+        if action in ("unchanged","skipped","known"):
             continue
         open_now.add(row["ref"])
         old, body = known.get(row["ref"]), facts(row)
