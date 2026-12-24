@@ -18,6 +18,7 @@ import attributes
 import leaving
 import locations
 import together
+import words
 from integrations import manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
 
@@ -105,6 +106,15 @@ def title(state, c):
     if c["action"] == "life":
         return "Retire "+items[c["ref"]]["name"]
     return f"New item: {c['name']} · {state['class'][c['category']]['name'] if c['category'] in state['class'] else 'class is gone'}"
+
+
+def meant(state, c):
+    """What a proposed connection means, in plain words."""
+    if c["kind"] != "relation":
+        return []
+    names = [state["item"][c[k]]["name"] for k in ("subject","target")]
+    said = words.link(RELATION_LABELS.get(relation_key(c["name"]),c["name"]),*names)
+    return [("It would mean" if c["action"] != "undo" else "Until now"," ".join(said))] if said else []
 
 
 def involved(c):
@@ -333,6 +343,8 @@ def whole(db, tenant, account, key):
         if new:
             shown |= dict(purpose=c["reason"],facts=c["fields"],place=state["place"].get(c["place"],{}).get("name"),
                           same_name=[k for k,i in state["item"].items() if not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()])
+        if means := meant(state,c):
+            shown["means"] = means
         if pack := PACKS.get(c["kind"]):
             shown |= dict(rows=pack.rows(state,c,bool(steward_of(db,tenant,account))),warn=pack.warnings(db,tenant,state,c),article=c.get("article"),long=pack.long(c))
         if c["action"] == "life":
@@ -453,7 +465,7 @@ def readable(v, known):
 
 def for_card(shown):
     """The same facts as behind the link, as lines for a card. Of an article only the beginning."""
-    rows = [("Reason",shown.get("reason")),("Evidence",shown.get("evidence")),("Purpose",shown.get("purpose")),("Place",shown.get("place"))]
+    rows = [*shown.get("means",[]),("Reason",shown.get("reason")),("Evidence",shown.get("evidence")),("Purpose",shown.get("purpose")),("Place",shown.get("place"))]
     for k,v in (shown.get("facts") or {}).items():
         known = attributes.LIST.get(k,{})
         rows.append((known.get("label",k),readable(v,known)))
@@ -527,7 +539,7 @@ def register_proposals(app, identity, connect):
                                 changed=not r["outcome"] and base_of(state,c) != r["base"],outcome=r["outcome"],answer=r["answer"] if boss else None,decided_by=r["decided_by"],decided_at=r["decided_at"])
                 d = records.get(str(r["delegation"]),{}).get("target","")
                 kind,_,ref = d.partition(":")
-                return dict(id=r["id"],by=r["who"],what=title(state,c),reason=r["reason"],evidence=r["evidence"],
+                return dict(id=r["id"],by=r["who"],what=title(state,c),rows=meant(state,c),reason=r["reason"],evidence=r["evidence"],
                             recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)],
                             purpose=c["reason"] if c["kind"] == "item" and not c["ref"] else None,fields=c["fields"],
                             place=state["place"].get(c["place"],{}).get("name"),part=state.get(kind,{}).get(ref,{}).get("name"),

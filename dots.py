@@ -421,9 +421,10 @@ def connections(state, facts):
                 before = known.get((start,link["as"]),{})
                 if end not in before and not any((r["subject"],r["target"],r["name"]) == (start,end,link["as"]) for r in result):
                     shown = sorted(readable(v) for v,who in own.get(link.get("shows"),{}).items() if who == source)
+                    names = ", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "")
                     result.append(dict(subject=start,subject_name=state["item"][start]["name"],target=end,target_name=state["item"][end]["name"],name=link["as"],
                                        label=RELATION_LABELS.get(link["as"],link["as"]),source=source,
-                                       why=", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "") if shown else f"{entry['label']} · {value}",
+                                       why=names or f"{entry['label']} · {value}",names=names,
                                        instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list"))))
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 

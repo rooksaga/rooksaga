@@ -55,6 +55,15 @@ class Words(unittest.TestCase):
         said = [w.casefold() for t in WORDS["terms"].values() for w in {t["name"], *t["also"]}]
         self.assertEqual({w for w in said if said.count(w) > 1}, set())
 
+    def test_every_kind_of_connection_is_said_in_plain_words(self):
+        kinds = {r["label"] for r in json.loads((HERE / "model" / "catalog.json").read_text())["relationships"].values()}
+        self.assertEqual(set(WORDS["links"]), kinds)
+        for kind, said in WORDS["links"].items():
+            with self.subTest(kind):
+                self.assertTrue({"says", "fails"} <= set(said) <= {"says", "fails", "named"})
+                for text in said.values():
+                    self.assertTrue("{a}" in text and "{b}" in text and text.endswith(".") and len(text) <= 120, text)
+
     def test_old_words_are_gone(self):
         old = re.compile(r"(?<!onfiguration )\bitems?\b", re.I)
         for where, said in sentences():

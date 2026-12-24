@@ -75,9 +75,15 @@ healthy() {
   done
   return 1
 }
+# The newest three versions stay, the running and the previous one among them. No force: what is in use is left alone.
+tidy() {
+  docker images --filter "reference=$repo:sha-*" --format '{{.CreatedAt}}|{{.Repository}}:{{.Tag}}' | sort -r | tail -n +4 | cut -d'|' -f2 |
+    while read -r image; do docker rmi "$image" >/dev/null 2>&1 || true; done
+}
 start() { dc up --no-deps --no-build --pull never -d app; }
 if start && healthy && [[ "$(docker inspect --format '{{.Image}}' "$(dc ps -q app)")" == "$new" ]]; then
   echo "Ready: $ROOKSAGA_IMAGE"
+  tidy || true
 else
   echo "Update failed. Restoring previous application image." >&2
   ROOKSAGA_IMAGE=$rollback

@@ -42,7 +42,7 @@
     ],
     "Network device": [
       "Equipment that forwards traffic or provides network access.",
-      "Use it for a router, switch or access point whose configuration or failure matters. A device that merely uses the network keeps its own class.",
+      "Use it for a router, switch or access point whose configuration or failure matters. A reverse proxy is a program, so it is a software instance. A device that merely uses the network keeps its own class.",
       "The dome switch connects three cameras to the processing computer."
     ],
     "Network segment": [

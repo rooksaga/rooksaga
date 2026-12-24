@@ -93,7 +93,9 @@ def choices(db, tenant):
 def provides(state, software, services, decided):
     """The services this product is known for, such as a picture album for the photos. The list comes with the model."""
     own = starter.tokens(software)
-    hits = [(k,r) for k,r in starter.SET.items() if own & set(r["signs"])]
+    direct = [k for k,r in starter.SET.items() if own & set(r["signs"])]
+    # One application can do the work of several services. Whoever records them one by one is right as well.
+    hits = [(k,starter.SET[k]) for k in dict.fromkeys([*direct,*(c for k in direct for c in starter.SET[k].get("covers",[]))])]
     return {s for s in services for k,r in hits
             if decided.get(k) == s or (starter.tokens(r["name"]) | set(r["words"]) | set(r["signs"])) & starter.tokens(state["item"][s]["name"])}
 

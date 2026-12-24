@@ -27,7 +27,7 @@ function whatFollows(parent,question,done){
   }
   const source='From the answer to “'+r.question+'”: '
   const store=async body=>api('/inventory',{revision:(await api('/inventory')).revision,...body})
-  for(const l of r.links)one(l.subject_name+' '+l.label+' '+l.target_name,l.because,null,'Accept',async()=>{await store({kind:'relation',subject:l.subject,target:l.target,name:l.name,reason:(source+l.because).slice(0,1000)});done?.();return 'Added: '+l.subject_name+' '+l.label+' '+l.target_name})
+  for(const l of r.links)one(l.subject_name+' '+l.label+' '+l.target_name,l.because,el=>inWords(el,l.label,l.subject_name,l.target_name),'Accept',async()=>{await store({kind:'relation',subject:l.subject,target:l.target,name:l.name,reason:(source+l.because).slice(0,1000)});done?.();return 'Added: '+l.subject_name+' '+l.label+' '+l.target_name})
   for(const m of r.missing)one('Missing: '+m.name+' · '+m.kind,'',el=>{const f=add(add(el,'label','What is it for?'),'input');f.value=m.because;f.maxLength=300;return f},'Create it',async f=>{need([f]);await store({kind:'item',name:m.name,category:m.category,reason:f.value.trim()});return m.name+' is in the inventory now.'})
   if(r.article)one('Draft: '+r.article.title,'It opens in the editor. Only you decide whether it is published.',el=>{add(el,'pre',r.article.markdown,'way')},'Open as a draft',async()=>{show('Knowledge',{page:'Articles',draft:r.article});return 'Opened.'})
   add(talk,'small',r.cost||'')

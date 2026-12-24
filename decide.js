@@ -25,7 +25,7 @@ async function connectionsView(root,note=''){
  const clear=all.filter(c=>!c.instead_of.length)
  if(d.manager&&clear.length>1)button(add(root,'div','','tools'),'Accept all '+clear.length,run(clear,true),'primary')
  for(const c of all){
-  const el=add(root,'article');add(el,'h3',c.subject_name+' '+c.label+' '+c.target_name,'')
+  const el=add(root,'article');add(el,'h3',c.subject_name+' '+c.label+' '+c.target_name,'');inWords(el,c.label,c.subject_name,c.target_name,c.names)
   sure(add(el,'p'),'observed',c.source+' · '+c.why)
   if(c.instead_of.length)add(el,'p','Recorded now: '+c.instead_of.join(', ')+(c.name==='runs-on'?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
   const row=add(el,'div','','tools')
