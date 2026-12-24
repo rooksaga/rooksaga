@@ -176,6 +176,10 @@
    "title": "Import and export",
    "says": "Bring in articles and records from another system, or take yours with you. Everything imported is reviewed first."
   },
+  "Backup": {
+   "title": "Backup",
+   "says": "Save everything in Rooksaga in one encrypted file, and keep the key that opens it."
+  },
   "History": {
    "title": "History",
    "says": "How long Rooksaga keeps what happened before. What is true now is never removed."

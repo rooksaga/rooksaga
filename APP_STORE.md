@@ -1049,5 +1049,6 @@ one place that reads and writes these files.
 - **If it is missing or wrong:** Rooksaga starts, and the App Store names the apps to connect again. Nothing is ever saved unencrypted instead. Put the file back, or start with a new main key.
 - **After an update from a version without encryption:** existing files are encrypted five minutes after the start, so an update that fails can still go back. Nothing has to be entered again. After that, an unencrypted file is refused.
 - **An installation without the volume** goes on as before, with files that are not encrypted. The App Store says so. DEPLOY.md has the lines to add.
-- **Backups:** `backup-local.sh` holds neither the private folder nor the main key. A backup of the volumes must leave out `app_key`. A backup of the whole machine holds both, so encrypt that one, and keep its key somewhere else.
+- **The backup under Settings, Backup** holds the private folder and the main key together. That is safe only because it is encrypted for a recovery key that is never on the server.
+- **Other backups:** `backup-local.sh` holds neither the private folder nor the main key. A backup of the volumes must leave out `app_key`. A backup of the whole machine holds both, so encrypt that one, and keep its key somewhere else.
 - **What it does not do:** it does not help against somebody who controls the running application, because that has to read the keys. Keys that can only read, one for each connection, stay the first protection.

@@ -32,6 +32,25 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  # Only for a restore into a new installation. restore.sh starts it, and it never runs beside the application.
+  restore:
+    profiles: [restore]
+    image: ${ROOKSAGA_IMAGE:?Use the release updater}
+    command: ["python", "rescue.py"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    secrets: [db_password, app_password]
+    volumes:
+      - app_private:/var/lib/muninn-private
+      - app_key:/var/lib/rooksaga-key
+      - ${ROOKSAGA_RESTORE:-./restore}:/restore
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD_FILE: /run/secrets/db_password
+      APP_DB_PASSWORD_FILE: /run/secrets/app_password
   app:
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]

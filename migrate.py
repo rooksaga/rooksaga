@@ -9,7 +9,8 @@ from psycopg import sql
 import clock
 
 
-def migrate(conn):
+def migrate(conn, until=None):
+    """All steps that are missing. `until` stops after so many, for a restore that puts older rows in first."""
     conn.execute("SELECT pg_advisory_xact_lock(42101)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS schema_versions (
@@ -22,7 +23,7 @@ def migrate(conn):
     scripts = sorted(Path(__file__).parent.glob("[0-9][0-9][0-9].sql"))
     if len(installed) > len(scripts) or not scripts:
         raise RuntimeError("Missing migrations or database is newer than this build")
-    for number, path in enumerate(scripts, 1):
+    for number, path in enumerate(scripts[:until], 1):
         if int(path.stem) != number:
             raise RuntimeError("Migration numbering must be consecutive")
         script = path.read_bytes()
@@ -55,7 +56,7 @@ def provision(conn):
         REVOKE CREATE ON SCHEMA public FROM PUBLIC;
         REVOKE TEMPORARY ON DATABASE postgres FROM PUBLIC;
         GRANT USAGE ON SCHEMA public TO muninn_runtime;
-        GRANT SELECT, INSERT ON advice_answer, task_answer, app_answer, app_choice, container_reading, container_split, collection, sighting, decision, identity_review, integration_event, inventory_revision, knowledge_revision, knowledge_image, directory_revision, knowledge_scope, graph_revision, discovery_run, discovery_schedule, discovery_finding, fact_reading, ci_fact, report_token, report_token_end, own_report, outage_window, alert_gap, name_answer, device_list, model_choice, account_link, task_event, task_fallback, agent_token, agent_token_end, agent_group, agent_member, agent_account, agent_call, account_role, person_setting, proposal, proposal_end, feedback, feedback_stage, owned_revision, asset_use, library_revision, library_article, component_list, starter_decision, autopilot_setting, autopilot_change, question, question_event, backup_revision, backup_proof, lookup, lookup_event, maker_site, seat, contract_reading, handover, handover_event, link_refusal, lesson_revision, article_mark, name_choice, software_answer, software_match, article_move, feedback_statement, kept_apart, part_choice, role_software, role_choice, personal_access, personal_key, personal_key_end, model_usage, keep_choice TO muninn_runtime;
+        GRANT SELECT, INSERT ON advice_answer, task_answer, app_answer, app_choice, container_reading, container_split, collection, sighting, decision, identity_review, integration_event, inventory_revision, knowledge_revision, knowledge_image, directory_revision, knowledge_scope, graph_revision, discovery_run, discovery_schedule, discovery_finding, fact_reading, ci_fact, report_token, report_token_end, own_report, outage_window, alert_gap, name_answer, device_list, model_choice, account_link, task_event, task_fallback, agent_token, agent_token_end, agent_group, agent_member, agent_account, agent_call, account_role, person_setting, proposal, proposal_end, feedback, feedback_stage, owned_revision, asset_use, library_revision, library_article, component_list, starter_decision, autopilot_setting, autopilot_change, question, question_event, backup_revision, backup_proof, lookup, lookup_event, maker_site, seat, contract_reading, handover, handover_event, link_refusal, lesson_revision, article_mark, name_choice, software_answer, software_match, article_move, feedback_statement, kept_apart, part_choice, role_software, role_choice, personal_access, personal_key, personal_key_end, model_usage, keep_choice, rescue_event TO muninn_runtime;
         GRANT SELECT, INSERT, DELETE ON login_session, personal_token TO muninn_runtime;
         GRANT SELECT, INSERT ON personal_token_used TO muninn_runtime;
         GRANT SELECT ON keep_run TO muninn_runtime;

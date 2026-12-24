@@ -163,6 +163,12 @@ a target design is complete.
   shows there lies encrypted in the private folder and never in the database. If the provider cannot be
   asked, a connection lasts seven days at most. A sign-in gate has to let `/mcp`, `/assistants/token`, `/assistants/register` and
   `/.well-known/oauth-*` through. `/assistants/authorize` can stay behind it.
+- **Backups of Rooksaga itself.** `rescue.py` alone makes and restores them. A backup is
+  encrypted for the public half of a recovery key. The other half is shown once and is with a person only,
+  so the server can open no backup, and the file may hold the main key. The rows go out as they are, with
+  the checksums of the database steps. A restore takes the same steps, puts the rows in, and then takes the
+  later steps, so there is no second way to convert old data. A step that does more than add needs a
+  kept build of the version before it, named in RESTORE.md.
 - **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
   lies in a volume of its own. The database, exports and logs never hold a key or a private
   file. APP_STORE.md, "Encrypted keys", has the states and the way back.

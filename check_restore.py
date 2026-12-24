@@ -1,0 +1,127 @@
+"""Backups of an invented observatory come back, also older ones. Runs as the owner of the database: `docker compose run migrate`."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from unittest.mock import patch
+
+import psycopg
+
+import clock
+import migrate
+import rescue
+
+secret, recipient = rescue.new_key()
+work = Path(tempfile.mkdtemp())
+made = []
+
+
+def connect(name="postgres", **more):
+    return psycopg.connect(password=clock.secret("PGPASSWORD"),dbname=name,**more)
+
+
+def fresh(name):
+    with connect(autocommit=True) as db:
+        db.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+        db.execute(f"CREATE DATABASE {name}")
+    made.append(name)
+    return name
+
+
+def folders(name):
+    both = dict(private=work/name/"private",key=work/name/"key")
+    for f in both.values():
+        f.mkdir(parents=True)
+    return both
+
+
+def save(name, where, version="0.0.5"):
+    os.environ.update(NODE64_PRIVATE_DIR=str(where["private"]),ROOKSAGA_KEY_DIR=str(where["key"]),BUILD_VERSION=version,APP_STORE_TENANT="observatory")
+    target = work/(name+".age")
+    target.write_bytes(b"".join(rescue.sealed(recipient,lambda:connect(name))))
+    return target
+
+
+def back(file, name, key=secret, where=None):
+    where = where or folders(name)
+    with connect(name) as db:
+        return rescue.restore(file,key,db,lambda db:None,migrate.migrate,where), where
+
+
+def refused(file, name, word, key=secret):
+    fresh(name)
+    try:
+        back(file,name,key)
+    except rescue.Refused as e:
+        assert word in str(e), str(e)
+    else:
+        raise SystemExit(f"{name} was not refused")
+    with connect(name) as db:
+        assert db.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'").fetchone()[0] == 0, "something was left behind"
+    assert not any((work/name/"private").iterdir()) and not any((work/name/"key").iterdir())
+
+
+def dump(name):
+    with connect(name) as db:
+        return {t:sorted(str(r) for r in db.execute(f'SELECT * FROM "{t}"').fetchall()) for t in rescue.tables(db)}
+
+
+try:
+    # An installation some steps ago, with rows in odd shapes, a gap in the numbers, and private files.
+    every, before = rescue.steps(), 55
+    fresh("rk_old"); old = folders("rk_old")
+    with connect("rk_old") as db:
+        migrate.migrate(db,before)
+        for n, body in enumerate((dict(name="Dome \u00f8 \\ \t tab"),dict(name="Line\nbreak",empty=None),dict(name="x"*50000)),1):
+            db.execute("INSERT INTO inventory_revision(tenant,kind,ref,body,actor) VALUES ('observatory','item',%s,%s,'guide')",(f"{n:032x}",psycopg.types.json.Jsonb(body)))
+        db.execute("DELETE FROM inventory_revision WHERE ref=%s",(f"{2:032x}",))
+        db.execute("INSERT INTO login_session SELECT (jsonb_populate_record(NULL::login_session,'{}')).* WHERE false")
+    (old["private"]/"telescope.json").write_bytes(b"RSV1 made up"); (old["key"]/"main").write_bytes(b"made up key")
+    with patch.object(rescue,"steps",lambda:every[:before]):
+        file = save("rk_old",old)
+    fresh("rk_new")
+    did, there = back(file,"rk_new")
+    assert did["version"] == "0.0.5" and did["converted"] == [s["file"] for s in every[before:]] and did["settings"]["APP_STORE_TENANT"] == "observatory"
+    a, b = dump("rk_old"), dump("rk_new")
+    assert a["inventory_revision"] and all(b[t] == rows for t,rows in a.items() if t != "inventory_revision") and len(b["inventory_revision"]) == len(a["inventory_revision"]) == 2
+    assert (there["private"]/"telescope.json").read_bytes() == b"RSV1 made up" and (there["key"]/"main").stat().st_mode & 0o77 == 0
+    with connect("rk_new") as db:
+        assert db.execute("SELECT count(*) FROM schema_versions").fetchone()[0] == len(every)
+        last = db.execute("SELECT max(revision) FROM inventory_revision").fetchone()[0]
+        new = db.execute("INSERT INTO inventory_revision(tenant,kind,ref,body,actor) VALUES ('observatory','item',%s,'{}','guide') RETURNING revision",("f"*32,)).fetchone()[0]
+        assert new == last+1, "a number would be used twice"
+    # The present version comes back exactly, and again from its own backup.
+    file = save("rk_new",there,"0.0.6"); fresh("rk_same"); did, _ = back(file,"rk_same")
+    assert not did["converted"] and dump("rk_same") == dump("rk_new")
+
+    # What must not happen.
+    refused(file,"rk_no1","does not open",rescue.new_key()[0])
+    half = work/"half.age"; half.write_bytes(file.read_bytes()[:-1000]); refused(half,"rk_no2","damaged")
+    raw = bytearray(file.read_bytes()); raw[len(raw)//2] ^= 1
+    bad = work/"bad.age"; bad.write_bytes(raw); refused(bad,"rk_no3","damaged")
+    with patch.object(rescue,"steps",lambda:every[:before]):
+        refused(file,"rk_no4","newer version 0.0.6")
+    with patch.object(rescue,"steps",lambda:[dict(every[0],digest="0"*64),*every[1:]]):
+        refused(file,"rk_no5","in another way")
+    try:
+        back(file,"rk_same",where=dict(private=work/"x",key=work/"x")); raise SystemExit("an installation in use was overwritten")
+    except rescue.Refused as e:
+        assert "not empty" in str(e)
+    # A later step fails: the message says so, and nothing is there.
+    fresh("rk_no6"); real, calls = migrate.migrate, []
+
+    def fails(db, until=None):
+        if until is None:
+            raise RuntimeError("step")
+        real(db,until)
+    try:
+        with connect("rk_no6") as db:
+            rescue.restore(file,secret,db,lambda db:None,fails,folders("rk_no6")); raise SystemExit("a failed step was not seen")
+    except rescue.Refused as e:
+        assert "could not be converted" in str(e)
+    print("Backups come back")
+finally:
+    with connect(autocommit=True) as db:
+        for name in made:
+            db.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
