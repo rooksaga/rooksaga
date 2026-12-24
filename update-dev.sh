@@ -81,8 +81,15 @@ tidy() {
     while read -r image; do docker rmi "$image" >/dev/null 2>&1 || true; done
 }
 start() { dc up --no-deps --no-build --pull never -d app; }
+# A release is kept under a name of its own, which tidy does not touch. step-back.sh goes back to it.
+keep() {
+  local version
+  version=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$ROOKSAGA_IMAGE")
+  if [[ "$version" =~ ^[0-9]+\.[0-9]+\.0$ ]]; then docker tag "$new" "$repo:release-$version"; echo "Kept: release $version"; fi
+}
 if start && healthy && [[ "$(docker inspect --format '{{.Image}}' "$(dc ps -q app)")" == "$new" ]]; then
   echo "Ready: $ROOKSAGA_IMAGE"
+  keep || true
   tidy || true
 else
   echo "Update failed. Restoring previous application image." >&2

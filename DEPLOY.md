@@ -8,6 +8,25 @@ Run bash mac-sync.sh once from the Mac. Verify the About footer. If your server 
 
 Under the update lock the updater saves a private dump in .migration-backups, restores it into an isolated PostgreSQL container, compares data and rehearses the incoming migration. A failure stops deployment. If writes coincided with the dump, run again when quiet. Ensure space for backups and the in-memory rehearsal database. Preserve private backups off-host and review retention manually. The dump excludes deployment settings and the credential volume. Application rollback leaves additive schema changes in place. Incompatible upgrades require manual review.
 
+# Releases, and the way back
+
+`RELEASE` holds the first two numbers of the version. The merge that changes it becomes a release that ends in .0, such as 0.1.0. Every later merge counts on: 0.1.1, 0.1.2. `version.sh` works this out.
+
+The updater keeps each release on the server, as the image `release-0.1.0`, and the clean-up leaves it alone. `mac-sync.sh` keeps a second copy under ~/Library/Application Support/Rooksaga/releases.
+
+To go back, copy `step-back.sh` into the folder of the installation:
+
+    bash step-back.sh          # lists the kept releases
+    bash step-back.sh 0.1.0    # runs that one
+
+Every record stays, also what was written after the update. What only the newer version knows is kept in the database and shown again when a newer version runs. If a step in between did more than add, the script stops and changes nothing. Then restore a backup that the older release made, see [RESTORE.md](RESTORE.md).
+
+An updater that follows every version brings the newest one again with the next merge. Stop it first if you want to stay.
+
+`check_step_back.sh` does all this in every build: it installs the last release, fills it, updates it to the new version and goes back.
+
+Before a release: add a sample backup, see [samples](samples/README.md), and say in [CHANGES.md](CHANGES.md) what is new.
+
 # Place for the main key
 
 Rooksaga encrypts the keys of connected apps with a main key that lies in a volume of its own. An installation from before does not have it. Update the application first, then add two lines to compose.release.yaml, `- app_key:/var/lib/rooksaga-key` under the volumes of the app and `app_key:` in the list of volumes at the end, and recreate the app. Five minutes later the App Store says that the keys are encrypted. From then on an earlier version cannot read them, so do not go back behind this one.
