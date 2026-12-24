@@ -100,6 +100,7 @@
     },
     "hosts": {
       "feed": "Monitor64",
+      "what": "watched",
       "class": "host",
       "attributes": [
         "address",
@@ -109,6 +110,7 @@
     },
     "routes": {
       "feed": "PROXY64",
+      "what": "website",
       "class": "proxy-route",
       "attributes": [
         "domains",
@@ -122,6 +124,7 @@
     },
     "records": {
       "feed": "DNS64",
+      "what": "name",
       "class": "dns-record",
       "attributes": [
         "type",

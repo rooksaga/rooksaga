@@ -34,4 +34,5 @@ def link(label, a, b, names=""):
 def register_words(app, identity):
     @app.get("/words")
     def words(user=Depends(identity)):
-        return WORDS
+        from providers import LABELS
+        return WORDS | {"tools":LABELS}

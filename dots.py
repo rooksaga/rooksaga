@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import hours
 import planned
+from providers import WATCHED
 from attributes import LIST, agreed, gate
 from reconcile import signals
 from websites import host
@@ -153,10 +154,10 @@ def follow(state, told, before=None):
                 left.append((feed,row,how == "leads_to",None if how == "leads_to" else {"target":row["item"]} if row.get("item") else state["link"].get(row["ref"])))
 
     def take(key, feed, row, points, how):
-        if points:
-            # Whatever leads here under a name is found by that name as well.
+        if points and row["source"] not in WATCHED:
+            # Whatever leads here under a name is found by that name as well. A check can be called anything.
             learn(key,signs({"name":"place"},row),feed["title"],how)
-        else:
+        elif not points:
             learn(key,signs(IDENTIFIES,row["fields"]),feed["title"],how)
         for field,value in row["fields"].items():
             glance = "glance" in LIST[field]
@@ -236,6 +237,11 @@ def reported(found):
 
 
 PRIVATE = {"serial"}      # Shown to administrators only.
+
+
+def having(facts, name):
+    """The machines that a tool says this about."""
+    return {key for key,rows in facts.items() if any(f["attribute"] == name for f in rows)}
 
 
 def open_to(facts, boss):

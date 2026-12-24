@@ -1,22 +1,24 @@
 """Which machines one kind of source knows and another does not. Shown, never corrected by itself."""
 from fastapi import Depends, HTTPException
 
+import dots
 from integrations import current, manager
 from inventory import lifecycle, parents, snapshot
 from leaving import watched
+from providers import WATCHED
 
-RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","hosts","snmp_storage","snmp_network","snmp_devices"}
+RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","snmp_storage","snmp_network","snmp_devices"} | WATCHED
 USED = ("active","phasing-out")
 
 
-def compare(state, automation, waiting=()):
+def compare(state, automation, waiting=(), told=()):
     """Machines in use without automation or monitoring, and what only the automation knows."""
     by = {}
     for ref,link in state["link"].items():
         if link.get("target") in state["item"] and ref in state["source"]:
             by.setdefault(link["target"],set()).add(state["source"][ref].get("source"))
     machines = {k:i for k,i in state["item"].items() if lifecycle(i) in USED and "Compute" in parents(state["class"],i["category"])}
-    seen = watched(state)
+    seen = watched(state,told)
 
     def rows(keys):
         return sorted((dict(item=k,name=machines[k]["name"],use=machines[k].get("care",{}).get("use","")) for k in keys),key=lambda r:(r["use"] in ("test","development"),r["name"].casefold()))
@@ -41,4 +43,4 @@ def register_compared(app, identity, connect):
         from findings import waiting
         with connect() as db:
             state, on = snapshot(db,user.tenant), current(db,user.tenant,"ansible")["enabled"]
-            return dict(parts=compare(state,on,waiting(db,user.tenant,state,"ansible","") if on else ()))
+            return dict(parts=compare(state,on,waiting(db,user.tenant,state,"ansible","") if on else (),dots.having(dots.stored(db,user.tenant),"watched_as")))

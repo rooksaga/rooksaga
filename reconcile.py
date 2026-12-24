@@ -123,7 +123,9 @@ def pairs(nodes,state,skip,limit=250):
 LINK_ONLY = {"unifi_clients"}
 # What an app reports, but nobody has to decide: names that only lead to something, and parts of the tool itself.
 KNOWN = {source:how for app in APPS.values() for source,how in app.manifest.get("dots",{}).items() if how in ("leads_to","part")}
-LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac"}, "pve_lxc": {"mac", "address"}, "routes": {"cdn"}}
+# What may change on a record without being another thing, as its app says.
+CHANGES = {s:set(r["may_change"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_change" in r}
+LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac"}, "pve_lxc": {"mac", "address"}, "routes": {"cdn"}} | {s:set(r["may_add"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_add" in r}
 
 
 def plan_discovery(rows, state, complete):
@@ -180,7 +182,7 @@ def plan_discovery(rows, state, complete):
                    "snmp_storage": {"version"}, "snmp_network": {"version"}, "snmp_devices": {"version"},
                    "ansible_hosts": {"automation_groups", "automation_roles"},
                    "routes": {"cdn", "redirects_to"},
-                   "hosts": {"group"}}.get(row["source"], set())
+                   "hosts": {"group"}}.get(row["source"], CHANGES.get(row["source"], set()))
         before, skip = old["raw"], STATE.get(row["source"], set())
         # A source can learn to report an address. The first one is no change of identity.
         learned = LEARNED.get(row["source"], set()) & row["raw"].keys() - before.keys()

@@ -100,6 +100,7 @@
 !cards.py
 !advice.js
 !cards.js
+!connect.js
 !sources.js
 !055.sql
 !056.sql
@@ -228,6 +229,9 @@
 !apps/saved.py
 !apps/unifi/__init__.py
 !apps/unifi/manifest.json
+!apps/web.py
+!apps/uptimekuma/__init__.py
+!apps/uptimekuma/manifest.json
 !apps/snmp/__init__.py
 !apps/snmp/manifest.json
 !apps/snmp/makers.json

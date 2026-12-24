@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from autopilot import SAME, differs
 from integrations import current, manager
+from providers import WEBSITES
 from reconcile import LINK_ONLY, index_inventory, signals
 import websites
 import wiring
@@ -27,11 +28,11 @@ def offers(state, result):
         if len(row["matches"]) == 1:
             claims.setdefault(row["matches"][0],[]).append(row["ref"])
     found, behind = {}, {}
-    if any(r["source"] == "routes" for r in rows):
+    if any(r["source"] in WEBSITES for r in rows):
         index, names = index_inventory(state), websites.routes_by_name(state)
-        coming = {n for r in rows if r["source"] == "routes" for n in websites.names_of(r)}
+        coming = {n for r in rows if r["source"] in WEBSITES for n in websites.names_of(r)}
         for r in rows:
-            if r["source"] == "routes":
+            if r["source"] in WEBSITES:
                 target = websites.leads(state,index,names,r["raw"],r["linked"] or "")[0]
                 on = websites.host(r["raw"].get("redirects_to"))
                 behind[r["ref"]] = state["item"][target]["name"] if target else on if on in coming else ""
@@ -131,7 +132,7 @@ def register_offers(app, identity, connect):
                                             action="link" if x.action == "refresh" else x.action,reason=c.reason.strip(),
                                             target=offered[x.ref]["target"] if x.action in ("link","refresh") else ""),rows[x.ref])
             # A website and the machine behind it are accepted together. The page showed both.
-            joined, taken = 0, [rows[x.ref] for x in c.chosen if x.action != "skip" and rows[x.ref]["source"] == "routes"]
+            joined, taken = 0, [rows[x.ref] for x in c.chosen if x.action != "skip" and rows[x.ref]["source"] in WEBSITES]
             if taken:
                 now = snapshot(db,user.tenant)
                 for p in websites.connect(now,index_inventory(now),[dict(r,linked=now["link"][r["ref"]]["target"],unchanged=True) for r in taken]):

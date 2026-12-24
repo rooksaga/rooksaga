@@ -35,6 +35,7 @@
 <script src="/logs.js"></script>
 <script src="/together.js"></script>
 <script src="/appstore.js"></script>
+<script src="/connect.js"></script>
 <script src="/starter.js"></script>
 <script src="/autopilot.js"></script>
 <script src="/offers.js"></script>
@@ -262,7 +263,7 @@ function websitePreview(root,preview,inventory){
 }
 
 const onPort=r=>r.ports?.length?' · port '+r.ports.join(', '):''
-const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',snmp:'SNMP',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
+const sourceName=s=>(WORDS.tools?.[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
 function catalogue(focus,filter){
  const interview=sub==='Interviews'
  const tools=add(main,'div','','tools'), search=add(tools,'input','','grow')
@@ -852,6 +853,7 @@ async function appStore(open=''){
    }
    if(a.id==='loki')logForm(card,a,result,refresh,status)
    if(a.id==='snmp')deviceForm(card,a,result,refresh,status)
+   if(a.connect)toolForm(card,a,result,refresh,status)
    if(a.id==='mcp')agentAccess(add(card,'section'),'',null,async said=>{await refresh();status.textContent=said})
    if(a.id==='openrouter'){
     const secret=add(add(card,'label','OpenRouter API key'),'input')
@@ -899,7 +901,7 @@ async function appStore(open=''){
      finally{key.value='';pending=false;connect.disabled=false}
     },'primary')
     if(a.has_key)add(card,'p','MCP key saved. Remove this app to forget it.','good')
-   }else if(!['proxmox','unifi','snmp','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
+   }else if(!a.connect&&!['proxmox','unifi','snmp','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
    if(a.mappings?.length){
     const mapping=add(card,'details')
     add(mapping,'summary','Class mapping · '+(Object.keys(a.settings).length?'Saved':'Suggested'))
