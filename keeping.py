@@ -56,7 +56,8 @@ def register_keeping(app, identity, connect):
             last = db.execute("""SELECT max(recorded_at) AS at,sum((SELECT sum(v::bigint) FROM jsonb_each_text(gone) AS g(k,v)))::bigint AS count FROM keep_run
                 WHERE tenant=%(t)s AND recorded_at>(SELECT max(recorded_at) FROM keep_run WHERE tenant=%(t)s)-interval '1 hour'""",dict(t=user.tenant)).fetchone()
             whole = db.execute("SELECT pg_database_size(current_database()) AS n").fetchone()["n"]
-            return dict(choice=now,revision=now["id"] if now else 0,parts=sizes,last=last if last["at"] else None,whole=whole,logs=LOGS,versions=VERSIONS)
+            earlier = db.execute("SELECT logs,versions,actor,recorded_at AS at FROM keep_choice WHERE tenant=%s ORDER BY id DESC LIMIT 20",(user.tenant,)).fetchall()
+            return dict(choice=now,choices=earlier,revision=now["id"] if now else 0,parts=sizes,last=last if last["at"] else None,whole=whole,logs=LOGS,versions=VERSIONS)
 
     @app.get("/settings/history/would")
     def would(logs:int=0,versions:int=0,user=Depends(administrator)):

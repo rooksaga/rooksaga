@@ -39,5 +39,7 @@ async function keepingView(root,note=''){
  for(const p of rows){const r=add(body,'tr');add(r,'th',p.label).scope='row';add(r,'td',p.n.toLocaleString());add(r,'td',measure.day(p.oldest.slice(0,10)));add(r,'td',size(p.bytes))}
  add(root,'p','The whole database takes '+size(d.whole)+'. After something was removed, the space is used again for new entries.','hint')
  add(root,'p',d.last?'Last time something was removed: '+date(d.last.at)+', '+d.last.count.toLocaleString()+' entries.':'Nothing was removed by this setting yet.','hint')
+ // Who decided this, newest first.
+ if(d.choices.length){add(root,'h2','Who chose this');const list=add(root,'ul','','plain'),kept=n=>n?days(n):'forever';for(const c of d.choices)add(list,'li',date(c.at)+' · '+personName(c.actor)+' · logs '+kept(c.logs)+', history of CIs '+kept(c.versions))}
  add(root,'p','Decisions, articles, assets, answers of people and costs of the language model are not touched by this.','hint')
 }

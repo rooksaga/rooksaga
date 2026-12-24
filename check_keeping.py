@@ -116,7 +116,8 @@ assert {k:v for k,v in everything(other).items() if k != "agent_call"} == {k:v f
 # It is written down who chose what, and what went. Forever keeps also the calls of assistants.
 shown = call("GET","/settings/history"); assert shown["choice"]["actor"] == "guide" and (shown["choice"]["logs"],shown["choice"]["versions"]) == (90,730) and shown["last"]["count"] == sum(v["count"] for v in would.values())
 with connect() as db: assert db.execute("SELECT settings FROM integration_event WHERE tenant=%s AND app_id='history'",(tenant,)).fetchone()["settings"] == dict(logs=90,versions=730)
-call("POST","/settings/history",dict(logs=None,versions=None,revision=shown["revision"])); assert call("GET","/settings/history")["choice"]["logs"] is None
+call("POST","/settings/history",dict(logs=None,versions=None,revision=shown["revision"])); shown = call("GET","/settings/history"); assert shown["choice"]["logs"] is None
+assert [(c["actor"],c["logs"],c["versions"]) for c in shown["choices"]] == [("guide",None,None),("guide",90,730)], "newest first, with who and when"
 old = [put("agent_call",400+i,caller="Vega",name="Vega",way="token",profile="read",tool="find",target="",outcome="ok") for i in range(2)]
 schedule.forget(connect); assert set(old) <= left("agent_call"); assert client.get("/keeping.js").status_code == 401
 print("PASS history is kept as long as an administrator chose, and what is true now always stays")
