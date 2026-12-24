@@ -1,8 +1,12 @@
 """Every source that discovery can read. A new one is added here, and nowhere else by name."""
-from apps import ansible, node64, proxmox, snmp, unifi
+from apps import ansible, node64, proxmox, snmp, unifi, uptimekuma
 
-APPS = {"node64":node64, "proxmox":proxmox, "unifi":unifi, "snmp":snmp, "ansible":ansible}
-LABELS = {"node64":"Node64", "proxmox":"Proxmox", "unifi":"UniFi", "snmp":"SNMP", "ansible":"Ansible"}
+APPS = {app.manifest["id"]:app for app in (node64, proxmox, unifi, snmp, ansible, uptimekuma)}
+LABELS = {key:getattr(app,"LABEL",app.manifest["name"]) for key,app in APPS.items()}
+# What a record is about, in the words of its app. The application goes by this word and not by the name of a source.
+KINDS = ("website","name","watched")
+ABOUT = {source:rule["what"] for app in APPS.values() for source,rule in app.manifest["discovery"].items() if "what" in rule}
+WEBSITES, NAMES, WATCHED = (frozenset(s for s,what in ABOUT.items() if what == kind) for kind in KINDS)
 # Which source knows an attribute best, for items of a class. Empty stands for every class.
 LEADS = (("Storage system",frozenset(snmp.LEADS),"SNMP"), ("Connected device",frozenset(snmp.LEADS),"SNMP"), ("Compute",frozenset(proxmox.PRIMARY),"Proxmox"), ("Network device",frozenset(unifi.LEADS),"UniFi"),
          ("Network segment",frozenset(unifi.NETWORK),"UniFi"), ("",frozenset(ansible.LEADS),"Ansible"))

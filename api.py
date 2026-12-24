@@ -26,6 +26,7 @@ from used import register_used
 from ends import register_ends
 from advice import register_advice
 from cards import register_cards
+from keeping import register_keeping
 from applications import register_applications
 from public_names import register_public_names
 from catalogue import register_catalogue
@@ -126,6 +127,7 @@ register_public_names(app, identity, connect)
 register_applications(app, identity, connect)
 register_advice(app, identity, connect)
 register_cards(app, identity, connect)
+register_keeping(app, identity, connect)
 register_catalogue(app, identity, connect)
 register_move(app, identity, connect)
 register_compared(app, identity, connect)

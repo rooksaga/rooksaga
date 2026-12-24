@@ -435,6 +435,15 @@
         "shows": "domains"
       }
     },
+    "watched_as": {
+      "label": "Watched by monitoring",
+      "type": "string",
+      "meaning": "Names of the checks that ask this machine or one of its names. How it is right now is asked live",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "glance": 10,
+      "list": true
+    },
     "local_names": {
       "label": "Names inside",
       "type": "string",

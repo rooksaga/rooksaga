@@ -74,7 +74,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:-
 input,textarea,label{display:block;width:100%}
 input[type=checkbox],input[type=radio]{display:inline-block;width:20px;height:20px;min-height:0;flex:none;margin:0 0 0 10px;vertical-align:-4px;accent-color:var(--act)}
 input[type=file]{padding:6px 10px}input[type=file]::file-selector-button{margin-right:12px;padding:3px 10px;border:0;border-radius:7px;background:var(--pick);color:inherit;font:inherit;font-weight:600}
-label{font-weight:600;color:var(--ink)}label input,label select,label textarea{margin-top:6px;font-weight:400}
+label{font-weight:600;color:var(--ink)}label small{font-weight:400}label input,label select,label textarea{margin-top:6px;font-weight:400}
 label select{display:block;width:100%}
 label>input,label>select{max-width:720px}
 label:has(>input[type=checkbox],>input[type=radio]):not(.tick){display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:12px;min-height:44px}label>input[type=checkbox],label>input[type=radio]{margin:0}
@@ -211,7 +211,7 @@ textarea.own{font:500 var(--lead)/1.45 var(--serif)}.talk{margin:12px 0 18px;pad
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){.lane{grid-template-columns:minmax(0,1fr)}.lane.head>span{display:none}}
 /* Loading shows only when it takes a moment, and holds its place from the start. */
-.wait{animation:appear 0s .5s both}@keyframes appear{from{visibility:hidden}to{visibility:visible}}
+.wait:not(.chip){animation:appear 0s .5s both}@keyframes appear{from{visibility:hidden}to{visibility:visible}}
 .failed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 18px;border-radius:12px;background:var(--alt);color:var(--ink)}
 /* What a word means, where it stands. */
 .about{margin:-10px 0 22px;font-size:var(--lead)}.about:empty{display:none}main>.pages~.about{margin-top:0}

@@ -67,6 +67,7 @@ function appPage(view,a,data,settings){
  appMark(head,a.name,a.icon)
  const top=add(head,'div')
  add(top,'h2',a.name);add(top,'p',a.about?.headline||a.description)
+ if(a.fresh)freshNote(top)
  const chips=add(top,'div','','chips')
  if(data.manager||a.managed)chip(chips,state,look)
  chip(chips,'By '+(a.publisher||'Rooksaga'));chip(chips,a.managed?'Comes with the server':'Version '+a.version)

@@ -98,13 +98,17 @@
 !applications.js
 !advice.py
 !cards.py
+!keeping.py
+!keeping.js
 !advice.js
 !cards.js
+!connect.js
 !sources.js
 !055.sql
 !056.sql
 !057.sql
 !058.sql
+!059.sql
 !containers.py
 !public_names.js
 !catalogue.py
@@ -228,6 +232,9 @@
 !apps/saved.py
 !apps/unifi/__init__.py
 !apps/unifi/manifest.json
+!apps/web.py
+!apps/uptimekuma/__init__.py
+!apps/uptimekuma/manifest.json
 !apps/snmp/__init__.py
 !apps/snmp/manifest.json
 !apps/snmp/makers.json

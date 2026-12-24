@@ -186,7 +186,7 @@ function openArea(area,groups,page){
 }
 function markPage(page){
  here=page||''
- for(const b of document.querySelectorAll('[data-page]'))if(b.dataset.page===here){b.setAttribute('aria-current','page');if(b.offsetParent&&b.closest('.pages'))b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')
+ for(const b of document.querySelectorAll('[data-page]'))if(b.dataset.page===here){b.setAttribute('aria-current','page');if(b.offsetParent&&b.closest('.pages,nav'))b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')
  const title=$('main>h1'),about=$('main>.about');if(title)title.textContent=pageTitle()
  if(about)about.textContent=WORDS.pages[here||tab]?.says||''
 }

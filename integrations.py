@@ -109,7 +109,7 @@ def register(store, identity, connect):
                     if key == "node64" and app.ready():
                         state["endpoint"] = app.origin() + "/mcp"
                         state["has_key"] = vault.text(app.key_path()) is not None
-                    if key in ("proxmox","unifi","snmp") and app.ready():
+                    if hasattr(app,"connections") and key != "loki" and app.ready():
                         state["connections"]=[dict(cluster=c["cluster"],endpoint=c["endpoint"],paused=c.get("paused",False)) for c in app.connections().values()]
                     if key == "loki" and app.ready():
                         state["endpoint"] = app.config()["endpoint"]
@@ -374,7 +374,7 @@ def register(store, identity, connect):
                     (tenant,app_id,actor,action,installed,enabled,settings)
                     VALUES (%s,%s,%s,%s,%s,%s,%s)
                 """, (user.tenant, key, user.subject, action, installed, enabled, Jsonb(config)))
-                if key in ("node64","openrouter","proxmox","unifi","snmp","ansible","loki") and action == "remove":
+                if hasattr(app,"key_path") and action == "remove":
                     vault.remove(app.key_path())
                 return {"message": "App Store updated"}
             if body.settings or not state["installed"] or not app.ready():

@@ -4,12 +4,15 @@ from typing import Literal
 
 import httpx
 from fastapi import Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from apps import proxmox, snmp, unifi
 from apps.saved import Told
+
+
+OPEN = "This address has no encryption. Everybody in the network between here and there could read the key."
 
 
 class Connection(BaseModel):
@@ -29,7 +32,12 @@ def strange(db, app, tenant, alias, rows):
 
 
 def register_several(store, identity, connect):
-    for app in (proxmox, unifi, snmp):
+    @store.get("/connect.js")
+    def script(user=Depends(identity)):
+        return FileResponse("connect.js",media_type="text/javascript")
+
+    from providers import APPS
+    for app in (a for a in APPS.values() if hasattr(a,"connections")):
         routes(store,identity,connect,app)
 
 
@@ -49,11 +57,14 @@ def routes(store, identity, connect, app):
         try:
             values = json.loads(raw)
             settings, revision = app.validate(values), int(values["revision"])
+            open_, asked = settings["endpoint"].startswith("http://"), values.get("open",False)
             replace, same, seen = values.get("replace",False), values.get("same_cluster",False), values.get("fingerprint","")
-            if type(replace) is not bool or type(same) is not bool or type(seen) is not str:
+            if type(replace) is not bool or type(same) is not bool or type(seen) is not str or type(asked) is not bool:
                 raise ValueError()
         except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
             raise HTTPException(422,app.WRONG) from None
+        if open_ and not asked:
+            raise HTTPException(409,OPEN)
         return await run_in_threadpool(save,user,revision,settings,replace,same,seen)
 
     def save(user, revision, settings, replace, same, seen):

@@ -1,0 +1,52 @@
+{
+  "id": "uptimekuma",
+  "name": "Uptime Kuma",
+  "icon": "M2.500 10.500h3l2-5 3.500 9 2.500-6 1 2h3",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Monitoring",
+  "fresh": true,
+  "capabilities": ["health.read"],
+  "description": "What Uptime Kuma watches, and whether it works right now.",
+  "access": "Reads one page of your Uptime Kuma: the list of its checks with their state. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Create an API key in Uptime Kuma, then enter its address, a short name and the key.",
+  "connect": {
+    "example": "http://192.0.2.20:3001",
+    "fields": [{"key": "secret", "label": "API key", "secret": true, "hint": "In Uptime Kuma under Settings, API Keys. It starts with uk."}]
+  },
+  "mappings": [
+    {"source": "kuma_checks", "label": "Checks", "targets": ["Endpoint", "Skip"], "attributes": "Name of the check, and the address, port and protocol that it asks"}
+  ],
+  "live": {
+    "about": "Asks Uptime Kuma when somebody opens a CI.",
+    "answers": ["Working, or which of its checks fails", "Whether it is in maintenance there", "Whether a certificate ends soon"],
+    "attributes": []
+  },
+  "dots": {"kuma_checks": "leads_to"},
+  "discovery": {
+    "kuma_checks": {
+      "feed": "Checks",
+      "class": "endpoint",
+      "what": "watched",
+      "may_change": ["watched_as", "port", "protocol"],
+      "attributes": ["backend", "port", "protocol", "watched_as"]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Shows on each machine whether Uptime Kuma can reach it, and what nobody watches yet.",
+    "answers": ["Does it work right now, and which check fails?", "Which machines does nobody watch?", "Which certificate ends soon?"],
+    "steps": [
+      ["Create a key", "In Uptime Kuma open Settings, API Keys, and add one. From then on its page for other tools asks for a key"],
+      ["Connect it here", "Enter the address of Uptime Kuma, a short name and the key. Several are possible"],
+      ["Open a CI", "A check belongs to the CI that has its address or its name. You do not have to connect anything by hand"]
+    ],
+    "connects": [],
+    "examples": [
+      {"source": "kuma_checks", "said": "Star map, http, http://192.0.2.40:8080/map", "becomes": "A fact on the machine with this address", "fields": {"backend": "192.0.2.40", "port": 8080, "protocol": "http", "watched_as": "Star map"}}
+    ],
+    "never": ["Adds, changes or pauses a check", "Makes a CI out of a check", "Stores how a machine is. That is asked at the moment you look"]
+  }
+}

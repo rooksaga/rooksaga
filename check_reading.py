@@ -177,7 +177,7 @@ for who in ("Robin","Altair"):
 
 # The meaning of a word is the same for a guest, an assistant and the pages, also by another name.
 import words
-assert call("GET","/words",by="Kim") == words.WORDS
+assert {k:v for k,v in call("GET","/words",by="Kim").items() if k != "tools"} == words.WORDS
 assert [x["name"] for x in words.explain("CIs")["found"]] == ["Configuration item"] == [x["name"] for x in words.explain("ci")["found"]]
 assert words.explain("source of truth")["found"][0]["name"] == "Authoritative source" and words.explain("zzz")["found"] == [] and "Impact analysis" in words.explain("")["terms"]
 

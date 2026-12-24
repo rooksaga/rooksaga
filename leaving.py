@@ -7,11 +7,12 @@ import backups
 import care
 from impact import SPREAD
 from inventory import lifecycle, parents, resolve, retired
+from providers import WATCHED, NAMES, WEBSITES
 
 RUNNING = ("active","phasing-out")
 RESTS = {"dormant":"is switched off on purpose","archived":"exists only as a copy"}
 # What a source says about an item that is still there. The rest of the sentence is its name there.
-STILL = {"hosts":"Monitoring still watches it as","routes":"The proxy still has the address","records":"The name server still has the name",
+STILL = {**dict.fromkeys(WATCHED,"Monitoring still watches it as"),**dict.fromkeys(WEBSITES,"The proxy still has the address"),**dict.fromkeys(NAMES,"The name server still has the name"),
          "pve_qemu":"The machine still exists in Proxmox as","pve_lxc":"The container still exists in Proxmox as","pve_nodes":"The cluster still has the node",
          "pve_storage":"Proxmox still has the storage","unifi_devices":"The network still has the device","snmp_storage":"The device still answers as","snmp_network":"The device still answers as","snmp_devices":"The device still answers as","ansible_hosts":"The automation still has the host"}
 
@@ -102,13 +103,13 @@ def proof(db, tenant, state, key, until):
     return ""
 
 
-def watched(state):
-    """Items that monitoring knows: by a relationship, or as a linked record of a monitoring tool."""
+def watched(state, told=()):
+    """Items that monitoring knows: by a relationship, as a linked record of a monitoring tool, or because one of its checks asks them (told)."""
     found = {e["target"] for e in state["relation"].values() if e["active"] and e["name"] == "monitors"}
-    return found | {l["target"] for ref,l in state["link"].items() if l.get("target") and state["source"].get(ref,{}).get("source") == "hosts"}
+    return found | {l["target"] for ref,l in state["link"].items() if l.get("target") and state["source"].get(ref,{}).get("source") in WATCHED} | set(told)
 
 
-def warnings(state, more=None):
+def warnings(state, more=None, told=()):
     """What does not fit together, by item: level gap for a real problem, note for good to know."""
     found = {}
     def say(key, level, text):
@@ -132,7 +133,7 @@ def warnings(state, more=None):
             word = care.USES[use(b)]["label"].lower()
             say(a,"gap",f"It is used in production, but {e['label']} {items[b]['name']}, which is marked as {word}. One of the two is wrong.")
             say(b,"gap",f"It is marked as {word}, but {items[a]['name']} is used in production and needs it. One of the two is wrong.")
-    seen = watched(state)
+    seen = watched(state,told)
     # Without any monitoring everything would be a gap. That is one decision, not one per item.
     for key,item in items.items() if seen else ():
         if use(key) == "production" and lifecycle(item) == "active" and key not in seen and "Compute" in parents(state["class"],item["category"]) \

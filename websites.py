@@ -4,6 +4,8 @@ from functools import lru_cache
 from ipaddress import ip_address
 import re
 
+from providers import ABOUT, NAMES, WATCHED, WEBSITES
+
 
 def host(value):
     if not isinstance(value, str):
@@ -27,12 +29,12 @@ def candidates(rows):
     dns, routes, monitors = (defaultdict(list) for _ in range(3))
     for row in rows:
         fields = row["fields"]
-        if row["source"] == "records":
+        if row["source"] in NAMES:
             key = host(row["name"])
             value = host(fields.get("value"))
             if key and value and fields.get("type") in ("A", "AAAA", "CNAME"):
                 dns[key].append((fields["type"], value))
-        elif row["source"] == "routes":
+        elif row["source"] in WEBSITES:
             domains = fields.get("domains")
             if not isinstance(domains, str):
                 continue
@@ -40,7 +42,7 @@ def candidates(rows):
                 key = host(domain)
                 if key:
                     routes[key].append(row)
-        elif row["source"] == "hosts":
+        elif row["source"] in WATCHED:
             key = host(fields.get("address"))
             if key:
                 monitors[key].append(row)
@@ -88,7 +90,7 @@ def connect(state, index, proposals):
     found, names = [], routes_by_name(state)
     for row in proposals:
         route = row["linked"]
-        if row["source"] != "routes" or not route or not steady(state,row) or retired(state,route):
+        if row["source"] not in WEBSITES or not route or not steady(state,row) or retired(state,route):
             continue
         behind, why = leads(state,index,names,row["raw"],route)
         known = {e["target"] for e in state["relation"].values() if e["active"] and e["subject"] == route}
@@ -103,7 +105,7 @@ def routes_by_name(state):
     names = defaultdict(set)
     for ref,link in state["link"].items():
         row = state["source"].get(ref,{})
-        if link.get("target") and row.get("source") == "routes" and not retired(state,link["target"]):
+        if link.get("target") and row.get("source") in WEBSITES and not retired(state,link["target"]):
             for name in str((row.get("raw") or row["fields"]).get("domains") or "").split(","):
                 if host(name):
                     names[host(name)].add(link["target"])
@@ -134,7 +136,7 @@ def preview(rows, complete, state, waiting=False):
     evidence = []
     for row in rows:
         kind = row["source"]
-        if kind not in ("records", "routes", "hosts"):
+        if kind not in ABOUT:
             continue
         mapping = state["mapping"].get(kind, {})
         if mapping.get("category") == "Skip":

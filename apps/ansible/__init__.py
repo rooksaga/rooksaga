@@ -12,6 +12,7 @@ from urllib.parse import quote, urlsplit
 import vault
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
+LABEL = "Ansible"
 MAX_FILE=262144
 ID=re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})")
 EXCLUDE=re.compile(r"secret|(^|[._/-])(vault|credentials?|passwords?|private|host_vars|group_vars|vars|defaults|files|templates)([._/-]|$)",re.I)

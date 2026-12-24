@@ -157,7 +157,15 @@ def forget(connect):
     """Old calls of assistants and old words of guests go once a day. The database decides which, not this code."""
     with connect() as db:
         db.execute("SELECT forget_guest_words()")
-        return db.execute("SELECT forget_agent_calls() AS n").fetchone()["n"]
+        gone = db.execute("SELECT forget_agent_calls() AS n").fetchone()["n"]
+    # What the administrator chose. Each step is small and saved on its own, so nobody waits for it.
+    for _ in range(50):
+        with connect() as db:
+            n = db.execute("SELECT forget_history() AS n").fetchone()["n"]
+        gone += n
+        if not n:
+            break
+    return gone
 
 
 def worker(connect):
