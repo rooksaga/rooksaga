@@ -63,6 +63,9 @@ async function oneDecision(root,key){
  const box=add(root,'section','','invbox'),tasks=()=>button(add(box,'div','','tools'),'Open My tasks',()=>show('My tasks'))
  let d
  try{d=await api('/waiting/'+encodeURIComponent(key))}catch(e){
+  // The link of an assistant can also lead to an article.
+  const known=await api(docsURL).catch(()=>null);if(!root.isConnected)return
+  if(known?.published.some(a=>a.article===key)){show('Knowledge',{article:key});return}
   add(box,'h2','Nothing to decide here');add(box,'p',e.message);add(box,'p','It was decided already, or it was suggested to somebody else. You are signed in as '+(profile?.name||'you')+'.','tag');tasks();return}
  if(!root.isConnected)return
  const care=d.kind==='care',article=d.kind==='article'
