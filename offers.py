@@ -11,8 +11,8 @@ from reconcile import LINK_ONLY, index_inventory, signals
 import websites
 import wiring
 
-# These sources are responsible for what they report, so a record without a match is something new.
-KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks","routes"}
+# These sources are responsible for what they report, or a person chose the record there. Without a match it is something new.
+KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks","routes","ha_devices"}
 NAMES = {"name or hostname","short hostname"}
 MOST = 1000
 

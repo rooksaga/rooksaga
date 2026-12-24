@@ -82,7 +82,7 @@ def about(state, provider, connection, key, more=()):
     item = state["item"][key]
     linked = [state["source"][ref] for ref,link in state["link"].items() if link["target"] == key]
     signs = set(more).union(signals(item["name"],item["fields"]),*(signals(row["name"],row["fields"]) for row in linked))
-    return dict(records=sorted([row["source"],row["external"]] for row in linked if row["provider"].casefold() == provider
+    return dict(records=sorted([row["source"],row["external"]] for row in linked if row["provider"] == LABELS[provider]
                                and (not connection or row["instance"] == connection)),
                 signs=sorted([kind,str(value)] for kind,value in signs if kind in SURE))
 

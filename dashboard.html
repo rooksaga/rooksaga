@@ -259,7 +259,7 @@ function websitePreview(root,preview,inventory){
 }
 
 const onPort=r=>r.ports?.length?' · port '+r.ports.join(', '):''
-const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',snmp:'SNMP',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
+const sourceName=s=>({node64:'Node64',proxmox:'Proxmox',unifi:'UniFi',snmp:'SNMP',homeassistant:'Home Assistant',ansible:'Ansible'}[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
 async function sourceFindings(box){
  if(myRole==='administrator')readTogether(add(box,'div'))
  add(box,'h2','From connected sources')
@@ -891,6 +891,7 @@ async function appStore(open=''){
    }
    if(a.id==='loki')logForm(card,a,result,refresh,status)
    if(a.id==='snmp')deviceForm(card,a,result,refresh,status)
+   if(a.id==='homeassistant')homeForm(card,a,result,refresh,status)
    if(a.id==='mcp')agentAccess(add(card,'section'),'',null,async said=>{await refresh();status.textContent=said})
    if(a.id==='openrouter'){
     const secret=add(add(card,'label','OpenRouter API key'),'input')
@@ -938,7 +939,7 @@ async function appStore(open=''){
      finally{key.value='';pending=false;connect.disabled=false}
     },'primary')
     if(a.has_key)add(card,'p','MCP key saved. Remove this app to forget it.','good')
-   }else if(!['proxmox','unifi','snmp','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
+   }else if(!['proxmox','unifi','snmp','homeassistant','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
    if(a.mappings?.length){
     const mapping=add(card,'details')
     add(mapping,'summary','Class mapping · '+(Object.keys(a.settings).length?'Saved':'Suggested'))
@@ -1064,7 +1065,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     tick.type='checkbox';tick.checked=p.sure&&!p.previous.length
     const text=add(line,'span')
     add(text,'strong',name(p.guest)+' → '+p.name+' → '+name(p.host)+onPort(p))
-    add(text,'small',[p.why==='Uplink'||p.why==='Reported by the cluster'?p.why:'Recognized by '+p.why+(p.sure?'':', please check'),p.was.length&&'was port '+p.was.join(', ')].filter(Boolean).join(' · '))
+    add(text,'small',[['Uplink','Reported by the cluster','Connected through it'].includes(p.why)?p.why:'Recognized by '+p.why+(p.sure?'':', please check'),p.was.length&&'was port '+p.was.join(', ')].filter(Boolean).join(' · '))
     if(p.previous.length)add(text,'small','Replaces '+p.previous.map(name).join(', '),'tag')
     return [tick,p.id]
    })

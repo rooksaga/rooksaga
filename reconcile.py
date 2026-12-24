@@ -15,6 +15,10 @@ STATE={source:set(rule.get("state",[])) for app in APPS.values()
        for source,rule in app.manifest["discovery"].items()}
 
 
+# What a person reads when a source says that one thing is connected through another.
+UPLINK={source:rule["uplink"] for app in APPS.values() for source,rule in app.manifest["discovery"].items() if "uplink" in rule}
+
+
 def state_fields(source,names):
     """Names of the state attributes after the saved attribute mapping."""
     return {names.get(k,k) for k in STATE.get(source,())}-{"Skip"}
@@ -170,7 +174,7 @@ def plan_discovery(rows, state, complete):
                    "pve_nodes": {"cpu_count", "memory_bytes", "version"},
                    "unifi_devices": {"version"},
                    "unifi_clients": {"address"},
-                   "snmp_storage": {"version"}, "snmp_network": {"version"}, "snmp_devices": {"version"},
+                   "snmp_storage": {"version"}, "snmp_network": {"version"}, "snmp_devices": {"version"}, "ha_devices": {"version"},
                    "ansible_hosts": {"automation_groups", "automation_roles"},
                    "routes": {"cdn", "redirects_to"},
                    "hosts": {"group"}}.get(row["source"], set())

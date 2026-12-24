@@ -1,0 +1,41 @@
+{
+  "id": "homeassistant",
+  "name": "Home Assistant",
+  "icon": "M2.500 9.500 10 3l7.500 6.500M4.500 8v9h11V8M10 17v-5M10 12l-2.500-2M10 13.500l2.500-2",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "capabilities": ["inventory.read"],
+  "description": "Choose devices of your house for the inventory, such as the bridge of your lamps or the heating, and see what is connected through what.",
+  "access": "Reads the list of devices and rooms. Keeps only the devices that you choose. Never asks how a device is, and never switches one.",
+  "fields": [],
+  "setup": "Create a user in Home Assistant that is no administrator and a token for it. Then enter the address, a short name and the token.",
+  "mappings": [
+    {"source": "ha_devices", "label": "Chosen devices", "targets": ["Connected device", "Network device", "Storage system", "Skip"], "attributes": "Maker, model, serial number, MAC address, version and room"}
+  ],
+  "live": {"about": "Asks for the list of devices when somebody opens a CI that comes from it.", "answers": ["How many devices are connected through a bridge, and in which rooms"], "attributes": []},
+  "dots": {"ha_devices": "is"},
+  "discovery": {
+    "ha_devices": {"feed": "Chosen devices", "class": "connected-device", "uplink": "Connected through it", "attributes": ["mac", "maker", "model", "serial", "version", "location"]}
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Brings the devices of your house that you choose, and nothing else.",
+    "answers": ["What stops working if this bridge fails?", "Which model is the washing machine, and what is its serial number?", "How many devices hang on this bridge, and in which rooms?"],
+    "steps": [
+      ["Create a user in Home Assistant", "Settings → People → Users. Leave “Administrator” off, and switch on “Local access only” if Rooksaga is in the same network"],
+      ["Create a token as this user", "Sign in as the new user, open the profile, then Security, and create a long-lived access token"],
+      ["Connect it here", "Each home is a connection of its own"],
+      ["Choose devices", "Nothing is chosen at the start. A device needs a room in Home Assistant to be on the list"],
+      ["Confirm them in Discovery", "A device that you have already is recognized by its MAC address or serial number"]
+    ],
+    "connects": [
+      {"first": "Device", "how": "depends on", "second": "Bridge or gateway", "note": "What Home Assistant reaches it through, if both are chosen."}
+    ],
+    "examples": [
+      {"source": "ha_devices", "said": "Dome lamp bridge, Bridge 2, serial STAR0001, room Dome", "becomes": "Dome lamp bridge", "fields": {"maker": "Signify", "model": "Bridge 2", "serial": "STAR0001", "location": "Dome"}}
+    ],
+    "never": ["Switches or changes anything in your house", "Asks how a device is, who is at home, or for cameras, locks and calendars", "Stores a device that you did not choose"]
+  }
+}

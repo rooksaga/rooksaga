@@ -221,6 +221,8 @@
 !apps/snmp/__init__.py
 !apps/snmp/manifest.json
 !apps/snmp/makers.json
+!apps/homeassistant/__init__.py
+!apps/homeassistant/manifest.json
 !apps/loki/__init__.py
 !apps/loki/manifest.json
 !apps/endoflife/__init__.py

@@ -671,6 +671,33 @@ Without a line, the device gives what the common standards offer: the parts list
 (ENTITY-MIB), the printer standard and the one for power supplies. Nothing is
 guessed. Load, temperature and disks belong to your monitoring.
 
+## Home Assistant
+
+The devices of a house that you choose, with maker, model, serial number, version
+and room, and which bridge or gateway they are connected through. Several homes
+are possible.
+
+1. In Home Assistant, create a user that is no administrator. Switch on "Local
+   access only" if Rooksaga is in the same network.
+2. Sign in as this user and create a long-lived access token in the profile.
+3. Enter the address, a short name and the token in the App Store.
+4. Choose devices. Nothing is chosen at the start, and what you do not choose is
+   never stored. A device needs a room in Home Assistant to be on the list.
+5. Confirm the records in Discovery.
+
+The app sends three fixed questions: who am I, which devices, which rooms. It
+never asks how a device is and never sends a command. Home Assistant has no token
+that can only read, so the token itself could do more. That is why the token of
+an administrator is refused. Without encryption only an address in a private
+network is accepted.
+
+The list of devices is not part of the public interface of Home Assistant. It was
+the same in the versions 2026.6 and 2026.12. If it changes, the app says that it
+did not understand the answer, and what was known stays.
+
+A bridge says on its page how many devices are connected through it. If a chosen
+device is connected through a chosen bridge, "depends on" is suggested.
+
 ## How things are right now
 
 Open an item in the inventory. **Right now** asks the connected tools about it
@@ -682,6 +709,7 @@ and about what is directly around it:
 | Proxmox | Running or switched off, since when, load, the node it is on |
 | UniFi | Online or offline, ports in use, newer firmware, seen on a cable |
 | SNMP | Whether the device answers, how long it runs, ports in use, newer firmware |
+| Home Assistant | How many devices are connected through a bridge, by room |
 
 - Every tool is asked on its own. One that took more than four seconds gets a
   **Load now** button the next time, and the page does not wait for it.

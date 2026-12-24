@@ -282,7 +282,7 @@ def discover(settings):
     return [row], {"Devices":"1"}
 
 
-def welcome(rows):
+def welcome(rows, _):
     """What a person sees right after connecting: what it understood, and what it did not."""
     row, got = rows[0], rows[0]["fields"]
     is_ = " ".join(got[k] for k in ("maker","model") if got.get(k))
