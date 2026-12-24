@@ -234,10 +234,9 @@ async def main():
                 return json.loads(r.json()["result"]["content"][0]["text"]) if r.status_code == 200 else r.status_code
             # Assistants of people are off until an administrator allows them.
             assert await me(bearer()) == 401
-            call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30,alone=True))
+            call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30))
             for group in ("visitors","observers","board"):
-                who = await me(bearer(groups=[group]))
-                assert who["you"] == "sky" and who["profile"] == "personal" and who["signed_in_with"] == "provider"
+                assert await me(bearer(groups=[group])) == 401, "people connect in Rooksaga, not with a token of the provider"
             now = int(time.time())
             for bad in (bearer(groups=[]),bearer(groups=["other"]),bearer(groups="board"),bearer(drop=["groups"]),bearer(aud="web"),bearer(azp="web"),
                         bearer(iss=home),bearer(iss="https://other.example.org/"),bearer(foreign),bearer(kid="unknown"),bearer(exp=now-5,iat=now-60),
@@ -248,12 +247,12 @@ async def main():
             refused = await rpc(client,"x","tools/list")
             assert 'resource_metadata="https://club.example.org/.well-known/oauth-protected-resource/mcp"' in refused.headers["www-authenticate"]
             where = (await client.get(mcp_server.METADATA)).json()
-            assert where["authorization_servers"] == [issuer] and where["resource"] == "https://club.example.org/mcp"
+            assert where["authorization_servers"] == ["https://club.example.org",issuer] and where["resource"] == "https://club.example.org/mcp"
             # Two agents with accounts of their own. Each waits until an administrator says who it is.
             def listed(sub):
                 return next((a for a in call("GET","/agents/access")["accounts"] if a["account"] == issuer+"#"+sub),None)
             # A person who was in the agent group by mistake is a person again afterwards.
-            assert listed("7")["agent"] is None and (await me(bearer()))["acting_as"] == "assistant of a person"
+            assert listed("7")["agent"] is None and await me(bearer()) == 401
             comet, orbit = agent("Comet"), agent("Orbit")
             first, second = (bearer(groups=["robots"],sub=s,preferred_username=n) for s,n in (("21","agent-comet"),("22","agent-orbit")))
             for _ in range(2):
@@ -275,7 +274,6 @@ async def main():
             put(comet,agents.STARTER); put(orbit,agents.STARTER)
             hello, other_hello = await me(first), await me(second)
             assert hello["you"] == "Comet · agent-comet" and other_hello["you"] == "Orbit · agent-orbit" and hello["acting_as"] == "agent"
-            assert (await me(bearer()))["acting_as"] == "assistant of a person"
             # The account stays an agent when somebody puts it into a group for people.
             assert await me(bearer(sub="21",groups=["board"])) == 401
             # Only a group has a role, and only one that has tools.
