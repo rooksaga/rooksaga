@@ -83,6 +83,7 @@
     "node": {
       "feed": "Node",
       "class": "software-instance",
+      "known_by": "connection",
       "attributes": [
         "hostname",
         "version",
@@ -92,6 +93,7 @@
     "modules": {
       "feed": "Modules",
       "class": "capability",
+      "known_by": "id",
       "attributes": [
         "version",
         "enabled",
@@ -102,6 +104,7 @@
       "feed": "Monitor64",
       "what": "watched",
       "class": "host",
+      "known_by": "id",
       "attributes": [
         "address",
         "kind",
@@ -112,6 +115,7 @@
       "feed": "PROXY64",
       "what": "website",
       "class": "proxy-route",
+      "known_by": "id",
       "attributes": [
         "domains",
         "kind",
@@ -126,6 +130,7 @@
       "feed": "DNS64",
       "what": "name",
       "class": "dns-record",
+      "known_by": "id",
       "attributes": [
         "type",
         "value",

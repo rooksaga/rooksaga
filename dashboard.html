@@ -1624,9 +1624,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   for(const [ref,r] of entries(d.link))if(r.target===id){
    const source=fold(box,d.source[ref].feed+' · '+d.source[ref].name)
    add(source,'p',r.reason)
+   recognised(source,d.source[ref])
    history(source,'source',ref)
    if(admin)save(source,'Undo link',()=>({kind:'link',ref,action:'undo'}))
   }
+  if(o.earlier?.length)add(box,'p','Earlier names: '+o.earlier.join(', ')+'. A tool that still uses one is understood, as long as nothing else has that name.')
   history(box,'item',id)
  }
 }

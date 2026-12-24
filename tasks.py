@@ -216,8 +216,8 @@ def found(db, tenant, user):
         feed = LABELS[s["provider"]]
         name = feed+(" · "+s["connection"] if s["connection"] else "")
         at = dict(provider=s["provider"],connection=s["connection"])
-        made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"]) if s["findings"] else {}
-        fresh, known = [], {}
+        made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"],[m["ref"] for m in s["missing"]]) if s["findings"] else {}
+        fresh, known, called = [], {}, {}
         for f in s["findings"]:
             card = made.get(f["ref"])
             if not card:
@@ -227,11 +227,21 @@ def found(db, tenant, user):
                 fresh.append((f,card))
                 continue
             party, why = finder.item(target)
+            if card["what"] == "renamed":
+                called.setdefault(party,[]).append((f,card,why))
+                continue
             if f.get("action") == "refresh":
                 known.setdefault(party,[]).append((f,card,why))
                 continue
             task("finding:"+f["ref"],f["changed"].isoformat(),"finding",card["question"],name+" reports something different.",clock.day_of(f["changed"]),party,why,
                  len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]),cards=[card])
+        for party,rows in called.items():
+            n = len(rows)
+            task("names:"+s["provider"]+":"+s["connection"]+":"+str(party or ""),sha256(repr([c["version"] for _,c,_ in rows]).encode()).hexdigest()[:32],"finding",
+                 rows[0][1]["question"] if n == 1 else f"{n} things have a new name in {name}. Take the new names?",
+                 "Each one stays the same CI. Only its name changes, and the old name still finds it.",
+                 clock.day_of(min(f["changed"] for f,_,_ in rows)),party,rows[0][2],max(len(finder.affected(c["item"])) for _,c,_ in rows),
+                 count=n,discovery=dict(at,ref=rows[0][0]["ref"]),cards=[c for _,c,_ in rows])
         # The same machine as before, only with new details. However many there are, that is one decision for one person.
         for party,rows in known.items():
             n = len(rows)
@@ -247,7 +257,11 @@ def found(db, tenant, user):
                  name+" reports it, and it is not decided yet." if n == 1 else "Say for each one whether you want it in your inventory. Nothing is saved before you accept.",
                  clock.day_of(min(f["first_seen"] for f,_ in fresh)),None,"New records belong to nobody yet",
                  count=n,discovery=dict(at,ref=fresh[0][0]["ref"]),cards=[c for _,c in fresh])
+        # A card asks already whether this one only has a new name.
+        moved = {c["target"] for _,c in fresh if c["what"] == "moved"}
         for m in s["missing"]:
+            if m["item"] in moved:
+                continue
             party, why = finder.item(m["item"])
             task("missing:"+m["ref"],m["missed"],"missing",m["item_name"],
                  name+" no longer returns it. Is it gone?",clock.day_of(m["last_seen"]),party,why,

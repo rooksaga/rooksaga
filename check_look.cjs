@@ -517,6 +517,22 @@ async function habits(b){
   await p.click('main button:text-is("Save")');const box=p.locator('dialog[open]');await box.waitFor();if(!(await box.innerText()).includes('cannot be undone')||sent.length)say('History','does not ask first');await box.locator('button:text-is("Cancel")').click();if(sent.length)say('History','Cancel saved it')
   await p.click('main button:text-is("Save")');await p.locator('dialog[open] button:text-is("Continue")').click();await p.waitForSelector('main >> text=Saved.');if(sent.length!==1||sent[0].logs!==90||sent[0].versions!==null)say('History','saves something else: '+JSON.stringify(sent));for(const u of ['**/settings/history/would?*','**/settings/history'])await p.unroute(u)
  }
+ // Questions about a new name: two answers, and the old name is on the second one.
+ for(const [w,h] of [[1280,900],[390,844]]){
+  await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('My tasks'));await p.waitForSelector('h1')
+  const seen=await p.evaluate(async()=>{
+   const main=document.querySelector('main'),box=add(main,'article','','decide'),base={id:'x',version:'x',by:'Sky network',on:null,values:[],doubt:'',how:'Recognised by its MAC address',keeps:'north-ap',item:'i',says:'It is the same thing either way.'},words=[]
+   main.replaceChildren(box)
+   for(const c of [{what:'renamed',question:'Sky network calls “north-ap” now “attic-ap”. Take the new name?',lines:[['Name','north-ap','attic-ap']]},{what:'other',question:'“Lamp” stands where “north-ap” was. Is it a new machine?',lines:[['Name',null,'Lamp']]},{what:'moved',item:undefined,question:'Is “attic-pi” the new name of “north-pi”?',lines:[['Name','north-pi','attic-pi']]}]){
+    const el=add(box,'article');add(el,'h3',c.question);await decisionCard(el,{...base,...c},{task:'x',boss:true,done(){},first:c.what==='renamed'});words.push([...el.querySelectorAll('button')].map(b=>b.textContent).join(' | '))
+   }
+   return words
+  })
+  const want=['Take the new name | Keep “north-ap”','Yes, it is new | No, it is still “north-ap”','Yes, it is the new name | Change | I do not need it']
+  if(seen.join('\n')!==want.join('\n'))say('New name','offers other answers: '+seen.join(' / '))
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('New name','scrolls sideways at '+w)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/renamed-'+w+'.png'})
+ }
  // Where people open an application stands on its first page, as a link.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[{attribute:'web_addresses',value:'album.example.org, https://rented.example.net/mail, javascript:alert(1), c.example.org, d.example.org, e.example.org, f.example.org',source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false}],connections:[],unread:[],demand:[]}}))
  for(const [width,height] of [[1280,800],[390,844]]){

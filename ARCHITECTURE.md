@@ -78,6 +78,11 @@ a target design is complete.
   `ci_fact` with source, reason and time. A row is written only when something
   changes. A silent tool changes nothing. `live.py` asks for the state and keeps
   nothing.
+- **A new name is no new thing.** `named.py` keeps the earlier names of a CI and
+  decides which of them still count: none that another CI has now. A record that a
+  source calls differently is one question with one yes. So is a new record that has
+  the address, the hardware ID or the roles of one that is no longer reported.
+  No app decides about identity, it only says in its manifest how it knows a record.
 - **An attribute can suggest a relationship.** The model says it with `connects`, for example
   from the address where visitors arrive to the proxy that has it. `dots.connections` reads
   only that rule, so a new app gets suggestions without new code.

@@ -67,14 +67,15 @@ def read_relation(body):
 PROVIDERS = ["Manual", "Proxmox", "Ansible", "UniFi", "SNMP", "Home Assistant", *FEEDS.values()]
 PVE_CLASSES={k:CATALOG["classes"][v["class"]]["label"] for k,v in proxmox.RULES.items()}
 OTHERS=[(LABELS[p],k,rule) for p,app in APPS.items() if p!="node64" for k,rule in app.manifest["discovery"].items()]
+OF_SOURCE={k:p for p,app in APPS.items() for k in app.manifest["discovery"]}
 ALL_DEFAULTS={**DEFAULTS,**{k:CATALOG["classes"][rule["class"]]["label"] for _,k,rule in OTHERS}}
 ALL_FEEDS={**FEEDS,**{k:label+" / "+rule["feed"] for label,k,rule in OTHERS}}
 # What stays the same when only the state or the care of an item changes.
-KEPT = ("name", "category", "place", "fields", "reason", "service", "care", "corrected")
+KEPT = ("name", "category", "place", "fields", "reason", "service", "care", "corrected", "earlier")
 KINDS = ["class", "place", "item", "relation", "source", "link", "policy", "mapping"]
 # Worked out for each preview and never saved with a source.
 PREVIEW_ONLY = ("matches","match_reasons","priorities","match_priorities","renamed","linked","unchanged",
-                "state","saved")
+                "state","saved","successor_of","same")
 
 
 class Difference(BaseModel):
@@ -144,8 +145,9 @@ def snapshot(db, tenant):
         # A link to a retired item stays recorded but counts nowhere. Restoring the item brings it back.
         edge["suspended"] = edge["active"] and any(retired(state,edge[k]) for k in ("subject","target"))
         edge["active"] = edge["active"] and not edge["suspended"]
+    import named
     import planned
-    return planned.attach(state,planned.read(db,tenant))
+    return planned.attach(named.attach(state),planned.read(db,tenant))
 
 
 def lifecycle(item):
@@ -292,7 +294,8 @@ def preview(state, appstate,provider="node64",connection="",got=None):
             row["fields"].update({k:before[k] for k in LEARNED.get(row["source"],()) if k in before})
     index=index_inventory(state)
     verdict=runs.judge(state,provider,connection,rows,status)
-    proposals=propose(state,appstate,provider,rows,index)
+    import named
+    proposals=named.successors(state,propose(state,appstate,provider,rows,index),verdict[2])
     placements=[]
     if provider=="proxmox":
         hosts={r["external"]:r["linked"] for r in proposals if r["source"]=="pve_nodes" and steady(state,r)}
@@ -386,6 +389,9 @@ def change(db, user, state, c, proposal, ports=None):
         require(not refused, " ".join(why for _,why in refused))
         body = dict(name=name, category=c.category, place=c.place, fields=renamed(kept|good))
         existing=items.get(ref,{})
+        import named
+        if existing and (had := named.before(existing,name)):
+            body["earlier"]=had
         if stands := sorted({k for k in (*existing.get("corrected",()),*c.corrected) if k in body["fields"]}):
             body["corrected"]=stands
         if c.category=="service-offering" or existing.get("service"):
@@ -467,6 +473,11 @@ def change(db, user, state, c, proposal, ports=None):
             else:
                 require(c.action == "link" and c.target in items and (not old or old==c.target))
                 target = c.target
+                # The record under its old name is gone, and this one takes its place. One of them is enough.
+                gone = proposal.get("successor_of")
+                if gone and state["link"].get(gone,{}).get("target") == target:
+                    write(db,user,"link",gone,dict(target="",action="moved",reason=c.reason))
+                    state["link"][gone] = dict(state["link"][gone],target="",action="moved")
                 if proposal["provider"]=="Proxmox":
                     require("Compute" in parents(classes,items[target]["category"]),"Link a compute CI.")
                 if proposal["provider"] in ("Proxmox","UniFi"):
@@ -540,6 +551,10 @@ def register_inventory(app, identity, connect):
         for key,item in state["item"].items():
             item["plan"] = care.plan(item,said.get((key,"loss"),{}).get("value") == "yes",care.holds(parents(state["class"],item["category"])))
             item["warnings"] = warned.get(key,[])
+        import named
+        for ref,link in state["link"].items():
+            if link["target"]:
+                state["source"][ref]["known_by"] = named.recognised(state["source"][ref],APPS[k].manifest["discovery"] if (k := OF_SOURCE.get(state["source"][ref]["source"])) else {})
         defaults = {k:settings.get(k, v) for k,v in ALL_DEFAULTS.items()}
         choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
         # What the tools report stands beside the recorded attributes and is searched with them. It is no part of the inventory.

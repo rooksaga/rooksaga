@@ -84,6 +84,8 @@ def index_inventory(state):
         # Added and taken back at once: as if it had never been there.
         if not item.get("withdrawn"):
             include(key,item)
+            for token in item.get("known_as",()):
+                index[("earlier name",token)].add(key)
     for ref,link in state["link"].items():
         if link["target"]:
             include(link["target"],state["source"][ref])
@@ -95,6 +97,9 @@ def candidates(index,name,fields):
     for signal in signals(name,fields):
         for key in index.get(signal,()):
             result[key].add(signal[0])
+        if signal[0] in ("name or hostname","short hostname"):
+            for key in index.get(("earlier name",signal[1]),()):
+                result[key].add("earlier name")
     return {key:sorted(hints-({"short hostname"} if "name or hostname" in hints else set()))
             for key,hints in sorted(result.items())}
 
@@ -125,11 +130,12 @@ LINK_ONLY = {s for app in APPS.values() for s,r in app.manifest["discovery"].ite
 KNOWN = {source:how for app in APPS.values() for source,how in app.manifest.get("dots",{}).items() if how in ("leads_to","part")}
 # What may change on a record without being another thing, as its app says.
 CHANGES = {s:set(r["may_change"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_change" in r}
-LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac"}, "pve_lxc": {"mac", "address"}, "routes": {"cdn"}} | {s:set(r["may_add"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_add" in r}
+LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac", "uuid"}, "pve_lxc": {"mac", "address"}, "routes": {"cdn"}} | {s:set(r["may_add"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_add" in r}
 
 
 def plan_discovery(rows, state, complete):
     """Classify a single provider preview without changing inventory."""
+    import named
     seen, kind, name = defaultdict(set), {row["ref"]:row["source"] for row in rows}, {row["ref"]:row["name"] for row in rows}
     for row in rows:
         for key in signals(row["name"], row["raw"]):
@@ -153,7 +159,13 @@ def plan_discovery(rows, state, complete):
             return "review", "Incomplete scan"
         if row["linked"] and row["raw"].get("template") and not state["source"][row["ref"]]["raw"].get("template"):
             return "review", "This machine was turned into a template. Retire the CI if it no longer runs."
-        if row["renamed"] or row["matches"] and set(row["matches"]) != {row["linked"]}:
+        if row.get("successor_of"):
+            return "review", f"It has the same {row['same']} as “{state['source'][row['successor_of']]['name']}”, which is no longer reported"
+        if row["linked"] and (differs := named.another(state["source"][row["ref"]],row)):
+            return "review", f"It has another {differs} than before. Is it a new machine"
+        # Somebody gave the CI this name before the source did. Then there is nothing to ask.
+        followed = row["renamed"] and named.clean(state["item"][row["linked"]]["name"]) == named.clean(row["name"])
+        if row["renamed"] and not followed or row["matches"] and set(row["matches"]) != {row["linked"]}:
             return "review", "Check the identity against existing CIs"
         keys = signals(row["name"], row["raw"])
         # A website and the name record that leads to it share a name. For a record that is linked already, only its own kind can be a twin.
@@ -189,7 +201,8 @@ def plan_discovery(rows, state, complete):
         if before.keys() - skip != row["raw"].keys() - skip - learned:
             return "review", "Attributes added or missing"
         changed = {k for k in before.keys() - skip if before[k] != row["raw"][k]}
-        if not changed | learned or not changed <= allowed or row["fields"] != row["raw"] or old["fields"] != before:
+        changed -= (names := named.only_named(before,row,old["name"]) if followed else set())
+        if not (changed | learned or followed) or not changed <= allowed or row["fields"] != row["raw"] or old["fields"] != before:
             return "review", "Check identity, placement or mapping changes"
         for key in changed | learned:
             leads = {f["feed"] for f in state["item"][row["linked"]]["resolved"].get(key,{"facts":[]})["facts"]} & {row["priorities"][key]}

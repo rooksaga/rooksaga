@@ -53,23 +53,24 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
   said=add(inner,'p');said.setAttribute('role','alert')
   const row=add(inner,'div','','tools')
   if(!boss){add(row,'small','An administrator decides this.');more?.(row);return}
-  const send=answer=>async()=>{
+  const send=(answer,more={})=>async()=>{
    for(const b of row.querySelectorAll('button'))b.disabled=true
    try{
-    const reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{})}
+    const reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{}),...more}
     const x=await api('/tasks/answer',{task,replies:[reply]});done(x.said,x.answers)
    }catch(e){said.textContent=e.message;for(const b of row.querySelectorAll('button'))b.disabled=false}
   }
   const main=first?'primary':'',choose=card.what==='choose'
-  const words={details:['Accept','No, leave it as it is'],new:['Add it','I do not need it'],same:['Yes, it is the same','I do not need it'],connection:['Yes, connect them','No'],choose:['','I do not need it'],look:['','No, leave it as it is']}[card.what]
+  const words={details:['Accept','No, leave it as it is'],new:['Add it','I do not need it'],same:['Yes, it is the same','I do not need it'],connection:['Yes, connect them','No'],choose:['','I do not need it'],renamed:['Take the new name','Keep “'+card.keeps+'”'],moved:['Yes, it is the new name','I do not need it'],other:['Yes, it is new'],look:['','No, leave it as it is']}[card.what]
   if(change){button(row,card.what==='new'||choose?'Save my choice':'Save with my changes',send('accept'),main);button(row,'Back',()=>draw())}
   else{
    if(words[0])button(row,words[0],send('accept'),main)
    if(card.what==='look'){
     if(card.item)button(row,'Open the CI',()=>show('Inventory','Items',card.item),main)
     else if(!card.category)button(row,'Look at it in Discovery',()=>show('Inventory','Discovery',card.at),main)
-   }else if(card.values.length||card.what!=='details')button(row,choose?'Choose':'Change',()=>draw(true),choose?main:'')
-   if(card.what!=='look'||card.item||card.category)button(row,card.category&&card.what==='look'?'Leave it out':words[1],send('no'),card.category&&card.what==='look'?main:'quiet')
+   }else if(card.what==='other')button(row,'No, it is still “'+card.keeps+'”',send('accept',{target:card.item}))
+   else if(card.what!=='renamed'&&(card.values.length||card.what!=='details'))button(row,choose?'Choose':'Change',()=>draw(true),choose?main:'')
+   if(words[1]&&(card.what!=='look'||card.item||card.category))button(row,card.category&&card.what==='look'?'Leave it out':words[1],send('no'),card.category&&card.what==='look'?main:'quiet')
   }
   more?.(row)
  }

@@ -269,6 +269,18 @@
       "glance": 6,
       "form": "mac"
     },
+    "uuid": {
+      "label": "Hardware ID",
+      "type": "string",
+      "meaning": "Number that the mainboard of a real or virtual machine reports. A new name or address does not change it",
+      "kind": "identity",
+      "since": "0.2.0",
+      "aliases": [
+        "system_uuid",
+        "smbios_uuid"
+      ],
+      "identifies": "number"
+    },
     "software": {
       "label": "Software",
       "type": "string",

@@ -22,17 +22,20 @@
     "unifi_devices": {
       "feed": "Network devices",
       "class": "network-device",
+      "known_by": "mac",
       "attributes": ["mac", "address", "maker", "model", "kind", "version", "location", "power_state"],
       "state": ["power_state"]
     },
     "unifi_networks": {
       "feed": "Networks",
       "class": "network-segment",
+      "known_by": "id",
       "attributes": ["vlan", "address_range", "location"]
     },
     "unifi_clients": {
       "feed": "Machines on a cable",
       "class": "compute",
+      "known_by": "mac",
       "link_only": true,
       "attributes": ["mac", "address"]
     }

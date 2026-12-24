@@ -10,9 +10,11 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import findings
+import named
 import words
 from discovery import digest
 from integrations import current, manager
+from providers import APPS
 from reconcile import LINK_ONLY, index_inventory
 
 DAYS, SHOWN = 7, 20
@@ -47,7 +49,7 @@ def values(state, key, row):
     return result
 
 
-def of_findings(state, config, provider, connection, name, found):
+def of_findings(state, config, provider, connection, name, found, missing=()):
     """A card for each record of one source that waits. state is resolved."""
     from inventory import propose, retired
     from offers import offers
@@ -61,6 +63,7 @@ def of_findings(state, config, provider, connection, name, found):
     except HTTPException as wrong:
         # Such as two fields that are mapped to one attribute. That must not hide the tasks of everybody.
         rows, trouble = {}, wrong.detail
+    named.successors(state,list(rows.values()),missing)
     given = offers(free,dict(rows=list(rows.values()),plan={f["ref"]:(f["action"],f["reason"]) for f in found}))
     result = {}
     for f in found:
@@ -79,6 +82,20 @@ def of_findings(state, config, provider, connection, name, found):
             own, rows_ = state["item"][key]["name"], values(state,key,row)
             only_new = all(v["before"] is None and v["after"] is not None for v in rows_)
             stop = retired(state,key) or bool(row["raw"].get("template"))
+            if not stop and (other := named.another(state["source"][ref],row)):
+                result[ref] = card | dict(what="other",item=key,target="",keeps=own,values=values(state,"",row),lines=[["Name",None,title]],
+                    question=f"“{title}” stands where “{own}” was. Is it a new machine?",
+                    says=f"It has another {other} than “{own}”. As a new machine it gets its own place in your inventory, and “{own}” stays there without this source.")
+                continue
+            if not stop and row["renamed"] and named.clean(own) != named.clean(title):
+                was, taken = state["source"][ref]["name"], [i["name"] for k,i in state["item"].items() if k != key and named.clean(i["name"]) == named.clean(title) and not retired(state,k)]
+                result[ref] = card | dict(what="renamed",version=findings.called(f),item=key,target=key,keeps=own,lines=[["Name",own,title]],values=rows_,
+                    # An own name that a person chose is not replaced together with others.
+                    sure=named.like(own,was) and not taken,how="Recognised by "+named.recognised(dict(state["source"][ref],fields=row["raw"]),APPS[provider].manifest["discovery"])["by"],
+                    question=f"{name} calls “{own}” now “{title}”. Take the new name?",
+                    doubt=f"Another CI is called “{title}” already." if taken else "" if named.like(own,was) else f"Until now it was called “{was}” there, and “{own}” here.",
+                    says="It is the same thing either way. Its connections and its history stay.")
+                continue
             card |= dict(what="look" if stop else "details",item=key,target=key,values=rows_,sure=f["action"] == "refresh",
                          doubt="" if f["action"] == "refresh" else reason,how="Linked to this CI before",
                          question=f"“{own}”: what now?" if stop else f"“{state['source'][ref]['name']}” is called “{title}” now. Still the same?" if row["renamed"] else
@@ -90,6 +107,12 @@ def of_findings(state, config, provider, connection, name, found):
                      own=row["source"] not in LINK_ONLY,how=offer["why"] if offer else "")
         if row["raw"].get("template"):
             card |= dict(what="look",question=f"“{title}” is a template. Leave it out?",says="A template is a pattern for new machines, not a machine itself.")
+        elif gone := row.get("successor_of"):
+            key, was = row["matches"][0], state["source"][gone]["name"]
+            card |= dict(what="moved",target=key,keeps=state["item"][key]["name"],values=values(state,key,row),how="Same "+row["same"],
+                         lines=[["Name",state["item"][key]["name"],title]] if named.like(state["item"][key]["name"],was) else [],
+                         question=f"Is “{title}” the new name of “{was}”?",
+                         says=f"{name} no longer reports “{was}”, and “{title}” has the same {row['same']}. If yes, it stays one CI.")
         elif offer and offer["action"] == "link":
             key = offer["target"]
             card |= dict(what="same",target=key,sure=offer["sure"],values=values(state,key,row),question=f"Is “{title}” your “{state['item'][key]['name']}”?",
@@ -188,24 +211,48 @@ def keep(db, user, card, mark, answer, text, start, at=None, articles=()):
         (user.tenant,card,mark,answer,text,Jsonb(dict(start=start,wrote=wrote,at=at,articles=list(articles))),user.subject)).fetchone()["id"]
 
 
+def called(db, user, key, name):
+    """The CI takes the name that the source uses now. The old one stays with it as an earlier name."""
+    from inventory import Change, change, snapshot
+    now = snapshot(db,user.tenant)
+    item = now["item"][key]
+    change(db,user,now,Change(revision=now["revision"],kind="item",ref=key,name=name,category=item["category"],place=item["place"],
+                              fields=item["fields"],reason=item["reason"]),None)
+    return f"“{item['name']}” is called “{name}” now."
+
+
 def record(db, user, state, card, row, r):
     """One answer about a record of a source. Returns the sentence for the person."""
     from inventory import Change, change, parents, require, snapshot
     name, reason = card["record"], f"As reported by {card['by']}"
     link = lambda action,target="",**more:change(db,user,state,Change(revision=state["revision"],kind="link",provider=card["at"]["provider"],ref=row["ref"],
                                                                        action=action,target=target,reason=reason,**more),row)
+    if card["what"] == "renamed":
+        link("link",card["item"])
+        return called(db,user,card["item"],name) if r.answer == "accept" else f"“{card['keeps']}” keeps its name."
     if r.answer == "no":
         if card.get("item"):
             return f"“{state['item'][card['item']]['name']}” stays as it is."
         link("skip")
         return f"“{name}” is left out. It comes back only if something about it changes."
     require(card["what"] != "look","This one is decided on its own page.")
+    if card["what"] == "other":
+        require(r.target in (None,"",card["item"]),"Say whether it is a new machine or the same one.")
+        if r.target:
+            link("link",r.target)
+            return f"It is still “{card['keeps']}”."
+        link("undo")
+        state = snapshot(db,user.tenant)
+        change(db,user,state,Change(revision=state["revision"],kind="link",provider=card["at"]["provider"],ref=row["ref"],action="distinct",name=name,reason=reason),row)
+        return f"“{name}” is in your inventory. “{card['keeps']}” stays there too. Retire it on its page if it is gone."
     target = card["target"] if r.target is None or card.get("item") else r.target
     require(card["what"] != "choose" or r.target is not None,"Choose which CI it is, or that it is something new.")
     if target:
         link("link",target)
         own = state["item"][target]["name"]
         text = f"“{own}” is updated." if card.get("item") else f"“{name}” is linked to “{own}”."
+        if card["what"] == "moved" and target == card["target"]:
+            text = called(db,user,target,name) if card["lines"] else f"“{name}” is “{own}”. It is one CI."
     else:
         own = " ".join(r.name.split()) or name
         link("distinct" if row["matches"] else "create",name=own)
@@ -252,13 +299,15 @@ def register_cards(app, identity, connect):
             at = next((c["at"] for r in a.replies if (c := cards[r.card]).get("at")),None)
             config = at and current(db,user.tenant,at["provider"])
         rows = {}
-        if any(cards[r.card].get("at") and (r.answer == "accept" or not cards[r.card].get("item")) for r in a.replies):
+        # Leaving a CI as it is saves nothing. Keeping its name does: the source is known under the new one from then on.
+        reads = lambda r:r.answer == "accept" or not cards[r.card].get("item") or cards[r.card]["what"] == "renamed"
+        if any(cards[r.card].get("at") and reads(r) for r in a.replies):
             rows = {r["ref"]:r for r in simulate(state,config,at["provider"],at["connection"])["rows"]}
             for r in a.replies:
                 card = cards[r.card]
                 row = rows.get(card["at"]["ref"])
-                if (r.answer == "accept" or not card.get("item")) and (not row or row["name"] != card["record"] or
-                        findings.mark([dict(findings.facts(row),ref=row["ref"])]) != card["version"]):
+                if reads(r) and (not row or row["name"] != card["record"] or
+                        (findings.called if card["what"] == "renamed" else lambda f:findings.mark([f]))(dict(findings.facts(row),ref=row["ref"])) != card["version"]):
                     raise HTTPException(409,ELSE)
         ids, said = [], []
         with connect() as db:

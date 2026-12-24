@@ -154,6 +154,28 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
     FILES["inventory/club/hosts.yml"] = keep
     broken.add("site.yml"); assert "404 during file lookup" in scan(502)["detail"]; broken.clear()
 
+    # A host gets a new name. The old one is no longer listed and the new one has its address, so one question is enough, and it stays one CI.
+    FILES["inventory/club/hosts.yml"] = keep.replace("dome-pi:","attic-pi:"); before = state()
+    result = scan(); fresh = rows(result)["club","attic-pi"]; assert fresh["successor_of"] == ref and "no longer reported" in result["plan"][fresh["ref"]][1]
+    tasks = call("GET","/tasks")["tasks"]; card = next(c for t in tasks for c in t.get("cards",()) if c["what"] == "moved")
+    assert card["question"] == "Is “attic-pi” the new name of “dome-pi”?" and "same IP address" in card["says"] and not card["sure"] and not [t for t in tasks if t["key"].startswith("missing:")], card
+    task = next(t["key"] for t in tasks if card in t.get("cards",()))
+    a = call("POST","/tasks/answer",dict(task=task,replies=[dict(card=card["id"],version=card["version"],answer="accept")]))
+    now = state(); assert len(now["item"]) == len(before["item"]) and now["link"][fresh["ref"]]["target"] == dome and not now["link"][ref]["target"], a
+    # The CI had a name that a person chose. That one stays.
+    assert now["item"][dome]["name"] == "Dome computer" and not scan()["missing"] and now["source"][fresh["ref"]]["known_by"]["weak"]
+    # Back: both links are as before.
+    call("POST","/tasks/undo",dict(answers=a["answers"])); assert state()["link"][ref]["target"] == dome and not state()["link"][fresh["ref"]]["target"]
+    # Without an address the same roles and groups say it, as long as only one can be meant.
+    FILES["inventory/club/hosts.yml"] = keep; north = rows(scan())["club","north-pi"]
+    pi = save("item",name="north-pi",category="Host",reason="Weather",place="",fields={}); north = rows(scan())["club","north-pi"]
+    save("link",provider="ansible",ref=north["ref"],proof=north["proof"],target=pi,action="link",reason="Same name")
+    FILES["inventory/club/hosts.yml"] = keep.replace("north-pi:","roof-pi:"); result = scan(); assert rows(result)["club","roof-pi"]["successor_of"] == north["ref"]
+    # The list in Discovery says the same, never ticks it by itself, and moves the link as well.
+    offer = result["offers"][rows(result)["club","roof-pi"]["ref"]]; assert (offer["action"],offer["target"],offer["sure"]) == ("link",pi,False), offer
+    FILES["inventory/club/hosts.yml"] = keep.replace("north-pi: {","roof-pi: {}\n            cellar-pi: {"); assert not any(r.get("successor_of") for r in scan()["rows"]), "two could be it"
+    FILES["inventory/club/hosts.yml"] = keep; scan()
+
     # Regular reading, and who may not.
     scan(); plan = call("GET","/inventory/schedule?provider=ansible"); assert plan["ready"]
     assert call("POST","/inventory/schedule",dict(provider="ansible",action="on",minutes=360,revision=plan["revision"]))["state"] == "on"

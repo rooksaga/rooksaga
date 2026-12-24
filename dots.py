@@ -133,6 +133,7 @@ def follow(state, told, before=None):
     from live import machine
     from reconcile import STATE
     from inventory import retired
+    from named import another
     # Machines are recognized by what is reported. Anything else only if the record names its CI, such as the version of an application.
     named = {row["item"] for _,rows in told for row in rows or [] if row.get("item")}
     items = [k for k in state["item"] if machine(state,k) or k in named and not retired(state,k)]
@@ -147,12 +148,17 @@ def follow(state, told, before=None):
         if link["target"] in known and ref in state["source"]:
             learn(link["target"],signs(IDENTIFIES,state["source"][ref]["fields"]),state["source"][ref]["feed"],"confirmed record",own=True)
 
+    def ours(row):
+        """What a person linked. A number that was given to another machine says nothing about the old one."""
+        link = state["link"].get(row["ref"])
+        return dict(link,target="") if link and link["target"] and another(state["source"][row["ref"]],row) else link
+
     left = []
     for feed,rows in told:
         for row in rows or []:
             how = feed["app"].manifest["dots"].get(row["source"])
             if how in ("is","leads_to"):
-                left.append((feed,row,how == "leads_to",None if how == "leads_to" else {"target":row["item"]} if row.get("item") else state["link"].get(row["ref"])))
+                left.append((feed,row,how == "leads_to",None if how == "leads_to" else {"target":row["item"]} if row.get("item") else ours(row)))
 
     def take(key, feed, row, points, how):
         if points and row["source"] not in WATCHED:
