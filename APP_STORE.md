@@ -819,6 +819,22 @@ counts as a new one, because version 1 tells no number.
   says so and sends the key only after a person agreed. An own certificate is
   accepted after a person compared its fingerprint.
 
+## Pi-hole and AdGuard Home
+
+Both give names at home. Rooksaga puts each name on the machine that it leads to, also
+over an alias, and shows names that lead to nothing any more. A name is no CI and no task.
+
+- **Pi-hole 6:** reads three lists of its settings: local names, aliases and fixed
+  addresses. Create an app password there under Settings, Web interface / API, Expert.
+  A fixed address says more about a machine that you already have, found by its MAC
+  address. Names written as own dnsmasq lines are not read.
+- **AdGuard Home:** reads its DNS rewrites. It has no keys for other programs, so
+  Rooksaga needs the sign-in you use there. Its lists of devices are not read, because
+  AdGuard Home gives them only together with the devices of visitors.
+
+A name keeps its record when its address changes, and a fixed address when its device
+gets another name. Which pages somebody opened is never asked.
+
 ## UniFi Network
 
 Reads network devices, networks with their VLAN, and what is connected by cable

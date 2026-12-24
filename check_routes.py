@@ -42,7 +42,7 @@ class Tool:
 
 HERE = "gate.example.org"
 route = lambda n,names,to:row("routes",n,names.split(",")[0],domains=names,backend=to,arrives_at=HERE)
-record = lambda n,name,to:row("records",n,name,type="A",value=to,local_names=name)
+record = lambda n,name,to:row("records",n,name,type="A",value=to)
 gate, album, music, plans = (save("item",name=n,category="Host",fields=dict(address=a)) for n,a in (("north/gate","192.0.2.1"),("north/album","192.0.2.2"),("north/music","192.0.2.3"),("north/plans","192.0.2.4")))
 many = "club.example.org, stars.example.org, moon.example.org, sun.example.org, xn--gallry-dua.example.org"
 desk = Tool(route("1",many,"192.0.2.2"),route("2","music.example.org","192.0.2.3"),route("3","plans.example.org","192.0.2.4"),route("4",HERE,"192.0.2.1"),
@@ -98,5 +98,5 @@ with patch.object(integrations,"REGISTRY",dict(desk=desk)), patch.object(integra
 from apps import node64
 found = [row("routes","1","a.example.org",domains="a.example.org",backend="192.0.2.2"),row("routes","2","b.example.org",domains="b.example.org",redirects_to="a.example.org"),row("records","1","a.example.org",type="A",value="192.0.2.1")]
 with patch("discovery.discover",lambda:(found,{})), patch.object(node64,"origin",lambda:"https://gate.example.org:8443"):
-    one, two, three = (r["fields"] for r in node64.dots(None)); assert one["arrives_at"] == HERE and "arrives_at" not in two and three["local_names"] == "a.example.org" and "arrives_at" not in three
+    one, two, three = (r["fields"] for r in node64.dots(None)); assert one["arrives_at"] == HERE and "arrives_at" not in two and "arrives_at" not in three
 print("PASS how each name reaches its machine, and what routes to what after a person accepted it")

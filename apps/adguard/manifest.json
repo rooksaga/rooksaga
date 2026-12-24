@@ -1,0 +1,97 @@
+{
+  "id": "adguard",
+  "name": "AdGuard Home",
+  "icon": "M10 2.500l6.500 2.500v5c0 4-2.800 6.500-6.500 7.500-3.700-1-6.500-3.500-6.500-7.500v-5zM7 10l2 2 4-4.500",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Network",
+  "fresh": true,
+  "capabilities": [
+    "discovery.read"
+  ],
+  "description": "The names that AdGuard Home gives at home.",
+  "access": "Reads one list of your AdGuard Home: its own names, called DNS rewrites. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Enter the address of AdGuard Home, a short name, and the user name and password you sign in with.",
+  "connect": {
+    "example": "http://192.0.2.20",
+    "fields": [
+      {
+        "key": "user",
+        "label": "User name",
+        "secret": false
+      },
+      {
+        "key": "secret",
+        "label": "Password",
+        "secret": true,
+        "hint": "The one you sign in to AdGuard Home with. It has no separate keys."
+      }
+    ]
+  },
+  "mappings": [
+    {
+      "source": "adguard_names",
+      "label": "DNS rewrites",
+      "targets": [
+        "DNS record",
+        "Skip"
+      ],
+      "attributes": "Name, type and what it leads to"
+    }
+  ],
+  "dots": {
+    "adguard_names": "leads_to"
+  },
+  "discovery": {
+    "adguard_names": {
+      "feed": "DNS rewrites",
+      "class": "dns-record",
+      "what": "name",
+      "may_change": [
+        "type",
+        "value"
+      ],
+      "attributes": [
+        "type",
+        "value"
+      ]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Adds the names at home to the machines you already have.",
+    "answers": [
+      "Under which names is this machine reached at home?",
+      "Which name leads to nothing any more?"
+    ],
+    "steps": [
+      [
+        "Connect it here",
+        "Enter the address of AdGuard Home, a short name, and the sign-in you use there. Several are possible"
+      ],
+      [
+        "Open a CI",
+        "The names stand on the machine that they lead to. You do not have to connect anything by hand"
+      ]
+    ],
+    "connects": [],
+    "examples": [
+      {
+        "source": "adguard_names",
+        "said": "dome.example.org, 192.0.2.40",
+        "becomes": "A fact on the machine with this address",
+        "fields": {
+          "type": "A",
+          "value": "192.0.2.40"
+        }
+      }
+    ],
+    "never": [
+      "Asks which pages somebody opened",
+      "Asks for devices, because the list holds those of visitors too",
+      "Changes names, filters or blocking"
+    ]
+  }
+}

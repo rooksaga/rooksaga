@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import hours
 import planned
-from providers import WATCHED
+from providers import NAMES, WATCHED
 from attributes import LIST, agreed, gate
 from reconcile import signals
 from websites import host
@@ -79,7 +79,8 @@ def read(feed):
         for i,row in enumerate(rows):
             good, refused = gate(row["fields"])
             odd += len(refused)
-            rows[i] = dict(row,fields=good)
+            # A name service says under which name something is found inside. Its app does not have to repeat that.
+            rows[i] = dict(row,fields=good | ({"local_names":row["name"]} if row["source"] in NAMES else {}))
         if odd:
             log.info("%s reported %s values that do not fit the model",feed["provider"],odd)
         return rows
