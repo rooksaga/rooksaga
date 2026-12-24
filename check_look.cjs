@@ -356,6 +356,8 @@ async function habits(b){
   await p.setViewportSize({width:w,height:844});await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Inventory','Field sources'));const pick=p.locator('label:has-text("Show") select').first();await pick.selectOption({label:'All of Compute / Virtual machine'})
   const memory=p.locator('details:has(>summary strong:text-is("Memory"))').first();await memory.locator('summary').first().click();await memory.locator('h4:text-is("How it is written")').waitFor();const told=await memory.innerText()
   if(!told.includes('unit byte')||!told.includes('Proxmox')||!told.includes('Which source counts'))say('Attributes of a class','the memory says '+told)
+  if(!await p.locator('h3:has-text("Live readings")').isVisible()||!/Power/.test(await p.locator('div:has(>h3:has-text("Live readings"))').innerText()))say('Attributes of a class','the readings do not stand apart')
+  const how=p.locator('details:has(>summary:has-text("How the sources find their CI"))');await how.locator('summary').click();if(!(await how.innerText()).includes('It never creates one'))say('Attributes of a class','does not say how a source finds its CI')
   if(!await p.locator('summary:has-text("Only by hand")').count())say('Attributes of a class','the ones that only a person fills are missing')
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Attributes of a class','is wider than the screen at '+w)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/class-'+w+'.png',fullPage:true})

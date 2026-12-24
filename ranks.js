@@ -19,11 +19,13 @@ async function sourceOrder(root,classes,note=''){
  const assets=asked==='assets'
  add(root,'p',assets?'A person saves an asset. Tools and assistants only suggest, so there is no order here.':'The first source that says something is shown. The ones below fill a gap and never overwrite it.')
  if(!d.fields.length)add(root,'p','No field has two sources yet. As soon as two tools report the same thing, it appears here. Choose a class above to see all its attributes.')
- const find=d.fields.length>8?add(root,'input'):null,list=add(root,'div'),rest=d.fields.filter(f=>f.by_hand)
- const more=rest.length?add(root,'details','','invbox'):null,hand=more&&(add(more,'summary','Only by hand · '+rest.length),add(more,'p','No app reports these for this class. A person fills them when they matter.'),add(more,'div'))
- if(find){find.type='search';find.placeholder=asked?'Find an attribute or a source':'Find a field or a class';find.setAttribute('aria-label',find.placeholder);find.oninput=()=>{const q=find.value.trim().toLowerCase();for(const b of [...list.children,...(hand?.children||[])])b.hidden=!b.dataset.text.includes(q);if(more){more.hidden=[...hand.children].every(b=>b.hidden);more.open=!!q&&!more.hidden}}}
+ if(d.matching?.length)howFound(root,d.matching)
+ const find=d.fields.length>8?add(root,'input'):null,list=add(root,'div'),now=d.fields.filter(f=>f.reading),live=now.length?add(root,'div'):null,rest=d.fields.filter(f=>f.by_hand)
+ if(live){add(live,'h3','Live readings · '+now.length);add(live,'p','What is true at this moment, such as whether it runs. A reading never overwrites a described value.')}
+ const readings=live&&add(live,'div'),more=rest.length?add(root,'details','','invbox'):null,hand=more&&(add(more,'summary','Only by hand · '+rest.length),add(more,'p','No app reports these for this class. A person fills them when they matter.'),add(more,'div'))
+ if(find){find.type='search';find.placeholder=asked?'Find an attribute or a source':'Find a field or a class';find.setAttribute('aria-label',find.placeholder);find.oninput=()=>{const q=find.value.trim().toLowerCase();for(const b of [...list.children,...(readings?.children||[]),...(hand?.children||[])])b.hidden=!b.dataset.text.includes(q);if(live)live.hidden=[...readings.children].every(b=>b.hidden);if(more){more.hidden=[...hand.children].every(b=>b.hidden);more.open=!!q&&!more.hidden}}}
  for(const f of d.fields){
-  const box=add(f.by_hand?hand:list,'details','','invbox'),sum=add(add(box,'summary'),'span','','field'),kind=asked?'':f.classes[0].name
+  const box=add(f.by_hand?hand:f.reading?readings:list,'details','','invbox'),sum=add(add(box,'summary'),'span','','field'),kind=asked?'':f.classes[0].name
   add(sum,'strong',f.label);if(kind)add(sum,'span',' · '+kind);if(f.differ)add(sum,'span',f.differ+(f.differ===1?' CI differs':' CIs differ'),'tag apart')
   add(sum,'small',assets?assetWord(f):fieldWord(f,asked),'block')
   box.dataset.text=[f.label,kind,f.field,...Object.keys(f.sources||{}),...(f.order||[]),...(f.off||[]),...(f.offers||[]),...Object.keys(f.together||{})].join(' ').toLowerCase()
@@ -32,6 +34,15 @@ async function sourceOrder(root,classes,note=''){
   if(orderAt&&orderAt.field===f.field){box.open=true;if(f.by_hand)more.open=true;fill();setTimeout(()=>box.scrollIntoView({block:'start'}))}
  }
  orderAt=null
+}
+// How the records of each app find their CI. An app that only adds details says so.
+function howFound(root,rows){
+ const box=add(root,'details','','invbox');add(box,'summary','How the sources find their CI · '+rows.length)
+ for(const r of rows){
+  const p=add(box,'p');add(p,'strong',r.name);add(p,'span',r.on?(r.only?'only adds details':'connected'):'not connected','tag')
+  add(p,'small','Adds '+r.adds.join(', ')+'.','block')
+  add(p,'small',(r.only?'It completes a CI that has the same ':'It suggests the CI with the same ')+r.by.join(', or the same ')+(r.only?'. It never creates one.':'. If none fits, you can create one.')+' A person confirms the first time. After that it is recognised by '+r.known+'.','block')
+ }
 }
 // One line for a closed field: who fills it now, or who could.
 function fieldWord(f,all){

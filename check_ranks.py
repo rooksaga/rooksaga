@@ -72,6 +72,9 @@ assert "02:00:00:00:00:01" in f["mac"]["written"][0] and "UniFi" in f["mac"]["of
 # A detail that an administrator skips is not filled by this source.
 save("mapping",ref="pve_qemu",category="Virtual machine",fields={"memory_bytes":"Skip","cpu_count":"processor"})
 f = {r["field"]:r for r in allof("Virtual machine")["fields"]}; assert f["memory_bytes"]["by_hand"] and "Proxmox" in f["processor"]["order"] and f["cpu_count"]["by_hand"], (f["memory_bytes"],f["processor"])
+# Each source says how it finds its CI. One that only adds details never creates a CI.
+m = {r["name"]:r for r in allof("Virtual machine")["matching"]}; clients = next(r for n,r in m.items() if "Machines on a cable" in n); assert clients["only"] and clients["by"] == ["MAC address","IP address"] and not clients["on"], clients
+guests = next(r for n,r in m.items() if "Virtual machines" in n); assert not guests["only"] and guests["on"] and guests["by"] == ["MAC address","hardware ID","name"] and guests["known"] == "its machine number" and "Power" not in guests["adds"], guests
 # Assets have no order. The maker has a list, the model an app that knows the names.
 a = allof("assets"); g = {r["field"]:r for r in a["fields"]}; assert "agreed name for each maker" in g["maker"]["written"][0] and "SNMP" in g["maker"]["off"]+g["maker"]["offers"] and "order" not in g["maker"] and g["amount"]["offers"] == []
 assert [(h["name"],h["on"]) for h in a["helpers"]["model"]] == [("Device catalogue",False)]; switch("devicecatalogue",True); assert allof("assets")["helpers"]["model"][0]["on"]

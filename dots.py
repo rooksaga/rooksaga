@@ -405,7 +405,22 @@ def summary(state, facts, key):
         same = attribute(next(iter(signs(IDENTIFIES,{row["attribute"]:value})),("",str(value))))[1]
         result.setdefault((row["attribute"],same),dict(row,value=value,said=said,glance=entry.get("glance",0),
             note="the cable of "+(hosts[0] if hosts else "its host") if entry.get("through_host") and guest else ""))
+    # One recorded value, and no tool that is read now says the same. A list can have more than one, so it says nothing.
+    # A machine can have several network cards as well.
+    for name in {k for k,_ in result if not LIST[k].get("list") and LIST[k].get("identifies") != "mac"}:
+        mine = [r for (k,_),r in result.items() if k == name]
+        noted = [r for r in mine if r["recorded"]]
+        if len(noted) == 1 and not any(f["state"] == "seen" and attribute_same(name,f["value"],noted[0]["value"]) for f in facts.get(key,[]) if f["attribute"] == name):
+            for r in mine:
+                if not r["recorded"] and r["state"] == "seen":
+                    r["against"] = noted[0]["value"]
     return sorted(result.values(),key=lambda r:(r["glance"] or 99,r["attribute"],r["state"] != "seen"))
+
+
+def attribute_same(name, a, b):
+    """Whether two values of one attribute mean the same, however they are written."""
+    one = lambda v:signs(IDENTIFIES,{name:v}) or {str(agreed(name,readable(v)) if isinstance(v,str) else v).casefold()}
+    return bool(one(a) & one(b))
 
 
 def held(state, facts):
