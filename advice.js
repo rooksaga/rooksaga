@@ -39,11 +39,13 @@ async function adviceView(root,note=''){
  if(!root.isConnected)return
  openHere(root,d.odd.length)
  if(!d.odd.length)add(root,'p','No saved connection looks unusual.')
- const send=(r,answer,text)=>async()=>{try{const x=await api('/inventory/advice',{subject:r.subject,name:r.name,target:r.target,mark:r.mark,answer});root.replaceChildren();return adviceView(root,text(x))}catch(e){said.textContent=e.message;said.className='tag'}}
+ const send=(r,answer,text,more={})=>async()=>{try{const x=await api('/inventory/advice',{subject:r.subject,name:r.name,target:r.target,mark:r.mark,answer,...more});root.replaceChildren();return adviceView(root,text(x))}catch(e){said.textContent=e.message;said.className='tag'}}
  for(const r of d.odd){
   const el=add(root,'article');add(el,'h3',r.what);inWords(el,r.label,r.subject_name,r.target_name)
   const why=add(el,'div');add(why,'strong',r.title);add(why,'p',r.says);if(r.better)add(why,'p','Better: '+r.better.says,'good')
+  let name;if(r.ask){name=add(add(el,'label','Which application on '+r.ask.machine+' does it?'),'input');name.maxLength=120;name.value=r.ask.likely;if(r.ask.likely)add(name.parentElement,'small','Filled in from the name of the machine. Change it if it is another one.')}
   const row=add(el,'div','','tools')
+  if(r.ask)button(row,'Save the application',()=>missing([name])?0:send(r,'better',x=>'Saved · '+x.saved,{application:name.value.trim()})())
   if(r.do)button(row,r.do,send(r,'better',x=>x.saved?'Saved · '+x.saved:'Removed. Its history stays.'))
   button(row,'It is right like this',send(r,'fine',()=>'Noted. It is not shown again.'))
   for(const x of r.about.slice(0,r.rule==='circle'?8:1))button(row,'Open '+x.name,()=>show('Inventory','Items',x.item),'quiet')

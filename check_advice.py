@@ -94,6 +94,18 @@ assert ("Family photos","depends-on","north/box") not in edges() and ("Club webs
 assert [r["rule"] for r in show()["odd"]] == ["circle"]; press(odd["Club website supports Sign-in"],site,"supports",door,code=409)
 press(show()["odd"][0],attic,"depends on",door,code=422)
 
+# A service straight on a machine, and nothing says which application does it. A person says it once.
+wall = save(name="Club wall",category="Technical service"); film = save(name="grafana02",category="Virtual machine"); drawer = save(name="drawer",category="Storage system"); empty = save(name="annex",category="Virtual machine")
+dash = save(name="Monitoring",category="Technical service"); names |= {wall:"Club wall",film:"grafana02",drawer:"drawer",empty:"annex",dash:"Monitoring"}
+tie(dash,"depends on",film); tie(wall,"depends on",empty); tie(wall,"depends on",drawer)
+gaps = {r["what"]:r for r in show()["odd"] if r["rule"] == "missing"}
+assert {k:r["ask"]["likely"] for k,r in gaps.items()} == {"Monitoring depends on grafana02":"Grafana","Club wall depends on annex":""}, gaps
+press(gaps["Club wall depends on annex"],wall,"depends on",empty,code=422); assert ("Club wall","depends-on","annex") in edges()
+done = call("POST","/inventory/advice",dict(subject=dash,name="depends on",target=film,mark=gaps["Monitoring depends on grafana02"]["mark"],answer="better",application="Grafana")); assert done["saved"] == "Monitoring depends on Grafana, which runs on grafana02", done
+now = call("GET","/inventory"); made = next(k for k,i in now["item"].items() if i["name"] == "Grafana"); names[made] = "Grafana"
+assert now["item"][made]["category"] == "Software instance" and {("Monitoring","depends-on","Grafana"),("Grafana","runs-on","grafana02")} <= edges() and ("Monitoring","depends-on","grafana02") not in edges()
+press(gaps["Club wall depends on annex"],wall,"depends on",empty,"fine"); assert not [r for r in show()["odd"] if r["rule"] == "missing"]
+
 # Only people who may connect CIs decide. What an assistant suggests carries the same advice.
 call("POST","/inventory/advice/before",dict(subject=photos,name="depends on",target=box),403,"reader"); assert show("reader")["manager"] is False
 call("POST","/inventory/advice",dict(subject=photos,name="depends on",target=box,mark="x",answer="fine"),403,"reader")

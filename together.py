@@ -136,7 +136,7 @@ def title(state, c):
 
 def rows(state, c, responsible=True):
     """Everything that would be saved, as lines for a person. Prices and serial numbers are among them, so only administrators get these."""
-    from proposals import readable
+    from attributes import readable
     day = lambda text:f"{date.fromisoformat(text):%-d %B %Y}" if text else ""
     label, new, a, me = lambda kind,key:state[kind].get(key,{}).get("name","is gone"), c["new"], c["asset"], name_of(state,c)
     result = [("New CI",f"{new['name']} · {label('class',new['category'])}"),("Purpose",new["reason"]),("Place",new["place"] and label("place",new["place"]))] if new else [("CI",me)] if c["item"] else []

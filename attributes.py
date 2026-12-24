@@ -193,3 +193,17 @@ def register_attributes(app, identity):
     @app.get("/units.js")
     def script(user=Depends(identity)):
         return FileResponse("units.js", media_type="text/javascript")
+
+
+def readable(v, known):
+    if isinstance(v,bool):
+        return "yes" if v else "no"
+    if known.get("unit") == "byte" and isinstance(v,int):
+        base, names = (1024,("KiB","MiB","GiB","TiB")) if known.get("base") == 1024 else (1000,("KB","MB","GB","TB"))
+        size, name = float(v), "byte"
+        for n in names:
+            if size < base:
+                break
+            size, name = size/base, n
+        return f"{size:.1f}".removesuffix(".0")+" "+name
+    return f"{v} {known.get('unit') or ''}".strip()

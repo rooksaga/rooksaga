@@ -207,6 +207,11 @@ def propose_amend(connect, tenant, person, caller, kind, record, revision, chang
     return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:amend.package(db,tenant,state,kind,record,revision,changes,why))
 
 
+def propose_ci_change(connect, tenant, person, caller, item, revision, changes, reason, evidence):
+    """Other values for a CI, such as the hours in which it runs."""
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:amend.package_ci(state,item,revision,changes,why))
+
+
 def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence, contract=None):
     """What a person told their assistant about one thing, as one suggestion."""
     def package(db, state, why):
@@ -467,26 +472,12 @@ def simple(shown):
     return shown["kind"] == "change" and not any(shown.get(k) for k in ("note","same_name","warn","article","long","changed_meanwhile"))
 
 
-def readable(v, known):
-    if isinstance(v,bool):
-        return "yes" if v else "no"
-    if known.get("unit") == "byte" and isinstance(v,int):
-        base, names = (1024,("KiB","MiB","GiB","TiB")) if known.get("base") == 1024 else (1000,("KB","MB","GB","TB"))
-        size, name = float(v), "byte"
-        for n in names:
-            if size < base:
-                break
-            size, name = size/base, n
-        return f"{size:.1f}".removesuffix(".0")+" "+name
-    return f"{v} {known.get('unit') or ''}".strip()
-
-
 def for_card(shown):
     """The same facts as behind the link, as lines for a card. Of an article only the beginning."""
     rows = [*shown.get("means",[]),("Reason",shown.get("reason")),("Evidence",shown.get("evidence")),("Purpose",shown.get("purpose")),("Place",shown.get("place"))]
     for k,v in (shown.get("facts") or {}).items():
         known = attributes.LIST.get(k,{})
-        rows.append((known.get("label",k),readable(v,known)))
+        rows.append((known.get("label",k),attributes.readable(v,known)))
     rows += shown.get("rows") or []
     if shown["kind"] == "article":
         text = " ".join(shown["text"].split())
