@@ -9,6 +9,10 @@ from psycopg import sql
 import clock
 
 
+class Stopped(RuntimeError):
+    """A step of the database that did not work. It says the name of the file and nothing from the data."""
+
+
 def migrate(conn, until=None):
     """All steps that are missing. `until` stops after so many, for a restore that puts older rows in first."""
     conn.execute("SELECT pg_advisory_xact_lock(42101)")
@@ -32,7 +36,10 @@ def migrate(conn, until=None):
             if installed[number - 1] != (number, digest):
                 raise RuntimeError(f"Applied migration changed: {path.name}")
             continue
-        conn.execute(script.decode())
+        try:
+            conn.execute(script.decode())
+        except psycopg.Error as e:
+            raise Stopped(path.name) from e
         conn.execute("INSERT INTO schema_versions(version,digest) VALUES (%s,%s)", (number, digest))
 
 

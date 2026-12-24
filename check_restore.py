@@ -2,7 +2,8 @@
 import json
 import os
 from pathlib import Path
-import subprocess
+import shutil
+import tarfile
 import tempfile
 from unittest.mock import patch
 
@@ -129,13 +130,49 @@ try:
 
     def fails(db, until=None):
         if until is None:
-            raise RuntimeError("step")
+            raise migrate.Stopped("061.sql")
         real(db,until)
     try:
         with connect("rk_no6") as db:
             rescue.restore(file,secret,db,lambda db:None,fails,folders("rk_no6")); raise SystemExit("a failed step was not seen")
     except rescue.Refused as e:
-        assert "could not be converted" in str(e)
+        assert "could not be converted" in str(e) and "at the step 061.sql" in str(e), e
+    with connect("rk_no6") as db:
+        assert db.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'").fetchone()[0] == 0
+    # A step that does not work says its name and nothing from the data.
+    with tempfile.TemporaryDirectory() as d, patch.object(migrate,"__file__",d+"/migrate.py"), connect("rk_no6") as db:
+        Path(d,"001.sql").write_text("SELECT 1/(length('made up secret')-14);")
+        try:
+            migrate.migrate(db); raise SystemExit("a step that fails was not seen")
+        except migrate.Stopped as e:
+            assert str(e) == "001.sql"
+        db.rollback()
+
+    # A kept build stands between this backup and the present version. It is named, and nothing is written before.
+    kept = [dict(step="058.sql",version="0.0.5",image="kept"),dict(step="060.sql",version="0.0.6",image="later")]
+    with patch.object(rescue,"steps",lambda:every[:before]):
+        old_file = save("rk_old",old)
+    for bridges,word in ((kept,"kept"),(kept[1:],"later"),([dict(kept[0],step="056.sql")],None),([dict(kept[0],step="099.sql")],None)):
+        with patch.object(rescue,"bridges",lambda:bridges):
+            name = fresh("rk_way"); shutil.rmtree(work/name,ignore_errors=True)
+            try:
+                back(old_file,name); assert word is None, "it did not take the kept build"
+            except rescue.Older as e:
+                assert e.args[0]["image"] == word
+                with connect(name) as db:
+                    assert not rescue.tables(db)
+
+    # A sample of each release, with invented data. Every later version brings all of them back, with the same counts.
+    samples = sorted(Path("/samples").glob("*.tar.gz")); assert samples, "the samples are missing"
+    for n, file in enumerate(samples):
+        with tarfile.open(file) as tar:
+            end, about = (json.load(tar.extractfile(x)) for x in ("end.json","about.json"))
+        name = fresh(f"rk_sample{n}"); did, _ = back(file,name,None)
+        assert file.name.startswith(f"rooksaga-{about['version']}-") and did["rows"] == sum(v["rows"] for v in end["tables"].values()) > 500, file.name
+        with connect(name) as db:
+            now = {t:db.execute(f'SELECT count(*) FROM "{t}"').fetchone()[0] for t in end["tables"]}
+        assert now == {t:v["rows"] for t,v in end["tables"].items()}, file.name
+    print(f"{len(samples)} samples of earlier versions come back")
     print("Backups come back")
 finally:
     with connect(autocommit=True) as db:

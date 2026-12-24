@@ -12,7 +12,10 @@ file opens without Rooksaga too:  age -d -i recovery-key.txt FILE | tar x
   end.json            rows and checksums, last. Without it a backup is not complete
 
 A restore makes the database with the same numbered steps up to the version of the backup, puts the rows in and then takes the steps
-that came later. So an older backup is converted by the steps that every update takes."""
+that came later. So an older backup is converted by the steps that every update takes.
+
+Before a step that does more than add, the last build is kept for good, and bridges.json names it. A backup that is older than such a
+build goes through it first: restore.sh starts it without a network, and it makes a newer backup out of the old one."""
 from datetime import datetime, timezone
 from hashlib import sha256
 import io
@@ -27,6 +30,7 @@ import threading
 
 from psycopg import sql
 
+from migrate import Stopped
 import vault
 
 FORMAT, PART = 1, 4*1024*1024
@@ -42,6 +46,15 @@ SECRET = re.compile(r"AGE-SECRET-KEY-1[A-Z0-9]{58}")
 
 class Refused(ValueError):
     """Said to a person as it stands. It never holds a key or a row."""
+
+
+class Older(Exception):
+    """The backup has to go through a kept build first."""
+
+
+def bridges():
+    """The builds that are kept, each with the step that came after it."""
+    return json.loads((Path(__file__).parent/"bridges.json").read_text())
 
 
 def steps():
@@ -183,6 +196,10 @@ def restore(source, secret, db, provision, migrate, folders):
         raise Refused(f"This backup is from the newer version {about['version']}. Install that version or a later one, and restore again.")
     if about["steps"] != mine[:len(about["steps"])]:
         raise Refused(f"The database of version {about['version']} was made in another way than this version knows.")
+    # A kept build knows every step before the major one. A backup that has them all already needs no bridge.
+    first = next((b for b in sorted(bridges(),key=lambda b:b["step"]) if len(about["steps"])+1 < int(b["step"][:3]) <= len(mine)),None)
+    if first:
+        raise Older(first)
     migrate(db,len(about["steps"]))
     known = tables(db)
     db.execute(sql.SQL("TRUNCATE {} RESTART IDENTITY").format(sql.SQL(",").join(map(sql.Identifier,known))))
@@ -247,7 +264,8 @@ def restore(source, secret, db, provision, migrate, folders):
     try:
         migrate(db)
     except Exception as e:
-        raise Refused(f"The data of version {about['version']} could not be converted. Nothing was restored. The reason: {type(e).__name__}") from e
+        where = f"at the step {e}" if isinstance(e,Stopped) else f"with {type(e).__name__}"
+        raise Refused(f"The data of version {about['version']} could not be converted. It stopped {where}. Nothing was restored.") from e
     # A copy must not write into the backups of the installation that it came from, or clean up there. A person turns it on again.
     db.execute("""INSERT INTO rescue_event(tenant,action,body,actor) SELECT tenant,'target',body||'{"on":false,"restored":true}','restore' FROM
         (SELECT DISTINCT ON (tenant) * FROM rescue_event WHERE action='target' ORDER BY tenant,id DESC) t WHERE body->>'on'='true'""")
@@ -358,14 +376,27 @@ def register_rescue(app, identity, connect):
                                  headers={"Content-Disposition":f'attachment; filename="{name}"',"Cache-Control":"no-store"})
 
 
-def command():
-    """Used by restore.sh: the key comes on the standard input, the file lies in /restore."""
+def command(bridge=False):
+    """Used by restore.sh: the key comes on the standard input, the file lies in /restore. As a bridge it makes a newer backup of it,
+    which lies there for a moment and is not encrypted."""
     import clock
     import migrate as steps_of
     where = Path("/restore")
     secret = SECRET.search(sys.stdin.read().upper())
     with clock.plain() as db:
-        did = restore(where/"backup.age",secret and secret.group(),db,steps_of.provision,steps_of.migrate,dict(private=vault.folder(),key=Path(vault.PLACE)))
+        try:
+            did = restore(where/"backup.age",secret and secret.group(),db,steps_of.provision,steps_of.migrate,dict(private=vault.folder(),key=Path(vault.PLACE)))
+        except Older as e:
+            (where/"bridge").write_text(e.args[0]["image"])
+            print(f"This backup is older than a major change. It goes through version {e.args[0]['version']} first.")
+            sys.exit(3)
+        if bridge:
+            db.commit()
+            os.environ.update(did["settings"])
+            with open(os.open(where/"next",os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as f:
+                f.writelines(sealed(None,clock.plain,whole=did["whole"]))
+            print(f"Version {build()['version']} converted {did['rows']} rows and {did['files']} private files.")
+            return
         with open(os.open(where/"settings.env",os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o644),"w") as f:
             f.writelines(f"{k}='{v}'\n" for k,v in did["settings"].items() if "'" not in v and "\n" not in v)
     print(f"Restored: version {did['version']} from {did['made']}, {did['rows']} rows in {did['tables']} tables, {did['files']} private files.")
@@ -377,6 +408,6 @@ def command():
 
 if __name__ == "__main__":
     try:
-        command()
+        command(sys.argv[1:] == ["bridge"])
     except Refused as e:
         sys.exit(str(e))

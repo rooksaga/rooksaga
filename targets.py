@@ -258,6 +258,9 @@ class Target:
             """What fails while the backup is made is not the fault of the target."""
             try:
                 yield from pieces
+            except GeneratorExit:
+                # The target stopped, and nobody wants the rest. That is no fault of the backup.
+                raise
             except BaseException as e:
                 ours.append(e)
                 raise

@@ -25,6 +25,7 @@
 !inventory_guide.json
 !exchange.py
 !knowledge.json
+!bridges.json
 !adapters/*.json
 !model/catalog.json
 !model/makers.json

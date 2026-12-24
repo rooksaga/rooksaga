@@ -12,6 +12,7 @@ __pycache__/
 *.age
 *.tgz
 *.tar.gz
+!/samples/*.tar.gz
 *.sqlite*
 *.pem
 *.key
