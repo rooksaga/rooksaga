@@ -174,6 +174,23 @@ with patch.object(integrations,"REGISTRY",tools), patch.object(integrations,"cur
     with patch.object(dots,"HOUR",dots.timedelta(0)), patch.object(dots,"later",lambda c,t:started.append(t)):
         assert call("GET","/inventory/dots/"+camera)["reading"] is True and started == [tenant]
     assert call("GET","/inventory/dots/"+camera)["reading"] is False
+    # Something is saved while a reading runs that began before. One more reading follows, and only one, however many ask.
+    import threading, time
+    inside, go, n, real = threading.Event(), threading.Event(), rows()[0], dots.read
+
+    def slow(feed):
+        inside.set(); assert go.wait(20)
+        return real(feed)
+    with patch.object(dots,"read",slow):
+        dots.later(connect,tenant); assert inside.wait(20)
+        for _ in range(5):
+            dots.later(connect,tenant)
+        go.set()
+        for _ in range(200):
+            if rows()[0] >= n+2 and not dots._queued:
+                break
+            time.sleep(.05)
+        assert dots.refresh(connect,tenant) and rows()[0] == n+3, "a change that was saved during a reading was lost"
     with connect() as db:
         assert not dots.stored(db,"far-"+tenant), "each organization has its own"
     assert call("GET","/inventory")["revision"] == before, "the inventory itself was changed"
