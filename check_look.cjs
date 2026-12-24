@@ -179,6 +179,9 @@ async function habits(b){
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/both.png',fullPage:true})
   await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s2')say('One decision','does not send what was shown')
   await p.goto(url+'/open/22222222-2222-4222-8222-222222222222',{waitUntil:'networkidle'});await p.locator('h2:text-is("Nothing to decide here")').waitFor()
+  // The link that an assistant gives to an article opens the article.
+  const read=await p.evaluate(async()=>(await api(docsURL)).published[0]);if(!read)say('Link to an article','there is no published article to try')
+  else{await p.goto(url+'/open/'+read.article,{waitUntil:'networkidle'});await p.locator('article h2').filter({hasText:read.title}).first().waitFor({timeout:8000}).catch(()=>say('Link to an article','does not open “'+read.title+'”'))}
   await p.goto(url+'/open/tasks',{waitUntil:'networkidle'});await p.locator('h1:text-is("My tasks")').waitFor()
   await p.context().close()}
  // A question belongs to the page, and only Continue is a yes.

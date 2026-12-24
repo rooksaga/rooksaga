@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
 from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
 import agents
 import groups
 import logs
@@ -144,6 +145,36 @@ async def main():
             zones = []
             with patch.object(mypage,"zone_of",lambda c,t,account:"Pacific/Kiritimati" if account == SKY else None), patch.object(clock,"offset",lambda now=None:zones.append(str(clock.zone())) or "UTC"):
                 await ask(mine,"list_gaps"); assert zones[-1] == "Pacific/Kiritimati"; await ask(small,"list_gaps"); assert zones[-1] == "UTC", zones
+            # A member who only reads asks in everyday words, from the own assistant. No model of Rooksaga takes part.
+            shelf = call("POST","/knowledge/libraries",dict(name="Club guide",description="How things work",contact="Call Robin at the shed"))["library"]
+            warm = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Turn on the heater",markdown="# When it is cold\nWarning: keep the door shut.\n\n1. Press the red button.\n2. Wait for the green light.",steward=robin,links=[]))["article"]
+            call("POST",f"/knowledge/articles/{warm}/library",dict(before="00000000-0000-4000-8000-000000000002",library=shelf))
+            from apps import openrouter
+            with patch.object(openrouter,"generate",side_effect=AssertionError("Reading must not call a model")):
+                for said in ("It is cold in the dome, what do I do?","How do the heaters work?","turn on the heater"):
+                    found = await ask(small,"search",text=said); assert warm in [r["id"] for r in found["results"][:3]] and "answer" not in found, (said,found)
+                assert "come closest" in (await ask(small,"search",text="How do the heaters work?"))["match"] and "match" not in await ask(small,"search",text="heater")
+                told = await ask(small,"get_article",id=warm)
+                assert (told["title"],told["library"],told["contact"]) == ("Turn on the heater","Club guide","Call Robin at the shed") and "Add no step" in told["how"] and told["page"] == "https://club.example.org/open/"+warm, told
+                # Without an article it says so and names whom to ask, also if a CI fits.
+                none = await ask(small,"search",text="How do I bake bread?"); assert none["results"] == [] and "do not guess" in none["answer"] and none["contacts"] == [dict(library="Club guide",contact="Call Robin at the shed")]
+                spare = save("item",name="Telescope mount",category="Host"); bare = await ask(small,"search",text="How do I use the telescope?")
+                assert [r["id"] for r in bare["results"]] == [spare] and "No article explains this" in bare["answer"] and bare["contacts"]
+                # Only published articles, and a serial number only for the assistant of an administrator.
+                call("POST","/knowledge/articles",dict(revision=0,status="draft",title="Secret kettle",markdown="Not checked.",steward=robin,links=[]))
+                assert (await ask(small,"search",text="kettle"))["results"] == []
+                with connect() as db:
+                    reading = db.execute("INSERT INTO fact_reading(tenant,sources) VALUES (%s,%s) RETURNING id",(tenant,Jsonb({"Sky network":1}))).fetchone()["id"]
+                    for name,value in (("serial","SN-4711"),("web_addresses","stars.example.org")):
+                        db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,%s,%s,'Sky network','same name','seen',%s)",(tenant,spare,name,Jsonb(value),reading))
+                assert (await ask(small,"search",text="SN-4711"))["results"] == [] and [r["id"] for r in (await ask(mine,"search",text="SN-4711"))["results"]] == [spare]
+                assert [r["id"] for r in (await ask(small,"search",text="stars.example.org"))["results"]] == [spare]
+                loose = await ask(small,"search",text="What is stars.example.org?"); assert [r["id"] for r in loose["results"]] == [spare]
+                # Other things may share a part of the name. The whole address counts, and what fits only loosely comes with the contact.
+                save("item",name="Stars example",category="Host"); again_ = await ask(small,"search",text="Who looks after stars.example.org?")
+                assert [r["id"] for r in again_["results"]] == [spare] and "If none is" in again_["match"] and again_["contacts"], again_
+            rules_ = {t["name"]:t for t in (await rpc(small,"tools/list")).json()["result"]["tools"]}
+            assert all(rules_[n]["description"].startswith("Use this when") and rules_[n]["annotations"]["readOnlyHint"] for n in ("search","get_article"))
             # Log messages: the assistant of an administrator, as long as this person is one.
             assert (await ask(mine,"read_log",id=dome,minutes=1440))["rows"][0]["text"] == "Disk is full" and asked == [(dome,1440,"assistant:"+SKY)]
             assert "does not include" in await ask(small,"read_log",id=dome) and len(asked) == 1
