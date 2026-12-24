@@ -167,17 +167,16 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     resources[2].update(maxcpu=4)
     assert post(apply,dict(batch,proof=post(scan,{})["batch"]))["applied"]==1
     assert len(state()["item"])==3
-    # New details of a CI that is known: one task says what is new, and one button takes it over. Only what the person saw, and nothing else.
-    told=lambda:[t for t in client.get("/tasks").json()["tasks"] if t.get("details")]
-    resources[2].update(maxcpu=6); post(scan,{}); task,=told()
-    value,=task["changes"][0]["values"]; assert value==dict(attribute="cpu_count",before=4,after=6) and "still the same as before" in task["ask"]
-    take=dict(task["details"],version=task["version"]); details="/inventory/details"
-    client.auth=("reader",login); post(details,take,403); client.auth=("guide",login)
-    post(details,dict(take,version="0"*32),409); post(details,dict(take,refs=["x"]),409)
-    resources[2].update(maxcpu=8); post(details,take,409); assert len(state()["item"])==3
-    post(scan,{}); task,=told(); post(details,take,409); take=dict(task["details"],version=task["version"])
-    assert post(details,take)==dict(applied=1,left=0) and not told() and post(scan,{})["rows"][2]["unchanged"]
-    post(details,take,409); resources[2].update(maxcpu=4); assert post(apply,dict(batch,proof=post(scan,{})["batch"]))["applied"]==1
+    # New details of a CI that is known: one card says what changes, and one answer takes it over. Only what the person saw, and nothing else.
+    told=lambda:[t for t in client.get("/tasks").json()["tasks"] if t["key"].startswith("details:")]
+    resources[2].update(maxcpu=6); post(scan,{}); task,=told(); card,=task["cards"]
+    assert card["values"]==[dict(attribute="cpu_count",before=4,after=6)] and "with 1 change?" in task["title"] and "same as before" in task["ask"],task
+    say=lambda **more:dict(task=task["key"],replies=[dict(card=card["id"],version=card["version"],answer="accept",**more)]); answer="/tasks/answer"
+    client.auth=("reader",login); post(answer,say(),403); client.auth=("guide",login)
+    resources[2].update(maxcpu=8); post(answer,say(),409); assert len(state()["item"])==3
+    post(scan,{}); post(answer,say(),409); task,=told(); card,=task["cards"]
+    assert post(answer,say())["said"].endswith("is updated.") and not told() and post(scan,{})["rows"][2]["unchanged"]
+    post(answer,say(),409); resources[2].update(maxcpu=4); assert post(apply,dict(batch,proof=post(scan,{})["batch"]))["applied"]==1
     # A second cluster next to the first one.
     second=dict(cluster="harbor",endpoint="https://harbor.invalid:8006",token_id="reader@pve!harbor",secret=other)
     def link(body,status=200):

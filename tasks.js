@@ -17,15 +17,6 @@ function openTask(t,boss){
  if(t.page==='Graph')return show('Graph',{page:'Reconciliation'})
  if(t.page)return show(t.page)
 }
-// What a source says now and did not say before. What is new for many stands in one line, a changed value with both.
-function changesOf(el,changes){
- const list=add(el,'ul','','plain'),more={},moved=[]
- for(const c of changes)for(const v of c.values){if(v.before==null)(more[v.attribute]||=[]).push([c,v]);else moved.push([c,v])}
- const say=([c,v],named)=>(named?c.name+' · ':'')+measure.label(v.attribute)+' '+(v.before==null?measure.shown(v.attribute,v.after)+' (new)':measure.shown(v.attribute,v.before)+' → '+(v.after==null?'no longer reported':measure.shown(v.attribute,v.after)))
- const lines=[...Object.entries(more).map(([k,rows])=>rows.length===1?say(rows[0],changes.length>1):measure.label(k)+' · new for '+rows.length+' CIs'),...moved.slice(0,4).map(x=>say(x,changes.length>1)),...(moved.length>4?['and '+(moved.length-4)+' more']:[])]
- for(const line of lines)add(list,'li',line)
- if(changes.length>1){const all=add(el,'details');add(all,'summary','Show all '+changes.length);const rows=add(all,'ul','','plain');for(const c of changes)add(rows,'li',c.name+' · '+c.values.map(v=>say([c,v])).join(', '))}
-}
 async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
@@ -35,7 +26,7 @@ async function tasksView(root,note='',choice={}){
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  const day=t=>measure.day(t)
- const names={question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'Discovery',connection:'Suggested relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))
@@ -63,15 +54,52 @@ async function tasksView(root,note='',choice={}){
   const el=add(box,'article')
   add(el,'small',names[t.kind]+(t.since?(t.overdue?' · due ':' · since ')+day(t.since):'')+(t.services?' · affects '+t.services+(t.services===1?' service':' services'):''),t.overdue?'bad':'')
   add(el,'h2',t.title,'small')
-  add(el,'p',t.ask)
+  if(t.cards&&(t.cards.length>1||!d.manager||t.offer))add(el,'p',t.ask)
+  else if(!t.cards)add(el,'p',t.ask)
   if(t.note)add(el,'p','Note · '+t.note)
-  if(t.changes?.some(c=>c.values.length))changesOf(el,t.changes)
   if(t.offer)add(el,'p',t.offer.by+' thinks that this is yours'+(t.offer.lasting?', from now on':'')+(t.offer.note?': '+t.offer.note:'.'),'tag')
   if(t.refused)add(el,'p',t.refused+'.','tag')
-  if(!t.offer)add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
+  if(!t.offer&&!t.cards)add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
   if(t.taken)add(el,'p',t.you_took?'You work on this.':t.taken_name+' works on this.','good')
   const said=add(el,'p');said.setAttribute('role','alert')
+  if(t.cards)return decide(el,t,said)
   const row=add(el,'div','','tools')
+  rest(el,t,said,row)
+ }
+ // The decision itself, on the card. Many of one kind stand in one list, each one opens where it is.
+ function decide(el,t,said){
+  // Three answers stand in front. Everything about who does it, and when, is one line below.
+  const one=t.cards.length===1,extra=document.createElement('details'),other=(add(extra,'summary',t.mine?'Not now, or not me':'Goes to '+t.for),add(extra,'p',(t.mine?'Why you: ':'')+t.why+'.','who'),add(extra,'div','','tools'))
+  extra.className='other'
+  let left=t.cards.length
+  // The others of this list still wait, so the task is a new version of itself.
+  const saved=async(at,text,answers)=>{
+   savedLine(at,text,answers,again)
+   if(--left<=0)extra.remove()
+   try{const now=(await api('/tasks')).tasks;countTasks(now);t.version=now.find(x=>x.key===t.key)?.version||t.version}catch{}
+  }
+  if(one){decisionCard(el,t.cards[0],{task:t.key,boss:d.manager,done:(text,answers)=>saved(el,text,answers)});el.append(extra);return rest(extra,t,said,other)}
+  const clear=t.cards.filter(c=>c.sure),top=add(el,'div','','tools')
+  if(d.manager&&clear.length>1){
+   const all=button(top,clear.length===t.cards.length?'Accept all '+clear.length:'Accept the '+clear.length+' clear ones',async()=>{
+    all.disabled=true
+    try{const x=await api('/tasks/answer',{task:t.key,replies:clear.map(c=>({card:c.id,version:c.version,answer:'accept'}))})
+     if(clear.length===t.cards.length)saved(el,x.said,x.answers),left=0,extra.remove()
+     else await again(x.said)
+    }catch(e){said.textContent=e.message;all.disabled=false}
+   },'primary')
+  }
+  if(d.manager)button(top,t.key==='connections'?'Look at them as a list':'Decide in a list',()=>t.key==='connections'?show(t.page):openTask(t,true))
+  const list=add(el,'div','','cards')
+  for(const c of t.cards){
+   const box=add(list,'details');add(box,'summary',c.question.replace(/ Is that right\?$/,''))
+   const inside=add(box,'div')
+   box.ontoggle=()=>{if(box.open&&!inside.childElementCount)decisionCard(inside,c,{task:t.key,boss:d.manager,first:false,done:(text,answers)=>{const line=add(document.createElement('div'),'article');box.replaceWith(line);top.querySelector('.primary')?.remove();saved(line,text,answers)}})}
+  }
+  el.append(extra);rest(extra,t,said,other)
+ }
+ // What every task can: take it over, pass it on, put it off.
+ function rest(el,t,said,row){
   const act=(text,work)=>async()=>{
    for(const b of row.querySelectorAll('button'))b.disabled=true
    try{await work();await again(text)}
@@ -83,8 +111,8 @@ async function tasksView(root,note='',choice={}){
    return
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||['feedback','owned','restore'].includes(t.kind)
-  if(t.details&&d.manager)button(row,t.count===1?'Accept':'Accept all '+t.count,act('Saved.',()=>api('/inventory/details',{...t.details,version:t.version})),'primary')
-  if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':t.details?'Look at each':'Decide',()=>openTask(t,d.manager),t.details?'':'primary')
+  if(t.cards);
+  else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only administrators can open drafts for now.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
@@ -118,6 +146,7 @@ async function tasksView(root,note='',choice={}){
    button(line,'Take it back',async()=>{try{await api('/handover/'+t.passed.id,{answer:'withdrawn'});await again('It is with you again.')}catch(e){message.textContent=e.message}})
   }
  }
+ latelyList(body,d.lately,again)
  if(d.manager)button(body,'Who gets tasks that belong to nobody',()=>show('Tasks'),'quiet')
 }
 // Settings: the group that gets tasks without a responsible person.

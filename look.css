@@ -100,6 +100,12 @@ article article{padding:14px 0 0;border-radius:0;background:none;border-top:1px 
 .listhead{margin:0 0 18px}.sheet[open]{position:fixed;inset:0 0 0 auto;width:min(600px,100vw);max-width:none;height:100dvh;max-height:none;margin:0;padding:0 28px 40px;overflow:auto;border:0;border-radius:18px 0 0 18px;background:var(--ground);color:var(--ink)}
 .sheethead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 -28px 12px;padding:20px 28px 14px;border-bottom:1px solid var(--rule);background:var(--ground)}.sheethead h2{margin:0}.wrong{display:block;margin-top:6px;color:var(--bad);font-weight:600}[aria-invalid=true]{border-color:var(--bad)}
 .crumb{padding:0;margin:-14px 0 2px;text-decoration:none}
+/* What is recorded now and what would be saved. */
+.vals{width:100%;margin:12px 0;border-collapse:collapse}.vals :is(th,td){padding:9px 10px;border-top:1px solid var(--rule);text-align:left;vertical-align:top;overflow-wrap:anywhere}.vals thead th{border:0;font-size:var(--small);font-weight:500;color:var(--soft)}
+.vals tbody th{width:30%;padding-left:0;font-weight:500;color:var(--soft)}.vals thead th:first-child{padding-left:0}.vals .to{width:44%;background:var(--pick);color:var(--ink);font-weight:600}.vals thead .to{border-radius:10px 10px 0 0}.vals small{display:block;margin-top:3px;font-weight:400}
+.join{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:14px 0;text-align:center}.join b{padding:12px 8px;border:1px solid var(--rule);border-radius:12px;background:var(--ground)}.join span{color:var(--act);font-size:var(--small);font-weight:600}
+.who{font-size:var(--small);color:var(--soft)}.cards>details{margin:0;border-top:1px solid var(--rule)}.cards>details[open]{padding-bottom:14px}.cards summary{font-weight:600}.other{margin:6px 0 -12px}.other>summary{color:var(--soft)}.other>summary::before{color:var(--soft)}
+.saved,.lately{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}article.saved{margin:0 0 16px;padding:10px 20px;border:0;border-radius:14px;background:var(--pick)}.lately{border-top:1px solid var(--rule);font-weight:400}.lately p{margin:10px 0}.lately small{display:block}
 .decision{padding-top:12px;border-top:1px solid var(--rule)}
 .tag{display:inline-block;font-size:var(--small);font-weight:600;color:var(--care)}p.tag{display:block;font-size:var(--text)}
 .good{color:var(--ink);font-weight:600}.good:empty{display:none}.bad{color:var(--bad);font-weight:600}.blue{color:var(--soft)}

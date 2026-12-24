@@ -70,7 +70,7 @@ OTHERS=[(LABELS[p],k,rule) for p,app in APPS.items() if p!="node64" for k,rule i
 ALL_DEFAULTS={**DEFAULTS,**{k:CATALOG["classes"][rule["class"]]["label"] for _,k,rule in OTHERS}}
 ALL_FEEDS={**FEEDS,**{k:label+" / "+rule["feed"] for label,k,rule in OTHERS}}
 # What stays the same when only the state or the care of an item changes.
-KEPT = ("name", "category", "place", "fields", "reason", "service", "care")
+KEPT = ("name", "category", "place", "fields", "reason", "service", "care", "corrected")
 KINDS = ["class", "place", "item", "relation", "source", "link", "policy", "mapping"]
 # Worked out for each preview and never saved with a source.
 PREVIEW_ONLY = ("matches","match_reasons","priorities","match_priorities","renamed","linked","unchanged",
@@ -112,6 +112,8 @@ class Change(BaseModel):
     party: str = Field(default="", max_length=36)
     # Retire it although points are open. They are kept with the state, so nobody forgets them.
     anyway: bool = False
+    # Attributes where the person is right and the source is not.
+    corrected: list[str] = Field(default_factory=list, max_length=80)
     care: Care | None = None
     guide: list[str] | None = Field(default=None, min_length=3, max_length=3)
 
@@ -174,32 +176,76 @@ def primary(state,category,field):
     return leader(lineage,field)
 
 
-def resolve(state):
-    grouped = {key: {} for key in state["item"]}
-
-    def add(key, feed, row, ref):
-        for field, value in row["fields"].items():
+def judged(state, item, rows):
+    """What each attribute of one CI is, from everything that was said about it. rows: (feed, what was said, its ref)."""
+    grouped, result = {}, {}
+    for feed,row,ref in rows:
+        for field,value in row["fields"].items():
             name = agreed(field,value) or value
-            grouped[key].setdefault(field, []).append(dict(feed=feed, value=name,
+            grouped.setdefault(field, []).append(dict(feed=feed, value=name,
                 ref=ref, observed=row["observed"], actor=row["actor"], **({"said":value} if name != value else {})))
+    for field, facts in grouped.items():
+        # A person corrected what the source says about this CI. That counts more than who usually leads.
+        own = field in item.get("corrected",()) and any(f["feed"] == "Manual" for f in facts)
+        priority = "Manual" if own else primary(state,item["category"],field)
+        chosen = [f for f in facts if f["feed"] == priority]
+        best = chosen or [f for f in facts if f["feed"] == "Manual"] or facts
+        unique = len({digest(f["value"]) for f in best}) == 1
+        result[field] = dict(priority=priority, facts=facts,
+            value=best[0]["value"] if unique else None, provisional=not chosen,
+            conflict=len({digest(f["value"]) for f in facts}) > 1)
+    return result
 
-    for key, item in state["item"].items():
-        add(key, "Manual", item, key)
+
+def resolve(state):
+    said = {key: [("Manual",item,key)] for key,item in state["item"].items()}
     for ref, link in state["link"].items():
         if link["target"]:
             source = state["source"][ref]
-            add(link["target"], source["feed"], source, ref)
-    for key, fields in grouped.items():
-        item = state["item"][key]
-        item["resolved"] = {}
-        for field, facts in fields.items():
-            priority = primary(state,item["category"],field)
-            chosen = [f for f in facts if f["feed"] == priority]
-            best = chosen or [f for f in facts if f["feed"] == "Manual"] or facts
-            unique = len({digest(f["value"]) for f in best}) == 1
-            item["resolved"][field] = dict(priority=priority, facts=facts,
-                value=best[0]["value"] if unique else None, provisional=not chosen,
-                conflict=len({digest(f["value"]) for f in facts}) > 1)
+            said[link["target"]].append((source["feed"],source,ref))
+    for key, rows in said.items():
+        state["item"][key]["resolved"] = judged(state,state["item"][key],rows)
+
+
+def propose(state, appstate, provider, rows, index):
+    """What each record would mean here: its class and attributes in our words, and which CIs it could be."""
+    proposals = []
+    for row in rows:
+        key = row["source"]
+        rule = state["mapping"].get(key, {})
+        category = rule.get("category", appstate["settings"].get(key, ALL_DEFAULTS[key]))
+        if category == "Skip":
+            continue
+        names = rule.get("fields", {})
+        raw = row["fields"]
+        fields = {names.get(k,k):v for k,v in raw.items() if names.get(k) != "Skip"}
+        require(len(fields) == sum(names.get(k) != "Skip" for k in raw),
+                "Two fields map to the same attribute. Review mappings.")
+        mapped = dict(row,raw=raw,fields=fields,feed=FEEDS[key] if provider=="node64" else LABELS[provider],category=category,
+                      place=rule.get("place",""))
+        reasons=candidates(index,row["name"],{**raw,**fields})
+        if key in LINK_ONLY:
+            # An address says which machine it is, a name does not. Anything else on the network is nobody's business here.
+            reasons={k:why for k,why in reasons.items() if {"MAC","IP address"} & set(why) and "Compute" in parents(state["class"],state["item"][k]["category"])}
+            if not reasons and not state["link"].get(row["ref"]):
+                continue
+        old = state["source"].get(row["ref"], {})
+        part = reviewed_part(mapped,names)
+        proof = digest(part)
+        linked = state["link"].get(row["ref"], {}).get("target")
+        effective=state["item"][linked]["category"] if linked else category
+        shown=state_fields(key,names)
+        # Compare the saved record itself. An older saved proof still included state.
+        same=bool(linked and old) and digest(reviewed_part({k:old.get(k) for k in mapped},names))==proof
+        proposals.append(dict(mapped,proof=proof,matches=list(reasons),match_reasons=reasons,linked=linked,
+                              priorities={f:primary(state,effective,f) for f in fields},
+                              match_priorities={target:{f:primary(state,state["item"][target]["category"],f)
+                                                for f in fields} for target in reasons},
+                              renamed=bool(linked and old.get("name")!=row["name"]),
+                              unchanged=same,
+                              state={f:v for f,v in fields.items() if f in shown},
+                              saved={f:v for f,v in old.get("fields",{}).items() if linked and f in shown}))
+    return proposals
 
 
 def preview(state, appstate,provider="node64",connection="",got=None):
@@ -245,43 +291,8 @@ def preview(state, appstate,provider="node64",connection="",got=None):
             before = state["source"].get(row["ref"],{}).get("raw",{})
             row["fields"].update({k:before[k] for k in LEARNED.get(row["source"],()) if k in before})
     index=index_inventory(state)
-    judged=runs.judge(state,provider,connection,rows,status)
-    proposals = []
-    for row in rows:
-        key = row["source"]
-        rule = state["mapping"].get(key, {})
-        category = rule.get("category", appstate["settings"].get(key, ALL_DEFAULTS[key]))
-        if category == "Skip":
-            continue
-        names = rule.get("fields", {})
-        raw = row["fields"]
-        fields = {names.get(k,k):v for k,v in raw.items() if names.get(k) != "Skip"}
-        require(len(fields) == sum(names.get(k) != "Skip" for k in raw),
-                "Two fields map to the same attribute. Review mappings.")
-        mapped = dict(row,raw=raw,fields=fields,feed=FEEDS[key] if provider=="node64" else LABELS[provider],category=category,
-                      place=rule.get("place",""))
-        reasons=candidates(index,row["name"],{**raw,**fields})
-        if key in LINK_ONLY:
-            # An address says which machine it is, a name does not. Anything else on the network is nobody's business here.
-            reasons={k:why for k,why in reasons.items() if {"MAC","IP address"} & set(why) and "Compute" in parents(state["class"],state["item"][k]["category"])}
-            if not reasons and not state["link"].get(row["ref"]):
-                continue
-        old = state["source"].get(row["ref"], {})
-        part = reviewed_part(mapped,names)
-        proof = digest(part)
-        linked = state["link"].get(row["ref"], {}).get("target")
-        effective=state["item"][linked]["category"] if linked else category
-        shown=state_fields(key,names)
-        # Compare the saved record itself. An older saved proof still included state.
-        same=bool(linked and old) and digest(reviewed_part({k:old.get(k) for k in mapped},names))==proof
-        proposals.append(dict(mapped,proof=proof,matches=list(reasons),match_reasons=reasons,linked=linked,
-                              priorities={f:primary(state,effective,f) for f in fields},
-                              match_priorities={target:{f:primary(state,state["item"][target]["category"],f)
-                                                for f in fields} for target in reasons},
-                              renamed=bool(linked and old.get("name")!=row["name"]),
-                              unchanged=same,
-                              state={f:v for f,v in fields.items() if f in shown},
-                              saved={f:v for f,v in old.get("fields",{}).items() if linked and f in shown}))
+    verdict=runs.judge(state,provider,connection,rows,status)
+    proposals=propose(state,appstate,provider,rows,index)
     placements=[]
     if provider=="proxmox":
         hosts={r["external"]:r["linked"] for r in proposals if r["source"]=="pve_nodes" and steady(state,r)}
@@ -300,7 +311,7 @@ def preview(state, appstate,provider="node64",connection="",got=None):
     if provider=="node64":
         more+=websites.connect(state,index,proposals)
     placements,refused=wiring.wanted(state,wiring.mark(placements+more))
-    return {"rows":proposals, "status":status, "revision":state["revision"],"placements":placements,"refused":refused,"judged":judged,
+    return {"rows":proposals, "status":status, "revision":state["revision"],"placements":placements,"refused":refused,"judged":verdict,
             **({"wired":plugged} if wired else {})}
 
 
@@ -375,6 +386,8 @@ def change(db, user, state, c, proposal, ports=None):
         require(not refused, " ".join(why for _,why in refused))
         body = dict(name=name, category=c.category, place=c.place, fields=renamed(kept|good))
         existing=items.get(ref,{})
+        if stands := sorted({k for k in (*existing.get("corrected",()),*c.corrected) if k in body["fields"]}):
+            body["corrected"]=stands
         if c.category=="service-offering" or existing.get("service"):
             require(existing.get("service") and c.category=="service-offering" and name==existing["name"],
                     "Manage offering names and parent services under People → Responsibilities.")
@@ -468,14 +481,6 @@ def change(db, user, state, c, proposal, ports=None):
         raise HTTPException(422, "Unknown change")
     write(db, user, kind, ref, dict(body,reason=c.reason))
     return {"ref": ref}
-
-
-class Details(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    provider: str = Field(max_length=63)
-    connection: str = Field(default="", max_length=63)
-    refs: list[str] = Field(min_length=1, max_length=5000)
-    version: str = Field(max_length=64)
 
 
 class Batch(BaseModel):
@@ -655,32 +660,6 @@ def register_inventory(app, identity, connect):
                 write(db, user, "source", row["ref"],
                       dict(body, reviewed_revision=old.get("reviewed_revision", old["revision"])))
             return {"applied": count}
-
-    @app.post("/inventory/details")
-    def take_details(d: Details, user=Depends(identity)):
-        """New details of CIs that are known already, all together. The source is read again, and only what the person saw is taken over."""
-        import findings
-        if not manager(user):
-            raise HTTPException(403,"Administrator required")
-        require(d.provider in APPS)
-        with connect() as db:
-            state, config = snapshot(db,user.tenant), current(db,user.tenant,d.provider)
-            seen = {f["ref"]:f for f in findings.waiting(db,user.tenant,state,d.provider,d.connection) if f["ref"] in d.refs and f["action"] == "refresh"}
-        if findings.mark(seen.values()) != d.version:
-            raise HTTPException(409,"This changed in the meantime. Look at it again.")
-        result = simulate(state,config,d.provider,d.connection)
-        rows = [r for r in result["rows"] if r["ref"] in seen and result["plan"][r["ref"]][0] == "refresh" and findings.facts(r)["fields"] == seen[r["ref"]]["fields"]]
-        if not rows:
-            raise HTTPException(409,"The source says something else by now. Open Discovery and read it again.")
-        with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,d.provider))
-            if snapshot(db,user.tenant)["revision"] != state["revision"] or current(db,user.tenant,d.provider)["revision"] != config["revision"]:
-                raise HTTPException(409,"This changed in the meantime. Look at it again.")
-            for row in rows:
-                change(db,user,state,Change(revision=state["revision"],kind="link",provider=d.provider,ref=row["ref"],action="link",
-                                            target=row["linked"],reason="New details, accepted together under My tasks"),row)
-        return {"applied":len(rows),"left":len(seen)-len(rows)}
 
     @app.post("/inventory/service/{ref}")
     def assist(ref: str, user=Depends(identity)):

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import alerts
 import applications
+import cards
 import clock
 import dots
 import feedback
@@ -29,8 +30,9 @@ import questions
 from auth import role
 from care import STATES
 from impact import impact
-from integrations import manager
+from integrations import current, manager
 from inventory import parents, resolve, retired, snapshot
+from providers import LABELS
 
 UNOPENED = timedelta(days=14)
 NOBODY = "Nobody is recorded for this"
@@ -199,39 +201,40 @@ def found(db, tenant, user):
                  f"In maintenance: {w['why']}. Is it done, or when do you look again?",clock.day_of(w["look"]),w["party"],"chosen to look again",overdue=True,page="Planned")
 
     for s in sources(db,user,state):
-        feed = {"proxmox":"Proxmox","node64":"Node64"}.get(s["provider"],s["provider"])
+        feed = LABELS[s["provider"]]
         name = feed+(" · "+s["connection"] if s["connection"] else "")
         at = dict(provider=s["provider"],connection=s["connection"])
+        made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"]) if s["findings"] else {}
         fresh, known = [], {}
         for f in s["findings"]:
-            target = state["link"].get(f["ref"],{}).get("target")
+            card = made.get(f["ref"])
+            if not card:
+                continue
+            target = card.get("item")
             if not target:
-                fresh.append(f)
+                fresh.append((f,card))
                 continue
             party, why = finder.item(target)
             if f.get("action") == "refresh":
-                known.setdefault(party,[]).append((f,target,why))
+                known.setdefault(party,[]).append((f,card,why))
                 continue
-            task("finding:"+f["ref"],f["changed"].isoformat(),"finding",state["item"][target]["name"],
-                 name+" reports something different. "+f["reason"].rstrip(".?")+("?" if ". Is " in f["reason"] else "."),clock.day_of(f["changed"]),party,why,
-                 len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]),changes=[dict(item=target,name=state["item"][target]["name"],values=findings.differences(state,f))])
+            task("finding:"+f["ref"],f["changed"].isoformat(),"finding",card["question"],name+" reports something different.",clock.day_of(f["changed"]),party,why,
+                 len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]),cards=[card])
         # The same machine as before, only with new details. However many there are, that is one decision for one person.
         for party,rows in known.items():
-            n, changes = len(rows), [dict(item=k,name=state["item"][k]["name"],values=findings.differences(state,f)) for f,k,_ in rows]
-            only_more = all(v["before"] is None for c in changes for v in c["values"])
-            one = "it" if n == 1 else "them"
+            n = len(rows)
+            only_more = all(v["before"] is None for _,c,_ in rows for v in c["values"])
             task("details:"+s["provider"]+":"+s["connection"]+":"+str(party or ""),findings.mark([f for f,_,_ in rows]),"finding",
-                 changes[0]["name"] if n == 1 else f"New details of {n} CIs",
-                 name+(f" now says more about {one} than before. What you accepted stays as it is. Add the new details?" if only_more
-                       else f" reports new values. {'It is' if n == 1 else 'They are'} still the same as before. Take over the new values?"),
-                 clock.day_of(min(f["changed"] for f,_,_ in rows)),party,rows[0][2],max(len(finder.affected(k)) for _,k,_ in rows),
-                 count=n,discovery=dict(at,ref=rows[0][0]["ref"]),changes=changes,details=dict(at,refs=[f["ref"] for f,_,_ in rows]))
+                 rows[0][1]["question"] if n == 1 else f"Update {n} CIs with what {name} says now?",
+                 name+(" says more than your inventory has." if only_more else " reports new values. The machines are the same as before."),
+                 clock.day_of(min(f["changed"] for f,_,_ in rows)),party,rows[0][2],max(len(finder.affected(c["item"])) for _,c,_ in rows),
+                 count=n,discovery=dict(at,ref=rows[0][0]["ref"]),cards=[c for _,c,_ in rows])
         if fresh:
             n = len(fresh)
-            task("new:"+s["provider"]+":"+s["connection"],max(f["changed"] for f in fresh).isoformat(),"finding",name,
-                 f"{n} {'record waits' if n == 1 else 'records wait'} for a decision: link, create or not needed.",
-                 clock.day_of(min(f["first_seen"] for f in fresh)),None,"New records belong to nobody yet",
-                 count=n,discovery=dict(at,ref=fresh[0]["ref"]))
+            task("new:"+s["provider"]+":"+s["connection"],findings.mark([f for f,_ in fresh]),"finding",fresh[0][1]["question"] if n == 1 else f"{n} new things from {name}",
+                 name+" reports it, and it is not decided yet." if n == 1 else "Say for each one whether you want it in your inventory. Nothing is saved before you accept.",
+                 clock.day_of(min(f["first_seen"] for f,_ in fresh)),None,"New records belong to nobody yet",
+                 count=n,discovery=dict(at,ref=fresh[0][0]["ref"]),cards=[c for _,c in fresh])
         for m in s["missing"]:
             party, why = finder.item(m["item"])
             task("missing:"+m["ref"],m["missed"],"missing",m["item_name"],
@@ -266,10 +269,10 @@ def found(db, tenant, user):
              +(" The sender did not answer for 30 days. Decide without it." if f["silent"] else " Answer it or plan it."),clock.day_of(f["recorded_at"]),party,why,**more)
 
     if waits := dots.connections(state,dots.stored(db,tenant)):
-        n, says = len(waits), sorted({c["source"] for c in waits})
-        task("connections",sha256(repr(sorted((c["subject"],c["name"],c["target"]) for c in waits)).encode()).hexdigest()[:16],"connection","1 suggested relationship" if n == 1 else f"{n} suggested relationships",
-             ", ".join(says)+(" reports" if len(says) == 1 else " report")+(" how two CIs belong together. Is it right?" if n == 1 else " how your CIs belong together. Accept them all at once, or one by one."),
-             today,None,"New records belong to nobody yet",page="Connections")
+        n, says, made = len(waits), sorted({c["source"] for c in waits}), cards.of_connections(waits)
+        task("connections",sha256(repr(sorted((c["subject"],c["name"],c["target"]) for c in waits)).encode()).hexdigest()[:16],"connection",made[0]["question"] if n == 1 else f"{n} suggested relationships",
+             ", ".join(says)+(" reports" if len(says) == 1 else " report")+(" how two CIs belong together." if n == 1 else " how your CIs belong together. Accept them all at once, or one by one."),
+             today,None,"New records belong to nobody yet",count=n,page="Connections",cards=made)
 
     if apps := applications.open_ones(db,tenant,state):
         names = [f"{a['software']} on {a['machine_name']}" for a in apps]
@@ -447,7 +450,7 @@ def register_tasks(app, identity, connect):
         with connect() as db:
             tasks, me = waiting(db,user)
             return dict(tasks=tasks,person=me and me["name"],manager=manager(user),can_write=role(user) != "reader",
-                        fallback=fallback(db,user.tenant))
+                        fallback=fallback(db,user.tenant),lately=cards.lately(db,user.tenant) if manager(user) else [])
 
     @app.post("/tasks")
     def act(e:Event,user=Depends(identity)):

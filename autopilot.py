@@ -136,6 +136,11 @@ def after_run(connect, tenant, provider, connection, run_id, result, scheduled=F
         found = decide(state,result)
         blocked = marks(db,tenant,provider,connection,"undone")
         found = [d for d in found if d["mark"] not in blocked]
+        # What a person refused or took back under My tasks is not done behind their back.
+        import cards
+        import findings
+        no, seen = cards.refused(db,tenant,undone=True), {r["ref"]:findings.mark([dict(findings.facts(r),ref=r["ref"])]) for r in result["rows"]}
+        found = [d for d in found if ("finding:"+d["body"].get("ref",""),seen.get(d["body"].get("ref"))) not in no]
         if not (scheduled and on and on["state"] == "on"):
             seen = marks(db,tenant,provider,connection,"would")
             for d in found:

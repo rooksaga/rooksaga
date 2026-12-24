@@ -1,0 +1,121 @@
+// A decision on one card: what is recorded now, what would be saved, and the same three answers everywhere.
+// What a source said and what would be in the inventory afterwards. In the change form the last column can be written in.
+function valuesTable(el,card,edit){
+ const now=card.values.some(v=>v.before!=null),read=[]
+ if(!card.values.length&&!edit&&card.what!=='new')return ()=>({})
+ const t=add(el,'table','','vals'),head=add(add(t,'thead'),'tr');add(head,'th','Detail');if(now)add(head,'th','Now');add(head,'th',now?'After you accept':'What is saved','to')
+ const body=add(t,'tbody'),shown=(k,v)=>v==null?'not clear':measure.shown(k,v)
+ const line=(title,before,after,field)=>{
+  const r=add(body,'tr');add(r,'th',title).scope='row';if(now)add(r,'td',before)
+  const c=add(r,'td','','to');if(!field){c.textContent=after;return c}
+  field.setAttribute('aria-label',title);c.append(field);return c
+ }
+ if(edit)for(const [title,field] of edit)line(title,'—','',field)
+ else if(card.what==='new')for(const [title,text] of [['Class',card.kind],['Location',card.place]])if(text)line(title,'—',text)
+ for(const v of card.values){
+  const k=v.attribute,gone=v.after==null&&v.reported==null,told=v.after??v.reported
+  if(!edit||gone){
+   const c=line(measure.label(k),v.before==null?'empty':measure.shown(k,v.before),gone?'no longer reported':shown(k,v.after))
+   if(v.reported!==undefined)add(c,'small',card.by+' says '+measure.shown(k,v.reported))
+   continue
+  }
+  const i=document.createElement('input'),was=measure.shown(k,told);i.value=was
+  add(line(measure.label(k),v.before==null?'empty':measure.shown(k,v.before),'',i),'small',card.by+' says '+measure.shown(k,v.reported??v.after))
+  read.push(()=>{if(i.value.trim()===was)return null;if(!i.value.trim()){i.focus();throw Error('Write a value for “'+measure.label(k)+'”, or go back.')}return [k,measure.read(k,i.value)]})
+ }
+ return ()=>Object.fromEntries(read.map(f=>f()).filter(Boolean))
+}
+// Both ends of a connection, and what is recorded there today.
+function endsOf(el,card){
+ const e=card.ends,box=add(el,'div','','join')
+ add(box,'b',e.subject_name);add(box,'span',e.label+' →');add(box,'b',e.target_name)
+ if(card.instead_of.length)add(el,'p','Recorded now: '+card.instead_of.join(', ')+(e.name==='runs-on'?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
+}
+function whoSays(el,card){
+ add(el,'p',['Says '+card.by+(card.on?', '+measure.date(card.on):''),card.how].filter(Boolean).join(' · ')+(/[.?]$/.test(card.how||'')?'':'.'),'who')
+}
+// One card. done(text, answers) is called when it is saved. first: its main button stands out.
+function decisionCard(el,card,{task,boss,first=true,done,more}){
+ const inner=add(el,'div')
+ async function draw(change=false){
+  inner.replaceChildren()
+  if(card.says)add(inner,'p',card.says)
+  if(card.doubt)add(inner,'p',card.doubt,'tag')
+  let read=()=>({}),said
+  if(change){
+   let d;try{d=await api('/inventory')}catch(e){add(inner,'p',e.message,'tag');return}
+   read=changeForm(inner,card,d)
+  }else{
+   if(card.ends)endsOf(inner,card)
+   valuesTable(inner,card)
+  }
+  whoSays(inner,card)
+  said=add(inner,'p');said.setAttribute('role','alert')
+  const row=add(inner,'div','','tools')
+  if(!boss){add(row,'small','An administrator decides this.');more?.(row);return}
+  const send=answer=>async()=>{
+   for(const b of row.querySelectorAll('button'))b.disabled=true
+   try{
+    const reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{})}
+    const x=await api('/tasks/answer',{task,replies:[reply]});done(x.said,x.answers)
+   }catch(e){said.textContent=e.message;for(const b of row.querySelectorAll('button'))b.disabled=false}
+  }
+  const main=first?'primary':'',choose=card.what==='choose'
+  const words={details:['Accept','No, leave it as it is'],new:['Add it','I do not need it'],same:['Yes, it is the same','I do not need it'],connection:['Yes, connect them','No'],choose:['','I do not need it'],look:['','No, leave it as it is']}[card.what]
+  if(change){button(row,card.what==='new'||choose?'Save my choice':'Save with my changes',send('accept'),main);button(row,'Back',()=>draw())}
+  else{
+   if(words[0])button(row,words[0],send('accept'),main)
+   if(card.what==='look'){
+    if(card.item)button(row,'Open the CI',()=>show('Inventory','Items',card.item),main)
+    else if(!card.category)button(row,'Look at it in Discovery',()=>show('Inventory','Discovery',card.at),main)
+   }else if(card.values.length||card.what!=='details')button(row,choose?'Choose':'Change',()=>draw(true),choose?main:'')
+   if(card.what!=='look'||card.item||card.category)button(row,card.category&&card.what==='look'?'Leave it out':words[1],send('no'),card.category&&card.what==='look'?main:'quiet')
+  }
+  more?.(row)
+ }
+ return draw()
+}
+// The same card with its values open. What is not touched is saved as it was shown.
+function changeForm(el,card,d){
+ const living=Object.entries(d.item).filter(([k,o])=>o.life?.state!=='retired').sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,o])=>[k,o.name+' · '+(d.class[o.category]?.name||o.category)])
+ if(card.ends){
+  const e=card.ends;add(el,'p',WORDS.links[e.label]?.asks||e.subject_name+' '+e.label+' …','hint')
+  const pick=add(add(el,'label',e.subject_name+' '+e.label),'select');fitting(pick,d,d.item[e.subject],e.label,living.filter(([k])=>k!==e.subject));pick.value=e.target
+  return ()=>{if(!pick.value){pick.focus();throw Error('Choose a CI.')}return {target:pick.value}}
+ }
+ if(card.what==='details'){const read=valuesTable(el,card,[]);return ()=>({values:read()})}
+ const near=(card.matches||[]).map(m=>[m.item,m.name+' · same '+m.why.join(', ').replaceAll(' or hostname','')]),ids=new Set(near.map(([k])=>k))
+ const pick=add(add(el,'label','Which CI is it?'),'select')
+ if(card.what==='choose')add(pick,'option','Choose').value='?'
+ if(card.own)add(pick,'option','Something new').value=''
+ for(const [title,list] of [['Looks like',near],['Any other CI',living.filter(([k])=>!ids.has(k))]])if(list.length){const g=add(pick,'optgroup');g.label=title;for(const [k,text] of list)add(g,'option',text).value=k}
+ pick.value=card.what==='choose'?'?':card.target
+ const name=document.createElement('input'),kind=document.createElement('select'),fresh=add(el,'div'),there=add(el,'p','It keeps its name and gets what '+card.by+' knows.')
+ name.value=card.record;name.maxLength=255
+ for(const [k,c] of Object.entries(d.class).filter(([k])=>k!=='service-offering').sort((a,b)=>a[1].name.localeCompare(b[1].name)))add(kind,'option',c.name).value=k
+ kind.value=card.category
+ const read=valuesTable(fresh,card,[['Name',name],['Class',kind]])
+ const turn=()=>{fresh.hidden=pick.value!=='';there.hidden=!pick.value||pick.value==='?'}
+ pick.onchange=turn;turn()
+ return ()=>{
+  if(pick.value==='?'){pick.focus();throw Error('Choose which CI it is, or that it is something new.')}
+  if(pick.value)return {target:pick.value}
+  if(!name.value.trim()){name.focus();throw Error('Give it a name.')}
+  return {target:'',name:name.value,category:kind.value,values:read()}
+ }
+}
+// What was saved, in one line, with the way back.
+function savedLine(el,text,answers,again){
+ const line=el.tagName==='ARTICLE'?el:add(el,'article');line.replaceChildren();line.className='saved'
+ const said=add(line,'span',text);said.setAttribute('role','status')
+ const b=button(line,'Undo',async()=>{b.disabled=true;try{const x=await api('/tasks/undo',{answers});await again(x.said)}catch(e){said.textContent=e.message;b.remove()}},'quiet')
+ return line
+}
+function latelyList(root,list,again){
+ if(!list?.length)return
+ const box=add(root,'details','','invbox');add(box,'summary','Decided in the last days · '+list.length)
+ for(const x of list){
+  const line=add(box,'div','','lately'),text=add(line,'p',x.said);add(text,'small',personName(x.actor)+' · '+measure.date(x.at))
+  const b=button(line,'Undo',async()=>{b.disabled=true;try{const r=await api('/tasks/undo',{answers:[x.id]});await again(r.said)}catch(e){text.textContent=e.message;b.remove()}},'quiet')
+ }
+}

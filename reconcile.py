@@ -81,7 +81,9 @@ def index_inventory(state):
         for signal in signals(row["name"],row["fields"]):
             index[signal].add(key)
     for key,item in state["item"].items():
-        include(key,item)
+        # Added and taken back at once: as if it had never been there.
+        if not item.get("withdrawn"):
+            include(key,item)
     for ref,link in state["link"].items():
         if link["target"]:
             include(link["target"],state["source"][ref])

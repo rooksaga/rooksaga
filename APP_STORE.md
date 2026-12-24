@@ -294,6 +294,11 @@ matching groups for access. Other groups of the provider are not stored.
 
 ### My tasks
 
+A task is one question, such as "Update Archive with 3 new details?". Below it stands what is recorded now and what
+is recorded after you accept, and who says so. There are three answers: accept, change, no. **Change** opens the values
+where they are. What you write there counts, and the inventory still shows what the tool said. Each answer can be taken
+back with **Undo**, right away or later under "Decided in the last days".
+
 One page shows what waits for the person who is signed in: drafts, articles
 due for a check, discovery results, possible duplicates and new sign-ins. It is
 a view. Each review stays where it is, and a task is gone when its reason is
