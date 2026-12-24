@@ -367,6 +367,9 @@ async function habits(b){
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/assets-'+w+'.png',fullPage:true})
   await p.locator('label:has-text("Show") select').first().selectOption('')
  }
+ // From the guide of the classes straight to the attributes of one.
+ await p.evaluate(()=>{classAt='';show('Knowledge',{page:'Class guide'})});const host=p.locator('details:has(>summary:text-is("Compute / Host"))').first();await host.locator('summary').click();await host.locator('button:text-is("All attributes and who fills them")').click()
+ await p.locator('summary:has-text("How the sources find their CI")').waitFor();if(await p.locator('label:has-text("Show") select').first().inputValue()!=='Host')say('CI class guide','the button opens another class');await p.evaluate(()=>{classAt=''})
  // On the CI: how many sources, which one is shown and why, and an exception that stands out.
  await p.evaluate(()=>{const box=document.createElement('section');box.id='why-test';document.querySelector('main').append(box);const at='2026-01-02T10:00:00Z',f=(feed,value)=>({feed,value,observed:at}),dl=add(box,'dl','','factlist')
   const put=(v,own)=>{add(dl,'dt','IP address');const dd=add(dl,'dd','192.0.2.1',own?'own':''),all=(own&&add(dd,'span','Exception','tag apart'),add(dd,'details'));sure(add(all,'summary'),factSure(v),sourcesWord(v));sourcesOf(all,v,{field:'address',item:'i',category:'Host',name:'Telescope',say:x=>x,seen:false,manager:true,revision:7,again:()=>{}});all.open=true}

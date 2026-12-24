@@ -1184,15 +1184,16 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   function group(title,rows){
    const section=add(results,'section')
    add(section,'h2',title)
-   const cards=rows.map(([label,guide])=>{
+   const cards=rows.map(([label,guide,id])=>{
     const box=fold(section,label)
     explain(box,guide)
+    if(id)button(box,'All attributes and who fills them',()=>{classAt=id;show('Inventory','Field sources')})
     return box
    })
    groups.push({section,cards})
   }
   group('Relationships',entries(d.relations))
-  group('Classes',classes.map(([id,label])=>[label,classGuide(id)]))
+  group('Classes',classes.map(([id,label])=>[label,classGuide(id),id]))
   const empty=add(root,'p','No entries match your search.')
   empty.hidden=true
   search.oninput=()=>{
