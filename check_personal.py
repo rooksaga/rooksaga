@@ -253,7 +253,7 @@ async def main():
             assert page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]))["outcome"] == "accepted"; page(SKY,"GET","/waiting/"+key_,None,409); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),409)
             # The card shows the same. It decides itself only if the person allowed it, and only what fits on it.
             listed = {t["name"]:t for t in (await rpc(mine,"tools/list")).json()["result"]["tools"]}; assert all("resourceUri" in listed[n]["_meta"]["ui"] for n in ("propose_change","propose_article","propose_article_change","look_after"))
-            assert way["seen"] == see["seen"] and "Lens box" in way["what"] and way["rows"] == [["Reason","It stands there"],["Evidence","Seen"]] and way["card"] is True, way
+            assert way["seen"] == see["seen"] and "Lens box" in way["what"] and way["rows"] == [["It would mean","Lens box needs Dome to work. If Dome fails, Lens box fails too."],["Reason","It stands there"],["Evidence","Seen"]] and way["card"] is True, way
             press = lambda d,answer="yes",token=mine,**v:ask(token,"answer_card",**(dict(id=d.get("proposal") or d["article"],seen=d["seen"],answer=answer) | v))
             big = dict(action="create_item",name="Sky camera",class_id=next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Host"),purpose="Films the sky",facts=dict(memory_bytes=8589934592),reason="New",evidence="Seen")
             cam = await ask(mine,"propose_change",**big); assert ["Purpose","Films the sky"] in cam["rows"] and any(v == "8 GiB" for _,v in cam["rows"]), cam

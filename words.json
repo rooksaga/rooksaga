@@ -580,6 +580,30 @@
     "operating-times",
     "planned-outage"
    ]
+  },
+  "reverse-proxy": {
+   "name": "Reverse proxy",
+   "says": "A program that receives the visitors of several web names and passes each of them on to the right application.",
+   "example": "The gate receives the visitors of album.example.org and files.example.org and passes them on to two machines.",
+   "also": [
+    "web proxy",
+    "front door"
+   ],
+   "see": [
+    "router",
+    "relationship"
+   ]
+  },
+  "router": {
+   "name": "Router",
+   "says": "A device that connects networks and passes traffic between them. It knows addresses, not web names or applications.",
+   "example": "The router of the clubhouse connects the camera network with the internet.",
+   "also": [
+    "gateway"
+   ],
+   "see": [
+    "reverse-proxy"
+   ]
   }
  },
  "links": {
@@ -592,7 +616,7 @@
    "fails": "If {b} is off, {a} is off too."
   },
   "routes to": {
-   "says": "Visitors reach {a} first. It passes them on to {b}.",
+   "says": "Requests reach {a} first. It passes them on to {b}.",
    "named": "Visitors of {names} reach {a} first. It passes them on to {b}.",
    "fails": "If {a} fails, nobody gets to {b} this way."
   },
