@@ -569,10 +569,7 @@ class Endpoint:
         if "origin" in headers:
             return await say(403,"Not for web pages")
         kind, _, token = headers.get("authorization","").partition(" ")
-        try:
-            caller = await run_in_threadpool(resolve,self.connect,token.strip(),settings,personal.program(headers.get("user-agent")),headers.get(personal.HEADER.lower(),"").strip()) if kind.lower() == "bearer" else None
-        except personal.KeyMissing as why:
-            return await say(403,why.TEXT)
+        caller = await run_in_threadpool(resolve,self.connect,token.strip(),settings) if kind.lower() == "bearer" else None
         if caller is None:
             where = f' resource_metadata="{origin()}{METADATA}"' if origin() and (settings.get("issuer") or personal.direct(settings)) else ""
             return await say(401,"Access refused",**{"WWW-Authenticate":"Bearer"+where})
@@ -593,6 +590,6 @@ def register_mcp(app, connect):
         direct = personal.direct(settings)
         if not settings or not origin() or not direct and not settings.get("issuer"):
             return JSONResponse({"detail":"Not Found"},404)
-        # An older setup with a client ID at the access provider stays as it is.
-        return {"resource":origin()+PATH,"authorization_servers":[origin() if direct else settings["issuer"]],"bearer_methods_supported":["header"]} | (
+        # People come first. A machine agent with an account of its own knows its provider, and finds it here too.
+        return {"resource":origin()+PATH,"authorization_servers":[*([origin()] if direct else []),*([settings["issuer"]] if settings.get("issuer") else [])],"bearer_methods_supported":["header"]} | (
             {} if direct else {"scopes_supported":["openid","profile"]})

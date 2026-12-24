@@ -27,7 +27,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import Principal, role as role_of
+from auth import Principal
 import personal
 import ways
 from integrations import current, manager
@@ -223,30 +223,11 @@ def same_provider(issuer):
     return bool(home and issuer) and urlsplit(issuer)[:2] == urlsplit(home)[:2]
 
 
-def of_person(db, user, claims, home):
-    """The account the person has on the web, and their role now. The same provider uses the same ID for a person there.
-    The role is the smaller one of this sign-in and of a later one on the web."""
-    from dataclasses import replace
-    from groups import HIGHEST, latest_roles
-    from people import links
-    known = latest_roles(db,user.tenant)
-    account = home+"#"+claims["sub"]
-    if account in known or account in links(db,user.tenant):
-        user = replace(user,subject=account)
-    last = known.get(user.subject)
-    if last and last["recorded_at"].timestamp() > claims["iat"]:
-        if last["role"] not in HIGHEST:
-            return None
-        user = replace(user,role=max(user.role,last["role"],key=HIGHEST.index))
-    return replace(user,role=role_of(user))
-
-
-def by_provider(connect, token, settings, program="", key_sent=""):
-    """An access token for this application. The provider's groups give the role, as at the web sign-in."""
+def by_provider(connect, token, settings):
+    """The account of a machine agent at the provider. Assistants of people connect in Rooksaga (connecting.py)."""
     import jwt
     from groups import decide
     from oidc_plugin import current as sign_in, role_groups
-    from shared_graph import alias
     if not same_provider(settings.get("issuer")) or not settings.get("client_id"):
         return None
     head = jwt.get_unverified_header(token)
@@ -267,39 +248,11 @@ def by_provider(connect, token, settings, program="", key_sent=""):
     # A group for agents always wins over a group for people.
     if given:
         role = "agent"
-    if role is None:
+    if role != "agent":
         return None
     user = Principal(tenant(),settings["issuer"]+"#"+claims["sub"],"",role)
     from people import shown
     name, key = shown(str(claims.get("preferred_username") or "Unnamed")), "provider:"+claims["sub"]
-    if role != "agent":
-        # An account that belongs to an agent stays one, also when its group is wrong.
-        if alias(user) is not None:
-            return None
-        with connect() as db:
-            if accounts(db,tenant()).get(user.subject,{}).get("agent"):
-                return None
-        with connect() as db:
-            user = of_person(db,user,claims,connected_provider())
-            if not user or alias(user) is not None or accounts(db,tenant()).get(user.subject,{}).get("agent"):
-                return None
-            if not personal.allowed(settings):
-                return None
-            # The sign-in says who it is, the key says which assistant. Without a key a program could claim any name.
-            way = "key" if key_sent or not personal.alone(settings) else "provider"
-            if way == "key":
-                program, leaves = personal.with_key(db,tenant(),user.subject,key_sent,settings)
-            else:
-                leaves = personal.signed_in(db,tenant(),user.subject,program or personal.UNNAMED,personal.days(settings))
-            if not leaves or leaves == "off":
-                return None
-            who = dict(subject=user.subject,role=user.role,program=program or personal.UNNAMED,limited=leaves == "read",accepts=leaves == "accept")
-            key = personal.caller(user.subject)
-            if user.role == "guest":
-                from reading import audience_groups
-                mine = tuple(sorted(k for k,e in audience_groups(db,tenant()).items() if e["external"] in claims["groups"]))
-                return Caller(tenant(),key,name,way,"guest",True,audience=mine,**who)
-        return Caller(tenant(),key,name,way,"personal",True,**who)
     with connect() as db:
         account = accounts(db,tenant()).get(user.subject)
         if not account:
@@ -315,17 +268,15 @@ def by_provider(connect, token, settings, program="", key_sent=""):
                       rights=rights(db,tenant(),account["agent"],claims["groups"] if given else None)) if profile else None
 
 
-def resolve(connect, token, settings, program="", key_sent=""):
+def resolve(connect, token, settings):
     """One answer for every reason: None. The reason goes to the log without the token."""
     if not token or len(token) > 8000:
         return None
     try:
         import connecting
-        caller = by_token(connect,token) if token.startswith(PREFIX) else connecting.by_access(connect,token,settings) if token.startswith(connecting.ACCESS) else personal.by_key(connect,token,settings) if token.startswith(personal.PREFIX) else by_provider(connect,token,settings,program,key_sent)
+        caller = by_token(connect,token) if token.startswith(PREFIX) else connecting.by_access(connect,token,settings) if token.startswith(connecting.ACCESS) else personal.by_key(connect,token,settings) if token.startswith(personal.PREFIX) else by_provider(connect,token,settings)
         # Testing integrations is off until an administrator allows it for this installation.
         return None if caller and caller.profile == "operate" and settings.get("operate") != "on" else caller
-    except personal.KeyMissing:
-        raise
     except Exception as exc:
         log.info("Agent refused: %s",type(exc).__name__)
         return None
@@ -392,7 +343,6 @@ class Provider(BaseModel):
     issuer: str = Field(default="",max_length=300)
     client_id: str = Field(max_length=200,pattern=r"^[!-~]*$")
     # The administrator read which assistants stop until they sign in too.
-    confirmed: bool = False
 
 
 def judge(status, headers):
@@ -621,14 +571,6 @@ def register_agents(app, identity, connect):
             state = current(db,user.tenant,"mcp")
             if not state["installed"] or state["revision"] != p.revision:
                 raise HTTPException(409,"Agent access changed, or is not installed in the App Store. Reload.")
-            # From now on a key alone is not enough. Nobody finds that out from an assistant that went silent.
-            if wanted["client_id"] and not personal.pair(state["settings"]) and not p.confirmed:
-                from articles import directory
-                from people import links
-                linked, entries = links(db,user.tenant), directory(db,user.tenant)
-                stops = sorted({k["program"]+" · "+entries.get(str(linked.get(k["account"],{}).get("person")),{}).get("name",k["name"]) for k in personal.keys(db,user.tenant,state["settings"]) if not k["over"]})
-                if stops:
-                    return {"saved":False,"stops":stops}
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
                 VALUES (%s,'mcp',%s,'connect',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],Jsonb(state["settings"] | wanted)))
         return {"saved":True}

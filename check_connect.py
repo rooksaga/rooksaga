@@ -231,10 +231,10 @@ async def main():
                 # Switched off means off, at every door.
                 rules(False); assert await tools(d["access_token"]) == 401 and (await out.get(connecting.ABOUT)).status_code == (await out.post(connecting.TOKEN,data=fresh(d["refresh_token"]))).status_code == 404
                 rules(); assert "search" in await tools(d["access_token"])
-                # An installation with a client ID at the provider stays as it was.
-                older = agents.switched_on(connect) | dict(client_id="agents",issuer="https://login.example.org/application/o/agents/")
-                with patch.object(agents,"switched_on",lambda c:older), patch.object(mcp_server,"switched_on",lambda c:older):
-                    assert (await out.get(mcp_server.METADATA)).json()["authorization_servers"] == [older["issuer"]] and (await out.get(connecting.ABOUT)).status_code == 404 and await tools(d["access_token"]) == 401
+                # A client ID for machine agents at the provider changes nothing for people.
+                also = agents.switched_on(connect) | dict(client_id="agents",issuer="https://login.example.org/application/o/agents/")
+                with patch.object(agents,"switched_on",lambda c:also), patch.object(mcp_server,"switched_on",lambda c:also):
+                    assert (await out.get(mcp_server.METADATA)).json()["authorization_servers"] == [OWN,also["issuer"]] and (await out.get(connecting.ABOUT)).status_code == 200 and "search" in await tools(d["access_token"])
 
 
 asyncio.run(main())

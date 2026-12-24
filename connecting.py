@@ -196,7 +196,7 @@ def held(db, tenant, token, kind, settings):
     return db.execute("SELECT t.id AS token,t.client_hash,t.expires_at<=now() AS late,EXISTS (SELECT 1 FROM personal_token_used u WHERE u.token=t.id) AS used,"
                       "EXISTS (SELECT 1 FROM personal_token_used u WHERE u.token=t.id AND u.recorded_at>now()-%(just)s::interval) AS just,c.* FROM personal_token t JOIN ("
                       +personal.KEY_ROWS+") c ON c.id=t.key WHERE t.token_hash=%(hash)s AND t.kind=%(kind)s",
-                      dict(tenant=tenant,days=personal.key_days(settings),last=personal.days(settings),hash=digest(token),kind=kind,just=JUST)).fetchone() if len(token) < 200 else None
+                      dict(tenant=tenant,days=personal.days(settings),hash=digest(token),kind=kind,just=JUST)).fetchone() if len(token) < 200 else None
 
 
 def by_access(connect, token, settings):

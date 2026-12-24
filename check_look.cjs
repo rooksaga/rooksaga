@@ -134,16 +134,16 @@ async function card(b){
  }
 }
 async function habits(b){
- // With an access provider everything an assistant asks for can be copied, before the key and after it. Without the client ID the page says so.
- {const p=await open(b,'phone');let more={pair:true,provider:true,client_id:'club-assistants',on:true}
+ // Everything an assistant asks for can be copied, before the key and after it.
+ {const p=await open(b,'phone');let more={direct:false,on:true}
   await p.route('**/me/assistants',async r=>r.fulfill({json:{...await (await r.fetch()).json(),...more}}));await p.route('**/me/assistants/keys',r=>r.fulfill({json:{program:'Desk',kind:'claude',token:'example-key-0000',until:'2027-01-22T12:00:00Z',shown_until:'2026-12-23T12:10:00Z'}}))
-  const has=async(when,...names)=>{for(const n of names)if(!await p.locator('input[aria-label="'+n+'"]').isVisible()||!await p.locator('button[aria-label="Copy: '+n+'"]').isVisible())say('Personal access',when+' nobody can copy: '+n)},all=['Address (server URL)','Client ID','Name of the extra header']
+  const has=async(when,...names)=>{for(const n of names)if(!await p.locator('input[aria-label="'+n+'"]').isVisible()||!await p.locator('button[aria-label="Copy: '+n+'"]').isVisible())say('Personal access',when+' nobody can copy: '+n)},all=['Address (server URL)']
   await p.evaluate(()=>show('Personal access'));const pick=p.locator('select[aria-label="Which assistant?"]');await pick.waitFor();for(const [way,...names] of [['claude-code','Command'],['other',...all],['claude',...all]]){await pick.selectOption(way);await has(way+': before the key',...names)}
-  await pick.selectOption('codex');if(!/club-assistants/.test(await p.locator('textarea[aria-label="Lines for the settings"]').inputValue()))say('Personal access','codex: the client ID is missing')
-  await pick.selectOption('claude');if(!/Your key stays valid until you end it/.test(await p.locator('main').innerText()))say('Personal access','does not say what happens later')
+  await pick.selectOption('codex');if(!/bearer_token_env_var/.test(await p.locator('textarea[aria-label="Lines for the settings"]').inputValue()))say('Personal access','codex: the lines are missing')
+  await pick.selectOption('claude');if(!/The key is valid for/.test(await p.locator('main').innerText()))say('Personal access','does not say what happens later')
   await p.click('button:text-is("Create key")');await p.locator('input[aria-label="Key"]').waitFor();await has('after the key',...all,'Key')
   // With only the address there is nothing else to copy, and no key in sight.
-  more={pair:false,direct:true,provider:true,client_id:null,on:true};await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Personal access'));await p.locator('text=You copy no key and no password').waitFor()
+  more={direct:true,on:true};await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Personal access'));await p.locator('text=You copy no key and no password').waitFor()
   await has('with only the address',all[0]);if(await p.locator('input[aria-label="Client ID"],button:text-is("Create key")').filter({visible:true}).count())say('Personal access','asks for more than the address')
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/address.png',fullPage:true})
   // The assistant opened Rooksaga. The page names the address first, and only Allow is a yes.

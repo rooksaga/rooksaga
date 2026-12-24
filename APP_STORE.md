@@ -339,7 +339,9 @@ There are two types of agents. The way of signing in decides which one it is.
   contract that pays for it, how the CI is related to others, and an article. One yes saves all of it, or nothing if a
   part cannot be saved. Prices, sellers,
   contracts and serial numbers are shown to administrators only.
-  In the same way it suggests locations, and which CIs are there.
+  In the same way it suggests locations, and which CIs are there. It can look up what is
+  saved and suggest other values for a contract or an asset. The card shows the new value and
+  the one until now.
 - **Machine agent:** works without a person behind it. It has the role of its group
   and never the rights of a person. Reading log messages is a right of its own and
   off at first. A new token needs a person or group that is responsible.
@@ -349,26 +351,16 @@ Agents, and says how long a connection is valid, 30 days at first. Then each per
 connects their own under Personal access in the profile, up to ten, each with its own
 key and its own rights:
 
-- **Personal key.** It says which assistant asks. The page lists the steps for each.
-  For ten minutes the person can look at a new key again. During that time it is only in
-  the memory of the program. Stored is its hash, so afterwards nobody can read it. A new
-  key under the same name replaces the old one. A sign-in on the web that is refused
-  ends all keys of the person, and an administrator can end them.
-- **Signing in at the access provider.** It says who the person is. As soon as a client
-  ID for assistants is entered, it takes both, from the same person. The sign-in goes
-  into the header `Authorization`, the key into `X-Rooksaga-Key`. A key alone gets 401.
-  A sign-in without the right key gets 403 and a sentence that says what is missing.
-  Before this starts, Rooksaga names the assistants that have only a key. Their keys
-  stay valid, and their person connects them again.
-- **Without an access provider** the key alone is enough. The same is true while no
-  client ID for assistants is entered.
-
-Access tokens of the provider need a `scope` and the group list, and may last one hour
-at most, so a removed group ends access within an hour.
-
-Some assistants, such as ChatGPT, cannot send a key. With an access provider they stay
-out, unless an administrator allows assistants without a key under Settings, Agents. Then
-such a program is told apart by the name it gives itself, which is a label and no proof.
+- **With an access provider,** the person enters only the address in the assistant. Rooksaga
+  opens, the person signs in as usual and presses Allow. Rooksaga makes a key for this one
+  connection, and nobody sees it. It asks the provider every hour whether the person may
+  still come in. A no ends all of their connections.
+- **With a personal key,** without an access provider or for a program that cannot sign in.
+  The page lists the steps for each assistant. For ten minutes the person can look at a new
+  key again. During that time it is only in the memory of the program. Stored is its hash, so
+  afterwards nobody can read it. A new key under the same name replaces the old one. A
+  sign-in on the web that is refused ends all keys of the person, and an administrator can
+  end them.
 
 **Machine agents** are set up in the App Store, under Agent access. Add one with its
 name, who is responsible and its group. Then there are two ways in:
@@ -376,7 +368,9 @@ name, who is responsible and its group. Then there are two ways in:
 - **Token** for one device. It is shown once and only its hash is stored. It ends on
   its date, when it is revoked, or when the agent is retired.
 - **An account of its own at the access provider**, the one connected as sign-in app.
-  Create a separate application for agents there and enter its client ID. An account
+  Create a separate application for agents there and enter its client ID. Its access tokens
+  need a `scope` and the group list, and may last one hour at most, so a removed group ends
+  access within an hour. The assistants of people do not use it. An account
   in the agent group is refused at first and then listed under Agent access. Say
   there which agent it is. One agent can have several accounts and tokens.
 
@@ -399,14 +393,13 @@ example behind a tunnel, until you decide otherwise. Without a proxy that adds
 HTTPS, a token travels readable.
 
 **Assistants on the web or phone** need an address that is open on the internet.
-If a sign-in gate stands in front of Rooksaga, it must let exactly
-two addresses through: `/mcp` and
-`/.well-known/oauth-protected-resource/mcp`. Rooksaga checks every request to
-the first one, and the second one only says where to sign in. Everything else
-stays behind the gate. "Check the public address" under Agent access shows
-what an assistant finds there. Then add the address as a connector in the
-assistant, with the same client ID and without a secret. The application at the
-access provider must allow the return address of that assistant.
+If a sign-in gate stands in front of Rooksaga, it must let exactly these addresses
+through: `/mcp`, `/assistants/token`, `/assistants/register`, and the two that begin with
+`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
+Rooksaga checks every request to the first two, and the others only say how to sign in.
+Everything else stays behind the gate. "Check the public address" under Agent access shows
+what an assistant finds there. Then add the address as a connector in the assistant, and
+nothing else.
 
 ### Assets and contracts
 
@@ -422,7 +415,8 @@ month becomes a task for the person responsible.
 Everything there is optional. Prices, serial and customer numbers are visible to
 administrators only. Never enter passwords, card numbers or bank details. Nothing
 is bought, cancelled or paid from here. Assets and contracts are not part of the
-inventory export yet, and agents do not see them.
+inventory export yet. Machine agents do not see them, and an assistant of an
+administrator does. Customer numbers, contacts, payment details and notes stay on the page.
 
 **Updates.** Say whether a device gets all updates, only security updates or none,
 until when, and on which page the maker says it. Many makers have a page with the
