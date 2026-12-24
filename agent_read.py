@@ -297,12 +297,21 @@ def path(db, tenant, start, end):
     return dict(note=NOTE,start=name(start),end=name(end),connected=True,steps=steps,unknown=None)
 
 
-KINDS = {"reviews":"Articles to review","missing":"CIs without guidance","conflicts":"Sources that disagree","unmapped":"Services without dependencies"}
+KINDS = {"reviews":"Articles to review","missing":"CIs without guidance","conflicts":"Sources that disagree","unmapped":"Services without dependencies","unplaced":"Devices without a location"}
+
+
+def unplaced(db, tenant):
+    """The address is a hint for the question to the person, never the answer: only a person knows which network is where."""
+    from locations import homeless, on_top
+    state = snapshot(db,tenant)
+    resolve(state)
+    row = lambda k:dict(item=k,name=state["item"][k]["name"],addresses=sorted({str(v["value"]) for f,v in state["item"][k]["resolved"].items() if v["value"] and LIST.get(f,{}).get("identifies") == "place"}),runs_on_it=len(on_top(state,k)))
+    return sorted(map(row,homeless(state)),key=lambda r:(r["addresses"],r["name"].casefold()))
 
 
 def gaps(db, tenant, kind, offset):
     from quality import gaps as found
-    everything = found(db,tenant)
+    everything = found(db,tenant) | dict(unplaced=unplaced(db,tenant))
     if kind and kind not in KINDS:
         raise Refused("Choose one of: "+", ".join(KINDS)+".")
     rows = [dict(row,gap=KINDS[k]) for k in ([kind] if kind else KINDS) for row in everything[k]]
