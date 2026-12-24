@@ -165,7 +165,8 @@ a target design is complete.
   `/.well-known/oauth-*` through. `/assistants/authorize` can stay behind it.
 - **Backups of Rooksaga itself.** `rescue.py` alone makes and restores them. A backup is
   encrypted for the public half of a recovery key. The other half is shown once and is with a person only,
-  so the server can open no backup, and the file may hold the main key. The rows go out as they are, with
+  so the server can open no backup, and the file may hold the main key. An administrator can choose
+  an open file instead: without the main key, the private files and the secret settings, or with them. The rows go out as they are, with
   the checksums of the database steps. A restore takes the same steps, puts the rows in, and then takes the
   later steps, so there is no second way to convert old data. A step that does more than add needs a
   kept build of the version before it, named in RESTORE.md.

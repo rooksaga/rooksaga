@@ -29,9 +29,10 @@ def call(method, url, body=None, code=200, by="guide"):
 
 
 for who in ("helper","visitor","stranger"):
-    for method, url, body in (("GET","/settings/backup",None),("GET","/settings/backup/file",None),("POST","/settings/backup/key",{}),("POST","/settings/backup/check",dict(key="x"))):
+    for method, url, body in (("GET","/settings/backup",None),("GET","/settings/backup/file",None),("POST","/settings/backup/key",{}),("POST","/settings/backup/way",dict(way="open")),("POST","/settings/backup/check",dict(key="x"))):
         call(method,url,body,403,who)
-assert call("GET","/settings/backup").json()["key"] is None
+start = call("GET","/settings/backup").json()
+assert start["key"] is None and start["way"] == "encrypted"
 call("GET","/settings/backup/file",code=409)
 
 made = call("POST","/settings/backup/key",{}).json()
@@ -84,6 +85,30 @@ now = call("GET","/settings/backup").json()
 assert len(now["made"]) == 1 and now["made"][0]["body"]["bytes"] == len(got.content) and now["made"][0]["body"]["version"] == "0.0.7"
 # A new key has to be proved again before it is used.
 call("POST","/settings/backup/key",{})
+call("GET","/settings/backup/file",code=409)
+
+
+# Without encryption: no key is needed, everybody can read it, and so nothing in it opens another system.
+os.environ.update(OIDC_CLIENT_SECRET="made-up-client-secret",OPENROUTER_API_KEY="made-up-model-key")
+call("POST","/settings/backup/way",dict(way="open"))
+got = call("GET","/settings/backup/file")
+assert got.headers["content-disposition"].endswith('-not-encrypted.tar.gz"')
+tar = tarfile.open(fileobj=io.BytesIO(got.content),mode="r:gz")
+bare = {m.name:tar.extractfile(m).read() for m in tar}
+assert set(n.split("/")[0] for n in bare) == {"about.json","tables","settings.json","end.json"} and json.loads(bare["about.json"])["whole"] is False
+assert json.loads(bare["settings.json"])["APP_STORE_TENANT"] == tenant
+for word in (login,"made-up-client-secret","made-up-model-key","made-up-token",(Path(place.name)/"main").read_text().strip()):
+    assert not any(word.encode() in raw for raw in bare.values()), "a secret stands in an open file"
+now = call("GET","/settings/backup").json()
+assert now["way"] == "open" and [m["encrypted"] for m in now["made"]] == [False,True] and not now["made"][1]["present"]
+# Only a second choice puts the passwords into an open file, and its name says so.
+call("POST","/settings/backup/way",dict(way="something"),422)
+call("POST","/settings/backup/way",dict(way="open-with-passwords"))
+got = call("GET","/settings/backup/file")
+assert "-not-encrypted-with-passwords.tar.gz" in got.headers["content-disposition"]
+assert {"key/main","private/telescope.json"} <= set(tarfile.open(fileobj=io.BytesIO(got.content),mode="r:gz").getnames())
+# Turned on again it asks for the proof of the present key first.
+call("POST","/settings/backup/way",dict(way="encrypted"))
 call("GET","/settings/backup/file",code=409)
 
 

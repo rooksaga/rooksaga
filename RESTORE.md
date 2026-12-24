@@ -30,6 +30,10 @@ It asks for the recovery key, puts everything back and compares the rows with wh
 
 Sign in, open an article with a picture, and check one connected app under Settings, App Store. If the address of Rooksaga changed, change `OIDC_ORIGIN` in `.env` and the address at your access provider.
 
+## A backup without encryption
+
+If the name ends with `-not-encrypted-with-passwords.tar.gz`, it needs no key and brings everything back. If it ends with `-not-encrypted.tar.gz`, it needs no key either, but it holds no main key, no keys of connected apps and no secrets of the sign-in. The restore says so. Before you start, add `ACCOUNTS` or the secret of your access provider to `.env`, and connect the apps again afterwards.
+
 ## About the main key
 
 A new installation would make a main key of its own, and that one cannot open the keys of your connected apps. So the backup brings the old main key along, and the restore puts it in place before the first start. This is also why the application must not run before the restore.

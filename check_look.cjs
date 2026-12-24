@@ -465,6 +465,15 @@ async function habits(b){
   await field.fill('something');await p.click('main button:text-is("Check the key")');await p.waitForSelector('main >> text=This is no recovery key').catch(()=>say('Backup','takes a wrong key'));await field.fill(key);await p.click('main button:text-is("Check the key")')
   const go=p.locator('main button:text-is("Download a backup")');await go.waitFor();const [file]=await Promise.all([p.waitForEvent('download'),go.click()]);if(!/^rooksaga-.+\.tar\.age$/.test(file.suggestedFilename())||await file.failure())say('Backup','the file does not arrive')
   await p.evaluate(()=>show('Backup'));await p.waitForSelector('main li >> text=/entries/').catch(()=>say('Backup','does not note the file'));await wide('the page');await shot('ready')
+  // Three kinds of file, each with its risk beside it. An open one asks first.
+  const kind=w=>p.locator('main input[name="backup-way"][value="'+w+'"]'),lines=await p.locator('main .kinds small').allInnerTexts()
+  if(lines.length!==3||!lines[0].includes('If you lose the key')||!lines[1].includes('can read your devices')||!lines[2].includes('get into your connected systems'))say('Backup','does not say the risk of each choice');if(!await kind('encrypted').isChecked())say('Backup','is not encrypted at first')
+  for(const [way,word,after] of [['open','Passwords are left out','hold no passwords.'],['open-with-passwords','Whoever finds it can use them at once','hold the passwords.']]){
+   const was=await p.locator('main input[name="backup-way"]:checked').inputValue(),box=p.locator('dialog[open]')
+   await kind(way).click();await box.waitFor();if(!(await box.innerText()).includes(word))say('Backup','does not warn before '+way);await box.locator('button:text-is("Cancel")').click();if(!await kind(was).isChecked())say('Backup','Cancel changed the choice')
+   await kind(way).click();await box.locator('button:text-is("Continue")').click();await p.waitForSelector('main >> text='+after);if(!await kind(way).isChecked())say('Backup',way+' is not kept');await wide(way);await shot(way)
+  }
+  await kind('encrypted').click();await p.waitForSelector('main >> text=New backups are encrypted.')
  }
  // How long history is kept: what goes is said before it is saved, and only Continue is a yes.
  for(const [width,height] of [[1280,800],[390,844]]){

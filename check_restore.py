@@ -36,10 +36,10 @@ def folders(name):
     return both
 
 
-def save(name, where, version="0.0.5"):
+def save(name, where, version="0.0.5", to=recipient, whole=True):
     os.environ.update(NODE64_PRIVATE_DIR=str(where["private"]),ROOKSAGA_KEY_DIR=str(where["key"]),BUILD_VERSION=version,APP_STORE_TENANT="observatory")
-    target = work/(name+".age")
-    target.write_bytes(b"".join(rescue.sealed(recipient,lambda:connect(name))))
+    target = work/f"{name}-{bool(to)}-{whole}"
+    target.write_bytes(b"".join(rescue.sealed(to,lambda:connect(name),whole=whole)))
     return target
 
 
@@ -94,6 +94,15 @@ try:
     # The present version comes back exactly, and again from its own backup.
     file = save("rk_new",there,"0.0.6"); fresh("rk_same"); did, _ = back(file,"rk_same")
     assert not did["converted"] and dump("rk_same") == dump("rk_new")
+
+    # Without encryption the rows are the same, and nothing private comes along.
+    bare = save("rk_new",there,"0.0.6",None,False); fresh("rk_bare"); did, empty = back(bare,"rk_bare",None)
+    assert not did["whole"] and not did["files"] and dump("rk_bare") == dump("rk_new") and not any(empty["private"].iterdir())
+    half = work/"half.gz"; half.write_bytes(bare.read_bytes()[:-1000]); refused(half,"rk_no7","damaged",None)
+    # With passwords it brings the private files too, without a key.
+    fresh("rk_more"); did, full = back(save("rk_new",there,"0.0.6",None,True),"rk_more",None)
+    assert did["whole"] and (full["key"]/"main").read_bytes() == b"made up key"
+    refused(file,"rk_no8","needs the recovery key",None)
 
     # What must not happen.
     refused(file,"rk_no1","does not open",rescue.new_key()[0])

@@ -42,4 +42,10 @@ old=$(main from) && new=$(main to) || fail "a main key is missing"
 [ "$old" = "$new" ] || fail "the main key is another one"
 if (cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash restore.sh "$work/rooksaga.tar.age" "$work/key" </dev/null) >"$work/log" 2>&1; then fail "an installation in use was overwritten"; fi
 grep -q "not empty" "$work/log" || { tail -5 "$work/log"; fail "it does not say why"; }
+# The same without encryption: no key is asked for, and it says what is missing.
+to down -v >/dev/null 2>&1
+path=/settings/backup/way ask 8086 -d '{"way":"open"}' >/dev/null
+path=/settings/backup/file ask 8086 > "$work/open.tar.gz"
+(cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash restore.sh "$work/open.tar.gz" </dev/null) >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "the restore without a key stops"; }
+grep -q "connect the apps again" "$work/log" || fail "it does not say what is missing"
 echo "The way back works"

@@ -1,7 +1,8 @@
 """A backup of Rooksaga itself, and the way back.
 
 One file holds everything: the tables, the private files, the main key and the settings of the installation. It is encrypted for a
-recovery key that only a person has. Rooksaga keeps the public half, so it can make backups and open none. The format is age, so the
+recovery key that only a person has. An administrator can choose a plain tar.gz instead, without or with what opens other
+systems: the private files, the main key and the secret settings. Rooksaga keeps the public half, so it can make backups and open none. The format is age, so the
 file opens without Rooksaga too:  age -d -i recovery-key.txt FILE | tar x
 
   about.json          the version, the build and the steps of the database, first
@@ -30,10 +31,13 @@ from psycopg import sql
 import vault
 
 FORMAT, PART = 1, 4*1024*1024
+# What an administrator can choose, and how the file ends then.
+WAYS = {"encrypted":".tar.age","open":"-not-encrypted.tar.gz","open-with-passwords":"-not-encrypted-with-passwords.tar.gz"}
 # Who is signed in at this moment is no knowledge. Everybody signs in again after a restore.
 LEFT_OUT = {"schema_versions","login_session"}
 SETTINGS = ("APP_STORE_TENANT","APP_STORE_ADMIN","KNOWLEDGE_AGENT","GRAPH_AGENTS","OPENROUTER_API_KEY","NODE64_URL","NODE64_MCP_TOKEN","AUTH_PLUGIN","ACCOUNTS","TZ",
             *("OIDC_"+n for n in ("ISSUER","ORIGIN","CLIENT_ID","CLIENT_SECRET","GROUP","READER_GROUP","REVIEWER_GROUP","ADMIN_GROUP","AGENT_GROUP","TENANT")))
+HIDDEN = {"ACCOUNTS","OPENROUTER_API_KEY","NODE64_MCP_TOKEN","OIDC_CLIENT_SECRET"}
 SECRET = re.compile(r"AGE-SECRET-KEY-1[A-Z0-9]{58}")
 
 
@@ -75,8 +79,8 @@ def columns(db, table):
     return [r[0] for r in db.execute("SELECT attname FROM pg_attribute WHERE attrelid=%s::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='' ORDER BY attnum",("public."+table,)).fetchall()]
 
 
-def pack(db, out):
-    """Everything into one stream, from one moment. `db` returns plain rows and has not asked anything yet."""
+def pack(db, out, whole=True):
+    """Everything into one stream, from one moment. Not `whole` leaves out what would open other systems. `db` returns plain rows and has not asked anything yet."""
     db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
     tar, end = tarfile.open(fileobj=out,mode="w|"), dict(tables={},files={})
 
@@ -88,7 +92,7 @@ def pack(db, out):
     def note(value):
         return json.dumps(value,ensure_ascii=False,indent=1).encode()
 
-    put("about.json",note(dict(format=FORMAT,made=datetime.now(timezone.utc).isoformat(timespec="seconds"),**build(),steps=steps())))
+    put("about.json",note(dict(format=FORMAT,made=datetime.now(timezone.utc).isoformat(timespec="seconds"),whole=whole,**build(),steps=steps())))
     for table in tables(db):
         names, seen, held, number = columns(db,table), sha256(), bytearray(), 0
         with db.cursor().copy(sql.SQL("COPY {} ({}) TO STDOUT").format(sql.Identifier(table),sql.SQL(",").join(map(sql.Identifier,names)))) as rows:
@@ -106,29 +110,29 @@ def pack(db, out):
         end["tables"][table] = dict(rows=count,columns=names,digest=seen.hexdigest())
     # Nobody changes the main key while its files are read.
     with vault.alone():
-        for kind, where in (("private",vault.folder()),("key",vault.place())):
+        for kind, where in (("private",vault.folder()),("key",vault.place())) if whole else ():
             for path in vault.files(where) if where else []:
                 if path.name == "lock":
                     continue
                 raw = path.read_bytes()
                 put(f"{kind}/{path.name}",raw)
                 end["files"][f"{kind}/{path.name}"] = sha256(raw).hexdigest()
-    put("settings.json",note({n:os.environ[n] for n in SETTINGS if os.getenv(n)}))
+    put("settings.json",note({n:os.environ[n] for n in SETTINGS if os.getenv(n) and (whole or n not in HIDDEN)}))
     put("end.json",note(end))
     tar.close()
     return dict(rows=sum(t["rows"] for t in end["tables"].values()),tables=len(end["tables"]),files=len(end["files"]))
 
 
-def sealed(recipient, connect, done=lambda facts: None):
-    """The encrypted file, piece by piece. It never lies on the disk of the server, neither open nor closed.
+def sealed(recipient, connect, done=lambda facts: None, whole=True):
+    """The file, piece by piece, encrypted if there is a recipient. It never lies on the disk of the server, neither open nor closed.
     `done` hears about it only if the whole file went out."""
-    age = subprocess.Popen(["age","-r",recipient],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    age = subprocess.Popen(["age","-r",recipient] if recipient else ["gzip","-c"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     result, seen, size = {}, sha256(), 0
 
     def fill():
         try:
             with connect() as db, age.stdin as out:
-                result["facts"] = pack(db,out)
+                result["facts"] = pack(db,out,whole)
         except Exception as e:
             result["error"] = e
             age.kill()
@@ -150,10 +154,19 @@ def sealed(recipient, connect, done=lambda facts: None):
         age.stdout.close()
 
 
+def encrypted(source):
+    with open(source,"rb") as f:
+        return f.read(21) == b"age-encryption.org/v1"
+
+
 def restore(source, secret, db, provision, migrate, folders):
     """Everything back into an empty database and empty folders. All of the database comes in one step or not at all."""
-    age = subprocess.Popen(["age","-d","-i","/dev/stdin",str(source)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
-    age.stdin.write(secret.encode()+b"\n")
+    closed = encrypted(source)
+    if closed and not secret:
+        raise Refused("This backup is encrypted. It needs the recovery key, which begins with AGE-SECRET-KEY-1.")
+    age = subprocess.Popen(["age","-d","-i","/dev/stdin",str(source)] if closed else ["gzip","-dc",str(source)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    if closed:
+        age.stdin.write(secret.encode()+b"\n")
     age.stdin.close()
     if db.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'").fetchone()[0]:
         raise Refused("This database is not empty. Restore into a new installation.")
@@ -163,7 +176,7 @@ def restore(source, secret, db, provision, migrate, folders):
         tar = tarfile.open(fileobj=age.stdout,mode="r|")
         first = tar.next()
     except tarfile.TarError:
-        raise Refused("This key does not open this file, or the file is damaged.") from None
+        raise Refused("This key does not open this file, or the file is damaged." if closed else "This is not a backup of Rooksaga, or the file is damaged.") from None
     if not first or first.name != "about.json":
         raise Refused("This is not a backup of Rooksaga.")
     about, mine = json.load(tar.extractfile(first)), steps()
@@ -242,22 +255,24 @@ def restore(source, secret, db, provision, migrate, folders):
         target = folders[kind]/file
         with open(os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as f:
             f.write(raw)
-    return dict(version=about["version"],made=about["made"],rows=sum(counted.values()),tables=before,files=len(held),converted=[s["file"] for s in later],settings=settings)
+    return dict(version=about["version"],made=about["made"],rows=sum(counted.values()),tables=before,files=len(held),converted=[s["file"] for s in later],settings=settings,whole=about["whole"])
 
 
 def told(db, tenant):
-    """The key that counts now, whether a person proved to have the other half, and what was made with it."""
+    """Whether backups are encrypted, the key that counts now, whether a person proved to have the other half, and what was made."""
+    way = db.execute("SELECT body,actor,recorded_at AS at FROM rescue_event WHERE tenant=%s AND action='way' ORDER BY id DESC LIMIT 1",(tenant,)).fetchone()
     key = db.execute("SELECT id,recipient,actor,recorded_at AS at FROM rescue_event WHERE tenant=%s AND action='key' ORDER BY id DESC LIMIT 1",(tenant,)).fetchone()
-    last = lambda action, n: db.execute("SELECT body,actor,recorded_at AS at FROM rescue_event WHERE tenant=%s AND action=%s AND recipient=%s ORDER BY id DESC LIMIT %s",
-                                        (tenant,action,key["recipient"],n)).fetchall() if key else []
-    checked = last("checked",1)
-    return dict(key=key,checked=checked[0] if checked else None,made=last("made",10))
+    checked = key and db.execute("SELECT actor,recorded_at AS at FROM rescue_event WHERE tenant=%s AND action='checked' AND recipient=%s ORDER BY id DESC LIMIT 1",(tenant,key["recipient"])).fetchone()
+    made = db.execute("""SELECT body,actor,recorded_at AS at,recipient IS NOT NULL AS encrypted,recipient IS NOT DISTINCT FROM %s AS present
+        FROM rescue_event WHERE tenant=%s AND action='made' ORDER BY id DESC LIMIT 10""",(key and key["recipient"],tenant)).fetchall()
+    return dict(way=way["body"]["way"] if way else "encrypted",key=key,checked=checked,made=made)
 
 
 def register_rescue(app, identity, connect):
     from fastapi import Depends, HTTPException
     from fastapi.responses import FileResponse, StreamingResponse
     from psycopg.types.json import Jsonb
+    from typing import Literal
     from pydantic import BaseModel, ConfigDict, Field
     import clock
     from integrations import manager
@@ -265,6 +280,10 @@ def register_rescue(app, identity, connect):
     class Key(BaseModel):
         model_config = ConfigDict(extra="forbid",strict=True)
         key: str = Field(max_length=4000)
+
+    class Way(BaseModel):
+        model_config = ConfigDict(extra="forbid",strict=True)
+        way: Literal["encrypted","open","open-with-passwords"]
 
     def administrator(user=Depends(identity)):
         # The file holds the whole installation, also the settings of the sign-in.
@@ -285,6 +304,12 @@ def register_rescue(app, identity, connect):
             now = told(db,user.tenant)
             whole = db.execute("SELECT pg_database_size(current_database()) AS n").fetchone()["n"]
         return dict(now,whole=whole,**build())
+
+    @app.post("/settings/backup/way")
+    def choose(w:Way,user=Depends(administrator)):
+        with connect() as db:
+            write(db,user,"way",None,w.model_dump())
+        return dict(said={"encrypted":"New backups are encrypted.","open":"New backups are not encrypted and hold no passwords.","open-with-passwords":"New backups are not encrypted and hold the passwords."}[w.way])
 
     @app.post("/settings/backup/key")
     def make_key(user=Depends(administrator)):
@@ -310,16 +335,16 @@ def register_rescue(app, identity, connect):
     def download(user=Depends(administrator)):
         with connect() as db:
             now = told(db,user.tenant)
-        if not now["key"] or not now["checked"]:
+        if now["way"] == "encrypted" and not now["checked"]:
             raise HTTPException(409,"First make a recovery key and enter it once.")
-        recipient, at = now["key"]["recipient"], datetime.now(timezone.utc)
-        name = f"rooksaga-{build()['version']}-{at:%Y-%m-%d-%H%M}.tar.age"
+        recipient, at = now["key"]["recipient"] if now["way"] == "encrypted" else None, datetime.now(timezone.utc)
+        name = f"rooksaga-{build()['version']}-{at:%Y-%m-%d-%H%M}{WAYS[now['way']]}"
 
         def done(facts):
             with connect() as db:
-                write(db,user,"made",recipient,dict(facts,name=name,version=build()["version"],way="download"))
+                write(db,user,"made",recipient,dict(facts,name=name,version=build()["version"],way="download",passwords=now["way"] != "open"))
         plain = lambda: psycopg.connect(password=clock.secret("PGPASSWORD"),connect_timeout=5)
-        return StreamingResponse(sealed(recipient,plain,done),media_type="application/octet-stream",
+        return StreamingResponse(sealed(recipient,plain,done,now["way"] != "open"),media_type="application/octet-stream",
                                  headers={"Content-Disposition":f'attachment; filename="{name}"',"Cache-Control":"no-store"})
 
 
@@ -329,13 +354,13 @@ def command():
     import migrate as steps_of
     where = Path("/restore")
     secret = SECRET.search(sys.stdin.read().upper())
-    if not secret:
-        raise Refused("This is no recovery key. It begins with AGE-SECRET-KEY-1.")
     with psycopg.connect(password=clock.secret("PGPASSWORD"),connect_timeout=5) as db:
-        did = restore(where/"backup.age",secret.group(),db,steps_of.provision,steps_of.migrate,dict(private=vault.folder(),key=Path(vault.PLACE)))
+        did = restore(where/"backup.age",secret and secret.group(),db,steps_of.provision,steps_of.migrate,dict(private=vault.folder(),key=Path(vault.PLACE)))
         with open(os.open(where/"settings.env",os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o644),"w") as f:
             f.writelines(f"{k}='{v}'\n" for k,v in did["settings"].items() if "'" not in v and "\n" not in v)
     print(f"Restored: version {did['version']} from {did['made']}, {did['rows']} rows in {did['tables']} tables, {did['files']} private files.")
+    if not did["whole"]:
+        print("The backup holds no passwords. Set up the sign-in in .env and connect the apps again in the App Store.")
     if did["converted"]:
         print(f"Converted to {build()['version']} with {len(did['converted'])} later steps.")
 
