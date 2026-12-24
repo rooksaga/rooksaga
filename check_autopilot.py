@@ -2,6 +2,7 @@
 import json
 import os
 import tempfile
+import threading
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -49,7 +50,8 @@ wired, note, meanwhile = [], [""], []
 
 
 def read(settings):
-    while meanwhile:
+    # The same source is also read in the background after a change. Only the regular check may meet the interruption.
+    while meanwhile and threading.current_thread().name != "dots":
         meanwhile.pop()()
     count = {s:str(sum(r["source"] == s for r in rows))+note[0] for s in ("unifi_devices","unifi_networks")}
     return json.loads(json.dumps(rows)), count, json.loads(json.dumps(wired))
