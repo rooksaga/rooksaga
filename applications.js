@@ -10,12 +10,13 @@ function applicationSays(p){
  else if(p.installed_by==='')says.push('no automation role names it')
  return says.join(' · ')
 }
-async function applicationsView(root,note=''){
- const said=add(root,'p',note,note?'good':'');said.setAttribute('role','status')
+async function applicationsView(root,note='',answers=[]){
+ const said=add(root,'p',answers.length?'':note,note?'good':'');said.setAttribute('role','status')
+ if(answers.length)savedLine(add(root,'div'),note,answers,text=>{root.replaceChildren();return applicationsView(root,text)})
  let d;try{d=await api('/inventory/applications')}catch(e){failed(said,e,()=>{root.replaceChildren();return applicationsView(root)});root.tell?.(null);return}
  if(!root.isConnected)return
  openHere(root,d.applications.length)
- const again=text=>{root.replaceChildren();return applicationsView(root,text)}
+ const again=(text,answers)=>{root.replaceChildren();return applicationsView(root,text,answers)}
  const act=(box,work)=>async()=>{const b=[...box.querySelectorAll('button')];for(const x of b)x.disabled=true;try{await work()}catch(e){said.textContent=e.message;said.className='tag';for(const x of b)x.disabled=false}}
  const reads=d.on||d.containers!=='off'
  if(!d.applications.length)add(root,'p',!d.manager?'An administrator decides about applications.':reads?'No application waits for a decision.':'Two apps notice which applications run on your machines. Neither is switched on.')
@@ -59,7 +60,7 @@ async function applicationsView(root,note=''){
    if(begun){extra.open=true;if(missing([service,lose])){for(const x of row.querySelectorAll('button'))x.disabled=false;return}}
    const services=picks.filter(c=>c.checked).map(c=>c.value)
    const made=await save(p,{services,...(begun?{new_service:{name:service.value.trim(),purpose:lose.value.trim(),kind:kind.value}}:{}),articles:reads.filter(c=>c.checked).map(c=>c.value),...(known?.value?{item:known.value}:{name:name.value.trim(),purpose:purpose.value.trim(),use:use.value})})
-   await again((known?.value?p.known.find(k=>k.item===known.value).name:name.value.trim())+' is saved. It runs on '+p.machine_name+(made.services?', and '+made.services+(made.services===1?' service depends':' services depend')+' on it.':'.')+(made.articles?' '+made.articles+(made.articles===1?' article is':' articles are')+' linked.':''))
+   await again((known?.value?p.known.find(k=>k.item===known.value).name:name.value.trim())+' is saved. It runs on '+p.machine_name+(made.services?', and '+made.services+(made.services===1?' service depends':' services depend')+' on it.':'.')+(made.articles?' '+made.articles+(made.articles===1?' article is':' articles are')+' linked.':''),made.answers)
   }))
   button(row,'Not needed',act(el,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:true});await again('Noted. It is not asked again.')}))
   const divide=(word,apart,text)=>act(el,async()=>{await api('/inventory/applications/split',{machine:p.machine,word,apart});await again(text)})
@@ -84,7 +85,7 @@ async function applicationsView(root,note=''){
   const go=button(add(panel,'div','','tools'),'',act(panel,async()=>{
    const list=lines.filter(([t])=>t.checked)
    const made=await api('/inventory/applications/several',{applications:list.map(([,p,titled])=>({machine:p.machine,software:p.software,services:p.services.filter(s=>s.chosen).map(s=>s.item),articles:titled.map(a=>a.article)}))})
-   await again(made.saved===1?'1 application is saved, with its machine and its service.':made.saved+' applications are saved, with their machines and services.')
+   await again(made.saved===1?'1 application is saved, with its machine and its service.':made.saved+' applications are saved, with their machines and services.',made.answers)
   }),'primary')
   const count=()=>{const n=lines.filter(([t])=>t.checked).length;go.textContent='Save '+n;go.disabled=!n};count()
  }

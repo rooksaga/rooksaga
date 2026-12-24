@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 
 from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 
 import websites
@@ -115,6 +116,10 @@ def sources(db, user, state):
 
 def register_findings(app, identity, connect):
     from inventory import snapshot
+
+    @app.get("/sources.js")
+    def script(user=Depends(identity)):
+        return FileResponse("sources.js",media_type="text/javascript")
 
     @app.get("/inventory/findings")
     def show(user=Depends(identity)):

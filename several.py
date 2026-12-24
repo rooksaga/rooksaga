@@ -103,7 +103,7 @@ def routes(store, identity, connect, app):
             raise HTTPException(502,"TLS certificate verification failed. Check the hostname and add the trusted public CA certificate if privately issued.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
             raise HTTPException(502,"Could not verify access. Check network, TLS trust and visible resources.") from None
-        return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review in Inventory → Discovery."}
+        return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review in My tasks → Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")
     def change(body:Connection,user=Depends(identity)):

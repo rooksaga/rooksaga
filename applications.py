@@ -255,6 +255,7 @@ def because(software, row):
 def save(db, user, n, row=None):
     """The CI, the machine it runs on, the services that depend on it and the articles about it. All of it or nothing."""
     state = snapshot(db,user.tenant)
+    start = state["revision"]
     row = row or next((r for r in open_ones(db,user.tenant,state) if (r["machine"],r["software"]) == (n.machine,n.software)),None)
     if not row or not set(n.services) <= {s["item"] for s in row["services"]}:
         raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
@@ -294,12 +295,16 @@ def save(db, user, n, row=None):
         if (service,n.machine) in edges(state,"depends-on"):
             change(db,user,state,Change(revision=state["revision"],kind="relation",action="undo",subject=service,target=n.machine,name="depends-on",
                                         reason=f"Depends on {n.software}, which runs on it"),None)
+    fresh = [[str(a),item] for a in dict.fromkeys(n.articles) if not mentions.linked(db,user.tenant,a,item)]
     for article in dict.fromkeys(n.articles):
         mentions.attach(db,user,article,item,f"Linked to {n.software}, which the article names")
     if n.use and not n.item:
         state = snapshot(db,user.tenant)
         change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=n.purpose,care=Care(use=n.use)),None)
-    return dict(item=item,services=len(services),articles=len(set(n.articles)))
+    import cards
+    text = f"{state['item'][item]['name']} runs on {state['item'][n.machine]['name']} · saved."
+    answer = cards.keep(db,user,"application:"+item,"1","accept",text,start,articles=fresh)
+    return dict(item=item,services=len(services),articles=len(set(n.articles)),answers=[answer])
 
 
 def register_applications(app, identity, connect):
@@ -344,13 +349,15 @@ def register_applications(app, identity, connect):
             rows = {(r["machine"],r["software"]):r for r in clear(state,open_ones(db,user.tenant,state)) if r["clear"]}
             if len({(o.machine,o.software) for o in m.applications}) != len(m.applications):
                 raise HTTPException(422,"Decide about each one once.")
+            answers = []
             for o in m.applications:
                 if not (row := rows.get((o.machine,o.software))) or set(o.services) != {s["item"] for s in row["services"] if s["chosen"]}:
                     raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
-                save(db,user,Named(machine=o.machine,software=o.software,name=row["name"],purpose=row["purpose"],services=o.services,articles=o.articles,use=row["use"]),row)
+                made = save(db,user,Named(machine=o.machine,software=o.software,name=row["name"],purpose=row["purpose"],services=o.services,articles=o.articles,use=row["use"]),row)
+                answers += made["answers"]
         import dots
         dots.later(connect,user.tenant)
-        return dict(saved=len(m.applications))
+        return dict(saved=len(m.applications),answers=answers)
 
     @app.post("/inventory/applications/split")
     def apart(c:Apart,user=Depends(administrator)):

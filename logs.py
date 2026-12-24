@@ -194,7 +194,7 @@ def register_logs(app, identity, connect):
                 return {"message":"Saved, but the log server did not answer. It is asked again later."}
             found = {(h,n) for h,n in containers.heard(db,user.tenant)[0]}
         hosts = len({h for h,_ in found})
-        return {"message":f"Found {len(found)} container{'' if len(found) == 1 else 's'} on {hosts} machine{'' if hosts == 1 else 's'}. The applications wait under Evidence, Decisions, Applications."}
+        return {"message":f"Found {len(found)} container{'' if len(found) == 1 else 's'} on {hosts} machine{'' if hosts == 1 else 's'}. The applications wait under My tasks, All suggestions, Applications."}
 
     def save(user, revision, settings):
         import httpx

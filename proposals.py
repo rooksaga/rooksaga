@@ -289,6 +289,8 @@ class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     outcome: Literal["accepted","rejected"]
     reason: str = Field(default="",max_length=500,pattern=r"^[^\x00]*$")
+    # What the person corrected before accepting. Only values that were proposed.
+    values: dict[str,str|int|bool] = Field(default_factory=dict,max_length=80)
 
 
 def decided(connect, user, proposal, d, check=None):
@@ -304,7 +306,7 @@ def decided(connect, user, proposal, d, check=None):
             refuse(422,"Say why, so the agent does not propose it again.")
         if check:
             check(db)
-        made, ref = None, None
+        made, ref, answers, values = None, None, [], getattr(d,"values",{})
         if d.outcome == "accepted":
             state, c = snapshot(db,user.tenant), row["change"]
             if base_of(state,c) != row["base"]:
@@ -313,13 +315,19 @@ def decided(connect, user, proposal, d, check=None):
             if c["kind"] in PACKS:
                 ref, saved = PACKS[c["kind"]].apply(db,user,c,row["who"],row["person"],d.reason.strip() or "Accepted")
             else:
+                if values:
+                    if c["kind"] != "item" or c["action"] or not values.keys() <= c["fields"].keys():
+                        refuse(422,"Change only what was proposed.")
+                    c = dict(c,fields=c["fields"]|values,corrected=sorted(values))
                 ref = saved = change(db,user,state,Change(revision=before,**c),None)["ref"]
+                import cards
+                answers = [cards.keep(db,user,"proposal:"+str(proposal),"1","accept",title(snapshot(db,user.tenant),row["change"])+" · accepted.",before)]
             made = db.execute("SELECT max(revision) AS r FROM inventory_revision WHERE tenant=%s AND ref=%s",(user.tenant,saved)).fetchone()["r"] if saved else None
         db.execute("INSERT INTO proposal_end(proposal,outcome,reason,change,actor) VALUES (%s,%s,%s,%s,%s)",
                    (proposal,d.outcome,d.reason.strip(),made,user.subject))
         from feedback import follow
         follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
-        return dict(outcome=d.outcome,ref=ref)
+        return dict(outcome=d.outcome,ref=ref,answers=answers)
 
 
 def steward_of(db, tenant, account):
@@ -352,7 +360,7 @@ def whole(db, tenant, account, key):
         if pack := PACKS.get(c["kind"]):
             shown |= dict(rows=pack.rows(state,c,bool(steward_of(db,tenant,account))),warn=pack.warnings(db,tenant,state,c),article=c.get("article"),long=pack.long(c))
         if c["action"] == "life":
-            shown["note"] = "Retiring is decided on the page, under Evidence, Decisions. There you see what else hangs on it."
+            shown["note"] = "Retiring is decided on the page, under My tasks, All suggestions. There you see what else hangs on it."
     else:
         row = db.execute("SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(tenant,key)).fetchone()
         if not row or row["author"] != who or row["status"] != "draft":
@@ -527,6 +535,7 @@ def register_proposals(app, identity, connect):
 
     @app.get("/proposals")
     def show(user=Depends(identity)):
+        import cards
         from articles import render
         from shared_graph import latest
         with connect() as db:
@@ -546,6 +555,7 @@ def register_proposals(app, identity, connect):
                 return dict(id=r["id"],by=r["who"],what=title(state,c),rows=meant(state,c),reason=r["reason"],evidence=r["evidence"],
                             recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)],
                             purpose=c["reason"] if c["kind"] == "item" and not c["ref"] else None,fields=c["fields"],
+                            card=cards.wanted(state,c) if c["kind"] == "item" and not c["action"] and not r["outcome"] else None,
                             place=state["place"].get(c["place"],{}).get("name"),part=state.get(kind,{}).get(ref,{}).get("name"),
                             similar=[dict(id=k,name=i["name"]) for k,i in state["item"].items() if c["kind"] == "item" and not c["ref"]
                                      and not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()],

@@ -1,4 +1,45 @@
 // What agents propose for the inventory. Nothing changes until an administrator accepts it.
+// One proposal: what would be saved, who proposes it and why, and the three answers. done(text, answers) after a decision.
+function proposalCard(el,p,{boss,done,titled=true}){
+ const inner=add(el,'div'),values=p.card&&(p.card.values.length||p.card.lines.length)?{...p.card,by:'The proposal'}:null
+ function draw(change=false,refuse=false){
+  inner.replaceChildren()
+  if(titled)add(inner,'h3',p.what)
+  for(const [k,v,sum] of p.rows||[])add(inner,'p',k+' · '+(sum?money(sum.amount,sum.currency):v))
+  const read=values?valuesTable(inner,values,change?[]:undefined):()=>({})
+  if(!values)for(const [k,v] of Object.entries(p.fields||{}))add(inner,'p',measure.label(k)+' · '+measure.shown(k,v))
+  if(p.article){const text=add(inner,'details','','invbox');add(text,'summary','The text of the article');markdownView(text,p.article.html)}
+  if(p.reason)add(inner,'p','Reason · '+p.reason)
+  if(p.evidence)add(inner,'p','Evidence · '+p.evidence)
+  add(inner,'p','Proposed by '+personName(p.by)+', '+date(p.recorded_at)+(p.part?' · may propose for '+p.part:'')+'.','who')
+  for(const w of p.warn||[])add(inner,'p',w,'tag')
+  for(const s of p.similar||[])if(!p.outcome)add(inner,'p','A CI with this name exists already: '+s.name+'. Is it the same?','tag')
+  if(p.left?.length){add(inner,'p','Still open. Accepting retires it anyway:','tag');for(const t of p.left)add(inner,'p',t)}
+  if(p.changed)add(inner,'p','The record changed since this was proposed, so it cannot be accepted any more.','tag')
+  if(p.outcome)add(inner,'p',(p.outcome==='accepted'?'Accepted':'Rejected')+' by '+personName(p.decided_by)+' · '+date(p.decided_at)+(p.answer?' · '+p.answer:''),p.outcome==='accepted'?'good':'')
+  const open=[...p.items,...(p.outcome?[]:p.similar)]
+  if(p.outcome||!boss){
+   if(!p.outcome)add(inner,'small','An administrator decides this.')
+   if(open.length){const row=add(inner,'div','','tools');for(const i of open)button(row,'Open '+i.name,()=>show('Inventory','Items',i.id),'quiet')}
+   return
+  }
+  let why;if(refuse){why=add(add(inner,'label','Why not? The agent reads it and does not propose this again.'),'input');why.maxLength=500}
+  const said=add(inner,'p');said.setAttribute('role','alert')
+  const act=add(inner,'div','','tools'),send=(outcome,text)=>async()=>{
+   if(outcome==='rejected'&&!why.value.trim()){said.textContent='Write a few words, so the agent knows.';why.focus();return}
+   for(const b of act.querySelectorAll('button'))b.disabled=true
+   try{const x=await api('/proposals/'+p.id,{outcome,reason:why?.value||'',...(change?{values:read()}:{})});await done(text,x.answers||[])}
+   catch(e){said.textContent=e.message;for(const b of act.querySelectorAll('button'))b.disabled=false}
+  }
+  if(refuse){button(act,'Send my answer',send('rejected','Rejected. The agent can read your answer.'),'primary');button(act,'Back',()=>draw());why.focus();return}
+  if(!p.changed)button(act,change?'Save with my changes':'Accept',send('accepted','Accepted and saved: '+p.what),'primary')
+  if(change){button(act,'Back',()=>draw());return}
+  if(values?.values.length&&!p.changed)button(act,'Change',()=>draw(true))
+  button(act,'No',()=>draw(false,true),'quiet')
+  for(const i of open)button(act,'Open '+i.name,()=>show('Inventory','Items',i.id),'quiet')
+ }
+ draw()
+}
 async function proposalsView(root,note=''){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
@@ -6,44 +47,13 @@ async function proposalsView(root,note=''){
  try{d=await api('/proposals')}catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const again=text=>{root.replaceChildren();countTasks();return proposalsView(root,text)}
- function card(box,p){
-  const el=add(box,'article')
-  add(el,'small',personName(p.by)+' · '+date(p.recorded_at)+(p.part?' · may propose for '+p.part:''))
-  add(el,'h3',p.what)
-  if(p.purpose)add(el,'p','Purpose · '+p.purpose)
-  if(p.place)add(el,'p','Place · '+p.place)
-  for(const [k,v] of Object.entries(p.fields||{}))add(el,'p',measure.label(k)+' · '+measure.shown(k,v))
-  for(const [k,v,sum] of p.rows||[])add(el,'p',k+' · '+(sum?money(sum.amount,sum.currency):v))
-  if(p.article){const text=add(el,'details','','invbox');add(text,'summary','The text of the article');markdownView(text,p.article.html)}
-  if(p.reason)add(el,'p','Reason · '+p.reason)
-  if(p.evidence)add(el,'p','Evidence · '+p.evidence)
-  for(const w of p.warn||[])add(el,'p',w,'tag')
-  if(p.outcome)add(el,'p',(p.outcome==='accepted'?'Accepted':'Rejected')+' by '+personName(p.decided_by)+' · '+date(p.decided_at)+(p.answer?' · '+p.answer:''),p.outcome==='accepted'?'good':'')
-  for(const s of p.similar||[])if(!p.outcome)add(el,'p','A CI with this name exists already: '+s.name+'. Is it the same?','tag')
-  if(p.left?.length){add(el,'p','Still open. Accepting retires it anyway:','tag');for(const t of p.left)add(el,'p',t)}
-  if(p.changed)add(el,'p','The record changed since this was proposed, so it cannot be accepted any more.','tag')
-  const row=add(el,'div','','tools')
-  for(const i of [...p.items,...(p.outcome?[]:p.similar)])button(row,'Open '+i.name,()=>show('Inventory','Items',i.id))
-  if(p.outcome)return
-  if(!d.manager)return add(el,'small','An administrator decides this.')
-  const why=add(add(el,'label','Answer to the agent, needed for “Not this”'),'input');why.maxLength=500
-  const said=add(el,'p');said.setAttribute('role','alert')
-  const act=add(el,'div','','tools'),decide=(outcome,text)=>async()=>{
-   if(outcome==='rejected'&&!why.value.trim()){said.textContent='Say why, so the agent does not propose it again.';why.focus();return}
-   for(const b of act.children)b.disabled=true
-   try{await api('/proposals/'+p.id,{outcome,reason:why.value});await again(text)}
-   catch(e){said.textContent=e.message;for(const b of act.children)b.disabled=false}
-  }
-  if(!p.changed)button(act,'Accept',decide('accepted','Accepted and saved: '+p.what),'primary')
-  button(act,'Not this',decide('rejected','Rejected. The agent can read your answer.'))
- }
  openHere(root,d.open.length)
  if(!d.open.length)add(body,'p','No proposal is waiting.')
- for(const p of d.open)card(body,p)
+ for(const p of d.open)proposalCard(add(body,'article'),p,{boss:d.manager,done:text=>again(text)})
  if(d.done.length){
   const box=add(body,'details','','invbox')
   add(box,'summary','Decided · '+(d.done.length===50?'latest 50':d.done.length))
-  for(const p of d.done)card(box,p)
+  for(const p of d.done)proposalCard(add(box,'article'),p,{boss:d.manager})
  }
 }
 // Behind the link that an assistant gave: exactly one suggestion, complete, and what the person says to it.
@@ -75,7 +85,7 @@ async function oneDecision(root,key){
  }
  if(!d.may){add(box,'p','An administrator decides this.','tag');tasks();return}
  // What needs more than a yes has its own page.
- const elsewhere=d.note&&(article?['Choose who is responsible',()=>show('Knowledge',{article:d.id})]:['Open Decisions',()=>show('From automation')])
+ const elsewhere=d.note&&(article?['Choose who is responsible',()=>show('Knowledge',{article:d.id})]:['Open it in My tasks',()=>show('From automation')])
  const why=care?null:add(add(box,'label','Why not, needed for “Reject”'),'input');if(why)why.maxLength=300
  const said=add(box,'p');said.setAttribute('role','alert')
  const act=add(box,'div','','tools'),decide=(outcome,text)=>async()=>{
@@ -84,7 +94,7 @@ async function oneDecision(root,key){
   try{await api('/waiting/'+d.id,{outcome,seen:d.seen,reason:why?.value||''});countTasks();box.replaceChildren();const done=add(box,'p',text,'good');done.setAttribute('role','status');add(box,'p','You can go back to your assistant.');tasks()}
   catch(e){said.textContent=e.message;for(const b of act.children)b.disabled=false}
  }
- if(elsewhere){add(box,'p',article?'Nobody is responsible for this article yet. Choose somebody, and publish it there.':'Retiring is decided under Decisions. There you see what else hangs on it.','tag');button(act,...elsewhere,'primary')}
+ if(elsewhere){add(box,'p',article?'Nobody is responsible for this article yet. Choose somebody, and publish it there.':'Retiring is decided under My tasks. There you see what else hangs on it.','tag');button(act,...elsewhere,'primary')}
  else if(!d.changed_meanwhile)button(act,'Accept',decide('accepted','Accepted and saved.'),'primary')
  button(act,'Reject',decide('rejected','Rejected. Your assistant can read why.'))
 }

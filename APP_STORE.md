@@ -241,15 +241,14 @@ Service questions are optional. With OpenRouter enabled, a confirmed request may
 ### Check a source regularly
 
 Each connection can be read on a schedule: every hour, every 6 hours or once a
-day. It is off at first. Run a complete preview, then open "Check … regularly"
-in Evidence → Discovery and turn it on. The approval belongs to that preview.
+day. It is off at first. Read the source once, then open "Settings of this
+source" under Evidence → Sources and turn it on. The approval belongs to that preview.
 If the connection, a mapping or a field priority changes, the schedule stops
 until an administrator previews and approves again.
 
 A scheduled run records what is new, needs review or is missing under "Recent
-runs". The findings wait under Evidence → From connected sources, visible to
-administrators. "Decide" reads the source again and opens the
-record. A scheduled run never changes the inventory and never calls a model. After failures
+runs". What it said stands under Evidence → Sources, only for reading. What needs
+a decision comes to My tasks. An answer there reads the source again first. A scheduled run never changes the inventory and never calls a model. After failures
 it waits longer each time, up to one day. A restart loses nothing, and two
 workers never read the same connection at once.
 
@@ -389,7 +388,7 @@ there gets the role, whatever its group here is, and loses it when it is removed
 there, after one hour at most. The role Read only
 reads. The role Propose also suggests changes, for the part a delegation names
 under Settings, Agents. An administrator accepts or rejects each one under
-Evidence, Decisions. Machine agents see all items and all published
+My tasks, All suggestions. Machine agents see all items and all published
 articles of the organization, not only some. Each call is recorded with who,
 which tool and which record, without the question's text or the answer.
 
@@ -620,7 +619,7 @@ a time, so an unreachable cluster does not hold up the others. Class mappings
 apply to all connections. An older build cannot read the new connection file,
 so remove the app and connect again after going back.
 
-In Evidence → Discovery preview each Proxmox connection. Check counts for partial ACLs.
+In My tasks → Discovery preview each Proxmox connection. Check counts for partial ACLs.
 No scheduled sync, automatic creation, deletion or credential discovery runs.
 The cluster alias, resource type and native ID identify each observation.
 Guests keep their identity on host migration. VM IDs may be reused. Verify
@@ -811,7 +810,7 @@ Notices which applications answer behind a connected proxy, and in which version
 
 - **How it detects:** `apps/appversions/known.json` lists each application with the one page on which it tells its version to everybody, and what the answer has to look like. Only an answer that fits counts. A name that sounds like an application never does. A new application is a new entry in that file.
 - **What it asks:** only names that a connected tool reported, over an encrypted connection. It never follows to another address, and keeps the name of the software and its version. A name with an application is asked once a day, any other one once a week.
-- **What it suggests:** under Evidence, Decisions, Applications. The application becomes a CI of the class Software instance. It runs on the machine that its name leads to. The services that depend on this machine are offered, a new service can be created in the same step, and so are the published articles that name the application. A person ticks what is right, and one yes saves all of it or nothing.
+- **What it suggests:** under My tasks, All suggestions, Applications. The application becomes a CI of the class Software instance. It runs on the machine that its name leads to. The services that depend on this machine are offered, a new service can be created in the same step, and so are the published articles that name the application. A person ticks what is right, and one yes saves all of it or nothing.
 - **Links to articles:** only the link is new. The text, its approval, its steward and its review date stay as they are.
 - **Rooksaga itself** is noticed under its own address without asking anybody, also when this app is off. Its CI shows the library that comes with Rooksaga, always in the version that runs.
 - **Used for** is filled in from the machine, or from a name that begins with dev, test or staging. A person confirms it.

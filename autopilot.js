@@ -27,7 +27,7 @@ function autopilotBox(root,title,provider,connection){
    else{
     const on=button(row,'Turn on',()=>draw('',{action:'on',revision:s.revision}),'primary')
     on.disabled=!s.regular
-    if(!s.regular)add(area,'p','First turn on “Check '+title+' regularly” above. Autopilot works only after such a check.')
+    if(!s.regular)add(area,'p','First turn on “Read it regularly” above. Autopilot works only after such a check.')
    }
    if(s.done.length){
     add(area,'h4','What it added')
