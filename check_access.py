@@ -30,7 +30,7 @@ OPEN = CONNECT | {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-kno
 example = dict(item="none", question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox", name="newsreader-italic.woff2")
 routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)
           for method in route.methods if route.path not in OPEN]
-writes = [r for r in routes if r[0] not in ("GET", "HEAD") and r[1] not in ("/me/preferences", "/me/sessions/end", "/me/assistants", "/me/assistants/asked", "/me/assistants/allow", "/me/assistants/keys", "/me/assistants/keys/{token}/end", "/feedback", "/feedback/{feedback}/answer", "/knowledge/lessons/{key}")]
+writes = [r for r in routes if r[0] not in ("GET", "HEAD") and not r[1].startswith("/me/") and r[1] not in ("/feedback", "/feedback/{feedback}/answer", "/knowledge/lessons/{key}")]
 assert len(writes) >= 22, writes
 
 
@@ -54,6 +54,12 @@ for method, path in routes:
 for method, path in writes:
     refused("visitor", method, path, "Your role can read")
     refused("cabin", method, path, "open to you")
+# What is a person's own works for a reader too, each step of connecting an assistant included. An empty request is refused for what it lacks.
+own = {path for method, path in routes if method == "POST" and path.startswith("/me/")}
+assert {"/me/assistants", "/me/assistants/asked", "/me/assistants/allow", "/me/assistants/keys", "/me/assistants/keys/{token}/show", "/me/assistants/keys/{token}/end"} <= own, own
+for path in own:
+    response = call("visitor", "POST", path)
+    assert response.status_code not in (401, 403), (path, response.status_code, response.text)
 print("PASS", len(routes), "routes refuse accounts without a role,", len(writes), "refuse readers")
 
 # Removing a registration ends access. It never leaves an ordinary account behind.

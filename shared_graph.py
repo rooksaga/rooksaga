@@ -69,8 +69,10 @@ def alias(user):
         return next((k for k,v in agents().items() if v==principal),None)
 
 
-# Everyone may change how they see things, end their own sessions and give feedback. None of it touches a record.
-OWN=("/me/preferences","/me/sessions/end","/me/assistants","/me/assistants/keys","/me/assistants/keys/{token}/end","/feedback","/feedback/{feedback}/answer","/knowledge/lessons/{key}")
+# Everything under /me/ belongs to the person who is signed in: how they see things, their sessions and their assistants.
+# Everyone may also give feedback. None of it touches a record.
+MINE="/me/"
+OWN=("/feedback","/feedback/{feedback}/answer","/knowledge/lessons/{key}")
 
 # Who only reads can be in the group that keeps the list of people. These two check that themselves, before anything else.
 KEEPERS=("/directory","/people/accounts")
@@ -90,7 +92,7 @@ def protected(auth):
             from reading import ROUTES
             if request.scope["route"].path not in ROUTES.get("GET" if request.method=="HEAD" else request.method,()):
                 raise HTTPException(403,"Your access is for reading the articles that are open to you.")
-        if granted=="reader" and request.method not in ("GET","HEAD") and request.scope["route"].path not in (*OWN,*KEEPERS):
+        if granted=="reader" and request.method not in ("GET","HEAD") and not request.scope["route"].path.startswith(MINE) and request.scope["route"].path not in (*OWN,*KEEPERS):
             raise HTTPException(403,"Your role can read. Ask the administrator for the reviewer role.")
         if granted=="agent":
             if not registered:
