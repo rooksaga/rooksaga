@@ -166,7 +166,7 @@
   },
   "Field sources": {
    "title": "Authoritative sources",
-   "says": "When two tools report the same attribute, the order here says which one is shown. It counts for every CI of the class. One CI can be an exception."
+   "says": "Choose a class to see all its attributes, who fills them and how a value is written. When two tools report the same attribute, the order says which one is shown. One CI can be an exception."
   },
   "Tasks": {
    "title": "Unassigned tasks",

@@ -1229,6 +1229,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   for(const [id,title] of paths(tree)){
    const box=fold(root,title),o=tree[id]
    if(kind==='class')explain(box,classGuide(id))
+   if(kind==='class')button(box,'All attributes and who fills them',()=>{classAt=id;show('Inventory','Field sources')})
    contextDocs(box,d,docs,kind,id)
    if(o.category)add(box,'small',o.category)
    const members=entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id)

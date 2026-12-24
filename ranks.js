@@ -1,43 +1,64 @@
 // Which source counts. Settings · Authoritative sources: one numbered list for each field, moved by dragging or with the arrows.
 // On the page of a CI: why a value is shown, and the exception that a person made there.
-let orderAt=null
+// Settings · Authoritative sources also lists every attribute of one class: who can fill it, who does, and how a value is written.
+let orderAt=null,classAt=''
 const WAYS={locked:'locked by a person',source:'another source first',corrected:'corrected by a person'}
+const byHand=s=>s==='Manual'?'entered by hand':s
 async function sourceOrder(root,classes,note=''){
- const said=add(root,'p',note||'Loading…',note?'good':'');said.setAttribute('role','status')
- let d;try{d=await api('/inventory/sources/order')}catch(e){failed(said,e,()=>{root.replaceChildren();return sourceOrder(root,classes)});return}
- if(!root.isConnected)return
- said.textContent=note
+ if(orderAt)classAt=orderAt.category
+ const pick=add(add(root,'label','Show'),'select')
+ for(const [id,name] of [['','Fields where several sources meet'],['assets','Assets, the devices you own'],...classes.map(([id,name])=>[id,'All of '+name])])add(pick,'option',name).value=id
+ pick.value=classAt;if(pick.value!==classAt)pick.value=classAt=''
  const again=text=>{root.replaceChildren();return sourceOrder(root,classes,text)}
- add(root,'p','The first source that says something is shown. The ones below fill a gap and never overwrite it.')
- if(!d.fields.length)add(root,'p','No field has two sources yet. As soon as two tools report the same thing, it appears here.')
- const list=add(root,'div'),find=d.fields.length>8?add(root,'input'):null
- if(find){find.type='search';find.placeholder='Find a field or a class';find.setAttribute('aria-label','Find a field or a class');list.before(find);find.oninput=()=>{const q=find.value.trim().toLowerCase();for(const b of list.children)b.hidden=!b.dataset.text.includes(q)}}
+ pick.onchange=()=>{classAt=pick.value;again('')}
+ const said=add(root,'p',note||'Loading…',note?'good':'');said.setAttribute('role','status')
+ const asked=classAt
+ let d;try{d=await api('/inventory/sources/order'+(asked?'?category='+encodeURIComponent(asked):''))}catch(e){failed(said,e,()=>again(''));return}
+ if(!root.isConnected||asked!==classAt)return
+ said.textContent=note
+ const assets=asked==='assets'
+ add(root,'p',assets?'A person saves an asset. Tools and assistants only suggest, so there is no order here.':'The first source that says something is shown. The ones below fill a gap and never overwrite it.')
+ if(!d.fields.length)add(root,'p','No field has two sources yet. As soon as two tools report the same thing, it appears here. Choose a class above to see all its attributes.')
+ const find=d.fields.length>8?add(root,'input'):null,list=add(root,'div'),rest=d.fields.filter(f=>f.by_hand)
+ const more=rest.length?add(root,'details','','invbox'):null,hand=more&&(add(more,'summary','Only by hand · '+rest.length),add(more,'p','No app reports these for this class. A person fills them when they matter.'),add(more,'div'))
+ if(find){find.type='search';find.placeholder=asked?'Find an attribute or a source':'Find a field or a class';find.setAttribute('aria-label',find.placeholder);find.oninput=()=>{const q=find.value.trim().toLowerCase();for(const b of [...list.children,...(hand?.children||[])])b.hidden=!b.dataset.text.includes(q);if(more){more.hidden=[...hand.children].every(b=>b.hidden);more.open=!!q&&!more.hidden}}}
  for(const f of d.fields){
-  const box=add(list,'details','','invbox'),n=Object.keys(f.sources).length,sum=add(add(box,'summary'),'span','','field'),kind=f.classes[0].name
-  add(sum,'strong',f.label);add(sum,'span',' · '+kind);if(f.differ)add(sum,'span',f.differ+(f.differ===1?' CI differs':' CIs differ'),'tag apart')
-  add(sum,'small',n?f.order.filter(s=>f.sources[s]||f.rule).map(s=>s==='Manual'?'entered by hand':s).join(', then ')+(f.out.length?' · left out: '+f.out.join(', '):''):'Nothing reported yet','block')
-  box.dataset.text=(f.label+' '+kind+' '+Object.keys(f.sources).join(' ')).toLowerCase()
-  const fill=()=>{if(!box.loaded){box.loaded=true;orderOf(add(box,'div'),d,f,again)}};box.ontoggle=()=>{if(box.open)fill()}
-  if(orderAt&&orderAt.category===f.category&&orderAt.field===f.field){box.open=true;fill();setTimeout(()=>box.scrollIntoView({block:'start'}))}
+  const box=add(f.by_hand?hand:list,'details','','invbox'),sum=add(add(box,'summary'),'span','','field'),kind=asked?'':f.classes[0].name
+  add(sum,'strong',f.label);if(kind)add(sum,'span',' · '+kind);if(f.differ)add(sum,'span',f.differ+(f.differ===1?' CI differs':' CIs differ'),'tag apart')
+  add(sum,'small',assets?assetWord(f):fieldWord(f,asked),'block')
+  box.dataset.text=[f.label,kind,f.field,...Object.keys(f.sources||{}),...(f.order||[]),...(f.off||[]),...(f.offers||[]),...Object.keys(f.together||{})].join(' ').toLowerCase()
+  const fill=()=>{if(box.loaded)return;box.loaded=true;if(asked)aboutField(add(box,'div'),d,f,assets);if(!assets&&!f.reading)orderOf(add(box,'div'),d,f,again)}
+  box.ontoggle=()=>{if(box.open)fill()}
+  if(orderAt&&orderAt.field===f.field){box.open=true;if(f.by_hand)more.open=true;fill();setTimeout(()=>box.scrollIntoView({block:'start'}))}
  }
  orderAt=null
- if(!d.manager)return
- const other=add(root,'details','','invbox');add(other,'summary','Set an order for another field')
- const cl=add(add(other,'label','Class'),'select'),fl=add(add(other,'label','Attribute'),'input'),into=add(other,'div')
- for(const [id,name] of classes)add(cl,'option',name).value=id
- fl.placeholder='Hostname';if(cl.querySelector('[value=Host]'))cl.value='Host'
- button(other,'Choose the sources',()=>{
-  if(missing([fl]))return
-  const field=measure.named(fl.value);into.replaceChildren()
-  orderOf(into,d,d.fields.find(f=>f.category===cl.value&&f.field===field)||{category:cl.value,field,label:measure.label(field),order:['Manual'],out:[],sources:{},exceptions:[],rule:'',classes:[{id:cl.value,name:cl.selectedOptions[0].textContent}]},again,true)
- })
+}
+// One line for a closed field: who fills it now, or who could.
+function fieldWord(f,all){
+ const says=f.order.filter(s=>f.sources[s]||f.rule),out=f.out.length?' · left out: '+f.out.join(', '):'',can=f.order.filter(s=>s!=='Manual'&&!f.sources[s]),also=Object.keys(f.together||{})
+ if(f.reading)return 'A reading'+(can.length?' from '+can.join(', '):f.off.length?' · not connected: '+f.off.join(', '):'')
+ if(says.length)return says.map(byHand).join(', then ')+out
+ if(!all)return 'Nothing reported yet'
+ return also.length?'Read together from '+also.join(', '):can.length?'No value yet. '+can.join(' or ')+' can fill it':f.off?.length?'No value yet. Not connected: '+f.off.join(', '):'No value yet'
+}
+const assetWord=f=>f.offers.length?'By hand · suggested by '+f.offers.join(', '):'By hand'
+function aboutField(box,d,f,assets){
+ if(f.meaning)add(box,'p',f.meaning+'.')
+ if(f.reading)add(box,'p','This changes all the time. '+(f.order.filter(s=>s!=='Manual').join(', ')||'A connected app')+' says it, and the newest reading is shown with its time. An order is not needed.')
+ if(f.offers?.length)add(box,'p','Suggested when you describe the device behind a CI: '+f.offers.join(', ')+'.')
+ const also=Object.entries(f.together||{});if(also.length)add(box,'p','Read together with other tools: '+also.map(([s,n])=>s+' on '+n+(n===1?' CI':' CIs')).join(', ')+'. This stands on the CI beside the values below and needs no order.')
+ if(f.off?.length)add(box,'p','Could say it too, but not connected: '+f.off.join(', ')+'.','hint')
+ add(box,'h4','How it is written');for(const s of f.written)add(box,'p',s)
+ for(const h of d.helpers?.[f.field]||[]){const p=add(box,'p',(assets?'':'On the asset behind a CI: ')+h.name+' · ');add(p,'span',h.on?'switched on':'not switched on','tag');add(box,'p',h.says);if(!h.on&&d.manager)button(box,'Open '+h.name,()=>show('App Store',h.app))}
+ if(!assets&&!f.reading)add(box,'h4','Which source counts')
 }
 function orderOf(box,d,f,again,open=false){
  let order=[...f.order],out=[...f.out],changed=open
  const from=f.classes.find(c=>c.id===f.rule)
  add(box,'p',from?'This order is set for '+from.name+(from.id===f.category?'.':', a class above.'):'Nobody has set an order. This is the usual one.','hint')
+ if(f.best)add(box,'p',f.best+' is recommended first, because it knows this first hand.'+(from&&f.order[0]!==f.best?' Your order starts with '+byHand(f.order[0])+'.':''),'hint')
  const list=add(box,'ol','','ranks'),off=add(box,'div'),told=add(box,'p','','sr');told.setAttribute('role','status')
- const has=s=>f.sources[s]?'on '+f.sources[s]+(f.sources[s]===1?' CI':' CIs'):'says nothing here yet'
+ const has=s=>f.sources[s]?'on '+f.sources[s]+(f.sources[s]===1?' CI':' CIs')+(f.against?.[s]?' · differs from another source on '+f.against[s]:''):'says nothing here yet'
  const move=(s,by)=>{const i=order.indexOf(s),to=i+by;if(to<0||to>=order.length)return;order.splice(i,1);order.splice(to,0,s);touched();told.textContent=s+' is now number '+(to+1)
   ;[...list.children].find(l=>l.dataset.source===s)?.querySelector(by<0?'.up':'.down')?.focus()}
  function touched(){changed=true;draw()}
@@ -47,7 +68,7 @@ function orderOf(box,d,f,again,open=false){
   for(const [i,s] of order.entries()){
    const li=add(list,'li');li.dataset.source=s
    if(d.manager&&order.length>1){const grip=add(li,'span','⠿','grip');grip.title='Drag to change the order';grip.setAttribute('aria-hidden','true');grip.onpointerdown=e=>drag(e,li)}
-   add(li,'span',String(i+1),'place');const w=add(li,'span','','who');add(w,'strong',s==='Manual'?'Entered by hand':s);add(w,'small',has(s))
+   add(li,'span',String(i+1),'place');const w=add(li,'span','','who');add(w,'strong',s==='Manual'?'Entered by hand':s);if(s===f.best)add(w,'span','recommended','tag');add(w,'small',has(s))
    if(!d.manager)continue
    const up=button(li,'↑',()=>move(s,-1),'up'),down=button(li,'↓',()=>move(s,1),'down')
    up.setAttribute('aria-label','Move '+s+' up');down.setAttribute('aria-label','Move '+s+' down');up.disabled=!i;down.disabled=i===order.length-1

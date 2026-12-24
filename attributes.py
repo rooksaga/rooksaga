@@ -47,6 +47,26 @@ def agreed(name, value):
     return maker(value) if LIST.get(name,{}).get("known") == "makers" and isinstance(value,str) else value
 
 
+def written(name):
+    """How a value of this attribute is written here, in words. It follows the same entries of the model that gate() and agreed() use."""
+    row = LIST.get(name,{})
+    said = []
+    if row.get("known") == "makers":
+        said.append(f"One agreed name for each maker. Other ways to write it are recognised, from a list of {len(MAKERS['makers'])} makers that comes with Rooksaga.")
+    if row.get("form"):
+        said.append({"mac":"Always in the form 02:00:00:00:00:01, however the source writes it.","place":"Only an IP address or a host name is accepted.",
+                     "range":"Always as a network, such as 192.0.2.0/24.","hours":"Always as a week with its time zone, such as "+row.get("example","Sun 02:00-04:00 (UTC)")+"."}[row["form"]])
+    if row.get("unit"):
+        said.append(f"Stored as a whole number in the unit {row['unit']}. Each person sees it in the units of their own settings.")
+    elif row.get("type") == "integer":
+        said.append("A whole number"+(f" from {row['least']} to {row['most']}." if "most" in row else "."))
+    if row.get("type") == "boolean":
+        said.append("Yes or no.")
+    if row.get("list"):
+        said.append("Can hold several values.")
+    return said or ["Kept as the source writes it, only without extra spaces."]
+
+
 def similar(name):
     """Entries that list this as another name. A hint for a person, never a translation."""
     return sorted(key for key,row in LIST.items() if name.casefold() in row.get("aliases", []))

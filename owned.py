@@ -327,6 +327,10 @@ CLASS_OF = {"Computer":"Host","Storage":"Storage system","Part":"Hardware compon
             "Screen or sound":"Connected device","Sensor or controller":"Connected device","Household device":"Connected device"}
 
 
+# How the details of an asset are written, for the page that explains it. Without a text the model has the rule.
+WRITTEN = {"maker":("Maker",""),"model":("Model","Kept as it was typed. Beside it stands the agreed name, if there is one."),"serial":("Serial number","Kept as it is printed on the device. The same number twice is refused, unless you say that they are two devices."),
+           "supplier":("Bought from",""),"bought_on":("Bought on","A date."),"amount":("Price","Exact to the cent, always with its currency, such as EUR."),"warranty_until":("Warranty until","A date, and where it comes from: receipt, maker or an estimate."),
+           "updates":("Updates","All updates, security updates only, or no more. An assistant can look it up, and it names the page of the maker."),"updates_until":("Updates until","A date."),"replace_on":("Planned replacement","A date.")}
 HARDWARE = ("maker","model","processor","card_maker","serial")
 
 
