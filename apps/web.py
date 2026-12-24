@@ -16,6 +16,9 @@ ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 MOST = 8_000_000
 HOST = re.compile(r"(?:\*\.)?(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*")
 
+# How a program in a container calls the machine under it, or a program the machine it runs on.
+SELF = re.compile(r"localhost|127\.[0-9.]+|::1|host\.docker\.internal|172\.17\.0\.1")
+
 
 def family(value):
     try:
@@ -65,6 +68,28 @@ class Web(Saved):
             rows.append(record(self.label,alias,source,key+(f" {many[key]}" if many[key] > 1 else ""),name,dict(type=kind or "CNAME",value=value),self.rules))
         return rows, left
 
+    def website(self, settings, source, key, names, to=("",None,""), kind="proxy", onward=""):
+        """A website address and where its requests go: to a machine, or on to another name."""
+        names = [n for n in (text(n).lower().rstrip(".") for n in names) if HOST.fullmatch(n)]
+        host, port, scheme = to
+        host = self.machine(settings,host)
+        if not names or not (host or onward):
+            return None
+        return record(self.label,settings["cluster"],source,key,names[0],dict(domains=", ".join(names),kind=kind,backend=host,port=port,protocol=text(scheme).lower(),redirects_to=text(onward).lower()),self.rules)
+
+    def machine(self, settings, host):
+        """Where requests go. What the tool calls itself is the machine on which it runs."""
+        host = text(host).lower().strip("[]")
+        return urlsplit(settings["endpoint"]).hostname if SELF.fullmatch(host) else host
+
+    def arriving(self, rows, settings, sources):
+        """The proxy answers where its own settings are, so visitors of a website arrive at this machine."""
+        here = urlsplit(settings["endpoint"]).hostname
+        for row in rows:
+            if row["source"] in sources and row["fields"].get("backend"):
+                row["fields"] = dict(row["fields"],arrives_at=here)
+        return rows
+
     def validate(self, values):
         address, alias = values["endpoint"].strip().rstrip("/"), values["cluster"].strip().lower()
         if not ADDRESS.fullmatch(address) or ".." in address or not ALIAS.fullmatch(alias) or (urlsplit(address).port or 443) > 65535:
@@ -81,7 +106,8 @@ class Web(Saved):
         """Reads what the app may read. Each failure that a person can solve becomes one sentence."""
         import httpx
         with httpx.Client(verify=trust(settings.get("ca")),timeout=how.pop("timeout",10),trust_env=False,follow_redirects=False,**how) as client:
-            def ask(path, raw=False, post=None, leave=False, **more):
+            def ask(path, raw=False, post=None, leave=False, hidden=False, **more):
+                # hidden: this part may be closed for the user of the tool. Then there is no answer, and that is no failure.
                 # Only a sign-in is sent, and only a sign-in is ended.
                 if not (path in self.send if leave or post is not None else self.paths.fullmatch(path)):
                     raise ValueError()
@@ -89,6 +115,8 @@ class Web(Saved):
                     client.request("DELETE",settings["endpoint"]+path,**more)
                     return None
                 with client.stream("GET" if post is None else "POST",settings["endpoint"]+path,**({} if post is None else dict(json=post)),**more) as r:
+                    if r.status_code == 403 and hidden:
+                        return None
                     if r.status_code in (401,403):
                         raise Told(f"{self.label} does not accept this sign-in. Check it, or create a new one there.")
                     if r.is_redirect:

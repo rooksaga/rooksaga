@@ -835,6 +835,24 @@ over an alias, and shows names that lead to nothing any more. A name is no CI an
 A name keeps its record when its address changes, and a fixed address when its device
 gets another name. Which pages somebody opened is never asked.
 
+## Nginx Proxy Manager and Traefik
+
+Both hand the requests for a website to the machine behind it. Rooksaga puts each website
+on this machine, and suggests the connection from the proxy to it. So a CI shows which
+websites stop working if it fails. A website is no CI and no task.
+
+- **Nginx Proxy Manager:** create a user only for Rooksaga. Under Permissions choose All
+  Items, View Only for Proxy Hosts, Redirection Hosts and Streams, and Hidden for the
+  rest. Own settings of a website are not looked at, because they can hold passwords.
+- **Traefik:** needs its API, the same that the dashboard uses. Middlewares are not read,
+  because they can hold passwords. Rules that stand for many names (`HostRegexp`) are
+  counted and left out.
+
+What the proxy calls itself (`localhost`) is the machine on which it runs. A container
+that Traefik found through Docker has an address only this machine knows, so its websites
+belong to this machine too. In Nginx Proxy Manager a container stands with its plain name.
+Such a website stays without a machine, until a CI has this name.
+
 ## UniFi Network
 
 Reads network devices, networks with their VLAN, and what is connected by cable

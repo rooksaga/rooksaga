@@ -1,0 +1,135 @@
+{
+  "id": "npm",
+  "name": "Nginx Proxy Manager",
+  "icon": "M2.500 10h5M12.500 5.500h5M12.500 14.500h5M7.500 10l5-4.500M7.500 10l5 4.500",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Network",
+  "fresh": true,
+  "capabilities": [
+    "discovery.read"
+  ],
+  "description": "Which websites Nginx Proxy Manager serves, and which machine is behind each.",
+  "access": "Reads the lists of proxy hosts, redirections and streams. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Create a user in Nginx Proxy Manager who may only look, then enter its address, a short name and the sign-in.",
+  "connect": {
+    "example": "http://192.0.2.20:81",
+    "fields": [
+      {
+        "key": "user",
+        "label": "Email address of the user",
+        "secret": false,
+        "hint": "Best is a user only for Rooksaga, who may only look."
+      },
+      {
+        "key": "secret",
+        "label": "Password",
+        "secret": true
+      }
+    ]
+  },
+  "mappings": [
+    {
+      "source": "npm_websites",
+      "label": "Websites",
+      "targets": [
+        "Proxy route",
+        "Skip"
+      ],
+      "attributes": "Names, and where the requests go"
+    },
+    {
+      "source": "npm_streams",
+      "label": "Forwarded ports",
+      "targets": [
+        "Endpoint",
+        "Skip"
+      ],
+      "attributes": "Port, and where it goes"
+    }
+  ],
+  "dots": {
+    "npm_websites": "leads_to",
+    "npm_streams": "leads_to"
+  },
+  "discovery": {
+    "npm_websites": {
+      "feed": "Websites",
+      "class": "proxy-route",
+      "what": "website",
+      "may_change": [
+        "domains",
+        "backend",
+        "port",
+        "protocol",
+        "redirects_to"
+      ],
+      "attributes": [
+        "domains",
+        "kind",
+        "backend",
+        "port",
+        "protocol",
+        "redirects_to"
+      ]
+    },
+    "npm_streams": {
+      "feed": "Forwarded ports",
+      "class": "endpoint",
+      "may_change": [
+        "backend",
+        "port"
+      ],
+      "attributes": [
+        "backend",
+        "port",
+        "kind"
+      ]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Shows which websites lead to which machine, and what stops working for visitors if it fails.",
+    "answers": [
+      "Which websites does this machine serve?",
+      "Which machine is behind this website address?",
+      "Which machine do the requests pass on their way?"
+    ],
+    "steps": [
+      [
+        "Create a user",
+        "In Nginx Proxy Manager open Users and add one. Under Permissions choose All Items, View Only for Proxy Hosts, Redirection Hosts and Streams, and Hidden for the rest"
+      ],
+      [
+        "Connect it here",
+        "Enter the address of its settings, usually with port 81, a short name and the sign-in of this user. Several are possible"
+      ],
+      [
+        "Open a CI",
+        "The websites stand on the machine that gets the requests. Rooksaga suggests the connection from the proxy to it"
+      ]
+    ],
+    "connects": [],
+    "examples": [
+      {
+        "source": "npm_websites",
+        "said": "album.example.org to http://192.0.2.40:2283",
+        "becomes": "A fact on the machine with this address",
+        "fields": {
+          "domains": "album.example.org",
+          "kind": "proxy",
+          "backend": "192.0.2.40",
+          "port": 2283,
+          "protocol": "http"
+        }
+      }
+    ],
+    "never": [
+      "Changes a website, a redirection or a certificate",
+      "Reads own settings of a website, because they can hold passwords",
+      "Asks who visited a website"
+    ]
+  }
+}
