@@ -60,8 +60,9 @@ class Words(unittest.TestCase):
         self.assertEqual(set(WORDS["links"]), kinds)
         for kind, said in WORDS["links"].items():
             with self.subTest(kind):
-                self.assertTrue({"says", "fails"} <= set(said) <= {"says", "fails", "named"})
-                for text in said.values():
+                self.assertTrue({"asks", "says", "fails"} <= set(said) <= {"asks", "says", "fails", "named"})
+                self.assertTrue(said["asks"].endswith("?") and len(said["asks"]) <= 40)
+                for text in (v for k, v in said.items() if k != "asks"):
                     self.assertTrue("{a}" in text and "{b}" in text and text.endswith(".") and len(text) <= 120, text)
 
     def test_old_words_are_gone(self):

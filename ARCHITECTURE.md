@@ -84,6 +84,9 @@ a target design is complete.
   record is: a machine (`is`), a thing of its `own`, a name that only `leads_to` something, or
   a `part` of the tool. Names and parts are evidence. They make no task and wait for nobody.
   A build fails if an app does not say it.
+- **Advice never blocks.** `advice.py` says before saving, and for the connections that exist,
+  what would be better. The rules and their words are in `model/advice.json`. A rule speaks only
+  if it can name the better way. "It is right like this" is kept in `advice_answer`.
 - **Reported is not recorded.** Facts and connections of tools stand beside the
   inventory. A person accepts what should become part of it.
 - **An app maps, it does not decide.** It says for each kind of record whether it

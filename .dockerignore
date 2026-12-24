@@ -29,6 +29,7 @@
 !model/catalog.json
 !model/makers.json
 !model/services.json
+!model/advice.json
 !model/questions.json
 !model/exchange.schema.json
 !model/examples/astronomy.json
@@ -95,8 +96,11 @@
 !public_names.py
 !applications.py
 !applications.js
+!advice.py
+!advice.js
 !055.sql
 !056.sql
+!057.sql
 !containers.py
 !public_names.js
 !catalogue.py
