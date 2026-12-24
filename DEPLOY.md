@@ -25,7 +25,7 @@ An updater that follows every version brings the newest one again with the next 
 
 `check_step_back.sh` does all this in every build: it installs the last release, fills it, updates it to the new version and goes back.
 
-Before a release: add a sample backup, see [samples](samples/README.md), and say in [CHANGES.md](CHANGES.md) what is new.
+Before a release: raise the number in `RELEASE`, add a sample backup, see [samples](samples/README.md), and say in [CHANGES.md](CHANGES.md) what is new.
 
 # Place for the main key
 
