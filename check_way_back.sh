@@ -3,6 +3,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
+# What is set around this check would win over the .env of each installation.
+unset ACCOUNTS APP_STORE_TENANT APP_STORE_ADMIN AUTH_PLUGIN ROOKSAGA_PORT COMPOSE_PROJECT_NAME ${!OIDC_@}
 export ROOKSAGA_IMAGE=${ROOKSAGA_IMAGE:?Name the image} COMPOSE_FILE=compose.release.yaml
 login=$(openssl rand -hex 16)
 from() { (cd "$work/from" && COMPOSE_PROJECT_NAME=rooksaga-from docker compose "$@" </dev/null); }
