@@ -1,0 +1,137 @@
+{
+  "id": "traefik",
+  "name": "Traefik",
+  "icon": "M2.500 10h4l3-5.500h8M6.500 10l3 5.500h8M6.500 10h11",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Network",
+  "fresh": true,
+  "capabilities": [
+    "discovery.read"
+  ],
+  "description": "Which websites Traefik serves, and which machine is behind each.",
+  "access": "Reads the lists of routers and services. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Switch on the API of Traefik, then enter its address and a short name.",
+  "connect": {
+    "example": "http://192.0.2.20:8080",
+    "fields": [
+      {
+        "key": "user",
+        "label": "User name",
+        "secret": false,
+        "optional": true,
+        "hint": "Leave both empty if the dashboard opens without a sign-in."
+      },
+      {
+        "key": "secret",
+        "label": "Password",
+        "secret": true,
+        "optional": true
+      }
+    ]
+  },
+  "mappings": [
+    {
+      "source": "traefik_websites",
+      "label": "Websites",
+      "targets": [
+        "Proxy route",
+        "Skip"
+      ],
+      "attributes": "Names, and where the requests go"
+    },
+    {
+      "source": "traefik_ports",
+      "label": "Forwarded ports",
+      "targets": [
+        "Endpoint",
+        "Skip"
+      ],
+      "attributes": "Port, and where it goes"
+    }
+  ],
+  "dots": {
+    "traefik_websites": "leads_to",
+    "traefik_ports": "leads_to"
+  },
+  "discovery": {
+    "traefik_websites": {
+      "feed": "Websites",
+      "class": "proxy-route",
+      "what": "website",
+      "may_change": [
+        "domains",
+        "backend",
+        "port",
+        "protocol",
+        "redirects_to"
+      ],
+      "attributes": [
+        "domains",
+        "kind",
+        "backend",
+        "port",
+        "protocol",
+        "redirects_to"
+      ]
+    },
+    "traefik_ports": {
+      "feed": "Forwarded ports",
+      "class": "endpoint",
+      "may_change": [
+        "backend",
+        "port"
+      ],
+      "attributes": [
+        "backend",
+        "port",
+        "kind"
+      ]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Shows which websites lead to which machine, and what stops working for visitors if it fails.",
+    "answers": [
+      "Which websites does this machine serve?",
+      "Which machine is behind this website address?",
+      "Which machine do the requests pass on their way?"
+    ],
+    "steps": [
+      [
+        "Switch on the API",
+        "The dashboard of Traefik uses the same. If you see the dashboard in your browser, it is on already"
+      ],
+      [
+        "Connect it here",
+        "Enter the address under which you see the dashboard, and a short name. Several are possible"
+      ],
+      [
+        "Open a CI",
+        "The websites stand on the machine that gets the requests. Rooksaga suggests the connection from the proxy to it"
+      ]
+    ],
+    "connects": [],
+    "examples": [
+      {
+        "source": "traefik_websites",
+        "said": "album.example.org to http://192.0.2.40:2283",
+        "becomes": "A fact on the machine with this address",
+        "fields": {
+          "domains": "album.example.org",
+          "kind": "proxy",
+          "backend": "192.0.2.40",
+          "port": 2283,
+          "protocol": "http"
+        }
+      }
+    ],
+    "never": [
+      "Changes anything, because this part of Traefik can only be read",
+      "Reads middlewares, because they can hold passwords",
+      "Asks who visited a website"
+    ]
+  }
+}

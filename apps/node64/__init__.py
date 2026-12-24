@@ -124,8 +124,6 @@ def dots(_):
         # The proxy is part of the server that was asked, so visitors arrive at its address.
         if row["source"] == "routes" and row["fields"].get("backend") and here:
             row["fields"]["arrives_at"] = here
-        if row["source"] == "records":
-            row["fields"]["local_names"] = row["name"]
         if row.get("behind"):
             row["fields"]["cdn_domains"] = row["behind"]
         if row.get("unread"):

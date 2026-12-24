@@ -1,7 +1,7 @@
 """Every source that discovery can read. A new one is added here, and nowhere else by name."""
-from apps import ansible, node64, proxmox, snmp, unifi, uptimekuma
+from apps import adguard, ansible, node64, npm, pihole, proxmox, snmp, traefik, unifi, uptimekuma
 
-APPS = {app.manifest["id"]:app for app in (node64, proxmox, unifi, snmp, ansible, uptimekuma)}
+APPS = {app.manifest["id"]:app for app in (node64, proxmox, unifi, snmp, ansible, uptimekuma, pihole, adguard, npm, traefik)}
 LABELS = {key:getattr(app,"LABEL",app.manifest["name"]) for key,app in APPS.items()}
 # What a record is about, in the words of its app. The application goes by this word and not by the name of a source.
 KINDS = ("website","name","watched")

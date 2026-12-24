@@ -3,6 +3,7 @@
 An app names the few paths that it may ask for. Everything else is refused here, before a request leaves."""
 from contextlib import contextmanager
 import hashlib
+import ipaddress
 import json
 import re
 import ssl
@@ -13,6 +14,17 @@ from apps.saved import Saved, Told
 ADDRESS = re.compile(r"https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]{0,80})?")
 ALIAS = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 MOST = 8_000_000
+HOST = re.compile(r"(?:\*\.)?(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*")
+
+# How a program in a container calls the machine under it, or a program the machine it runs on.
+SELF = re.compile(r"localhost|127\.[0-9.]+|::1|host\.docker\.internal|172\.17\.0\.1")
+
+
+def family(value):
+    try:
+        return "A" if ipaddress.ip_address(value).version == 4 else "AAAA"
+    except ValueError:
+        return ""
 
 
 def certificate(address):
@@ -38,7 +50,45 @@ class Web(Saved):
     def __init__(self, manifest, paths, send=()):
         """paths: one pattern for everything that may be read. send: the few exact paths that take a sign-in."""
         super().__init__(manifest["id"],manifest["id"].upper()+"_PRIVATE_DIR")
+        self.rules = manifest["discovery"]
         self.label, self.fields, self.paths, self.send = manifest["name"], manifest["connect"]["fields"], re.compile(paths), send
+
+    def names(self, alias, source, entries):
+        """Names of a name service and what each one leads to. The kind of record follows from the target."""
+        rows, many, left = [], {}, 0
+        for name,value in sorted(set(entries)):
+            name, value = text(name).lower().rstrip("."), text(value).lower().rstrip(".")
+            kind = family(value)
+            if not HOST.fullmatch(name) or not (kind or HOST.fullmatch(value)):
+                left += 1
+                continue
+            # The same name can lead to several addresses. The name stays the same record when its address changes.
+            key = f"{name} {kind or 'CNAME'}"
+            many[key] = many.get(key,0)+1
+            rows.append(record(self.label,alias,source,key+(f" {many[key]}" if many[key] > 1 else ""),name,dict(type=kind or "CNAME",value=value),self.rules))
+        return rows, left
+
+    def website(self, settings, source, key, names, to=("",None,""), kind="proxy", onward=""):
+        """A website address and where its requests go: to a machine, or on to another name."""
+        names = [n for n in (text(n).lower().rstrip(".") for n in names) if HOST.fullmatch(n)]
+        host, port, scheme = to
+        host = self.machine(settings,host)
+        if not names or not (host or onward):
+            return None
+        return record(self.label,settings["cluster"],source,key,names[0],dict(domains=", ".join(names),kind=kind,backend=host,port=port,protocol=text(scheme).lower(),redirects_to=text(onward).lower()),self.rules)
+
+    def machine(self, settings, host):
+        """Where requests go. What the tool calls itself is the machine on which it runs."""
+        host = text(host).lower().strip("[]")
+        return urlsplit(settings["endpoint"]).hostname if SELF.fullmatch(host) else host
+
+    def arriving(self, rows, settings, sources):
+        """The proxy answers where its own settings are, so visitors of a website arrive at this machine."""
+        here = urlsplit(settings["endpoint"]).hostname
+        for row in rows:
+            if row["source"] in sources and row["fields"].get("backend"):
+                row["fields"] = dict(row["fields"],arrives_at=here)
+        return rows
 
     def validate(self, values):
         address, alias = values["endpoint"].strip().rstrip("/"), values["cluster"].strip().lower()
@@ -56,10 +106,17 @@ class Web(Saved):
         """Reads what the app may read. Each failure that a person can solve becomes one sentence."""
         import httpx
         with httpx.Client(verify=trust(settings.get("ca")),timeout=how.pop("timeout",10),trust_env=False,follow_redirects=False,**how) as client:
-            def ask(path, raw=False, post=None, **more):
-                if not (path in self.send if post is not None else self.paths.fullmatch(path)):
+            def ask(path, raw=False, post=None, leave=False, hidden=False, **more):
+                # hidden: this part may be closed for the user of the tool. Then there is no answer, and that is no failure.
+                # Only a sign-in is sent, and only a sign-in is ended.
+                if not (path in self.send if leave or post is not None else self.paths.fullmatch(path)):
                     raise ValueError()
+                if leave:
+                    client.request("DELETE",settings["endpoint"]+path,**more)
+                    return None
                 with client.stream("GET" if post is None else "POST",settings["endpoint"]+path,**({} if post is None else dict(json=post)),**more) as r:
+                    if r.status_code == 403 and hidden:
+                        return None
                     if r.status_code in (401,403):
                         raise Told(f"{self.label} does not accept this sign-in. Check it, or create a new one there.")
                     if r.is_redirect:

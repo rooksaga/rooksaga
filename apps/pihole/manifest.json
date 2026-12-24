@@ -1,0 +1,55 @@
+{
+  "id": "pihole",
+  "name": "Pi-hole",
+  "icon": "M10 2.500l6.500 2.500v5c0 4-2.800 6.500-6.500 7.500-3.700-1-6.500-3.500-6.500-7.500v-5zM7.500 10h5",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Network",
+  "fresh": true,
+  "capabilities": ["discovery.read"],
+  "description": "The names that Pi-hole gives at home, and the devices with a fixed address.",
+  "access": "Reads three lists of settings of your Pi-hole: local names, aliases and fixed addresses. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Create an app password in Pi-hole, then enter its address, a short name and the password. Needs Pi-hole 6.",
+  "connect": {
+    "example": "http://192.0.2.20",
+    "fields": [{"key": "secret", "label": "Password", "secret": true, "optional": true, "hint": "Best is an app password: in Pi-hole under Settings, Web interface / API, Expert, Configure app password. Leave it empty if your Pi-hole has none."}]
+  },
+  "mappings": [
+    {"source": "pihole_names", "label": "Local names", "targets": ["DNS record", "Skip"], "attributes": "Name, type and what it leads to"},
+    {"source": "pihole_devices", "label": "Fixed addresses", "targets": ["Compute", "Skip"], "attributes": "MAC address, IP address and name, only for machines that you already have"}
+  ],
+  "dots": {"pihole_names": "leads_to", "pihole_devices": "is"},
+  "discovery": {
+    "pihole_names": {
+      "feed": "Local names",
+      "class": "dns-record",
+      "what": "name",
+      "may_change": ["type", "value"],
+      "attributes": ["type", "value"]
+    },
+    "pihole_devices": {
+      "feed": "Fixed addresses",
+      "class": "compute",
+      "link_only": true,
+      "attributes": ["mac", "address", "hostname"]
+    }
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Adds the names at home and the fixed addresses to the machines you already have.",
+    "answers": ["Under which names is this machine reached at home?", "Which machine has this address for good?", "Which name leads to nothing any more?"],
+    "steps": [
+      ["Create a password", "In Pi-hole 6 open Settings, Web interface / API, switch to Expert and choose Configure app password. Your normal password works too"],
+      ["Connect it here", "Enter the address of Pi-hole, a short name and the password. Several are possible"],
+      ["Open a CI", "The names stand on the machine that they lead to. You do not have to connect anything by hand"]
+    ],
+    "connects": [],
+    "examples": [
+      {"source": "pihole_names", "said": "192.0.2.40 dome.example.org", "becomes": "A fact on the machine with this address", "fields": {"type": "A", "value": "192.0.2.40"}},
+      {"source": "pihole_devices", "said": "02:00:00:00:00:07, 192.0.2.47, camera", "becomes": "A fact on the machine with this MAC address", "fields": {"mac": "02:00:00:00:00:07", "address": "192.0.2.47", "hostname": "camera"}}
+    ],
+    "never": ["Asks which pages somebody opened", "Asks for the devices of visitors", "Changes names, addresses or blocking"]
+  }
+}

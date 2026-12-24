@@ -233,6 +233,14 @@
 !apps/unifi/__init__.py
 !apps/unifi/manifest.json
 !apps/web.py
+!apps/adguard/__init__.py
+!apps/adguard/manifest.json
+!apps/npm/__init__.py
+!apps/npm/manifest.json
+!apps/traefik/__init__.py
+!apps/traefik/manifest.json
+!apps/pihole/__init__.py
+!apps/pihole/manifest.json
 !apps/uptimekuma/__init__.py
 !apps/uptimekuma/manifest.json
 !apps/snmp/__init__.py
