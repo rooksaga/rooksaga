@@ -50,8 +50,9 @@ wired, note, meanwhile = [], [""], []
 
 
 def read(settings):
-    # The same source is also read in the background after a change. Only the regular check may meet the interruption.
-    while meanwhile and threading.current_thread().name != "dots":
+    # The same source is also read in the background after a change, by threads of its own. Only the regular check, which this file
+    # calls itself, may meet the interruption.
+    while meanwhile and threading.current_thread() is threading.main_thread():
         meanwhile.pop()()
     count = {s:str(sum(r["source"] == s for r in rows))+note[0] for s in ("unifi_devices","unifi_networks")}
     return json.loads(json.dumps(rows)), count, json.loads(json.dumps(wired))
