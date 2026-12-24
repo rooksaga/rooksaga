@@ -118,7 +118,7 @@
   },
   "From automation": {
    "title": "From automation",
-   "says": "Your automation knows what it installs. Say once what a role installs, and every machine with that role gets the same suggestion."
+   "says": "Programs that your automation sets up can become CIs on their machines. You say once which recipe sets up which program."
   },
   "Duplicates": {
    "title": "Reconciliation",

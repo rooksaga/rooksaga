@@ -50,6 +50,11 @@ def choices(db, tenant):
     return {(r["role"],r["host"]):r for r in db.execute("SELECT DISTINCT ON (role,host) * FROM role_choice WHERE tenant=%s ORDER BY role,host,id DESC",(tenant,))}
 
 
+def fits(software, name):
+    words = set(plain(software).split())
+    return bool(words) and words <= set(plain(name).split())
+
+
 def read(db, tenant, state):
     hosts, means, said = given(state), meanings(db,tenant), choices(db,tenant)
     items, on = state["item"], {}
@@ -68,15 +73,16 @@ def read(db, tenant, state):
             if not software or old and (old["outcome"] == "not" or old["item"] in items and not retired(state,old["item"])) or (host,plain(software)) in done:
                 continue
             done.add((host,plain(software)))
-            words = set(plain(software).split())
-            there = sorted((i for i in on.get(host,()) if words and words <= set(plain(items[i]["name"]).split())),key=lambda i:(items[i]["name"].casefold(),i))
+            there = sorted((i for i in on.get(host,()) if fits(software,items[i]["name"])),key=lambda i:(items[i]["name"].casefold(),i))
             offers.append(dict(role=role,host=host,name=items[host]["name"],software=software,there=[dict(id=i,name=items[i]["name"]) for i in there],
                                add=f"{software} on {items[host]['name']}"))
     for (role,host),c in said.items():
         if c["outcome"] == "here" and host in hosts and hosts[host][1] and role not in hosts[host][0] and c["item"] in items and not retired(state,c["item"]):
             gone.append(dict(role=role,host=host,name=items[host]["name"],item=c["item"],software=items[c["item"]]["name"]))
+    # What runs on each of its machines as a CI already needs no question.
+    recorded = {r for r in roles if all(any(fits(guess(r),items[i]["name"]) and not retired(state,i) for i in on.get(host,())) for host,(names,_) in hosts.items() if r in names)}
     order = lambda r:(r["software"].casefold(),r["name"].casefold(),r["role"])
-    return dict(roles=[dict(role=r,hosts=sorted(h,key=str.casefold),software=means.get(r),guess=guess(r)) for r,h in sorted(roles.items(),key=lambda x:(x[0] in means,-len(x[1]),x[0]))],
+    return dict(roles=[dict(role=r,hosts=sorted(h,key=str.casefold),software=means.get(r),guess=guess(r),recorded=r in recorded) for r,h in sorted(roles.items(),key=lambda x:(x[0] in means,-len(x[1]),x[0]))],
                 offers=sorted(offers,key=order),gone=sorted(gone,key=order),machines=len(hosts))
 
 

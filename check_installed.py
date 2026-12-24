@@ -81,4 +81,11 @@ decide(("caddy",dome,"stays")); assert see()["gone"] == []
 # Retired software is suggested again when the role is given again.
 roles(dome,"base, caddy"); assert ("caddy","Dome pi","Caddy") not in offers()
 save("item",action="life",life="retired",anyway=True,ref=made); assert ("caddy","Dome pi","Caddy") in offers()
+
+# A program that is a CI on each machine with its role needs no question. One machine without it is enough to ask.
+asked = lambda:not next(r for r in see()["roles"] if r["role"] == "north-gallery")["recorded"]
+roles(attic,"base, north-gallery"); assert asked()
+shown = save("item",name="The north gallery",category="Software instance"); save("relation",subject=shown,name="runs on",target=attic); assert not asked()
+roles(pier,"base, north-gallery"); assert asked()
+save("relation",subject=shown,name="runs on",target=pier); assert not asked(); save("item",action="life",life="retired",anyway=True,ref=shown); assert asked()
 print("PASS a role is explained once, machines get suggestions, and nothing disappears by itself")

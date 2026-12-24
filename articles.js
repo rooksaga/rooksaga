@@ -148,8 +148,8 @@ async function articleSpace(parent,page,focus){
   if(a.expired)add(box,'strong','Expired · verify before use','tag')
   const source=docs.scopes[a.scope]
   add(box,'p','Knowledge steward · '+steward(owner(a))+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):' · direct'))
-  if(a.approved_by)add(box,'small','Approved by '+personName(a.approved_by)+' · steward at approval · '+steward(a.steward))
-  if(a.expires)add(box,'p','Expires '+a.expires)
+  if(a.approved_by)add(box,'small','Approved by '+personName(a.approved_by)+' · looked after by '+steward(a.steward))
+  if(a.expires)add(box,'p','Valid until '+measure.day(a.expires))
   if(a.review_on)add(box,'p',(a.overdue?'Review overdue · ':'Review by ')+a.review_on,a.overdue?'tag':'')
   for(const link of a.links)add(box,'small',contextLabel(data,link.kind,link.ref)+(link.inherit?' · includes descendants':'')+'  ','context-chip')
   if(a.decision_id)add(box,'p','Reviewed interview #'+a.decision_id)
@@ -526,7 +526,7 @@ async function articleSpace(parent,page,focus){
  function scopeName(s){return data.item[s.service].name+(s.offering?' / '+s.offering:'')}
  function ownership(){
   add(content,'h2','Who looks after knowledge')
-  add(content,'p','Choose who reviews knowledge for each service. An offering is a specific variant, such as weekend telescope bookings. Leave its steward inherited or select a different team. Changes affect articles explicitly following that assignment.')
+  add(content,'p','Choose who keeps the articles about a service up to date. A variant of a service, such as bookings at the weekend, has the same person or team until you choose another one. Only articles that follow the service change with it.')
   if(!services().length)nothing(content,'No service yet. Knowledge gets its owner through the service it is about.','Open the service catalogue',()=>show('Inventory','Services'))
   if(!options().length)add(content,'p','Create a user or group first.')
   for(const [id,item] of services().filter(([,item])=>!item.service)){
@@ -586,8 +586,8 @@ async function articleSpace(parent,page,focus){
     (!a.decision_id||rows.some(row=>latest(row)?.id===a.decision_id&&latest(row).confirmed))
   }
   const gaps=targets.filter(key=>!matches(key).some(valid))
-  add(box,'p',(targets.length-gaps.length)+' / '+targets.length+' covered · service and direct dependencies with active stewardship and current, dated guidance')
-  if(gaps.length)add(box,'small','Needs attention · '+gaps.map(k=>data.item[k].name).join(', '))
+  add(box,'p',(targets.length===1?(gaps.length?'It has no':'It has an'):gaps.length===targets.length?'The service and what it needs directly, '+targets.length+' CIs, have no':(targets.length-gaps.length)+' of '+targets.length+' CIs, the service and what it needs directly, have an')+' article that is up to date and that somebody looks after.')
+  if(gaps.length)add(box,'small','Still missing · '+gaps.map(k=>data.item[k].name).join(', '))
   for(const s of Object.values(docs.scopes).filter(s=>s.service===id)){
    add(box,'p',(s.offering||'Service')+' → '+steward(s.effective)+' · '+matches(id).filter(a=>a.scope===s.id&&valid(a)).length+' current articles following this assignment')
   }
@@ -595,7 +595,7 @@ async function articleSpace(parent,page,focus){
  async function quality(){
 
   add(content,'h2','Knowledge quality')
-  add(content,'p','Review dates, inventory coverage and conflicting observations are checked separately. Two articles about one CI do not necessarily disagree.')
+  add(content,'p','Three questions: which articles need another look, what has no article yet, and where two tools say different things.')
   assess()
   const summary=panel(content,'Service coverage')
   summary.open=true
@@ -615,12 +615,12 @@ async function articleSpace(parent,page,focus){
    const heading=add(section,'h3',label)
    const card=button(metrics,'',()=>heading.scrollIntoView({block:'center'}))
    add(card,'b',String(values.length));add(card,'span',label)
-   if(!values.length)add(section,'p','Nothing flagged.')
+   if(!values.length)add(section,'p','Nothing here.')
    return section
   }
   const dates=group('Articles to review',reviews)
   for(const r of reviews)button(dates,r.name+' · '+r.reasons.join(' · '),()=>show('Knowledge',{article:r.article}),'item')
-  const gaps=group('CIs without guidance',missing)
+  const gaps=group('CIs without an article',missing)
   for(const r of missing)button(gaps,r.name+' · '+r.kind,()=>show('Inventory','Items',r.item),'item')
   const issues=group('Conflicting fields',conflicts)
   for(const {name,field,facts} of conflicts){
@@ -646,7 +646,7 @@ async function articleSpace(parent,page,focus){
     const card=add(grid,'section')
     add(card,'h3',incoming?'Incoming links':'Outgoing links')
     const linked=edges.filter(r=>r[incoming?'target':'subject']===id)
-    if(!linked.length)add(card,'p','No reviewed links.')
+    if(!linked.length)add(card,'p',incoming?'Nothing recorded needs it.':'It needs nothing that is recorded.')
     for(const edge of linked){
      const key=incoming?edge.subject:edge.target
      const box=add(card,'article')

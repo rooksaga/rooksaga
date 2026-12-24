@@ -8,7 +8,7 @@ async function installedView(root,note=''){
  const act=(box,b,work)=>async()=>{b.disabled=true;let p=box.querySelector('[role=alert]');if(!p){p=add(box,'p','','tag');p.setAttribute('role','alert')}p.textContent='';try{await work()}catch(e){p.textContent=e.message;b.disabled=false}}
  const tick=(box,text,on)=>{const l=add(box,'label','','tick'),i=add(l,'input');i.type='checkbox';i.checked=on;add(l,'span',text);return i}
  const go=(box,text,work,look='')=>{const b=button(box,text,()=>b.run(),look);b.run=act(box.closest('article')||body,b,work);return b}
- openHere(root,d.machines?d.gone.length+d.offers.length+d.roles.filter(r=>r.software===null).length:0)
+ openHere(root,d.machines?d.gone.length+d.offers.length+d.roles.filter(r=>r.software===null&&!r.recorded).length:0)
  if(!d.machines)return void add(body,'p','No machine from the automation is accepted yet. Accept its hosts in Discovery first.')
  if(d.gone.length){
   add(body,'h2','Is this still there?')
@@ -31,12 +31,20 @@ async function installedView(root,note=''){
    let added=0;for(let i=0;i<list.length;i+=50)added+=(await api('/inventory/installed',{choices:list.slice(i,i+50)})).added
    await again(added?added+' added, each with its connection to the machine.':'Saved.')},'primary')
  }
- const open=d.roles.filter(r=>r.software===null),known=d.roles.filter(r=>r.software!==null)
- const list=(box,roles,text)=>{
+ const open=d.roles.filter(r=>r.software===null&&!r.recorded),known=d.roles.filter(r=>r.software!==null)
+ const list=(box,roles,text,look='primary')=>{
   const rows=roles.map(r=>{const line=add(box,'div','','seats'),on=tick(line,r.role+' · '+(r.hosts.length===1?r.hosts[0]:r.hosts.length+' machines'),!!r.software),name=add(line,'input');name.value=r.software||r.guess;name.maxLength=80;name.hidden=!on.checked;name.setAttribute('aria-label','What '+r.role+' installs');on.onchange=()=>{name.hidden=!on.checked;if(on.checked)name.focus()};return [r,on,name]})
-  go(add(box,'div','','tools'),text,async()=>{if(rows.some(([,on,n])=>on.checked&&!n.value.trim()))throw Error('Give the software a name.');await api('/inventory/installed/roles',{roles:rows.map(([r,on,n])=>({role:r.role,software:on.checked?n.value.trim():''}))});await again('Saved.')},'primary')
+  go(add(box,'div','','tools'),text,async()=>{if(rows.some(([,on,n])=>on.checked&&!n.value.trim()))throw Error('Give the software a name.');await api('/inventory/installed/roles',{roles:rows.map(([r,on,n])=>({role:r.role,software:on.checked?n.value.trim():''}))});await again('Saved.')},look)
  }
- if(open.length){add(body,'h2','Which roles install software?');const box=add(body,'article');add(box,'p','Tick the ones that do. The others are not asked about again.');list(box,open,'Save roles')}
+ if(open.length){
+  // A role of one machine mostly sets up a program. What many machines get is mostly groundwork.
+  const single=open.filter(r=>r.hosts.length===1),many=open.filter(r=>r.hosts.length>1),like=single[0]
+  add(body,'h2','Which of these are programs?')
+  add(body,'p','You can skip this. A role is a recipe of your automation.'+(like?' “'+like.role+'” is a recipe that only '+like.hosts[0]+' gets. If it sets up a program, tick it. Rooksaga then suggests the program as a CI on '+like.hosts[0]+'.':' Tick a recipe that sets up a program. Rooksaga then suggests the program as a CI on each of its machines.'))
+  const part=(box,roles,look)=>{add(box,'p','What you leave without a tick is not asked about again.','hint');list(box,roles,'Save',look)}
+  if(single.length)part(add(body,'article'),single)
+  if(many.length){const box=add(body,'details','','invbox');box.open=!single.length;add(box,'summary','On several machines, mostly groundwork · '+many.length);part(add(box,'article'),many,single.length?'':'primary')}
+ }
  if(known.length){const box=add(body,'details','','invbox');add(box,'summary','Roles decided earlier · '+known.length);list(add(box,'article'),known,'Save changes')}
  if(!d.gone.length&&!d.offers.length&&!open.length)add(body,'p','Nothing is open.','good')
 }
