@@ -29,6 +29,7 @@ async function applicationsView(root,note=''){
  function form(el,p){
   sure(add(el,'p'),'observed',applicationSays(p))
   add(el,'p','Saved as a software instance, one installed copy with its own version.'+(p.names.length?' '+p.source+' says that the name leads to '+p.machine_name+'.':''),'hint')
+  if(p.beside.length)add(el,'p','Also on this machine: '+p.beside.join(', ')+'. If this is the same under another name, press “Not needed”.')
   const field=(label,tag='input')=>add(add(el,'label',label),tag)
   let known
   if(p.known.length){
@@ -69,7 +70,7 @@ async function applicationsView(root,note=''){
  // What needs no question comes in one list. The rest is one click away.
  const easy=d.applications.filter(p=>p.clear),rest=d.applications.filter(p=>!p.clear)
  if(easy.length){
-  const panel=add(root,'section','','invbox'),lines=[]
+  const panel=add(root,'section'),lines=[]
   add(panel,'h3','Save together · '+easy.length)
   add(panel,'p','Untick what is wrong. Each one becomes a CI between the service and its machine. Nothing is saved before you press the button.')
   for(const p of easy){

@@ -117,6 +117,13 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     a = found()["mini-chess","south"]; call("POST","/inventory/applications",dict(machine=south,software="mini-chess",name="Chess board",purpose="Plays chess",services=[chess]))
     assert ("Chess evening","depends-on","Chess board") in edges() and [s["name"] for s in found()["mini-map","south"]["services"]] == ["Chess evening"] and not ticked(found()["mini-map","south"])
 
+    # No duplicates. The same application under another name is pointed out, an equal name is refused, and another list knows the CI too.
+    assert found()["mini-map","south"]["beside"] == ["Chess board"]
+    call("POST","/inventory/applications",dict(machine=south,software="mini-map",name="immich",purpose="x"),409)
+    call("POST","/inventory/applications",dict(machine=north,software="Immich",name="Immich two",purpose="x"),409)
+    old = save(name="Board of radio",category="Software instance"); save("relation",subject=old,target=south,name="runs on")
+    r = found()["mini-map","south"]; assert [k["name"] for k in r["known"]] == ["Board of radio"] and not r["clear"], "a program without a known software may be this one"
+
     # What the automation says stands beside it, and an answer behind a proxy is the same application, not a second one.
     with connect() as db:
         reading = db.execute("INSERT INTO fact_reading(tenant,sources) VALUES (%s,%s) RETURNING id",(tenant,Jsonb({"Automation":1}))).fetchone()["id"]

@@ -125,6 +125,8 @@ def waiting(state, found, left_out=(), decided=None, facts=None):
         result.append(dict(machine=machine,machine_name=name(machine),software=software,versions=r["versions"],names=r["names"],source=r["source"],use=use,
                            services=[dict(item=s,name=name(s),chosen=s in fits or only and not fits) for s in services],
                            containers=r.get("containers",[]),heard=r.get("heard"),quiet=r.get("quiet",False),word=r.get("word",""),apart=r.get("apart",""),
+                           # The containers of one application can have another name than the application. A person sees what is there.
+                           beside=[] if fits else sorted({name(k) for k in programs(state) if (k,machine) in on} | {s for m,s in found if m == machine and s != software and found[m,s]["names"]},key=str.casefold),
                            installed_by=installs((facts or {}).get(machine,[]),software),
                            known=[dict(item=k,name=name(k)) for k in sorted(there,key=lambda k:(name(k).casefold(),k))]))
     return sorted(result,key=lambda r:(r["software"].casefold(),r["machine_name"].casefold(),r["machine"]))

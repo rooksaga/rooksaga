@@ -25,7 +25,7 @@ PARTS = frozenset("app web server api frontend backend worker cron scheduler pro
 def sources():
     """Apps that can name containers. Each says so in its manifest."""
     from integrations import REGISTRY
-    return {k:a for k,a in REGISTRY.items() if "containers.read" in a.manifest["capabilities"]}
+    return {k:a for k,a in REGISTRY.items() if "containers.read" in a.manifest.get("capabilities",())}
 
 
 def wanted(db, tenant, key):
