@@ -91,7 +91,8 @@ assert len(sum(sees("Altair").values(),[])) == 7 == len(sum(sees("Robin").values
 # Every address, also a new one: what is not named for guests is refused.
 # A computer that reports has no person: /report asks for the token of this one computer (check_own_report.py), and the program itself is a fixed text without a secret.
 # Without a person: they say where an assistant signs in, or need a code that a signed-in person allowed (check_connect.py).
-open_routes = {"/.well-known/oauth-authorization-server","/.well-known/oauth-authorization-server/mcp","/assistants/authorize","/assistants/register","/assistants/token","/health","/ready","/auth/me","/auth/callback","/.well-known/oauth-protected-resource/mcp","/report","/report/computer.sh","/open/{what}"}
+# /emergency takes only a code that a command on the server made (check_emergency.py).
+open_routes = {"/emergency","/emergency/end","/.well-known/oauth-authorization-server","/.well-known/oauth-authorization-server/mcp","/assistants/authorize","/assistants/register","/assistants/token","/health","/ready","/auth/me","/auth/callback","/.well-known/oauth-protected-resource/mcp","/report","/report/computer.sh","/open/{what}"}
 example = dict(item="none",question=uuid4(),record=uuid4(),proposal=uuid4(),feedback=uuid4(),article=uuid4(),image=uuid4(),target=1,token=1,ref="none",kind="item",key="openrouter",action="test",provider="proxmox",name="newsreader-italic.woff2")
 refused = 0
 for route in app.routes:
