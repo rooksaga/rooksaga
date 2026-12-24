@@ -25,7 +25,6 @@ import sys
 import tarfile
 import threading
 
-import psycopg
 from psycopg import sql
 
 import vault
@@ -343,8 +342,7 @@ def register_rescue(app, identity, connect):
         def done(facts):
             with connect() as db:
                 write(db,user,"made",recipient,dict(facts,name=name,version=build()["version"],way="download",passwords=now["way"] != "open"))
-        plain = lambda: psycopg.connect(password=clock.secret("PGPASSWORD"),connect_timeout=5)
-        return StreamingResponse(sealed(recipient,plain,done,now["way"] != "open"),media_type="application/octet-stream",
+        return StreamingResponse(sealed(recipient,clock.plain,done,now["way"] != "open"),media_type="application/octet-stream",
                                  headers={"Content-Disposition":f'attachment; filename="{name}"',"Cache-Control":"no-store"})
 
 
@@ -354,7 +352,7 @@ def command():
     import migrate as steps_of
     where = Path("/restore")
     secret = SECRET.search(sys.stdin.read().upper())
-    with psycopg.connect(password=clock.secret("PGPASSWORD"),connect_timeout=5) as db:
+    with clock.plain() as db:
         did = restore(where/"backup.age",secret and secret.group(),db,steps_of.provision,steps_of.migrate,dict(private=vault.folder(),key=Path(vault.PLACE)))
         with open(os.open(where/"settings.env",os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o644),"w") as f:
             f.writelines(f"{k}='{v}'\n" for k,v in did["settings"].items() if "'" not in v and "\n" not in v)

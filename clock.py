@@ -70,6 +70,11 @@ def connect():
     return db
 
 
+def plain():
+    """For a backup: rows as they are, and every moment written in UTC, whoever asks."""
+    return psycopg.connect(password=secret("PGPASSWORD"),connect_timeout=5,options="-c TimeZone=UTC")
+
+
 class Zone:
     """Takes the zone from the request."""
     def __init__(self, app):
