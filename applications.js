@@ -99,9 +99,11 @@ async function applicationsView(root,note='',answers=[]){
   const count=()=>{const n=lines.filter(([t])=>t.checked).length;go.textContent='Save '+n;go.disabled=!n};count()
  }
  if(rest.length&&easy.length)add(root,'h3','These need an answer · '+rest.length)
+ // A long list goes one after the other. The first one is open, so its buttons are there without a search.
+ if(rest.length>3)add(root,'p','One after the other: press “Save application” or “Not needed”, and the next one opens. You can stop at any time.')
  for(const p of rest){
   if(rest.length<4){const el=add(root,'article');add(el,'h3',p.software+' runs on '+p.machine_name);form(el,p);continue}
-  const el=add(root,'details');add(el,'summary',p.software+' runs on '+p.machine_name);el.ontoggle=()=>{if(el.open&&el.children.length===1)form(add(el,'div'),p)}
+  const el=add(root,'details');add(el,'summary',p.software+' runs on '+p.machine_name);el.ontoggle=()=>{if(el.open&&el.children.length===1)form(add(el,'div'),p)};el.open=p===rest[0]
  }
  if(d.unknown.length)add(root,'p',(d.unknown.length===1?'One machine has':d.unknown.length+' machines have')+' containers but no clear CI: '+d.unknown.slice(0,8).join(', ')+'. Add the machine first, then its applications show here.','hint')
  if(d.nowhere?.length)add(root,'p','People also sign in to '+d.nowhere.slice(0,8).join(', ')+(d.nowhere.length>8?' and '+(d.nowhere.length-8)+' more':'')+'. No tool says on which machine '+(d.nowhere.length===1?'it answers':'they answer')+', so nothing is suggested. Add such an application yourself under Configuration items, with its web address.','hint')
@@ -109,4 +111,5 @@ async function applicationsView(root,note='',answers=[]){
   const out=add(root,'details');add(out,'summary','Not needed · '+d.left_out.length)
   for(const p of d.left_out){const row=add(out,'div','','tools');add(row,'span',p.software+' on '+p.machine_name);button(row,'Ask again',act(out,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:false});await again('It is asked again.')}))}
  }
+ if(note)said.scrollIntoView({block:'nearest'})
 }
