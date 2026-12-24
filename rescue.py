@@ -248,6 +248,9 @@ def restore(source, secret, db, provision, migrate, folders):
         migrate(db)
     except Exception as e:
         raise Refused(f"The data of version {about['version']} could not be converted. Nothing was restored. The reason: {type(e).__name__}") from e
+    # A copy must not write into the backups of the installation that it came from, or clean up there. A person turns it on again.
+    db.execute("""INSERT INTO rescue_event(tenant,action,body,actor) SELECT tenant,'target',body||'{"on":false,"restored":true}','restore' FROM
+        (SELECT DISTINCT ON (tenant) * FROM rescue_event WHERE action='target' ORDER BY tenant,id DESC) t WHERE body->>'on'='true'""")
     provision(db)
     for name, raw in held.items():
         kind, _, file = name.partition("/")
@@ -265,6 +268,16 @@ def told(db, tenant):
     made = db.execute("""SELECT body,actor,recorded_at AS at,recipient IS NOT NULL AS encrypted,recipient IS NOT DISTINCT FROM %s AS present
         FROM rescue_event WHERE tenant=%s AND action='made' ORDER BY id DESC LIMIT 10""",(key and key["recipient"],tenant)).fetchall()
     return dict(way=way["body"]["way"] if way else "encrypted",key=key,checked=checked,made=made)
+
+
+def ready(now):
+    """A backup can be made: it is open by choice, or a person has shown that they have the key."""
+    return now["way"] != "encrypted" or bool(now["checked"])
+
+
+def name_now(now):
+    """The name of a file made at this moment, and for whom it is encrypted."""
+    return f"rooksaga-{build()['version']}-{datetime.now(timezone.utc):%Y-%m-%d-%H%M}{WAYS[now['way']]}", now["key"]["recipient"] if now["way"] == "encrypted" else None
 
 
 def register_rescue(app, identity, connect):
@@ -334,10 +347,9 @@ def register_rescue(app, identity, connect):
     def download(user=Depends(administrator)):
         with connect() as db:
             now = told(db,user.tenant)
-        if now["way"] == "encrypted" and not now["checked"]:
+        if not ready(now):
             raise HTTPException(409,"First make a recovery key and enter it once.")
-        recipient, at = now["key"]["recipient"] if now["way"] == "encrypted" else None, datetime.now(timezone.utc)
-        name = f"rooksaga-{build()['version']}-{at:%Y-%m-%d-%H%M}{WAYS[now['way']]}"
+        name, recipient = name_now(now)
 
         def done(facts):
             with connect() as db:

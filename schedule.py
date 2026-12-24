@@ -180,6 +180,7 @@ def worker(connect):
             import clock
             import containers
             import ends
+            import nightly
             import public_names
             import used
             import vault
@@ -198,6 +199,7 @@ def worker(connect):
                     applications.tick(connect)
                     catalogue.tick(connect)
                     vault.tick()
+                    nightly.tick(connect)
                 except Exception as exc:
                     log.error("Schedule not checked: %s", type(exc).__name__)
 
