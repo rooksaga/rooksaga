@@ -98,6 +98,8 @@
 !applications.js
 !advice.py
 !cards.py
+!keeping.py
+!keeping.js
 !advice.js
 !cards.js
 !connect.js
@@ -106,6 +108,7 @@
 !056.sql
 !057.sql
 !058.sql
+!059.sql
 !containers.py
 !public_names.js
 !catalogue.py

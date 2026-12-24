@@ -176,6 +176,10 @@
    "title": "Import and export",
    "says": "Bring in articles and records from another system, or take yours with you. Everything imported is reviewed first."
   },
+  "History": {
+   "title": "History",
+   "says": "How long Rooksaga keeps what happened before. What is true now is never removed."
+  },
   "Usage": {
    "title": "AI usage",
    "says": "Which AI models Rooksaga asked, for what, and what it cost. Subscriptions of your own assistants are not included."

@@ -87,6 +87,9 @@ a target design is complete.
 - **The word counts, not the tool.** What a record is about (`website`, `name`, `watched`) stands in the manifest of its
   app. `providers.py` collects it, and the rest of the application asks for the kind. A new proxy or a new monitoring tool
   needs no line outside of its folder, except its name in the two lists of apps.
+- **The application cannot delete history.** It may only ask the database for a step (`forget_history`), and the step goes by the
+  choice an administrator saved, never below 30 days for logs and one year for versions. What is old stands in one rule,
+  `old_history`, for the look before and for the step. A new table that grows with time gets its line there.
 - **One decision, one card.** `cards.py` turns what waits into a question with the values now and afterwards.
   "Afterwards" is worked out by the same rules that show a CI (`judged` in `inventory.py`), so the card and the inventory
   cannot disagree. An answer reads the source again and saves only what the person saw. `task_answer` keeps which records

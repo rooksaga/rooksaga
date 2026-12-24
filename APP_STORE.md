@@ -463,6 +463,23 @@ page" to choose metric or inches and pounds, °C or °F, how numbers and dates l
 and which page opens first. The choice is saved with your user record, so it is the
 same in every browser, and changes only what you see.
 
+### How long history is kept
+
+Under Settings, History, an administrator chooses how long two things are kept:
+
+- **Logs:** what sources, assistants, name services and applications said, each time
+  they were asked. 30 days, 90 days, 1 year or forever. 90 days is recommended.
+- **History of CIs:** the earlier versions of CIs, connections and records. 1, 2 or 5
+  years, or forever. Forever is recommended: one change takes about one kilobyte.
+
+Nobody has to choose. Without a choice only calls of assistants go, after 90 days.
+Before saving, the page says how many entries would go and from when the oldest is.
+Then it happens once a day in small steps. It cannot be undone, only with a backup.
+
+What is true now always stays: the current version of every record, the newest answer
+about each thing, and when a missing record was seen last. Decisions, articles, assets,
+answers of people and costs are not touched.
+
 ### Records you do not need
 
 Not everything a source reports belongs in the inventory, such as a template or

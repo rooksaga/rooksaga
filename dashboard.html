@@ -51,6 +51,7 @@
 <script src="/articles.js"></script>
 <script src="/people.js"></script>
 <script src="/cards.js"></script>
+<script src="/keeping.js"></script>
 <script src="/tasks.js"></script>
 <script src="/sources.js"></script>
 <script src="/proposals.js"></script>
@@ -303,7 +304,7 @@ const PAGES={
  'My tasks':()=>['My tasks','Decisions',...(myRole==='administrator'?['Discovery']:[])],
  Evidence:()=>groupsOf('Evidence').flatMap(([,pages])=>pages),
  People:()=>['Users and groups','Responsibilities'],
- Settings:()=>['App Store','Agents','Classes','Field sources','Tasks','Import and export','Usage','Activity'],
+ Settings:()=>['App Store','Agents','Classes','Field sources','Tasks','Import and export','History','Usage','Activity'],
 }
 // The menu shows these below the area. A person sees what their role can use.
 function groupsOf(area){
@@ -435,6 +436,7 @@ function show(next,focus,filter){
  if(sub==='Import and export')return knowledgeView({page:'Portability',bare:true})
  if(sub==='App Store')return appStore(typeof focus==='string'?focus:'')
  if(sub==='Usage')return usageView()
+ if(sub==='History')return keepingView(add(main,'section'))
  if(sub==='Tasks')return fallbackView(add(main,'div'))
  if(['Agents','Activity'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)

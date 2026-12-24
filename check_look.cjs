@@ -416,6 +416,25 @@ async function habits(b){
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Sources','is wider than the window');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/sources-'+width+'.png'})
   await p.unroute('**/inventory/findings')
  }
+ // A tool that is asked over the web has one form. Without encryption a person is asked first, and nothing was sent until then.
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});const sent=[];await p.route('**/apps/uptimekuma/connect',r=>{const body=r.request().postDataJSON();sent.push(body);return body.open?r.fulfill({json:{message:'Connected. Uptime Kuma watches 5 addresses.'}}):r.fulfill({status:409,json:{detail:'This address has no encryption. Everybody in the network between here and there could read the key.'}})})
+  await p.evaluate(()=>show('App Store','uptimekuma'));const install=p.locator('main button:text-is("Install")'),field=t=>p.locator('main label:has-text("'+t+'") input:visible');await install.or(field('Short name')).first().waitFor();if(await install.count())await install.click();await field('Short name').waitFor();const main=await p.locator('main').innerText()
+  if(!main.includes('Tell us what is missing')||!/reads?/i.test(main))say('Uptime Kuma','does not say that it is new, and what it reads')
+  await p.click('main button:text-is("Connect")');if(!(await p.locator('main').innerText()).includes('Still missing: the address, a short name, the API key'))say('Uptime Kuma','does not name what is missing')
+  await field('Address of Uptime Kuma').fill('http://watch.example.org:3001');await field('Short name').fill('dome');await p.locator('main input[type=password]:visible').fill('invented');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/kuma-'+width+'.png',fullPage:true})
+  await p.click('main button:text-is("Connect")');const box=p.locator('dialog[open]');await box.waitFor();if(sent.length!==1||sent[0].open)say('Uptime Kuma','did not ask before sending the key');await box.locator('button:text-is("Continue")').click();await p.waitForSelector('main >> text=watches 5 addresses').catch(()=>say('Uptime Kuma','does not say that it is connected'))
+  if(!sent[1]?.open||sent[1].secret!=='invented'||await p.locator('main input[type=password]:visible').first().inputValue())say('Uptime Kuma','the key was not sent once, or it stays in the field')
+  await p.unroute('**/apps/uptimekuma/connect')
+ }
+ // How long history is kept: what goes is said before it is saved, and only Continue is a yes.
+ for(const [width,height] of [[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});const sent=[];await p.route('**/settings/history/would?*',r=>r.fulfill({json:{parts:r.request().url().includes('logs=90')?{agent_call:{count:1200,oldest:'2025-01-02T07:10:00Z'}}:{}}}));await p.route('**/settings/history',r=>r.request().method()==='POST'?(sent.push(r.request().postDataJSON()),r.fulfill({json:{said:'Saved. What is older goes during the next day.'}})):r.continue())
+  await p.evaluate(()=>show('History'));const logs=p.locator('main label:has-text("Logs") select');await logs.waitFor();await p.waitForSelector('main >> text=With this choice nothing goes now.');if(await logs.inputValue()!=='0')say('History','something is chosen already')
+  await logs.selectOption('90');await p.waitForSelector('main >> text=/1.200 entries go: calls of assistants 1.200/').catch(()=>say('History','does not say what goes'));if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('History','is wider than the window');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/history-'+width+'.png',fullPage:true})
+  await p.click('main button:text-is("Save")');const box=p.locator('dialog[open]');await box.waitFor();if(!(await box.innerText()).includes('cannot be undone')||sent.length)say('History','does not ask first');await box.locator('button:text-is("Cancel")').click();if(sent.length)say('History','Cancel saved it')
+  await p.click('main button:text-is("Save")');await p.locator('dialog[open] button:text-is("Continue")').click();await p.waitForSelector('main >> text=Saved.');if(sent.length!==1||sent[0].logs!==90||sent[0].versions!==null)say('History','saves something else: '+JSON.stringify(sent));for(const u of ['**/settings/history/would?*','**/settings/history'])await p.unroute(u)
+ }
  // Names that lead to a machine stand on the map too, although they are no boxes.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))
  for(const [width,height] of [[1280,800],[390,844]]){
