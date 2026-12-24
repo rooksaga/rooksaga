@@ -1,6 +1,6 @@
 # What is new
 
-## Next release, 0.1.0
+## 0.1.0 · 24 December 2026
 
 The first version that is kept. What it can do:
 
