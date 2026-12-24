@@ -194,9 +194,9 @@ with patch("findings.sources",return_value=reported):
     assert "missing:r1" in mine("Robin") and not mine("Vega")
     # New records are one task, however many there are.
     reported[0]["missing"] = []
-    reported[0]["findings"] = [dict(ref=f"n{i}",name=f"Guest {i}",reason="New",first_seen=now,changed=now) for i in range(24)]
+    reported[0]["findings"] = [dict(ref=f"n{i}",name=f"Guest {i}",source="pve_qemu",external=str(i),fields=dict(cpu_count=2),action="create",reason="New",first_seen=now,changed=now) for i in range(24)]
     fresh = mine("Vega")
-    assert len(fresh) == 1 and next(iter(fresh.values()))["count"] == 24
+    assert len(fresh) == 1 and next(iter(fresh.values()))["count"] == 24 == len({c["question"] for c in next(iter(fresh.values()))["cards"]})
     # New details of machines that are known already are one decision too, and it says what is new.
     import findings
     from inventory import snapshot as plain
@@ -204,20 +204,20 @@ with patch("findings.sources",return_value=reported):
         state = plain(db,who)
         if who == tenant:
             for i,ref in enumerate((server,machine)):
-                state["source"][f"k{i}"] = dict(raw=dict(cpu_count=2,power_state="running"),fields=dict(cpu_count=2),feed="Proxmox",name="x",source="pve_qemu",actor="guide",observed=now-timedelta(days=9)); state["link"][f"k{i}"] = dict(target=ref,action="link")
+                state["source"][f"k{i}"] = dict(raw=dict(cpu_count=2,power_state="running"),fields=dict(cpu_count=2),feed="Proxmox",provider="Proxmox",name="x",source="pve_qemu",actor="guide",observed=now-timedelta(days=9)); state["link"][f"k{i}"] = dict(target=ref,action="link")
         return state
-    known = lambda i,action="refresh",reason="New details of a CI that you know",**f: dict(ref=f"k{i}",name="x",source="pve_qemu",action=action,reason=reason,fields=dict(cpu_count=2)|f,first_seen=now-timedelta(days=9),changed=now)
+    known = lambda i,action="refresh",reason="New details of a CI that you know",**f: dict(ref=f"k{i}",name="x",source="pve_qemu",external=str(i),action=action,reason=reason,fields=dict(cpu_count=2)|f,first_seen=now-timedelta(days=9),changed=now)
     with patch("tasks.snapshot",linked):
         reported[0]["findings"] = [known(0,mac="02:00:00:00:00:01"),known(1,mac="02:00:00:00:00:02")]
         one, = [t for t in every("chair") if t["kind"] == "finding"]
-        assert one["title"] == "New details of 2 CIs" and one["count"] == 2 and "What you accepted stays as it is" in one["ask"] and one["since"] == today.isoformat(), one
-        assert [c["values"] for c in one["changes"]] == [[dict(attribute="mac",before=None,after=f"02:00:00:00:00:0{i}")] for i in (1,2)] and one["version"] == findings.mark(reported[0]["findings"])
+        assert one["title"].startswith("Update 2 CIs with what Proxmox") and one["count"] == 2 and "same as before" in one["ask"] or "more than your inventory" in one["ask"] and one["since"] == today.isoformat(), one
+        assert [[v for v in c["values"] if v["attribute"] == "mac"] for c in one["cards"]] == [[dict(attribute="mac",before=None,after=f"02:00:00:00:00:0{i}")] for i in (1,2)] and one["version"] == findings.mark(reported[0]["findings"])
         reported[0]["findings"][1] = known(1,cpu_count=4); two, = [t for t in every("chair") if t["kind"] == "finding"]
-        assert "new values" in two["ask"] and two["version"] != one["version"] and two["changes"][1]["values"] == [dict(attribute="cpu_count",before=2,after=4)]
+        assert "new values" in two["ask"] and two["version"] != one["version"] and dict(attribute="cpu_count",before=2,after=4) in two["cards"][1]["values"], two
         # What is not sure stays a question of its own, in words that a person understands.
         reported[0]["findings"][1] = known(1,"review","It has the same MAC address as Copy. Is it the same machine, or was one copied from the other",mac="02:00:00:00:00:01")
         sure, twin = sorted((t for t in every("chair") if t["kind"] == "finding"),key=lambda t:t["key"])
-        assert sure["title"] == "Dome server" and twin["ask"].endswith("Is it the same machine, or was one copied from the other?") and twin["changes"][0]["values"]
+        assert sure["title"] == "Update “Dome server” with 1 new detail?" and twin["cards"][0]["doubt"].endswith("Is it the same machine, or was one copied from the other?") and twin["cards"][0]["values"] and not twin["cards"][0]["sure"]
 assert not mine("Vega")
 
 # A resting item comes back to the person who promised to look again.

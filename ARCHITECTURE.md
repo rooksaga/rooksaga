@@ -84,6 +84,11 @@ a target design is complete.
   record is: a machine (`is`), a thing of its `own`, a name that only `leads_to` something, or
   a `part` of the tool. Names and parts are evidence. They make no task and wait for nobody.
   A build fails if an app does not say it.
+- **One decision, one card.** `cards.py` turns what waits into a question with the values now and afterwards.
+  "Afterwards" is worked out by the same rules that show a CI (`judged` in `inventory.py`), so the card and the inventory
+  cannot disagree. An answer reads the source again and saves only what the person saw. `task_answer` keeps which records
+  an answer wrote, so Undo can put back what was there, as long as nobody worked on it since. What a person corrects on a
+  card is their own statement (`corrected`) and wins for this CI. The value of the source stays beside it.
 - **Advice never blocks.** `advice.py` says before saving, and for the connections that exist,
   what would be better. The rules and their words are in `model/advice.json`. A rule speaks only
   if it can name the better way. "It is right like this" is kept in `advice_answer`.

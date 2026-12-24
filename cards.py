@@ -1,0 +1,302 @@
+"""One decision on one card: what is recorded now, what would be saved, and three answers. Accept, change, or no.
+
+A card adds no right and no rule. Accepting goes the same way as before: the source is read again, and only what the
+person saw is saved. What an answer wrote is noted, so that it can be taken back as long as nobody worked on it since."""
+from typing import Literal
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+import findings
+import words
+from discovery import digest
+from integrations import current, manager
+from reconcile import LINK_ONLY, index_inventory
+
+DAYS, SHOWN = 7, 20
+STAYS = "This changed in the meantime. Look at it again."
+# Between what a person saw and what the source says now.
+ELSE = "The source says something else by now. Open Discovery and read it again."
+
+
+def counted(n, one, many=""):
+    return f"{n} {one if n == 1 else many or one+'s'}"
+
+
+def values(state, key, row):
+    """Every attribute that would be different afterwards, as the inventory shows it, and what the source says if that does not win."""
+    from inventory import agreed, judged
+    ref = row["ref"]
+    item = state["item"][key] if key else dict(category=row["category"],fields={},observed=None,actor="")
+    said = [("Manual",item,key)]+[(state["source"][k]["feed"],state["source"][k],k) for k,link in state["link"].items() if key and link["target"] == key and k != ref]
+    old = state["source"].get(ref) if key and row["linked"] == key else None
+    new = dict(fields=row["saved"]|row["fields"],observed=None,actor="")
+    before = judged(state,item,said+([(old["feed"],old,ref)] if old else []))
+    after = judged(state,item,said+[(row["feed"],new,ref)])
+    result = []
+    for field in sorted(before.keys()|after.keys()):
+        now, then = before.get(field,{}).get("value"), after.get(field,{}).get("value")
+        told, was = new["fields"].get(field), old["fields"].get(field) if old else None
+        told = agreed(field,told) or told
+        # Nothing new for a person: it looks the same, and the source says what it said before, or what is recorded.
+        if now == then and (told == (agreed(field,was) or was) if old else told == now):
+            continue
+        result.append(dict(attribute=field,before=now,after=then,**({"reported":told} if told is not None and told != then else {})))
+    return result
+
+
+def of_findings(state, config, provider, connection, name, found):
+    """A card for each record of one source that waits. state is resolved."""
+    from inventory import propose, retired
+    from offers import offers
+    from providers import LABELS
+    # What was left out or taken back before is open again when it waits here.
+    free = dict(state,link={k:v for k,v in state["link"].items() if v["target"]})
+    rows = [dict(ref=f["ref"],provider=LABELS[provider],instance=connection,source=f["source"],external=f["external"],name=f["name"],
+                 fields=dict(f["fields"])) for f in found if f["source"] != "connection"]
+    try:
+        rows, trouble = {r["ref"]:r for r in propose(free,config,provider,rows,index_inventory(free))}, ""
+    except HTTPException as wrong:
+        # Such as two fields that are mapped to one attribute. That must not hide the tasks of everybody.
+        rows, trouble = {}, wrong.detail
+    given = offers(free,dict(rows=list(rows.values()),plan={f["ref"]:(f["action"],f["reason"]) for f in found}))
+    result = {}
+    for f in found:
+        ref, row, title = f["ref"], rows.get(f["ref"]), f["name"]
+        card = dict(id="finding:"+ref,version=findings.mark([f]),record=title,at=dict(provider=provider,connection=connection,ref=ref),
+                    by=name,on=f["changed"],how="",doubt="",says="",values=[],target="",sure=False)
+        if f["source"] == "connection":
+            result[ref] = card | dict(what="look",question=f"“{title}” is plugged in differently now. Is that right?",says=f["reason"]+".")
+            continue
+        if not row:
+            if trouble:
+                result[ref] = card | dict(what="look",question=f"“{title}” cannot be shown yet",says=trouble)
+            continue
+        reason = f["reason"].rstrip(".?")+("?" if ". Is " in f["reason"] else ".")
+        if key := row["linked"]:
+            own, rows_ = state["item"][key]["name"], values(state,key,row)
+            only_new = all(v["before"] is None and v["after"] is not None for v in rows_)
+            stop = retired(state,key) or bool(row["raw"].get("template"))
+            card |= dict(what="look" if stop else "details",item=key,target=key,values=rows_,sure=f["action"] == "refresh",
+                         doubt="" if f["action"] == "refresh" else reason,how="Linked to this CI before",
+                         question=f"“{own}”: what now?" if stop else f"“{state['source'][ref]['name']}” is called “{title}” now. Still the same?" if row["renamed"] else
+                         f"Is “{own}” still the same?" if not rows_ else f"Update “{own}” with {counted(len(rows_),'new detail') if only_new else counted(len(rows_),'change')}?")
+            result[ref] = card
+            continue
+        offer, again = given.get(ref), "You said" in f["reason"]
+        card |= dict(category=row["category"],kind=state["class"].get(row["category"],{}).get("name",row["category"]),place=state["place"].get(row["place"],{}).get("name",""),doubt=reason if again else "",matches=[dict(item=k,name=state["item"][k]["name"],why=row["match_reasons"][k]) for k in row["matches"]],
+                     own=row["source"] not in LINK_ONLY,how=offer["why"] if offer else "")
+        if row["raw"].get("template"):
+            card |= dict(what="look",question=f"“{title}” is a template. Leave it out?",says="A template is a pattern for new machines, not a machine itself.")
+        elif offer and offer["action"] == "link":
+            key = offer["target"]
+            card |= dict(what="same",target=key,sure=offer["sure"],values=values(state,key,row),question=f"Is “{title}” your “{state['item'][key]['name']}”?",
+                         says=f"If yes, “{state['item'][key]['name']}” keeps its name and gets what {name} knows.")
+        elif offer:
+            card |= dict(what="new",sure=offer["sure"],values=values(state,"",row),question=f"Add “{title}” to your inventory?",
+                         says="It is connected and not in your inventory yet." if offer["sure"] else "")
+        else:
+            card |= dict(what="choose",values=values(state,"",row),question=f"Which CI is “{title}”?",how="",
+                         says="More than one CI could be it, or something about the only one does not fit.")
+        result[ref] = card
+    return result
+
+
+def of_connections(found):
+    result = []
+    for c in found:
+        said = words.link(c["label"],c["subject_name"],c["target_name"],c["names"])
+        result.append(dict(id="connection:"+digest([c["subject"],c["name"],c["target"]])[:24],version=digest([c["subject"],c["name"],c["target"],c["instead_of"]])[:24],
+                           what="connection",question=f"“{c['subject_name']}” {c['label']} “{c['target_name']}”. Is that right?",says=" ".join(said),
+                           by=c["source"],on=None,how=c["why"],doubt="",values=[],target=c["target"],sure=not c["instead_of"],
+                           ends=dict(subject=c["subject"],subject_name=c["subject_name"],name=c["name"],label=c["label"],target=c["target"],target_name=c["target_name"]),
+                           instead_of=c["instead_of"]))
+    return result
+
+
+def refused(db, tenant, undone=False):
+    """What a person said no to, exactly as it was reported then. With undone also what was accepted and taken back."""
+    return {(r["card"],r["mark"]) for r in db.execute("""SELECT a.card,a.mark FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id
+        WHERE a.tenant=%s AND (a.answer='no' AND u.id IS NULL OR %s AND a.answer='accept' AND u.id IS NOT NULL)""",(tenant,undone)).fetchall()}
+
+
+def lately(db, tenant):
+    return db.execute("""SELECT a.id,a.said,a.answer,a.actor,a.recorded_at AS at FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id
+        WHERE a.tenant=%s AND a.answer<>'undone' AND u.id IS NULL AND a.recorded_at>now()-%s*interval '1 day'
+        ORDER BY a.id DESC LIMIT %s""",(tenant,DAYS,SHOWN)).fetchall()
+
+
+class Reply(BaseModel):
+    model_config = ConfigDict(extra="forbid",strict=True)
+    card: str = Field(max_length=200)
+    version: str = Field(max_length=64)
+    answer: Literal["accept","no"]
+    # What the person changed on the card. Everything else is saved as it was shown.
+    values: dict[str,str|int|bool] = Field(default_factory=dict,max_length=80)
+    name: str = Field(default="",max_length=255)
+    category: str = Field(default="",max_length=128)
+    # Another CI than the suggested one. Empty text means something new.
+    target: str|None = Field(default=None,max_length=128)
+
+
+class Replies(BaseModel):
+    model_config = ConfigDict(extra="forbid",strict=True)
+    task: str = Field(min_length=1,max_length=300)
+    replies: list[Reply] = Field(min_length=1,max_length=500)
+
+
+class Back(BaseModel):
+    model_config = ConfigDict(extra="forbid",strict=True)
+    answers: list[int] = Field(min_length=1,max_length=500)
+
+
+def newest(db, tenant):
+    return db.execute("SELECT coalesce(max(revision),0) AS r FROM inventory_revision WHERE tenant=%s",(tenant,)).fetchone()["r"]
+
+
+def lock(db, tenant, provider=""):
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(tenant,))
+    if provider:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(tenant,provider))
+
+
+def record(db, user, state, card, row, r):
+    """One answer about a record of a source. Returns the sentence for the person."""
+    from inventory import Change, change, parents, require, snapshot
+    name, reason = card["record"], f"As reported by {card['by']}"
+    link = lambda action,target="",**more:change(db,user,state,Change(revision=state["revision"],kind="link",provider=card["at"]["provider"],ref=row["ref"],
+                                                                       action=action,target=target,reason=reason,**more),row)
+    if r.answer == "no":
+        if card.get("item"):
+            return f"“{state['item'][card['item']]['name']}” stays as it is."
+        link("skip")
+        return f"“{name}” is left out. It comes back only if something about it changes."
+    require(card["what"] != "look","This one is decided on its own page.")
+    target = card["target"] if r.target is None or card.get("item") else r.target
+    require(card["what"] != "choose" or r.target is not None,"Choose which CI it is, or that it is something new.")
+    if target:
+        link("link",target)
+        own = state["item"][target]["name"]
+        text = f"“{own}” is updated." if card.get("item") else f"“{name}” is linked to “{own}”."
+    else:
+        own = " ".join(r.name.split()) or name
+        link("distinct" if row["matches"] else "create",name=own)
+        text = f"“{own}” is in your inventory."
+    shown = {v["attribute"]:v["after"] if v["after"] is not None else v.get("reported") for v in card["values"]}
+    require(r.values.keys() <= shown.keys(),"Change only what the card shows.")
+    mine = {k:v for k,v in r.values.items() if v != shown[k]}
+    kind = r.category if r.category and not target and r.category != row["category"] else ""
+    if mine or kind:
+        now = snapshot(db,user.tenant)
+        key = target or now["link"][row["ref"]]["target"]
+        item = now["item"][key]
+        require(not kind or row["provider"] != "Proxmox" or kind in now["class"] and "Compute" in parents(now["class"],kind),"Choose a class for a machine.")
+        change(db,user,now,Change(revision=now["revision"],kind="item",ref=key,name=item["name"],category=kind or item["category"],place=item["place"],
+                                  fields=item["fields"]|mine,corrected=sorted(mine),reason=item["reason"] or reason),None)
+        if mine:
+            text += f" {counted(len(mine),'value')} as you said."
+    return text
+
+
+def register_cards(app, identity, connect):
+    import dots
+    from inventory import Change, change, resolve, simulate, snapshot, write
+
+    def administrator(user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        return user
+
+    @app.get("/cards.js")
+    def script(user=Depends(identity)):
+        return FileResponse("cards.js",media_type="text/javascript")
+
+    @app.post("/tasks/answer")
+    def answer(a:Replies,user=Depends(administrator)):
+        """All of the answers or none. Only what the person saw is saved."""
+        import tasks
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            task = next((t for t in tasks.waiting(db,user)[0] if t["key"] == a.task and t.get("cards")),None)
+            cards = {c["id"]:c for c in task["cards"]} if task else {}
+            if len({r.card for r in a.replies}) != len(a.replies) or any(r.card not in cards or cards[r.card]["version"] != r.version for r in a.replies):
+                raise HTTPException(409,STAYS)
+            at = next((c["at"] for r in a.replies if (c := cards[r.card]).get("at")),None)
+            config = at and current(db,user.tenant,at["provider"])
+        rows = {}
+        if any(cards[r.card].get("at") and (r.answer == "accept" or not cards[r.card].get("item")) for r in a.replies):
+            rows = {r["ref"]:r for r in simulate(state,config,at["provider"],at["connection"])["rows"]}
+            for r in a.replies:
+                card = cards[r.card]
+                row = rows.get(card["at"]["ref"])
+                if (r.answer == "accept" or not card.get("item")) and (not row or row["name"] != card["record"] or
+                        findings.mark([dict(findings.facts(row),ref=row["ref"])]) != card["version"]):
+                    raise HTTPException(409,ELSE)
+        ids, said = [], []
+        with connect() as db:
+            lock(db,user.tenant,at["provider"] if at else "")
+            before = snapshot(db,user.tenant)
+            if before["revision"] != state["revision"] or at and current(db,user.tenant,at["provider"])["revision"] != config["revision"]:
+                raise HTTPException(409,STAYS)
+            resolve(before)
+            open_ = {} if at else {(c["subject"],c["name"],c["target"]):c for c in dots.connections(before,dots.stored(db,user.tenant))}
+            for r in a.replies:
+                card, start = cards[r.card], newest(db,user.tenant)
+                if at:
+                    text = record(db,user,before,card,rows.get(card["at"]["ref"]),r)
+                else:
+                    e = card["ends"]
+                    pair = open_.get((e["subject"],e["name"],e["target"]))
+                    if not pair:
+                        raise HTTPException(409,STAYS)
+                    other = r.target if r.answer == "accept" and r.target not in (None,e["target"]) else ""
+                    dots.settle(db,user,before,pair,r.answer == "accept",other)
+                    end = before["item"][other]["name"] if other else e["target_name"]
+                    text = f"“{e['subject_name']}” {e['label']} “{end}”." if r.answer == "accept" else f"Noted. “{e['subject_name']}” {e['label']} “{end}” is not suggested again."
+                wrote = [[w["kind"],w["ref"],w["r"]] for w in db.execute("""SELECT kind,ref,max(revision) AS r FROM inventory_revision
+                    WHERE tenant=%s AND revision>%s GROUP BY kind,ref ORDER BY 3""",(user.tenant,start)).fetchall()]
+                ids.append(db.execute("INSERT INTO task_answer(tenant,card,mark,answer,said,body,actor) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                    (user.tenant,r.card,r.version,r.answer,text,Jsonb(dict(start=start,wrote=wrote,at=card.get("at"))),user.subject)).fetchone()["id"])
+                said.append(text)
+        return dict(said=said[0] if len(said) == 1 else f"{len(said)} decisions are saved.",answers=ids)
+
+    @app.post("/tasks/undo")
+    def undo(b:Back,user=Depends(administrator)):
+        """Puts back what was there before. Refuses if somebody worked on it since, because that would be lost."""
+        import leaving
+        with connect() as db:
+            lock(db,user.tenant)
+            rows = db.execute("""SELECT a.*,u.id AS undone FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id
+                WHERE a.tenant=%s AND a.id=ANY(%s) AND a.answer<>'undone' ORDER BY a.id DESC""",(user.tenant,b.answers)).fetchall()
+            if len(rows) != len(set(b.answers)) or any(r["undone"] for r in rows):
+                raise HTTPException(409,"This was taken back already.")
+            for row in rows:
+                body, state = row["body"], snapshot(db,user.tenant)
+                last = {(w["kind"],w["ref"]):w for w in db.execute("""SELECT DISTINCT ON (kind,ref) kind,ref,revision,body FROM inventory_revision
+                    WHERE tenant=%s AND (kind,ref) IN (SELECT x->>0,x->>1 FROM jsonb_array_elements(%s) x) ORDER BY kind,ref,revision DESC""",(user.tenant,Jsonb(body["wrote"]))).fetchall()}
+                was = {(w["kind"],w["ref"]):w["body"] for w in db.execute("""SELECT DISTINCT ON (kind,ref) kind,ref,body FROM inventory_revision
+                    WHERE tenant=%s AND revision<=%s AND (kind,ref) IN (SELECT x->>0,x->>1 FROM jsonb_array_elements(%s) x) ORDER BY kind,ref,revision DESC""",
+                    (user.tenant,body["start"],Jsonb(body["wrote"]))).fetchall()}
+                if any(last[kind,ref]["revision"] != revision for kind,ref,revision in body["wrote"]):
+                    raise HTTPException(409,f"This was changed since, so it cannot be taken back here: {row['said']} Change it on the page of the CI.")
+                for kind,ref,_ in body["wrote"]:
+                    now, old = last[kind,ref]["body"], was.get((kind,ref))
+                    if old is not None:
+                        write(db,user,kind,ref,old)
+                    elif kind == "link":
+                        write(db,user,kind,ref,dict(target="",action="undo",reason="Taken back"))
+                    elif kind == "relation":
+                        write(db,user,kind,ref,{k:v for k,v in now.items() if k != "refused"}|dict(active=False,reason="Taken back"))
+                    elif kind == "item":
+                        # Somebody may have built on it: then it is retired on its page, where the open points are shown.
+                        if any(e["active"] and ref in (e["subject"],e["target"]) for e in state["relation"].values()) or any(
+                                k != body["at"]["ref"] and link["target"] == ref for k,link in state["link"].items()) or [p for p in leaving.points(db,user.tenant,state,ref) if p.get("page")]:
+                            raise HTTPException(409,f"“{now['name']}” is used already. Retire it on its page instead.")
+                        write(db,user,kind,ref,dict(now,withdrawn=True,life=dict(state="retired",reason="Added and taken back")))
+                if body["at"]:
+                    findings.again(db,user.tenant,body["at"],row["mark"])
+                db.execute("INSERT INTO task_answer(tenant,card,mark,answer,said,body,undoes,actor) VALUES (%s,%s,%s,'undone',%s,'{}',%s,%s)",
+                           (user.tenant,row["card"],row["mark"],row["said"],row["id"],user.subject))
+        return dict(said="Taken back. It is as before.")

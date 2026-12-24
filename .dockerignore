@@ -97,10 +97,13 @@
 !applications.py
 !applications.js
 !advice.py
+!cards.py
 !advice.js
+!cards.js
 !055.sql
 !056.sql
 !057.sql
+!058.sql
 !containers.py
 !public_names.js
 !catalogue.py

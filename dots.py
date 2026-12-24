@@ -453,6 +453,22 @@ def more(facts):
     return result
 
 
+def settle(db, user, state, c, accept, target=""):
+    """One reported connection, confirmed or refused. With target a person says that it leads somewhere else."""
+    from inventory import Change, change
+    say = lambda to,action="",reason="":change(db,user,state,Change(revision=state["revision"],kind="relation",action=action,subject=c["subject"],target=to,name=c["name"],reason=reason),None)
+    if accept and c["name"] == "runs-on":
+        # A machine runs on one host at a time. The earlier one ends, its history stays.
+        for old in [e for e in state["relation"].values() if e["active"] and e["subject"] == c["subject"] and e["name"] == c["name"] and e["target"] != target]:
+            say(old["target"],"undo",f"Moved, reported by {c['source']}")
+    if target:
+        say(target,reason=f"Said by a person. {c['source']} reports {c['target_name']}")
+    if target or not accept:
+        say(c["target"],"refuse",f"Not right, although {c['source']} reports it")
+    else:
+        say(c["target"],reason=f"Reported by {c['source']}: {c['why']}")
+
+
 def register_dots(app, identity, connect):
     @app.get("/inventory/dots/{ref}")
     def dots(ref: str, user=Depends(identity)):
@@ -491,7 +507,7 @@ def register_dots(app, identity, connect):
     @app.post("/inventory/connections")
     def decide(a: Answered, user=Depends(identity)):
         """Only what is reported right now can be confirmed or refused here. Each one is saved like any other relationship."""
-        from inventory import Change, change, resolve, snapshot
+        from inventory import resolve, snapshot
         from integrations import manager
         if not manager(user):
             raise HTTPException(403,"Administrator required")
@@ -504,9 +520,5 @@ def register_dots(app, identity, connect):
                 c = open_.get((p.subject,p.target,p.name))
                 if not c:
                     raise HTTPException(409,"One of these is decided already, or no tool reports it any more. Look at the list again.")
-                for old in [e for e in state["relation"].values() if a.accept and e["active"] and e["subject"] == p.subject and e["name"] == p.name and p.name == "runs-on"]:
-                    # A machine runs on one host at a time. The earlier one ends, its history stays.
-                    change(db,user,state,Change(revision=state["revision"],kind="relation",action="undo",subject=p.subject,target=old["target"],name=p.name,reason=f"Moved, reported by {c['source']}"),None)
-                change(db,user,state,Change(revision=state["revision"],kind="relation",action="" if a.accept else "refuse",subject=p.subject,target=p.target,name=p.name,
-                                            reason=f"Reported by {c['source']}: {c['why']}" if a.accept else f"Not right, although {c['source']} reports it"),None)
+                settle(db,user,state,c,a.accept)
         return dict(done=len(a.pairs))

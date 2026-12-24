@@ -65,26 +65,29 @@ def settle(db, tenant, provider, connection, refs):
                 SELECT tenant,provider,connection,ref,run_id,'done',%s,body FROM discovery_finding WHERE id=%s""",(DONE,old["id"]))
 
 
+def again(db, tenant, at, seen):
+    """An answer was taken back, so the record waits again as it was shown. The next reading corrects it if needed."""
+    for row in db.execute("""SELECT id,ref,body FROM discovery_finding WHERE tenant=%s AND provider=%s AND connection=%s AND ref=%s
+            AND action<>'done' ORDER BY id DESC LIMIT 20""",(tenant,at["provider"],at["connection"],at["ref"])).fetchall():
+        if mark([dict(row["body"],ref=row["ref"])]) == seen:
+            db.execute("""INSERT INTO discovery_finding(tenant,provider,connection,ref,run_id,action,reason,body)
+                SELECT tenant,provider,connection,ref,run_id,action,reason,body FROM discovery_finding WHERE id=%s""",(row["id"],))
+            return
+
+
 def waiting(db, tenant, state, provider, connection):
+    from cards import refused
     first = {row["ref"]:row["at"] for row in db.execute("""SELECT ref,min(recorded_at) AS at FROM discovery_finding
         WHERE tenant=%s AND provider=%s AND connection=%s GROUP BY ref""",(tenant,provider,connection)).fetchall()}
-    result = []
+    result, no = [], refused(db,tenant)
     for ref,row in latest(db,tenant,provider,connection).items():
         source, link = state["source"].get(ref), state["link"].get(ref,{})
         decided = (source and link.get("target") and source["observed"] > row["recorded_at"] or
                    link.get("action") == "skip" and link["observed"] > row["recorded_at"])
-        if row["action"] != "done" and not decided:
+        if row["action"] != "done" and not decided and ("finding:"+ref,mark([dict(row["body"],ref=ref)])) not in no:
             result.append(dict(row["body"],ref=ref,action=row["action"],reason=row["reason"],
                                first_seen=first[ref],changed=row["recorded_at"]))
     return sorted(result,key=lambda row:(row["name"].casefold(),row["ref"]))
-
-
-def differences(state, f):
-    """What this record says now and did not say when it was accepted, for a person. Readings that change all the time are left out."""
-    accepted = state["source"].get(f["ref"],{}).get("raw",{})
-    skip = STATE.get(f.get("source"),set())
-    return [dict(attribute=k,before=accepted.get(k),after=f["fields"].get(k)) for k in sorted((accepted.keys()|f.get("fields",{}).keys())-skip)
-            if accepted.get(k) != f["fields"].get(k)] if accepted else []
 
 
 def mark(rows):
