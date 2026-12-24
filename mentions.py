@@ -108,8 +108,8 @@ def naming(db, tenant, name):
     if not want:
         return []
     rows = []
-    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (article) article,revision,title,markdown,status,links FROM knowledge_revision
-            WHERE tenant=%s ORDER BY article,revision DESC) a WHERE status='published' ORDER BY title,article""",(tenant,)).fetchall():
+    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (article) article,revision,type,title,markdown,status,links FROM knowledge_revision
+            WHERE tenant=%s ORDER BY article,revision DESC) a WHERE status='published' AND type='article' ORDER BY title,article""",(tenant,)).fetchall():
         title, text = (sum(1 for _ in scan(words(t),{want},{want[0]:{len(want)}})) for t in (r["title"],PICTURE.sub(r"\1",r["markdown"])))
         if title or text and not weak(want):
             rows.append(dict(article=str(r["article"]),title=r["title"],links=r["links"],
@@ -133,9 +133,9 @@ def attach(db, user, article, ref, note):
     if len(last["links"]) >= 50:
         raise HTTPException(422,"The article has 50 links already. Remove one there first.")
     db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
-            steward,cadence,expires,approved_by,scope,delegation,delegation_revision)
+            steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type)
         SELECT tenant,article,revision+1,title,markdown,status,links||%s,images,review_on,%s,%s,decision_id,
-            steward,cadence,expires,approved_by,scope,delegation,delegation_revision
+            steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type
         FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
         (Jsonb([dict(kind="item",ref=ref,inherit=False,origin="name")]),note[:500],user.subject,user.tenant,article,last["revision"]))
 
@@ -147,9 +147,9 @@ def detach(db, user, article, ref, note):
     left = [l for l in last["links"] if (l["kind"],l["ref"],l.get("origin")) != ("item",ref,"name")] if last else []
     if last and len(left) < len(last["links"]):
         db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
-                steward,cadence,expires,approved_by,scope,delegation,delegation_revision)
+                steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type)
             SELECT tenant,article,revision+1,title,markdown,status,%s,images,review_on,%s,%s,decision_id,
-                steward,cadence,expires,approved_by,scope,delegation,delegation_revision
+                steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type
             FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
             (Jsonb(left),note[:500],user.subject,user.tenant,article,last["revision"]))
 

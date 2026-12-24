@@ -18,6 +18,7 @@ import attributes
 import contracts
 import leaving
 import locations
+import rules
 import together
 import words
 from integrations import manager
@@ -147,7 +148,7 @@ ROWS = f"""SELECT p.*,{WHO} AS who,e.outcome,e.reason AS answer,e.actor AS decid
     FROM proposal p LEFT JOIN proposal_end e ON e.proposal=p.id WHERE p.tenant=%s """
 
 
-def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0, person="", **v):
+def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0, person="", rule="", **v):
     """Checks everything now, also that the change could be saved, and stores only the proposal.
     With person, the assistant of this administrator suggests. It needs no delegation, because the person may change all of it."""
     import personal
@@ -194,12 +195,12 @@ def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0
         with db.transaction(force_rollback=True):
             change(db,SimpleNamespace(tenant=tenant,subject=who),state,request,None)
         body, base = request.model_dump(mode="json",exclude={"revision"}), base_of(state,c | dict(ref=c.get("ref","")))
-        return keep(db,tenant,who,state,body,base,reason,evidence,caller,None if person else agent,person or None,d)
+        return keep(db,tenant,who,state,body,base,reason,evidence,caller,None if person else agent,person or None,d,rule)
 
 
-def propose_locations(connect, tenant, person, caller, places, there, reason, evidence):
+def propose_locations(connect, tenant, person, caller, places, there, reason, evidence, rule=""):
     """Where things are, as one suggestion. Tried out now under all rules, and nothing of that stays."""
-    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:locations.package(state,places,there,why))
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:locations.package(state,places,there,why),rule)
 
 
 def propose_amend(connect, tenant, person, caller, kind, record, revision, changes, reason, evidence):
@@ -207,12 +208,12 @@ def propose_amend(connect, tenant, person, caller, kind, record, revision, chang
     return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:amend.package(db,tenant,state,kind,record,revision,changes,why))
 
 
-def propose_ci_change(connect, tenant, person, caller, item, revision, changes, reason, evidence):
+def propose_ci_change(connect, tenant, person, caller, item, revision, changes, reason, evidence, rule=""):
     """Other values for a CI, such as the hours in which it runs."""
-    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:amend.package_ci(state,item,revision,changes,why))
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:amend.package_ci(state,item,revision,changes,why),rule)
 
 
-def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence, contract=None):
+def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence, contract=None, rule=""):
     """What a person told their assistant about one thing, as one suggestion."""
     def package(db, state, why):
         c = together.package(item,new,asset,links,article,why,contract)
@@ -226,10 +227,10 @@ def propose_together(connect, tenant, person, caller, item, revision, new, asset
             support["may_contact"] = contracts.people(entries,support["may_contact"])
             c["people"] = {p:entries[p]["name"] for p in support["may_contact"]}
         return c
-    return propose_pack(connect,tenant,person,caller,reason,evidence,package)
+    return propose_pack(connect,tenant,person,caller,reason,evidence,package,rule)
 
 
-def propose_pack(connect, tenant, person, caller, reason, evidence, package):
+def propose_pack(connect, tenant, person, caller, reason, evidence, package, rule=""):
     """Tried out now under all rules, and nothing of that stays."""
     import personal
     who, reason, evidence = personal.actor(person), reason.strip(), evidence.strip()
@@ -244,7 +245,7 @@ def propose_pack(connect, tenant, person, caller, reason, evidence, package):
                 PACKS[c["kind"]].apply(db,SimpleNamespace(tenant=tenant,subject=who),c,who,person,reason)
         except ValueError:
             refuse(422,"Check the values, such as the currency, the length of a text, or a day.")
-        return keep(db,tenant,who,state,c,base_of(state,c),reason,evidence,caller,None,person,dict(id=None,revision=None))
+        return keep(db,tenant,who,state,c,base_of(state,c),reason,evidence,caller,None,person,dict(id=None,revision=None),rule)
 
 
 def room(db, tenant, who, article=None):
@@ -256,10 +257,11 @@ def room(db, tenant, who, article=None):
         refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first, and tell the person what is left.")
 
 
-def keep(db, tenant, who, state, body, base, reason, evidence, caller, agent, person, d):
+def keep(db, tenant, who, state, body, base, reason, evidence, caller, agent, person, d, rule=""):
     """Stores the suggestion, unless the same one waits or was rejected already."""
     earlier = db.execute(ROWS+f"AND {WHO}=%s ORDER BY p.recorded_at DESC",(tenant,who)).fetchall()
     room(db,tenant,who)
+    rule = rules.named(db,tenant,rule)
     said = {k:x for k,x in body.items() if k != "reason"}
     for r in earlier:
         if {k:x for k,x in r["change"].items() if k != "reason"} == said and r["base"] == base:
@@ -268,8 +270,8 @@ def keep(db, tenant, who, state, body, base, reason, evidence, caller, agent, pe
             if r["outcome"] == "rejected":
                 refuse(409,"This was rejected: "+r["answer"])
     key = uuid4()
-    db.execute("""INSERT INTO proposal(id,tenant,agent,person,caller,change,base,reason,evidence,delegation,delegation_revision)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(key,tenant,agent,person,caller,Jsonb(body),Jsonb(base),reason,evidence,d["id"],d["revision"]))
+    db.execute("""INSERT INTO proposal(id,tenant,agent,person,caller,change,base,reason,evidence,delegation,delegation_revision,rule)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(key,tenant,agent,person,caller,Jsonb(body),Jsonb(base),reason,evidence,d["id"],d["revision"],Jsonb(rule) if rule else None))
     return dict(proposal=str(key),what=title(state,body),status="waiting",note="Nothing changed yet. A person decides. Ask with get_proposal.")
 
 
@@ -362,7 +364,7 @@ def whole(db, tenant, account, key):
             refuse(409,"This was decided already.")
         c = row["change"]
         new = c["kind"] == "item" and not c["ref"]
-        shown = dict(kind="change",what=title(state,c),reason=row["reason"],evidence=row["evidence"],changed_meanwhile=base_of(state,c) != row["base"])
+        shown = dict(kind="change",what=title(state,c),reason=row["reason"],evidence=row["evidence"],rule=rules.said(row["rule"]),changed_meanwhile=base_of(state,c) != row["base"])
         if new:
             shown |= dict(purpose=c["reason"],facts=c["fields"],place=state["place"].get(c["place"],{}).get("name"),
                           same_name=[k for k,i in state["item"].items() if not retired(state,k) and i["name"].strip().casefold() == c["name"].strip().casefold()])
@@ -383,7 +385,7 @@ def whole(db, tenant, account, key):
         steward = row["steward"] or steward_of(db,tenant,account)
         shelf = libraries.libraries(db,tenant).get(libraries.homes(db,tenant).get(str(key),libraries.FIRST),{})
         about = lambda l:state[l["kind"]].get(l["ref"],{}).get("name","is gone")
-        shown = dict(kind="article",title=row["title"],text=row["markdown"],revision=row["revision"],linked_to=[dict(id=l["ref"],name=about(l)) for l in row["links"]],
+        shown = dict(kind="article",rules=row["type"] == rules.TYPE,title=row["title"],text=row["markdown"],revision=row["revision"],linked_to=[dict(id=l["ref"],name=about(l)) for l in row["links"]],
                      reason=row["note"],replaces=dict(title=public["title"],text=public["markdown"]) if public else None,library=shelf.get("name"),
                      responsible=entries.get(steward,{}).get("name"))
         if not steward:
@@ -474,7 +476,7 @@ def simple(shown):
 
 def for_card(shown):
     """The same facts as behind the link, as lines for a card. Of an article only the beginning."""
-    rows = [*shown.get("means",[]),("Reason",shown.get("reason")),("Evidence",shown.get("evidence")),("Purpose",shown.get("purpose")),("Place",shown.get("place"))]
+    rows = [*shown.get("means",[]),("Rule",shown.get("rule")),("Reason",shown.get("reason")),("Evidence",shown.get("evidence")),("Purpose",shown.get("purpose")),("Place",shown.get("place"))]
     for k,v in (shown.get("facts") or {}).items():
         known = attributes.LIST.get(k,{})
         rows.append((known.get("label",k),attributes.readable(v,known)))
@@ -483,7 +485,7 @@ def for_card(shown):
         text = " ".join(shown["text"].split())
         rows = [("About",", ".join(l["name"] for l in shown["linked_to"])),("Reason",shown["reason"]),("Begins with",text if len(text) <= 240 else text[:240].rstrip()+" …")]
     warn = "A CI with this name exists already. Is it the same?" if shown.get("same_name") else " ".join(shown.get("warn") or [])
-    return dict(id=shown["id"],seen=shown["seen"],what=shown.get("what") or ("New text for the article “" if shown["replaces"] else "New article “")+shown["title"]+"”",
+    return dict(id=shown["id"],seen=shown["seen"],what=shown.get("what") or (("New text for the rules “" if shown["replaces"] else "New rules for assistants “") if shown["rules"] else "New text for the article “" if shown["replaces"] else "New article “")+shown["title"]+"”",
                 rows=[[k,str(v),*more] for k,v,*more in rows if v not in (None,"")],warn=warn)
 
 
@@ -544,12 +546,12 @@ def register_proposals(app, identity, connect):
                     # A price or a serial number can be in any part of it. So whoever decides reads it, and everybody else only what it is about.
                     boss, text = manager(user), c.get("article")
                     return dict(id=r["id"],by=r["who"],what=title(state,c),recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)[:6]],similar=[],
-                                rows=pack.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,
+                                rows=pack.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,rule=rules.said(r["rule"]),
                                 article=dict(title=text["title"],html=render(text["markdown"])[0]) if boss and text else None,warn=pack.warnings(db,user.tenant,state,c) if boss and not r["outcome"] else [],
                                 changed=not r["outcome"] and base_of(state,c) != r["base"],outcome=r["outcome"],answer=r["answer"] if boss else None,decided_by=r["decided_by"],decided_at=r["decided_at"])
                 d = records.get(str(r["delegation"]),{}).get("target","")
                 kind,_,ref = d.partition(":")
-                return dict(id=r["id"],by=r["who"],what=title(state,c),rows=meant(state,c),reason=r["reason"],evidence=r["evidence"],
+                return dict(id=r["id"],by=r["who"],what=title(state,c),rows=meant(state,c),reason=r["reason"],evidence=r["evidence"],rule=rules.said(r["rule"]),
                             recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)],
                             purpose=c["reason"] if c["kind"] == "item" and not c["ref"] else None,fields=c["fields"],
                             card=cards.wanted(state,c) if c["kind"] == "item" and not c["action"] and not r["outcome"] else None,

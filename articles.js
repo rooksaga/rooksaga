@@ -1,4 +1,6 @@
 // Organization documents are separate from the bundled reference library.
+// What a person can start with. It names no real place.
+const RULES='## Where things are\n\n- Addresses that begin with 192.0.2 are in the observatory.\n- Addresses that begin with 198.51.100 are in the club house.\n- If an address fits none of these, ask me.\n\n## Names\n\n- A virtual machine is named after what it does, with a number: gallery-01.\n\n## What we do not record\n\n- Phones and laptops of guests.\n'
 let articleEditor=null
 // Unsaved text stays in this browser until it is saved, discarded or the person signs out.
 const keptText={
@@ -145,6 +147,7 @@ async function articleSpace(parent,page,focus){
    button(row,'Explore connections',()=>show('Graph',{key:'article:'+a.article}))
    feedbackButton(row,'article',a.article,a.revision)
   }
+  if(a.type==='rules')add(box,'p','Rules for assistants. Every assistant that may suggest something here gets this text first. Guests never see it.','hint')
   if(a.expired)add(box,'strong','Expired · verify before use','tag')
   const source=docs.scopes[a.scope]
   add(box,'p','Knowledge steward · '+steward(owner(a))+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):' · direct'))
@@ -226,7 +229,7 @@ async function articleSpace(parent,page,focus){
    for(const a of visible){
     const b=button(list,'',run(async()=>{await open(a);if(innerWidth<760)reader.scrollIntoView()}),'item')
     b.dataset.id=a.article
-    add(b,'small',a.status+' · v'+a.revision+(a.overdue?' · Review due':''))
+    add(b,'small',(a.type==='rules'?'rules · ':'')+a.status+' · v'+a.revision+(a.overdue?' · Review due':''))
     add(b,'strong',a.title)
    }
    const named=visible.find(a=>a.article===id)
@@ -266,6 +269,8 @@ async function articleSpace(parent,page,focus){
   }
   const title=input(content,'Article title',a.title||'')
   title.maxLength=200
+  const type=select(content,'What are you writing?',[['article','An article · explains something to people'],['rules','Rules for assistants · how things are here']],a.type||'article')
+  const about_rules=add(content,'div','','guidance')
   const shelf=libraryChoice(add(content,'section'),{article:head.article,library:a.library,team:a.team_only,dirty:()=>dirty()})
   const files=new Map()
   let decision=a.decision_id||null,timer,sequence=0
@@ -276,11 +281,19 @@ async function articleSpace(parent,page,focus){
    keeping=setTimeout(()=>{state.textContent=session.keep()?'Not saved yet · kept in this browser':'Not saved yet · this browser cannot keep a copy'},400)
   }
   let typed=()=>{}
+  const rulesPart=()=>{
+   content.classList.toggle('as-rules',type.value==='rules');about_rules.replaceChildren();about_rules.hidden=type.value!=='rules';if(about_rules.hidden)return
+   add(about_rules,'p','Write in your own words what is true at your place, such as which network is where or how you name machines. Every assistant that may suggest something gets this text first and names the rule it followed. Nothing is saved until a person accepts. Guests never see it.')
+   if(!text.value.trim())button(about_rules,'Start with an example',()=>{if(!title.value.trim())title.value='Our places and names';text.value=RULES;changed();rulesPart()})
+  }
+  type.onchange=()=>{dirty();rulesPart()}
   content.oninput=()=>{dirty();typed()}
   const help=panel(content,'Markdown and image options')
   add(help,'p','Use headings, lists, links, tables, block quotes and fenced code. HTML is shown as text. For a picture press “Picture here” in the preview, or paste it into the text. It stands on its own, between two paragraphs or below a point of a list. A large photo is made smaller here, and hidden details such as the place are not sent. Pictures of other websites are not loaded.')
   add(help,'pre','## Recovery steps\n\n1. Check **power**\n2. Read the [guide](https://example.org)\n\n> Record the outcome.')
-  const attach=add(content,'div','','tools')
+  // What only makes sense for people is left out of the form for rules.
+  const forPeople=el=>el.classList.add('for-people')
+  const attach=add(content,'div','','tools');forPeople(attach);forPeople(help.closest('details')||help)
   const upload=input(attach,'Insert a picture where the cursor stands','','file')
   upload.accept='image/png,image/jpeg,image/webp'
   const grid=add(content,'div','','edit-grid')
@@ -317,6 +330,7 @@ async function articleSpace(parent,page,focus){
   }
   function changed(){dirty();typed();clearTimeout(timer);timer=setTimeout(render,300)}
   text.oninput=changed
+  rulesPart()
   // at: the place that was pressed. Without one the picture stands after the paragraph or the point with the cursor, never inside it.
   async function insert(file,at=null){
    if(!file)return
@@ -338,8 +352,9 @@ async function articleSpace(parent,page,focus){
    const image=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'))
    if(image){e.preventDefault();insert(image)}
   }
-  const about=add(content,'article','','aboutbox'),notAbout=[],marks=[]
+  const about=add(content,'article','','aboutbox for-people'),notAbout=[],marks=[]
   const scope=panel(content,'Related inventory and inheritance')
+  forPeople(scope.closest('details')||scope)
   add(scope,'p','Choose where to show the article. Inheritance follows class or location descendants and their CIs. All signed-in readers in this organization can read published articles.')
   const targetOptions=[['','Select a record'],...itemChoices(data).map(([ref,title])=>['item:'+ref,title])]
   for(const [kind,caption] of [['place','Location'],['class','Class']]){
@@ -375,6 +390,7 @@ async function articleSpace(parent,page,focus){
   const info=add(content,'div','','invpair')
   const controls=add(content,'div','','invpair')
   const template=select(controls,'Start from a template',[['','Choose a template'],['Procedure','Operating procedure'],['Architecture','Architecture'],['Recovery','Recovery instructions']])
+  forPeople(template.closest('label')||template)
   const outlines={Procedure:['Purpose','Prerequisites','Steps','Verification','Escalation'],Architecture:['Service outcome','Components','Dependencies','Data flow','Failure impact'],Recovery:['Trigger','Safety checks','Recovery steps','Validation','Rollback','Escalation']}
   template.onchange=()=>{
    if(!template.value)return
@@ -422,6 +438,7 @@ async function articleSpace(parent,page,focus){
   const confirmed=rows.map(latest).filter(r=>r?.confirmed)
   if(confirmed.length){
    const ai=panel(content,'Draft from a confirmed interview')
+   forPeople(ai.closest('details')||ai)
    const source=select(ai,'Confirmed review',confirmed.map(r=>[String(r.id),'#'+r.id+' · '+r.proposal.slice(0,90)]))
    const request=add(ai,'section')
    source.onchange=()=>request.replaceChildren()
@@ -447,12 +464,13 @@ async function articleSpace(parent,page,focus){
    }))
   }
   if(decision)button(content,'Detach interview',()=>{decision=null;provenance.textContent='';dirty()})
-  add(content,'small','Never include credentials. Published text and images can be read by the whole team, and by guests if the library is open to them.')
+  add(content,'small','Never include credentials.')
+  forPeople(add(content,'small','Published text and images can be read by the whole team, and by guests if the library is open to them.'))
   const feedback=add(content,'p')
   feedback.setAttribute('role','alert')
   // Everything a person entered, also while it is incomplete.
   function current(){
-   return {title:title.value,markdown:text.value,links,scope:assignment.value||null,steward:person.value,
+   return {type:type.value,title:title.value,markdown:text.value,links,scope:assignment.value||null,steward:person.value,
     cadence:Number(cycle.value)||null,expires:expires.value||null,review_on:due.value||null,note:note.value,decision_id:decision,...shelf.value()}
   }
   async function commit(status){
@@ -460,7 +478,7 @@ async function articleSpace(parent,page,focus){
    await shelf.ready
    const unowned=status==='published'&&!docs.scopes[assignment.value]?.effective&&!person.value
    if(unowned)status='draft'
-   if(status==='published'&&!await askFirst('Approve this revision and publish it? It can be read by '+shelf.readers()+'.'))return
+   if(status==='published'&&!await askFirst(type.value==='rules'?'Publish these rules? Every assistant that may suggest something here gets them.':'Approve this revision and publish it? It can be read by '+shelf.readers()+'.'))return
    const uploads={}
    for(const [id,url] of files)if(text.value.includes('/knowledge/images/'+id))uploads[id]=url.split(',')[1]
    const s=docs.scopes[assignment.value]
@@ -470,7 +488,7 @@ async function articleSpace(parent,page,focus){
     const ref=s.id.replaceAll('-','')
     if(!related.some(l=>l.kind==='item'&&l.ref===ref))related.push({kind:'item',ref,inherit:false})
    }
-   const body={article:head.article,revision:head.revision||0,title:title.value,markdown:text.value,links:related,not_about:notAbout.slice(0,50),marks:marks.slice(-50),
+   const body={type:type.value,article:head.article,revision:head.revision||0,title:title.value,markdown:text.value,links:related,not_about:notAbout.slice(0,50),marks:marks.slice(-50),
       scope:s?.id||null,steward:s?.effective||person.value,cadence:Number(cycle.value)||null,expires:expires.value||null,
       review_on:due.value||null,note:note.value,status,uploads,decision_id:decision,...shelf.value(),...(status==='published'?{opens:true}:{})}
    content.inert=true
