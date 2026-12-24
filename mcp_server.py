@@ -23,6 +23,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 import agent_read
+import amend
 import clock
 import mypage
 import feedback
@@ -42,6 +43,7 @@ import ways
 import words
 from agents import PROFILES, resolve, switched_on
 from auth import Principal
+from inventory import snapshot
 
 log = logging.getLogger("rooksaga.mcp")
 PATH = "/mcp"
@@ -54,14 +56,14 @@ SUGGEST = (*PROPOSE,"personal")
 OPEN, OPERATE = ("guest",*READ), ("operate",)
 # Every tool names the profiles that may use it.
 TOOLS = {"about": (*OPEN,"operate"), "explain_term": (*OPEN,"operate"), "search": OPEN, "get_item": READ, "get_article": OPEN, "get_context": READ, "find_path": READ, "list_gaps": READ, "browse": READ, "get_live_state": READ,
-         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_asset": ("personal",), "propose_contract": ("personal",), "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
+         "list_choices": SUGGEST, "propose_change": SUGGEST, "propose_asset": ("personal",), "propose_contract": ("personal",), "list_contracts_and_assets": ("personal",), "propose_contract_change": ("personal",), "propose_asset_change": ("personal",), "propose_together": ("personal",), "propose_locations": ("personal",), "propose_article": SUGGEST, "propose_article_change": SUGGEST,
          "get_proposal": SUGGEST, "review_proposal": ("personal",), "decide_proposal": ("personal",), "add_evidence": PROPOSE, "send_feedback": OPEN, "my_tasks": ("personal",), "my_questions": ("personal",), "write_down": ("personal",), "put_aside": ("personal",), "tell": ("personal",), "look_after": ("personal",), "answer_card": ("personal",), "read_log": READ, "list_feedback": PROPOSE, "answer_feedback": PROPOSE,
          "ask_question": PROPOSE, "get_answers": PROPOSE, "suggest_fields": PROPOSE, "withdraw_question": PROPOSE,
          "list_lookups": PROPOSE, "answer_lookup": PROPOSE,
          "list_integrations": OPERATE, "test_connection": OPERATE, "preview_discovery": OPERATE, "list_runs": OPERATE, "pause_connection": OPERATE}
 
 
-SUGGESTS = {"propose_change","propose_asset","propose_contract","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
+SUGGESTS = {"propose_change","propose_asset","propose_contract","propose_contract_change","propose_asset_change","propose_together","propose_locations","propose_article","propose_article_change","look_after"}
 # The page behind a card in a chat, by the open extension "MCP Apps". Its address changes with its content, so no client keeps an old one.
 HERE = Path(__file__).parent
 CARD = (HERE/"card.html").read_text().replace("/*LOOK*/",re.search(r":root\{.*?\}\n:root\[data-look=day\].*?\n",(HERE/"look.css").read_text(),re.S)[0])
@@ -70,6 +72,7 @@ CARD_AT = "ui://rooksaga/card-"+sha256(CARD.encode()).hexdigest()[:12]+".html"
 
 # What a person asks for, and the tool for it. Many assistants look for a tool by its name only, so "about" says it as well.
 FOR = {"a CI, a relationship, or the end of a CI":"propose_change","an asset: a device that they own":"propose_asset","a contract: something they pay for regularly":"propose_contract",
+       "a change to a contract":"propose_contract_change","a change to an asset":"propose_asset_change",
        "several of these about one thing at once":"propose_together","a location":"propose_locations","an article":"propose_article","a change to an article":"propose_article_change","who looks after a CI":"look_after"}
 
 
@@ -87,7 +90,7 @@ def may(caller, tool):
     if tool in ("decide_proposal","answer_card"):
         return caller.person and caller.accepts and caller.role == "administrator"
     # Only an administrator changes records and articles here, so only their assistant can suggest that.
-    if caller.profile == "personal" and tool in SUGGESTS | {"list_choices","get_proposal","review_proposal"}:
+    if caller.profile == "personal" and tool in SUGGESTS | {"list_choices","list_contracts_and_assets","get_proposal","review_proposal"}:
         return caller.role == "administrator"
     return True
 
@@ -348,10 +351,27 @@ def build(connect):
 
     @tool("propose_contract","Propose a contract",
           "A contract is something that your person pays for again and again or until a day, such as from an invoice for hosting, a domain, a subscription, insurance or support: who is paid, how it renews, until when it can be cancelled, what is included, and the price with tax. "
-          "One yes saves it. A single purchase is no contract, that is an asset. ci: what it pays for, from search, with its revision. It can stand alone too. "
+          "One yes saves it. If it is saved already, use propose_contract_change. A single purchase is no contract, that is an asset. ci: what it pays for, from search, with its revision. It can stand alone too. "
           "Ask how it renews if you do not know. Never put a price, customer number, address or payment detail into a name, reason or evidence.",True,card=("model","app"))
     async def propose_contract(ctx:Context, contract:together.Deal, reason:str, evidence:str, ci:str="", revision:int=0) -> dict:
         return await together_as(ctx,"propose_contract",ci,revision,None,None,[],None,reason,evidence,contract)
+
+    @tool("list_contracts_and_assets","The contracts and assets that are saved","What your person pays for and which devices they own, with ID and revision. what: contract, asset, or empty for both. words: only those with all of these words, such as mail. "
+          "Read it before you suggest a contract or an asset, so that nothing is recorded twice, and before you change one.")
+    async def list_contracts_and_assets(ctx:Context, what:Literal["","contract","asset"]="", words:str="") -> dict:
+        return await run(ctx,"list_contracts_and_assets",what,lambda db,c:amend.listed(db,c.tenant,snapshot(db,c.tenant),what,words[:200]))
+
+    @tool("propose_contract_change","Propose a change to a contract",
+          "For a contract that is saved already: other dates, another price, what is included, what it pays for, or that it ended. id and revision: from list_contracts_and_assets. "
+          "Give only the fields that change, all others stay. includes replaces the whole list. One yes saves it. Never put a price, customer number, address or payment detail into a reason or evidence.",True,card=("model","app"))
+    async def propose_contract_change(ctx:Context, id:str, revision:int, changes:amend.Contract, reason:str, evidence:str) -> dict:
+        return await suggest(ctx,"propose_contract_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"contract",id,revision,changes,reason,evidence)))
+
+    @tool("propose_asset_change","Propose a change to an asset",
+          "For an asset that is saved already: its name, maker, model, serial number, purchase, price or warranty. id and revision: from list_contracts_and_assets. "
+          "Give only the fields that change, all others stay. Where it is used, a repair or its end is entered on the page. One yes saves it. Never put a price, serial number or address into a reason or evidence.",True,card=("model","app"))
+    async def propose_asset_change(ctx:Context, id:str, revision:int, changes:amend.Asset, reason:str, evidence:str) -> dict:
+        return await suggest(ctx,"propose_asset_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"asset",id,revision,changes,reason,evidence)))
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "

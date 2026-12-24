@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import amend
 import attributes
 import leaving
 import locations
@@ -22,7 +23,7 @@ from inventory import RELATION_LABELS, Change, change, parents, relation_key, re
 
 MOST_OPEN = 30
 # Several records with one decision. Each kind has a file that says what belongs to it.
-PACKS = {m.KIND:m for m in (together,locations)}
+PACKS = {m.KIND:m for m in (together,locations,amend)}
 ACTIONS = ("create_item","add_link","undo_link","retire_item")
 
 
@@ -183,12 +184,17 @@ def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0
 
 def propose_locations(connect, tenant, person, caller, places, there, reason, evidence):
     """Where things are, as one suggestion. Tried out now under all rules, and nothing of that stays."""
-    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda state,why:locations.package(state,places,there,why))
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:locations.package(state,places,there,why))
+
+
+def propose_amend(connect, tenant, person, caller, kind, record, revision, changes, reason, evidence):
+    """Other values for a contract or an asset that is saved already."""
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:amend.package(db,tenant,state,kind,record,revision,changes,why))
 
 
 def propose_together(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence, contract=None):
     """What a person told their assistant about one thing, as one suggestion."""
-    def package(state, why):
+    def package(db, state, why):
         c = together.package(item,new,asset,links,article,why,contract)
         if any(k not in state["item"] for k in involved(c)):
             refuse(422,"Use the IDs from search.")
@@ -207,7 +213,7 @@ def propose_pack(connect, tenant, person, caller, reason, evidence, package):
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),4004)",(tenant,))
         state = snapshot(db,tenant)
-        c = package(state,reason)
+        c = package(db,state,reason)
         try:
             with db.transaction(force_rollback=True):
                 PACKS[c["kind"]].apply(db,SimpleNamespace(tenant=tenant,subject=who),c,who,person,reason)
