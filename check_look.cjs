@@ -467,6 +467,14 @@ async function habits(b){
   let asked=0;const restart=r=>++asked<3?(asked<2?r.abort():r.fulfill({status:502,contentType:'text/html',body:'<h1>Bad Gateway</h1>'})):r.continue()
   await p.route('**/inventory',restart);await p.evaluate(()=>{show('Inventory','Items')});await items().catch(()=>say('Restart','the list does not come back by itself'));if(asked<3)say('Restart','was not tried');await p.unroute('**/inventory',restart)
  }
+ // On a phone a tap in the map says what it is and offers to open it, and nothing covers what was tapped.
+ {
+  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>show('Map'));const box=p.locator('[data-pick^="map:node:"]'),card=p.locator('.mapcard');await box.nth(1).waitFor();const key=await box.nth(1).getAttribute('data-pick'),called=(await box.nth(1).getAttribute('aria-label')).split(', ')[0]
+  await box.nth(1).click();await p.waitForTimeout(600);if(!(await card.innerText()).includes(called))say('Map','the card does not name what was tapped')
+  const at=await p.evaluate(k=>[document.querySelector('[data-pick="'+k+'"]'),document.querySelector('.mapcard'),document.querySelector('nav')].map(e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom]}),key);if(at[0][0]<0||at[0][1]>at[1][0]||at[1][1]>at[2][0])say('Map','the card covers what was tapped: '+JSON.stringify(at))
+  await card.locator('button:text-is("Open")').click();const open=p.locator('.detail.open');await open.waitFor();if(!(await open.innerText()).includes(called))say('Map','Open shows something else');await open.locator('button:text-is("Close")').click()
+  await p.setViewportSize({width:1280,height:800});if(await card.isVisible())say('Map','the card also stands beside the details of a wide window')
+ }
  // A backup needs a recovery key that a person showed once. The page tells the next step and no other.
  for(const [width,height] of [[390,844],[1280,800]]){
   const wide=n=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth).then(x=>x&&say('Backup',n+' is wider than the window')),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/backup-'+n+'-'+width+'.png',fullPage:true})
