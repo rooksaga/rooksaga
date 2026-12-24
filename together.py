@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 import attributes
+import contracts
 import owned
 from inventory import RELATION_LABELS, Change, change, relation_key, retired, snapshot
 
@@ -47,6 +48,9 @@ class Device(Strict):
 class Deal(Strict):
     name: str = Field(min_length=1,max_length=120,description="What your person calls it, such as Web hosting")
     provider: str = Field(min_length=1,max_length=120,description="Who sends the invoice")
+    kind: Literal[tuple(contracts.KINDS)] = Field(default="other",description="support: they help when something fails. licence: a right to use software or a service, bought by article number. other: anything else, such as hosting or insurance")
+    number: str = Field(default="",max_length=200,description="Number of the contract or agreement")
+    customer: str = Field(default="",max_length=200,description="Customer number")
     renewal: Literal["automatic","by hand","none","prepaid"] = Field(description="automatic: it goes on until somebody cancels. by hand: somebody must renew it. none: it ends or is open. prepaid: paid until a day. Ask if you do not know")
     renews_on: date | None = Field(default=None,description="The next day it renews, or the day it is paid until")
     renew_months: Literal[tuple(owned.PERIODS)] | None = Field(default=None,description="For how many months it renews")
@@ -58,7 +62,9 @@ class Deal(Strict):
     price_covers_months: Literal[tuple(owned.PERIODS)] | None = Field(default=None,description="How many months one price pays for: 1 for a monthly price, 12 for a yearly one")
     usage_based: bool = Field(default=False,description="True if the price changes with the use")
     website: str = Field(default="",max_length=500,description="Page of the provider, with https")
-    includes: list[owned.Line] = Field(default_factory=list,max_length=40,description="What the price covers, with how many: name Mail account, quantity 9")
+    document: str = Field(default="",max_length=500,description="Link to the document, with https, only if your person gave one")
+    includes: list[contracts.Line] = Field(default_factory=list,max_length=40,description="What the price covers, with how many: name Mail account, quantity 9")
+    support: contracts.Support | None = Field(default=None,description="How support is reached and what is promised. Always for the kind support, and for another kind if help is included")
     also_pays_for: list[str] = Field(default_factory=list,max_length=20,description="IDs of other CIs that it pays for, from search. The CI of this suggestion is included already")
 
 
@@ -144,13 +150,14 @@ def rows(state, c, responsible=True):
                    ("Asset is","in use for this CI since "+(day(a["in_use_since"]) or "today") if c["item"] or new else a["state"])]
     if k := c.get("contract"):
         months = lambda n:owned.PERIODS.get(n,"")
-        result += [("New contract",f"{k['name']} · {k['provider']}"),
+        result += [("New contract",f"{k['name']} · {k['provider']}"),("Type",contracts.KINDS[k.get("kind","other")]),("Contract number",k.get("number")),("Customer number",k.get("customer")),
                    *([("Contract price",f"{k['amount']/100:.2f} {k['currency']}",dict(amount=k["amount"],currency=k["currency"]))] if k["amount"] is not None else []),
-                   ("Paid for each",months(k["period"])),("Includes",", ".join(f"{l['quantity']} × {l['name']}" for l in k.get("lines",[]))),("The price","changes with the use" if k["usage_based"] else ""),
+                   ("Paid for each",months(k["period"])),("Includes",owned.lines_of(k.get("lines",[]))),("The price","changes with the use" if k["usage_based"] else ""),
                    ("Runs"," · ".join(x for x in ("since "+day(k["start"]) if k["start"] else "","until "+day(k["end"]) if k["end"] else "") if x)),
                    ("Renewal",{"automatic":"by itself","by hand":"somebody must renew it","none":"none","prepaid":"paid in advance"}[k["renewal"]]+(" · "+day(k["renews_on"]) if k["renews_on"] else "")
                     +(" · for "+(months(k["renew_months"]) if k["renew_months"] in (3,6,24,36) else "1 "+months(k["renew_months"])) if k["renew_months"] else "")),
-                   ("Cancel before",f"{k['notice_days']} days ahead" if k["notice_days"] else ""),("Website",k["website"]),
+                   ("Cancel before",f"{k['notice_days']} days ahead" if k["notice_days"] else ""),("Website",k["website"]),("Document",k.get("document")),
+                   *(contracts.rows(k["support"],c.get("people",{})) if k.get("support") else []),
                    ("Contract pays for",", ".join([*([me] if c["item"] or new or a else []),*(label("item",x) for x in k["others"])]) or "nothing yet")]
     for l in c["links"]:
         ends = [me,label("item",l["ci"])]

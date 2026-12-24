@@ -416,11 +416,28 @@ contract shows its cost per year, the last day to cancel, and which services sto
 without it. "Ending soon" lists all dates in one place, and what is due within a
 month becomes a task for the person responsible.
 
-Everything there is optional. Prices, serial and customer numbers are visible to
+**Contracts have a type:** Support, Licence or subscription, Other. The renewal belongs to
+every type. Each line can have an SKU, the article number of the provider. If parts of one
+agreement renew on different days, make a contract for each and give them the same contract
+number.
+
+**Support** says how the provider is reached, who may contact them, what they will ask for,
+and whether they promise agreed times (an SLA) or their best effort. It is always part of a
+support contract, and of another type if you tick "It includes support". It appears on the
+CI, also if the contract is for the device behind it. Who may contact the provider sees the
+phone numbers, the addresses and the customer and contract number. Everybody else sees who
+that is.
+
+**From a document:** give the PDF of a contract to your assistant and ask it to record it.
+You get one suggestion with all that the document says, and one yes saves it. Rooksaga does
+not read or keep the PDF. The contract has a place for a link to it.
+
+Everything there is optional. Prices and serial numbers are visible to
 administrators only. Never enter passwords, card numbers or bank details. Nothing
 is bought, cancelled or paid from here. Assets and contracts are not part of the
 inventory export yet. Machine agents do not see them, and an assistant of an
-administrator does. Customer numbers, contacts, payment details and notes stay on the page.
+administrator does. It can write customer and contract numbers from a document, and never reads those that are
+saved. Payment details and notes stay on the page.
 
 **Updates.** Say whether a device gets all updates, only security updates or none,
 until when, and on which page the maker says it. Many makers have a page with the

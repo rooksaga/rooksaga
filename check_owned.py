@@ -104,7 +104,7 @@ contract("Yearly",amount=12000,currency="EUR",period=12); contract("Other money"
 now = rows("contracts")
 assert now["Yearly"]["cost"] == c["cost"] and now["Other money"]["cost"] == dict(year=20000,month=1667,currency="DKK") and now["Domain"]["cost"]["year"] == 1000 and now["Yearly"]["idle"] is False
 seen = rows("contracts","Altair")["Mailboxes"]
-assert not {"amount","cost","currency","period","usage_based","lines","customer","contact","payment","payment_ends","document","note","actor"} & set(seen) and seen["cancel_by"] == on(30)
+assert not {"amount","cost","currency","period","usage_based","lines","customer","contact","number","support","payment","payment_ends","document","note","actor"} & set(seen) and seen["cancel_by"] == on(30)
 paid = call("GET","/owned/item/"+booking)["contracts"][0]
 assert paid["cost"]["year"] == 12000 and paid["shared"] and call("GET","/owned/item/"+booking,by="Altair")["contracts"][0]["cost"] is None
 for bad in (dict(renews_on=None),dict(renew_months=None),dict(renew_months=5),dict(start=on(5),end=on(1)),dict(pays_for=[dict(kind="item",ref="none")]),dict(website="http://x"),dict(amount=5)):

@@ -195,7 +195,9 @@
 !wall.js
 !feedback.py
 !feedback.js
+!contracts.py
 !owned.py
+!fields.js
 !owned.js
 !libraries.py
 !libraries.js

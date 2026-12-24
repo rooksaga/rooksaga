@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import clock
+import contracts
 import dots
 import catalogue
 from attributes import LIST, MAKERS, agreed
@@ -26,7 +27,7 @@ GONE = ("retired","disposed")
 PERIODS = {1:"month",3:"3 months",6:"6 months",12:"year",24:"2 years",36:"3 years"}
 # Only administrators see these. Everyone else learns that the record exists, not what it costs or its numbers.
 PRIVATE = {"asset":("serial","supplier","amount","currency","receipt","note"),
-           "contract":("customer","contact","amount","currency","period","usage_based","lines","counts","payment","document","note")}
+           "contract":("customer","number","support","amount","currency","period","usage_based","lines","counts","payment","document","note")}
 SOON = 30
 UNCONFIRMED = timedelta(days=365)
 Text = Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
@@ -64,11 +65,6 @@ class Asset(Strict):
     note: str = Field(default="",max_length=1000,pattern=r"^[^\x00]*$")
 
 
-class Line(Strict):
-    name: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
-    quantity: int = Field(default=1,ge=1,le=100000)
-
-
 class Pays(Strict):
     kind: Literal["item","asset"]
     ref: str = Field(min_length=1,max_length=128)
@@ -77,9 +73,10 @@ class Pays(Strict):
 class Contract(Strict):
     name: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
     provider: str = Field(min_length=1,max_length=120,pattern=r"^[^\x00-\x1f]*$")
+    kind: Literal[tuple(contracts.KINDS)] = "other"
     website: str = Link
-    contact: str = Text
     customer: str = Text
+    number: str = Text
     holder: str = Text
     party: UUID | None = None
     state: Literal["active","ended"] = "active"
@@ -95,7 +92,8 @@ class Contract(Strict):
     usage_based: bool = False
     payment: str = Field(default="",max_length=60,pattern=r"^[^\x00-\x1f]*$")
     payment_ends: date | None = None
-    lines: list[Line] = Field(default_factory=list,max_length=40)
+    lines: list[contracts.Line] = Field(default_factory=list,max_length=40)
+    support: contracts.Support | None = None
     # "ai": the model calls of this application are paid by it.
     counts: Literal["","ai"] = ""
     pays_for: list[Pays] = Field(default_factory=list,max_length=60)
@@ -146,12 +144,12 @@ def refuse(status, text):
 
 
 # What records did not have when they were saved.
-LATER = dict(asset=dict(updates="",updates_until=None,updates_from="",updates_checked=None),contract=dict(counts=""))
+LATER = dict(asset=lambda body:dict(updates="",updates_until=None,updates_from="",updates_checked=None) | body,contract=contracts.grown)
 
 
 def records(db, tenant):
     """The newest state of each. An asset also has `called`, the agreed name of its model, which is never saved with it."""
-    rows = {str(r["record"]):dict(LATER[r["kind"]] | r["body"],record=str(r["record"]),type=r["kind"],revision=r["revision"],actor=r["actor"],confirmed=r["recorded_at"])
+    rows = {str(r["record"]):dict(LATER[r["kind"]](r["body"]),record=str(r["record"]),type=r["kind"],revision=r["revision"],actor=r["actor"],confirmed=r["recorded_at"])
             for r in db.execute("""SELECT DISTINCT ON (record) record,kind,revision,body,actor,recorded_at FROM owned_revision
                 WHERE tenant=%s ORDER BY record,revision DESC""",(tenant,))}
     choices = catalogue.chosen(db,tenant) if rows else {}
@@ -200,6 +198,10 @@ def cancel_by(c):
     if c["renewal"] != "automatic" or not c["renews_on"]:
         return None
     return day(c["renews_on"])-timedelta(days=c["notice_days"])
+
+
+def lines_of(lines):
+    return ", ".join(f"{l['quantity']} × {l['name']}"+(f" ({l['sku']})" if l.get("sku") else "") for l in lines)
 
 
 def cost(c):
@@ -275,8 +277,9 @@ def waiting(db, tenant, today):
             yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,**first)
 
 
-def for_item(db, tenant, state, key, boss):
-    """Devices behind an item, now and earlier, and the contracts that pay for it."""
+def for_item(db, tenant, state, key, boss, me=None):
+    """Devices behind an item, now and earlier, and the contracts that pay for it or for its device."""
+    from articles import directory
     everything, used, devices, ended = records(db,tenant), uses(db,tenant), [], []
     for asset,steps in used.items():
         for n,s in enumerate(steps):
@@ -284,9 +287,11 @@ def for_item(db, tenant, state, key, boss):
                 until = steps[n+1]["since"] if n+1 < len(steps) else None
                 a = everything[asset]
                 (ended if until else devices).append(dict(record=asset,name=a["name"],kind=a["kind"],since=s["since"],until=until,updates=a["updates"]))
-    contracts = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if boss else None,usage_based=c["usage_based"] if boss else None,
-                      shared=len(c["pays_for"]) > 1) for k,c in everything.items() if c["type"] == "contract" and c["state"] == "active" and dict(kind="item",ref=key) in c["pays_for"]]
-    return dict(devices=devices,earlier=sorted(ended,key=lambda d:d["until"],reverse=True),contracts=contracts)
+    mine, entries, today = [dict(kind="item",ref=key),*(dict(kind="asset",ref=d["record"]) for d in devices)], directory(db,tenant), today_of(db)
+    covers = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if boss else None,usage_based=c["usage_based"] if boss else None,
+                   shared=len(c["pays_for"]) > 1,support=contracts.shown(c,entries,me,boss),over=c["end"] if c["end"] and day(c["end"]) < today else None)
+              for k,c in everything.items() if c["type"] == "contract" and c["state"] == "active" and any(p in mine for p in c["pays_for"])]
+    return dict(devices=devices,earlier=sorted(ended,key=lambda d:d["until"],reverse=True),contracts=covers)
 
 
 # Things one can touch. A machine that runs on another one, a network or a program is not one of them.
@@ -404,6 +409,7 @@ def save(db, user, a):
 
 def save_contract(db, user, c):
     """One contract under all rules, in a step of its own or as a part of a bigger one."""
+    from articles import directory
     lock(db,user.tenant)
     state, everything = snapshot(db,user.tenant), records(db,user.tenant)
     before = current(db,user,c.record,"contract",c.revision) if c.record else None
@@ -419,7 +425,8 @@ def save_contract(db, user, c):
         there = p.ref in state["item"] if p.kind == "item" else everything.get(p.ref,{}).get("type") == "asset"
         if not there and p.model_dump() not in kept:
             refuse(422,"Choose what it pays for from the list.")
-    return write(db,user,c.record or uuid4(),"contract",c.revision+1,c.model_dump(mode="json",exclude={"record","revision"}))
+    body = c.model_dump(mode="json",exclude={"record","revision"})
+    return write(db,user,c.record or uuid4(),"contract",c.revision+1,body | dict(support=contracts.settled(directory(db,user.tenant),body,before)))
 
 
 def in_place(everything, used, item):
@@ -429,7 +436,12 @@ def in_place(everything, used, item):
 
 def register_owned(app, identity, connect):
     from articles import directory
+    from people import person_of
     from used import Usage
+
+    def me_of(db, user):
+        entry = person_of(db,user)
+        return entry and str(entry["id"])
 
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -443,6 +455,10 @@ def register_owned(app, identity, connect):
     def script(user=Depends(identity)):
         return FileResponse("owned.js",media_type="text/javascript")
 
+    @app.get("/fields.js")
+    def fields_script(user=Depends(identity)):
+        return FileResponse("fields.js",media_type="text/javascript")
+
     @app.get("/owned")
     def show(user=Depends(identity)):
         boss = manager(user)
@@ -450,7 +466,7 @@ def register_owned(app, identity, connect):
             state, everything, used, cache = snapshot(db,user.tenant), records(db,user.tenant), uses(db,user.tenant), {}
             entries, facts = directory(db,user.tenant), dots.stored(db,user.tenant)
             resolve(state)
-            today = today_of(db)
+            today, me = today_of(db), me_of(db,user)
             usage = Usage(db,user.tenant,state,entries,today)
             models = catalogue.questions(db,user.tenant,[r for r in everything.values() if r["type"] == "asset" and r["state"] not in GONE]) if boss else []
             more = {r["maker"] for r in catalogue.listed(db,user.tenant).values()} if boss else set()
@@ -474,12 +490,15 @@ def register_owned(app, identity, connect):
                 shown.update(services=known,idle=idle,cancel_by=cancel_by(r),dates=[d for d in dates(r) if boss or d["what"] != "Payment method ends"],
                              pays=[dict(p,name=(everything.get(p["ref"]) or {}).get("name") if p["kind"] == "asset" else state["item"].get(p["ref"],{}).get("name")) for p in r["pays_for"]])
                 shown.pop("payment_ends",None) if not boss else None
+                help_ = contracts.shown(r,entries,me,boss)
+                shown.update(helps=help_,**({k:r[k] for k in contracts.NUMBERS} if help_ and help_["may"] else {}))
                 if boss:
                     shown.update(cost=cost(r),usage=compared[key])
             rows[r["type"]].append(shown)
         for kind in rows:
             rows[kind].sort(key=lambda r:(r["name"].casefold(),r["record"]))
-        return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],kinds=KINDS,class_of=CLASS_OF,states=STATES,periods=PERIODS,
+        return dict(manager=boss,today=today,assets=rows["asset"],contracts=rows["contract"],contract_kinds=contracts.KINDS,line_fields=contracts.described(contracts.Line),support_fields=contracts.described(contracts.Support),
+                    kinds=KINDS,class_of=CLASS_OF,states=STATES,periods=PERIODS,
                     models=models,
                     makers=sorted({*MAKERS["makers"],*more,*(a["maker"] for a in rows["asset"] if a["maker"])},key=str.casefold),
                     people={k:e["name"] for k,e in entries.items() if e["active"]})
@@ -490,7 +509,7 @@ def register_owned(app, identity, connect):
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
                 refuse(404,"Unknown CI")
-            return for_item(db,user.tenant,state,ref,manager(user))
+            return for_item(db,user.tenant,state,ref,manager(user),me_of(db,user))
 
     @app.post("/owned/assets")
     def save_asset(a:SaveAsset,user=Depends(administrator)):

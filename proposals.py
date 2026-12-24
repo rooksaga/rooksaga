@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import amend
 import attributes
+import contracts
 import leaving
 import locations
 import together
@@ -214,6 +215,11 @@ def propose_together(connect, tenant, person, caller, item, revision, new, asset
             refuse(422,"Use the IDs from search.")
         if item and revision != state["item"][item]["revision"]:
             refuse(409,f"The CI is at revision {state['item'][item]['revision']} now. Read it again before you propose.")
+        if support := (c.get("contract") or {}).get("support"):
+            from articles import directory
+            entries = directory(db,tenant)
+            support["may_contact"] = contracts.people(entries,support["may_contact"])
+            c["people"] = {p:entries[p]["name"] for p in support["may_contact"]}
         return c
     return propose_pack(connect,tenant,person,caller,reason,evidence,package)
 
