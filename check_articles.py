@@ -53,6 +53,12 @@ post(url,dict(draft,uploads={}),422)
 for src in ("https://camera.invalid/a.png","//camera.invalid/t","file.png"):
     post("/knowledge/preview",{"markdown":"![lens]("+src+")"},422)
 html=post("/knowledge/preview",{"markdown":text})["html"]
+# Where a picture can stand: after each block, and inside a point of a list, never in a sentence or a table.
+where=lambda markdown:post("/knowledge/preview",{"markdown":markdown})["spots"]
+assert where("One\nstill one\n\n\nTwo") == [dict(start=0,end=2,indent=0,points=[]),dict(start=4,end=5,indent=0,points=[])] and where("") == []
+steps=where("1. Open it\n2. Wait\n   a bit\n\n   more\n\n| a |\n|---|\n| b |\n")
+assert steps == [dict(start=0,end=5,indent=0,points=[dict(start=0,end=1,indent=3),dict(start=1,end=5,indent=3)]),dict(start=6,end=9,indent=0,points=[])], steps
+assert len(where("```\n\nno place in here\n\n```\n\n> said\n\n---\n## End")) == 4
 assert "<script>" not in html and "<table>" in html and "<strong>" in html
 save()
 path=url+"/"+draft["article"]

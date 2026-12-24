@@ -370,6 +370,20 @@ async function habits(b){
  // From the guide of the classes straight to the attributes of one.
  await p.evaluate(()=>{classAt='';show('Knowledge',{page:'Class guide'})});const host=p.locator('details:has(>summary:text-is("Compute / Host"))').first();await host.locator('summary').click();await host.locator('button:text-is("All attributes and who fills them")').click()
  await p.locator('summary:has-text("How the sources find their CI")').waitFor();if(await p.locator('label:has-text("Show") select').first().inputValue()!=='Host')say('CI class guide','the button opens another class');await p.evaluate(()=>{classAt=''})
+ // A picture between two paragraphs, and below a step of a list. A photo of a phone is made smaller before it is sent.
+ for(const w of [390,1280]){
+  await p.setViewportSize({width:w,height:844});await p.evaluate(()=>show('Overview'));await p.evaluate(()=>show('Knowledge',{page:'Articles'}));await p.locator('button:text-is("New article")').click()
+  const body=p.locator('.edit-grid textarea'),spots=p.locator('.preview .spot');await body.fill('First words\n\nSecond words\n\n1. Open it\n2. Wait');await p.waitForFunction(()=>document.querySelectorAll('.preview .spot').length===6)
+  const photo=Buffer.from(await p.evaluate(()=>{const c=document.createElement('canvas');c.width=4032;c.height=3024;const x=c.getContext('2d');x.fillStyle='teal';x.fillRect(0,0,4032,1500);return c.toDataURL('image/jpeg').split(',')[1]}),'base64')
+  const put=async(press,what)=>{const [pick]=await Promise.all([p.waitForEvent('filechooser'),press()]);await pick.setFiles({name:'photo.jpg',mimeType:'image/jpeg',buffer:photo});const ask=p.locator('dialog[open] input').last();await ask.waitFor();await ask.fill(what);await ask.press('Enter');await p.locator('.preview img[alt="'+what+'"]').waitFor()}
+  await put(()=>spots.nth(1).click(),'The lens');if(!/^First words\n\n!\[The lens\]\(\/knowledge\/images\/[0-9a-f]{32}\)\n\nSecond words\n\n1\. Open it\n2\. Wait$/.test(await body.inputValue()))say('Pictures','it stands in the wrong place: '+await body.inputValue())
+  const size=await p.locator('.preview img').evaluate(async i=>{await i.decode();return [i.naturalWidth,i.naturalHeight]});if(size.join()!=='2000,1500')say('Pictures','the photo has '+size)
+  await put(()=>p.locator('.preview li .spot').first().click(),'The lid');if(!/1\. Open it\n\n {3}!\[The lid\]\(\S+\)\n\n2\. Wait$/.test(await body.inputValue())||await p.locator('.preview ol').count()!==1)say('Pictures','the step falls apart: '+await body.inputValue())
+  await body.evaluate(e=>e.setSelectionRange(3,3));await put(()=>p.locator('label:has-text("Insert a picture where the cursor stands") input').click(),'The dome');if(!(await body.inputValue()).startsWith('First words\n\n![The dome]('))say('Pictures','it stands inside a sentence')
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Pictures','is wider than the screen at '+w)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/pictures-'+w+'.png',fullPage:true})
+  await p.evaluate(()=>{articleEditor?.forget();articleEditor.dirty=false})
+ }
  // On the CI: how many sources, which one is shown and why, and an exception that stands out.
  await p.evaluate(()=>{const box=document.createElement('section');box.id='why-test';document.querySelector('main').append(box);const at='2026-01-02T10:00:00Z',f=(feed,value)=>({feed,value,observed:at}),dl=add(box,'dl','','factlist')
   const put=(v,own)=>{add(dl,'dt','IP address');const dd=add(dl,'dd','192.0.2.1',own?'own':''),all=(own&&add(dd,'span','Exception','tag apart'),add(dd,'details'));sure(add(all,'summary'),factSure(v),sourcesWord(v));sourcesOf(all,v,{field:'address',item:'i',category:'Host',name:'Telescope',say:x=>x,seen:false,manager:true,revision:7,again:()=>{}});all.open=true}

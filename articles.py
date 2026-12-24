@@ -59,6 +59,30 @@ def render(markdown):
     return MD.renderer.render(tokens, MD.options, {}), images
 
 
+def spots(markdown):
+    """Where a picture can stand on its own: after each block, and after each point of a list, in the order of the page.
+    start and end are lines of the text, indent keeps a picture inside its point, so that the numbers go on."""
+    lines, found, tokens = markdown.split("\n"), [], MD.parse(markdown)
+    def after(token, indent=0):
+        start, end = token.map
+        while end > start and not lines[end-1].strip():
+            end -= 1
+        return dict(start=start,end=end,indent=indent)
+    for i,block in enumerate(tokens):
+        if block.level or block.nesting < 0 or not block.map:
+            continue
+        points = []
+        if block.type in ("bullet_list_open","ordered_list_open"):
+            for t in tokens[i+1:]:
+                if t.level == 0:
+                    break
+                if t.level == 1 and t.type == "list_item_open":
+                    mark = re.match(r"\s*(?:[-*+]|[0-9]+[.)])\s?",lines[t.map[0]])
+                    points.append(after(t,len(mark[0].expandtabs(4)) if mark else 3))
+        found.append(dict(after(block),points=points))
+    return found
+
+
 def image_bytes(value):
     try:
         raw = base64.b64decode(value,validate=True)
@@ -452,7 +476,7 @@ def register_articles(app,identity,connect):
     @app.post("/knowledge/preview")
     def preview(body:Text,user=Depends(identity)):
         guard(user)
-        return {"html":render(body.markdown)[0]}
+        return {"html":render(body.markdown)[0],"spots":spots(body.markdown)}
 
     @app.post("/knowledge/analysis")
     def analyze(body:Analysis,user=Depends(identity)):
