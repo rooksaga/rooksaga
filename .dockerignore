@@ -105,6 +105,7 @@
 !nightly.py
 !targets.py
 !061.sql
+!062.sql
 !emergency.py
 !rescue.js
 !keeping.js

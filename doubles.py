@@ -1,7 +1,7 @@
 """One thing that was written down as two CIs. Fixed rules find them, a person decides, and one step joins them.
 
 Only a clear sign counts: the same serial number, MAC address or uuid, or the same words in the name. A copy on another machine is a
-thing of its own. Joining moves the connections and retires the CI that knows less. Nothing is deleted, and it can be restored."""
+thing of its own. What no rule can see, such as two different words for one thing, an assistant may point out. Joining moves the connections and retires the CI that knows less. Nothing is deleted, and it can be restored."""
 import re
 
 from fastapi import Depends, HTTPException
@@ -20,6 +20,8 @@ JOINS = {"on","at","in","the","auf","på"}
 # Parts and offerings may share a name with what they belong to.
 NOT = {"Hardware component","Software component","Capability","service-offering","Proxy route","DNS record","Endpoint","IP address","Certificate"}
 MOST = 50
+# So many pairs of assistants may wait. More would be a pile and no help.
+HINTS = 10
 
 
 def active(state):
@@ -68,14 +70,20 @@ class Look:
         return tuple(sorted((a,b),key=rank))
 
 
-def pairs(state, apart=()):
+def usable(state, k):
+    i = state["item"].get(k)
+    return bool(i) and not retired(state,k) and not i.get("withdrawn") and i["category"] not in NOT
+
+
+def pairs(state, apart=(), hints=()):
+    """hints: what assistants pointed out, held to the same limits as the rules."""
     look, groups = Look(state), {}
-    usable = [k for k,i in state["item"].items() if not retired(state,k) and not i.get("withdrawn") and i["category"] not in NOT]
-    for k in usable:
+    known = [k for k in state["item"] if usable(state,k)]
+    for k in known:
         groups.setdefault(("name",look.bare(k)),[]).append(k)
     for (kind,value),keys in index_inventory(state).items():
         if kind in SURE:
-            groups.setdefault((kind,value),[]).extend(k for k in keys if k in usable)
+            groups.setdefault((kind,value),[]).extend(k for k in keys if k in known)
     found = {}
     for (kind,_),keys in groups.items():
         # Three or more with one sign are a group of the same kind, or a sign that says little. A guess would be a coin toss.
@@ -90,11 +98,54 @@ def pairs(state, apart=()):
             why = "the same "+SURE[kind] if kind in SURE else "the same name" if look.name(a).casefold() == look.name(b).casefold() else "the same name, without the machine in it" if look.hosts.get(stays) and "Software" in look.families[stays] else "the same words in the name"
             if why not in row["why"]:
                 row["why"].append(why)
-    return sorted(found.values(),key=lambda p:(p["goes_name"].casefold(),p["goes"]))[:MOST]
+    for h in hints:
+        a, b = h["one"], h["other"]
+        if usable(state,a) and usable(state,b) and look.kin(a,b) and not look.copies(a,b) and (a,b) not in apart and (b,a) not in apart:
+            stays, goes = look.order(a,b)
+            if (goes,stays) not in found:
+                found[(goes,stays)] = dict(goes=goes,stays=stays,goes_name=look.name(goes),stays_name=look.name(stays),why=[],hint=dict(by=h["program"],reason=h["reason"]))
+    return sorted(found.values(),key=lambda p:("hint" in p,p["goes_name"].casefold(),p["goes"]))[:MOST]
+
+
+def kept(db, tenant):
+    return {(r["old"],r["new"]) for r in db.execute("SELECT DISTINCT old,new FROM kept_apart WHERE tenant=%s",(tenant,))}
 
 
 def open_pairs(db, tenant, state):
-    return pairs(state,{(r["old"],r["new"]) for r in db.execute("SELECT DISTINCT old,new FROM kept_apart WHERE tenant=%s",(tenant,))})
+    return pairs(state,kept(db,tenant),db.execute("SELECT one,other,reason,program FROM same_hint WHERE tenant=%s ORDER BY id",(tenant,)).fetchall())
+
+
+def point(connect, tenant, person, program, a, b, reason):
+    """An assistant points out that two CIs are the same. It is held to the limits of the rules, and a person decides on the page."""
+    reason = reason.strip()
+    if a == b:
+        raise HTTPException(422,"Name two different CIs.")
+    if not 1 <= len(reason) <= 300:
+        raise HTTPException(422,"Say in 1 to 300 characters why they are the same.")
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(tenant,))
+        state = snapshot(db,tenant)
+        for k in (a,b):
+            if k not in state["item"]:
+                raise HTTPException(404,"There is no CI with this ID. Use search to find it.")
+            if retired(state,k):
+                raise HTTPException(422,f"“{state['item'][k]['name']}” is retired already.")
+        look, apart, names = Look(state), kept(db,tenant), f"“{state['item'][a]['name']}” and “{state['item'][b]['name']}”"
+        if (a,b) in apart or (b,a) in apart:
+            raise HTTPException(409,f"A person said already that {names} are two different things.")
+        if not usable(state,a) or not usable(state,b):
+            raise HTTPException(422,"Parts, offerings and names cannot be joined.")
+        if not look.kin(a,b):
+            raise HTTPException(422,f"{names} are of two kinds: {look.families[a][-1]} and {look.families[b][-1]}. One can depend on the other, but they are not the same.")
+        if look.copies(a,b):
+            raise HTTPException(422,f"{names} run on two machines, so they are two installations.")
+        waiting = open_pairs(db,tenant,state)
+        if any({p["goes"],p["stays"]} == {a,b} for p in waiting):
+            return dict(status="known",note="These two wait for a decision already.")
+        if sum("hint" in p for p in waiting) >= HINTS:
+            raise HTTPException(409,f"{HINTS} pairs from assistants wait already. A person has to decide about them first.")
+        db.execute("INSERT INTO same_hint(tenant,one,other,reason,program,actor) VALUES (%s,%s,%s,%s,%s,%s)",(tenant,*sorted((a,b)),reason,program or "An assistant",person))
+    return dict(status="waiting",note="Nothing is joined. A person sees both side by side under My tasks → Reconciliation, with what would move, and decides there.")
 
 
 def moves(state, goes, stays):
@@ -139,7 +190,7 @@ def shown(db, user, state, pair):
     look, goes, stays = Look(state), pair["goes"], pair["stays"]
     one = lambda k:dict(item=k,name=look.name(k),kind=state["item"][k]["category"],purpose=state["item"][k].get("reason",""),runs_on=sorted(look.name(h) for h in look.hosts.get(k,())),connections=look.count.get(k,0),tools=look.told.get(k,0))
     plan = moves(state,goes,stays)
-    return dict(goes=one(goes),stays=one(stays),why=pair["why"],moves=[said(state,new) for _,new,there in plan if new and not there],left=keeps(db,user,state,goes,stays))
+    return dict(goes=one(goes),stays=one(stays),why=pair["why"],hint=pair.get("hint"),moves=[said(state,new) for _,new,there in plan if new and not there],left=keeps(db,user,state,goes,stays))
 
 
 def join(db, user, state, goes, stays):

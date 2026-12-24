@@ -11,7 +11,7 @@ async function doubles(box,note=''){
  if(!d.pairs.length)return
  add(box,'h2','Written down twice?')
  for(const p of d.pairs){
-  const el=add(box,'article');add(el,'h3',p.goes.name+' and '+p.stays.name);add(el,'p','They have '+p.why.join(' and ')+'.')
+  const el=add(box,'article');add(el,'h3',p.goes.name+' and '+p.stays.name);if(p.hint){const h=add(el,'p');add(h,'span','Pointed out by '+p.hint.by,'tag');add(h,'span',' “'+p.hint.reason+'” No rule of Rooksaga found this, so look closely.')}else add(el,'p','They have '+p.why.join(' and ')+'.')
   for(const [o,what] of [[p.stays,'stays'],[p.goes,'goes']]){
    const line=add(el,'p');add(line,'strong',o.name+' · '+what);add(line,'br');add(line,'small',[o.kind,o.runs_on.length?'runs on '+o.runs_on.join(', '):'no machine',o.connections+(o.connections===1?' connection':' connections'),o.tools?'known to '+o.tools+(o.tools===1?' record':' records')+' of your tools':''].filter(Boolean).join(' · '))
   }

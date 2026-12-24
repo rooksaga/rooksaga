@@ -522,7 +522,7 @@ def register_dots(app, identity, connect):
         import doubles
         # Something that looks like the same thing, so that nobody misses here what is written there.
         with connect() as db:
-            twin = next((dict(item=o,name=state["item"][o]["name"]) for p in doubles.open_pairs(db,user.tenant,state) if ref in (p["goes"],p["stays"]) for o in (p["goes"],p["stays"]) if o != ref),None)
+            twin = next((dict(item=o,name=state["item"][o]["name"]) for p in doubles.open_pairs(db,user.tenant,state) if "hint" not in p and ref in (p["goes"],p["stays"]) for o in (p["goes"],p["stays"]) if o != ref),None)
         return dict(twin=twin,versions=versions.lines(facts.get(ref,[])),meant=hours.meant(state,ref),demand=[dict(item=k,name=state["item"][k]["name"]) for k in hours.on_demand(state,ref)],window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) or ref in facts else [],reading=bool(old),read_at=last and last["recorded_at"],
                     unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])
 

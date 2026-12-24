@@ -130,7 +130,7 @@ async def main():
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
             mine, small = person(), person("8","reader","vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(person("8","reviewer","vega")) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","key") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
@@ -425,6 +425,11 @@ async def main():
                           dict(places=[dict(id=at["North hall"],inside=at["North hall"])]),dict(there=[dict(ci=hall,location="Moon")]),dict(there=[dict(ci="nothing",location=at["Shelf"])]),dict(there=[dict(ci=hall,location=at["Shelf"])])):
                 assert isinstance(await spots(**wrong),str), wrong
             assert "does not include" in await ask(small,"propose_locations",reason="x",evidence="x",places=[dict(name="x")])
+            # Two words for one thing. The assistant only points, also when it may save what its person accepts in the talk.
+            album, photos = save("item",name="Picture album",category="Application"), save("item",name="Photo library",category="Application")
+            hint = await ask(mine,"point_out_same",one=album,other=photos,reason="Both show the pictures of the dome."); assert hint["status"] == "waiting" and "Nothing is joined" in hint["note"], hint
+            assert {i["life"]["state"] if i.get("life") else "" for k,i in inv()["item"].items() if k in (album,photos)} == {""} and "does not include" in await ask(small,"point_out_same",one=album,other=photos,reason="x")
+            assert [p["hint"]["reason"] for p in call("GET","/inventory/doubles")["pairs"] if p["hint"]] == ["Both show the pictures of the dome."]
             # What changed meanwhile, retiring, and what somebody else suggested.
             lost = await ask(mine,"propose_change",action="undo_link",item=tent,revision=rev(tent),relationship="depends on",target=lens,reason="x",evidence="x"); d = await show(lost["proposal"]); save("item",ref=tent,name="Tent",category="Host",place="")
             assert "not what was shown" in await decide(d) and "changed since" in await decide(await show(lost["proposal"])) and call("GET","/inventory")["relation"][edge]["active"]

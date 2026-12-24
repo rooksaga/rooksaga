@@ -84,4 +84,30 @@ p, = show(); assert p["goes"]["item"] == x and "RG-1" in p["left"][0] and p["why
 from datetime import date, timedelta
 call("POST","/inventory",dict(kind="item",action="life",ref=old,life="dormant",until=str(date.today()+timedelta(days=60)),party=guide,reason="Moved",revision=call("GET","/inventory")["revision"]))
 r, = call("GET","/inventory/advice")["odd"]; assert r["what"] == "Club website depends on Page on north" and "Page Maker on north01 is the same application" in r["says"] and r["do"] == "Remove this one", r
+
+# An assistant points out what no rule sees. It is held to the same limits, and joins nothing.
+from fastapi import HTTPException
+import doubles
+def point(a, b, why="Both show the pictures of the dome."):
+    try:
+        return doubles.point(connect,tenant,"basic:guide","Star chat",a,b,why)
+    except HTTPException as no:
+        return no.detail
+hints = lambda:[p for p in show() if p["hint"]]
+album, photos, wall = save(name="Picture album",category="Application"), save(name="Photo library",category="Software instance"), save(name="Picture wall",category="Business service")
+tie(photos,"runs on",south); tie(wall,"depends on",album); was = edges()
+assert point(album,photos)["status"] == "waiting" and point(photos,album)["status"] == "known" and edges() == was
+two, = hints(); assert (two["goes"]["name"],two["stays"]["name"]) == ("Picture album","Photo library") and two["hint"] == dict(by="Star chat",reason="Both show the pictures of the dome.") and two["why"] == [], two
+assert two["moves"] == ["Picture wall depends on Photo library"], two
+# A guess is no fact: the page of the CI does not say it to everybody.
+assert call("GET",f"/inventory/dots/{album}")["twin"] is None
+assert "two kinds" in point(album,wall) and "two installations" in point(photos,next(k for k,i in call("GET","/inventory")["item"].items() if i["name"] == "Page Maker on north01")) and "different CIs" in point(album,album)
+assert "no CI" in point(album,"nothing") and "retired already" in point(album,plain) and "1 to 300" in point(album,photos," ") and "1 to 300" in point(album,photos,"x"*301)
+# A person says that they are two. After that the assistant hears it too.
+call("POST","/inventory/doubles/apart",pair(two)); assert hints() == [] and "two different things" in point(photos,album)
+# Yes: joined like every other pair. And no pile of guesses.
+chat, talk = save(name="Dome talk",category="Application"), save(name="Night chat",category="Application"); tie(wall,"depends on",talk)
+point(chat,talk); one, = hints(); assert call("POST","/inventory/doubles/join",pair(one))["retired"] == "Dome talk" and hints() == []
+many = [save(name=f"Tool {'abcdefghijkl'[n]*3}",category="Application") for n in range(12)]
+assert [point(many[0],m)["status"] for m in many[1:11]] == ["waiting"]*10 and "wait already" in point(many[0],many[11]) and len(hints()) == 10
 print("PASS one thing written down twice is found, joined after a yes, and real pairs are left alone")
