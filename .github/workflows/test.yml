@@ -72,7 +72,7 @@ jobs:
           docker compose build migrate
           docker compose run --rm --no-deps migrate
           docker compose run --rm --no-deps migrate
-          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 59
+          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 60
           test "$before" = "$(query -c 'SELECT to_jsonb(d) FROM decision d')"
           echo 'SELECT 1;' > changed.sql
           if docker compose run --rm --no-deps -v "$PWD/changed.sql:/app/001.sql:ro" migrate; then
@@ -85,6 +85,8 @@ jobs:
           bash -n mac-sync.sh
           bash check_update.sh
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_rights.sh
+          docker compose run --rm --no-deps -T migrate python - < check_restore.py
+          ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_way_back.sh
           curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" --arg version "$BUILD_VERSION" '.revision == $rev and .version == $version and (.version | test("^0[.]0[.][1-9][0-9]*$"))'
       - name: Save tested app image
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
@@ -109,7 +111,7 @@ jobs:
         parts:
           - inventory proxmox ansible ansible_hosts components installed unifi snmp uptimekuma pihole adguard proxies devices live loki starter autopilot
           - reading offers operate questions interview backups lookup ends leaving used impact schedule attributes people
-          - tasks handover mcp personal connect proposals feedback owned contracts prices libraries groups keepers overview exchange articles mentions told move lessons usage find dots routes applications advice cards keeping containers makers own_report talk connections follow purpose hours alerts clock vault public_names catalogue card planned parts
+          - tasks handover mcp personal connect proposals feedback owned contracts prices libraries groups keepers overview exchange articles mentions told move lessons usage find dots routes applications advice cards keeping rescue containers makers own_report talk connections follow purpose hours alerts clock vault public_names catalogue card planned parts
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build

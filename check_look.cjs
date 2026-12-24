@@ -454,6 +454,27 @@ async function habits(b){
   if(!sent[1]?.open||sent[1].secret!=='invented'||await p.locator('main input[type=password]:visible').first().inputValue())say('Uptime Kuma','the key was not sent once, or it stays in the field')
   await p.unroute('**/apps/uptimekuma/connect')
  }
+ // A backup needs a recovery key that a person showed once. The page tells the next step and no other.
+ for(const [width,height] of [[390,844],[1280,800]]){
+  const wide=n=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth).then(x=>x&&say('Backup',n+' is wider than the window')),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/backup-'+n+'-'+width+'.png',fullPage:true})
+  await p.setViewportSize({width,height});await p.evaluate(()=>show('Backup'))
+  if(width===390){await p.locator('main button:text-is("Make a recovery key")').waitFor();if(await p.locator('main button:text-is("Download a backup")').count())say('Backup','offers a file without a key');await wide('the start');await shot('start');await p.click('main button:text-is("Make a recovery key")')}
+  else{await p.locator('main button:text-is("Make a new key")').click();await p.locator('dialog[open] button:text-is("Continue")').click()}
+  const key=await p.locator('main pre').innerText();if(!/^AGE-SECRET-KEY-1[A-Z0-9]{58}$/.test(key))say('Backup','shows no key');await wide('the key');await shot('key');await p.click('main button:text-is("I have kept it")')
+  const field=p.locator('main label:has-text("Recovery key") input[type=password]');await field.waitFor();if((await p.locator('main').innerText()).includes(key))say('Backup','shows the key a second time')
+  await field.fill('something');await p.click('main button:text-is("Check the key")');await p.waitForSelector('main >> text=This is no recovery key').catch(()=>say('Backup','takes a wrong key'));await field.fill(key);await p.click('main button:text-is("Check the key")')
+  const go=p.locator('main button:text-is("Download a backup")');await go.waitFor();const [file]=await Promise.all([p.waitForEvent('download'),go.click()]);if(!/^rooksaga-.+\.tar\.age$/.test(file.suggestedFilename())||await file.failure())say('Backup','the file does not arrive')
+  await p.evaluate(()=>show('Backup'));await p.waitForSelector('main li >> text=/entries/').catch(()=>say('Backup','does not note the file'));await wide('the page');await shot('ready')
+  // Three kinds of file, each with its risk beside it. An open one asks first.
+  const kind=w=>p.locator('main input[name="backup-way"][value="'+w+'"]'),lines=await p.locator('main .kinds small').allInnerTexts()
+  if(lines.length!==3||!lines[0].includes('If you lose the key')||!lines[1].includes('can read your devices')||!lines[2].includes('get into your connected systems'))say('Backup','does not say the risk of each choice');if(!await kind('encrypted').isChecked())say('Backup','is not encrypted at first')
+  for(const [way,word,after] of [['open','Passwords are left out','hold no passwords.'],['open-with-passwords','Whoever finds it can use them at once','hold the passwords.']]){
+   const was=await p.locator('main input[name="backup-way"]:checked').inputValue(),box=p.locator('dialog[open]')
+   await kind(way).click();await box.waitFor();if(!(await box.innerText()).includes(word))say('Backup','does not warn before '+way);await box.locator('button:text-is("Cancel")').click();if(!await kind(was).isChecked())say('Backup','Cancel changed the choice')
+   await kind(way).click();await box.locator('button:text-is("Continue")').click();await p.waitForSelector('main >> text='+after);if(!await kind(way).isChecked())say('Backup',way+' is not kept');await wide(way);await shot(way)
+  }
+  await kind('encrypted').click();await p.waitForSelector('main >> text=New backups are encrypted.')
+ }
  // How long history is kept: what goes is said before it is saved, and only Continue is a yes.
  for(const [width,height] of [[1280,800],[390,844]]){
   await p.setViewportSize({width,height});const sent=[];await p.route('**/settings/history/would?*',r=>r.fulfill({json:{parts:r.request().url().includes('logs=90')?{agent_call:{count:1200,oldest:'2025-01-02T07:10:00Z'}}:{}}}));await p.route('**/settings/history',r=>r.request().method()==='POST'?(sent.push(r.request().postDataJSON()),r.fulfill({json:{said:'Saved. What is older goes during the next day.'}})):r.continue())
