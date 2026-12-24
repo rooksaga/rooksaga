@@ -444,12 +444,14 @@ async function habits(b){
  if(process.env.LOOK_SHOTS)await diary.screenshot({path:process.env.LOOK_SHOTS+'/unknown-390.png'})
  await diary.getByRole('button',{name:'Ask AI what it is'}).click();await diary.getByText('Proposed by AI, check it. Less than a cent.').waitFor();if(asked.software!=='Moon Diary'||await its(diary,'Name of the service')!=='Diary')say('Applications','does not use the answer of the model')
  saved=null;apps.applications.length=3;await diary.getByRole('button',{name:'Save application'}).click();for(let n=0;n<20&&!saved;n++)await p.waitForTimeout(50);if(saved?.new_service?.name!=='Diary'||saved.new_service.typical!=='')say('Applications','sends something else than the proposal')
- await p.unroute('**/inventory/applications/typical');delete apps.ai;apps.applications=kept;await p.setViewportSize(size);await p.evaluate(()=>{show('Decisions')})
+ await p.unroute('**/inventory/applications/typical');delete apps.ai;apps.applications=kept;await p.setViewportSize(size)
+ // Another list still loads while the last program is saved. The message about it stays.
+ let slow;const held=new Promise(r=>slow=r);await p.route('**/inventory/connections',async r=>{await held;await r.continue().catch(()=>{})});await p.evaluate(()=>{show('Decisions')})
  // What needs no question is one line and one yes for all.
  await p.route('**/inventory/applications/several',async r=>{together=r.request().postDataJSON();apps.applications.shift();return r.fulfill({json:{saved:1}})})
  const line=p.locator('.decide label:has-text("Films → Star Films → observatory/film-box")');await line.waitFor();if(!/2 containers: films_db, films_web · last heard 2 Jan 2026.* · installed by the automation role films/.test(await line.innerText()))say('Applications','does not say where a container was heard: '+await line.innerText())
  if(!(await p.innerText('.decide')).includes('One machine has containers but no clear CI: north/shed'))say('Applications','hides a machine without a CI')
- await line.locator('input').uncheck();if(await p.getByRole('button',{name:'Save 0'}).isEnabled())say('Applications','can save nothing');await line.locator('input').check();await p.getByRole('button',{name:'Save 1'}).click();await p.getByText('1 application is saved, with its machine and its service.').waitFor()
+ await line.locator('input').uncheck();if(await p.getByRole('button',{name:'Save 0'}).isEnabled())say('Applications','can save nothing');await line.locator('input').check();await p.getByRole('button',{name:'Save 1'}).click();await p.getByText('1 application is saved, with its machine and its service.').waitFor();slow();await p.unroute('**/inventory/connections')
  if(JSON.stringify(together)!==JSON.stringify({applications:[{machine:'m2',software:'Star Films',services:['s1'],articles:[]}]}))say('Applications','sends something else for the list')
  await p.unroute('**/inventory/applications/several');await p.unroute('**/inventory/applications')
  await p.route('**/inventory/parts',async r=>{if(r.request().method()==='GET')return r.fulfill({json:parts});sent=r.request().postDataJSON();parts.parts.shift();return r.fulfill({json:{item:'x',connected:2}})})
