@@ -27,6 +27,25 @@ An updater that follows every version brings the newest one again with the next 
 
 Before a release: raise the number in `RELEASE`, add a sample backup, see [samples](samples/README.md), and say in [CHANGES.md](CHANGES.md) what is new.
 
+# Releases only, and more than one server
+
+A server that people rely on every day should get finished releases and nothing in between. The computer that runs `mac-sync.sh` can look after several servers, each under a short name. For one called `club`, write a file `settings` into ~/Library/Application Support/Rooksaga/servers/club:
+
+    ROOKSAGA_HOST=club-server
+    ROOKSAGA_FOLDER=/opt/rooksaga
+    ROOKSAGA_FOLLOW=releases
+
+Then try it once, and let it run every five minutes:
+
+    bash mac-sync.sh club
+    bash install-sync.sh club
+
+Without `ROOKSAGA_FOLLOW` a server gets every version, like the first one. With `releases` it gets the newest version that ends in .0. The updater never takes a server back: one that runs a newer version than the last release stays there and says so, until a newer release exists.
+
+A release is stored in ~/Library/Application Support/Rooksaga/releases when it is fetched. GitHub deletes a build after seven days. If nobody fetched it by then, run the build again; the updater names the command.
+
+A repair for such a server is a release of its own. `check_sync.sh` tries all of this in every build, with pretended servers.
+
 # Place for the main key
 
 Rooksaga encrypts the keys of connected apps with a main key that lies in a volume of its own. An installation from before does not have it. Update the application first, then add two lines to compose.release.yaml, `- app_key:/var/lib/rooksaga-key` under the volumes of the app and `app_key:` in the list of volumes at the end, and recreate the app. Five minutes later the App Store says that the keys are encrypted. From then on an earlier version cannot read them, so do not go back behind this one.

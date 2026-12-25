@@ -85,6 +85,7 @@ jobs:
           bash -n mac-sync.sh
           bash -n step-back.sh
           bash check_update.sh
+          bash check_sync.sh
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_rights.sh
           docker compose run --rm --no-deps -T -v "$PWD/samples:/samples:ro" migrate python - < check_restore.py
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_way_back.sh
