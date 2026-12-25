@@ -15,7 +15,7 @@ async function dutiesView(root,now='owner',note=''){
  const done=k=>k==='library'?d.libraries.filter(l=>l.steward).length:d.services.filter(s=>s.answers[k].here).length
  for(const k in DUTY){const b=button(bar,DUTY[k][0]+' · '+done(k)+' of '+(k==='library'?d.libraries:d.services).length,()=>go(k));if(k===now)b.setAttribute('aria-current','page')}
  add(root,'p',DUTY[now][1])
- if(now==='support')add(add(root,'p'),'small',(d.first.length?d.first.join(' and ')+' takes every report first. ':'No group takes every report first. That is a group for support with level 1, under Users and groups. ')+(d.fallback?d.fallback+' gets':'The administrators get')+' what nobody looks after.')
+ if(now==='support'){const line=add(root,'p','What nobody looks after follows the rules. ');if(isAdmin())button(line,'Open the rules',()=>show('Tasks'),'link')}
  const said=add(root,'p',note,'good');said.setAttribute('role','status')
  if(!rows.length)return nothing(root,'No service yet. A responsibility starts with a service.','Open the services',()=>show('Inventory','Services'))
  const ticks=[]
@@ -55,7 +55,7 @@ async function failsBox(box,id,done){
  if(!box.isConnected||!d.fallback)return []
  if(!d.steps.length&&!d.unclear&&!isAdmin())return []
  add(box,'h3','If it fails')
- for(const s of d.steps){const line=add(box,'p');add(line,'strong',s.name);add(line,'small',' '+s.why)}
+ for(const s of d.steps){const line=add(box,'p');add(line,'strong',s.name+(s.agent?' · agent':''));add(line,'small',' Level '+s.level+', '+s.why)}
  if(!d.steps.length)add(box,'p',d.fallback.replace(/^the/,'The')+(d.fallback==='the administrators'?' get it.':' gets it.'))
  if(d.unclear&&!/^Nobody/.test(d.unclear))add(add(box,'p'),'small',d.unclear+'. It needs a support team of its own.')
  if(d.inform.length)add(add(box,'p'),'small','To be told: '+d.inform.map(p=>p.name+' for '+p.services.join(', ')).join(' · '))

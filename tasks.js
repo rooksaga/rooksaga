@@ -231,23 +231,5 @@ async function tasksView(root,note='',choice={}){
   }
  }
  latelyList(body,d.lately,again)
- if(isAdmin())button(body,'Who gets tasks that belong to nobody',()=>show('Tasks'),'quiet')
-}
-// Settings: the group that gets tasks without a responsible person.
-async function fallbackView(root,note=''){
- const message=add(root,'p',note,'good')
- message.setAttribute('role','status')
- try{
-  const [d,docs]=await Promise.all([api('/tasks'),api(docsURL)])
-  if(!root.isConnected)return
-  add(root,'h2','Who gets tasks that belong to nobody')
-  add(root,'p','Choose a group. It needs at least one active person who can sign in. Without a group, administrators get these tasks.')
-  const pick=add(add(root,'label','Fallback group'),'select'),said=add(root,'p')
-  said.setAttribute('role','alert')
-  add(pick,'option','Administrators').value=''
-  for(const g of Object.values(docs.directory).filter(x=>x.kind==='group'&&x.active&&x.revision!==0&&!x.role))add(pick,'option',g.name).value=g.id
-  pick.value=d.fallback||''
-  button(root,'Save',async()=>{try{await api('/tasks/fallback',{group:pick.value||null});root.replaceChildren();await fallbackView(root,'Saved.')}catch(e){said.textContent=e.message}},'primary')
-  decidesBox(add(root,'section'))
- }catch(e){message.textContent=e.message}
+ if(isAdmin())button(body,'Who gets a task when nobody was chosen',()=>show('Tasks'),'quiet')
 }

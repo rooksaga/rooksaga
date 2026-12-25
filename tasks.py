@@ -1,7 +1,7 @@
 """What waits for a person. A view of open reviews, not a second store: a task is gone when its reason is gone.
 
 Only what people did with a task is stored. A task alone gives no right (duties.py says what a responsibility allows). It says who gets it and why, and the
-closest recorded responsibility wins. Without one, the fallback group gets it, or the administrators."""
+closest recorded responsibility wins. Without one, the rules in assign.py say who it is, or the administrators get it."""
 from datetime import date, timedelta
 from hashlib import sha256
 from typing import Literal
@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import alerts
 import applications
+import assign
 import cards
 import clock
 import dots
@@ -60,17 +61,18 @@ def signed_in(db, tenant):
 
 
 def fallback(db, tenant):
-    row = db.execute("SELECT party FROM task_fallback WHERE tenant=%s ORDER BY id DESC LIMIT 1",(tenant,)).fetchone()
-    return row and row["party"] and str(row["party"])
+    """Who gets what no rule covers: the last line of the rules."""
+    from articles import directory
+    return assign.read(db,tenant,directory(db,tenant))["rest"]["party"]
 
 
 def keep_fallback(db, tenant):
-    """Called after a change to people. The fallback group must never become empty."""
+    """Called after a change to people. The last rule must never lose its last person."""
     from articles import directory
     group = fallback(db,tenant)
     if group and not members(directory(db,tenant),group) & signed_in(db,tenant):
-        raise HTTPException(422,"The fallback group for tasks needs an active person who can sign in. "
-                                "Add someone else first, or choose another fallback group.")
+        raise HTTPException(422,"The rule for everything else needs an active person who can sign in. "
+                                "Add someone else first, or choose another group or person under Settings, Assignment rules.")
 
 
 def recorded_owners(db, tenant):
@@ -80,8 +82,9 @@ def recorded_owners(db, tenant):
 
 class Finder:
     """Whose task is it. Returns the party and a sentence that says why."""
-    def __init__(self, state, entries, scopes, owners, helpers=None):
+    def __init__(self, state, entries, scopes, owners, helpers=None, rules=None):
         self.state, self.entries, self.owners, self.helpers = state, entries, owners, helpers or {}
+        self.rules = rules
         self.stewards = {}
         for s in scopes.values():
             key = UUID(str(s["id"])).hex if s["offering"] else s["service"]
@@ -118,7 +121,15 @@ class Finder:
         return self.cache[key]
 
     def duty(self, duty, key):
-        """Who has this duty for the item, or stands in for it: without a steward the support team, without that the owner.
+        """Who has this duty for the item, or stands in for it. A rule only says who helps, never who owns it or keeps its articles."""
+        party, why = self.recorded(duty,key)
+        return (party,why) if party or duty != "support" else self.ruled(key,why)
+
+    def ruled(self, key, why):
+        return self.rules.party(key,why) if self.rules else (None,why)
+
+    def recorded(self, duty, key):
+        """Without a steward the support team, without that the owner.
         What is recorded closer counts more, so the owner of a machine helps before the team of a service on it."""
         from duties import DUTIES, NEXT
         has = lambda k:next((d for d in NEXT[duty] if self.at(d,k)),None)
@@ -126,11 +137,17 @@ class Finder:
 
     def facts(self, key):
         """Who can say whether a value is right: who helps with it, or else who looks after it."""
-        party, why = self.duty("support",key)
-        return (party,why) if party else self.item(key)
+        party, why = self.chosen(key)
+        return (party,why) if party else self.ruled(key,why)
+
+    def chosen(self, key):
+        """The same, but only somebody who was chosen, and no rule."""
+        party, why = self.recorded("support",key)
+        return (party,why) if party else self.closest(key,self.here,lambda k:"looks after",MANY["owner"])
 
     def item(self, key):
-        return self.closest(key,self.here,lambda k:"looks after",MANY["owner"])
+        party, why = self.closest(key,self.here,lambda k:"looks after",MANY["owner"])
+        return (party,why) if party else self.ruled(key,why)
 
     def closest(self, key, here, does, many):
         items = self.state["item"]
@@ -504,11 +521,6 @@ class Correct(BaseModel):
     review_on: date | None = None
 
 
-class Fallback(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    group: UUID | None = None
-
-
 def register_tasks(app, identity, connect):
     from articles import Article, directory, record, scopes
 
@@ -569,14 +581,3 @@ def register_tasks(app, identity, connect):
         return record(user,Article(**fields,status="published",note="Checked, still correct",
                                    steward=str(follows["effective"]) if follows else row["steward"],
                                    review_on=c.review_on),connect)
-
-    @app.post("/tasks/fallback")
-    def choose(c:Fallback,user=Depends(administrator)):
-        with connect() as db:
-            people.lock(db,user.tenant)
-            entry = directory(db,user.tenant).get(str(c.group)) if c.group else None
-            if c.group and (not entry or entry["kind"] != "group" or not entry["active"]):
-                raise HTTPException(422,"Choose an active group.")
-            db.execute("INSERT INTO task_fallback(tenant,party,actor) VALUES (%s,%s,%s)",(user.tenant,c.group,user.subject))
-            keep_fallback(db,user.tenant)
-        return {"group":c.group}

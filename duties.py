@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
+import assign
 import editing
 import people
 from auth import role
@@ -46,7 +47,7 @@ def fits(entry, duty):
 
 
 def first_level(entries):
-    """The groups that take every report first, if somebody is in them."""
+    """The groups for first help, if somebody is in them."""
     from tasks import members
     return sorted((k for k,e in entries.items() if e["kind"] == "group" and e["active"] and "support" in e["purposes"] and e["level"] == 1 and members(entries,k)),
                   key=lambda k:entries[k]["name"].casefold())
@@ -58,7 +59,8 @@ def finder_of(db, tenant, state=None):
     if not state:
         state = snapshot(db,tenant)
         resolve(state)
-    return Finder(state,directory(db,tenant),scopes(db,tenant),recorded_owners(db,tenant),recorded(db,tenant,"support"))
+    entries = directory(db,tenant)
+    return Finder(state,entries,scopes(db,tenant),recorded_owners(db,tenant),recorded(db,tenant,"support"),assign.Rules(state,entries,assign.read(db,tenant,entries)))
 
 
 def owners_to_tell(finder, key):
@@ -73,19 +75,18 @@ def owners_to_tell(finder, key):
 
 def on_failure(db, tenant, finder, key):
     """Who gets it when it fails, step by step. An empty step is left out, and a guess is never made."""
+    from agents import active_agents
     from owned import for_item
-    from tasks import fallback
     entries, steps = finder.entries, []
-    for g in first_level(entries):
-        steps.append(dict(level=1,name=entries[g]["name"],why="takes every report first"))
+    if first := finder.rules.first(active_agents(db,tenant)):
+        steps.append(dict(first,level=1))
     party, why = finder.duty("support",key)
     if party:
         steps.append(dict(level=2,name=entries[party]["name"],why=why.removeprefix(entries[party]["name"]+" ")))
     for c in for_item(db,tenant,finder.state,key,False)["contracts"]:
         if c["helps"] and not c["over"]:
             steps.append(dict(level=3,name=c["provider"] or c["name"],why="helps through the contract "+c["name"]))
-    back = fallback(db,tenant)
-    return dict(steps=steps,unclear=None if party else why,fallback=entries[back]["name"] if back else "the administrators",inform=owners_to_tell(finder,key))
+    return dict(steps=steps,unclear=None if party else why,fallback="the administrators",inform=owners_to_tell(finder,key),**(dict(hand_over_when=assign.HAND_OVER) if first else {}))
 
 
 def decides(db, tenant):
@@ -253,7 +254,7 @@ def register_duties(app, identity, connect):
             for r,items in handover.asks(asked,state,entries,shelves := libraries.libraries(db,user.tenant)):
                 for i in items:
                     waits[r["duty"],i] = dict(id=str(r["id"]),to=handover.name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and me in tasks.members(entries,r["party"]))
-            back, gives = tasks.fallback(db,user.tenant), decides(db,user.tenant)
+            gives = decides(db,user.tenant)
 
         def row(key):
             answers = {}
@@ -266,7 +267,6 @@ def register_duties(app, identity, connect):
                     services=sorted(map(row,services),key=lambda r:r["name"].casefold()),
                     libraries=[dict(id=k,name=l["name"],steward=entries[l["steward"]]["name"] if l["steward"] in entries else None,waiting=waits.get(("library",k)))
                                for k,l in sorted(shelves.items(),key=lambda x:x[1]["name"].casefold()) if l["active"]],
-                    first=[entries[g]["name"] for g in first_level(entries)],fallback=entries[back]["name"] if back else None,
                     choices={d:sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,d) and tasks.members(entries,k) & linked),
                                       key=lambda r:(not r["me"],r["kind"],r["name"].casefold())) for d in FITS} if full(user) else {})
 

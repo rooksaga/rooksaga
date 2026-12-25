@@ -138,10 +138,9 @@ def tasks_of(rows, state):
 
 
 def finder_for(db, tenant, state):
-    from articles import directory, scopes
-    from tasks import Finder, recorded_owners
-    entries = directory(db,tenant)
-    return Finder(state,entries,scopes(db,tenant),recorded_owners(db,tenant)), entries
+    from duties import finder_of
+    finder = finder_of(db,tenant,state)
+    return finder, finder.entries
 
 
 def lock(db, tenant):
