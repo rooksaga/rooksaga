@@ -74,6 +74,8 @@ assert around(host,"affects") == {"Technical services":[("Star album","yes"),("B
 path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Rack host")["path"]
 assert [s["label"] for s in path] == ["depends on","depends on","runs on"]
 assert "not proof" in client.get(f"/inventory/layers/{lonely}?way=needs").json()["note"] and around(lonely,"needs") == {}
+top = client.get("/inventory/pillars").json(); assert top and top == sorted(top,key=lambda r:(-r["count"],r["name"].casefold())) and len(top) <= 5
+assert all(r["count"] == len(ask(r["item"])["affected"]) >= 2 for r in top), top
 around(host,"sideways",422); around("unknown","needs",404)
 # Nothing here may sound like permission to switch something off.
 assert ask(lonely)["status"] == "none recorded" and "not proof" in ask(lonely)["note"] and not ask(lonely)["affected"]

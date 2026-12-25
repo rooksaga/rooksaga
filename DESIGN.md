@@ -38,6 +38,14 @@ People come with a question, so the answers stand first and always in this order
 
 There are no pages for roles. Rights decide only which buttons show. If something can be opened in a browser, that is the main button.
 
+## The map
+
+- **It starts with what matters**: the services, what does not work first, and the five CIs that most others hang on.
+- **On a phone it is a line, not a small drawing.** Above the CI stands what stops with it, below what it needs. It scrolls like any page. A press on a name goes there, and the names on top lead back. The same line stands on the page of a CI, there a press opens the page.
+- **With room for three columns it is a drawing.** The address is the same in both.
+- **A class is never a box.** It stands in each box.
+- **States come a moment later.** What works is a dot, only what needs a person gets words. A concluded state is dotted. Colour never stands alone: the word is there for a screen reader, too.
+
 ## Checks
 
 `python3 -m unittest test_design` reads the files: names of colours, contrast, text sizes, no outside addresses.

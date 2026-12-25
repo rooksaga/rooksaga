@@ -269,6 +269,35 @@ def whole(tenant, state, keys, source, more=None):
     return dict(source,at=at,error=error,known=len(said),working=sum(a["state"] == "working" for a in said.values()),asked=len(wanted),expected=len(rest),planned=sorted(rest,key=lambda r:r["name"].casefold())[:40],rows=rows[:40],left=max(len(rows)-40,0))
 
 
+def states(tenant, state, asked, more=None):
+    """How every CI is, for the map. Each tool is asked once about everything. What no tool answers for gets a conclusion."""
+    from inventory import lifecycle
+    more = more or {}
+    # What is put away or being worked on is allowed to stand still.
+    still = lambda k:lifecycle(state["item"][k]) in ("planned","dormant","archived") or bool(state["item"][k].get("window"))
+    keys, said, failed, at = [k for k in state["item"] if machine(state,k)], {}, [], datetime.now(timezone.utc)
+
+    def one(source):
+        return question(tenant,source,{k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys})
+    if asked and keys:
+        with ThreadPoolExecutor(max_workers=min(8,len(asked))) as pool:
+            for source,(_,answers,error) in zip(asked,pool.map(one,asked)):
+                failed += [source["title"]] if error else []
+                for k,a in answers.items():
+                    # A log that was read says nothing about whether it runs.
+                    if a["state"] not in ("noted","unknown"):
+                        said.setdefault(k,[]).append(hours.compared(state,k,a,runs=hours.awake(answers)))
+    # The worst answer leads, as on the page of the CI.
+    lead = {k:min(rows,key=lambda a:("problem","warning","off","working").index(a["state"])) for k,rows in said.items()}
+    result = {k:dict(state=a["state"],says=a["says"],rests=bool(a["state"] == "off" and a.get("planned") or a["state"] in ("off","problem") and still(k))) for k,a in lead.items()}
+    for ref in state["item"]:
+        needs = hours.needed(state,ref)[1:] if ref not in lead else ()
+        found = concluded(state,ref,[dict(item=None,around=[dict(a,item=k,needed=True) for k in needs for a in said.get(k,())])]) if needs else None
+        if found:
+            result[ref] = dict(state=found["state"],says=found["says"],rests=found["state"] == "off",sure=found["sure"],parts=[p["item"] for p in found["parts"][:3]])
+    return dict(at=at,states=result,failed=failed)
+
+
 def ask_all(tenant, state, ref, asked, more=None):
     """Every tool at the same time. One slow tool does not hold up the others for longer than its own limit."""
     if not asked:
@@ -338,6 +367,14 @@ def register_live(app, identity, connect):
         if old:
             dots.later(connect,user.tenant)
         return result
+
+    @app.get("/live/states")
+    def of_all(slow:bool=False,user=Depends(identity)):
+        """A tool that took long the last time is named in held and asked only with slow."""
+        with connect() as db:
+            tools, state, facts = able(db,user.tenant,True), snapshot(db,user.tenant), dots.stored(db,user.tenant)
+        asked = [s for s in tools if slow or not s["slow"]]
+        return dict(states(user.tenant,state,asked,dots.more(facts)),tools=len(tools),held=[s["title"] for s in tools if s not in asked])
 
     @app.get("/live/now/{provider}")
     def together(provider:str,connection:str="",view:str="everything",user=Depends(identity)):

@@ -124,6 +124,25 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
     assert "concluded" not in live.for_agent(connect,tenant,"Altair",host)
     call("GET",f"/inventory/live/{host}/node64")
 
+    # The map asks each tool once about everything, and marks what failed and what stands on it.
+    live._kept.clear(); live._took.clear(); asked.clear(); began = rows()
+    m = call("GET","/live/states",by="visitor"); assert sorted(n for n,_ in asked) == ["node64","proxmox","unifi"] and m["held"] == [] and m["tools"] == 3
+    assert m["states"][host]["state"] == "problem" and m["states"][camera] == dict(state="working",says="Running",rests=False) and paper not in m["states"]
+    assert m["states"][page]["says"] == "May not work" and m["states"][page]["sure"] == "inferred" and set(m["states"][page]["parts"]) == {host,switch}
+    for _ in range(4):
+        call("GET","/live/states")
+    assert len(asked) == 3 and rows() == began
+    # What is put away may stand still, and that is no fault.
+    with_life = inventory.lifecycle
+    with patch.object(inventory,"lifecycle",lambda item:"archived" if item["name"] == "Dome host" else with_life(item)):
+        live._kept.clear(); assert call("GET","/live/states")["states"][host]["rests"]
+    live._kept.clear()
+    # A tool that took long waits for a press.
+    live._took[tenant,"node64",""] = 9; late = call("GET","/live/states"); assert late["held"] == [live.LABELS["node64"]] and late["states"][host]["state"] == "working"
+    assert call("GET","/live/states?slow=true")["states"][host]["state"] == "problem"; live._took.clear()
+    live._kept.clear(); wrong["node64"] = httpx.ConnectTimeout("secret address"); f = call("GET","/live/states"); assert f["failed"] == [live.LABELS["node64"]] and "secret" not in json.dumps(f); wrong.clear(); live._kept.clear()
+    call("GET",f"/inventory/live/{host}/node64")
+
     # Ten people looking at one thing ask once.
     asked.clear()
     for _ in range(3):

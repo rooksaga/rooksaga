@@ -101,6 +101,24 @@ def needs(state, ref):
     return {k:p for k,p in paths.items() if k != ref}, unclear, {k:p for k,p in helped if k not in paths and k not in unclear}
 
 
+def pillars(state, most=5):
+    """What most others hang on, with the number of CIs that stop with it. A CI under which only one other stands is no pillar."""
+    items, above = state["item"], {}
+    for edge in state["relation"].values():
+        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["subject"]):
+            above.setdefault(edge["target"],set()).add(edge["subject"])
+    rows = []
+    for ref in above:
+        if ref in items and not retired(state,ref):
+            found, queue = {ref}, [ref]
+            for key in queue:
+                new = above.get(key,set())-found
+                found |= new; queue += new
+            if len(found) > 2:
+                rows.append(dict(item=ref,name=items[ref]["name"],category=items[ref]["category"],count=len(found)-1))
+    return sorted(rows,key=lambda r:(-r["count"],r["name"].casefold(),r["item"]))[:most]
+
+
 def layers(state, ref, way):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items = state["item"]
@@ -129,6 +147,11 @@ def layers(state, ref, way):
 def register_impact(app, identity, connect):
     from fastapi import Depends, HTTPException
     from inventory import snapshot
+
+    @app.get("/inventory/pillars")
+    def hold(user=Depends(identity)):
+        with connect() as db:
+            return pillars(snapshot(db,user.tenant))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
