@@ -280,9 +280,9 @@ def waiting(db, tenant, today):
 
 
 def owning(db, tenant):
-    """Every person or group that owns something or is responsible for something that has a price."""
-    from tasks import recorded_owners
-    return {p for found in recorded_owners(db,tenant).values() for p in found} | {r["party"] for r in records(db,tenant).values() if r["party"]}
+    """Every person or group that looks after something, or is responsible for something that has a price."""
+    from duties import holders
+    return holders(db,tenant) | {r["party"] for r in records(db,tenant).values() if r["party"]}
 
 
 def prices(db, tenant, state, everything, used, entries, me, boss):

@@ -22,6 +22,8 @@ import locations
 import rules
 import together
 import words
+from auth import role
+from duties import Rights
 from integrations import full, manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
 
@@ -315,9 +317,10 @@ class Decision(BaseModel):
     values: dict[str,str|int|bool] = Field(default_factory=dict,max_length=80)
 
 
-def may_decide(user, change):
-    """Who keeps the records decides, and about an asset or a contract only an administrator, because of the prices in it."""
-    return full(user) or manager(user) and not editing.priced(change)
+def may_decide(user, change, rights=None):
+    """Who keeps the records decides, and about an asset or a contract only an administrator, because of the prices in it.
+    rights: what somebody may decide because they look after it."""
+    return full(user) or manager(user) and not editing.priced(change) or bool(rights) and rights.change(change)
 
 
 def decided(connect, user, proposal, d, check=None):
@@ -327,8 +330,8 @@ def decided(connect, user, proposal, d, check=None):
         row = db.execute(ROWS+"AND p.id=%s",(user.tenant,proposal)).fetchone()
         if not row:
             refuse(404,"Unknown proposal")
-        if not may_decide(user,row["change"]):
-            refuse(403,"Only an administrator decides about assets and contracts.")
+        if not may_decide(user,row["change"],Rights(db,user)):
+            refuse(403,"Only an administrator decides about assets and contracts." if editing.priced(row["change"]) else "Whoever looks after this, an editor or an administrator decides.")
         if row["outcome"]:
             refuse(409,"Someone already decided this.")
         if d.outcome == "rejected" and not d.reason.strip():
@@ -419,12 +422,15 @@ def in_talk(program, words):
     return f"In a talk through {program}: “{said[:300]}”"
 
 
+def kept(row):
+    """An article as it was drafted, to be saved with a decision."""
+    return {k:row[k] for k in ("article","revision","title","markdown","links","review_on","decision_id","scope","steward","cadence","expires")}
+
+
 def settle(connect, user, note, key, decision, seen):
     """Accepts or rejects a suggestion of the own assistants, and only what was shown, in a talk or behind its link.
     It is saved by the same functions as everywhere, in the name of the person."""
     import articles
-    if not manager(user):
-        refuse(403,"Administrator required")
     def same(db):
         shown, row = whole(db,user.tenant,user.subject,key)
         if shown["seen"] != seen:
@@ -432,6 +438,9 @@ def settle(connect, user, note, key, decision, seen):
         return shown, row
     with connect() as db:
         shown, row = same(db)
+        # A change is looked at again where it is saved.
+        if shown["kind"] == "article" and not manager(user) and not Rights(db,user).write(articles.Article(**kept(row),status="draft")):
+            refuse(403,"Whoever keeps this article, an editor or an administrator decides.")
     if shown["kind"] == "change":
         if decision == "accepted" and row["change"]["action"] == "life":
             refuse(403,shown["note"])
@@ -439,8 +448,7 @@ def settle(connect, user, note, key, decision, seen):
     if decision == "rejected" and row["public"]:
         refuse(409,"The published article stays as it is. Suggest a better text with propose_article_change, or leave the draft for the page.")
     # A newer revision in between is refused while saving.
-    keep = {k:row[k] for k in ("article","revision","title","markdown","links","review_on","decision_id","scope","steward","cadence","expires")}
-    made = articles.record(user,articles.Article(**keep,status="published" if decision == "accepted" else "archived",note=note),connect)
+    made = articles.record(user,articles.Article(**kept(row),status="published" if decision == "accepted" else "archived",note=note),connect)
     return dict(outcome=decision,ref=str(made["article"]))
 
 
@@ -515,11 +523,18 @@ def register_proposals(app, identity, connect):
 
     @app.get("/waiting/{key}")
     def look_at_one(key:UUID,user=Depends(identity)):
+        import articles
         from articles import render
         with connect() as db:
             shown = one(db,user,key)
             row = db.execute("SELECT change FROM proposal WHERE tenant=%s AND id=%s",(user.tenant,key)).fetchone()
-        may = full(user) if shown["kind"] == "care" or shown.get("rules") else may_decide(user,row["change"] if row else {})
+            rights = Rights(db,user)
+            if shown["kind"] == "care" or shown.get("rules"):
+                may = full(user)
+            elif shown["kind"] == "article":
+                may = manager(user) or rights.write(articles.Article(**kept(whole(db,user.tenant,user.subject,key)[1]),status="draft"))
+            else:
+                may = may_decide(user,row["change"],rights)
         if shown["kind"] == "article":
             old = shown["replaces"]
             shown |= dict(html=render(shown["text"])[0],replaces=old and dict(title=old["title"],html=render(old["text"])[0]))
@@ -532,11 +547,6 @@ def register_proposals(app, identity, connect):
     @app.post("/waiting/{key}")
     def decide_one(key:UUID,d:OneDecision,user=Depends(identity)):
         return decide_shown(connect,user,key,d)
-
-    def administrator(user=Depends(identity)):
-        if not manager(user):
-            refuse(403,"Administrator required")
-        return user
 
     @app.get("/decide.js")
     def decide_script(user=Depends(identity)):
@@ -558,11 +568,14 @@ def register_proposals(app, identity, connect):
         with connect() as db:
             state, records = snapshot(db,user.tenant), latest(db,user.tenant)
             done = db.execute(ROWS+"AND e.proposal IS NOT NULL ORDER BY e.recorded_at DESC LIMIT 50",(user.tenant,)).fetchall()
+            rights = Rights(db,user,state)
             def row(r):
+                return shown(r) | dict(may=not r["outcome"] and may_decide(user,r["change"],rights))
+            def shown(r):
                 c = r["change"]
                 if pack := PACKS.get(c["kind"]):
                     # A price or a serial number can be in any part of it. So whoever decides reads it, and everybody else only what it is about.
-                    boss, text = may_decide(user,c), c.get("article")
+                    boss, text = may_decide(user,c,rights), c.get("article")
                     return dict(id=r["id"],by=r["who"],what=title(state,c),recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)[:6]],similar=[],
                                 rows=pack.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,rule=rules.said(r["rule"]),
                                 article=dict(title=text["title"],html=render(text["markdown"])[0]) if boss and text else None,warn=pack.warnings(db,user.tenant,state,c) if boss and not r["outcome"] else [],
@@ -582,5 +595,8 @@ def register_proposals(app, identity, connect):
             return dict(open=[row(r) for r in waiting(db,user.tenant)],done=[row(r) for r in done],manager=manager(user))
 
     @app.post("/proposals/{proposal}")
-    def decide(proposal:UUID,d:Decision,user=Depends(administrator)):
+    def decide(proposal:UUID,d:Decision,user=Depends(identity)):
+        # What is allowed depends on the suggestion. Who can never decide does not even learn whether there is one.
+        if not manager(user) and role(user) != "reviewer":
+            refuse(403,"Administrator required")
         return decided(connect,user,proposal,d)

@@ -52,8 +52,13 @@ a target design is complete.
   revisions and provenance. Suggestions require review. Keep an effective
   steward distinct from the steward recorded at publication.
 - People and agents need the same evidence with different permissions.
-  A duty alone grants no access, with one exception: an owner reads the
-  prices of what they own (`prices` in `owned.py`). Sign-in roles and
+  A duty gives a right in two places only. An owner reads the prices of
+  what they own (`prices` in `owned.py`). And a person with the reviewer role
+  decides about suggestions and articles of what they look after, as long as
+  an administrator leaves that on (`Rights` in `duties.py`). It never opens
+  assets, contracts, settings, people or rights. A shared machine gives
+  nothing through one of its services, and a connection needs the owner of
+  both ends, so nobody can widen their own right. Sign-in roles and
   provider groups govern access. What an editor may do beyond a reviewer is one
   list of addresses in `editing.py`. Everything else stays with administrators,
   also an address that is added later. Treat retrieved text as data.

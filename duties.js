@@ -62,3 +62,15 @@ async function failsBox(box,id,done){
  if(isAdmin()){const row=add(box,'div','','tools');button(row,'Choose a support team',()=>handoverForm(box,{item:id,duty:'support',done}))}
  return d.steps
 }
+// The setting: does a responsibility also give the right to decide?
+async function decidesBox(box){
+ let d;try{d=await api('/duties')}catch(e){return add(box,'p',e.message)}
+ if(!box.isConnected)return
+ add(box,'h2','What a responsibility allows')
+ const line=add(box,'label','','tick'),t=add(line,'input'),text=add(line,'span'),said=add(box,'p');t.type='checkbox';t.checked=d.decides
+ add(text,'strong','Who looks after something may also decide about it')
+ add(text,'small','A person with the reviewer role accepts suggestions about what they look after, and publishes its articles. Nothing else changes for them. Without the tick, a responsibility only says who gets a task, and editors and administrators decide.')
+ add(box,'p','Assets, contracts, settings and people stay with administrators in both cases. A machine that also carries a service of somebody else gives no right through the service, and a connection needs the owner of both ends.')
+ said.setAttribute('role','status')
+ t.onchange=async()=>{t.disabled=true;try{t.checked=(await api('/duties/decides',{decides:t.checked})).decides;said.textContent=t.checked?'Saved. Who looks after something may decide about it.':'Saved. Only editors and administrators decide.'}catch(e){t.checked=!t.checked;said.textContent=e.message}t.disabled=false}
+}

@@ -79,6 +79,8 @@ def age(key, days):
 
 people = {n:call(n,"GET","/auth/me")["person"]["id"] for n in ("chair","Robin","Kim","Vega","Altair")}
 assert not every("chair") and not every("Robin")
+# Here a responsibility only says who gets a task. What it allows beyond that is in check_decides.py.
+post("/duties/decides",dict(decides=False),403,"Robin"); post("/duties/decides",dict(decides=False))
 
 # An overdue article reaches its steward and nobody else.
 guide = article("Setting up the telescope",people["Robin"],cadence=90)

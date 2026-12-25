@@ -101,7 +101,7 @@ async function tasksView(root,note='',choice={}){
  }
  function proposed(el,t,said){
   const [extra,other]=others(t)
-  proposalCard(el,asked[t.key],{boss:d.manager,titled:false,done:async(text,answers)=>{savedLine(el,text,answers,again);await countTasks()}})
+  proposalCard(el,asked[t.key],{boss:asked[t.key].may,titled:false,done:async(text,answers)=>{savedLine(el,text,answers,again);await countTasks()}})
   el.append(extra);rest(extra,t,said,other)
  }
  // Kinds with a list of their own. It opens inside of the task, and the task goes when the list is empty.
@@ -155,7 +155,7 @@ async function tasksView(root,note='',choice={}){
    if(t.mine&&d.person)handoverAnswer(add(el,'div','','tools'),t.care,t.yes,again,said)
    return
   }
-  const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||['feedback','owned','restore'].includes(t.kind)
+  const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||t.keeps||['feedback','owned','restore'].includes(t.kind)
   if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
   else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
@@ -163,7 +163,7 @@ async function tasksView(root,note='',choice={}){
   if(!t.mine||!d.can_write)return
   if(t.kind==='alerts')button(row,'Leave it so',act('You are not asked about this again.',()=>api('/tasks/alerts',{key:t.key})))
   if(t.kind==='review'&&!t.expired){
-   if(d.manager){
+   if(t.keeps){
     const start=measure.dayIn(365)
     let next
     if(!t.cadence){next=add(add(row,'label','Check again on'),'input');next.type='date';next.value=start}
@@ -209,5 +209,6 @@ async function fallbackView(root,note=''){
   for(const g of Object.values(docs.directory).filter(x=>x.kind==='group'&&x.active&&x.revision!==0&&!x.role))add(pick,'option',g.name).value=g.id
   pick.value=d.fallback||''
   button(root,'Save',async()=>{try{await api('/tasks/fallback',{group:pick.value||null});root.replaceChildren();await fallbackView(root,'Saved.')}catch(e){said.textContent=e.message}},'primary')
+  decidesBox(add(root,'section'))
  }catch(e){message.textContent=e.message}
 }

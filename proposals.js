@@ -20,7 +20,7 @@ function proposalCard(el,p,{boss,done,titled=true}){
   if(p.outcome)add(inner,'p',(p.outcome==='accepted'?'Accepted':'Rejected')+' by '+personName(p.decided_by)+' · '+date(p.decided_at)+(p.answer?' · '+p.answer:''),p.outcome==='accepted'?'good':'')
   const open=[...p.items,...(p.outcome?[]:p.similar)]
   if(p.outcome||!boss){
-   if(!p.outcome)add(inner,'small','An administrator decides this.')
+   if(!p.outcome)add(inner,'small','Whoever looks after it, or an administrator, decides this.')
    if(open.length){const row=add(inner,'div','','tools');for(const i of open)button(row,'Open '+i.name,()=>show('Inventory','Items',i.id),'quiet')}
    return
   }
@@ -50,7 +50,7 @@ async function proposalsView(root,note=''){
  const again=text=>{root.replaceChildren();countTasks();return proposalsView(root,text)}
  openHere(root,d.open.length)
  if(!d.open.length)add(body,'p','No proposal is waiting.')
- for(const p of d.open)proposalCard(add(body,'article'),p,{boss:d.manager,done:text=>again(text)})
+ for(const p of d.open)proposalCard(add(body,'article'),p,{boss:p.may,done:text=>again(text)})
  if(d.done.length){
   const box=add(body,'details','','invbox')
   add(box,'summary','Decided · '+(d.done.length===50?'latest 50':d.done.length))

@@ -166,12 +166,13 @@ async function articleSpace(parent,page,focus){
   search.placeholder='Title or linked record'
   if(focus?.search)search.value=focus.search
   const options=[['published','Published']]
-  if(data.manager)options.push(['latest','All latest revisions'],['draft','Drafts'],['archived','Archived'])
+  const edits=data.manager||!!docs.keeps?.length||docs.writes
+  if(edits)options.push(['latest',data.manager?'All latest revisions':'Those you look after'],['draft','Drafts'],['archived','Archived'])
   // A link opens the article it names, also when only a draft of it exists.
   const wanted=id&&(focus?.latest&&docs.latest.some(a=>a.article===id)||!docs.published.some(a=>a.article===id))
-  const filter=select(controls,'Show',options,id&&data.manager&&(wanted||!focus?.article)?'latest':'published')
-  if(data.manager)button(controls,'New article',()=>editor(), 'primary')
-  if(data.manager)for(const [key,kept] of keptText.all()){
+  const filter=select(controls,'Show',options,id&&edits&&(wanted||!focus?.article)?'latest':'published')
+  if(data.manager||docs.writes)button(controls,'New article',()=>editor(), 'primary')
+  if(edits)for(const [key,kept] of keptText.all()){
    const box=add(content,'div','','guidance')
    add(box,'p','Unsaved text: “'+(kept.title||'No title yet')+'” · '+date(kept.at)+' · kept in this browser only')
    const tools=add(box,'div','','tools')
@@ -234,7 +235,7 @@ async function articleSpace(parent,page,focus){
    }
    const named=visible.find(a=>a.article===id)
    // Never show another article instead of the one that was asked for.
-   if(id&&!named&&!asked){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Only editors and administrators can open drafts.')}
+   if(id&&!named&&!asked){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Whoever keeps it, editors and administrators can open drafts.')}
    else if(visible.length)open(named||visible[0]).catch(fail)
    else{
     add(list,'p','No matches','item')
@@ -281,6 +282,8 @@ async function articleSpace(parent,page,focus){
    keeping=setTimeout(()=>{state.textContent=session.keep()?'Not saved yet · kept in this browser':'Not saved yet · this browser cannot keep a copy'},400)
   }
   let typed=()=>{}
+  // Who keeps an article through a responsibility writes it. Whom it follows and who keeps it are changed by an editor.
+  const theirs=!data.manager
   const rulesPart=()=>{
    content.classList.toggle('as-rules',type.value==='rules');about_rules.replaceChildren();about_rules.hidden=type.value!=='rules';if(about_rules.hidden)return
    add(about_rules,'p','Write in your own words what is true at your place, such as which network is where or how you name machines. Every assistant that may suggest something gets this text first and names the rule it followed. Nothing is saved until a person accepts. Guests never see it.')
@@ -382,7 +385,9 @@ async function articleSpace(parent,page,focus){
    const [kind,ref]=target.value.split(':')
    if(!links.some(l=>l.kind===kind&&l.ref===ref)){links.push({kind,ref,inherit:false});dirty();listLinks()}
   })
-  typed=aboutArticle(about,{current:()=>({article:head.article,title:title.value,markdown:text.value,known:[...links,...notAbout]}),
+  // Finding what a text names reads everybody's articles, so it is for those who edit all of them.
+  about.hidden=theirs
+  if(!theirs)typed=aboutArticle(about,{current:()=>({article:head.article,title:title.value,markdown:text.value,known:[...links,...notAbout]}),
    link:rows=>{for(const r of rows)if(!links.some(l=>l.kind===r.kind&&l.ref===r.ref))links.push(r);dirty();listLinks()},
    refuse:r=>{notAbout.push({...r,inherit:false});dirty()},
    mark:m=>{const i=marks.findIndex(x=>x.name===m.name);if(i>=0)marks.splice(i,1);marks.push(m);dirty()},
@@ -400,6 +405,8 @@ async function articleSpace(parent,page,focus){
   const assignment=select(controls,'Review responsibility',[['','Assign directly'],...Object.values(docs.scopes).map(s=>[s.id,'Follow '+scopeName(s)])],a.scope)
   const person=select(controls,'Direct steward',[['','Choose a user or group'],...options()],a.steward)
   const newcomer=panel(content,'Add a person or group as steward')
+  if(theirs&&!a.steward&&!a.scope)person.value=docs.me
+  assignment.disabled=theirs;newcomer.hidden=theirs
   add(newcomer,'p','The steward keeps this article up to date. An entry here gives nobody access.')
   const kind=select(newcomer,'Type',[['user','Person'],['group','Group']])
   const who=input(newcomer,'Display name')
@@ -423,7 +430,7 @@ async function articleSpace(parent,page,focus){
   const explanation=add(content,'p')
   function explain(){
    const s=docs.scopes[assignment.value]
-   person.disabled=!!s
+   person.disabled=theirs||!!s
    explanation.textContent=s?'Follows '+scopeName(s)+' · '+steward(s.effective)+'. The service will be linked on save.':'Choose who keeps this article up to date before publishing. Without a steward it can only be saved as a draft.'
   }
   assignment.onchange=explain;explain()

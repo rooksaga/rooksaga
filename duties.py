@@ -3,10 +3,17 @@
 One answer per service is enough: a CI takes it from its service, and what nobody said is answered by the next duty. What is recorded closer counts more.
 Nothing is stored here. The owner and the support team are links in the graph, the steward of a service is its knowledge
 assignment, and the one of a library stands in the library."""
+import os
+
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict
 
+import editing
 import people
+from auth import role
+from impact import impact
 from integrations import full
 from inventory import parents, resolve, retired, snapshot
 
@@ -81,6 +88,126 @@ def on_failure(db, tenant, finder, key):
     return dict(steps=steps,unclear=None if party else why,fallback=entries[back]["name"] if back else "the administrators",inform=owners_to_tell(finder,key))
 
 
+def decides(db, tenant):
+    """The setting: whoever looks after something may also decide about it."""
+    row = db.execute("SELECT decides FROM duty_choice WHERE tenant=%s ORDER BY id DESC LIMIT 1",(tenant,)).fetchone()
+    return row["decides"] if row else True
+
+
+def holders(db, tenant):
+    """Every person or group with a duty. Who is in such a group is decided by an administrator."""
+    from articles import scopes
+    from libraries import libraries
+    found = {p for d in LINKS for parties in recorded(db,tenant,d).values() for p in parties}
+    return found | {str(s["steward"]) for s in scopes(db,tenant).values() if s["steward"]} | {l["steward"] for l in libraries(db,tenant).values() if l["steward"]}
+
+
+class Rights:
+    """What a reviewer may decide because they look after it. Never assets, contracts, settings, people or rights.
+
+    It is stricter than the question whom to ask: a machine that also carries a service of somebody else gives nothing through
+    the service, and a connection needs the owner of both ends. Otherwise somebody could take a machine by connecting it."""
+    def __init__(self, db, user, state=None):
+        self.db, self.tenant, self.me, self.finder, self.close = db, user.tenant, None, None, {}
+        if user.tenant == os.getenv("APP_STORE_TENANT") and role(user) == "reviewer" and decides(db,user.tenant):
+            person = people.person_of(db,user)
+            if person:
+                self.me, self.finder = str(person["id"]), finder_of(db,user.tenant,state)
+
+    def mine(self, parties):
+        from tasks import members
+        return bool(self.me) and any(self.me in members(self.finder.entries,p) for p in parties if p)
+
+    def closest(self, duty, key):
+        """The record that counts for a right: on the item, on its service, or on every service that needs it, if all say the same."""
+        f, items = self.finder, self.finder.state["item"]
+        def at(k):
+            return next((frozenset(p) for d in NEXT[duty] if (p := f.at(d,k))),None) if k else None
+        if found := at(key) or at(items[key].get("service")):
+            return found
+        reach = impact(f.state,key)
+        need = {frozenset(at(a["item"]) or at(items[a["item"]].get("service")) or ()) for a in [*reach["affected"],*reach["unclear"]] if "Service" in parents(f.state["class"],a["category"])}
+        return need.pop() if len(need) == 1 else frozenset()
+
+    def has(self, duty, key):
+        """Whether this person has the duty for a CI. The owner may do what the others may."""
+        if not self.me or key not in self.finder.state["item"] or retired(self.finder.state,key):
+            return False
+        if (duty,key) not in self.close:
+            self.close[duty,key] = self.mine(self.closest(duty,key)) or duty != "owner" and self.has("owner",key)
+        return self.close[duty,key]
+
+    def change(self, c):
+        """Whether this person may accept or reject a proposed change."""
+        if not self.me or editing.priced(c):
+            return False
+        if c["kind"] == "relation":
+            return self.has("owner",c["subject"]) and self.has("owner",c["target"])
+        if c["kind"] == "amend" and c.get("what") == "CI":
+            key = c["record"]
+            return self.has("owner" if self.service(key) else "support",key)
+        return c["kind"] == "item" and c["action"] == "life" and self.has("owner",c["ref"])
+
+    def service(self, key):
+        items = self.finder.state["item"]
+        return key in items and "Service" in parents(self.finder.state["class"],items[key]["category"])
+
+    def about(self, links):
+        """Whether all of this is about CIs whose articles this person keeps."""
+        return bool(links) and all(l["kind"] == "item" and self.has("steward",l["ref"]) for l in links)
+
+    def keeps(self, row, shelf):
+        """Whether this person keeps this article. row: its published version, or a draft that was never published."""
+        from articles import scopes
+        from tasks import members
+        if not self.me or row["type"] != "article":
+            return False
+        party = str(scopes(self.db,self.tenant)[str(row["scope"])]["effective"]) if row["scope"] else row["steward"]
+        if party and members(self.finder.entries,party):
+            return self.mine([party])
+        return self.about(row["links"]) or not any(l["kind"] == "item" for l in row["links"]) and self.mine([shelf["steward"]])
+
+    def article(self, key):
+        """The same for an article that exists. What counts is what everybody reads, and not a draft that waits."""
+        import libraries
+        rows = self.db.execute("""SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY (status<>'draft') DESC,revision DESC LIMIT 1""",(self.tenant,key)).fetchall() if self.me else []
+        return bool(rows) and self.keeps(rows[0],self.shelf(key)) and rows[0]
+
+    def shelf(self, key):
+        import libraries
+        return libraries.libraries(self.db,self.tenant)[libraries.homes(self.db,self.tenant).get(str(key),libraries.FIRST)]
+
+    def write(self, data):
+        """Whether this person may save this text. Where it stands, whom it follows and who keeps it stay as they are."""
+        import libraries
+        if not self.me or data.type == "rules":
+            return False
+        links = [dict(kind=l.kind,ref=l.ref) for l in data.links]
+        home = self.shelf(data.article) if data.article else self.shelf("")
+        held = bool(data.article) and str(data.article) in libraries.kept(self.db,self.tenant)
+        if str(data.library or home["library"]) != str(home["library"]) or data.team_only not in (None,held):
+            return False
+        if not data.article:
+            return self.about(links) and not data.scope and self.mine([data.steward])
+        row = self.article(data.article)
+        if not row:
+            return False
+        from articles import scopes
+        steward = str(scopes(self.db,self.tenant)[str(row["scope"])]["effective"]) if row["scope"] else row["steward"]
+        before = {(l["kind"],l["ref"]) for l in row["links"]}
+        added = [l for l in links if (l["kind"],l["ref"]) not in before]
+        return data.scope == row["scope"] and (data.steward == steward or not steward and self.mine([data.steward])) and (not added or self.about(added))
+
+    def any(self):
+        """Whether this person keeps the articles of anything, so that writing a new one makes sense."""
+        return bool(self.me) and any(self.has("steward",k) for k in self.finder.state["item"] if self.service(k))
+
+
+class Choice(BaseModel):
+    model_config = ConfigDict(extra="forbid",strict=True)
+    decides: bool
+
+
 def register_duties(app, identity, connect):
     import handover
     import libraries
@@ -102,7 +229,7 @@ def register_duties(app, identity, connect):
             for r,items in handover.asks(asked,state,entries,shelves := libraries.libraries(db,user.tenant)):
                 for i in items:
                     waits[r["duty"],i] = dict(id=str(r["id"]),to=handover.name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and me in tasks.members(entries,r["party"]))
-            back = tasks.fallback(db,user.tenant)
+            back, gives = tasks.fallback(db,user.tenant), decides(db,user.tenant)
 
         def row(key):
             answers = {}
@@ -111,13 +238,22 @@ def register_duties(app, identity, connect):
                 answers[d] = dict(name=party and entries[party]["name"],here=bool(finder.at(d,key)),why=why,waiting=waits.get((d,key)))
             return dict(id=key,name=state["item"][key]["name"],answers=answers)
         services = [k for k,i in state["item"].items() if not retired(state,k) and not i.get("service") and "Service" in parents(state["class"],i["category"])]
-        return dict(duties=[dict(id=k,name=n) for k,(n,_) in DUTIES.items()],may=full(user),
+        return dict(duties=[dict(id=k,name=n) for k,(n,_) in DUTIES.items()],may=full(user),decides=gives,
                     services=sorted(map(row,services),key=lambda r:r["name"].casefold()),
                     libraries=[dict(id=k,name=l["name"],steward=entries[l["steward"]]["name"] if l["steward"] in entries else None,waiting=waits.get(("library",k)))
                                for k,l in sorted(shelves.items(),key=lambda x:x[1]["name"].casefold()) if l["active"]],
                     first=[entries[g]["name"] for g in first_level(entries)],fallback=entries[back]["name"] if back else None,
                     choices={d:sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,d) and tasks.members(entries,k) & linked),
                                       key=lambda r:(not r["me"],r["kind"],r["name"].casefold())) for d in FITS} if full(user) else {})
+
+    @app.post("/duties/decides")
+    def choose(c:Choice,user=Depends(identity)):
+        if not full(user):
+            raise HTTPException(403,"Administrator required")
+        with connect() as db:
+            db.execute("INSERT INTO duty_choice(tenant,decides,actor) VALUES (%s,%s,%s)",(user.tenant,c.decides,user.subject))
+            db.execute("INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings) VALUES (%s,'duties',%s,'change',true,true,%s)",(user.tenant,user.subject,Jsonb(dict(decides=c.decides))))
+        return dict(decides=c.decides)
 
     @app.get("/duties/item/{ref}")
     def about(ref:str,user=Depends(identity)):

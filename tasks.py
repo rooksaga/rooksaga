@@ -1,6 +1,6 @@
 """What waits for a person. A view of open reviews, not a second store: a task is gone when its reason is gone.
 
-Only what people did with a task is stored. A task gives no right. It says who gets it and why, and the
+Only what people did with a task is stored. A task alone gives no right (duties.py says what a responsibility allows). It says who gets it and why, and the
 closest recorded responsibility wins. Without one, the fallback group gets it, or the administrators."""
 from datetime import date, timedelta
 from hashlib import sha256
@@ -32,7 +32,7 @@ import interview
 import questions
 from auth import role
 from care import STATES
-from duties import finder_of
+from duties import Rights, finder_of
 from impact import impact
 from integrations import current, full, manager
 from inventory import parents, resolve, retired, snapshot
@@ -325,7 +325,9 @@ def found(db, tenant, user):
 
     for p in proposals.waiting(db,tenant):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]
-        party, why = finder.item(items[0]) if items else (None,"New records belong to nobody yet")
+        # The support team knows the facts of a CI. The rest is for whoever answers for it.
+        facts = p["change"].get("what") == "CI" and items and "Service" not in parents(state["class"],state["item"][items[0]]["category"])
+        party, why = (finder.facts if facts else finder.item)(items[0]) if items else (None,"New records belong to nobody yet")
         task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
              clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals",full=editing.priced(p["change"]))
 
@@ -450,7 +452,7 @@ def waiting(db, user):
     tasks, entries, today = found(db,user.tenant,user)
     deliver(db,user.tenant,tasks,entries,today)
     me = people.person_of(db,user)
-    mine, keeps = str(me["id"]) if me else None, manager(user)
+    mine, keeps, rights = str(me["id"]) if me else None, manager(user), Rights(db,user)
     result = []
     for t in tasks:
         # An editor does not get what can only be done on a page for administrators, or with a price in sight.
@@ -467,7 +469,7 @@ def waiting(db, user):
         shared = len(t["people"]) > 1 or t["admins"]
         result.append({k:v for k,v in t.items() if k not in ("people","admins","postponed","party","administrators","weight","offered","full")} |
                       ({} if full(user) or "cards" not in t else dict(cards=[c | dict(values=[v for v in c.get("values",[]) if v["attribute"] not in dots.PRIVATE]) for c in t["cards"]])) |
-                      dict(mine=bool(own),shared=shared,you_took=bool(mine) and str(t["taken"]) == mine,services=t["weight"],
+                      dict(mine=bool(own),keeps=keeps or t["kind"] in ("approve","review") and bool(rights.article(t["article"])),shared=shared,you_took=bool(mine) and str(t["taken"]) == mine,services=t["weight"],
                            later=until if until and until > today else None,offer=t["offer"] if asked else None,passed=given))
     result.sort(key=lambda t:(not t["overdue"],-t.get("urgent",0),-t["services"],t["since"] or today,t["title"].casefold(),t["key"]))
     return result, me
@@ -537,9 +539,11 @@ def register_tasks(app, identity, connect):
         return {"saved":True}
 
     @app.post("/tasks/still-correct")
-    def correct(c:Correct,user=Depends(administrator)):
+    def correct(c:Correct,user=Depends(identity)):
         """Confirm exactly the revision that was shown. The text stays the same, the next date is set."""
         with connect() as db:
+            if not manager(user) and not Rights(db,user).article(c.article):
+                raise HTTPException(403,"Whoever keeps this article, an editor or an administrator confirms it.")
             row = db.execute("""SELECT *,CURRENT_DATE AS today FROM knowledge_revision WHERE tenant=%s AND article=%s
                                 ORDER BY revision DESC LIMIT 1""",(user.tenant,c.article)).fetchone()
             follows = scopes(db,user.tenant).get(str(row["scope"])) if row and row["scope"] else None

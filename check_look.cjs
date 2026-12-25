@@ -576,7 +576,7 @@ async function habits(b){
  }
  // A proposal of an assistant has the same card: now, afterwards, a change by the person, and a no with a reason. The other kinds open where they are.
  for(const [width,height] of [[1280,800],[390,844]]){
-  const posted=[],pitch={id:'11111111-1111-4111-8111-111111111111',by:'guide',what:'Change “Archive”',recorded_at:'2026-01-02T07:10:00Z',items:[{id:'i1',name:'Archive'}],similar:[],rows:[],reason:'The label says so',evidence:'A photo',fields:{model:'TS-900'},warn:[],left:[],outcome:null,
+  const posted=[],pitch={id:'11111111-1111-4111-8111-111111111111',by:'guide',what:'Change “Archive”',recorded_at:'2026-01-02T07:10:00Z',may:true,items:[{id:'i1',name:'Archive'}],similar:[],rows:[],reason:'The label says so',evidence:'A photo',fields:{model:'TS-900'},warn:[],left:[],outcome:null,
    card:{lines:[['Name','Archiv','Archive']],values:[{attribute:'model',before:'TS-9',after:'TS-900'}]}}
   const chore=(key,title,over)=>({key,version:'1',title,ask:'',since:'2026-01-02',why:'Nobody is recorded for this',mine:true,shared:true,services:0,...over})
   await p.setViewportSize({width,height});await p.route('**/proposals',r=>r.fulfill({json:{open:[pitch],done:[],manager:true}}))
