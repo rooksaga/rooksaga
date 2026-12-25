@@ -26,7 +26,7 @@ os.environ.update(
                          dict(guide="administrator", second="administrator", helper="reviewer").items()}),
     OIDC_ISSUER=issuer, OIDC_ORIGIN=origin, OIDC_CLIENT_ID="gallery", OIDC_CLIENT_SECRET=secret,
     OIDC_TENANT="club", OIDC_GROUP="", OIDC_READER_GROUP="visitors", OIDC_REVIEWER_GROUP="observers",
-    OIDC_ADMIN_GROUP="board", OIDC_AGENT_GROUP="")
+    OIDC_EDITOR_GROUP="", OIDC_ADMIN_GROUP="board", OIDC_AGENT_GROUP="")
 from api import app
 
 log = io.StringIO()
@@ -189,7 +189,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     # Settings entered in the App Store are data. They replace the server's settings as a whole.
     saved_secret = "saved-s3cret-fixture"
     form = dict(origin=origin, issuer=issuer, client_id="gallery", client_secret=saved_secret, reader_group="",
-                reviewer_group="", admin_group="board", agent_group="")
+                reviewer_group="", editor_group="", admin_group="board", agent_group="")
 
     def enter(status=200, body=None, **changes):
         response = client.post("/auth/check/settings", headers=headers, json=body or dict(form, **changes))
@@ -243,6 +243,11 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         assert client.get("/auth/callback", params=dict(state=query["state"][0], code=code), auth=None).status_code == 303
     assert "settings changed" in client.get("/auth/check").json()["result"]["message"]
     enter()
+    # A sign-in that was saved before the role Editor existed has no such group. It keeps working.
+    vault.write(file, json.dumps({k:v for k,v in json.loads(vault.read(file)).items() if k != "EDITOR_GROUP"}))
+    assert client.get("/auth/check").json()["settings"]["editor_group"] == "" and sign_in(groups=["board"])["role"] == "administrator"
+    enter(client_secret="", reader_group="", editor_group="keepers")
+    assert sign_in(groups=["keepers"])["role"] == "editor" and "different group" in enter(422, client_secret="", editor_group="board")["detail"]
     # An empty field keeps the secret.
     enter(client_secret="", reader_group="visitors")
     assert json.loads(vault.read(file))["CLIENT_SECRET"] == saved_secret

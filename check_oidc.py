@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 issuer = "https://login.example.org/application/o/gallery/"
 origin = "https://gallery.example.org"
 os.environ.update(AUTH_PLUGIN="oidc", OIDC_ISSUER=issuer, OIDC_ORIGIN=origin,
-                  OIDC_GROUP="observers", OIDC_READER_GROUP="visitors", OIDC_ADMIN_GROUP="board",
+                  OIDC_GROUP="observers", OIDC_READER_GROUP="visitors", OIDC_EDITOR_GROUP="keepers", OIDC_ADMIN_GROUP="board",
                   OIDC_AGENT_GROUP="robots", APP_STORE_TENANT="club", OIDC_TENANT="club",
                   OIDC_CLIENT_ID="gallery", OIDC_CLIENT_SECRET="fixture")
 os.environ.pop("ACCOUNTS", None)
@@ -168,12 +168,13 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
 
     # Groups decide. The highest role applies, but the agent group always restricts.
     for groups, expected in [(["visitors"], "reader"), (["visitors","observers"], "reviewer"),
+                             (["keepers","observers"], "editor"), (["board","keepers"], "administrator"), (["keepers","robots"], "agent"),
                              (["board","visitors"], "administrator"), (["board","robots"], "agent")]:
         assert sign_in(groups=groups).status_code == 303
         assert client.get("/auth/me").json()["role"] == expected
         writes = client.post("/collections", headers=headers, json=dict(
             source="Sky club", batch=expected, rows=[dict(service_id="7",name="Gallery")]))
-        assert writes.status_code == (200 if expected in ("reviewer","administrator") else 403)
+        assert writes.status_code == (200 if expected in ("reviewer","editor","administrator") else 403)
         assert client.get("/auth/me").json()["person"] == (None if expected == "agent" else person)
         if expected != "agent":
             assert client.get("/apps").json()["manager"] is (expected == "administrator")
@@ -271,7 +272,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         assert sign_in(groups=[], sub="124").status_code == 403
 
 from oidc_plugin import role_groups
-clean = {"OIDC_"+k: "" for k in ("GROUP","READER_GROUP","REVIEWER_GROUP","ADMIN_GROUP","AGENT_GROUP")}
+clean = {"OIDC_"+k: "" for k in ("GROUP","READER_GROUP","REVIEWER_GROUP","EDITOR_GROUP","ADMIN_GROUP","AGENT_GROUP")}
 with patch.dict(os.environ, dict(clean, OIDC_GROUP="observers")):
     assert role_groups() == {"reviewer":"observers"}
 for wrong in ({}, dict(OIDC_GROUP="a", OIDC_REVIEWER_GROUP="b"), dict(OIDC_READER_GROUP="a", OIDC_ADMIN_GROUP="a")):
