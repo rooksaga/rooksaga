@@ -4,7 +4,7 @@
   "icon": "M2.500 6.500h15v7h-15zM5.500 9v2M8.500 9v2M11.500 9v2M14.500 9v2",
   "publisher": "Rooksaga",
   "api_version": 1,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "category": "Infrastructure",
   "capabilities": ["inventory.read"],
   "description": "Review switches, access points, gateways and networks before linking them to inventory. See which server is on which switch, port and VLAN.",
@@ -17,7 +17,7 @@
     {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, switch port, network and maker of the network card, only for machines that you already have"},
     {"source": "unifi_wireless", "label": "Devices on the Wi-Fi", "targets": ["Connected device", "Compute", "Skip"], "attributes": "Name, MAC address and site, only for devices that an article, a CI or an asset names, or that you named in UniFi"}
   ],
-  "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine is on a cable right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
+  "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine or a device is on a cable or on the Wi-Fi right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
   "dots": {"unifi_devices": "is", "unifi_clients": "is", "unifi_wireless": "is", "unifi_networks": "own"},
   "discovery": {
     "unifi_devices": {

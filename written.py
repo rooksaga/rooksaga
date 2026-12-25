@@ -6,6 +6,8 @@ import os
 
 from reconcile import WRITTEN, candidates
 
+LONGER = "a longer name, at the same location"
+
 
 def hidden(mac):
     """Most phones make up an address for each network. The second bit of the first number says so."""
@@ -61,7 +63,7 @@ def pick(state, index, rows):
                 return True
             if hidden(row["external"]) or vague(row["name"]):
                 return False
-            return bool(given or why & {"name or hostname","earlier name"} or tuple(words(row["name"])) in own or articles(db,tenant,row["name"],texts))
+            return bool(given or why & {"name or hostname","earlier name"} or tuple(words(row["name"])) in own or meant(state,row) or articles(db,tenant,row["name"],texts))
         left, others = [], {WRITTEN[r["source"]]:0 for r in rows if r["source"] in WRITTEN}
         for row in rows:
             given = row.pop("given",False)
@@ -70,6 +72,21 @@ def pick(state, index, rows):
             else:
                 others[WRITTEN[row["source"]]] += 1
     return left, {k:str(n) for k,n in others.items()}
+
+
+def meant(state, row):
+    """The CIs that a person made for this device already, under a longer name: “Comet Go east” for “Comet Go”.
+
+    One word would find too much. The CI has to stand where the connection does, and no record of the same app may be its own."""
+    from inventory import parents
+    from live import machine
+    from mentions import words
+    name, where = tuple(words(row["name"])), stands(state,row)
+    if len(name) < 2 or not where:
+        return []
+    own = {l["target"] for ref,l in state["link"].items() if l.get("target") and state["source"].get(ref,{}).get("provider") == row["provider"]}
+    holds = lambda text:any(tuple(text[i:i+len(name)]) == name for i in range(len(text)-len(name)+1))
+    return [k for k,item in state["item"].items() if k not in own and where in parents(state["place"],item["place"]) and holds(list(words(item["name"]))) and machine(state,k)]
 
 
 def stands(state, row):
