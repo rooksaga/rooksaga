@@ -61,6 +61,7 @@ A sign beside a name has a colour for how it is and a line for how sure that is:
 - **One picture, one message.** A press on a CI shows only its chain: what stops with it above, what it needs below, all the way. What is outside of the chain stands below the drawing as sentences.
 - **A line is one link.** The arrow points to what is needed. A press says the link as a sentence. A line goes around boxes that it does not touch, because behind one it would look connected to it. A thin grey line and a dashed box mean that nobody knows whether a fault gets through there.
 - **A box says four things**: its light, its name, its kind with a sign, and what hangs on it. How often it was out stands there only if it was. A number never stands without its word.
+- **Web addresses are facts, no CIs.** They stand in a box of their own above their application, with a dotted frame and no light. Each address opens the website, the name on top leads to the application. The thin line has nothing to press.
 - **On a phone the chain is a line, not a small drawing.** It has the same order, scrolls like any page, and the names on top lead back. The same line stands on the page of a CI, there a press opens the page. The address is the same in both.
 - **The signs are our own.** We use the order and the words of architects, but no symbol and no text of another notation.
 - **A class is never a box.** It stands in each box.

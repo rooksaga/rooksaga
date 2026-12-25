@@ -80,6 +80,14 @@ assert [l["name"] for l in every] == [n for n in impact.ORDER if n in {l["name"]
 where = {r["name"]:l["name"] for l in every for r in l["rows"]}; assert where["Gallery machine"] == "Virtual machines" and where["Rack host"] == "Machines" and where["Star album"] == "Technical services", where
 assert all(r["stops"] == len(ask(r["item"])["affected"]) for r in boxes.values()) and boxes["Rack host"]["stops"] == 3 and boxes["Rack host"]["outages"] == 0
 around(host,"sideways",422); around("unknown","needs",404)
+# Where people open something stands with the application, written the way people know it. What no tool sees any more is left out.
+import dots
+opens = dots.opened(dict(item={"a":dict(fields=dict(web_addresses="b.example.org, xn--mne-ula.example.org")),"b":dict(fields={})}),
+                    {"a":[dict(attribute="web_addresses",value=v,state=s) for v,s in (("b.example.org","seen"),("a.example.org","seen"),("old.example.org","unseen"))]+[dict(attribute="domains",value="c.example.org",state="seen")]})
+assert opens == {"a":["a.example.org","b.example.org","måne.example.org"]}, opens
+save("item",ref=proxy,name="Front door",category="Software instance",fields=dict(web_addresses="door.example.org"))
+assert next(r for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"] if r["name"] == "Front door")["opens"] == ["door.example.org"]
+assert next(r for l in client.get(f"/inventory/layers/{album}?way=needs").json()["layers"] for r in l["rows"] if r["name"] == "Gallery machine")["opens"] == [] and client.get(f"/inventory/layers/{proxy}?way=needs").json()["opens"] == ["door.example.org"]
 # Nothing here may sound like permission to switch something off.
 assert ask(lonely)["status"] == "none recorded" and "not proof" in ask(lonely)["note"] and not ask(lonely)["affected"]
 network = ask(segment)

@@ -151,11 +151,15 @@ function mapWalk(root,g,map,parts){
   if(s.lost)notice.textContent='The record in this link is not available.'
   draw();if(saved?.top)scrollTo(0,saved.top)
  }
+ // An address leads to the application behind it. The list is read when somebody starts to search.
+ let addresses=null
+ const known=()=>addresses||=api('/inventory/landscape').then(d=>new Map(d.layers.flatMap(l=>l.rows).map(r=>['item:'+r.item,webNames(r.opens)]))).then(all=>{addresses=all;if(search.value)search.oninput()},()=>{addresses=null})
+ search.onfocus=known
  search.oninput=()=>{
   const words=search.value.trim().toLowerCase();results.replaceChildren();results.hidden=!words
   if(!words)return
-  const hits=keys.filter(k=>label(k).toLowerCase().includes(words))
-  for(const k of hits.slice(0,8))button(results,label(k),()=>{search.value='';results.hidden=true;visit(k)},'item')
+  const at=k=>addresses instanceof Map?(addresses.get(k)||[]).find(x=>x.toLowerCase().includes(words)):'',hits=keys.filter(k=>label(k).toLowerCase().includes(words)||at(k))
+  for(const k of hits.slice(0,8))button(results,label(k)+(at(k)?' · '+at(k):''),()=>{search.value='';results.hidden=true;visit(k)},'item')
   if(hits.length!==hits.slice(0,8).length||!hits.length)add(results,'div',hits.length?(hits.length-8)+' more. Keep typing to narrow the list.':'No matching records.','item')
  }
  // Another width shows the same place in the other form.
