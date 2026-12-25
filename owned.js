@@ -286,7 +286,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(!d.manager)return
   if(c.goes_on){
    const said=alertIn(box)
-   button(box,c.goes_on,run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
+   button(box,c.goes_on,run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});const now=(await api('/owned')).contracts.find(x=>x.record===c.record);countTasks();await again('Done, nothing more to do. It goes on until '+measure.day(now.renews_on)+'. Nothing was renewed or paid from here.',c.record)}))
   }
  }
  // One device or one contract has a page of its own, with its name as the title. Back returns to where the person came from.

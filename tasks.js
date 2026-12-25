@@ -51,7 +51,7 @@ async function tasksView(root,note='',choice={}){
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
  const day=t=>measure.day(t)
- const names={backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))
@@ -145,6 +145,19 @@ async function tasksView(root,note='',choice={}){
   }
   el.append(extra);rest(extra,t,said,other)
  }
+ // A connected source that tells nothing yet. One press reads it, and says how it goes on.
+ function readSource(row,t,said){
+  const s=t.source,where='/inventory/schedule',every=s.minutes===1440?'once a day':s.minutes===60?'every hour':'every '+s.minutes/60+' hours'
+  const go=(text,work,main)=>button(row,text,async()=>{
+   for(const b of row.querySelectorAll('button'))b.disabled=true
+   said.textContent='';const wait=add(row,'small','Reading '+s.name+' …');wait.setAttribute('role','status')
+   try{await again(await work())}catch(e){said.textContent=e.message;wait.remove();for(const b of row.querySelectorAll('button'))b.disabled=false}
+  },main)
+  const read=async()=>{const r=await api('/inventory/discover?provider='+encodeURIComponent(s.provider)+(s.connection?'&connection='+encodeURIComponent(s.connection):''),{});if(r.outcome!=='complete')throw Error('Not everything could be read. '+r.problem);return s.name+' was read. What needs a decision stands here.'}
+  const plan=async(action)=>{const now=await api(where+'?provider='+encodeURIComponent(s.provider)+(s.connection?'&connection='+encodeURIComponent(s.connection):''));await api(where,{provider:s.provider,connection:s.connection,action,minutes:s.minutes,revision:now.revision})}
+  go('Read it now and '+every,async()=>{const text=await read();await plan('on');return text+' It is read '+every+' from now on.'},'primary')
+  if(s.new)go('Only now',read);else go('Leave it off',async()=>{await plan('pause');return s.name+' stays off. You can turn it on again under Settings, Sources.'})
+ }
  // What every task can: take it over, pass it on, put it off.
  function rest(el,t,said,row){
   const act=(text,work)=>async()=>{
@@ -160,6 +173,7 @@ async function tasksView(root,note='',choice={}){
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||t.keeps||['feedback','owned','restore'].includes(t.kind)
   if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
+  else if(t.kind==='source')readSource(row,t,said)
   else if(t.kind==='owned'&&t.goes_on&&isAdmin()){
    button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
    button(row,'Open it',()=>openTask(t,d.manager))
@@ -181,7 +195,7 @@ async function tasksView(root,note='',choice={}){
   const send=(action,until)=>api('/tasks',{key:t.key,version:t.version,action,...(until?{until}:{})})
   if(t.shared&&!t.taken)button(row,'I do this',act('The others see that you work on it.',()=>send('take')))
   if(t.taken)button(row,t.you_took?'Give it back':'Free it for others',act('Open for everyone again.',()=>send('release')))
-  if(!['sign-in','identity','lookup'].includes(t.kind))button(row,'Not me',()=>handoverForm(el,{task:t,done:again}))
+  if(!['sign-in','identity','lookup','source'].includes(t.kind))button(row,'Not me',()=>handoverForm(el,{task:t,done:again}))
   const wait=add(row,'select');wait.setAttribute('aria-label','Later')
   for(const [text,days] of [['Later …',0],['Tomorrow',1],['In a week',7],['In a month',30]])add(wait,'option',text).value=days
   wait.onchange=()=>{if(+wait.value)act('Hidden until then. A due date does not move.',()=>send('later',measure.dayIn(+wait.value)))()}

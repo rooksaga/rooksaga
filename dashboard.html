@@ -150,8 +150,12 @@ async function api(path,data){
   throw Error('Your session has ended. '+(dialog.open?'Close this window and use the sign-in link at the top.':'Use the sign-in link at the top.')+' Your text is kept.')
  }
  if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:JSON.stringify(result.detail))
+ if(data)recount()
  return result
 }
+// Whatever a person saves can end a task, on any page. The number in the menu follows. My tasks draws itself.
+let counting=0
+function recount(){clearTimeout(counting);counting=setTimeout(()=>{if(!freshTasks.root?.isConnected)countTasks()},400)}
 const title=r=>r.observation.name||r.external_id
 const host=r=>(r.observation.host||r.observation.hostname||'').trim().toLowerCase()
 const latest=r=>r.reviews.at(-1)

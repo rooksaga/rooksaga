@@ -1073,20 +1073,49 @@ async function goesOn(b){
   await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
   const card=p.locator('main article:has(h2:text-is("'+name+'"))'),keep=card.locator('button:text-is("Keep it for another year")');await keep.waitFor().catch(()=>say('Contract task '+width,'has no button that answers it'))
   if(!/cancel it with Pigeon Post/.test(await card.innerText()))say('Contract task '+width,'does not say how it ends')
+  // On its own page too: one press, then the button is gone.
+  const other='Dome news page '+width;made.push(other);await save(other,{renews_on:on(10),renew_months:12});await p.evaluate(async n=>show('Inventory','Contracts',(await api('/owned')).contracts.find(c=>c.name===n).record),other)
+  const there=p.locator('main button:text-is("Keep it for another year")');await there.click();await p.locator('main:has-text("Done, nothing more to do. It goes on until")').waitFor().catch(()=>say('Contract '+width,'does not say that it is done'));if(await there.count())say('Contract '+width,'offers to move the date once more')
+  for(const x of await p.evaluate(look))say('Contract '+width,x);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/done-'+width+'.png'})
+  await p.evaluate(()=>show('My tasks'));await keep.waitFor()
   if(await p.locator('main:has-text("Dome line")').count())say('Contract task '+width,'asks about a contract that renews every month')
   for(const x of await p.evaluate(look))say('Contract task '+width,x)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/keep-'+width+'.png'})
   await keep.click();await p.locator('[role=status]:has-text("“'+name+'” goes on")').waitFor().catch(()=>say('Contract task '+width,'does not say that it goes on'));await card.waitFor({state:'detached'}).catch(()=>say('Contract task '+width,'stays after the answer'))
  }
  await p.evaluate(async names=>{for(const c of (await api('/owned')).contracts.filter(c=>names.includes(c.name)))await api('/owned/contracts',{name:c.name,provider:c.provider,renewal:'none',state:'ended',record:c.record,revision:c.revision})},made)
- await p.context().close()
+ await p.unrouteAll({behavior:'ignoreErrors'});await p.context().close()
+}
+// What is saved on another page ends its task in the menu too. And a connected source that nobody read asks for it.
+async function trueTasks(b){
+ const p=await open(b,'desk'),count=()=>p.evaluate(()=>+(menuAreas().find(b=>b.dataset.area==='Today').dataset.count||0))
+ const made=await p.evaluate(async()=>{const x=[];for(const t of ['Dome paper one','Dome paper two'])x.push(await api(docsURL,{revision:0,title:t,markdown:'Look.',links:[],status:'draft',note:'',steward:(await api(docsURL)).me||''}));await countTasks();return x}),before=await count()
+ await p.evaluate(id=>show('Knowledge',{article:id,latest:true}),made[0].article);const title=p.locator('.reading article h2');await p.locator('.reading article h2:text-is("Dome paper one")').waitFor()
+ await p.locator('main button:text-is("Archive")').click();await p.locator('dialog[open] button:text-is("Continue")').click();await p.locator('[role=status]:has-text("Archived “Dome paper one”")').waitFor().catch(()=>say('Archive','does not say that it is archived'))
+ let now=before;for(let i=0;i<20&&(now=await count())===before;i++)await p.waitForTimeout(150);if(now!==before-1)say('Archive','leaves the number of tasks at '+now+', it was '+before)
+ if(await title.first().innerText().catch(()=>'')==='Dome paper one')say('Archive','does not go on to the next draft')
+ await p.evaluate(async id=>{await api(docsURL,{article:id,revision:1,title:'Dome paper two',markdown:'Look.',links:[],status:'archived',note:'Archived'})},made[1].article)
+ let asks=true,sent=[],whole=false
+ await p.route('**/tasks',async r=>{if(r.request().method()!=='GET')return r.continue();const a=await r.fetch(),d=await a.json(),t={key:'source:star:dome',version:'new',kind:'source',title:'Star reader · dome was not read yet',ask:'It is connected, and nothing of it is here yet. Reading changes nothing. You decide about each find afterwards.',since:null,overdue:false,mine:true,why:'Only an administrator starts a reading',for:null,services:0,source:{provider:'star',connection:'dome',name:'Star reader · dome',new:true,minutes:360}};await r.fulfill({response:a,json:{...d,tasks:asks?[t]:[]}})})
+ await p.route('**/inventory/discover?**',r=>{sent.push('read');asks=!whole;return r.fulfill({json:{outcome:whole?'complete':'partial',problem:'The dome was closed.'}})})
+ await p.route('**/inventory/schedule**',r=>{if(r.request().method()==='POST')sent.push(r.request().postDataJSON());return r.fulfill({json:{revision:4,state:'on'}})})
+ for(const width of [1280,390]){
+  asks=true;whole=false;sent=[];await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
+  const card=p.locator('main article:has(h2:text-is("Star reader · dome was not read yet"))'),go=card.locator('button:text-is("Read it now and every 6 hours")');await go.waitFor()
+  for(const x of await p.evaluate(look))say('Source task '+width,x)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/source-'+width+'.png'})
+  await go.click();await card.locator('[role=alert]:has-text("The dome was closed.")').waitFor().catch(()=>say('Source task '+width,'hides that not everything could be read'));if(sent.length!==1)say('Source task '+width,'turns on what could not be read')
+  whole=true;await go.click();await p.locator('[role=status]:has-text("Star reader · dome was read")').waitFor().catch(()=>say('Source task '+width,'does not say that it was read'))
+  const x=sent.at(-1);if(x?.action!=='on'||x.minutes!==360||x.connection!=='dome'||x.revision!==4)say('Source task '+width,'does not turn on the regular reading: '+JSON.stringify(sent))
+ }
+ await p.unrouteAll({behavior:'ignoreErrors'});await p.context().close()
 }
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

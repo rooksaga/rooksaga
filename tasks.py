@@ -30,6 +30,7 @@ import people
 import proposals
 import interview
 import questions
+import schedule
 from auth import role
 from care import STATES
 from duties import Rights, finder_of
@@ -234,6 +235,14 @@ def found(db, tenant, user):
         feed = LABELS[s["provider"]]
         name = feed+(" · "+s["connection"] if s["connection"] else "")
         at = dict(provider=s["provider"],connection=s["connection"])
+        quiet = schedule.silent(db,tenant,state,s["provider"],s["connection"],s["run"])
+        if quiet:
+            new = quiet["why"] == "new"
+            task("source:"+s["provider"]+":"+s["connection"],quiet["mark"],"source",name+(" was not read yet" if new else " is not read by itself any more"),
+                 "It is connected, and nothing of it is here yet. Reading changes nothing. You decide about each find afterwards." if new else
+                 "Its connection or a mapping changed, so the regular reading stopped. Read it once, and it goes on. Reading changes nothing.",
+                 clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,
+                 source=dict(at,name=name,new=new,minutes=quiet["minutes"]))
         made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"],[m["ref"] for m in s["missing"]]) if s["findings"] else {}
         fresh, known, called = [], {}, {}
         for f in s["findings"]:
@@ -444,7 +453,7 @@ def deliver(db, tenant, tasks, entries, today):
 
 
 # Kinds and lists of tasks that only an administrator can do. Who is responsible for one still gets it.
-FULL = {"backup","sign-in","lookup","owned","lesson","care","same:evidence","same:graph"}
+FULL = {"backup","source","sign-in","lookup","owned","lesson","care","same:evidence","same:graph"}
 
 
 def waiting(db, user):

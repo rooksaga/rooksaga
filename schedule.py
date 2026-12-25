@@ -213,6 +213,15 @@ def worker(connect):
     return lifespan
 
 
+def silent(db, tenant, state, provider, connection, run):
+    """Why a connected source tells nothing new: nobody read it yet, or its regular reading stopped. None if all is well or a person left it off."""
+    plan = latest(db,tenant,provider,connection)
+    if not run and not plan:
+        return dict(why="new",mark="new",since=None,minutes=360)
+    if plan and (plan["state"] == "stopped" or plan["state"] == "on" and plan["basis"] != basis(state,current(db,tenant,provider))):
+        return dict(why="stopped",mark=str(plan["id"]),since=plan["recorded_at"] if plan["state"] == "stopped" else None,minutes=plan["minutes"])
+
+
 def view(db, tenant, provider, connection):
     from inventory import snapshot
     plan = latest(db,tenant,provider,connection)
@@ -260,7 +269,7 @@ def register_schedule(app, identity, connect):
             if (plan["id"] if plan else 0) != c.revision:
                 raise HTTPException(409,"The schedule changed. Reload before deciding.")
             if c.action == "pause":
-                if not plan or plan["state"] != "on":
+                if not plan or plan["state"] not in ("on","stopped"):
                     raise HTTPException(409,"This schedule is not running.")
                 write(db,user.tenant,c.provider,connection,"paused",plan["minutes"],plan["basis"],plan["run_id"],user.subject)
             else:
