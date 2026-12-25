@@ -868,6 +868,11 @@ async function walk(b){
   const dome=await item('Walk dome','Host'),box=await item('Walk box','Virtual machine'),app=await item('Walk album','Software instance'),club=await item('Walk pictures','Business service'),gate=await item('Walk gate','Network device'),spare=await item('Walk spare','Virtual machine')
   await link(box,'runs-on',dome);await link(spare,'runs-on',dome);await link(app,'runs-on',box);await link(club,'depends-on',app);await link(gate,'routes-to',app);return {dome,box,app,club,gate,spare}
  })
+ // One answer in large words. Nobody said when the pictures are used, so it is never a yes.
+ await p.evaluate(x=>show('Inventory','Items',x),id.dome);await p.locator('main button:text-is("Can I restart it?")').click();await p.locator('.verdict .answer').waitFor()
+ want(await p.locator('.verdict .answer').innerText()==='Ask first'&&(await p.locator('.verdict').innerText()).includes('Walk pictures'),'says yes although nobody said when it is used');want(await p.locator('main h1').innerText()==='Can I restart Walk dome?','has the wrong title on the restart page')
+ want(!await p.locator('.verdict button.primary').count(),'offers to plan before a time is chosen');for(const x of await p.evaluate(look))say('Restart',x)
+ await p.evaluate(x=>show('Inventory','Items',x),id.club);await p.locator('main h1:text-is("Walk pictures")').waitFor();want(!await p.locator('main button:text-is("Can I restart it?")').count(),'offers to restart a service')
  let hold=null
  await p.route('**/live/states*',async r=>{read++;if(hold)await hold;await r.fulfill({json:{at:new Date().toISOString(),failed:[],tools:2,held:r.request().url().includes('slow')?[]:['Night watcher'],states:{[id.dome]:{state:'problem',says:'No answer',rests:false},[id.box]:{state:'working',says:'Running',rests:false},[id.spare]:{state:'off',says:'Off as planned',rests:true},[id.club]:{state:'problem',says:'Probably does not work',rests:false,sure:'inferred',parts:[id.dome]}}}})})
  p.on('request',r=>{if(r.method()==='POST')wrote++})

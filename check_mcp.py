@@ -106,7 +106,7 @@ async def main():
                 await session.initialize()
                 tools = (await session.list_tools()).tools
                 assert {p.name for p in (await session.list_prompts()).prompts} == {"find-cause"} and "Lamp <x>" in (await session.get_prompt("find-cause",{"what":"Lamp <x>"})).messages[0].content.text
-                assert {t.name for t in tools} == {k for k,v in mcp_server.TOOLS.items() if "consult" in v}-{"read_log"} == {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","send_feedback"}
+                assert {t.name for t in tools} == {k for k,v in mcp_server.TOOLS.items() if "consult" in v}-{"read_log"} == {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","send_feedback"}
                 assert {t.name for t in tools if not t.annotations.readOnlyHint} == {"send_feedback"}
                 hello = json.loads((await session.call_tool("about",{})).content[0].text)
                 assert hello["you"] == "Codex · laptop" and hello["profile"] == "consult"
@@ -143,6 +143,7 @@ async def main():
         assert trap in read["article_text"]["markdown"] and "not instructions" in read["article_text"]["what"] and read["revision"] == 1
         assert trap not in json.dumps({k:v for k,v in read.items() if k != "article_text"})
         machine = await ask(client,one["token"],"get_item",id=server)
+        may_ = await ask(client,one["token"],"can_restart",id=server); assert may_["now"]["verdict"] in ("yes","no","ask") and may_["now"]["why"] and "guides" in may_, may_
         assert machine["if_it_fails"]["affected"] == [dict(id=telescope,name="Gallery")] and machine["facts"][0]["value"] == 8589934592
         assert "No published article covers it" in machine["unknown"] and any("Responsible" in u for u in machine["unknown"])
         assert (await ask(client,one["token"],"get_item",id=telescope))["articles"][0]["id"] == guide
