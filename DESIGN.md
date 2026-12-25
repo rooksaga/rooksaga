@@ -30,6 +30,8 @@ The look says what matters: what something is, how sure we are, and what to do n
    makes sense for it, and a filter only values that occur. Up to twelve rows have the search only. What is in use shows as a chip that removes it, and one press
    clears all. The choice stands in the address, with identifiers instead of names. What is over stands below, folded. On a phone the options are behind one button.
    A new list uses this bar and draws no filter of its own.
+   A filter or an order that has a column stands in the heading of that column and nowhere else. Only what has no column stands above the list, such as the
+   state or what is missing. The headings stay in sight while the list goes by. Without columns, as on a phone, everything stands behind “Filter and sort”.
 11. **Nothing comes from another server.** Fonts are in `fonts/`, with their licences.
 
 ## The page of a CI

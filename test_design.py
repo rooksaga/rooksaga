@@ -68,7 +68,7 @@ class Design(unittest.TestCase):
             self.assertNotRegex(path.read_text(), r"<style|\sstyle=")
         for path in SCRIPTS + PAGES:
             for line in path.read_text().splitlines():
-                if ".style" in line and not re.search(r"\.style\.transform|Object\.assign\(box\.style", line):
+                if ".style" in line and not re.search(r"\.style\.transform|Object\.assign\((?:box|menu)\.style", line):
                     self.fail(f"{path.name}: {line.strip()[:80]}")
 
     def test_questions_are_part_of_the_page(self):

@@ -24,7 +24,8 @@ const placeFacet=places=>({key:'place',label:'Location',of:r=>r.where.length?r.w
    and the values of the facets. o.facets, o.groups, o.sorts: only what makes sense for this list, the first one is the default.
    o.view: a choice of what is listed at all. o.drawn(rows) is told what is shown now.
    A row is drawn by o.row(box,r,sort), or it has o.columns and o.open(r): the first column is the name, and the others say label, cell(r,sort) as text or
-   {text,unit,late}, and the sort that a press on the heading asks for. In little room the headings go, and the unit says what a number is. */
+   {text,unit,late}, the sort that the heading asks for, its two ways in words, and the facet that belongs to it. In little room the headings go,
+   and the unit says what a number is. A filter or an order with a column stands in its heading, and only the others stand above the list. */
 function listBar(head,body,o){
  const p=inAddress(),mine=p.get('list')===o.name?p:new URLSearchParams(),all=()=>o.view?o.rows(at.view):o.rows
  const at={q:mine.get('q')||o.search||'',view:mine.get('show')||o.view?.value||'',group:mine.get('group')||o.groups[0].key,sort:mine.get('sort')||o.sorts[0].key,back:mine.has('back')}
@@ -40,8 +41,9 @@ function listBar(head,body,o){
  const chosen=()=>facets.filter(f=>at[f.key]),long=all().length>LONG||chosen().length>0||mine.has('group')
  const more=add(body,'div','','bar'),folded=button(more,'',()=>{const open=options.classList.toggle('open');folded.setAttribute('aria-expanded',open)},'baropen'),options=add(more,'div','','baroptions'),selects={}
  folded.setAttribute('aria-expanded','false')
+ const inHead=key=>!!o.columns?.some(c=>c.facet===key)
  function choose(key,label,choices,box=options){
-  const el=add(add(box,'label',label),'select');for(const [v,t] of choices)add(el,'option',t).value=v
+  const frame=add(box,'label',label),el=add(frame,'select');if(inHead(key)||key==='sort'&&o.columns)frame.classList.add('inhead');for(const [v,t] of choices)add(el,'option',t).value=v
   el.dataset.choice=key;el.value=at[key];el.onchange=()=>{at[key]=el.value;if(key==='sort')at.back=false;draw()};selects[key]=el;return el
  }
  if(o.view&&!o.view.only)choose('view',o.view.label,o.view.options)
@@ -52,10 +54,47 @@ function listBar(head,body,o){
  }
  more.hidden=!options.children.length
  const told=add(body,'div','','barsaid'),count=add(told,'p'),chips=add(told,'div','','chips'),heads=o.columns&&add(body,'div','','colhead'),list=o.list||add(body,'section','','panel items table');count.setAttribute('role','status')
+ const heads_={},focusOn=key=>[selects[key],heads_[key],folded].find(e=>e?.offsetParent)?.focus()
  const clear=()=>{for(const f of facets){at[f.key]='';if(selects[f.key])selects[f.key].value=''}at.q=find.value='';draw();find.focus()}
- // A press on a heading sorts by it, and the next one turns the order round.
- for(const [i,c] of (o.columns||[]).entries()){const key=i?c.sort:'name';if(!key){add(heads,'span',c.label);continue}
-  button(heads,c.label,()=>{at.back=at.sort===key&&!at.back;at.sort=key;if(selects.sort)selects.sort.value=key;draw()},'quiet').dataset.sort=key}
+ const sortBy=(key,back)=>{at.sort=key;at.back=back;if(selects.sort)selects.sort.value=key;draw()}
+ // A heading with something to choose opens a menu. One that can only sort does it at once, and the next press turns the order round.
+ for(const [i,c] of (o.columns||[]).entries()){
+  const key=i?c.sort:'name',facet=long&&facets.find(f=>f.key===c.facet),others=i||!long?[]:o.sorts.filter(s=>s.key!=='name'&&!o.columns.some(x=>x.sort===s.key))
+  if(!key&&!facet){add(heads,'span',c.label);continue}
+  const b=button(heads,c.label,()=>{if(!facet&&!others.length)sortBy(key,at.sort===key&&!at.back)},'quiet');if(key)b.dataset.sort=key
+  if(facet||others.length){if(facet)heads_[facet.key]=b;b.dataset.menu=facet?facet.key:'name';headMenu(b,c,key,facet,others)}
+ }
+ function headMenu(b,c,key,facet,others){
+  const menu=add(heads,'div','','headmenu');menu.popover='auto';menu.setAttribute('role','group');menu.setAttribute('aria-label',c.label);b.popoverTargetElement=menu
+  const pick=(box,text,on,act)=>{const x=button(box,text,()=>{menu.hidePopover();act()},'headpick');x.setAttribute('aria-pressed',String(on));return x}
+  menu.addEventListener('beforetoggle',e=>{
+   if(e.newState!=='open')return
+   menu.replaceChildren()
+   if(key||others.length){
+    add(menu,'p','Sort')
+    if(key)for(const [n,way] of (c.ways||['A to Z','Z to A']).entries())pick(menu,way,at.sort===key&&at.back===!!n,()=>sortBy(key,!!n))
+    for(const s of others)pick(menu,s.label,at.sort===s.key,()=>sortBy(s.key,false))
+   }
+   if(!facet)return
+   add(menu,'p','Show')
+   const look=facet.options.length>8&&add(menu,'input');if(look){look.type='search';look.placeholder='Search';look.setAttribute('aria-label','Search '+facet.label)}
+   const box=add(menu,'div'),set=v=>{at[facet.key]=v;selects[facet.key].value=v;draw()},left=matches(facet)
+   pick(box,facet.all||'All',!at[facet.key],()=>set(''))
+   // The number says how many there are together with what is chosen elsewhere. A value without any is left out.
+   for(const [v,t] of facet.options){const n=left.filter(r=>facet.has(r,v)).length;if(!n&&at[facet.key]!==v)continue;add(pick(box,t,at[facet.key]===v,()=>set(v)),'small',String(n)).before(' ');box.lastChild.dataset.value=v}
+   if(look)look.oninput=()=>{const q=look.value.trim().toLowerCase();for(const x of box.children)x.hidden=!x.textContent.toLowerCase().includes(q)}
+  })
+  menu.addEventListener('toggle',e=>{
+   if(e.newState!=='open')return
+   const r=b.getBoundingClientRect();menu.classList.toggle('low',innerHeight-r.bottom<452);const space=document.documentElement.clientWidth-menu.offsetWidth-12
+   Object.assign(menu.style,{left:Math.max(12,Math.min(r.left-12,space))+scrollX+'px',top:Math.max(12,Math.min(r.bottom,innerHeight-menu.offsetHeight-12))+scrollY+'px'})
+   ;(menu.querySelector('input')||menu.querySelector('[aria-pressed=true]')||menu.querySelector('button')).focus({preventScroll:true})
+  })
+  menu.onkeydown=e=>{
+   if(!['ArrowDown','ArrowUp'].includes(e.key))return
+   e.preventDefault();const all=[...menu.querySelectorAll('input,button')].filter(x=>!x.hidden);all.at((all.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1))%all.length)?.focus()
+  }
+ }
  let wait=0
  function address(){
   const next=new URLSearchParams({list:o.name});if(at.q.trim())next.set('q',at.q.trim())
@@ -66,18 +105,29 @@ function listBar(head,body,o){
   listLeft[o.name]=[...next].length>1?'#'+next:location.pathname
   try{history.replaceState(history.state,'',listLeft[o.name])}catch{}
  }
+ // What fits the search and every filter, or every filter but one.
+ function matches(but){
+  const q=at.q.trim().toLowerCase(),rows=all().filter(r=>r.text.includes(q)&&chosen().every(f=>f===but||f.has(r,at[f.key])))
+  return but&&!chosen().some(f=>f!==but&&f.ends)?rows.filter(r=>!r.closed):rows
+ }
  function draw(first=false){
-  const q=at.q.trim().toLowerCase(),fits=all().filter(r=>r.text.includes(q)&&chosen().every(f=>f.has(r,at[f.key])))
+  const q=at.q.trim(),fits=matches()
   // What is over stands below, folded, unless somebody asks for exactly that.
   const asked=chosen().some(f=>f.ends),open=fits.filter(r=>asked||!r.closed),past=fits.filter(r=>!asked&&r.closed)
   const by=o.sorts.find(s=>s.key===at.sort),order=(a,b)=>(by.order?.(a,b)||a.name.localeCompare(b.name))*(at.back?-1:1);open.sort(order);past.sort(order)
   list.replaceChildren();const shown=[]
   const put=(box,r)=>{shown.push(r);o.columns?columnRow(box,r,o,at.sort):o.row(box,r,at.sort)}
-  if(heads){heads.hidden=!open.length;for(const b of heads.querySelectorAll('button')){const on=b.dataset.sort===at.sort;b.dataset.way=on?at.back?'up':'down':'';b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label','Sort by '+b.textContent+(on?', '+(at.back?'the other way round':'sorted now'):''))}}
+  // The headings stay while a filter is in use, because it is taken away there.
+  if(heads){heads.hidden=!open.length&&!chosen().length;for(const b of heads.querySelectorAll(':scope>button')){
+   const on=!!b.dataset.sort&&b.dataset.sort===at.sort,f=facets.find(f=>f.key===b.dataset.menu),only=f&&at[f.key]&&f.options.find(([v])=>v===at[f.key])[1],said=on?', '+(at.back?'the other way round':'sorted now'):''
+   b.dataset.way=on?at.back?'up':'down':'';b.classList.toggle('only',!!only)
+   if(b.dataset.menu)b.setAttribute('aria-label',b.textContent+': sort'+(f?' and filter':'')+said+(only?', shows only '+only:''));else{b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label','Sort by '+b.textContent+said)}
+  }}
   const kind=long&&o.groups.find(g=>g.key===at.group&&g.of)
   if(kind){
    const groups=new Map();for(const r of open){const k=kind.of(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
-   for(const [k,part] of [...groups].sort((a,b)=>(a[0]===NOWHERE)-(b[0]===NOWHERE)||kind.name(a[0]).localeCompare(kind.name(b[0])))){add(list,'h2',kind.name(k)+' · '+part.length);for(const r of part)put(list,r)}
+   const turned=at.sort===at.group&&at.back?-1:1
+   for(const [k,part] of [...groups].sort((a,b)=>(a[0]===NOWHERE)-(b[0]===NOWHERE)||turned*kind.name(a[0]).localeCompare(kind.name(b[0])))){add(list,'h2',kind.name(k)+' · '+part.length);for(const r of part)put(list,r)}
   }else for(const r of open)put(list,r)
   if(past.length){const box=add(list,'details','','invbox');add(box,'summary',o.over+' · '+past.length);box.open=!!q&&!open.length;for(const r of past)put(box,r)}
   if(!open.length&&!past.length&&all().length)add(list,'p','Nothing matches.')
@@ -85,7 +135,7 @@ function listBar(head,body,o){
   const filtered=!!q||chosen().length>0,n=open.length||past.length,what=n===1?o.words[0]:o.words[1]
   count.textContent=filtered?n+' '+what+(n===1?' matches':' match'):long?n+' '+what:'';count.hidden=!count.textContent
   chips.replaceChildren()
-  for(const f of chosen()){const name=f.options.find(([v])=>v===at[f.key])[1],b=button(chips,name,()=>{at[f.key]='';if(selects[f.key])selects[f.key].value='';draw();(selects[f.key]?.offsetParent?selects[f.key]:folded).focus()},'chip');b.setAttribute('aria-label','Remove the filter '+f.label+': '+name)}
+  for(const f of chosen()){const name=f.options.find(([v])=>v===at[f.key])[1],b=button(chips,name,()=>{at[f.key]='';if(selects[f.key])selects[f.key].value='';draw();focusOn(f.key)},'chip');b.setAttribute('aria-label','Remove the filter '+f.label+': '+name)}
   if(filtered)button(chips,'Clear all',clear,'quiet')
   folded.textContent=(long?'Filter and sort':o.view?.label||'')+(chosen().length?' · '+chosen().length:'')
   if(!first||mine.size)address();else listLeft[o.name]=location.pathname
