@@ -181,6 +181,7 @@ def worker(connect):
             import containers
             import ends
             import nightly
+            import outages
             import public_names
             import signins
             import used
@@ -195,6 +196,7 @@ def worker(connect):
                     ends.tick(connect)
                     used.tick(connect)
                     alerts.tick(connect)
+                    outages.tick(connect)
                     public_names.tick(connect)
                     containers.tick(connect)
                     signins.tick(connect)

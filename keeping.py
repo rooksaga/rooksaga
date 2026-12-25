@@ -13,7 +13,7 @@ LOGS, VERSIONS = (30,90,365), (365,730,1825)
 # What a person calls each part. The first group are logs, the last one is the history of the inventory.
 PARTS = {"discovery_run":"Checks of sources","discovery_finding":"What sources reported","fact_reading":"When all tools were read","ci_fact":"Earlier facts about machines",
          "agent_call":"Calls of assistants","name_answer":"Answers of the public name service","app_answer":"Answers of applications","software_answer":"End dates of software",
-         "container_reading":"Containers found in logs","device_list":"Earlier device catalogues","own_report":"What computers told about themselves"}
+         "container_reading":"Containers found in logs","device_list":"Earlier device catalogues","own_report":"What computers told about themselves","outage":"Outages"}
 HISTORY = {"inventory_revision":"Versions of CIs, connections and records"}
 
 

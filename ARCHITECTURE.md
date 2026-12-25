@@ -221,6 +221,12 @@ a target design is complete.
   it, by the relationships that count for impact. "On demand" instead of a week
   means that being off is no outage at any time, and nothing is counted. What needs
   it is excused too, but only until a tool sees the thing itself running.
+- **Outages of the past.** Live state is never stored. Kept is only the difference
+  between what should have been and what was, once and after it is over
+  (`outages.py`). An app that has `silences()` says when it got no answer, the core
+  cuts out rest, planned outages and the time to start. `outage_watch` keeps what a
+  tool watches, so "no outages" is never said where nobody looked. A row is never
+  changed and leads to no task.
 - **From the machine upwards.** `purpose.py` builds one chain for a machine:
   capability, service, software, machine, host. Software is a CI of its own, so an
   update or a move does not touch the service. A capability is proposed only where
