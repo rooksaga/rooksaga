@@ -105,7 +105,7 @@ with opened, names, later, answer:
     # Whether they need the sign-in is a question with a warning, and no dependency is saved without an answer.
     dots.refresh(connect,tenant)
     asks = lambda:{(c["subject_name"],c["name"],c["target_name"]):c for c in call("GET","/inventory/connections")["connections"]}
-    now_ = asks(); assert set(now_) == {("Telescope booking","depends-on","Sign-in program"),("Night talk","depends-on","Sign-in program"),("Light above the lens","depends-on","Sign-in program")} and all("sign-in of their own" in c["ask"] for c in now_.values()), now_
+    now_ = asks(); assert set(now_) == {("Telescope booking","depends-on","Sign-in program"),("Night talk","depends-on","Sign-in program"),("Light above the lens","depends-on","Sign-in program")} and all("emergency account" in c["ask"] for c in now_.values()), now_
     assert not any(e["name"] == "depends-on" for e in call("GET","/inventory")["relation"].values())
     pair = lambda s:dict(subject=s,target=gate,name="depends-on")
     call("POST","/inventory/connections",dict(pairs=[pair(booking)],accept=True)); call("POST","/inventory/connections",dict(pairs=[pair(chat),pair(lamp)],accept=False)); assert asks() == {}

@@ -45,6 +45,10 @@ def care(ref, by="Robin"):
     return call("GET","/handover/item/"+ref,by=by)
 
 
+def name_of(who):
+    return next(c["name"] for c in call("GET","/handover/choices") if c["id"] == who)
+
+
 def rest(ref, days=1):
     """A state whose day to look again has come is a task for the one who looks after the item."""
     due = str(date.today()+timedelta(days=30))
@@ -90,5 +94,11 @@ key = call("POST","/handover",dict(items=[shed,pump],party=vega,note="You have t
 wish = mine("Vega")["Tool shed and Pump"]; assert wish["kind"] == "care" and wish["note"] == "You have the key" and care(shed)["waiting"][0]["to"] == "Vega" and care(shed)["name"] is None
 assert "Tool shed and Pump" not in mine("Robin"); answer(key,"yes",by="Vega"); assert care(shed)["name"] == care(pump)["name"] == "Vega" and "Tool shed and Pump" not in mine("Vega")
 no = call("POST","/handover",dict(items=[shed],party=kim),by="Vega")["id"]; answer(no,"no"); assert care(shed)["name"] == "Vega" and care(shed)["waiting"] == []
+# Who chooses themselves is not asked. It is saved with that one press, and no task is left behind.
+hut = item("Garden hut"); assert next(c for c in call("GET","/handover/choices",by="chair") if c["id"] == chair)["me"] and sum(c["me"] for c in call("GET","/handover/choices",by="chair")) == 1
+missing = lambda ref:[m["what"] for m in call("GET","/inventory/missing/"+ref,by="chair")]; assert "owner" in missing(hut)
+wait = call("POST","/handover",dict(items=[hut],party=kim),by="chair"); assert not wait["yours"] and "owner" not in missing(hut) and care(hut)["waiting"][0]["to"] == "Kim" and care(hut,"Kim")["waiting"][0]["mine"] and not care(hut,"chair")["waiting"][0]["mine"]
+answer(wait["id"],"withdrawn",by="chair"); assert "owner" in missing(hut)
+assert call("POST","/handover",dict(items=[hut],party=chair),by="chair")["yours"]; assert care(hut,"chair")["name"] == name_of(chair) and care(hut)["waiting"] == [] and not any("Garden hut" in t for t in mine("chair")) and "owner" not in missing(hut)
 call("GET","/handover/item/none",code=404)
 print("PASS a task or a duty moves only with a yes, and until then nobody loses it")

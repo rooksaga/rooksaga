@@ -54,6 +54,7 @@ def missing(db, tenant, state, key):
     from articles import directory, scopes
     from locations import homeless
     import backups
+    import handover
     import tasks
     row = state["item"][key]
     if retired(state,key):
@@ -61,7 +62,9 @@ def missing(db, tenant, state, key):
     found = []
     if not described(row["reason"]):
         found.append(dict(what="purpose",title="What it is for",says="Nobody wrote it down"))
-    if not tasks.Finder(state,directory(db,tenant),scopes(db,tenant),tasks.recorded_owners(db,tenant)).item(key)[0]:
+    entries = directory(db,tenant)
+    # Somebody was asked already: then only the answer is missing, and Ownership says from whom.
+    if not tasks.Finder(state,entries,scopes(db,tenant),tasks.recorded_owners(db,tenant)).item(key)[0] and not any(key in items for r,items in handover.asks(handover.read(db,tenant),state,entries)):
         found.append(dict(what="owner",title="Who looks after it",says="Questions go to the administrators until then"))
     on = carriers(state,key)
     if on and not row["place"] and "Software" not in parents(state["class"],row["category"]) and (lost := [k for k in map(lambda k:foot(state,k),on) if k in homeless(state)]):

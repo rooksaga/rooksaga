@@ -236,8 +236,9 @@ def register_handover(app, identity, connect):
     def choices(user=Depends(identity)):
         """Who can be asked: people who can sign in here, and groups with at least one of them."""
         with connect() as db:
-            entries, linked = directory(db,user.tenant), able(db,user.tenant)
-        return sorted((dict(id=k,name=e["name"],kind=e["kind"]) for k,e in entries.items() if owner_choice(e) and tasks.members(entries,k) & linked),key=lambda r:(r["kind"],r["name"].casefold()))
+            entries, linked, person = directory(db,user.tenant), able(db,user.tenant), people.person_of(db,user)
+        me = person and str(person["id"])
+        return sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if owner_choice(e) and tasks.members(entries,k) & linked),key=lambda r:(r["kind"],r["name"].casefold()))
 
     @app.get("/handover/item/{ref}")
     def looks_after(ref:str,user=Depends(identity)):
@@ -251,7 +252,7 @@ def register_handover(app, identity, connect):
             back, waits = tasks.fallback(db,user.tenant), [r for r,items in asks(read(db,user.tenant),state,entries) if ref in items]
             return dict(name=party and entries[party]["name"],here=bool(finder.here(ref)),why=why,fallback=name(entries,back) if back else "the administrators",
                         may_ask=manager(user) or role(user) != "reader" and owns(db,user.tenant,entries,me and str(me["id"]),[ref]),
-                        waiting=[dict(id=str(r["id"]),to=name(entries,r["party"]),since=r["recorded_at"]) for r in waits])
+                        waiting=[dict(id=str(r["id"]),to=name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and str(me["id"]) in tasks.members(entries,r["party"])) for r in waits])
 
     @app.post("/handover")
     def ask(n:New,user=Depends(identity)):
@@ -290,7 +291,12 @@ def register_handover(app, identity, connect):
             key = uuid4()
             db.execute("INSERT INTO handover(id,tenant,task,version,items,party,person,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                        (key,user.tenant,n.task,n.version,items,party,me,n.note,user.subject))
-        return dict(id=key)
+            # Who chooses themselves has said yes with it. Nobody is asked, and it is saved like every other answer.
+            mine = bool(me) and party == me
+            if mine:
+                settle(db,user,items,me,name(entries,me),name(entries,me),n.note)
+                db.execute("INSERT INTO handover_event(handover,answer,note,person,actor) VALUES (%s,'yes','',%s,%s)",(key,me,user.subject))
+        return dict(id=key,yours=mine)
 
     @app.post("/handover/{record}")
     def answer(record:UUID,a:Answer,user=Depends(identity)):
