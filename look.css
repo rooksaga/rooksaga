@@ -172,6 +172,7 @@ pre.way{padding:16px;border-radius:10px;background:var(--alt);font:var(--text)/1
 /* Reading and writing */
 .reading{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.2fr);gap:clamp(22px,3vw,44px);align-items:start}
 .reading label{margin-top:0}.reading article{padding:0;background:none}.reading h2{font-size:var(--title);margin:6px 0 14px}.reading h3{margin:24px 0 5px}.reading .lead{font-size:var(--lead);color:var(--ink)}.reading p{line-height:1.6}.reading .row{margin-top:24px}
+.publish{padding:14px 16px;margin-bottom:14px;background:var(--alt);border-radius:12px;align-items:end}.reading .publish label{flex:1 1 220px;min-width:0;margin:0}.publish small{flex-basis:100%;margin:0}
 .reading .item{padding-inline:12px}.reading .selected{background:var(--pick)}.knowledge{overflow-wrap:anywhere}.knowledge .tools label{flex:1;min-width:0}
 .edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.edit-grid label{margin:0}.edit-grid textarea,.preview{min-height:360px;margin-top:8px;padding:16px}
 .spot{display:block;width:100%;margin:8px 0;border:1px dashed var(--edge);background:none;color:var(--soft);font-size:var(--small);font-weight:400}.spot:is(:hover,:focus-visible){color:var(--act);border-color:var(--act)}
