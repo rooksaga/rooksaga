@@ -63,7 +63,8 @@ def end(ref):
 
 
 def decide(key, by, code=200, outcome="accepted"):
-    call("POST","/proposals/"+key,dict(outcome=outcome,reason="Decided at the club"),code,by)
+    r = call("POST","/proposals/"+key,dict(outcome=outcome,reason="Decided at the club"),code,by)
+    assert code != 200 or by == "chair" or r["answers"] == [], "Undo is offered to somebody who cannot use it"
 
 
 def may(key, by):

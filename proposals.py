@@ -369,7 +369,8 @@ def decided(connect, user, proposal, d, check=None):
                    (proposal,d.outcome,d.reason.strip(),made,user.subject))
         from feedback import follow
         follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
-        return dict(outcome=d.outcome,ref=ref,answers=answers)
+        # Taking back is for those who keep all records, so only they get the button.
+        return dict(outcome=d.outcome,ref=ref,answers=answers if manager(user) else [])
 
 
 def steward_of(db, tenant, account):
