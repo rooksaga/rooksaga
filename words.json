@@ -38,7 +38,7 @@
   },
   "Locations": {
    "title": "Locations",
-   "says": "Where things stand: a site, a building, a room, a rack. Networks and groups are not places."
+   "says": "Where things stand: a site, a building, a room, a rack. A network is no place, but it can have one. Then Rooksaga knows where its devices are."
   },
   "Explore": {
    "title": "Service map",

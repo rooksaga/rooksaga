@@ -62,12 +62,26 @@ function keyFacts(card,id,o,lead,where){
  }
  draw([]);staticFacts(id,d=>{if(list.isConnected)draw(d.facts)}).catch(()=>{})
 }
+// The network of its address says where it stands. One press saves exactly what is shown, or says that the recorded place is right.
+function whereItStands(line,w,done){
+ const send=(text,answer)=>button(line,text,async()=>{for(const b of line.querySelectorAll('button'))b.disabled=true;try{await api('/inventory/where',{items:{[w.item]:w.mark},answer});done()}catch(e){for(const b of line.querySelectorAll('button'))b.disabled=false;let s=line.querySelector('.tag');s||=add(line,'p','','tag');s.setAttribute('role','alert');s.textContent=e.message}})
+ send('It is in '+w.place_name,'there');if(w.kind==='other')send(w.here+' is right','right')
+}
+// The same for many devices at once, on the page of the locations.
+async function whereTheyStand(box,done){
+ const {places}=await api('/inventory/where');if(!box.isConnected||!places.length)return
+ const el=add(box,'article'),rows=[];add(el,'h3','Their network says where they are · '+places.length);add(el,'p','Untick what is wrong. Nothing is saved before you press the button.')
+ for(const p of places){const l=add(el,'label','','tick'),t=add(l,'input'),x=add(l,'span');t.type='checkbox';t.checked=p.kind==='new';t.onchange=()=>count();add(x,'strong',p.name+' → '+p.place_name);add(x,'small','Its address belongs to '+p.network_name+(p.kind==='other'?'. Recorded in '+p.here+' until now':''));rows.push([t,p])}
+ const said=add(el,'p');said.setAttribute('role','alert')
+ const go=button(add(el,'div','','tools'),'',async()=>{go.disabled=true;try{const r=await api('/inventory/where',{items:Object.fromEntries(rows.filter(([t])=>t.checked).map(([,p])=>[p.item,p.mark]))});done(r.saved===1?'1 location is saved.':r.saved+' locations are saved.')}catch(e){said.textContent=e.message;go.disabled=false}})
+ const count=()=>{const n=rows.filter(([t])=>t.checked).length;go.textContent='Save '+n;go.disabled=!n};count()
+}
 // What only a person can say. A calm list, one button for each line, and gone when nothing is missing.
 async function stillMissing(card,id,acts){
  const rows=(await api('/inventory/missing/'+encodeURIComponent(id))).filter(r=>acts[r.what])
  if(!card.isConnected)return rows
  card.replaceChildren();card.hidden=!rows.length
  if(rows.length)add(card,'h2','Still missing · '+rows.length)
- for(const r of rows){const line=add(card,'div','','gap'),words=add(line,'span',r.title);add(words,'small',r.says);button(line,acts[r.what][0],()=>acts[r.what][1](line,r)).setAttribute('aria-label',acts[r.what][0]+' · '+r.title)}
+ for(const r of rows){const line=add(card,'div','','gap'),words=add(line,'span',r.title);add(words,'small',r.says);if(r.where)whereItStands(line,r.where,acts.again);button(line,acts[r.what][0],()=>acts[r.what][1](line,r)).setAttribute('aria-label',acts[r.what][0]+' · '+r.title)}
  return rows
 }
