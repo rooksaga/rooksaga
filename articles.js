@@ -116,7 +116,6 @@ async function articleSpace(parent,page,focus){
    content.replaceChildren()
    if(page==='Service ownership')ownership()
    else if(page==='Quality')await quality()
-   else if(page==='Dependencies')map(focus?.item)
    else library(id)
   }catch(e){message.textContent=e.message}
  }
@@ -627,7 +626,7 @@ async function articleSpace(parent,page,focus){
   if(!services().length)add(summary,'p','Add reviewed services in Inventory to measure coverage.')
   for(const [id,item] of services()){
    const box=add(summary,'article')
-   button(box,item.name,()=>show('Knowledge',{item:id}))
+   button(box,item.name,()=>show('Inventory','Items',id))
    coverage(box,id)
   }
   let found
@@ -653,65 +652,7 @@ async function articleSpace(parent,page,focus){
    for(const f of facts)add(box,'p',f.source+' · '+say(f.value)+' · '+date(f.observed))
   }
   const alone=group('Services without dependencies',unmapped)
-  for(const r of unmapped)button(alone,r.name,()=>show('Knowledge',{item:r.item}),'item')
- }
- function map(initial){
-  const items=Object.entries(data.item).filter(([id,item])=>!retired(item)||id===initial)
-  add(content,'h2','Dependency map')
-  if(!items.length){add(content,'p','Add reviewed CIs and relationships in Inventory to start the map.');button(content,'Open inventory',()=>show('Inventory'));return}
-  const edges=Object.values(data.relation).filter(r=>r.active)
-  const first=items.find(([,o])=>['Service','Technical service','Business service'].includes(o.category))
-  const focus=select(content,'Explore CI',itemChoices(data,(item,id)=>!retired(item)||id===initial),initial||first?.[0])
-  const graph=add(content,'section')
-  function draw(){
-   graph.replaceChildren()
-   const id=focus.value,item=data.item[id]
-   const grid=add(graph,'div','','map-grid')
-   function column(incoming){
-    const card=add(grid,'section')
-    add(card,'h3',incoming?'Incoming links':'Outgoing links')
-    const linked=edges.filter(r=>r[incoming?'target':'subject']===id)
-    if(!linked.length)add(card,'p',incoming?'Nothing recorded needs it.':'It needs nothing that is recorded.')
-    for(const edge of linked){
-     const key=incoming?edge.subject:edge.target
-     const box=add(card,'article')
-     const name=data.item[key].name
-     if(!incoming)add(box,'small','→ '+edge.label,'good')
-     button(box,name,()=>{focus.value=key;draw()},'item')
-     if(incoming)add(box,'small',edge.label+' →','good')
-     add(box,'p',edge.reason)
-    }
-   }
-   column(true)
-   const center=add(grid,'article','','map-center')
-   add(center,'small',data.class[item.category].name,'good')
-   add(center,'h2',item.name)
-   if(retired(item))add(center,'strong','Retired · '+item.life.reason+' · its connections no longer count','tag')
-   add(center,'p',item.reason)
-   if(services().some(([key])=>key===id))coverage(center,id)
-   for(const {doc} of documentationFor(data,docs.published,'item',id))add(center,'p',doc.title+' → '+steward(owner(doc)))
-   contextDocs(center,data,docs.published,'item',id)
-   column(false)
-   const paths=panel(graph,'What could be affected if this CI fails?')
-   paths.open=true
-   const waiting=add(paths,'p','Checking…')
-   api('/inventory/impact/'+encodeURIComponent(id)).then(result=>{
-    if(focus.value!==id||!waiting.isConnected)return
-    waiting.remove()
-    const line=(row,box)=>add(box,'p',[...row.path].reverse().map(s=>data.item[s.subject].name+' → '+s.label+' → '+data.item[s.target].name).join(' · '))
-    add(paths,'p',result.note,result.status==='affected'?'':'tag')
-    for(const row of result.affected){
-     add(paths,'strong',row.name+(row.state==='planned'?' · planned':''))
-     line(row,paths)
-    }
-    if(result.unclear.length){
-     const box=panel(paths,'Unclear · '+result.unclear.length)
-     add(box,'p','These are connected, but the kind of link does not say what a failure would do.')
-     for(const row of result.unclear){add(box,'strong',row.name);line(row,box)}
-    }
-   }).catch(e=>{waiting.textContent=e.message})
-  }
-  focus.onchange=draw;draw()
+  for(const r of unmapped)button(alone,r.name,()=>show('Inventory','Items',r.item),'item')
  }
  await refresh(focus?.article)
  if(focus?.draft&&data.manager&&!focus.article)editor({title:focus.draft.title,markdown:focus.draft.markdown,links:focus.draft.links})

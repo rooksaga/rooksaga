@@ -77,7 +77,7 @@ async function overviewView(root,chosen){
   if(!b.total)return add(box,'p','No gaps found.')
   const list=add(box,'div','','panel')
   const text=x=>x.what==='care'?x.text:x.what==='conflict'?'Sources disagree about '+x.fields.map(measure.label).join(', '):x.what==='nobody'?'Nobody is responsible':'No published article explains it'
-  for(const x of b.rows)row(list,x.name,text(x),()=>x.article?show('Knowledge',{article:x.article}):x.what==='article'?show('Knowledge',{item:x.item}):x.what==='nobody'&&isAdmin()?show('Responsibilities'):show('Inventory','Items',x.item))
+  for(const x of b.rows)row(list,x.name,text(x),()=>x.article?show('Knowledge',{article:x.article}):x.what==='article'?show('Inventory','Items',x.item):x.what==='nobody'&&isAdmin()?show('Responsibilities'):show('Inventory','Items',x.item))
   if(b.total>b.rows.length)add(box,'small',(b.total-b.rows.length)+' more. They appear when these are done.')
  },at(0,1,2,2))
  if(d.sources)block('Sources',d.sources,(box,b)=>{

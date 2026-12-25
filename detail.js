@@ -318,7 +318,6 @@ function detailPanel(parent,g,actions){
   else if(n.kind==='class'||n.kind==='place')open(n.kind==='class'?'Open classes':'Open locations',()=>show('Inventory',n.kind==='class'?'Classes':'Locations'))
   else if(key.startsWith('directory:'))open('Open users and groups',()=>show('People'))
   else if(key.startsWith('entity:'))open(n.kind==='Agent'?'Open agents':'Open organization',()=>show('Graph',{page:n.kind==='Agent'?'Agents':'Organization'}))
-  if(n.kind==='item')open('Trace service impact',()=>show('Knowledge',{item:key.slice(5)}))
   if(['item','article','class','place'].includes(n.kind))feedbackButton(tools,n.kind,key.slice(key.indexOf(':')+1),n.revision||0)
   const tabs={Overview:b=>overview(b,key,n),Connections:b=>connections(b,key)}
   if(n.kind==='item'&&n.life!=='retired')tabs['Right now']=b=>liveView(b,key.slice(5))
