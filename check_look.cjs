@@ -1123,12 +1123,35 @@ async function sameNames(b){
  }
  await p.context().close()
 }
+// A wireless device from an article: the article is linked with the same yes, and its asset is one more press.
+async function writtenFind(b){
+ const p=await open(b,'desk');let sent=[],asset=0
+ const card={id:'finding:star',version:'v1',record:'Comet Go',at:{provider:'unifi',connection:'dome',ref:'star'},by:'UniFi · dome',on:'2026-01-02T10:00:00Z',how:'',doubt:'',says:'It is on your Wi-Fi and not in your inventory yet.',target:'',sure:false,what:'new',category:'Connected device',own:true,matches:[],
+  question:'Is this the “Comet Go” from your article “Charging at the dome”?',lines:[['Class',null,'Connected device'],['Location',null,'Dome yard']],values:[{attribute:'mac',before:null,after:'00:00:5e:00:53:01'}],articles:[{id:'paper',title:'Charging at the dome',why:'named once in the text'}]}
+ await p.route('**/tasks',async r=>{if(r.request().method()!=='GET')return r.continue();const a=await r.fetch(),d=await a.json(),t={key:'new:unifi:dome',version:'1',kind:'finding',title:card.question,ask:'',since:'2026-01-02',mine:true,for:'you',why:'New records belong to nobody yet',services:0,count:1,cards:[card]};return r.fulfill({json:{...d,manager:true,can_write:true,tasks:sent.length?[]:[t]}})})
+ await p.route('**/tasks/answer',r=>{sent.push(r.request().postDataJSON());return r.fulfill({json:{said:'“Comet Go” is in your inventory. 1 article linked.',answers:[1],made:['comet']}})})
+ await p.route('**/owned/suggested',r=>{if(r.request().method()==='POST'){asset++;return r.fulfill({json:{added:1}})}return r.fulfill({json:{assets:[{item:'comet',name:'Comet Go',kind:'Household device',maker:'',model:'',place:''}]}})})
+ for(const width of [1280,390]){
+  sent=[];asset=0;await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
+  const box=p.locator('main article:has(h2:text-is("'+card.question+'"))'),tick=box.locator('label:has-text("Link the article “Charging at the dome”") input');await tick.waitFor()
+  if(!await tick.isChecked())say('Written find '+width,'does not offer to link the article')
+  for(const x of await p.evaluate(look))say('Written find '+width,x)
+  if(process.env.LOOK_SHOTS)await box.screenshot({path:process.env.LOOK_SHOTS+'/find-'+width+'.png'})
+  if(width===390)await tick.uncheck()
+  await box.locator('button:text-is("Add it")').click();const own=p.locator('button:text-is("Add it as an asset")');await own.waitFor().catch(()=>say('Written find '+width,'does not offer the asset'))
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/found-'+width+'.png'})
+  const want=width===390?0:1;if(sent[0]?.replies[0].articles?.length!==want)say('Written find '+width,'links another article than ticked: '+JSON.stringify(sent[0]))
+  const back=await p.locator('main article.saved button:text-is("Undo")').boundingBox();if(back&&back.height>60)say('Written find '+width,'squeezes the way back')
+  await own.click();await p.locator('[role=status]:has-text("The asset is added.")').waitFor().catch(()=>say('Written find '+width,'does not say that the asset is there'));if(asset!==1)say('Written find '+width,'did not add the asset')
+ }
+ await p.unrouteAll({behavior:'ignoreErrors'});await p.context().close()
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

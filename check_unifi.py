@@ -48,7 +48,7 @@ def cable(name, mac, ip, to, port, kind="WIRED"):
 
 
 networks = [network("Dome",20,"192.0.2.1"),network("Workshop",30,"198.51.100.1"),network("Old",40,"203.0.113.1",enabled=False)]
-cables = []
+cables, air = [], []
 
 
 def answer(path, query):
@@ -81,6 +81,7 @@ def older(path):
     if path == "/proxy/network/api/s/default/stat/sta":
         rows = [dict(mac=c["macAddress"].lower(),is_wired=True,sw_mac=next(d for d in devices if d["id"] == c["uplinkDeviceId"])["macAddress"],sw_port=c["_port"]) for c in cables]
         rows.append(dict(mac="02:00:00:00:00:77",is_wired=False,hostname="phone-of-a-guest",ap_mac="x"))
+        rows += [dict(mac=m,is_wired=False,hostname=h,ap_mac="x",**({"name":n} if n else {})) for m,h,n in air]
     else:
         assert path == "/proxy/network/api/s/default/stat/device"
         rows = [dict(mac=d["macAddress"],uplink=dict(uplink_mac=d["_up"]["macAddress"],uplink_remote_port=7) if d["_up"] else {}) for d in devices if d["state"] == "ONLINE"]
@@ -248,6 +249,40 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,UNIFI_PRIVA
         south["macAddress"] = "02:00:00:00:00:05"; result = scan()
         assert [m["name"] for m in result["missing"]] == ["South"] and by_name(result)["South"]["linked"] is None
         south["macAddress"] = "02:00:00:00:00:04"
+
+        # Wireless devices. Only what somebody wrote about is a find, with its article. Everybody else is a number.
+        MORE = "Other Wi-Fi devices, not saved"
+        yard = save("place",name="Dome yard",category="site"); now = state()["item"][known]
+        save("item",ref=known,name=now["name"],category=now["category"],reason=now["reason"],place=yard,fields=now["fields"])
+        call("GET","/auth/me"); boss = next(k for k,e in call("GET","/knowledge/articles")["directory"].items() if e["name"] == "guide")
+        paper = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Charging at the dome",markdown="The Comet Go box hangs beside the gate.",steward=boss,links=[dict(kind="item",ref=known)]))["article"]
+        links = lambda:[l["ref"] for l in next(a for a in call("GET","/knowledge/articles")["published"] if a["article"] == paper)["links"]]
+        air += [("00:00:5e:00:53:01","Comet-Go",""),("00:00:5e:00:53:02","hangs",""),("00:00:5e:00:53:03","visitors-tablet",""),("02:00:5e:00:53:04","Comet Go",""),("00:00:5e:00:53:05","x1","Tea kettle")]
+        loose = lambda r:sorted(x["name"] for x in r["rows"] if x["source"] == "unifi_wireless")
+        result = scan(); assert loose(result) == ["Comet-Go","Tea kettle"] and result["status"][MORE] == "4" and result["outcome"] == "complete", (loose(result),result["status"])
+        assert "visitors-tablet" not in json.dumps(result) and "00:00:5e:00:53:02" not in json.dumps(result)
+        def asked_about(name):
+            return next(((t,c) for t in call("GET","/tasks")["tasks"] for c in t.get("cards",[]) if c.get("record") == name),(None,None))
+        def reply(which, answer, code=200, **more):
+            t, c = asked_about(which); return call("POST","/tasks/answer",dict(task=t["key"],replies=[dict(card=c["id"],version=c["version"],answer=answer,**more)]),code)
+        _, card = asked_about("Comet-Go"); assert card["question"] == "Is this the “Comet-Go” from your article “Charging at the dome”?" and [a["id"] for a in card["articles"]] == [paper]
+        assert card["category"] == "Connected device" and ["Location",None,"Dome yard"] in card["lines"], card["lines"]
+        _, kettle = asked_about("Tea kettle"); assert kettle["articles"] == [] and "gave it this name in UniFi" in kettle["says"], kettle
+        reply("Comet-Go","accept",422,articles=[str(uuid4())])
+        done = reply("Comet-Go","accept",articles=[paper],name="Dome charger"); comet, = done["made"]
+        assert links() == [known,comet] and state()["item"][comet]["place"] == yard and "1 article linked" in done["said"]
+        call("POST","/tasks/undo",dict(answers=done["answers"])); assert links() == [known] and state()["item"][comet]["life"]["state"] == "retired"
+        comet, = reply("Comet-Go","accept",articles=[paper])["made"]; assert links() == [known,comet]
+        call("POST","/owned/suggested",dict(items=[comet])); assert [d["name"] for d in call("GET",f"/owned/item/{comet}")["devices"]] == ["Comet-Go"]
+        reply("Tea kettle","no"); result = scan(); assert asked_about("Tea kettle") == asked_about("Comet-Go") == (None,None)
+        assert result["plan"][by_name(result)["Tea kettle"]["ref"]][0] == "skipped" and by_name(result)["Comet-Go"]["unchanged"]
+        # It is switched off, or its article is gone. An accepted device stays, and is not missing.
+        gone, air[:] = air[:], []; result = scan(); assert result["outcome"] == "complete" and "Comet-Go" not in [m["name"] for m in result["missing"]]; air[:] = gone
+        assert loose(scan()) == ["Comet-Go","Tea kettle"]
+        with connect() as db:
+            kept = json.dumps([list(db.execute(f"SELECT to_jsonb(x) AS b FROM {t} x WHERE tenant=%s",(tenant,)).fetchall()) for t in ("inventory_revision","discovery_finding","discovery_run","ci_fact","task_answer")],default=str)
+        assert not [w for w in ("visitors-tablet","phone-of-a-guest","00:00:5e:00:53:02","00:00:5e:00:53:03","02:00:5e:00:53:04") if w in kept] and "Comet-Go" in kept
+        air.clear()
 
         # 230 devices come in two pages. If the second fails, nothing counts as missing.
         more = [device(f"Star {n}",f"02:00:00:00:01:{n:02x}","Switch 5",["switching"]) for n in range(226)]

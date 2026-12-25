@@ -779,6 +779,10 @@ under `discovery`, and the application goes by this word and never by a name:
 `known_by` says by which sign the source knows a record again: `mac`, `number`,
 `id`, `connection` or `name`. Without it, `name` is assumed, which the page of the
 CI marks as weak: under a new name such a source reports something new.
+`written_only` marks records that may be personal, such as devices on the Wi-Fi. Its
+text says how they are counted. Only those that somebody wrote about become a find,
+the application drops all others before anything is saved, and one that is off is
+not missing. An app adds `given=True` to a record that has a name from a person.
 `may_change` lists the attributes that can change without the record being
 another thing. An app for a tool that is asked over the web uses `apps/web.py`: the
 manifest says under `connect` which fields the form has, and the class refuses every
@@ -981,7 +985,15 @@ only its network is suggested. If a cable moves later, the next check reports it
 The documented interface names the switch, but not the port. Rooksaga reads
 the port from an older, undocumented one. An update of UniFi can end that. Then
 the switch stays known and no port changes. That older list also contains WiFi
-devices. They are ignored and never saved, like every device that fits no item.
+devices, see below.
+
+**Devices on the Wi-Fi.** Most of them are phones and visitors, and those are
+nobody's business. Rooksaga compares each one with what is written down while it
+reads. A device becomes a find if its whole name stands in a published article, or
+is the name of a CI or an asset, if a CI has its MAC address, or if somebody gave it
+a name in the console. A single word counts only as a whole name or in a title. A
+device that hides its real network address is left out. All others are only counted.
+
 WiFi passwords, VPN and firewall rules are never requested. UniFi reports no serial number, price
 or warranty. "Add the device you own" on the page of an item fills in maker and
 model, and you add the rest.

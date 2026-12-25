@@ -4,20 +4,21 @@
   "icon": "M2.500 6.500h15v7h-15zM5.500 9v2M8.500 9v2M11.500 9v2M14.500 9v2",
   "publisher": "Rooksaga",
   "api_version": 1,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "category": "Infrastructure",
   "capabilities": ["inventory.read"],
   "description": "Review switches, access points, gateways and networks before linking them to inventory. See which server is on which switch, port and VLAN.",
-  "access": "Reads sites, network devices, networks and devices connected by cable from your console in the local network. For the port numbers it uses a list that also names WiFi devices, and ignores those. Never asks for WiFi passwords or firewall rules. No changes to UniFi.",
+  "access": "Reads sites, network devices, networks and devices connected by cable from your console in the local network. For the port numbers it uses a list that also names Wi-Fi devices. Of those it keeps only the ones that you wrote down somewhere or named yourself. Never asks for WiFi passwords or firewall rules. No changes to UniFi.",
   "fields": [],
   "setup": "Enter the address of the console, a short name and an API key.",
   "mappings": [
     {"source": "unifi_devices", "label": "Network devices", "targets": ["Network device", "Host", "Skip"], "attributes": "Name, model, MAC and IP address, firmware, site and state"},
     {"source": "unifi_networks", "label": "Networks", "targets": ["Network segment", "Skip"], "attributes": "Name, VLAN, address range and site"},
-    {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, switch port, network and maker of the network card, only for machines that you already have"}
+    {"source": "unifi_clients", "label": "Machines on a cable", "targets": ["Compute", "Skip"], "attributes": "MAC and IP address, switch port, network and maker of the network card, only for machines that you already have"},
+    {"source": "unifi_wireless", "label": "Devices on the Wi-Fi", "targets": ["Connected device", "Compute", "Skip"], "attributes": "Name, MAC address and site, only for devices that an article, a CI or an asset names, or that you named in UniFi"}
   ],
   "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine is on a cable right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
-  "dots": {"unifi_devices": "is", "unifi_clients": "is", "unifi_networks": "own"},
+  "dots": {"unifi_devices": "is", "unifi_clients": "is", "unifi_wireless": "is", "unifi_networks": "own"},
   "discovery": {
     "unifi_devices": {
       "feed": "Network devices",
@@ -38,6 +39,13 @@
       "known_by": "mac",
       "link_only": true,
       "attributes": ["mac", "address"]
+    },
+    "unifi_wireless": {
+      "feed": "Devices on the Wi-Fi",
+      "class": "connected-device",
+      "known_by": "mac",
+      "written_only": "Other Wi-Fi devices, not saved",
+      "attributes": ["mac", "location"]
     }
   },
   "about": {
@@ -46,7 +54,8 @@
     "answers": [
       "Which switch and port is this server on?",
       "Which network is it in?",
-      "What loses its connection if this switch fails?"
+      "What loses its connection if this switch fails?",
+      "Which device on the Wi-Fi is the one from my article?"
     ],
     "connects": [
       {
@@ -92,7 +101,7 @@
     ],
     "never": [
       "Changes anything in UniFi",
-      "Saves phones, visitors or a device that fits no item",
+      "Saves or shows a phone, a visitor or a device that nobody wrote about",
       "Asks for WiFi passwords or firewall rules"
     ]
   }

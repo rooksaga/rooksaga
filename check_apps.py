@@ -195,6 +195,6 @@ for bad in ("","M1 1","url(https://x.example)","M3 3h14<script>","M3 3h14\" fill
 assert not icon_problems({}), "without an icon the first letter stands there"
 wrong = json.loads(json.dumps(SOURCES["unifi"].manifest)); wrong["about"]["examples"][0]["fields"]["colour"] = "red"; wrong["about"]["connects"][0]["how"] = "likes"; wrong["about"]["never"] = []
 assert len(unexplained(wrong)) == 3, unexplained(wrong)
-wrong["dots"] = dict(unifi_devices="is",unifi_networks="leads_to",visitors="is",unifi_clients="maybe"); assert len(dots.wrong(wrong)) == 3, dots.wrong(wrong)
+wrong["dots"] = dict(unifi_devices="is",unifi_networks="leads_to",visitors="is",unifi_clients="maybe",unifi_wireless="is"); assert len(dots.wrong(wrong)) == 3, dots.wrong(wrong)
 del wrong["dots"]["unifi_networks"]; assert "asked about every single one" in " ".join(dots.wrong(wrong)), "an app says for each kind of record what it is"
 del wrong["dots"]; assert len(dots.wrong(wrong)) == 1
