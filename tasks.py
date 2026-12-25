@@ -286,9 +286,9 @@ def found(db, tenant, user):
                  len(finder.affected(m["item"])),item=m["item"])
 
     for o in owned.waiting(db,tenant,today):
-        task("owned:"+o["record"],o["revision"],"owned",o["name"],o["what"]+" · "+o["on"].isoformat()+". Decide, then change the record.",o["on"] if o["on"] <= today else today,
+        task("owned:"+o["record"],o["revision"],"owned",o["name"],o["what"]+" · "+o["on"].isoformat()+". "+o["todo"],o["on"] if o["on"] <= today else today,
              o["party"],finder.name(o["party"])+" is responsible for it" if members(entries,o["party"]) else "Nobody is recorded as responsible",
-             len(o["services"]),overdue=o["on"] < today,page="Assets" if o["type"] == "asset" else "Contracts",record=o["record"])
+             len(o["services"]),overdue=o["on"] < today,page="Assets" if o["type"] == "asset" else "Contracts",record=o["record"],goes_on=o["goes_on"],revision=o["revision"])
 
     accounts = people.links(db,tenant)
     for f in feedback.waiting(db,tenant):

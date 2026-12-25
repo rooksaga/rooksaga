@@ -195,9 +195,30 @@ def later(start, months):
     return date(year,month+1,min(start.day,calendar.monthrange(year,month+1)[1]))
 
 
+def monthly(c):
+    """It renews by itself every month. It can be cancelled any month, so no day of it needs a decision."""
+    return c["renewal"] == "automatic" and c.get("renew_months") == 1
+
+
+def renews(c, today):
+    """The next renewal. A monthly one moves by itself, counted from its own day so that the 31st stays the 31st."""
+    on = first = day(c["renews_on"])
+    if on and on < today and monthly(c):
+        n = (today.year-first.year)*12+today.month-first.month
+        on = next(d for d in (later(first,n),later(first,n+1)) if d >= today)
+    return on
+
+
+def goes_on(c):
+    """What a person presses when it stays for another period, or nothing where there is no renewal to move."""
+    if c["type"] != "contract" or c["state"] != "active" or not c["renews_on"] or not c.get("renew_months") or monthly(c):
+        return ""
+    return {"automatic":"Keep it for another ","by hand":"It is renewed for another ","prepaid":"It is paid for another "}.get(c["renewal"],"It goes on for another ")+PERIODS[c["renew_months"]]
+
+
 def cancel_by(c):
-    """The last day to cancel. Only an automatic renewal needs a cancellation."""
-    if c["renewal"] != "automatic" or not c["renews_on"]:
+    """The last day to cancel. Only an automatic renewal needs a cancellation, and a monthly one has no last day."""
+    if c["renewal"] != "automatic" or not c["renews_on"] or monthly(c):
         return None
     return day(c["renews_on"])-timedelta(days=c["notice_days"])
 
@@ -240,7 +261,7 @@ def relies(state, everything, used, c, cache):
     return sorted(found.values(),key=lambda s:s["name"].casefold()), bool(c["pays_for"]) and not alive
 
 
-def dates(r):
+def dates(r, today):
     """Every date that ends something, with what to do about it."""
     if r["type"] == "asset":
         if r["state"] in GONE:
@@ -251,8 +272,23 @@ def dates(r):
     if r["state"] == "ended":
         return []
     rows = [("Last day to cancel",cancel_by(r)),("Contract ends",day(r["end"])),("Payment method ends",day(r["payment_ends"])),
-            ({"automatic":"Renews by itself","by hand":"Must be renewed","prepaid":"Paid until"}.get(r["renewal"]),day(r["renews_on"]))]
+            ({"automatic":"Renews by itself","by hand":"Must be renewed","prepaid":"Paid until"}.get(r["renewal"]),renews(r,today))]
     return [dict(what=text,on=on) for text,on in rows if text and on]
+
+
+# A renewal that goes on answers these dates. The others need something that only the record can hold.
+MOVES = ("Last day to cancel","Must be renewed","Paid until")
+
+
+def todo(r, what):
+    """The way out of a date, in one or two sentences."""
+    who = r.get("provider") or "the provider"
+    if what in MOVES and goes_on(r):
+        return {"Last day to cancel":f"Keep it, or cancel it with {who} by then. If you cancelled it, open it, press Edit, choose “Ends, or has no date” and enter its last day.",
+                "Must be renewed":f"Renew it with {who}, then say so here.","Paid until":f"Pay {who} again, then say so here."}[what]
+    return {"Paid until":f"Pay {who} again, then open it and enter the new day.",
+            "Contract ends":"Open it and press Edit. Enter a later day if it goes on, or set it to ended.",
+            "Payment method ends":"Open it and press Edit. Enter how it is paid from then on."}.get(what,"Open it, press Edit, and enter what is right now.")
 
 
 def waiting(db, tenant, today):
@@ -262,7 +298,7 @@ def waiting(db, tenant, today):
     state, everything, used, cache = snapshot(db,tenant), records(db,tenant), uses(db,tenant), {}
     usage = Usage(db,tenant,state,directory(db,tenant),today)
     for key,r in everything.items():
-        near = [d for d in dates(r) if d["on"] <= today+timedelta(days=SOON) and d["what"] != "Renews by itself"]
+        near = [d for d in dates(r,today) if d["on"] <= today+timedelta(days=SOON) and d["what"] != "Renews by itself"]
         if r["type"] == "asset":
             ref = used[key][-1]["item"] if used.get(key) else None
             known = services(state,ref,cache) if ref else []
@@ -276,7 +312,7 @@ def waiting(db, tenant, today):
                 near = [dict(what="Not confirmed for a year. Are dates and price still right",on=clock.day_of(r["confirmed"])+UNCONFIRMED)]
         if near:
             first = min(near,key=lambda d:d["on"])
-            yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,**first)
+            yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,todo=todo(r,first["what"]),goes_on=goes_on(r) if first["what"] in MOVES else "",**first)
 
 
 def owning(db, tenant):
@@ -336,7 +372,7 @@ def paid(everything, used, today, boss):
         if c["type"] != "contract" or c["state"] != "active":
             continue
         # A renewal that comes by itself needs nobody, and a day to cancel that has passed stops nothing.
-        rows = [d for d in dates(c) if (boss or d["what"] != "Payment method ends") and (d["on"] >= today or d["what"] not in ("Renews by itself","Last day to cancel"))]
+        rows = [d for d in dates(c,today) if (boss or d["what"] != "Payment method ends") and (d["on"] >= today or d["what"] not in ("Renews by itself","Last day to cancel"))]
         urgent = [d for d in rows if d["what"] != "Renews by itself" and d["on"] <= today+timedelta(days=SOON)]
         first = min(urgent or rows,key=lambda d:d["on"],default=None)
         due = "" if not urgent else "passed" if first["on"] < today else "soon"
@@ -554,10 +590,10 @@ def register_owned(app, identity, connect):
                 shown["clues"] = [c for c in clues(state,facts,now) if not shown.get(c["attribute"]) and (boss or c["attribute"] != "serial")] if now in state["item"] and not (r["maker"] and r["model"]) else []
                 shown.update(use=steps[-1]["id"] if steps else 0,item=now,services=services(state,now,cache) if now else [],
                              uses=[dict(item=s["item"],name=state["item"][s["item"]]["name"] if s["item"] else None,since=s["since"]) for s in steps],
-                             place_name=state["place"].get(r["place"],{}).get("name"),dates=dates(r))
+                             place_name=state["place"].get(r["place"],{}).get("name"),dates=dates(r,today))
             else:
                 known, idle = relies(state,everything,used,r,cache)
-                shown.update(services=known,idle=idle,cancel_by=cancel_by(r),dates=[d for d in dates(r) if boss or d["what"] != "Payment method ends"],
+                shown.update(services=known,idle=idle,cancel_by=cancel_by(r),goes_on=goes_on(r) if boss else "",dates=[d for d in dates(r,today) if boss or d["what"] != "Payment method ends"],
                              pays=[dict(p,name=(everything.get(p["ref"]) or {}).get("name") if p["kind"] == "asset" else state["item"].get(p["ref"],{}).get("name")) for p in r["pays_for"]])
                 shown.pop("payment_ends",None) if not boss else None
                 help_ = contracts.shown(r,entries,me,boss)

@@ -127,7 +127,19 @@ late = contract("Late",notice_days=90)["record"]
 assert rows("contracts")["Late"]["cancel_by"] == on(-30) and task("Late")["overdue"]
 call("POST",f"/owned/contracts/{late}/keep",dict(revision=1),403,by="Altair"); call("POST",f"/owned/contracts/{late}/keep",dict(revision=1)); call("POST",f"/owned/contracts/{late}/keep",dict(revision=1),409)
 assert date.fromisoformat(rows("contracts")["Late"]["renews_on"]).year == date.fromisoformat(on(60)).year+1 and task("Late") is None
-from owned import later
+# Every month: it can be cancelled any month. Nobody is asked, not even after its day, and the day moves by itself.
+for name,n in (("Monthly soon",3),("Monthly before",-40)):
+    contract(name,renews_on=on(n),renew_months=1)
+    row = rows("contracts")[name]
+    assert task(name) is None and row["cancel_by"] is None and row["goes_on"] == "" and [d["what"] for d in row["dates"]] == ["Renews by itself"] and 0 <= (date.fromisoformat(row["dates"][0]["on"])-date.fromisoformat(on(0))).days <= 31, row
+# The task says how it ends, and carries the answer. One without a renewal to move does not offer it.
+contract("Rent",renews_on=on(9),renewal="by hand"); contract("Short",renews_on=on(9),renewal="prepaid",renew_months=None); contract("Gone",renewal="none",renews_on=None,renew_months=None,end=on(4))
+assert task("Mailboxes")["goes_on"] == "Keep it for another year" and "Keep it, or cancel it with" in task("Mailboxes")["ask"]
+assert task("Rent")["goes_on"] == "It is renewed for another year" and task("Short")["goes_on"] == task("Gone")["goes_on"] == "" and "set it to ended" in task("Gone")["ask"]
+call("POST","/owned/contracts/"+task("Rent")["record"]+"/keep",dict(revision=task("Rent")["revision"])); assert task("Rent") is None
+assert "goes_on" not in rows("contracts","Altair")["Mailboxes"] or not rows("contracts","Altair")["Mailboxes"]["goes_on"]
+from owned import later, renews
+assert [renews(dict(renewal="automatic",renew_months=m,renews_on="2026-01-31"),t) for m,t in ((1,date(2026,2,10)),(1,date(2026,3,1)),(1,date(2026,1,31)),(12,date(2026,3,1)))] == [date(2026,2,28),date(2026,3,31),date(2026,1,31),date(2026,1,31)]
 assert later(date(2026,1,31),1) == date(2026,2,28) and later(date(2027,12,5),1) == date(2028,1,5) and later(date(2028,2,29),12) == date(2029,2,28)
 # The map: every contract on the CI that a person looks at, on another CI only what needs somebody. No price, and the end of a payment method only for administrators.
 def centre(ref, by="chair"):
