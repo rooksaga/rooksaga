@@ -6,7 +6,7 @@ const SIGNS={Service:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10
 const signOf=(g,key)=>{const line=g.nodes[key]?.line||[];return SIGNS[line.find(x=>SIGNS[x])]||SIGNS.Compute}
 
 // A small sign with its words. Only the counts of a box stand without them, and a pointer, the keyboard and a screen reader get the words there.
-const TELLS={contract:'M5 3h7l3 3v11H5zM12 3v3h3M7.500 10h5M7.500 13h5',article:'M10 5.500C8.500 4 6 3.500 3 3.800v11.700c3-.3 5.500.2 7 1.700 1.500-1.500 4-2 7-1.700V3.800c-3-.3-5.500.2-7 1.700zM10 5.500v11.700',device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M5.100 11.400a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0 -7 0zM6.580 8.542L3.993 4.880M2.100 3.900a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM11.075 8.925L15.051 4.949M14.700 4.100a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM12.018 12.155L16.028 13.041M16 13.300a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM6.599 14.271L4.686 17.016M2.800 18a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
+const TELLS={contract:'M5 3h7l3 3v11H5zM12 3v3h3M7.500 10h5M7.500 13h5',article:'M10 5.500C8.500 4 6 3.500 3 3.800v11.700c3-.3 5.500.2 7 1.700 1.500-1.500 4-2 7-1.700V3.800c-3-.3-5.500.2-7 1.700zM10 5.500v11.700',device:'M3.500 3.500h6.200l7 7a1.400 1.400 0 0 1 0 2l-4.200 4.200a1.400 1.400 0 0 1-2 0l-7-7zM5.900 7a1.100 1.100 0 1 0 2.200 0 1.100 1.100 0 1 0 -2.200 0z',stops:'M5.100 11.400a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0 -7 0zM6.580 8.542L3.993 4.880M2.100 3.900a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM11.075 8.925L15.051 4.949M14.700 4.100a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM12.018 12.155L16.028 13.041M16 13.300a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM6.599 14.271L4.686 17.016M2.800 18a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
 // The device behind a CI in words, and as a way to its asset.
 const deviceOf=all=>all?.length?all[0].name+(all.length>1?' and '+(all.length-1)+' more':''):''
 function deviceLink(box,all){const b=button(box,deviceOf(all),()=>show('Inventory','Assets',all[0].record),'quiet device');b.setAttribute('aria-label','Open the asset '+all[0].name);return b}
@@ -18,17 +18,19 @@ const portWords=p=>(p.length>1?'Ports ':'Port ')+p.join(', '),portOf=p=>portWord
 // What hangs on a box, always in this order: the word for the address, its sign, the number in words, what the list is called, and one entry in a line.
 const COUNTS={
  impact:{sign:'stops',of:r=>r.stops||0,words:n=>n+(n===1?' stops':' stop')+' with it',title:(n,name)=>n+(n===1?' CI stops':' CIs stop')+' with '+name,explain:'How many CIs stop with it. A press shows which ones.'},
+ assets:{sign:'device',of:r=>(r.devices||[]).length,words:(n,all)=>n===1?'Asset: '+all[0].name:n+' assets',title:(n,name)=>n+(n===1?' asset stands behind ':' assets stand behind ')+name,explain:'The devices you own behind it.'},
  contracts:{sign:'contract',of:r=>(r.contracts||[]).length,words:n=>n+(n===1?' contract':' contracts'),title:(n,name)=>n+(n===1?' contract pays for ':' contracts pay for ')+name,explain:'Contracts that pay for it.'},
  articles:{sign:'article',of:r=>(r.articles||[]).length,words:n=>n+(n===1?' article':' articles'),title:(n,name)=>n+(n===1?' article explains ':' articles explain ')+name,explain:'Published articles about it.'}
 }
 function counts(b,r,key,press){
  const box=add(b,'span','','counts')
- for(const [of,c] of Object.entries(COUNTS)){const n=c.of(r);if(!n)continue;const x=button(box,String(n),()=>press(of,key),'count');icon(x,'',TELLS[c.sign]);x.dataset.list=of;x.dataset.says=c.words(n);x.setAttribute('aria-label',c.words(n));if(n>1)x.setAttribute('aria-expanded','false')}
+ for(const [of,c] of Object.entries(COUNTS)){const n=c.of(r);if(!n)continue;const x=button(box,String(n),()=>press(of,key),'count');icon(x,'',TELLS[c.sign]);x.dataset.list=of;const says=c.words(n,r.devices);x.dataset.says=says;x.setAttribute('aria-label',says);if(n>1)x.setAttribute('aria-expanded','false')}
 }
 // The entries behind a number, as many as it says. o.name: the name of a CI, o.type: its class, o.go: a press on a CI.
 function countedRows(box,of,r,o){
  const list=add(box,'div','','counted'),row=(name,go,...words)=>{const b=button(list,'',go,'item');add(b,'strong',name);const s=add(b,'small',words.filter(Boolean).join(' · '));return [b,s]}
  if(of==='impact')for(const x of r){const by=x.path.at(-1).target,[b]=row(x.name,()=>o.go('item:'+x.item),o.type('item:'+x.item),x.state!=='active'&&x.state,x.path.length===1?'directly':'through '+o.name('item:'+by));b.classList.add('hop');b.dataset.key='item:'+x.item}
+ if(of==='assets')for(const a of r)row(a.name,()=>show('Inventory','Assets',a.record),a.kind)
  if(of==='contracts')for(const c of r){const [,s]=row(c.name,()=>show('Inventory','Contracts',c.record),c.provider,c.what?'':'No date recorded');if(c.what){const d=add(s,'span',dueOf(c),'due');d.dataset.due=c.due}}
  if(of==='articles')for(const a of r){const [,s]=row(a.title,()=>show('Knowledge',{article:a.article}),a.review_on?'':'No review date');if(a.review_on){const d=add(s,'span',(a.overdue?'Review was due on ':'Review on ')+measure.day(a.review_on),'due');d.dataset.due=a.overdue?'soon':''}}
 }
@@ -52,7 +54,7 @@ function layerBoxes(box,layers,o){
    if(r.level!==level){add(list,'i','','turn');level=r.level}
    if(r.of){o.box?.(addressBox(list,r,o.press),r);continue}
    const names=o.opens?[]:webNames(r.opens||[])
-   const key='item:'+r.item,device=r.devices?.length,paid=(r.contracts||[]).filter(c=>c.due),counted=o.count&&Object.values(COUNTS).some(c=>c.of(r)),own=device||paid.length||counted
+   const key='item:'+r.item,device=!o.count&&r.devices?.length,paid=(r.contracts||[]).filter(c=>c.due),counted=o.count&&Object.values(COUNTS).some(c=>c.of(r)),own=device||paid.length||counted
    // A box with a device, a contract or a number leads to several places, so it holds several buttons. The first one lies under everything and is as large as the box.
    const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??''
    // The ports in use stand on the upper edge, and each cable ends at its number.

@@ -69,7 +69,7 @@ function mapWalk(root,g,map,parts){
  }
  // The details of a box or a line stand beside the drawing.
  function choose(next){s={...s,selected:next};store(false);present();mark();drawer?.focus()}
- // A list beside the map holds the CIs, contracts or articles that a number counted. Where there is no room beside the map, it lies over it.
+ // A list beside the map holds the CIs, assets, contracts or articles that a number counted. Where there is no room beside the map, it lies over it.
  function present(){
   const x=s.selected,r=x?.type==='list'&&rowsOf.get(x.id.slice(5)),c=r&&COUNTS[x.of]
   for(const b of body.querySelectorAll('.count[aria-expanded]'))b.setAttribute('aria-expanded',String(!!c&&b.dataset.list===x.of&&b.closest('[data-key]').dataset.key===x.id))
@@ -77,7 +77,7 @@ function mapWalk(root,g,map,parts){
   if(!drawer){drawer=panelBeside();body.prepend(body.querySelector(':scope>.detail'))}
   drawer.other('On the map',c.title(c.of(r),name(x.id)),into=>{
    const fill=rows=>{countedRows(into,x.of,rows,{name,type:k=>nodes[k]?typeName(g,nodes[k]):'',go:walkFromList});marks()}
-   if(x.of!=='impact')return fill(r[x.of])
+   if(x.of!=='impact')return fill(r[x.of==='assets'?'devices':x.of])
    const wait=add(into,'p','Loading…');wait.setAttribute('role','status')
    api('/inventory/impact/'+encodeURIComponent(x.id.slice(5))).then(d=>{if(s.selected!==x||!wait.isConnected)return;wait.remove();into.querySelector('h2').textContent=c.title(d.affected.length,name(x.id));fill(d.affected);dim(new Set([x.id,...d.affected.map(a=>'item:'+a.item)]))},e=>{if(wait.isConnected)failed(wait,e)})
   })
@@ -95,6 +95,7 @@ function mapWalk(root,g,map,parts){
   if(x?.type==='list'&&x.of===of&&x.id===key)return close()
   if(COUNTS[of].of(r)>1){const before=at();choose({type:'list',of,id:key});return scrollBy(0,at()-before)}
   s={...s,top:scrollY};store(false)
+  if(of==='assets')return show('Inventory','Assets',r.devices[0].record)
   if(of==='contracts')return show('Inventory','Contracts',r.contracts[0].record)
   if(of==='articles')return show('Knowledge',{article:r.articles[0].article})
   try{const d=await api('/inventory/impact/'+encodeURIComponent(key.slice(5)));if(box.isConnected&&d.affected.length)visit('item:'+d.affected[0].item)}catch(e){notice.textContent=e.message}
