@@ -29,11 +29,12 @@ function handoverAnswer(row,id,yes,done,said){
 // On the page of an item: who looks after it, and why.
 async function looksAfterBox(box,id){
  let d;try{d=await api('/handover/item/'+encodeURIComponent(id))}catch(e){return add(box,'p',e.message)}
- if(!box.isConnected||!d.fallback)return
+ if(!box.isConnected||!d.fallback)return d
  add(box,'p',d.name?(d.here?d.name:d.why):'Nobody in particular. Questions go to '+d.fallback+'.')
  if(!d.name&&d.why&&!/^Nobody/.test(d.why))add(add(box,'p'),'small',d.why)
  const again=async text=>{box.replaceChildren(box.firstElementChild);await looksAfterBox(box,id);add(box,'p',text,'good')},said=document.createElement('p');said.setAttribute('role','alert')
  for(const w of d.waiting){const row=add(box,'div','','tools');add(row,'span',w.to+' was asked on '+date(w.since).split(',')[0]);if(d.may_ask)button(row,'Take it back',async()=>{try{await api('/handover/'+w.id,{answer:'withdrawn'});await again('Taken back.')}catch(e){said.textContent=e.message}})}
  box.append(said)
  if(d.may_ask&&!d.waiting.length)button(add(box,'div','','tools'),d.here?'Hand it over':'Ask somebody',()=>handoverForm(box,{item:id,done:again}))
+ return d
 }

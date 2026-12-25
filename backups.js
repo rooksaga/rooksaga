@@ -122,4 +122,5 @@ async function copiesOf(box,id){
  for(const c of d.copies){const b=button(box,'',()=>show('Inventory','Items',c.store),'item');add(b,'strong',(c.again?'Copied again · ':'')+c.what+' → '+c.name);add(b,'small',(c.inside?'Inside the copy of '+c.inside+' · ':'')+'at most '+c.old+' old · '+c.helps)}
  if(d.last)add(box,'small',(d.last.worked?'Brought back':'Tried')+(d.last.same?'':', as '+d.last.item)+' on '+measure.day(d.last.on)+(d.last.minutes!=null?' in '+d.last.minutes+' minutes':''))
  if(d.manager&&d.status!=='not needed')button(box,d.status==='gap'?'Say how it is copied':'All copies',()=>show('Inventory','Backups'))
+ return text
 }

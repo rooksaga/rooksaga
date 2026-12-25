@@ -194,6 +194,8 @@
 !parts.js
 !live.py
 !live.js
+!ci_page.js
+!ci_page.py
 !appstore.js
 !attributes.py
 !people.py

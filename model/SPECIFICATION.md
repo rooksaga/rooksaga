@@ -36,6 +36,8 @@ Some entries also say how records from different sources find each other. The ca
 - `identifies` marks what can recognize a thing: `mac`, `number` or `place`. A place is an IP address or a full domain name. A plain name never identifies anything. Two network cards with different MAC addresses are different, even with the same IP address.
 - `leads_to` marks a value that points at another thing, such as the address that a forwarding rule sends its visitors to.
 - `connects` marks a value that names another thing, and so suggests a relationship: `as` is the relationship, `to` the attribute of the other thing that has this value, `within`, if given, an attribute that both share, such as the cluster. `to` can name several attributes. The first one that somebody has decides. With `starts_there` the relationship starts at the other thing, as from a proxy to the machine behind it, and `shows` names the attribute that a person sees as evidence. `ask` is the question that a person has to answer first, where the value alone does not decide it. A person confirms the relationship.
+- `lead` on a class names up to six attributes that lead on its page, in their order. A class without it takes the list of the class above.
+- `opens` marks an address that a person opens in a browser.
 - `glance` orders the few attributes that a person wants to see first. All others follow.
 - `through_host` marks what a virtual machine shares with the machine it runs on, such as a switch port.
 - A maker in makers.json can have `look_up`, its official page where a person looks up a device by its serial number. Software only shows the link. It never opens the page itself and never puts the number into the address.

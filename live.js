@@ -37,7 +37,9 @@ function reportedFacts(card,ref){
 // A tool writes its moments in UTC. A person reads them in their own time zone.
 const inZone=text=>text.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z/g,at=>date(at))
 const WORST=['problem','warning','off','noted','working','unknown']
-function liveView(box,ref){
+// On the page of a CI one large word leads, the facts stand beside it, and the page hears how the neighbours are.
+const HOW={working:'Works',warning:'Needs a look',problem:'Does not work',off:'Switched off'}
+function liveView(box,ref,neighbours=null){
  const head=add(box,'div','','live');add(head,'h2','Right now')
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
  let parts=[],wait=30,facts=[],meant=null,window_=null,demand=[],versions=[]
@@ -51,6 +53,10 @@ function liveView(box,ref){
   state.replaceChildren();list.replaceChildren();near.replaceChildren()
   // The worst answer leads. Words of a tool stay beside its name.
   const lead=knows[0]
+  if(neighbours){
+   const best=knows.find(p=>HOW[p.answer.item.state])?.answer.item,rests=best?.state==='off'&&(best.planned||window_||meant&&!meant.on)
+   add(state,'p',best?(rests?'Resting':HOW[best.state]):waiting.length?'Asking…':'Not known','big '+(best?rests?'rests':best.state:''))
+  }
   if(lead){
    // Tools that agree share a line. The one that says how long comes first.
    const says=[];for(const p of [...knows].sort((a,b)=>!!b.answer.item.readings.uptime_seconds-!!a.answer.item.readings.uptime_seconds)){const a=p.answer.item,had=says.find(x=>x.state===a.state);if(had)had.who.push(p.source.title);else says.push({state:a.state,text:line(a),who:[p.source.title]})}
@@ -72,7 +78,7 @@ function liveView(box,ref){
   for(const v of versions){const p=add(state,'p',v.says+' ');add(p,'small',v.by)}
   for(const hint of new Set(answers.map(p=>p.answer.hint).filter(Boolean)))add(state,'p',hint,'tag')
   // The model says what a fact is called, how it is written and which ones come first. No tool and no fact is named here.
-  const first=facts.filter(f=>f.glance),MOST=12
+  const first=neighbours?[]:facts.filter(f=>f.glance),MOST=12
   for(const k of new Set(first.map(f=>f.attribute))){const same=first.filter(f=>f.attribute===k),v=factValues(same);fact(measure.label(k),v.slice(0,MOST).join(', ')+(v.length>MOST?' and '+(v.length-MOST)+' more':''),from(same.map(f=>f.source)))}
   // A reading that several tools give stands once for each different value.
   const seen=new Set()
@@ -80,6 +86,7 @@ function liveView(box,ref){
   const notes=knows.flatMap(p=>p.answer.item.notes);if(notes.length)add(near,'p',notes.join(' · '))
   const around=new Map()
   for(const p of answers)for(const n of p.answer.around){const had=around.get(n.item);if(!had||WORST.indexOf(n.state)<WORST.indexOf(had.state))around.set(n.item,{...n,who:p.source.title})}
+  neighbours?.(around)
   if(around.size){
    const all=[...around.values()].sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state)),bad=all.filter(n=>n.state!=='working').length,more=fold('around','Around it · '+(bad?bad+' of '+all.length+' need a look':all.length===1?all[0].name+' works':'all '+all.length+' work'))
    for(const n of all)add(more,'p',line(n,n.name)+' · '+n.how+' · '+n.who)

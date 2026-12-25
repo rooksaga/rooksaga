@@ -580,7 +580,10 @@ def register_inventory(app, identity, connect):
         # What the tools report stands beside the recorded attributes and is searched with them. It is no part of the inventory.
         said_by_tools = {key:[[f["attribute"],dots.readable(f["value"]) if isinstance(f["value"],str) else f["value"]] for f in rows] for key,rows in facts.items()}
         import planned
-        return dict(state, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
+        import ci_page
+        for item in state["item"].values():
+            item["described"] = ci_page.described(item["reason"])
+        return dict(state, lead={k:ci_page.lead(state["class"],k) for k in state["class"]}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
                     feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user))
 
     @app.get("/inventory/history/{kind}/{ref}")

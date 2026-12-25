@@ -109,7 +109,9 @@ def item(db, tenant, key):
     finder = Finder(state,people,scopes(db,tenant),recorded_owners(db,tenant))
     party, why = finder.item(key)
     facts = []
-    for field,v in sorted(row["resolved"].items()):
+    import ci_page
+    for field in ci_page.first(state["class"],row["category"],row["resolved"]):
+        v = row["resolved"][field]
         listed = LIST.get(field,{})
         entry = dict(name=field,label=listed.get("label",field),unit=listed.get("unit"),value=v["value"],
                      conflict=v["conflict"],provisional=v["provisional"],

@@ -1,0 +1,85 @@
+"""What stands first on the page of a CI: the facts that its class leads with, and what a person still has to say.
+The model names the facts for each class. No class, no fact and no tool is named here."""
+from fastapi import Depends, HTTPException
+
+from inventory import CATALOG, parents, resolve, retired, snapshot
+
+MOST, LISTED = 6, CATALOG["attributes"]
+# How a CI is described that nobody has described yet.
+REPORTED, SHORT = "As reported by ", 8
+
+
+def checked(classes, attributes):
+    """The leading facts by the name of the class. A list that cannot be shown is refused when the program starts."""
+    found = {}
+    for key,row in classes.items():
+        lead = row.get("lead",[])
+        if len(lead) > MOST or len(set(lead)) != len(lead) or set(lead)-set(attributes):
+            raise ValueError(f"The class {key} may lead with up to {MOST} different attributes of the model.")
+        if "lead" in row:
+            found[row["label"]] = lead
+    return found
+
+
+LEADS = checked(CATALOG["classes"],LISTED)
+
+
+def lead(classes, category):
+    """A class without a list takes the one of the class above it."""
+    return next((LEADS[c] for c in parents(classes,category) if c in LEADS),[])
+
+
+def first(classes, category, names):
+    """The same facts, the leading ones first and in their order."""
+    order = {k:n for n,k in enumerate(lead(classes,category))}
+    return sorted(names,key=lambda k:(order.get(k,MOST),k))
+
+
+def described(text):
+    """Whether somebody wrote what it is for. A word such as "ok" says nothing, and neither does the name of a tool."""
+    return len((text or "").strip()) >= SHORT and not text.startswith(REPORTED)
+
+
+def missing(db, tenant, state, key):
+    """What only a person can say about this CI. At most four lines, each closed at one place."""
+    from articles import directory, scopes
+    from locations import homeless
+    import backups
+    import tasks
+    row = state["item"][key]
+    if retired(state,key):
+        return []
+    found = []
+    if not described(row["reason"]):
+        found.append(dict(what="purpose",title="What it is for",says="Nobody wrote it down"))
+    if not tasks.Finder(state,directory(db,tenant),scopes(db,tenant),tasks.recorded_owners(db,tenant)).item(key)[0]:
+        found.append(dict(what="owner",title="Who looks after it",says="Questions go to the administrators until then"))
+    if key in homeless(state):
+        found.append(dict(what="place",title="Where it stands",says="Needed when somebody has to go there"))
+    # A program is copied together with its machine, so the question stands there.
+    carried = "Software" in parents(state["class"],row["category"]) and any(
+        e["active"] and e["name"] == "runs-on" and e["subject"] == key for e in state["relation"].values())
+    if not carried and backups.for_agent(db,tenant,state,key)["status"] == "gap":
+        found.append(dict(what="copy",title="How it is copied",says="No backup is recorded"))
+    return found
+
+
+def register_ci_page(app, identity, connect):
+    from fastapi.responses import FileResponse
+    from integrations import manager
+
+    @app.get("/ci_page.js")
+    def script(user=Depends(identity)):
+        return FileResponse("ci_page.js",media_type="text/javascript")
+
+    @app.get("/inventory/missing/{ref}")
+    def still_missing(ref: str, user=Depends(identity)):
+        # Who cannot change the CI is not asked.
+        if not manager(user):
+            return []
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            resolve(state)
+            if ref not in state["item"]:
+                raise HTTPException(404,"Unknown CI")
+            return missing(db,user.tenant,state,ref)
