@@ -25,7 +25,7 @@ LINKS={
     "supervises":(["Person","group","user"],["Agent"]),
     "accountable for":(["Person","user","group"],["item"]),
     "consumes":(["Organization","Organizational unit","Person","user","group"],["item"]),
-    "supports":(["group","Organizational unit"],["item"]),
+    "supports":(["user","group","Organizational unit"],["item"]),
 }
 LATEST="""SELECT DISTINCT ON (id) id,revision,body,actor,recorded_at
     FROM graph_revision WHERE tenant=%s ORDER BY id,revision DESC"""

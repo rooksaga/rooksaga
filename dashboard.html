@@ -45,6 +45,7 @@
 <script src="/backups.js"></script>
 <script src="/lookup.js"></script>
 <script src="/handover.js"></script>
+<script src="/duties.js"></script>
 <script src="/units.js"></script>
 <script src="/detail.js"></script>
 <script src="/walk.js"></script>
@@ -1484,9 +1485,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const edit=part=>()=>{panel.open();editing.box.open=true;editing[part].focus()}
    const ask=async()=>{
     while(owner.children.length>1)owner.lastChild.remove()
-    const [rows,mine]=await Promise.all([admin?stillMissing(gaps,id,{purpose:['Write it',edit('reason')],place:['Choose',edit('place')],stands:['Open it',(line,r)=>show('Inventory','Items',r.item)],copy:['Say how',()=>show('Inventory','Backups')],owner:['Choose',line=>handoverForm(line,{item:id,done:ask})],again:()=>go(page,'Saved.')}):[],looksAfterBox(owner,id)])
+    const [rows,mine]=await Promise.all([admin?stillMissing(gaps,id,{purpose:['Write it',edit('reason')],place:['Choose',edit('place')],stands:['Open it',(line,r)=>show('Inventory','Items',r.item)],copy:['Say how',()=>show('Inventory','Backups')],owner:['Choose',line=>handoverForm(line,{item:id,done:ask})],again:()=>go(page,'Saved.')}):[],looksAfterBox(add(owner,'div'),id)]),steps=await failsBox(add(owner,'div'),id,ask)
     // Nobody looks after it: then the line above says so, and has the button.
-    owner.hidden=rows.some(r=>r.what==='owner')&&!mine?.waiting?.length
+    owner.hidden=rows.some(r=>r.what==='owner')&&!mine?.waiting?.length&&!steps.length
    };ask().catch(e=>{gaps.hidden=false;add(gaps,'p',e.message)})
   }
   const grid=add(root,'div','','folds'),said=add(root,'section'),asked=add(root,'section')

@@ -312,7 +312,7 @@ def for_item(db, tenant, state, key, boss, me=None):
                 (ended if until else devices).append(dict(record=asset,name=a["name"],kind=a["kind"],since=s["since"],until=until,updates=a["updates"]))
     mine, entries, today = [dict(kind="item",ref=key),*(dict(kind="asset",ref=d["record"]) for d in devices)], directory(db,tenant), today_of(db)
     may = prices(db,tenant,state,everything,used,entries,me,boss)
-    covers = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if may(c) else None,usage_based=c["usage_based"] if may(c) else None,
+    covers = [dict(record=k,name=c["name"],provider=c["provider"],party=c["party"],cost=cost(c) if may(c) else None,usage_based=c["usage_based"] if may(c) else None,helps=bool(c["support"]),
                    shared=len(c["pays_for"]) > 1,support=contracts.shown(c,entries,me,boss),over=c["end"] if c["end"] and day(c["end"]) < today else None)
               for k,c in everything.items() if c["type"] == "contract" and c["state"] == "active" and any(p in mine for p in c["pays_for"])]
     return dict(devices=devices,earlier=sorted(ended,key=lambda d:d["until"],reverse=True),contracts=covers)

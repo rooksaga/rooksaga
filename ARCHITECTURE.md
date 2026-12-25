@@ -259,8 +259,11 @@ The words are kept as they were said. An answer changes no record and makes nobo
 
 "Not me" in My tasks passes a task to a person or a group, for this once or from now on. `handover.py` keeps the
 question and the answer. Until there is a yes, the task stays with the person who had it, and after seven days without
-an answer it is back in their list. A yes for longer replaces the "accountable for" record of the item, so one place
-says who looks after it. Only an administrator or the person who looks after an item can pass it on for longer.
+an answer it is back in their list. A yes for longer replaces the record of that duty, so one place
+says who looks after it. `duties.py` has the three duties of a service: owner, support team and Knowledge steward. A CI
+takes them from its service, an empty one is answered by the next, and the closest record wins. Nothing new is stored for
+them: two are links in the graph, the steward is the knowledge assignment of the service, and a library has a steward in
+its own record. A new process, such as incidents, asks this file who it is. It never adds a field to a CI. Only an administrator or the person who looks after an item can pass it on for longer.
 
 ## What we pay for and what we use
 

@@ -149,8 +149,8 @@
    "says": "The people and teams that can be responsible for something. A user record gives no access. Access comes only from groups made for it."
   },
   "Responsibilities": {
-   "title": "Service ownership",
-   "says": "Who answers for a service, and who keeps its knowledge up to date."
+   "title": "Responsibilities",
+   "says": "Who answers for a service, who helps when it fails, and who keeps its articles correct."
   },
   "App Store": {
    "title": "App Store",
@@ -372,6 +372,21 @@
     "service ownership"
    ],
    "see": [
+    "steward"
+   ]
+  },
+  "support-team": {
+   "name": "Support team",
+   "says": "The person or team that helps when something fails, and knows whether its facts are right. This is level 2. Level 1 takes every report first, level 3 is the provider of a support contract.",
+   "example": "The lens helpers repair the photo archive. Robin still answers for it.",
+   "also": [
+    "level 2",
+    "support group",
+    "first level",
+    "third level"
+   ],
+   "see": [
+    "owner",
     "steward"
    ]
   },
