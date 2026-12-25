@@ -1450,9 +1450,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  listBar(head,root,{name:page==='Services'?'services':'items',words:[thing,thing+'s'],rows:listed,over:'Retired',
   facets:[type,spot,{key:'state',label:'State',all:'In use',ends:true,of:r=>[r.life],name:v=>d.care.states[v]?.label||word(v)},{key:'missing',label:'Something missing',all:'Any',gap:true,of:r=>r.lacks,name:v=>v}],
   groups:[{key:'type',label:'Type',of:r=>r.class,name:v=>d.class[v].name},{key:'place',label:'Location',of:r=>r.where.length>1?'several':r.where[0]||NOWHERE,name:v=>v==='several'?'Several locations':spot.name(v)},{key:'none',label:'Nothing'}],
-  sorts:[{key:'name',label:'Name'},{key:'changed',label:'Last changed',order:lately},{key:'impact',label:'Most impact',order:(a,b)=>b.stops-a.stops}],
+  sorts:[{key:'name',label:'Name'},{key:'changed',label:'Last changed',order:lately},{key:'type',label:'Type',order:(a,b)=>a.class_.localeCompare(b.class_)},{key:'place',label:'Location',order:(a,b)=>!a.at-!b.at||a.at.localeCompare(b.at)},{key:'impact',label:'Most impact',order:(a,b)=>b.stops-a.stops}],
   open:r=>show('Inventory',page==='Services'?page:'Items',r.id),
-  columns:[{label:thing==='CI'?'CI':'Service'},{label:'Type',cell:r=>r.class_},{label:'Location',cell:r=>r.at},
+  columns:[{label:thing==='CI'?'CI':'Service'},{label:'Type',sort:'type',facet:'type',cell:r=>r.class_},{label:'Location',sort:'place',facet:'place',cell:r=>r.at},
    {label:'Details',cell:(r,sort)=>[sort==='changed'?'Changed '+date(r.changed):'',...r.about].filter(Boolean).join(' · ')},{label:'Stops with it',sort:'impact',cell:r=>r.stops&&{text:String(r.stops),unit:r.stops===1?'stops with it':'stop with it'}}]})
  // Everything about one item on one page. What must be read from outside loads on its own and holds nothing up.
  function itemPage(id,o){

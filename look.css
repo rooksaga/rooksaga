@@ -301,6 +301,14 @@ main:has(.filling){overflow-anchor:none}
 @media(max-width:1080px){.colhead{display:none}.table .item{display:block}.table .item strong{display:block;margin-bottom:2px}.table .item small{display:inline}.table .item small:not(.none)~small:not(.none)::before{content:" · "}.table .item .unit{display:inline}}
 /* A heading stands exactly over its column. The arrow says what is sorted, so no heading is filled. */
 .colhead button,.colhead button:hover{padding-inline:0;background:none;border-color:transparent;color:var(--act)}
+/* The headings hold the filters, so they stay in sight while the list goes by. */
+.colhead{position:sticky;top:0;z-index:2;background:var(--ground);border-bottom:1px solid var(--rule)}.colhead>button,.colhead>button:hover{font-size:var(--small);text-decoration:none}.colhead>button:hover{text-decoration:underline;text-underline-offset:3px}
+.colhead [data-menu]::before{content:"";order:1;width:7px;height:7px;margin:-4px 2px 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.colhead [data-menu]{display:inline-flex;align-items:center}.colhead [data-menu]::after{white-space:pre}
+.colhead .only,.colhead .only:hover{margin-left:-12px;padding-inline:12px;border-radius:999px;background:var(--pick);color:var(--ink)}
+.headmenu{position:absolute;inset:auto;width:300px;max-height:440px;margin:0;padding:10px;overflow:auto;border:1px solid var(--rule);border-radius:14px;background:var(--ground);color:var(--ink);box-shadow:var(--lift)}
+.headmenu.low{max-height:300px}.headmenu p{margin:8px 10px 2px;font-size:var(--small);font-weight:600}.headmenu input{width:100%;margin:4px 0 6px}.headmenu .headpick,.headmenu .headpick:hover{display:flex;justify-content:space-between;gap:12px;width:100%;margin:0;padding:8px 10px;border-color:transparent;background:none;color:var(--ink);font-weight:500;text-align:left;overflow-wrap:anywhere}
+.headmenu .headpick:hover{background:var(--alt)}.headmenu .headpick[aria-pressed=true]{background:var(--pick);font-weight:650}.headmenu small{color:inherit}.headmenu .headpick[hidden]{display:none}
+@media(min-width:1081px){.baroptions .inhead{display:none}}
 /* Which location the map shows. What is needed from elsewhere steps back, and its words stay readable. */
 .atplace:empty{display:none}.atplace{display:flex;flex-wrap:wrap;align-items:end;gap:6px 16px;margin:12px 0}.atplace label{margin:0;flex:0 1 360px;min-width:0}.atplace select{width:100%}.atplace p{margin:0 0 9px;color:var(--soft)}
 .box.away{border-style:dotted;background:transparent}.box.away strong{color:var(--soft);font-weight:500}.box.away>svg,.box.away .counts{opacity:.75}.box .standsat{color:var(--soft)}
