@@ -56,7 +56,7 @@ async function hangsOn(box,id,name,states,o={}){
    el.parentElement.dataset.state=bad[0]?.state||(known.length<el.dataset.items.split(' ').length||known.some(n=>n.state!=='working')?'':'working');let said=el.querySelector('summary .is');if(!said){said=add(el.querySelector('summary>span'),'span','','is');said.after(said.previousElementSibling)};said.textContent=bad.length?' · '+bad.length+(bad.length===1?' needs':' need')+' a look':''}}
  states.draw(states.now||new Map())
  // What hangs together already, for a page that lists the rest.
- const sure=[...stops,...needs];return {links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
+ const sure=[...stops,...needs];return {left:down.left,links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
 }
 // The facts that the class leads with. The model has the list, and a fact without a value is left out.
 function keyFacts(card,id,o,lead,where){

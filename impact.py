@@ -108,9 +108,18 @@ def landscape(state, outages=None, opens=None, devices=None, contracts=None):
     return in_order(found)
 
 
+def beside(state, edge, current, ref):
+    """Whether a "part of" link leads away from what is needed: to another part of a needed machine, or up to a group that a needed CI belongs to.
+
+    What is part of a needed service or program can be the one that does the work, so it stays. Around the CI itself everything stays."""
+    if edge["name"] != "part-of" or current == ref:
+        return False
+    return current == edge["subject"] or GROUPS.get(layer_of(state,state["item"][current]["category"])) in ("machine","network")
+
+
 def needs(state, ref):
-    """The other way round: what this item cannot do without, with the shortest path."""
-    items, onward, uncertain, helped = state["item"], {}, {}, []
+    """The other way round: what this item cannot do without, with the shortest path. The last answer is what stands beside it."""
+    items, onward, uncertain, helped, left = state["item"], {}, {}, [], {}
     for key,edge in state["relation"].items():
         if not edge["active"]:
             continue
@@ -133,9 +142,11 @@ def needs(state, ref):
     for current,path in paths.items():
         for key,edge,other in sorted(uncertain.get(current,[]),key=lambda x:x[0]):
             # What a needed proxy passes on to others belongs to them. Only its way to this chain matters here.
-            if other not in paths and not (edge["name"] == "routes-to" and edge["subject"] == current != ref):
-                unclear.setdefault(other,path+[(key,edge)])
-    return {k:p for k,p in paths.items() if k != ref}, unclear, {k:p for k,p in helped if k not in paths and k not in unclear}
+            if other in paths or edge["name"] == "routes-to" and edge["subject"] == current != ref:
+                continue
+            (left if beside(state,edge,current,ref) else unclear).setdefault(other,path+[(key,edge)])
+    return ({k:p for k,p in paths.items() if k != ref}, unclear, {k:p for k,p in helped if k not in paths and k not in unclear},
+            {k:p for k,p in left.items() if k not in unclear})
 
 
 def way_in(state, paths, unclear, alone=()):
@@ -180,7 +191,7 @@ def hanging(state):
 
 def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
-    items = state["item"]
+    items, left = state["item"], {}
     if way == "affects":
         told = impact(state,ref)
         rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"])) for r in part]
@@ -189,7 +200,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
                  for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and SPREAD.get(e["name"]) == "no" and e["target"] not in {r["item"] for r in rows}]
         note = told["note"]
     else:
-        yes, unclear, helped = needs(state,ref)
+        yes, unclear, helped, left = needs(state,ref)
         unclear |= way_in(state,{ref:[]}|yes,unclear,alone)
         rows = [dict(item=k,name=items[k]["name"],category=items[k]["category"],state=state_of(items[k]),effect=e,
                      path=[dict(link=key,subject=x["subject"],label=x["label"],target=x["target"]) for key,x in path])
@@ -203,7 +214,9 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
-    return dict(item=ref,name=items[ref]["name"],way=way,note=note,revision=state["revision"],names=names,
+    # Named and not drawn, so that nobody misses it and nobody takes it for something that is needed.
+    beside_it = sorted((dict(item=k,name=items[k]["name"],part=items[p[-1][1]["subject"]]["name"],whole=items[p[-1][1]["target"]]["name"]) for k,p in left.items() if k not in {r["item"] for r in rows}),key=lambda x:(x["name"].casefold(),x["item"]))
+    return dict(item=ref,name=items[ref]["name"],way=way,note=note,left=beside_it,revision=state["revision"],names=names,
                 layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref)|dict(contracts=(contracts or {}).get(ref,[])),
                 layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 

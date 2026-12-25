@@ -749,7 +749,8 @@ async function habits(b){
   await p.setViewportSize({width:1440,height:900});await p.evaluate(async()=>{const d=await api('/inventory'),used=Object.values(d.relation).find(r=>r.active);show('Map',{key:'item:'+used.subject})});await p.locator('.box.centre').waitFor()
   const at=()=>p.locator('.box.centre strong').innerText(),open=()=>p.evaluate(()=>document.querySelector('.detail.open h2')?.textContent||''),near=p.locator('.box[data-key]:not(.centre):visible').first(),began=await at(),next=await near.locator('strong').innerText(),there=name=>p.waitForFunction(n=>document.querySelector('.box.centre strong')?.textContent===n,name,{timeout:3000}).then(()=>1,()=>0)
   if(await p.evaluate(()=>document.querySelector('.layers').textContent.includes('Observation')))say('Map','draws applied evidence as a box')
-  await near.click();if(!await there(next))say('Map','one tap does not walk to '+next)
+  // In the middle of a box the link to its asset can stand, so the press goes to the corner.
+  await near.click({position:{x:10,y:10}});if(!await there(next))say('Map','one tap does not walk to '+next)
   if(await open()!==next)say('Map','the details of '+next+' are not open')
   await p.goBack();if(!await there(began))say('Map','Back does not return to '+began)
   await near.evaluate(b=>(b.querySelector('.press')||b).focus());await p.keyboard.press('Enter');if(!await there(next))say('Map','Enter does not walk')
@@ -985,7 +986,17 @@ async function walk(b){
  await p.setViewportSize({width:390,height:844});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.gate);const face=p.locator('.walk .face li');await face.first().waitFor().catch(()=>want(false,'does not list the ports on the phone'))
  want((await face.allInnerTexts()).map(x=>x.replace(/\s+/g,' ')).join('|')==='2, 7 Walk spare|4 Walk dome','lists the wrong ports: '+await face.allInnerTexts());for(const x of await p.evaluate(look))say('Map · ports on a phone',x);await shot('ports-390')
  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.dome);await p.locator('.walk .me:has-text("Port 4 of Walk gate")').waitFor().catch(()=>want(false,'does not say the port of the CI in the middle on the phone'))
- await p.unroute('**/inventory/layers/*');await p.context().close()
+ await p.unroute('**/inventory/layers/*')
+ // What is only a part of a needed machine is named below the map and not drawn. Around the machine itself it stands on the map.
+ await p.evaluate(async dome=>{let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref};await save({kind:'relation',subject:await save({kind:'item',name:'Walk card',category:'Hardware component'}),name:'part-of',target:dome})},id.dome)
+ for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
+  await p.setViewportSize({width,height});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.club);const beside=p.locator('.walk .beside');await beside.waitFor({timeout:8000}).catch(()=>want(false,'does not say what it leaves out on the '+name))
+  want(await beside.locator('summary').innerText()==='Not drawn · 1'&&!await p.locator('.walk .box:has-text("Walk card"),.walk .hang:has-text("Walk card")').count(),'draws what is not needed on the '+name);await beside.locator('summary').click()
+  want((await beside.innerText()).includes('“Walk card” is part of “Walk dome”'),'does not say why it leaves something out on the '+name);for(const x of await p.evaluate(look))say('Map · beside '+name,x);await shot('beside-'+width)
+  await beside.locator('button:text-is("Walk card")').click();await p.locator('main h1:text-is("Around Walk card")').waitFor({timeout:8000}).catch(()=>want(false,'does not lead to what it leaves out on the '+name))
+ }
+ await p.evaluate(k=>show('Map',{key:'item:'+k}),id.dome);await p.locator('.walk .box:has-text("Walk card")').waitFor({timeout:8000}).catch(()=>want(false,'hides a part around its own machine'));want(!await p.locator('.walk .beside').count(),'leaves something out around the machine itself')
+ await p.context().close()
 }
 // What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.
 async function steady(b){

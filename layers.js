@@ -124,6 +124,13 @@ function wayOf(points){
  return 'M'+p[0].join(' ')+p.slice(1).map((x,i)=>i+2<p.length?'L'+toward(x,p[i],8)+'Q'+x.join(' ')+' '+toward(x,p[i+2],8):'L'+x.join(' ')).join('')
 }
 
+// What belongs to a needed CI and is not needed itself. It is named below the map, so that nobody looks for it in vain.
+function notDrawn(box,name,left,go){
+ if(!left?.length)return
+ const el=add(box,'details','','beside');add(el,'summary','Not drawn · '+left.length)
+ add(el,'p','Nothing recorded says that '+name+' needs '+(left.length===1?'this CI. If it does':'these CIs. If it does')+', connect them with “depends on”.')
+ const all=add(el,'ul','','plain');for(const r of left){const row=add(all,'li');button(row,r.name,()=>go(r),'quiet');add(row,'small','“'+r.part+'” is part of “'+r.whole+'”')}
+}
 // The whole chain of one CI: what stops with it above, what it needs below, and a line for each link between two boxes that stand there.
 // o.choose: a press on a line. Returns what the page needs to know: which links are drawn, and what lies below.
 async function chainInLayers(box,g,key,edges,o){
@@ -190,5 +197,5 @@ async function chainInLayers(box,g,key,edges,o){
   }
  }
  draw();const watch=new ResizeObserver(()=>{if(map.isConnected)draw();else watch.disconnect()});watch.observe(map)
- return {links:new Set(drawn.map(e=>e.ref||edgeID(e))),below:down.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').sort((a,b)=>a.path.length-b.path.length)}
+ return {left:down.left,links:new Set(drawn.map(e=>e.ref||edgeID(e))),below:down.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').sort((a,b)=>a.path.length-b.path.length)}
 }

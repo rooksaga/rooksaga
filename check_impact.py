@@ -70,7 +70,21 @@ assert names(ask(album)["affected"]) == ["Booking"]
 def around(ref, way, code=200):
     r = client.get(f"/inventory/layers/{ref}?way={way}"); assert r.status_code == code, r.text
     return {l["name"]:[(x["name"],x["effect"]) for x in l["rows"]] for l in r.json()["layers"]} if code == 200 else None
-assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")],"Network":[("Dome network","unclear")]}, around(booking,"needs")
+assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")]}, around(booking,"needs")
+# What is only part of a needed machine, or a group that a needed CI belongs to, is named and not drawn. On its own map it stands.
+aside = lambda ref,way="needs":[(x["name"],x["part"],x["whole"]) for x in client.get(f"/inventory/layers/{ref}?way={way}").json()["left"]]
+flat = lambda ref:{n for rows in around(ref,"needs").values() for n,_ in rows}
+card, prints, first, second = item("Drawing card","Hardware component"), item("Print shop","Technical service"), item("Print shop north","Technical service"), item("Print shop south","Technical service")
+link(card,"part of",host); link(first,"part of",prints); link(second,"part of",prints)
+poster = item("Poster","Business service"); link(poster,"depends on",prints); link(poster,"depends on",machine)
+assert aside(booking) == [("Dome network","Rack host","Dome network"),("Drawing card","Drawing card","Rack host")] and aside(booking,"affects") == [], aside(booking)
+assert {"Print shop north","Print shop south"} <= flat(poster) and "Drawing card" not in flat(poster), "one of several members can do the work"
+assert {"Drawing card","Dome network"} <= flat(host) and aside(host) == [], "its own map shows everything"
+wall = item("Wall","Business service"); link(wall,"depends on",first); assert "Print shop" not in flat(wall) and aside(wall) == [("Print shop","Print shop north","Print shop")]
+draw = link(poster,"depends on",card); assert "Drawing card" in flat(poster) and "Drawing card" not in {x[0] for x in aside(poster)}, "what is needed is drawn"
+for x in (card,prints,first,second,poster,wall): save("item",action="life",ref=x,life="retired",anyway=True)
+assert aside(booking) == [("Dome network","Rack host","Dome network")], "what is retired is not named"
+
 assert ("Helper","no") in around(album,"needs")["Applications"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
 assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
 path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Rack host")["path"]
