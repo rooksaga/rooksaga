@@ -2,7 +2,7 @@
 async function countTasks(list){
  try{
   const open=(list||(await api('/tasks')).tasks||[]).filter(t=>t.mine&&!t.later).length
-  const tab=menuAreas().find(b=>b.dataset.area==='My tasks')
+  const tab=menuAreas().find(b=>b.dataset.area==='Today')
   if(tab){if(open)tab.dataset.count=open;else delete tab.dataset.count}
   return open
  }catch{return 0}
@@ -190,7 +190,7 @@ async function tasksView(root,note='',choice={}){
   // Of a task with many answers each answer is a step of its own.
   const steps=now.filter(t=>t.kind!=='question').flatMap(t=>t.cards?t.cards.map(c=>[t.key+'|'+c.id,{...t,cards:[c],title:c.question.replace(/ Is that right\?$/,'')}]):[[t.key,t]])
   const past=choice.past||[],left=steps.filter(([k])=>!past.includes(k)),asked=now.some(t=>t.kind==='question'),heading=$('main>h1')
-  body.replaceChildren();body.className='oneway';for(const x of document.querySelectorAll('main>.about,main>.pages'))x.remove()
+  body.replaceChildren();body.className='oneway';for(const x of document.querySelectorAll('main>.about,main>.pages,main>.sides'))x.remove()
   if(heading)heading.textContent=left.length?left.length===1?'The last one':left.length+' to go':past.length&&steps.length?'That was the last one':asked?'Some questions for you':'Nothing waits for you'
   if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}))
   if(left.length){
@@ -200,7 +200,7 @@ async function tasksView(root,note='',choice={}){
   }
   const skipped=steps.length;if(skipped)add(body,'p',skipped===1?'You skipped one. It still waits.':'You skipped '+skipped+'. They still wait.')
   questionsBox(add(body,'section'),text=>{message.textContent=text;return countTasks()})
-  const row=add(body,'div','','tools');if(skipped)button(row,'Look at '+(skipped===1?'it':'them')+' again',()=>again('',{one:true}));button(row,'Open Overview',()=>show('Overview'),skipped?'':'primary')
+  const row=add(body,'div','','tools');if(skipped)button(row,'Look at '+(skipped===1?'it':'them')+' again',()=>again('',{one:true}));button(row,'Back to Today',()=>show('Today'),skipped?'':'primary')
  }
  for(const t of shown.slice(0,choice.all?undefined:10))card(body,t)
  if(shown.length>10&&!choice.all)button(body,'Show all '+shown.length,()=>again('',{...choice,all:true}))

@@ -31,4 +31,4 @@ async function wallView(root){
  await draw()
  const again=setInterval(()=>{if(!root.isConnected)return clearInterval(again);if(!$('#fresh').hidden)return show('Wall');draw()},60000)
 }
-addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('wall'))show('Overview')})
+addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('wall'))show('Today')})

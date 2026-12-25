@@ -4,9 +4,9 @@
    "title": "My tasks",
    "says": "What needs a decision by you, and why it is yours. Nothing changes until you accept it."
   },
-  "Overview": {
-   "title": "Overview",
-   "says": "What needs you, what you look after, and what changed."
+  "Today": {
+   "title": "Today",
+   "says": "What does not work, what waits for you, and what changed."
   },
   "Items": {
    "title": "Configuration items",

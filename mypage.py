@@ -24,7 +24,7 @@ class Choices(BaseModel):
     zone: str | None = Field(default=None,max_length=64)
     look: Literal["","day","night"] | None = None
     overview: Literal["mine","everything","services"] | None = None
-    start: Literal["","Overview","My tasks","Inventory","Map","Knowledge"] | None = None
+    start: Literal["","Today","Overview","My tasks","Inventory","Map","Knowledge"] | None = None
 
     @field_validator("zone")
     @classmethod

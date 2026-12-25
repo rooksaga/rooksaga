@@ -243,12 +243,12 @@ Service questions are optional. With OpenRouter enabled, a confirmed request may
 
 Each connection can be read on a schedule: every hour, every 6 hours or once a
 day. It is off at first. Read the source once, then open "Settings of this
-source" under Evidence → Sources and turn it on. The approval belongs to that preview.
+source" under Settings → Tools, Sources and turn it on. The approval belongs to that preview.
 If the connection or a mapping changes, the schedule stops until an administrator
 previews and approves again. The order of the sources does not stop it.
 
 A scheduled run records what is new, needs review or is missing under "Recent
-runs". What it said stands under Evidence → Sources, only for reading. What needs
+runs". What it said stands under Settings → Tools, Sources, only for reading. What needs
 a decision comes to My tasks. An answer there reads the source again first. A scheduled run never changes the inventory and never calls a model. After failures
 it waits longer each time, up to one day. A restart loses nothing, and two
 workers never read the same connection at once.
@@ -475,7 +475,7 @@ a library to hide something.
 
 "Ideas or thanks" on an item, a connection or a published article takes an idea,
 a problem, a question or thanks. Everyone may send, also with the role that only
-reads. Feedback changes no record and proves nothing. It waits under Evidence,
+reads. Feedback changes no record and proves nothing. It waits under People,
 Feedback, and as a task for the person who looks after the record. Reviewers and
 administrators answer and set the stage. The sender sees every stage there, but
 not who set it. Guests and agents cannot send feedback yet.
@@ -665,7 +665,7 @@ a time, so an unreachable cluster does not hold up the others. Class mappings
 apply to all connections. An older build cannot read the new connection file,
 so remove the app and connect again after going back.
 
-In My tasks → Discovery preview each Proxmox connection. Check counts for partial ACLs.
+Under Settings → Tools, Discovery, preview each Proxmox connection. Check counts for partial ACLs.
 No scheduled sync, automatic creation, deletion or credential discovery runs.
 The cluster alias, resource type and native ID identify each observation.
 Guests keep their identity on host migration. A new name is asked about once
@@ -1020,7 +1020,7 @@ One checkmark in the app Loki logs, "Find applications in containers". It is off
 
 ## Public names
 
-A reverse proxy knows which names it answers for. It does not know where everybody else is sent. This app asks the public name service of Cloudflare, once a day, and shows the result under Evidence, Sources:
+A reverse proxy knows which names it answers for. It does not know where everybody else is sent. This app asks the public name service of Cloudflare, once a day, and shows the result under Settings, Tools, Sources:
 
 - Names that are left over. They are still public, although the tool no longer answers for them or the machine is retired.
 - Names that lead somewhere else than most of your names. That can be right.

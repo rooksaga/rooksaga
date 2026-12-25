@@ -22,7 +22,9 @@ The look says what matters: what something is, how sure we are, and what to do n
    | gaps | Unknown | Missing, or sources disagree |
 
    Use `sure(parent, kind, text)`. The map draws connections with the same patterns.
-8. **The menu has eight areas.** Pages of the current area stand below it. On small screens four areas stay at the bottom and the rest is behind More.
+8. **One question, one page.** There are five areas: Today, Inventory, Map, Knowledge and People. Settings open from the menu of the person. The pages of
+   the current area stand below it, and a page with more than one view shows them below its title. On small screens the five areas stay at the bottom, and
+   nothing is behind another button. A new page needs a question that no page answers yet. An address of a page that moved keeps working (`EARLIER`, `MOVED`).
 9. **Works from 320 px to a wall screen**, by day and night, with the keyboard, and with reduced movement.
 10. **Nothing comes from another server.** Fonts are in `fonts/`, with their licences.
 

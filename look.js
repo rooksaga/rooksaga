@@ -29,7 +29,7 @@ function findAnything(){
  const input=add(box,'input'),list=add(box,'div'),note=add(box,'p','CIs, articles, people, pages and terms');note.setAttribute('role','status')
  input.type='search';input.placeholder='Find anything';input.setAttribute('aria-label','Find anything');input.maxLength=100
  let asked=0,wait=null
- const pages=[...AREAS.flatMap(a=>groupsOf(a).flatMap(([,p])=>p).map(p=>[p,()=>openPage(a,p),a])),['Overview',()=>show('Overview'),''],['You',()=>show('You'),''],['Personal access',()=>show('Personal access'),'']]
+ const pages=[...AREAS.flatMap(a=>viewsOf(a).map(p=>[p,()=>openPage(a,p),a])),['You',()=>show('You'),''],['Personal access',()=>show('Personal access'),'']]
  const rows=()=>[...list.querySelectorAll('button')]
  function group(title,found,total){
   if(!found.length)return
@@ -68,10 +68,10 @@ addEventListener('keydown',e=>{
 })
 
 // Simple line drawings for the menu, in the same line as the logo of the project.
-const ICONS={'My tasks':'M3.5 10.5l4.300 4.500 8.700-10',Overview:'M3 3h5.500v5.500H3zM11.500 3H17v5.500h-5.500zM3 11.500h5.500V17H3zM11.500 11.500H17V17h-5.500z',
+const ICONS={Today:'M3 3h5.500v5.500H3zM11.500 3H17v5.500h-5.500zM3 11.500h5.500V17H3zM11.500 11.500H17V17h-5.500z',
  Inventory:'M3 6.500L10 3l7 3.500v7L10 17l-7-3.500zM3 6.500l7 3.500 7-3.500M10 10v7',Map:'M7 9l6-3.200M7 11l6 3.200M7 10a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 4.700a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 15.300a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z',
- Knowledge:'M10 5.500C8 4 5.500 3.500 2.500 3.500v12c3 0 5.500.500 7.500 2 2-1.500 4.500-2 7.500-2v-12c-3 0-5.500.500-7.500 2zM10 5.500v12',Evidence:'M4.500 2.500h7.500l3.500 3.500v11.500h-11zM7.500 9.500h5M7.500 13h5',
- People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',More:'M3.500 5.500h13M3.500 10h13M3.500 14.500h13',Find:'M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM13.500 13.500l4 4'}
+ Knowledge:'M10 5.500C8 4 5.500 3.500 2.500 3.500v12c3 0 5.500.500 7.500 2 2-1.500 4.500-2 7.500-2v-12c-3 0-5.500.500-7.500 2zM10 5.500v12',
+ People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',Find:'M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM13.500 13.500l4 4'}
 function icon(b,name,path=ICONS[name]){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path')
  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);b.prepend(svg)
@@ -153,40 +153,32 @@ function buildMenu(){
  for(const name of AREAS){
   const line=add(list,'li'),b=button(line,name,()=>{$('#msg').textContent='';show(name)})
   b.dataset.area=name;icon(b,name)
-  // Shown to administrators only. The server checks again.
+  // It opens from the menu of the person, and stands here only while somebody is in it.
   if(name==='Settings'){line.id='settings-tab';line.hidden=true}
  }
- const more=add(list,'li');more.id='more'
- const b=button(more,'More',()=>openMore(!$('nav').classList.contains('open')));b.setAttribute('aria-expanded','false');icon(b,'More')
 }
-function openMore(on){
- $('nav').classList.toggle('open',on)
- $('#more button').setAttribute('aria-expanded',on)
-}
-// [title of the group, its pages]. Groups without pages for this person disappear.
-function openArea(area,groups,page){
- openMore(false)
+const leadTo=(area,views)=>()=>{$('#msg').textContent='';openPage(area,views[0])}
+function openArea(area,view){
+ pageList=groupsOf(area)
  for(const b of menuAreas()){
   const on=b.dataset.area===area,old=b.parentElement.querySelector('.sub')
+  if(b.dataset.area==='Settings')b.parentElement.hidden=!on
   if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')
-  const key=JSON.stringify(groups)
+  const key=JSON.stringify(pageList)
   if(old&&(!on||old.dataset.key!==key))old.remove()
-  if(!on||!groups.length||old?.isConnected)continue
+  if(!on||pageList.length<2||old?.isConnected)continue
   const sub=add(b.parentElement,'ul','','sub');sub.dataset.key=key
-  for(const [title,pages] of groups){
-   if(title&&pages.length)add(add(sub,'li'),'small',title)
-   for(const name of pages)button(add(sub,'li'),titleOf(name),()=>{$('#msg').textContent='';openPage(area,name)}).dataset.page=name
-  }
+  for(const [name,views] of pageList)button(add(sub,'li'),name,leadTo(area,views)).dataset.page=views[0]
  }
- // An area behind “More” marks that button on small screens.
- const hidden=!['My tasks','Overview','Inventory','Map'].includes(area)&&AREAS.includes(area)
- if(hidden)$('#more button').setAttribute('aria-current','true');else $('#more button').removeAttribute('aria-current')
- pageList=groups.flatMap(([,pages])=>pages)
- markPage(page)
+ markPage(view)
 }
-function markPage(page){
- here=page||''
- for(const b of document.querySelectorAll('[data-page]'))if(b.dataset.page===here){b.setAttribute('aria-current','page');if(b.offsetParent&&b.closest('.pages,nav'))b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')
+function markPage(view){
+ here=view||''
+ const first=pageList.find(([,views])=>views.includes(here))?.[1][0]
+ for(const b of document.querySelectorAll('[data-page],[data-view]')){
+  const on=b.dataset.view?b.dataset.view===here:b.dataset.page===first
+  if(on){b.setAttribute('aria-current','page');if(b.offsetParent)b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')
+ }
  const title=$('main>h1'),about=$('main>.about');if(title)title.textContent=pageTitle()
  if(about)about.textContent=WORDS.pages[here||tab]?.says||''
 }
@@ -196,7 +188,7 @@ const pageTitle=()=>titleOf(here||tab)
 // A page that needs longer says so. It is never just empty.
 let patience=0
 function waiting(){
- const filled=()=>[...main.children].some(e=>!e.matches('h1,.pages,.about,.loading')&&e.innerText.trim())
+ const filled=()=>[...main.children].some(e=>!e.matches('h1,.pages,.sides,.about,.loading')&&e.innerText.trim())
  clearTimeout(patience)
  patience=setTimeout(()=>{
   if(filled())return
@@ -246,9 +238,10 @@ function glossary(root,wanted){
  search.oninput=draw;draw();if(wanted)go(wanted)
 }
 function pageRow(){
- if(pageList.length<2)return
- const bar=add(main,'div','','pages');bar.setAttribute('role','group');bar.setAttribute('aria-label',tab)
- for(const name of pageList)button(bar,titleOf(name),()=>{$('#msg').textContent='';openPage(tab,name)}).dataset.page=name
+ const row=(look,label)=>{const bar=add(main,'div','',look);bar.setAttribute('role','group');bar.setAttribute('aria-label',label);return bar}
+ if(pageList.length>1){const bar=row('pages',tab);for(const [name,views] of pageList)button(bar,name,leadTo(tab,views)).dataset.page=views[0]}
+ // A page with more than one view has them right below its title.
+ const [name,views=[]]=pageList.find(([,x])=>x.includes(here))||[]
+ if(views.length>1){const bar=row('sides',name);for(const v of views)button(bar,titleOf(v),leadTo(tab,[v])).dataset.view=v}
  markPage(here)
 }
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nav')?.classList.contains('open')){openMore(false);$('#more button').focus()}})
