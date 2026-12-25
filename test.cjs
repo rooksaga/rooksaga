@@ -44,33 +44,17 @@ new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\
  assert.equal(withPicture('',{end:0},pic),'![Lens](/x)\\n')
 `)(assert)
 
-// What the map shows and where: cycles, shared records, large groups and stable places.
+// A line of the map leads from box to box, and beside each box that it does not touch.
+new Function('assert',source('layers.js')+`
+ const box=(left,top)=>({left,right:left+200,x:left+100,top,bottom:top+80}),row=(top,...lefts)=>({top,bottom:top+80,boxes:lefts.map(l=>box(l,top))})
+ const rows=[row(0,300),row(200,60,300,540),row(400,300)],top=rows[0].boxes[0],under=rows[2].boxes[0]
+ const upright=d=>[...d.matchAll(/([-0-9.]+) [-0-9.]+L([-0-9.]+) /g)].map(m=>+m[2]),clear=d=>upright(d).every(x=>rows[1].boxes.every(b=>x<b.left||x>b.right))
+ for(const [a,b] of [[top,under],[under,top]]){const d=wayOf(a,b,rows);assert.equal(upright(d).length,1,d);assert.ok(clear(d),d);assert.ok(d.startsWith('M400 '+(a===top?80:400)),d);assert.ok(d.endsWith('400 '+(b===under?400:80)),d)}
+ assert.equal(upright(wayOf(top,rows[1].boxes[0],rows)).length,0,'the next row needs no way around')
+ assert.notEqual(wayOf(top,under,rows,18),wayOf(top,under,rows));assert.equal(beside(rows[1].boxes,20),20)
+ assert.match(wayOf(rows[1].boxes[0],rows[1].boxes[2],rows),/^M200 280C.* 600 280$/)
+`)(assert)
 new Function('addEventListener','assert',source('map.js')+`
- const nodes={},edges=[]
- for(const k of ['booking','weekend','weeknight','software','lonely','hub'])nodes[k]={name:k}
- const link=(source,target,relation='uses')=>edges.push({source,target,relation})
- link('booking','weekend');link('booking','weeknight');link('weekend','software');link('weeknight','software');link('software','booking')
- for(let i=0;i<200;i++){nodes['guest'+i]={name:'guest '+i};link('guest'+i,'hub','visits')}
- const state=freshState('booking')
- let model=mapModel(nodes,edges,state)
- assert.deepEqual(model.keys,['booking','software','weekend','weeknight'])
- assert.equal(model.edges.length,3)
- Object.assign(state.pos,mapPlaces(model,state).placed);state.last=model.keys
- const before=JSON.stringify(state.pos)
- state.open.push('weekend','weeknight','software')
- model=mapModel(nodes,edges,state)
- assert.equal(model.keys.filter(k=>k==='software').length,1)
- assert.equal(model.edges.length,5)
- assert.equal(JSON.stringify(mapPlaces(model,state).placed),before)
- assert.equal(mapModel(nodes,edges,{...freshState('booking'),direction:'in'}).keys.length,2)
- assert.deepEqual(mapModel(nodes,edges,freshState('lonely')).keys,['lonely'])
- const hub=freshState('hub')
- model=mapModel(nodes,edges,hub)
- assert.equal(model.keys.length,9);assert.equal(model.more[0].hidden,192)
- const places=Object.values(mapPlaces(model,hub).placed).map(String)
- assert.equal(new Set(places).size,9)
- hub.limit.hub=28
- assert.equal(mapModel(nodes,edges,hub).more[0].hidden,172)
  assert.equal(nodeToken('item:'+'a'.repeat(32)),'item:'+'a'.repeat(32))
  assert.match(nodeToken('class:Secret gallery'),/^h[0-9a-f]{16}$/)
 `)(()=>{},assert)

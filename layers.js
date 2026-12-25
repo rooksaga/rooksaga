@@ -30,8 +30,24 @@ function layerBoxes(box,layers,o){
 // The free place in a row of boxes that is nearest to x.
 function beside(boxes,x){const free=x=>boxes.every(b=>x<=b.left-10||x>=b.right+10);return free(x)?x:boxes.flatMap(b=>[b.left-12,b.right+12]).filter(free).sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))[0]??x}
 
+// The way of a line from one box to another. rows: all boxes that stand there, row by row from the top. shift: beside another line between the same two.
+function wayOf(a,b,rows,shift=0){
+ let d
+ if(b.top>=a.bottom||a.top>=b.bottom){
+  const down=b.top>=a.bottom,y=down?a.bottom:a.top,z=down?b.top:b.bottom;let x=a.x+shift,at_=y;d='M'+x+' '+y
+  const to_=(nx,ny)=>{const m=(ny-at_)/2;d+='C'+x+' '+(at_+m)+' '+nx+' '+(ny-m)+' '+nx+' '+ny;x=nx;at_=ny}
+  // A line that passes a row goes beside its boxes. Behind one it would look connected to it.
+  const passed=rows.filter(r=>down?r.top>=y&&r.bottom<=z:r.bottom<=y&&r.top>=z);if(!down)passed.reverse()
+  for(const r of passed){const want=x+(b.x+shift-x)*Math.min(1,Math.abs((r.top+r.bottom)/2-at_)/Math.max(1,Math.abs(z-at_))),nx=beside(r.boxes,want);to_(nx,down?r.top-4:r.bottom+4);at_=down?r.bottom+4:r.top-4;d+='L'+nx+' '+at_}
+  to_(b.x+shift,z)
+ }
+ else if(Math.min(Math.abs(b.left-a.right),Math.abs(a.left-b.right))<40)d=b.left>a.left?'M'+a.right+' '+(a.top+30+shift)+'L'+b.left+' '+(a.top+30+shift):'M'+a.left+' '+(a.top+30+shift)+'L'+b.right+' '+(a.top+30+shift)
+ else{const side=b.x>a.x?40:-40,p=a.x+side,q=b.x-side;d='M'+p+' '+a.bottom+'C'+p+' '+(a.bottom+24+shift)+' '+q+' '+(b.bottom+24+shift)+' '+q+' '+b.bottom}
+ return d
+}
+
 // The whole chain of one CI: what stops with it above, what it needs below, and a line for each link between two boxes that stand there.
-// o.choose: a press on a line. Returns what the page needs to know: which links are drawn, what lies below, and how to draw the lines again.
+// o.choose: a press on a line. Returns what the page needs to know: which links are drawn, and what lies below.
 async function chainInLayers(box,g,key,edges,o){
  const wait=add(box,'p','Loading…');wait.setAttribute('role','status')
  const id=key.slice(5);let up,down
@@ -68,17 +84,7 @@ async function chainInLayers(box,g,key,edges,o){
   for(const e of drawn){
    const from=boxes.get(e.source),to=boxes.get(e.target);if(from.hidden||to.hidden)continue
    const a=at(from),b=at(to),pair=[e.source,e.target].sort().join(),n=twice[pair]=(twice[pair]??-1)+1,shift=n*18
-   let d
-   if(b.top>=a.bottom||a.top>=b.bottom){
-    const down=b.top>=a.bottom,y=down?a.bottom:a.top,z=down?b.top:b.bottom;let x=a.x+shift,at_=y;d='M'+x+' '+y
-    const to_=(nx,ny)=>{const m=(ny-at_)/2;d+='C'+x+' '+(at_+m)+' '+nx+' '+(ny-m)+' '+nx+' '+ny;x=nx;at_=ny}
-    // A line that passes a row goes beside its boxes. Behind one it would look connected to it.
-    const passed=stand.filter(r=>down?r.top>=y&&r.bottom<=z:r.bottom<=y&&r.top>=z);if(!down)passed.reverse()
-    for(const r of passed){const want=x+(b.x+shift-x)*Math.min(1,Math.abs((r.top+r.bottom)/2-at_)/Math.max(1,Math.abs(z-at_))),nx=beside(r.boxes,want);to_(nx,down?r.top-4:r.bottom+4);at_=down?r.bottom+4:r.top-4;d+='L'+nx+' '+at_}
-    to_(b.x+shift,z)
-   }
-   else if(Math.min(Math.abs(b.left-a.right),Math.abs(a.left-b.right))<40)d=b.left>a.left?'M'+a.right+' '+(a.top+30+shift)+'L'+b.left+' '+(a.top+30+shift):'M'+a.left+' '+(a.top+30+shift)+'L'+b.right+' '+(a.top+30+shift)
-   else{const side=b.x>a.x?40:-40,p=a.x+side,q=b.x-side;d='M'+p+' '+a.bottom+'C'+p+' '+(a.bottom+24+shift)+' '+q+' '+(b.bottom+24+shift)+' '+q+' '+b.bottom}
+   const d=wayOf(a,b,stand,shift)
    const clear=rows.get(e.source.slice(5)).effect!=='unclear'&&rows.get(e.target.slice(5)).effect!=='unclear',g_=svg(paths,'g',{role:'button',tabindex:0,'aria-label':sentence(g,e),'data-edge':edgeID(e),'data-from':e.source,'data-to':e.target,class:'link '+(edgeSure(e)||'plain')+(clear?'':' open')})
    svg(g_,'title',{}).textContent=sentence(g,e);svg(g_,'path',{d,class:'line','marker-end':'url(#arrow'+(clear?'':'-open')+')'});svg(g_,'path',{d,class:'hit'})
    g_.onclick=()=>o.choose(e);g_.onkeydown=x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();o.choose(e)}}
