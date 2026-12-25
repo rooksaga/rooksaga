@@ -780,6 +780,18 @@ async function answers(b){
  await visit(made.player);want(await p.locator('.itemhead a.primary:text-is("Open music.example.org")').count()===1&&await p.locator('main .primary:visible').count()===1,'a program does not offer to open it');want(!(await gaps()).join().includes('Where it stands'),'asks a program for a place');want(!(await gaps()).join().includes('copied'),'asks a program for a copy of its own')
  await visit(made.music);want(await p.locator('.itemhead a.primary:text-is("Open music.example.org")').count()===1,'a service does not lead to its program');want(/Star player[\s\S]*Music box[\s\S]*Dome computer/.test(await p.locator('.chain').innerText()),'does not go down to the machine')
  await visit(made.hub);want((await facts()).join()==='Address,Model','a network device leads with '+await facts());want((await gaps()).join().includes('What it is for'),'takes the words of a tool for a purpose')
+ // Nobody watches a service itself. What it needs says how it probably is, and the page never claims more.
+ const near=(k,name,state='working',says='Running')=>({item:made[k],name,how:'it needs this',needed:true,state,says,since:null,readings:{},notes:[],messages:[],settled:[],by:''})
+ for(const [says,state,rows] of [['Should work','working',[near('box','Music box'),near('dome','Dome computer')]],['Probably does not work','problem',[near('box','Music box','off','Switched off')]]]){
+  await p.route('**/inventory/live/'+made.music,r=>r.fulfill({json:{sources:[{provider:'proxmox',connection:'',title:'Club machines',slow:0}],seconds:30}}))
+  await p.route('**/inventory/live/'+made.music+'/proxmox*',r=>r.fulfill({json:{provider:'proxmox',connection:'',title:'Club machines',at:new Date().toISOString(),error:'',item:null,hint:'',around:rows}}))
+  await p.route('**/inventory/concluded/'+made.music,r=>r.fulfill({json:{state,says,why:'What it stands on: Music box.',parts:[{item:made.box,name:'Music box'}],sure:'inferred'}}))
+  await visit(made.music);await p.locator('.answers .big.inferred:text-is("'+says+'")').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
+  const now=await p.locator('.answers .live').first().innerText().catch(()=>p.locator('.answers').innerText());want(now.includes('Concluded')&&now.includes('Music box')&&!/\bWorks\b/.test(now),'does not mark a conclusion: '+now.slice(0,160))
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/answers-'+state+'.png',fullPage:true})
+  await p.unrouteAll()
+ }
+ await visit(made.hub)
  // Nothing is lost: what stood on the page is one press away.
  for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text("'+title+'"))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
  await p.click('.itemhead button:text-is("More")');for(const text of ['Show on the map','Ideas or thanks'])want(await p.locator('.itemhead button:text-is("'+text+'")').isVisible(),text+' is missing behind More')

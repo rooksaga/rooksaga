@@ -42,7 +42,7 @@ const HOW={working:'Works',warning:'Needs a look',problem:'Does not work',off:'S
 function liveView(box,ref,neighbours=null){
  const head=add(box,'div','','live');add(head,'h2','Right now')
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
- let parts=[],wait=30,facts=[],meant=null,window_=null,demand=[],versions=[]
+ let probably=null,parts=[],wait=30,facts=[],meant=null,window_=null,demand=[],versions=[]
  const from=who=>[...new Set(who)].join(', ')
  const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+measure.words(a.says),a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
  function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
@@ -55,8 +55,10 @@ function liveView(box,ref,neighbours=null){
   const lead=knows[0]
   if(neighbours){
    const best=knows.find(p=>HOW[p.answer.item.state])?.answer.item,rests=best?.state==='off'&&(best.planned||window_||meant&&!meant.on)
-   add(state,'p',best?(rests?'Resting':HOW[best.state]):waiting.length?'Asking…':'Not known','big '+(best?rests?'rests':best.state:''))
+   add(state,'p',best?(rests?'Resting':HOW[best.state]):probably?probably.says:waiting.length?'Asking…':'Not known','big '+(best?rests?'rests':best.state:probably?'inferred '+probably.state:''))
   }
+  // Nobody looked at it. What it needs says something, and that is marked as a conclusion.
+  if(probably&&!lead){if(!neighbours)add(state,'p',probably.says,'now '+probably.state);add(state,'p',probably.why);sure(state,'inferred','Concluded')}
   if(lead){
    // Tools that agree share a line. The one that says how long comes first.
    const says=[];for(const p of [...knows].sort((a,b)=>!!b.answer.item.readings.uptime_seconds-!!a.answer.item.readings.uptime_seconds)){const a=p.answer.item,had=says.find(x=>x.state===a.state);if(had)had.who.push(p.source.title);else says.push({state:a.state,text:line(a),who:[p.source.title]})}
@@ -64,7 +66,7 @@ function liveView(box,ref,neighbours=null){
    for(const x of says){const p=add(state,'p',x.text+' ','now '+x.state);add(p,'small',from(x.who))}
    for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',p.source.title)}
    for(const p of knows)for(const m of p.answer.item.settled||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',p.source.title+' · acknowledged there')}
-  }else add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':parts.length?'No connected tool knows this CI. That does not mean that it works.':'No connected tool can answer for this CI.')
+  }else if(!probably)add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':parts.length?'No connected tool knows this CI. That does not mean that it works.':'No connected tool can answer for this CI.')
   if(window_)add(state,'p',(lead?.answer.item.says?.startsWith('In maintenance')?'':measure.words(window_.says)+' · ')+window_.why+(window_.of.length?' · because of '+window_.of.join(', '):''),window_.running?'':'tag')
   if(demand.length)add(state,'p','Operating times · On demand'+(demand.some(x=>x.item===ref)?'':' · because of '+demand.map(x=>x.name).join(', ')))
   // When it is meant to run, and who decides that: itself, or something that it needs.
@@ -110,6 +112,7 @@ function liveView(box,ref,neighbours=null){
   // One that took long is asked again only by a person. The first time also reads the addresses, so it does not count.
   p.slow=!!p.shown&&Date.now()-p.asked>4000;p.shown=true;p.busy=false
   draw()
+  if(!parts.some(x=>x.busy||x.answer?.item)&&parts.some(x=>x.answer?.around.length)){const now=await api('/inventory/concluded/'+encodeURIComponent(ref)).catch(()=>null);if(JSON.stringify(now)!==JSON.stringify(probably)){probably=now;draw()}}
  }
  function start(p){p.asked=Date.now();return ask(p)}
  ;(async()=>{
