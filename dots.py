@@ -270,6 +270,17 @@ def stored(db, tenant):
     return result
 
 
+def opened(state, facts):
+    """Where people open each CI: what is written down, and what a tool sees now. The model says which attributes open something."""
+    opens = [k for k,entry in LIST.items() if entry.get("opens")]
+    result = {}
+    for key,item in state["item"].items():
+        said = [item["fields"].get(k) for k in opens]+[f["value"] for f in facts.get(key,[]) if f["attribute"] in opens and f["state"] == "seen"]
+        if names := {readable(n.strip()) for v in said if isinstance(v,str) for n in v.split(",") if n.strip()}:
+            result[key] = sorted(names,key=str.casefold)
+    return result
+
+
 def changes(state, found, before, titles, unread):
     """Only what is new or different since the last reading."""
     now, result = reported(found), []
