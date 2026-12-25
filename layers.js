@@ -13,8 +13,8 @@ function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[ki
 
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
 function addressBox(list,r,press){
- const el=add(list,'div','','box sites'),names=webNames(r.of.opens);button(el,r.of.name,()=>press('item:'+r.of.item),'quiet').setAttribute('aria-label','Go to '+r.of.name);icon(el,'',TELLS.opens);add(el,'small',addressCount(names.length))
- const all=add(el,'div'),rows=names.map((x,i)=>{const a=webLink(all,x);a.hidden=i>=r.most;return a})
+ const el=add(list,'div','','box sites'),names=webNames(r.of.opens);button(el,r.of.name,()=>press('item:'+r.of.item),'quiet').setAttribute('aria-label','Go to '+r.of.name);icon(el,'',TELLS.opens);add(el,'small',addressCount(names.length,r.of.cdn))
+ const all=add(el,'div'),some=r.of.cdn?.length<names.length?r.of.cdn:[],rows=names.map((x,i)=>{const a=webLink(all,x);if(some.includes(x))add(a,'small','CDN');a.hidden=i>=r.most;return a})
  if(names.length>r.most){const more=button(el,'Show '+(names.length-r.most)+' more',()=>{for(const a of rows)a.hidden=false;more.remove();rows[r.most].focus()},'quiet')}
  return el
 }
@@ -68,7 +68,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove()
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
- rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices})
+ rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
  const open=[...rows.values()].filter(r=>webNames(r.opens||[]).length),SITES='Websites and access'
  for(const r of open)rows.set('sites:'+r.item,{item:'sites:'+r.item,name:r.name,effect:r.effect,in:SITES,of:r,most:open.length>1?2:6})

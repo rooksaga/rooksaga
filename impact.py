@@ -123,6 +123,31 @@ def needs(state, ref):
     return {k:p for k,p in paths.items() if k != ref}, unclear, {k:p for k,p in helped if k not in paths and k not in unclear}
 
 
+def way_in(state, paths, unclear, alone=()):
+    """Everything that receives visitors before they arrive, up to the outermost, such as the content network in front of a proxy.
+
+    needs() knows the last step before each machine. This one goes on from there. alone: the CIs whose names all lead past an outside
+    service. Their proxy serves others through it, and drawn here it would be wrong."""
+    before = {}
+    for key,edge in state["relation"].items():
+        if edge["active"] and edge["name"] == "routes-to" and not retired(state,edge["subject"]):
+            before.setdefault(edge["target"],[]).append((key,edge))
+    result = {}
+    for ref,path in sorted(paths.items(),key=lambda p:len(p[1])):
+        queue, seen = [(ref,path)], {ref}
+        for current,steps in queue:
+            for key,edge in sorted(before.get(current,[]),key=lambda x:x[0]):
+                front = edge["subject"]
+                outside = "Service" in parents(state["class"],state["item"][front]["category"])
+                if front in seen or current != ref and outside and ref in alone:
+                    continue
+                seen.add(front)
+                queue.append((front,steps+[(key,edge)]))
+                if front not in paths and front not in unclear:
+                    result.setdefault(front,steps+[(key,edge)])
+    return result
+
+
 def hanging(state):
     """How many CIs stop with each one, directly or through others."""
     above, count = {}, {}
@@ -138,7 +163,7 @@ def hanging(state):
     return count
 
 
-def layers(state, ref, way, outages=None, opens=None, devices=None):
+def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items = state["item"]
     if way == "affects":
@@ -149,15 +174,17 @@ def layers(state, ref, way, outages=None, opens=None, devices=None):
                  for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and SPREAD.get(e["name"]) == "no" and e["target"] not in {r["item"] for r in rows}]
         note = told["note"]
     else:
+        yes, unclear, helped = needs(state,ref)
+        unclear |= way_in(state,{ref:[]}|yes,unclear,alone)
         rows = [dict(item=k,name=items[k]["name"],category=items[k]["category"],state=state_of(items[k]),effect=e,
                      path=[dict(link=key,subject=x["subject"],label=x["label"],target=x["target"]) for key,x in path])
-                for e,part in zip(("yes","unclear","no"),needs(state,ref)) for k,path in part.items()]
+                for e,part in zip(("yes","unclear","no"),(yes,unclear,{k:p for k,p in helped.items() if k not in unclear})) for k,path in part.items()]
         note = "What it needs, as far as confirmed links say so." if any(r["effect"] == "yes" for r in rows) else "No confirmed link says what it needs. That is not proof that it needs nothing."
     found = {}
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
     order, stops = {"yes":0,"unclear":1,"no":2}, hanging(state)
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]))
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
@@ -172,6 +199,7 @@ def register_impact(app, identity, connect):
     from dots import opened, stored
     from outages import often
     from owned import behind, records, uses
+    from public_names import alone, through, told
 
     @app.get("/inventory/landscape")
     def everything(user=Depends(identity)):
@@ -191,7 +219,8 @@ def register_impact(app, identity, connect):
     def around(ref:str,way:Literal["needs","affects"]="needs",user=Depends(identity)):
         with connect() as db:
             state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
-            devices = behind(records(db,user.tenant),uses(db,user.tenant))
+            devices, ways = behind(records(db,user.tenant),uses(db,user.tenant)), told(db,user.tenant,state)
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
-        return layers(state,ref,way,outages,opened(state,facts),devices)
+        opens = opened(state,facts)
+        return layers(state,ref,way,outages,opens,devices,alone(ways),through(opens,ways))

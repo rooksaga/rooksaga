@@ -101,6 +101,21 @@ def told(db, tenant, state):
             for n,r in sorted(known(db,tenant,state).items()) if r["answers"] and lifecycle(state["item"][r["item"]]) not in ("retired","archived")]
 
 
+def alone(ways):
+    """The CIs whose names all lead past a content network, as a tool says. Where nobody can say it, nothing is left out."""
+    seen = {}
+    for w in ways:
+        seen.setdefault(w["item"],set()).add(w["cdn"])
+    return {k for k,v in seen.items() if v == {"no"}}
+
+
+def through(opens, ways):
+    """Of the addresses under which people open a CI those that a content network receives first."""
+    behind = {w["name"] for w in ways if w["cdn"] == "yes"}
+    name = lambda x:host(urlsplit(x if "://" in x else "//"+x).hostname)
+    return {k:some for k,all_ in opens.items() if (some := [x for x in all_ if name(x) in behind])}
+
+
 def answers(db, tenant):
     """The last good answer for each name, and the last one of all."""
     good = {r["name"]:r for r in db.execute("SELECT DISTINCT ON (name) * FROM name_answer WHERE tenant=%s AND problem='' ORDER BY name,id DESC",(tenant,)).fetchall()}
