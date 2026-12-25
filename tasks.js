@@ -59,6 +59,7 @@ async function tasksView(root,note='',choice={}){
  const shown=now.filter(t=>t.kind!=='question'&&(!choice.kind||t.kind===choice.kind))
  if(!d.person)add(body,'p',d.manager?'Your sign-in is not connected to a user record yet, so you see only what administrators get.':'Your sign-in is not connected to a user record yet. An administrator does this on the People page. Until then no task can reach you.','guidance')
  const tools=add(body,'div','','tools')
+ if(shown.length>1)button(tools,'One after another',()=>again('',{one:true}))
  if(kinds.length>1){
   const pick=add(add(tools,'label','Show'),'select')
   add(pick,'option','Everything · '+now.length).value=''
@@ -101,7 +102,7 @@ async function tasksView(root,note='',choice={}){
  }
  function proposed(el,t,said){
   const [extra,other]=others(t)
-  proposalCard(el,asked[t.key],{boss:asked[t.key].may,titled:false,done:async(text,answers)=>{savedLine(el,text,answers,again);await countTasks()}})
+  proposalCard(el,asked[t.key],{boss:asked[t.key].may,titled:false,done:async(text,answers)=>{if(choice.one)return next(text,answers);savedLine(el,text,answers,again);await countTasks()}})
   el.append(extra);rest(extra,t,said,other)
  }
  // Kinds with a list of their own. It opens inside of the task, and the task goes when the list is empty.
@@ -109,6 +110,7 @@ async function tasksView(root,note='',choice={}){
   const [extra,other]=others(t),box=add(el,'details','','cards'),body=add(box,'div','','decide');box.prepend(add(document.createElement('div'),'summary','Decide here'))
   body.tell=n=>{if(n===0&&box.dataset.read)countTasks()}
   box.ontoggle=()=>{if(box.open&&!box.dataset.read){box.dataset.read='1';INSIDE[t.key](body)}}
+  if(choice.one)box.open=true
   if(!d.manager&&t.key!=='same:evidence')box.remove(),add(el,'small','An administrator decides this.')
   el.append(extra);rest(extra,t,said,other)
  }
@@ -118,6 +120,7 @@ async function tasksView(root,note='',choice={}){
   let left=t.cards.length
   // The others of this list still wait, so the task is a new version of itself.
   const saved=async(at,text,answers)=>{
+   if(choice.one)return next(text,answers)
    savedLine(at,text,answers,again)
    if(--left<=0)extra.remove()
    try{const now=(await api('/tasks')).tasks;countTasks(now);t.version=now.find(x=>x.key===t.key)?.version||t.version}catch{}
@@ -179,6 +182,25 @@ async function tasksView(root,note='',choice={}){
   const wait=add(row,'select');wait.setAttribute('aria-label','Later')
   for(const [text,days] of [['Later …',0],['Tomorrow',1],['In a week',7],['In a month',30]])add(wait,'option',text).value=days
   wait.onchange=()=>{if(+wait.value)act('Hidden until then. A due date does not move.',()=>send('later',measure.dayIn(+wait.value)))()}
+ }
+ // One after another. Each decision leads to the next one, and the last one can be taken back.
+ function next(text,answers){return again('',{...choice,saved:{text,answers}})}
+ if(choice.one)return oneByOne()
+ function oneByOne(){
+  // Of a task with many answers each answer is a step of its own.
+  const steps=now.filter(t=>t.kind!=='question').flatMap(t=>t.cards?t.cards.map(c=>[t.key+'|'+c.id,{...t,cards:[c],title:c.question.replace(/ Is that right\?$/,'')}]):[[t.key,t]])
+  const past=choice.past||[],left=steps.filter(([k])=>!past.includes(k)),asked=now.some(t=>t.kind==='question'),heading=$('main>h1')
+  body.replaceChildren();body.className='oneway';for(const x of document.querySelectorAll('main>.about,main>.pages'))x.remove()
+  if(heading)heading.textContent=left.length?left.length===1?'The last one':left.length+' to go':past.length&&steps.length?'That was the last one':asked?'Some questions for you':'Nothing waits for you'
+  if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}))
+  if(left.length){
+   const [key,t]=left[0];card(body,t)
+   const row=add(body,'div','','tools');button(row,INSIDE[t.key]?'Next':'Skip',()=>again('',{...choice,saved:null,past:[...past,key]}));button(row,'All as a list',()=>show('My tasks'),'quiet')
+   return scrollTo(0,0)
+  }
+  const skipped=steps.length;if(skipped)add(body,'p',skipped===1?'You skipped one. It still waits.':'You skipped '+skipped+'. They still wait.')
+  questionsBox(add(body,'section'),text=>{message.textContent=text;return countTasks()})
+  const row=add(body,'div','','tools');if(skipped)button(row,'Look at '+(skipped===1?'it':'them')+' again',()=>again('',{one:true}));button(row,'Open Overview',()=>show('Overview'),skipped?'':'primary')
  }
  for(const t of shown.slice(0,choice.all?undefined:10))card(body,t)
  if(shown.length>10&&!choice.all)button(body,'Show all '+shown.length,()=>again('',{...choice,all:true}))

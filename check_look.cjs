@@ -573,6 +573,16 @@ async function habits(b){
   await bundle.locator('button:text-is("Accept all 3")').click();await p.waitForTimeout(300);if(sentCards[3]?.replies.length!==3)say('My tasks','does not accept all three')
   await p.locator('.saved button').first().click();await p.waitForTimeout(400);if(sentCards[4]?.answers?.[0]!==7||!(await p.locator('main').innerText()).includes('Taken back'))say('My tasks','Undo does not work')
   await p.locator('summary:has-text("Decided in the last days")').click();if(!(await p.locator('.lately').innerText()).includes('“Gate” is updated.'))say('My tasks','does not show what was decided')
+  // One after another: the next one comes by itself, a skipped one waits, and the last answer can be taken back.
+  pile=[errand('one','Update “Archive” with 3 changes?',[{...archive,version:'v-c'}]),errand('many','Update 3 CIs with what Rack says now?',['north','south','west'].map(n=>deck('m'+n,'details','Update “'+n+'” with 1 new detail?',{item:n,values:[{attribute:'mac',before:null,after:'02:00:00:00:00:01'}]})))]
+  await p.route('**/tasks/answer',r=>{const {replies:[a]}=r.request().postDataJSON();pile=pile.map(t=>({...t,cards:t.cards.filter(c=>c.id!==a.card)})).filter(t=>t.cards.length);return r.fulfill({json:{said:'“'+a.card+'” is saved.',answers:[8]}})})
+  await p.evaluate(()=>show('My tasks',{one:true}));const at=async(title,text)=>{await p.locator('main h1:text-is("'+title+'")').waitFor({timeout:4000}).catch(()=>say('One after another','does not say '+title));if(text&&!(await p.locator('main').innerText()).includes(text))say('One after another','does not show '+text)}
+  await at('4 to go','Archive');if(await p.locator('main article').count()!==1)say('One after another','shows more than one');for(const x of await p.evaluate(look))say('One after another',x);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one-'+width+'.png'})
+  await p.click('main button:text-is("Accept")');await at('3 to go','“a” is saved.');if(!(await p.locator('main').innerText()).includes('Update “north”'))say('One after another','does not go on by itself');if(!await p.locator('.saved button:text-is("Undo")').count())say('One after another','has no way back');for(const x of await p.evaluate(look))say('One after another · 2',x)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one-next-'+width+'.png'})
+  await p.click('main button:text-is("Skip")');await at('2 to go','Update “south”');await p.click('main button:text-is("Accept")');await at('The last one','Update “west”');await p.click('main button:text-is("Accept")');await at('That was the last one','You skipped one. It still waits.');for(const x of await p.evaluate(look))say('One after another · end',x)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one-end-'+width+'.png'})
+  await p.click('main button:text-is("Look at it again")');await at('The last one','Update “north”');await p.click('main button:text-is("All as a list")');await at('My tasks')
   for(const u of ['**/tasks','**/tasks/answer','**/tasks/undo'])await p.unroute(u)
  }
  // A proposal of an assistant has the same card: now, afterwards, a change by the person, and a no with a reason. The other kinds open where they are.
