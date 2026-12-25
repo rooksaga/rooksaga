@@ -1073,6 +1073,11 @@ async function goesOn(b){
   await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
   const card=p.locator('main article:has(h2:text-is("'+name+'"))'),keep=card.locator('button:text-is("Keep it for another year")');await keep.waitFor().catch(()=>say('Contract task '+width,'has no button that answers it'))
   if(!/cancel it with Pigeon Post/.test(await card.innerText()))say('Contract task '+width,'does not say how it ends')
+  // On its own page too: one press, then the button is gone.
+  const other='Dome news page '+width;made.push(other);await save(other,{renews_on:on(10),renew_months:12});await p.evaluate(async n=>show('Inventory','Contracts',(await api('/owned')).contracts.find(c=>c.name===n).record),other)
+  const there=p.locator('main button:text-is("Keep it for another year")');await there.click();await p.locator('main:has-text("Done, nothing more to do. It goes on until")').waitFor().catch(()=>say('Contract '+width,'does not say that it is done'));if(await there.count())say('Contract '+width,'offers to move the date once more')
+  for(const x of await p.evaluate(look))say('Contract '+width,x);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/done-'+width+'.png'})
+  await p.evaluate(()=>show('My tasks'));await keep.waitFor()
   if(await p.locator('main:has-text("Dome line")').count())say('Contract task '+width,'asks about a contract that renews every month')
   for(const x of await p.evaluate(look))say('Contract task '+width,x)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/keep-'+width+'.png'})

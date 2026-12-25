@@ -291,6 +291,11 @@ def todo(r, what):
             "Payment method ends":"Open it and press Edit. Enter how it is paid from then on."}.get(what,"Open it, press Edit, and enter what is right now.")
 
 
+def answer(r, today):
+    """The button on the page of a contract. Only while a date is near, so that a second press does not move it once more."""
+    return goes_on(r) if any(d["what"] in MOVES and d["on"] <= today+timedelta(days=SOON) for d in dates(r,today)) else ""
+
+
 def waiting(db, tenant, today):
     """Decisions about contracts and devices that are due within a month."""
     from articles import directory
@@ -593,7 +598,7 @@ def register_owned(app, identity, connect):
                              place_name=state["place"].get(r["place"],{}).get("name"),dates=dates(r,today))
             else:
                 known, idle = relies(state,everything,used,r,cache)
-                shown.update(services=known,idle=idle,cancel_by=cancel_by(r),goes_on=goes_on(r) if boss else "",dates=[d for d in dates(r,today) if boss or d["what"] != "Payment method ends"],
+                shown.update(services=known,idle=idle,cancel_by=cancel_by(r),goes_on=answer(r,today) if boss else "",dates=[d for d in dates(r,today) if boss or d["what"] != "Payment method ends"],
                              pays=[dict(p,name=(everything.get(p["ref"]) or {}).get("name") if p["kind"] == "asset" else state["item"].get(p["ref"],{}).get("name")) for p in r["pays_for"]])
                 shown.pop("payment_ends",None) if not boss else None
                 help_ = contracts.shown(r,entries,me,boss)

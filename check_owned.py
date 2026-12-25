@@ -135,6 +135,7 @@ for name,n in (("Monthly soon",3),("Monthly before",-40)):
 # The task says how it ends, and carries the answer. One without a renewal to move does not offer it.
 contract("Rent",renews_on=on(9),renewal="by hand"); contract("Short",renews_on=on(9),renewal="prepaid",renew_months=None); contract("Gone",renewal="none",renews_on=None,renew_months=None,end=on(4))
 assert task("Mailboxes")["goes_on"] == "Keep it for another year" and "Keep it, or cancel it with" in task("Mailboxes")["ask"]
+assert rows("contracts")["Mailboxes"]["goes_on"] == "Keep it for another year" and rows("contracts")["Yearly"]["goes_on"] == ""
 assert task("Rent")["goes_on"] == "It is renewed for another year" and task("Short")["goes_on"] == task("Gone")["goes_on"] == "" and "set it to ended" in task("Gone")["ask"]
 call("POST","/owned/contracts/"+task("Rent")["record"]+"/keep",dict(revision=task("Rent")["revision"])); assert task("Rent") is None
 assert "goes_on" not in rows("contracts","Altair")["Mailboxes"] or not rows("contracts","Altair")["Mailboxes"]["goes_on"]
