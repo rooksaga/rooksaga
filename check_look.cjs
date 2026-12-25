@@ -749,7 +749,7 @@ async function habits(b){
   await near.click();if(!await there(next))say('Map','one tap does not walk to '+next)
   if(await open()!==next)say('Map','the details of '+next+' are not open')
   await p.goBack();if(!await there(began))say('Map','Back does not return to '+began)
-  await near.focus();await p.keyboard.press('Enter');if(!await there(next))say('Map','Enter does not walk')
+  await near.evaluate(b=>(b.querySelector('.press')||b).focus());await p.keyboard.press('Enter');if(!await there(next))say('Map','Enter does not walk')
  }
  p.off('request',watch);if(wrote)say('Map','a tap wrote something')
  // A person types what runs on a machine. Known programs join at once, the unknown one gets its questions with the only service chosen.
