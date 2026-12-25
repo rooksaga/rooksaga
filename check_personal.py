@@ -326,7 +326,17 @@ async def main():
             # For a CI that exists, only what is missing. One device for each CI, and no serial number twice.
             add = lambda **v:ask(mine,"propose_together",**(dict(reason="It is ours",evidence="Said in the talk",ci=tent,revision=rev(tent),asset=dict(name="Tent box",kind="Computer")) | v))
             assert "device behind this CI already" in await add(ci=store_,revision=rev(store_)) and "serial number already" in await add(asset=dict(name="Again",kind="Storage",serial="s-77"))
-            small_ = await add(); assert small_["what"] == "Add to Tent: asset" and small_["card"] is True and (await press(small_))["outcome"] == "accepted" and box()["Tent box"]["item"] == tent
+            small_ = await add(); assert small_["what"] == "Add to Tent: asset" and small_["card"] is True
+            # The same device again, once with a price and once with nothing new. After the first yes only the price is a question.
+            tentbox = lambda **v:dict(dict(name="Tent box",kind="Computer",model="T-1"),**v); better_ = await add(asset=tentbox(price="12",currency="EUR",seller="Corner shop")); again_ = await add(asset=tentbox(kind="Storage",model=""))
+            assert (await press(small_))["outcome"] == "accepted" and box()["Tent box"]["item"] == tent
+            left_ = {p["id"]:p for p in page(SKY,"GET","/proposals")["open"]}; assert again_["proposal"] not in left_ and left_[better_["proposal"]]["what"] == "Add to Tent: details of the asset", left_
+            assert not any(again_["proposal"] in t["key"] for t in page(SKY,"GET","/tasks")["tasks"]) and "recorded already" in str(await ask(mine,"get_proposal",id=again_["proposal"]))
+            lines = [r[:2] for r in left_[better_["proposal"]]["rows"]]; assert ["Asset","Tent box · recorded already"] in lines and ["Price","12.00 EUR"] in lines and ["Model","T-1"] in lines and "only what it lacks" in str(left_[better_["proposal"]]["warn"]), lines
+            seen_ = page(SKY,"GET","/waiting/"+better_["proposal"]); page(SKY,"POST","/waiting/"+better_["proposal"],dict(outcome="accepted",seen=seen_["seen"])); own_ = box()["Tent box"]
+            assert (own_["amount"],own_["currency"],own_["supplier"],own_["model"],own_["kind"],own_["item"],own_["revision"]) == (1200,"EUR","Corner shop","T-1","Computer",tent,2) and len([a for a in box() if a == "Tent box"]) == 1, own_
+            # What is recorded is never overwritten this way.
+            assert "change the asset itself" in await add(asset=tentbox(price="15",currency="EUR")) and "nothing of this is missing" in await add(asset=tentbox()) and box()["Tent box"]["amount"] == 1200
             # Something there already is asked about on the page. Without a CI it stays in stock.
             like = await ask(mine,"propose_together",reason="A second one",evidence="Said",asset=dict(name="Spare box",kind="Storage",model="b-9")); assert "exists already: Shelf box 9" in like["warn"] and like["card"] is False and like["what"] == "New asset: Spare box"
             page(SKY,"POST","/waiting/"+like["proposal"],dict(outcome="accepted",seen=like["seen"])); assert (box()["Spare box"]["state"],box()["Spare box"]["item"]) == ("in stock",None)

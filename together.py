@@ -121,6 +121,31 @@ def package(item, new, asset, links, article, reason, contract=None):
                 links=[dict(name=l.relationship,ci=l.ci,starts_there=l.starts_there) for l in links],article=article.model_dump() if article else None)
 
 
+# What a device that is recorded already can still lack. The label, and what belongs to the value.
+LACKS = dict(maker=("Maker",()),model=("Model",()),serial=("Serial number",()),bought_on=("Bought",()),supplier=("Seller",()),amount=("Price",("currency",)),warranty_until=("Warranty until",("warranty_from",)))
+
+
+def recorded(db, tenant, c):
+    """The suggestion, and what is known about its device by now. It can have been recorded since, so that only a part of it is news."""
+    if c["kind"] != KIND or not c["asset"] or not c["item"]:
+        return c
+    row = owned.in_place(owned.records(db,tenant),owned.uses(db,tenant),c["item"])
+    if not row:
+        return c
+    a, alike = c["asset"], lambda k:a[k] and str(row[k] or "").strip().casefold() == str(a[k]).strip().casefold()
+    has = lambda x:x not in (None,"")
+    lacks = [k for k in LACKS if has(a[k]) and not has(row[k])]
+    # Two texts for the same maker or model are no contradiction. Two numbers or days are.
+    other = [k for k in ("serial","bought_on","amount","warranty_until") if has(a[k]) and has(row[k]) and any(str(row[f]).casefold() != str(a[f]).casefold() for f in (k,*LACKS[k][1]))]
+    return dict(c,device=dict(row=row,same="serial" not in other and any(alike(k) for k in ("name","model","serial")),lacks=lacks,other=other))
+
+
+def overtaken(db, tenant, c):
+    """Everything in it is recorded already, so nobody has to decide anything."""
+    d = recorded(db,tenant,c).get("device")
+    return bool(d and d["same"] and not d["lacks"] and not d["other"] and not (c["links"] or c["article"] or c.get("contract")))
+
+
 def involved(c):
     return list(dict.fromkeys([*([c["item"]] if c["item"] else []),*(l["ci"] for l in c["links"]),*c.get("contract",{}).get("others",[])]))
 
@@ -130,8 +155,9 @@ def name_of(state, c):
 
 
 def title(state, c):
-    n = len(c["links"])
-    parts = [w for w,on in (("CI",c["new"]),("asset",c["asset"]),("contract",c.get("contract")),("1 relationship" if n == 1 else f"{n} relationships",n),("article",c["article"])) if on]
+    n, d = len(c["links"]), c.get("device")
+    asset = " and ".join(LACKS[k][0].lower() for k in d["lacks"]) if d and d["same"] and 0 < len(d["lacks"]) < 3 else "details of the asset" if d and d["same"] else "asset"
+    parts = [w for w,on in (("CI",c["new"]),(asset,c["asset"]),("contract",c.get("contract")),("1 relationship" if n == 1 else f"{n} relationships",n),("article",c["article"])) if on]
     listed = " and ".join([", ".join(parts[:-1]),parts[-1]] if len(parts) > 1 else parts)
     if not c["item"] and not c["new"]:
         return " · ".join(f"New {w}: {x['name']}" for w,x in (("asset",c["asset"]),("contract",c.get("contract"))) if x)
@@ -145,7 +171,11 @@ def rows(state, c, responsible=True):
     label, new, a, me = lambda kind,key:state[kind].get(key,{}).get("name","is gone"), c["new"], c["asset"], name_of(state,c)
     result = [("New CI",f"{new['name']} · {label('class',new['category'])}"),("Purpose",new["reason"]),("Place",new["place"] and label("place",new["place"]))] if new else [("CI",me)] if c["item"] else []
     result += [(attributes.LIST.get(k,{}).get("label",k),readable(v,attributes.LIST.get(k,{}))) for k,v in new["fields"].items()] if new else []
-    if a:
+    if a and (d := c.get("device")) and d["same"]:
+        price = dict(amount=a["amount"],currency=a["currency"])
+        value = lambda k:[f"{a['amount']/100:.2f} {a['currency']}",price] if k == "amount" else [day(a[k])] if k in ("bought_on","warranty_until") else [a[k]]
+        result += [("Asset",d["row"]["name"]+" · recorded already"),*((LACKS[k][0],*value(k)) for k in d["lacks"])]
+    elif a:
         result += [("New asset",f"{a['name']} · {a['kind']}"+(f" · {a['quantity']} of them" if a["quantity"] > 1 else "")),("Maker",a["maker"]),("Model",a["model"]),("Serial number",a["serial"]),
                    ("Bought"," · ".join(x for x in (day(a["bought_on"]),a["supplier"]) if x)),
                    # The last part is for a page or card, which writes the number as its person does.
@@ -176,7 +206,16 @@ def warnings(db, tenant, state, c):
     same, found = lambda a,b:a.strip().casefold() == b.strip().casefold(), []
     if c["new"] and any(not retired(state,k) and same(i["name"],c["new"]["name"]) for k,i in state["item"].items()):
         found.append("A CI with this name exists already. Is it the same?")
-    if a := c["asset"]:
+    d = recorded(db,tenant,c).get("device")
+    if d and not d["same"]:
+        found.append(f"“{d['row']['name']}” is the device behind this CI already, so this cannot be accepted. Answer No. If the device was replaced, say so on the page of that asset.")
+    elif d:
+        stays = " and ".join(LACKS[k][0].lower() for k in d["other"])
+        if d["lacks"]:
+            found.append("The asset is recorded already. Accept adds only what it lacks.")
+        if stays:
+            found.append(f"The asset has another {stays}, and that stays as it is. Change it on the page of the asset if this one is right.")
+    elif a := c["asset"]:
         twin = next((r for r in owned.records(db,tenant).values() if r["type"] == "asset" and r["state"] not in owned.GONE
                      and (same(r["name"],a["name"]) or a["model"] and same(r["model"],a["model"]))),None)
         if twin:
@@ -213,14 +252,20 @@ def apply(db, user, c, author, account, note):
         a = dict(c["asset"]); since = a.pop("in_use_since"); state = snapshot(db,user.tenant)
         if item:
             owned.lock(db,user.tenant)
-            there = owned.in_place(owned.records(db,user.tenant),owned.uses(db,user.tenant),item)
-            if there:
-                refuse(409,f"“{there['name']}” is the device behind this CI already. Replacing it is done on the page, under Assets.")
-            a |= dict(state="in use",place=state["item"][item]["place"] or "")
+            d = recorded(db,user.tenant,c).get("device")
+            if d and not d["same"]:
+                refuse(409,f"“{d['row']['name']}” is the device behind this CI already. Replacing it is done on the page, under Assets.")
+            if d and not d["lacks"]:
+                refuse(409,f"“{d['row']['name']}” is recorded already, and nothing of this is missing there."+(" To replace a value, change the asset itself." if d["other"] else ""))
+            if d:
+                # What is recorded stays. Only what it lacks is added.
+                a = {k:d["row"][k] for k in owned.Asset.model_fields} | {f:a[f] for k in d["lacks"] for f in (k,*LACKS[k][1])} | dict(record=d["row"]["record"],revision=d["row"]["revision"])
+            else:
+                a |= dict(state="in use",place=state["item"][item]["place"] or "")
         elif a["state"] == "in use":
             refuse(422,"Say for which CI it is in use, or choose another state.")
         record = device = owned.save(db,user,owned.SaveAsset(**a))["record"]
-        if item:
+        if item and not a.get("record"):
             today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
             owned.new_use(db,user,record,item,date.fromisoformat(since) if since else today,[])
     if k := dict(c.get("contract") or {}):
