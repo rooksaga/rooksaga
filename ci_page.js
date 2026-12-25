@@ -22,6 +22,8 @@ async function hangsOn(box,id,name,states,o={}){
  let up,down;try{[up,down]=await Promise.all(['affects','needs'].map(way=>api('/inventory/layers/'+encodeURIComponent(id)+'?way='+way)))}catch(e){return failed(wait,e)}
  if(!list.isConnected)return
  wait.remove()
+ // On another CI a contract stands only when somebody has to decide.
+ for(const x of [up,down])for(const l of x.layers)for(const r of l.rows)r.contracts=(r.contracts||[]).filter(c=>c.due)
  const of=(x,effect)=>x.layers.flatMap(l=>l.rows.filter(r=>r.effect===effect)),stops=of(up,'yes'),go=o.go||(r=>show('Inventory','Items',r.item)),open=(into,r,look='quiet')=>button(into,r.name,()=>go(r),look)
  const how=(x,r,below)=>r.path.length===1?(below?name+' '+r.path[0].label+' it':r.path[0].subject===id?name+' '+r.path[0].label+' it':r.path[0].label+' this'):'through '+[...new Set(r.path.flatMap(p=>[p.subject,p.target]))].filter(k=>k!==id&&k!==r.item).map(k=>x.names[k]).join(', ')
  function step(look=''){const el=add(list,'div','','hang '+look);add(el,'i').setAttribute('aria-hidden','true');return add(el,'div')}
@@ -56,7 +58,7 @@ async function hangsOn(box,id,name,states,o={}){
    el.parentElement.dataset.state=bad[0]?.state||(known.length<el.dataset.items.split(' ').length||known.some(n=>n.state!=='working')?'':'working');let said=el.querySelector('summary .is');if(!said){said=add(el.querySelector('summary>span'),'span','','is');said.after(said.previousElementSibling)};said.textContent=bad.length?' · '+bad.length+(bad.length===1?' needs':' need')+' a look':''}}
  states.draw(states.now||new Map())
  // What hangs together already, for a page that lists the rest.
- const sure=[...stops,...needs];return {left:down.left,links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
+ const sure=[...stops,...needs];return {rows:new Map([[id,up],...[down,up].flatMap(x=>x.layers.flatMap(l=>l.rows)).map(r=>[r.item,r])]),left:down.left,links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
 }
 // The facts that the class leads with. The model has the list, and a fact without a value is left out.
 function keyFacts(card,id,o,lead,where){

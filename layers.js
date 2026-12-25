@@ -5,8 +5,8 @@ const SIGNS={Service:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10
  'Connected device':'M7 3h6v14H7zM9.500 14.500h1','Hardware component':'M6 6h8v8H6zM8 3v3M12 3v3M8 14v3M12 14v3M3 8h3M3 12h3M14 8h3M14 12h3',Network:'M10 4v5M4 13h12M4 13v3.500M16 13v3.500M10 9v4M7.500 4h5'}
 const signOf=(g,key)=>{const line=g.nodes[key]?.line||[];return SIGNS[line.find(x=>SIGNS[x])]||SIGNS.Compute}
 
-// A small sign with its words. A sign alone would have to be guessed.
-const TELLS={contract:'M5 3h7l3 3v11H5zM12 3v3h3M7.500 10h5M7.500 13h5',device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M10 3v5M10 8H4.500v3M10 8h5.500v3M3 11h3v3.500H3zM14 11h3v3.500h-3z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
+// A small sign with its words. Only the counts of a box stand without them, and a pointer, the keyboard and a screen reader get the words there.
+const TELLS={contract:'M5 3h7l3 3v11H5zM12 3v3h3M7.500 10h5M7.500 13h5',article:'M10 5.500C8.500 4 6 3.500 3 3.800v11.700c3-.3 5.500.2 7 1.700 1.500-1.500 4-2 7-1.700V3.800c-3-.3-5.500.2-7 1.700zM10 5.500v11.700',device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M5.100 11.400a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0 -7 0zM6.580 8.542L3.993 4.880M2.100 3.900a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM11.075 8.925L15.051 4.949M14.700 4.100a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM12.018 12.155L16.028 13.041M16 13.300a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0zM6.599 14.271L4.686 17.016M2.800 18a1.200 1.200 0 1 0 2.400 0 1.200 1.200 0 1 0 -2.400 0z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
 // The device behind a CI in words, and as a way to its asset.
 const deviceOf=all=>all?.length?all[0].name+(all.length>1?' and '+(all.length-1)+' more':''):''
 function deviceLink(box,all){const b=button(box,deviceOf(all),()=>show('Inventory','Assets',all[0].record),'quiet device');b.setAttribute('aria-label','Open the asset '+all[0].name);return b}
@@ -15,17 +15,34 @@ const dueOf=c=>!c.what?'':c.what[0].toLowerCase()+c.what.slice(1)+' '+measure.da
 function contractLink(box,c){const b=button(box,c.name,()=>show('Inventory','Contracts',c.record),'quiet device');b.dataset.due=c.due;if(c.what)add(b,'small',dueOf(c));b.setAttribute('aria-label','Open the contract '+c.name+(c.what?', '+dueOf(c):''));return b}
 // The port that a cable goes into, in the words of the device that has it.
 const portWords=p=>(p.length>1?'Ports ':'Port ')+p.join(', '),portOf=p=>portWords(p.ports)+' of '+p.name
+// What hangs on a box, always in this order: the word for the address, its sign, the number in words, what the list is called, and one entry in a line.
+const COUNTS={
+ impact:{sign:'stops',of:r=>r.stops||0,words:n=>n+(n===1?' stops':' stop')+' with it',title:(n,name)=>n+(n===1?' CI stops':' CIs stop')+' with '+name,explain:'How many CIs stop with it. A press shows which ones.'},
+ contracts:{sign:'contract',of:r=>(r.contracts||[]).length,words:n=>n+(n===1?' contract':' contracts'),title:(n,name)=>n+(n===1?' contract pays for ':' contracts pay for ')+name,explain:'Contracts that pay for it.'},
+ articles:{sign:'article',of:r=>(r.articles||[]).length,words:n=>n+(n===1?' article':' articles'),title:(n,name)=>n+(n===1?' article explains ':' articles explain ')+name,explain:'Published articles about it.'}
+}
+function counts(b,r,key,press){
+ const box=add(b,'span','','counts')
+ for(const [of,c] of Object.entries(COUNTS)){const n=c.of(r);if(!n)continue;const x=button(box,String(n),()=>press(of,key),'count');icon(x,'',TELLS[c.sign]);x.dataset.list=of;x.dataset.says=c.words(n);x.setAttribute('aria-label',c.words(n));if(n>1)x.setAttribute('aria-expanded','false')}
+}
+// The entries behind a number, as many as it says. o.name: the name of a CI, o.type: its class, o.go: a press on a CI.
+function countedRows(box,of,r,o){
+ const list=add(box,'div','','counted'),row=(name,go,...words)=>{const b=button(list,'',go,'item');add(b,'strong',name);const s=add(b,'small',words.filter(Boolean).join(' · '));return [b,s]}
+ if(of==='impact')for(const x of r){const by=x.path.at(-1).target,[b]=row(x.name,()=>o.go('item:'+x.item),o.type('item:'+x.item),x.state!=='active'&&x.state,x.path.length===1?'directly':'through '+o.name('item:'+by));b.classList.add('hop');b.dataset.key='item:'+x.item}
+ if(of==='contracts')for(const c of r){const [,s]=row(c.name,()=>show('Inventory','Contracts',c.record),c.provider,c.what?'':'No date recorded');if(c.what){const d=add(s,'span',dueOf(c),'due');d.dataset.due=c.due}}
+ if(of==='articles')for(const a of r){const [,s]=row(a.title,()=>show('Knowledge',{article:a.article}),a.review_on?'':'No review date');if(a.review_on){const d=add(s,'span',(a.overdue?'Review was due on ':'Review on ')+measure.day(a.review_on),'due');d.dataset.due=a.overdue?'soon':''}}
+}
 function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[kind]);return el}
 
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
 function addressBox(list,r,press){
- const el=add(list,'div','','box sites'),names=webNames(r.of.opens);button(el,r.of.name,()=>press('item:'+r.of.item),'quiet').setAttribute('aria-label','Go to '+r.of.name);icon(el,'',TELLS.opens);add(el,'small',addressCount(names.length,r.of.cdn))
+ const el=add(list,'div','','box sites'),names=webNames(r.of.opens);el.dataset.of='item:'+r.of.item;button(el,r.of.name,()=>press('item:'+r.of.item),'quiet').setAttribute('aria-label','Go to '+r.of.name);icon(el,'',TELLS.opens);add(el,'small',addressCount(names.length,r.of.cdn))
  const all=add(el,'div'),some=r.of.cdn?.length<names.length?r.of.cdn:[],rows=names.map((x,i)=>{const a=webLink(all,x);if(some.includes(x))add(a,'small','CDN');a.hidden=i>=r.most;return a})
  if(names.length>r.most){const more=button(el,'Show '+(names.length-r.most)+' more',()=>{for(const a of rows)a.hidden=false;more.remove();rows[r.most].focus()},'quiet')}
  return el
 }
 
-// Layers of boxes. o.press: what a press does. o.most: how many of a layer stand there at once. Returns how to put them in order again.
+// Layers of boxes. o.press: what a press does. o.count: what a press on a number does, and without it the number of CIs stands in words. o.most: how many of a layer stand there at once. Returns how to put them in order again.
 function layerBoxes(box,layers,o){
  const all=layers.map(l=>{
   const el=add(box,'section','','layer');el.dataset.group=l.group;if(l.most)el.classList.add('plugs');add(add(el,'h2',l.name),'small',' · '+l.rows.reduce((n,r)=>n+(r.of?webNames(r.of.opens).length:1),0))
@@ -35,13 +52,14 @@ function layerBoxes(box,layers,o){
    if(r.level!==level){add(list,'i','','turn');level=r.level}
    if(r.of){o.box?.(addressBox(list,r,o.press),r);continue}
    const names=o.opens?[]:webNames(r.opens||[])
-   const key='item:'+r.item,device=r.devices?.length,paid=r.contracts||[],own=device||paid.length
-   // A box with a device or a contract leads to several places, so it holds several buttons. The first one lies under everything and is as large as the box.
+   const key='item:'+r.item,device=r.devices?.length,paid=(r.contracts||[]).filter(c=>c.due),counted=o.count&&Object.values(COUNTS).some(c=>c.of(r)),own=device||paid.length||counted
+   // A box with a device, a contract or a number leads to several places, so it holds several buttons. The first one lies under everything and is as large as the box.
    const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??''
    // The ports in use stand on the upper edge, and each cable ends at its number.
    if(r.ports?.length){b.classList.add('switch');const all=add(b,'span','','ports');all.setAttribute('aria-hidden','true');for(const n of r.ports)add(all,'span',String(n)).dataset.port=n}
    icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''))
-   if(own||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
+   if(counted)counts(b,r,key,o.count)
+   if(device||paid.length||r.stops&&!o.count||r.outages||names.length){const told=add(b,'span','','told');if(r.stops&&!o.count)tell(told,'stops',COUNTS.impact.words(r.stops));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
   }
   const show_=()=>{const rows=[...list.children].filter(b=>!b.matches('.turn'));rows.forEach((b,i)=>b.hidden=!whole&&i>=(l.most||o.most)&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
@@ -141,7 +159,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove()
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
- rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,plugged:up.plugged})
+ rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,articles:up.articles,plugged:up.plugged})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
  const open=[...rows.values()].filter(r=>webNames(r.opens||[]).length),SITES='Websites and access'
  for(const r of open)rows.set('sites:'+r.item,{item:'sites:'+r.item,name:r.name,effect:r.effect,in:SITES,of:r,most:open.length>1?2:6})
@@ -170,14 +188,16 @@ async function chainInLayers(box,g,key,edges,o){
  }
  const stops=up.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').length
  add(box,'p',stops?'If '+up.name+' stops, '+stops+(stops===1?' CI stops':' CIs stop')+' with it.':up.note)
- const map=add(box,'div','','layers'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
+ const map=add(box,'div','','layers wired'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
  const lines=svg(map,'svg',{class:'lines'}),defs=svg(lines,'defs',{}),paths=svg(lines,'g',{});for(const id of ['arrow','arrow-open'])svg(svg(defs,'marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'}),'path',{d:'M0 0L10 5L0 10z'})
- const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,opens:true,most:o.most,press:o.press,moved:()=>draw(),
+ const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,opens:true,most:o.most,press:o.press,count:o.count,moved:()=>draw(),
   box(b,r){boxes.set('item:'+r.item,b);b.classList.toggle('centre',r.item===id);if(r.item===id)b.setAttribute('aria-current','true');b.classList.toggle('open',r.effect==='unclear')
    // Who looks at a box sees which lines are its own.
    for(const [on,off] of [['pointerenter','pointerleave'],['focusin','focusout']]){b.addEventListener(on,()=>only('item:'+r.item));b.addEventListener(off,()=>only(''))}}})
  const told_=e=>{const p=portsAt(e);return sentence(g,e)+(p.length?' '+portWords(p)+'.':'')}
- const only=k=>{for(const p of paths.children)p.classList.toggle('far',!!k&&p.dataset.from!==k&&p.dataset.to!==k)}
+ // Lines step back for the box that somebody looks at, and for a list beside the map. kept: the CIs of this list.
+ let near_='',kept=null;const real=k=>k.replace('item:sites:','item:'),far=p=>near_?p.dataset.from!==near_&&p.dataset.to!==near_:!!kept&&!(kept.has(real(p.dataset.from))&&kept.has(real(p.dataset.to)))
+ const paint=()=>{for(const p of paths.children)p.classList.toggle('far',far(p))},only=k=>{near_=k;paint()}
  function draw(){
   const held=document.activeElement?.closest?.('.lines [data-edge]')?.dataset.edge
   paths.replaceChildren();const base=map.getBoundingClientRect();if(!base.width)return
@@ -195,7 +215,8 @@ async function chainInLayers(box,g,key,edges,o){
    g_.onclick=()=>o.choose(e);g_.onkeydown=x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();o.choose(e)}}
    if(held===edgeID(e))g_.focus({preventScroll:true})
   }
+  paint()
  }
  draw();const watch=new ResizeObserver(()=>{if(map.isConnected)draw();else watch.disconnect()});watch.observe(map)
- return {left:down.left,links:new Set(drawn.map(e=>e.ref||edgeID(e))),below:down.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').sort((a,b)=>a.path.length-b.path.length)}
+ return {rows,keep:keys=>{kept=keys;paint()},left:down.left,links:new Set(drawn.map(e=>e.ref||edgeID(e))),below:down.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').sort((a,b)=>a.path.length-b.path.length)}
 }

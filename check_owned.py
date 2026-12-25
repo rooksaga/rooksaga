@@ -142,19 +142,19 @@ assert "goes_on" not in rows("contracts","Altair")["Mailboxes"] or not rows("con
 from owned import later, renews
 assert [renews(dict(renewal="automatic",renew_months=m,renews_on="2026-01-31"),t) for m,t in ((1,date(2026,2,10)),(1,date(2026,3,1)),(1,date(2026,1,31)),(12,date(2026,3,1)))] == [date(2026,2,28),date(2026,3,31),date(2026,1,31),date(2026,1,31)]
 assert later(date(2026,1,31),1) == date(2026,2,28) and later(date(2027,12,5),1) == date(2028,1,5) and later(date(2028,2,29),12) == date(2029,2,28)
-# The map: every contract on the CI that a person looks at, on another CI only what needs somebody. No price, and the end of a payment method only for administrators.
+# The map: every contract that pays for a CI, on each box, with what needs somebody first. No price, and the end of a payment method only for administrators.
 def centre(ref, by="chair"):
     return {c["name"]:c for c in call("GET",f"/inventory/layers/{ref}?way=needs",by=by)["contracts"]}
 def elsewhere(ref, by="chair"):
-    return next([c["name"] for c in r["contracts"]] for l in call("GET","/inventory/landscape",by=by)["layers"] for r in l["rows"] if r["item"] == ref)
-assert centre(booking)["Mailboxes"] == dict(record=mail,name="Mailboxes",what="Last day to cancel",on=on(30),days=30,due="soon") and elsewhere(news) == ["Mailboxes"], centre(booking)
+    return next([(c["name"],c["due"]) for c in r["contracts"]] for l in call("GET","/inventory/landscape",by=by)["layers"] for r in l["rows"] if r["item"] == ref)
+assert centre(booking)["Mailboxes"] == dict(record=mail,name="Mailboxes",provider="Pigeon Post",what="Last day to cancel",on=on(30),days=30,due="soon") and elsewhere(news) == [("Mailboxes","soon")], centre(booking)
 far = contract("Far away",renewal="by hand",renews_on=on(31),pays_for=[pays[0]])["record"]
-assert centre(booking,"Altair")["Far away"]["due"] == "" and list(centre(booking)) == ["Mailboxes","Far away"] and elsewhere(booking,"Altair") == ["Mailboxes"]
+assert centre(booking,"Altair")["Far away"]["due"] == "" and list(centre(booking)) == ["Mailboxes","Far away"] and elsewhere(booking,"Altair") == [("Mailboxes","soon"),("Far away","")]
 card = contract("Card",renews_on=on(200),payment_ends=on(5),pays_for=[dict(kind="asset",ref=call("GET","/owned/item/"+host)["devices"][0]["record"])])["record"]
-assert centre(host)["Card"]["what"] == "Payment method ends" and elsewhere(host) == ["Card"] and centre(host,"Altair")["Card"]["what"] == "Last day to cancel" and elsewhere(host,"Altair") == []
+assert centre(host)["Card"]["what"] == "Payment method ends" and elsewhere(host) == [("Card","soon")] and centre(host,"Altair")["Card"]["what"] == "Last day to cancel" and elsewhere(host,"Altair") == [("Card","")]
 assert next(r["contracts"] for l in call("GET",f"/inventory/layers/{booking}?way=needs",by="chair")["layers"] for r in l["rows"] if r["item"] == host)[0]["name"] == "Card"
 call("GET",f"/inventory/layers/{host}?way=needs",None,404,by="elsewhere")
-then, base = date(2030,5,10), dict(type="contract",state="active",name="Plan",end=None,payment_ends=None,renewal="automatic",renews_on=None,notice_days=0,pays_for=[dict(kind="item",ref="x")])
+then, base = date(2030,5,10), dict(type="contract",state="active",name="Plan",provider="Pigeon Post",end=None,payment_ends=None,renewal="automatic",renews_on=None,notice_days=0,pays_for=[dict(kind="item",ref="x")])
 said = lambda **v:[(c["what"],c["days"],c["due"]) for c in owned.paid({"c":base|v},{},then,True).get("x",[])]
 assert said() == [("",None,"")] and said(state="ended") == [] and said(end="2030-05-09") == [("Contract ends",-1,"passed")] and said(end="2030-05-10") == [("Contract ends",0,"soon")]
 assert said(end="2030-06-09") == [("Contract ends",30,"soon")] and said(end="2030-06-10") == [("Contract ends",31,"")]
