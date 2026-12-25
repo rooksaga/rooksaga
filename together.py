@@ -98,6 +98,8 @@ def package(item, new, asset, links, article, reason, contract=None):
     """The suggestion as it is kept, with the fields that every suggestion has."""
     if item and new:
         refuse(422,"Name a CI that exists, or describe a new one, not both.")
+    if new and (wrong := attributes.strange(new.facts)):
+        refuse(422,wrong)
     if not (new or asset or links or article or contract):
         refuse(422,"Nothing to suggest.")
     if (links or article) and not (item or new):

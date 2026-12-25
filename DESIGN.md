@@ -38,6 +38,12 @@ People come with a question, so the answers stand first and always in this order
 
 There are no pages for roles. Rights decide only which buttons show. If something can be opened in a browser, that is the main button.
 
+## Trees and signs
+
+What has a parent is drawn as a tree: what is inside stands further in, under a line, and each row counts everything below it. A tree is never a flat list of long names.
+
+A sign beside a name has a colour for how it is and a line for how sure that is: full if a tool measured it, dotted if Rooksaga concluded it. The words always stand beside it, never only the colour, and “What the signs mean” explains all of them on the same page.
+
 ## Lists of work
 
 - **What is done elsewhere leaves the list.** Tasks are worked out from the inventory each time. The page looks again when a person comes back to it, and once in a minute.

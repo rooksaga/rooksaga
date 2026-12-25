@@ -147,9 +147,8 @@ def package_ci(state, ref, revision, changes, reason):
     if item["revision"] != revision:
         refuse(409,f"The CI is at revision {item['revision']} now. Read it again before you propose.")
     now = {k:v.get("value") for k,v in item["resolved"].items()} | item["fields"]
-    known = lambda k:k in attributes.LIST or k in now
-    if strange := next((k for k in changes.facts if not known(k)),None):
-        refuse(422,f"“{strange[:64]}” is no attribute. Use one of: "+", ".join(sorted(attributes.LIST))+".")
+    if wrong := attributes.strange(changes.facts,now):
+        refuse(422,wrong)
     if both := set(changes.facts) & set(changes.empty):
         refuse(422,f"“{min(both)}” cannot have a value and be empty.")
     if lost := next((k for k in changes.empty if k not in item["fields"]),None):

@@ -162,6 +162,12 @@ def shaped(form, text):
     return text if host(text) else None
 
 
+def strange(facts, now=()):
+    """Why an assistant may not write these facts of a CI, or nothing. What a person bought is an asset and never a fact of a CI."""
+    key = next((k for k in facts if k not in LIST and k not in now),None)
+    return f"“{key[:64]}” is no attribute. Use one of: "+", ".join(sorted(LIST))+". When, where and for how much something was bought belongs to an asset." if key else ""
+
+
 def gate(values, names=None, own=False):
     """The one gate for attribute values. Everything passes here: what a person types, what an app or a computer reports, what
     an assistant suggests and what a file brings. The rules are in the model and nowhere else.
