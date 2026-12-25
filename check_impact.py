@@ -102,6 +102,16 @@ shown = lambda ref,alone:{r["name"] for l in impact.layers(state,ref,"needs",alo
 assert "Outer net" not in shown(booking,{album,booking}) and "Front door" in shown(booking,{album}) and "Outer net" in shown(proxy,{proxy}), "a CI whose names lead past the network does not show it"
 link(proxy,"routes to",net); assert front(booking) >= {"Front door","Outer net"}, "a circle has an end"
 link(proxy,"routes to",net,action="undo"); save("item",action="life",ref=net,life="retired",anyway=True); assert front(booking) == {"Front door"}
+# What a needed proxy passes on to others is not part of the chain. Around the proxy itself it is.
+door = item("Open door","Business service"); link(door,"depends on",proxy)
+seen = lambda ref:{n for rows in around(ref,"needs").values() for n,_ in rows}
+assert "Front door" in seen(door) and not seen(door) & {"Star album","Booking"} and "Star album" in seen(proxy), (seen(door),seen(proxy))
+save("item",action="life",ref=door,life="retired",anyway=True)
+# Which port a CI is plugged into. A link without a port says nothing, and neither does one to a retired device.
+row = lambda life="active":dict(name="Switch",life=dict(state=life))
+cable = lambda a,b,*ports,active=True:dict(subject=a,target=b,active=active,name="depends-on",ports=list(ports))
+wires = dict(item=dict(a=row(),b=row(),s=row(),old=row("retired")),relation=dict(enumerate([cable("a","s",12,3),cable("b","s"),cable("b","old",4),cable("b","s",9,active=False)])))
+assert impact.plugged(wires) == {"a":[dict(item="s",name="Switch",ports=[3,12])]}, impact.plugged(wires)
 import public_names
 ways = [dict(name=n,item=i,cdn=c) for n,i,c in (("a.example.org","a","yes"),("b.example.org","a","no"),("c.example.org","b","no"),("d.example.org","c",""),("xn--mne-ula.example.org","a","yes"))]
 assert public_names.alone(ways) == {"b"} and public_names.through({"x":["https://a.example.org/start","b.example.org","måne.example.org"],"y":["c.example.org"]},ways) == {"x":["https://a.example.org/start","måne.example.org"]}

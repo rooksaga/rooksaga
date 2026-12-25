@@ -25,16 +25,20 @@ async function hangsOn(box,id,name,states,o={}){
  const of=(x,effect)=>x.layers.flatMap(l=>l.rows.filter(r=>r.effect===effect)),stops=of(up,'yes'),go=o.go||(r=>show('Inventory','Items',r.item)),open=(into,r,look='quiet')=>button(into,r.name,()=>go(r),look)
  const how=(x,r,below)=>r.path.length===1?(below?name+' '+r.path[0].label+' it':r.path[0].subject===id?name+' '+r.path[0].label+' it':r.path[0].label+' this'):'through '+[...new Set(r.path.flatMap(p=>[p.subject,p.target]))].filter(k=>k!==id&&k!==r.item).map(k=>x.names[k]).join(', ')
  function step(look=''){const el=add(list,'div','','hang '+look);add(el,'i').setAttribute('aria-hidden','true');return add(el,'div')}
- function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.devices),how(x,r,below)].filter(Boolean).join(' · '));for(const c of r.contracts||[])contractLink(add(el,'small','','waysin'),c);if(o.go)addressFold(el,r.opens,r.cdn)}
+ function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.devices),how(x,r,below),...(r.plugged||[]).map(portOf)].filter(Boolean).join(' · '));for(const c of r.contracts||[])contractLink(add(el,'small','','waysin'),c);if(o.go)addressFold(el,r.opens,r.cdn)}
  function layer(x,l,below,total){
   const rows=l.rows.filter(r=>r.effect==='yes')
   if(rows.length<2||rows.length<=3&&total<=5)return rows.forEach(r=>single(x,r,below))
   const all=step('many'),el=add(all,'details');all.dataset.items=rows.map(r=>r.item).join(' ');const top=add(add(el,'summary'),'span',l.name+' · '+rows.length);add(top,'small',rows.slice(0,3).map(r=>r.name).join(', ')+(rows.length>3?' and '+(rows.length-3)+' more':''));const due=rows.flatMap(r=>(r.contracts||[]).map(c=>[r,c]));if(due.length)add(top,'small',due.length===1?'Contract of '+due[0][0].name+': '+dueOf(due[0][1]):due.length+' contracts need a decision','due').dataset.due=due.some(([,c])=>c.due==='passed')?'passed':'soon'
-  el.ontoggle=()=>{if(el.open&&el.children.length===1)for(const r of rows){const b=open(add(el,'div'),r,'item');b.replaceChildren();b.dataset.item=r.item;add(b,'strong',r.name);add(b,'small',how(x,r,below));for(const c of r.contracts||[])add(b,'small',c.name+' '+dueOf(c),'due').dataset.due=c.due;states.draw(states.now||new Map())}}
+  el.ontoggle=()=>{if(el.open&&el.children.length===1)for(const r of rows){const b=open(add(el,'div'),r,'item');b.replaceChildren();b.dataset.item=r.item;add(b,'strong',r.name);add(b,'small',[how(x,r,below),...(r.plugged||[]).map(portOf)].join(' · '));for(const c of r.contracts||[])add(b,'small',c.name+' '+dueOf(c),'due').dataset.due=c.due;states.draw(states.now||new Map())}}
  }
  for(const l of up.layers)layer(up,l,false,stops.length)
  if(!o.go)for(const r of of(up,'unclear'))single(up,r,false,'open')
  const me=step('me');add(me,'strong',name);o.head?.(me);if(up.devices?.length)deviceLink(add(me,'small','','waysin'),up.devices);for(const c of up.contracts||[])if(o.go||c.due)contractLink(add(me,'small','','waysin'),c)
+ if(up.plugged?.length)add(me,'small',up.plugged.map(portOf).join(' · '))
+ // The front of a switch: each port in use and what is plugged into it.
+ const plugs=up.layers.flatMap(l=>l.rows).flatMap(r=>(r.plugged||[]).filter(p=>p.item===id).map(p=>[p.ports,r])).sort((a,b)=>a[0][0]-b[0][0])
+ if(plugs.length){const all=plugs.length>8?add(me,'details'):me;if(all!==me)add(all,'summary','Ports in use · '+plugs.length);const face=add(all,'ul','','face');for(const [n,r] of plugs){const row=add(face,'li');add(row,'span',n.join(', '),'port').setAttribute('aria-label',portWords(n));open(row,r)}}
  add(me,'small',stops.length?'If it stops, '+stops.length+(stops.length===1?' CI stops':' CIs stop')+' with it.':up.note)
  const needs=of(down,'yes');for(const l of [...down.layers])layer(down,l,true,needs.length)
  if(!needs.length)add(me,'small','What it needs itself is not recorded.','block')

@@ -13,6 +13,8 @@ function deviceLink(box,all){const b=button(box,deviceOf(all),()=>show('Inventor
 // A contract that pays for a CI, with its next date. The words say what the colour says.
 const dueOf=c=>!c.what?'':c.what[0].toLowerCase()+c.what.slice(1)+' '+measure.day(c.on)+(c.due==='passed'?' · passed':c.due==='soon'?c.days?' · in '+c.days+(c.days===1?' day':' days'):' · today':'')
 function contractLink(box,c){const b=button(box,c.name,()=>show('Inventory','Contracts',c.record),'quiet device');b.dataset.due=c.due;if(c.what)add(b,'small',dueOf(c));b.setAttribute('aria-label','Open the contract '+c.name+(c.what?', '+dueOf(c):''));return b}
+// The port that a cable goes into, in the words of the device that has it.
+const portWords=p=>(p.length>1?'Ports ':'Port ')+p.join(', '),portOf=p=>portWords(p.ports)+' of '+p.name
 function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[kind]);return el}
 
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
@@ -26,42 +28,100 @@ function addressBox(list,r,press){
 // Layers of boxes. o.press: what a press does. o.most: how many of a layer stand there at once. Returns how to put them in order again.
 function layerBoxes(box,layers,o){
  const all=layers.map(l=>{
-  const el=add(box,'section','','layer');el.dataset.group=l.group;add(add(el,'h2',l.name),'small',' · '+l.rows.reduce((n,r)=>n+(r.of?webNames(r.of.opens).length:1),0))
+  const el=add(box,'section','','layer');el.dataset.group=l.group;if(l.most)el.classList.add('plugs');add(add(el,'h2',l.name),'small',' · '+l.rows.reduce((n,r)=>n+(r.of?webNames(r.of.opens).length:1),0))
   const list=add(el,'div','','boxes'),more=button(el,'',()=>{whole=true;show_();o.moved?.()},'quiet');let whole=false
+  let level=l.rows[0]?.level
   for(const r of l.rows){
+   if(r.level!==level){add(list,'i','','turn');level=r.level}
    if(r.of){o.box?.(addressBox(list,r,o.press),r);continue}
    const names=o.opens?[]:webNames(r.opens||[])
    const key='item:'+r.item,device=r.devices?.length,paid=r.contracts||[],own=device||paid.length
    // A box with a device or a contract leads to several places, so it holds several buttons. The first one lies under everything and is as large as the box.
    const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??''
+   // The ports in use stand on the upper edge, and each cable ends at its number.
+   if(r.ports?.length){b.classList.add('switch');const all=add(b,'span','','ports');all.setAttribute('aria-hidden','true');for(const n of r.ports)add(all,'span',String(n)).dataset.port=n}
    icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''))
    if(own||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
   }
-  const show_=()=>{const rows=[...list.children];rows.forEach((b,i)=>b.hidden=!whole&&i>=o.most&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
+  const show_=()=>{const rows=[...list.children].filter(b=>!b.matches('.turn'));rows.forEach((b,i)=>b.hidden=!whole&&i>=(l.most||o.most)&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
   show_();return {list,show:show_}
  })
  // rank: a number for each box, the lowest first. Boxes with the same number keep their order.
  return rank=>{for(const {list,show} of all){list.append(...[...list.children].map((b,i)=>[rank(b),i,b]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]));show()}}
 }
 
-// The free place in a row of boxes that is nearest to x.
-function beside(boxes,x){const free=x=>boxes.every(b=>x<=b.left-10||x>=b.right+10);return free(x)?x:boxes.flatMap(b=>[b.left-12,b.right+12]).filter(free).sort((a,b)=>Math.abs(a-x)-Math.abs(b-x))[0]??x}
-
-// The way of a line from one box to another. rows: all boxes that stand there, row by row from the top. shift: beside another line between the same two.
-function wayOf(a,b,rows,shift=0){
- let d
- if(b.top>=a.bottom||a.top>=b.bottom){
-  const down=b.top>=a.bottom,y=down?a.bottom:a.top,z=down?b.top:b.bottom;let x=a.x+shift,at_=y;d='M'+x+' '+y
-  const to_=(nx,ny)=>{const m=(ny-at_)/2;d+='C'+x+' '+(at_+m)+' '+nx+' '+(ny-m)+' '+nx+' '+ny;x=nx;at_=ny}
-  // A line that passes a row goes beside its boxes. Behind one it would look connected to it.
-  const passed=rows.filter(r=>down?r.top>=y&&r.bottom<=z:r.bottom<=y&&r.top>=z);if(!down)passed.reverse()
-  for(const r of passed){const want=x+(b.x+shift-x)*Math.min(1,Math.abs((r.top+r.bottom)/2-at_)/Math.max(1,Math.abs(z-at_))),nx=beside(r.boxes,want);to_(nx,down?r.top-4:r.bottom+4);at_=down?r.bottom+4:r.top-4;d+='L'+nx+' '+at_}
-  to_(b.x+shift,z)
+// The lines run like cables: down from a box, along a track of their own between two rows, and beside the boxes of a row they only pass.
+// Lines to the same place share one track, as in a cable duct. Different ones never lie on each other.
+// rows: from the top, each with its boxes; signs of a box: from where to where a port sign stands on its upper edge. links: from, to, kind (what may share a track) and at (the place on the box, for a port). Returns the points of each link, from its box to the other one.
+function cables(rows,links,width){
+ const STEP=9,where=new Map(rows.flatMap((r,i)=>r.boxes.map(b=>[b.key,{i,b}]))),nets=new Map(),sides=new Map()
+ const middle=l=>l.reduce((a,b)=>a+b,0)/l.length,free=(used,x,gap)=>used.every(u=>Math.abs(u-x)>=gap)
+ for(const l of links){
+  const a=where.get(l.from),b=where.get(l.to),top=a.i<b.i,key=[l.to,l.kind,top,l.at??''].join()
+  if(!nets.has(key))nets.set(key,{key,top,t:b.i,b:b.b,at:l.at,links:[],x:{},y:{},out:{}});const n=nets.get(key);n.links.push({l,a});l.net=n
  }
- else if(Math.min(Math.abs(b.left-a.right),Math.abs(a.left-b.right))<40)d=b.left>a.left?'M'+a.right+' '+(a.top+30+shift)+'L'+b.left+' '+(a.top+30+shift):'M'+a.left+' '+(a.top+30+shift)+'L'+b.right+' '+(a.top+30+shift)
- else{const side=b.x>a.x?40:-40,p=a.x+side,q=b.x-side;d='M'+p+' '+a.bottom+'C'+p+' '+(a.bottom+24+shift)+' '+q+' '+(b.bottom+24+shift)+' '+q+' '+b.bottom}
- return d
+ // Every line leaves and arrives at a place of its own on the edge of a box, on the side to which it goes.
+ const slot=(key,side,want,set)=>{const k=key+side;if(!sides.has(k))sides.set(k,[]);sides.get(k).push({want,set})}
+ for(const n of nets.values()){
+  if(n.at==null)slot(n.b.key,n.top?'top':'bottom',middle(n.links.map(x=>x.a.b.x)),x=>n.enter=x);else n.enter=n.at
+  for(const {a} of n.links)if(!(a.b.key in n.out)){n.out[a.b.key]=a.b.x;slot(a.b.key,n.top||a.i===n.t?'bottom':'top',n.b.x,x=>n.out[a.b.key]=x)}
+ }
+ // A line without a port ends beside the signs of the ports, not behind them.
+ const open=(x,b,side)=>side==='bottom'||!b.signs?.some(([l,r])=>x>l-6&&x<r+6)
+ for(const [k,all] of sides){
+  const [,key,side]=k.match(/^(.*)(top|bottom)$/),{b}=where.get(key),gap=Math.min(20,(b.right-b.left-36)/all.length),at=all.sort((x,y)=>x.want-y.want).map((s,i)=>b.x+(i-(all.length-1)/2)*gap)
+  if(!at.every(x=>open(x,b,side))){const used=[];at.forEach((want,i)=>{let best=null;for(let x=b.left+12;x<=b.right-12;x++)if(open(x,b,side)&&free(used,x,10)&&(best===null||Math.abs(x-want)<Math.abs(best-want)))best=x;used.push(at[i]=best??want)});at.sort((x,y)=>x-y)}
+  all.forEach((s,i)=>s.set(at[i]))
+ }
+ // Almost below each other: a straight line instead of a small step.
+ for(const n of nets.values())if(n.at==null&&n.links.length===1){
+  const {a}=n.links[0],k=a.b.key,alone=(key,side)=>sides.get(key+side).length===1,inside=(x,b,side)=>x>b.left+12&&x<b.right-12&&open(x,b,side);if(Math.abs(a.i-n.t)!==1||Math.abs(n.out[k]-n.enter)>=24)continue
+  if(alone(k,n.top?'bottom':'top')&&inside(n.enter,a.b,n.top?'bottom':'top'))n.out[k]=n.enter;else if(alone(n.b.key,n.top?'top':'bottom')&&inside(n.out[k],n.b,n.top?'top':'bottom'))n.enter=n.out[k]
+ }
+ // Beside the boxes: the free track that is nearest to where the line goes.
+ const used=rows.map(()=>[]),ends=rows.map(()=>[]),list=[...nets.values()].sort((a,b)=>a.t-b.t||a.enter-b.enter)
+ for(const n of list){ends[n.t].push([n,n.enter]);for(const {a} of n.links)ends[a.i].push([n,n.out[a.b.key]])}
+ for(const n of list){
+  const from=n.links.map(x=>x.a.i),far=n.top?Math.min(...from):Math.max(...from);let want=n.enter
+  for(let r=n.top?n.t-1:n.t+1;n.top?r>far:r<far;r+=n.top?-1:1){
+   let best=null
+   const others=[r-1,r+1].flatMap(i=>[...(used[i]||[]).filter(u=>u!==n.x[i]),...(ends[i]||[]).filter(([m])=>m!==n).map(([,x])=>x)])
+   for(const [gap,edge,near] of [[STEP,12,6],[STEP,8,0],[6,8,0],[3,6,0]]){if(best!==null)break;for(let x=8;x<width-7;x+=2)if(rows[r].boxes.every(b=>x<b.left-edge||x>b.right+edge)&&free(used[r],x,gap)&&free(others,x,near)&&(best===null||Math.abs(x-want)<Math.abs(best-want)))best=x}
+   want=n.x[r]=best??want;used[r].push(want)
+  }
+ }
+ // Between two rows: each line gets a height of its own where it runs across.
+ for(let c=0;c<rows.length;c++){
+  const across=[],lanes=[]
+  for(const n of list){
+   if(n.top?c>=n.t:c<n.t)continue
+   const up=[n.top?n.x[c]:c===n.t?n.enter:n.x[c]],down=[n.top&&c+1===n.t?n.enter:n.x[c+1]]
+   for(const {a} of n.links)if(a.i===c&&(n.top||c===n.t))up.push(n.out[a.b.key]);else if(!n.top&&a.i===c+1)down.push(n.out[a.b.key])
+   const [u,d]=[up,down].map(l=>l.filter(x=>x!=null)),xs=[...u,...d]
+   if(xs.length>1&&Math.max(...xs)-Math.min(...xs)>1)across.push({n,u,d,a:Math.min(...xs),b:Math.max(...xs)})
+  }
+  across.sort((x,y)=>x.a-y.a||y.b-x.b)
+  // A line that comes from above at the place where another one goes on downwards has to turn first.
+  const first=(o,s)=>o!==s&&o.u.some(x=>s.d.some(y=>Math.abs(x-y)<8))
+  for(let left=[...across];left.length;){
+   const s=left.find(s=>!left.some(o=>first(o,s)))||left[0],from=Math.max(0,...across.filter(o=>o.lane!=null&&first(o,s)).map(o=>o.lane+1))
+   let l=from;while(lanes[l]?.some(o=>s.a<=o.b+8&&s.b>=o.a-8))l++
+   while(lanes.length<=l)lanes.push([]);lanes[l].push(s);s.lane=l;left=left.filter(x=>x!==s)
+  }
+  const top=rows[c].bottom+9,room=(rows[c+1]?.top??top+30)-14-top,step=Math.min(STEP,room/Math.max(1,lanes.length));for(const s of across)s.n.y[c]=top+(room-step*(lanes.length-1))/2+s.lane*step
+ }
+ return links.map(l=>{
+  const n=l.net,a=where.get(l.from),x=n.out[l.from],points=[],to=(nx,c)=>{const px=points.at(-1)[0];if(n.y[c]!=null&&Math.abs(nx-px)>.5)points.push([px,n.y[c]],[nx,n.y[c]])}
+  points.push([x,n.top||a.i===n.t?a.b.bottom:a.b.top])
+  if(n.top)for(let c=a.i;c<n.t;c++)to(c+1===n.t?n.enter:n.x[c+1],c);else for(let c=a.i===n.t?n.t:a.i-1;c>=n.t;c--)to(c===n.t?n.enter:n.x[c],c)
+  points.push([n.enter,n.top?n.b.top-(l.rise||0):n.b.bottom]);return points
+ })
+}
+// The points as a line with round corners. It starts at the arrow, so that the dashes of lines on one track fall together.
+function wayOf(points){
+ const p=[...points].reverse().filter((x,i,all)=>!i||Math.hypot(x[0]-all[i-1][0],x[1]-all[i-1][1])>.5),toward=(a,b,r)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]),t=Math.min(r,d/2)/d;return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t].map(v=>+v.toFixed(1)).join(' ')}
+ return 'M'+p[0].join(' ')+p.slice(1).map((x,i)=>i+2<p.length?'L'+toward(x,p[i],8)+'Q'+x.join(' ')+' '+toward(x,p[i+2],8):'L'+x.join(' ')).join('')
 }
 
 // The whole chain of one CI: what stops with it above, what it needs below, and a line for each link between two boxes that stand there.
@@ -74,7 +134,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove()
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
- rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts})
+ rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,plugged:up.plugged})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
  const open=[...rows.values()].filter(r=>webNames(r.opens||[]).length),SITES='Websites and access'
  for(const r of open)rows.set('sites:'+r.item,{item:'sites:'+r.item,name:r.name,effect:r.effect,in:SITES,of:r,most:open.length>1?2:6})
@@ -82,36 +142,49 @@ async function chainInLayers(box,g,key,edges,o){
  // Neighbours stand near each other: each layer follows the order of the one that is nearer to the CI in the middle.
  const drawn=edges.filter(e=>e.source!==e.target&&rows.has(e.source.slice(5))&&rows.has(e.target.slice(5))&&e.source.startsWith('item:')&&e.target.startsWith('item:'))
  const leads=open.map(r=>({source:'item:sites:'+r.item,target:'item:'+r.item,relation:'opens'}))
+ // Which port each line goes to, and how high a CI stands above others of its own layer: what is plugged into a switch stands directly above it.
+ const portsAt=e=>rows.get(e.source.slice(5))?.plugged?.find(p=>p.item===e.target.slice(5))?.ports||[]
+ for(const e of drawn){const to=rows.get(e.target.slice(5)),p=portsAt(e);if(p.length)to.ports=[...new Set([...(to.ports||[]),...p])].sort((a,b)=>a-b)}
+ const inner=drawn.filter(e=>rows.get(e.source.slice(5)).in===rows.get(e.target.slice(5)).in),DEEP=6
+ for(const r of rows.values())r.level=0
+ // A circle has no top, so the counting ends.
+ for(let i=0;i<DEEP;i++)for(const e of inner){const a=rows.get(e.source.slice(5)),b=rows.get(e.target.slice(5));a.level=Math.min(DEEP,Math.max(a.level,b.level+1))}
  const near={};for(const e of [...drawn,...leads])for(const [a,b] of [[e.source,e.target],[e.target,e.source]])(near[a.slice(5)]||=[]).push(b.slice(5))
  const place=new Map([[id,0]]),middle=up.order.indexOf(up.layer),steps=up.order.map((name,i)=>[Math.abs(i-middle),name]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])
  for(const name of steps){
-  const own=[...rows.values()].filter(r=>r.in===name&&r.item!==id),at=r=>{const n=(near[r.item]||[]).filter(k=>place.has(k)).map(k=>place.get(k));return n.length?n.reduce((a,b)=>a+b)/n.length:99}
-  own.sort((a,b)=>(a.effect==='yes'?0:1)-(b.effect==='yes'?0:1)||at(a)-at(b)||a.name.localeCompare(b.name));own.forEach((r,i)=>place.set(r.item,i-(own.length-1)/2))
-  found.set(name,name===up.layer?[rows.get(id),...own]:own)
+  const all=[...rows.values()].filter(r=>r.in===name),order=[]
+  // From the level that others hang on upwards. What is plugged in stands in the order of the ports.
+  const at=r=>{const n=(near[r.item]||[]).filter(k=>place.has(k)).map(k=>{const p=r.plugged?.find(x=>x.item===k)?.ports[0],on=rows.get(k).ports||[];return place.get(k)+(p==null?0:on.indexOf(p)/on.length-.5)});return r.item===id?-99:n.length?n.reduce((a,b)=>a+b)/n.length:99}
+  for(const level of [...new Set(all.map(r=>r.level))].sort((a,b)=>a-b)){
+   const own=all.filter(r=>r.level===level).map(r=>[r.effect==='unclear'?1:0,at(r),r]).sort((a,b)=>(a[2].item===id?-1:b[2].item===id?1:0)||a[0]-b[0]||a[1]-b[1]||a[2].name.localeCompare(b[2].name)).map(x=>x[2])
+   own.forEach((r,i)=>{if(r.item!==id)place.set(r.item,i-(own.length-1)/2)});order.unshift(...own)
+  }
+  found.set(name,order)
  }
  const stops=up.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').length
  add(box,'p',stops?'If '+up.name+' stops, '+stops+(stops===1?' CI stops':' CIs stop')+' with it.':up.note)
  const map=add(box,'div','','layers'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
- const lines=svg(map,'svg',{class:'lines'}),defs=svg(lines,'defs',{}),paths=svg(lines,'g',{});for(const id of ['arrow','arrow-open'])svg(svg(defs,'marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto'}),'path',{d:'M0 0L10 5L0 10z'})
- const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name)})),{g,opens:true,most:o.most,press:o.press,moved:()=>draw(),
+ const lines=svg(map,'svg',{class:'lines'}),defs=svg(lines,'defs',{}),paths=svg(lines,'g',{});for(const id of ['arrow','arrow-open'])svg(svg(defs,'marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'}),'path',{d:'M0 0L10 5L0 10z'})
+ const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,opens:true,most:o.most,press:o.press,moved:()=>draw(),
   box(b,r){boxes.set('item:'+r.item,b);b.classList.toggle('centre',r.item===id);if(r.item===id)b.setAttribute('aria-current','true');b.classList.toggle('open',r.effect==='unclear')
    // Who looks at a box sees which lines are its own.
    for(const [on,off] of [['pointerenter','pointerleave'],['focusin','focusout']]){b.addEventListener(on,()=>only('item:'+r.item));b.addEventListener(off,()=>only(''))}}})
+ const told_=e=>{const p=portsAt(e);return sentence(g,e)+(p.length?' '+portWords(p)+'.':'')}
  const only=k=>{for(const p of paths.children)p.classList.toggle('far',!!k&&p.dataset.from!==k&&p.dataset.to!==k)}
  function draw(){
   const held=document.activeElement?.closest?.('.lines [data-edge]')?.dataset.edge
   paths.replaceChildren();const base=map.getBoundingClientRect();if(!base.width)return
-  const at=b=>{const r=b.getBoundingClientRect();return {x:r.left-base.left+r.width/2,left:r.left-base.left,right:r.right-base.left,top:r.top-base.top,bottom:r.bottom-base.top}},twice={},stand=[]
-  for(const b of boxes.values())if(!b.hidden){const r=at(b),row=stand.find(x=>Math.abs(x.top-r.top)<2);if(row){row.boxes.push(r);row.bottom=Math.max(row.bottom,r.bottom)}else stand.push({top:r.top,bottom:r.bottom,boxes:[r]})}
+  const at=(key,b)=>{const r=b.getBoundingClientRect();return {key,x:r.left-base.left+r.width/2,left:r.left-base.left,right:r.right-base.left,top:r.top-base.top,bottom:r.bottom-base.top,signs:[...b.querySelectorAll('[data-port]')].map(p=>{const q=p.getBoundingClientRect();return [q.left-base.left,q.right-base.left]})}},twice={},stand=[]
+  for(const [key,b] of boxes)if(!b.hidden){const r=at(key,b),row=stand.find(x=>Math.abs(x.top-r.top)<2);if(row){row.boxes.push(r);row.bottom=Math.max(row.bottom,r.bottom)}else stand.push({top:r.top,bottom:r.bottom,boxes:[r]})}
   stand.sort((a,b)=>a.top-b.top)
-  for(const e of [...drawn,...leads]){
-   const from=boxes.get(e.source),to=boxes.get(e.target);if(from.hidden||to.hidden)continue
-   const a=at(from),b=at(to),pair=[e.source,e.target].sort().join(),n=twice[pair]=(twice[pair]??-1)+1,shift=n*18
-   const d=wayOf(a,b,stand,shift)
+  const clearOf=e=>rows.get(e.source.slice(5)).effect!=='unclear'&&rows.get(e.target.slice(5)).effect!=='unclear',shown=[...drawn,...leads].filter(e=>!boxes.get(e.source).hidden&&!boxes.get(e.target).hidden)
+  const ways=cables(stand,shown.map(e=>{const pair=[e.source,e.target].sort().join(),n=twice[pair]=(twice[pair]??-1)+1,port=portsAt(e)[0],plug=port!=null&&boxes.get(e.target).querySelector('[data-port="'+port+'"]')?.getBoundingClientRect();return {from:e.source,to:e.target,...(plug?{at:plug.left-base.left+plug.width/2,rise:boxes.get(e.target).getBoundingClientRect().top-plug.top}:{}),kind:[e.relation==='opens'?'opens':edgeSure(e)+clearOf(e),n].join()}}),base.width)
+  for(const [i,e] of shown.entries()){
+   const d=wayOf(ways[i])
    // The line of an address box is no link between two CIs, so there is nothing to press.
-   if(e.relation==='opens'){svg(svg(paths,'g',{'aria-hidden':'true','data-from':e.source,'data-to':e.target,class:'link sites'}),'path',{d,class:'line','marker-end':'url(#arrow-open)'});continue}
-   const clear=rows.get(e.source.slice(5)).effect!=='unclear'&&rows.get(e.target.slice(5)).effect!=='unclear',g_=svg(paths,'g',{role:'button',tabindex:0,'aria-label':sentence(g,e),'data-edge':edgeID(e),'data-from':e.source,'data-to':e.target,class:'link '+(edgeSure(e)||'plain')+(clear?'':' open')})
-   svg(g_,'title',{}).textContent=sentence(g,e);svg(g_,'path',{d,class:'line','marker-end':'url(#arrow'+(clear?'':'-open')+')'});svg(g_,'path',{d,class:'hit'})
+   if(e.relation==='opens'){svg(svg(paths,'g',{'aria-hidden':'true','data-from':e.source,'data-to':e.target,class:'link sites'}),'path',{d,class:'line','marker-start':'url(#arrow-open)'});continue}
+   const clear=clearOf(e),g_=svg(paths,'g',{role:'button',tabindex:0,'aria-label':told_(e),'data-edge':edgeID(e),'data-from':e.source,'data-to':e.target,class:'link '+(edgeSure(e)||'plain')+(clear?'':' open')})
+   svg(g_,'title',{}).textContent=told_(e);svg(g_,'path',{d,class:'line','marker-start':'url(#arrow'+(clear?'':'-open')+')'});svg(g_,'path',{d,class:'hit'})
    g_.onclick=()=>o.choose(e);g_.onkeydown=x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();o.choose(e)}}
    if(held===edgeID(e))g_.focus({preventScroll:true})
   }
