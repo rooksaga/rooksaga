@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import editing
 from auth import Principal, role
 
 PREFIX = "omp_"
@@ -246,8 +247,8 @@ def register_personal(app, identity, connect):
         """Only for the own assistants. It can take something away, and give back at most what the person has."""
         if c.state == "accept":
             from integrations import manager
-            if not manager(user):
-                raise HTTPException(403,"Only an administrator can accept suggestions, so only their assistant can save them.")
+            if not manager(editing.assisted(user)):
+                raise HTTPException(403,"Only an administrator or an editor can accept suggestions, so only their assistant can save them.")
             if not c.way:
                 raise HTTPException(422,"Choose this for one assistant that you know, not for all of them.")
         with connect() as db:

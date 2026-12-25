@@ -158,7 +158,9 @@ const date=t=>measure.date(t)
 // The server decides. Hiding buttons only avoids a refused request.
 let myRole=null, profile=null, typed=false
 addEventListener('input',()=>{typed=true},true)
-const canReview=()=>['reviewer','administrator'].includes(myRole)
+const canReview=()=>['reviewer','editor','administrator'].includes(myRole)
+// An editor keeps the records. Settings, prices and rights stay with administrators.
+const keepsRecords=()=>['editor','administrator'].includes(myRole),isAdmin=()=>myRole==='administrator'
 // Rows arrive newest first. Compare consecutive sightings within each source.
 function relationships(records){
  const previous=new Map(), hosts=new Map(), links=[]
@@ -1235,7 +1237,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     return {kind,ref:id,name:name.value,parent:parent.value,category:type?.value||'',guide:guide.some(Boolean)?guide:null}
    })
   }
-  if(admin)addPanel(root,kind==='place'?'Add location':'Add class',box=>node(box))
+  const shapes=kind==='place'?admin:admin&&d.full
+  if(shapes)addPanel(root,kind==='place'?'Add location':'Add class',box=>node(box))
   if(kind==='place'&&admin)whereTheyStand(add(root,'div'),text=>go(page,text)).catch(()=>{})
   // A tree stands as a tree. Each row says how much is there, with everything below it.
   const mine=id=>entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id&&life(v)!=='retired'),below=id=>entries(tree).filter(([,v])=>(v.parent||'')===id).sort((a,b)=>a[1].name.localeCompare(b[1].name)),count=id=>mine(id).length+below(id).reduce((n,[k])=>n+count(k),0)
@@ -1249,7 +1252,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    if(there.length){const row=add(box,'div','','tools');for(const [k,v] of there)button(row,v.name,()=>show('Inventory','Items',k),'quiet')}
    else add(box,'p',n>members.length?'Nothing directly here. All of it is further down.':'Nothing yet.')
    if(more)add(box,'p',more===1?'One more runs on something here or is part of it.':more+' more run on something here or are part of it.')
-   if(admin&&o.revision)node(kind==='place'?fold(box,'Change '+o.name):box,id,o)
+   if(shapes&&o.revision)node(kind==='place'?fold(box,'Change '+o.name):box,id,o)
   }
   branch(add(root,'div','','tree'),'')
   if(kind==='place'){
@@ -1531,7 +1534,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   }
   if(!facts.children.length)add(box,'p','No details recorded.').dataset.none='1'
   if(life(o)!=='retired')reportedFacts(box,id)
-  if(admin&&life(o)!=='retired'&&['Compute','Host','Virtual machine','Container'].some(k=>{let c=o.category;while(c){if(c===k)return true;c=d.class[c].parent}}))ownReport(box,id,()=>go(page,'Saved. What it says stands under Attributes.'))
+  if(d.full&&life(o)!=='retired'&&['Compute','Host','Virtual machine','Container'].some(k=>{let c=o.category;while(c){if(c===k)return true;c=d.class[c].parent}}))ownReport(box,id,()=>go(page,'Saved. What it says stands under Attributes.'))
   explain(fold(box,'About the class '+d.class[o.category].name),classGuide(o.category))
   if(life(o)!=='retired'){const deep=card('Every step, in layers','','what it needs and affects');deep.ontoggle=()=>{if(deep.open&&!deep.loaded){deep.loaded=true;layersView(add(deep,'div'),id,ref=>show('Inventory','Items',ref),async(into,path,draw)=>{try{draw(await api(path))}catch(e){add(into,'p',e.message)}})}}}
   portsOf(grid,d,id)
@@ -1543,7 +1546,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const count=documentationFor(d,docs,'item',id).length;written.textContent=count?count+(count===1?' article':' articles'):'none yet'
   box=card('Assets and contracts','asset','parts, devices, contracts')
   const parts=fold(box,'Components');parts.ontoggle=()=>{if(parts.open&&!parts.loaded){parts.loaded=true;componentsOf(parts,id,o.name)}}
-  const owned=fold(box,'Devices and contracts');owned.ontoggle=()=>{if(owned.open&&!owned.loaded){owned.loaded=true;ownedBy(owned,id,admin&&o.resolved?.model?.value&&life(o)!=='retired'?{name:o.name,place:o.place,maker:o.resolved.maker?.value||'',model:o.resolved.model.value,kind:o.category==='Network device'?'Network device':'Other'}:null)}}
+  const owned=fold(box,'Devices and contracts');owned.ontoggle=()=>{if(owned.open&&!owned.loaded){owned.loaded=true;ownedBy(owned,id,d.full&&o.resolved?.model?.value&&life(o)!=='retired'?{name:o.name,place:o.place,maker:o.resolved.maker?.value||'',model:o.resolved.model.value,kind:o.category==='Network device'?'Network device':'Other'}:null)}}
   if(o.plan&&life(o)!=='retired'){
    box=card('Lifecycle and care','lifecycle',stateName(o))
    const says=p=>p.label+': '+d.care.words[p.value].toLowerCase()
@@ -1648,7 +1651,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    add(source,'p',r.reason)
    recognised(source,d.source[ref])
    history(source,'source',ref)
-   if(admin)save(source,'Undo link',()=>({kind:'link',ref,action:'undo'}))
+   if(d.full)save(source,'Undo link',()=>({kind:'link',ref,action:'undo'}))
   }
   if(o.earlier?.length)add(box,'p','Earlier names: '+o.earlier.join(', ')+'. A tool that still uses one is understood, as long as nothing else has that name.')
   history(box,'item',id)
@@ -1892,7 +1895,7 @@ api('/about').then(info=>{
  add(installed,'summary','Rooksaga '+info.version)
  add(installed,'p','Sign-in: '+info.auth+' · Branch: '+info.branch+' · Commit: '+info.revision)
 }).catch(()=>{})
-const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
+const roleText={reader:'You can read everything here.',reviewer:'You can read everything, add observations and confirm changes.',editor:'You keep the records: CIs, locations, relationships and articles, and you decide what tools and assistants suggest. Prices, settings and rights stay with administrators.',administrator:'You can read and review everything and manage the App Store.',agent:'Limited access for an automated helper.'}
 const clock=t=>measure.clock(t*1000)
 // Emergency access is never quiet: this browser sees that it uses it, and every administrator that it was used.
 function emergencyNote(e){

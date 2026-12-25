@@ -79,7 +79,7 @@ def keeper(db, user):
     from integrations import manager
     if manager(user):
         return True
-    me = person_of(db,user) if user.role in ("reader","reviewer") else None
+    me = person_of(db,user) if user.role in ("reader","reviewer","editor") else None
     return bool(me) and any(g["active"] and "people" in g["purposes"] and me["id"] in g["members"] for g in directory(db,user.tenant).values())
 
 

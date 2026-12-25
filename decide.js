@@ -71,7 +71,7 @@ const DECIDE={Connections:connectionsView,Advice:adviceView,Components:partsView
 let deciding=''
 async function decideView(root,only=''){
  deciding=only
- const kinds=Object.keys(DECIDE).filter(k=>!['From automation','Advice'].includes(k)||myRole==='administrator'),count={},parts={}
+ const kinds=Object.keys(DECIDE).filter(k=>!['From automation','Advice'].includes(k)||keepsRecords()),count={},parts={}
  let settled=false
  const bar=add(root,'div','','chips'),none=add(root,'p','Loading…','wait'),body=add(root,'div','','decide');bar.setAttribute('role','group');bar.setAttribute('aria-label','Which kind')
  none.setAttribute('role','status')

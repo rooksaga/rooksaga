@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from apps import openrouter
 from groups import check, may_be_steward, ready_made
 from auth import role
-from integrations import current, manager
+from integrations import current, full, manager
 from inventory import retired, snapshot, write
 from shared_graph import agent_access
 from tasks import keep_fallback
@@ -158,8 +158,9 @@ def record(user, data, connect, grant=None, also=None):
         if bool(last)!=bool(data.article) or data.revision!=(last["revision"] if last else 0):
             raise HTTPException(409,"Article changed. Copy your edits and reload the latest revision.")
         kind=data.type or (last["type"] if last else "article")
-        if kind=="rules" and data.status=="published" and not manager(user):
-            raise HTTPException(403,"Only an administrator publishes rules for assistants.")
+        rules="rules" in (kind,last and last["type"])
+        if rules and (data.status=="published" or getattr(user,"edits",False)) and not full(user):
+            raise HTTPException(403,"Only an administrator publishes or changes rules for assistants.")
         if data.status=="archived" and (not last or last["status"]=="archived"):
             raise HTTPException(409,"Choose an active article to archive.")
         if data.decision_id is not None:
@@ -252,7 +253,7 @@ class Entry(BaseModel):
     # Left out means unchanged.
     purposes: list[str]=Field(default_factory=list,max_length=10)
     level: int | None=Field(default=None,ge=1,le=3)
-    role: Literal["guest","reader","reviewer","administrator"] | None=None
+    role: Literal["guest","reader","reviewer","editor","administrator"] | None=None
     external: str=Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
 
 
@@ -567,7 +568,7 @@ def register_articles(app,identity,connect):
             people=directory(db,user.tenant)
             if manager(user):
                 people|=ready_made(people)
-            else:
+            if not full(user):
                 # Names of groups at the provider are for administrators.
                 people={k:{x:v for x,v in e.items() if x!="external"} for k,e in people.items()}
             from move import translations

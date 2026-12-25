@@ -56,7 +56,7 @@ async function feedbackView(root,note='',choice={}){
   const first=d.feedback.find(x=>x.id===f.same_as)
   if(first)add(el,'p','First report · '+FEEDBACK[first.kind]+' · '+(first.text||first.name).slice(0,120))
   const row=add(el,'div','','tools')
-  if(f.name&&f.target_kind==='library'&&myRole==='administrator')button(row,'Write an article about it',()=>show('Knowledge',{page:'Articles',write:f.text}))
+  if(f.name&&f.target_kind==='library'&&keepsRecords())button(row,'Write an article about it',()=>show('Knowledge',{page:'Articles',write:f.text}))
   else if(f.name&&!['relation','library'].includes(f.target_kind))button(row,'Open the record',()=>f.target_kind==='article'?show('Knowledge',{article:f.target}):show('Inventory',at[f.target_kind],f.target))
   const said=add(el,'p');said.setAttribute('role','alert')
   const run=(work,text)=>async()=>{for(const b of el.querySelectorAll('button'))b.disabled=true

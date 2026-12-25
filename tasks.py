@@ -20,6 +20,7 @@ import feedback
 import findings
 import owned
 import backups
+import editing
 import handover
 import lessons
 import lookup
@@ -31,7 +32,7 @@ import questions
 from auth import role
 from care import STATES
 from impact import impact
-from integrations import current, manager
+from integrations import current, full, manager
 from inventory import parents, resolve, retired, snapshot
 from providers import LABELS
 
@@ -309,7 +310,7 @@ def found(db, tenant, user):
         items = [k for k in proposals.involved(p["change"]) if k in state["item"]]
         party, why = finder.item(items[0]) if items else (None,"New records belong to nobody yet")
         task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
-             clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals")
+             clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals",full=editing.priced(p["change"]))
 
     for r,items in handover.asks(handover.read(db,tenant),state,entries):
         names = [state["item"][i]["name"] for i in items]
@@ -421,14 +422,20 @@ def deliver(db, tenant, tasks, entries, today):
     handover.apply(tasks,handover.read(db,tenant),entries,linked,backup)
 
 
+# Kinds and lists of tasks that only an administrator can do. Who is responsible for one still gets it.
+FULL = {"backup","sign-in","lookup","owned","lesson","care","same:evidence","same:graph"}
+
+
 def waiting(db, user):
-    """Tasks this person may see, their own first. Administrators also see those of others."""
+    """Tasks this person may see, their own first. Whoever keeps the records also sees those of others."""
     tasks, entries, today = found(db,user.tenant,user)
     deliver(db,user.tenant,tasks,entries,today)
     me = people.person_of(db,user)
-    mine, boss = str(me["id"]) if me else None, manager(user)
+    mine, keeps = str(me["id"]) if me else None, manager(user)
     result = []
     for t in tasks:
+        # An editor does not get what can only be done on a page for administrators, or with a price in sight.
+        boss = keeps and (full(user) or not (t["kind"] in FULL or t["key"] in FULL or t.get("full")))
         own = mine in t["people"] or t["admins"] and boss
         asked = mine in t["offered"] and not own
         own = own or asked
@@ -439,7 +446,8 @@ def waiting(db, user):
         if given:
             until = max(until or today,given["until"])
         shared = len(t["people"]) > 1 or t["admins"]
-        result.append({k:v for k,v in t.items() if k not in ("people","admins","postponed","party","administrators","weight","offered")} |
+        result.append({k:v for k,v in t.items() if k not in ("people","admins","postponed","party","administrators","weight","offered","full")} |
+                      ({} if full(user) or "cards" not in t else dict(cards=[c | dict(values=[v for v in c.get("values",[]) if v["attribute"] not in dots.PRIVATE]) for c in t["cards"]])) |
                       dict(mine=bool(own),shared=shared,you_took=bool(mine) and str(t["taken"]) == mine,services=t["weight"],
                            later=until if until and until > today else None,offer=t["offer"] if asked else None,passed=given))
     result.sort(key=lambda t:(not t["overdue"],-t.get("urgent",0),-t["services"],t["since"] or today,t["title"].casefold(),t["key"]))

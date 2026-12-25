@@ -409,7 +409,7 @@ def register_connecting(app, identity, connect):
             taken = sorted({k["program"] for k in personal.keys(db,user.tenant,settings,user.subject) if not k["over"]})
         no = urlencode(dict(error="access_denied",iss=origin()) | ({"state":q["state"]} if q["state"] is not None else {}))
         return dict(name=q["name"],host=q["host"],here=q["here"],asks=asks,days=min(personal.days(settings),366 if asks else UNASKED),before=before,taken=taken,
-                    suggests=role(user) == "administrator",no=q["address"]+("&" if urlsplit(q["address"]).query else "?")+no)
+                    suggests=role(user) in ("administrator","editor"),no=q["address"]+("&" if urlsplit(q["address"]).query else "?")+no)
 
     @app.post("/me/assistants/allow")
     def allow(a:Allow,user=Depends(identity)):

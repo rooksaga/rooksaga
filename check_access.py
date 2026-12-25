@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 tenant, token = uuid4().hex, uuid4().hex
 roles = dict(owner=None, chair="administrator", guide="reviewer", visitor="reader", helper="agent",
-             retired="agent", newcomer=None, mixed="reviewer", cabin="guest")
+             retired="agent", newcomer=None, mixed="reviewer", cabin="guest", keeper="editor")
 accounts = {name: dict(tenant=tenant, token=token, **(dict(role=role) if role else {}))
             for name, role in roles.items()}
 accounts["elsewhere"] = dict(tenant="other", token=token, role="administrator")

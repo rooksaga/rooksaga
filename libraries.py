@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from integrations import manager
+from integrations import full, manager
 from inventory import parents, retired, snapshot
 from quality import USES
 
@@ -254,7 +254,7 @@ def register_libraries(app, identity, connect):
                 count[at] = count.get(at,0)+1
         if not manager(user):
             known = {k:{x:v for x,v in l.items() if x != "audience"} for k,l in known.items()}
-        return dict(manager=manager(user),audiences=audiences,team_only=sorted(team),first=FIRST,of=home if manager(user) else {},
+        return dict(manager=full(user),edits=manager(user),audiences=audiences,team_only=sorted(team),first=FIRST,of=home if manager(user) else {},
                     libraries=sorted((dict(l,count=count.get(k,0)) for k,l in known.items() if manager(user) or l["active"] or count.get(k)),
                                      key=lambda l:(l["library"] != FIRST,l["name"].casefold())))
 

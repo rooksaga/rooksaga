@@ -38,7 +38,7 @@ def editors(entries):
 
 def may_write(db, user):
     from articles import directory
-    me = people.person_of(db,user) if role(user) in ("reader","reviewer","administrator") else None
+    me = people.person_of(db,user) if role(user) in ("reader","reviewer","editor","administrator") else None
     return bool(me) and str(me["id"]) in editors(directory(db,user.tenant))[1]
 
 

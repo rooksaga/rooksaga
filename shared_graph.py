@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import editing
 from auth import recovery, role
 from integrations import manager
 from reconcile import pairs
@@ -101,7 +102,7 @@ def protected(auth):
             if route not in ("/graph","/knowledge/graph","/knowledge/articles/{article}",
                              "/knowledge/articles/{article}/suggest"):
                 raise HTTPException(403,"Outside agent permissions")
-        return user
+        return editing.on(user,request.method,request.scope["route"].path)
     return identity
 
 

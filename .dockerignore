@@ -108,6 +108,7 @@
 !062.sql
 !063.sql
 !064.sql
+!065.sql
 !rules.py
 !emergency.py
 !rescue.js
@@ -294,4 +295,5 @@
 !find.py
 !door.py
 !dots.py
+!editing.py
 !LICENSE

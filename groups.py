@@ -28,7 +28,7 @@ FROM_PROVIDER = {"access","audience"}
 # They are saved with their first change and can be renamed or deactivated like any other group.
 READY = {f"00000000-0000-4000-8000-0000000001{n:02}":dict(name=name,purposes=[purpose],level=level) for n,(name,purpose,level) in enumerate((
     ("First-level support","support",1),("Knowledge keepers","knowledge",None),("Service owners","ownership",None),("Rooksaga library editors","lessons",None)),1)}
-HIGHEST = ("administrator","reviewer","reader","guest")
+HIGHEST = ("administrator","editor","reviewer","reader","guest")
 
 
 def ready_made(entries):

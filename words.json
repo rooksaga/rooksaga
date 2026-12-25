@@ -62,7 +62,7 @@
   },
   "Articles": {
    "title": "Articles",
-   "says": "Write, review and publish knowledge articles. A draft is visible only to administrators."
+   "says": "Write, review and publish knowledge articles. Only editors and administrators see a draft."
   },
   "Quality": {
    "title": "Knowledge quality",
@@ -110,7 +110,7 @@
   },
   "Proposals": {
    "title": "Proposals",
-   "says": "Changes that agents suggest. Nothing changes until an administrator accepts it."
+   "says": "Changes that agents suggest. Nothing changes until an editor or an administrator accepts it."
   },
   "From articles": {
    "title": "From articles",

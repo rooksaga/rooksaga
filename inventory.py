@@ -8,7 +8,7 @@ import httpx
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
-from integrations import manager, current
+from integrations import full, manager, current
 import websites
 import wiring
 from discovery import discover, DEFAULTS, digest, FEEDS
@@ -17,6 +17,7 @@ from apps.saved import Told
 from providers import APPS, LABELS, connections, feeders, leader
 from attributes import LIST, agreed, gate, renamed
 import care
+import editing
 import components
 from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported, steady
 from usage import Meter
@@ -600,7 +601,7 @@ def register_inventory(app, identity, connect):
         with connect() as db:
             state = snapshot(db, user.tenant)
             settings = {k:v for p in APPS for k,v in current(db,user.tenant,p)["settings"].items()}
-            offered = feeders(db,user.tenant) if manager(user) else []
+            offered = feeders(db,user.tenant) if full(user) else []
             ai = current(db,user.tenant,"openrouter")["enabled"] and openrouter.ready()
             import questions
             said = questions.told(questions.read(db,user.tenant))
@@ -608,7 +609,7 @@ def register_inventory(app, identity, connect):
             import ends
             software = ends.noted(db,user.tenant,state)
             import dots
-            facts = dots.open_to(dots.stored(db,user.tenant),manager(user))
+            facts = dots.open_to(dots.stored(db,user.tenant),full(user))
         import leaving
         warned = leaving.warnings(state,software,dots.having(facts,"watched_as"))
         for key,item in state["item"].items():
@@ -627,7 +628,7 @@ def register_inventory(app, identity, connect):
         for item in state["item"].values():
             item["described"] = ci_page.described(item["reason"])
         return dict(state, lead={k:ci_page.lead(state["class"],k) for k in state["class"]}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
-                    feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user))
+                    feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user), full=full(user))
 
     @app.get("/inventory/history/{kind}/{ref}")
     def history(kind: str, ref: str, user=Depends(identity)):
@@ -639,7 +640,7 @@ def register_inventory(app, identity, connect):
 
     @app.post("/inventory")
     def save(c: Change, user=Depends(identity)):
-        if not manager(user):
+        if not manager(user) or c.kind not in editing.RECORDS and not full(user):
             raise HTTPException(403, "Administrator required")
         proposal = None
         if c.kind == "link" and c.action != "undo":

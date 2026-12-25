@@ -6,11 +6,11 @@ async function peopleView(root,note=''){
  let data,docs,accounts=[],rights={purposes:{},settings:null,accounts:[]}
  try{
   ;[data,docs]=await Promise.all([api('/inventory'),api(docsURL)])
-  if(data.manager||profile?.people)[accounts,rights]=await Promise.all([api('/people/accounts'),api('/people/access')])
+  if(isAdmin()||profile?.people)[accounts,rights]=await Promise.all([api('/people/accounts'),api('/people/access')])
  }catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const entries=Object.values(docs.directory).sort((a,b)=>a.name.localeCompare(b.name)),me=profile?.person
- const can=data.manager||!!profile?.people,locked=x=>!data.manager&&(rights.locked.includes(x.id)||x.role||(x.purposes||[]).some(p=>rights.rights.includes(p)))
+ const can=isAdmin()||!!profile?.people,locked=x=>!isAdmin()&&(rights.locked.includes(x.id)||x.role||(x.purposes||[]).some(p=>rights.rights.includes(p)))
  const again=text=>{frame();return peopleView(add(main,'div'),text)}
  const run=(said,work)=>async()=>{try{await again(await work())}catch(e){said.textContent=e.message;said.scrollIntoView({block:'nearest'})}}
  const status=box=>{const p=add(box,'p');p.setAttribute('role','status');return p}
@@ -42,7 +42,7 @@ async function peopleView(root,note=''){
    'Your sign-in is not connected to a user record yet. '+(can?'Choose your record below.':'An administrator has to confirm it. You can keep working.'))
  }
 
- if(data.manager&&profile?.mode==='oidc'){
+ if(isAdmin()&&profile?.mode==='oidc'){
   const box=add(body,'details','','invbox'),list=add(box,'section')
   add(box,'summary','Who is signed in now')
   box.ontoggle=()=>{if(box.open)showSessions(list).catch(e=>{list.textContent=e.message})}
@@ -75,7 +75,7 @@ async function peopleView(root,note=''){
   }
  }
 
- const word=k=>rights.purposes[k]?.label||k[0].toUpperCase()+k.slice(1),ranks=['administrator','reviewer','reader','guest'],outer=x=>x==='access'||x==='audience'
+ const word=k=>rights.purposes[k]?.label||k[0].toUpperCase()+k.slice(1),ranks=['administrator','editor','reviewer','reader','guest'],outer=x=>x==='access'||x==='audience'
  const what=x=>(x.purposes||[]).map(p=>word(p)+(p==='support'&&x.level?' level '+x.level:'')+(p==='access'?' as '+word(x.role):'')).join(', ')
  const best=(a,change)=>{
   const roles=[a.base,...a.groups.map(id=>change?.id===id?change.role:docs.directory[id]?.active&&docs.directory[id].role)]

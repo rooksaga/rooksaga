@@ -72,7 +72,7 @@ jobs:
           docker compose build migrate
           docker compose run --rm --no-deps migrate
           docker compose run --rm --no-deps migrate
-          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 64
+          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 65
           test "$before" = "$(query -c 'SELECT to_jsonb(d) FROM decision d')"
           echo 'SELECT 1;' > changed.sql
           if docker compose run --rm --no-deps -v "$PWD/changed.sql:/app/001.sql:ro" migrate; then
@@ -111,7 +111,7 @@ jobs:
       matrix:
         parts:
           - inventory proxmox ansible ansible_hosts components installed unifi snmp uptimekuma pihole adguard proxies devices live loki starter autopilot
-          - reading offers operate questions interview backups lookup ends leaving used impact ci_page stands networks schedule attributes people
+          - reading editor offers operate questions interview backups lookup ends leaving used impact ci_page stands networks schedule attributes people
           - tasks mcp connect feedback contracts libraries keepers exchange mentions move usage dots applications doubles signins renamed keeping nightly containers own_report connections purpose alerts vault catalogue planned
           - handover personal proposals owned prices groups overview articles told lessons find routes advice ranks cards versions rescue emergency makers talk follow hours clock public_names card parts
     steps:
@@ -134,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      ACCOUNTS: '{"guide":{"tenant":"look","token":"guideguideguideguideguideguide","role":"administrator"},"guest":{"tenant":"look","token":"guestguestguestguestguestguest","role":"reader"}}'
+      ACCOUNTS: '{"guide":{"tenant":"look","token":"guideguideguideguideguideguide","role":"administrator"},"guest":{"tenant":"look","token":"guestguestguestguestguestguest","role":"reader"},"keeper":{"tenant":"look","token":"keeperkeeperkeeperkeeperkeeper","role":"editor"}}'
       APP_STORE_TENANT: look
       APP_STORE_ADMIN: basic:guide
     steps:
@@ -146,6 +146,7 @@ jobs:
           NODE_PATH: /tmp/look/node_modules
           LOOK_USER: guide:guideguideguideguideguideguide
           LOOK_READER: guest:guestguestguestguestguestguest
+          LOOK_EDITOR: keeper:keeperkeeperkeeperkeeperkeeper
           CHROME: /usr/bin/google-chrome
       - if: failure()
         uses: actions/upload-artifact@v4

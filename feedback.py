@@ -21,7 +21,7 @@ SAYS = {"new":"Received","acknowledged":"We have seen this","needs info":"Can yo
 
 
 def team(user):
-    return role(user) in ("administrator","reviewer")
+    return role(user) in ("administrator","editor","reviewer")
 
 
 def open_articles(db, user):

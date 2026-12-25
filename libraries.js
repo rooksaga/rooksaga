@@ -74,7 +74,7 @@ async function browseLibrary(root,library,d,at,by=''){
   if(rows.length&&label)add(list,'h3',label)
   for(const a of rows){const b=button(list,'',()=>show('Knowledge',{article:a.article}),'item');add(b,'strong',a.title);add(b,'small',[a.why,a.expired?'Expired':a.overdue?'Review due':''].filter(Boolean).join(' · '))}
  }
- if(!r.total)add(list,'p',d.manager?'This library is empty. Open an article and choose “Library” there to move it here.':'This library is empty.')
+ if(!r.total)add(list,'p',keepsRecords()?'This library is empty. Open an article and choose “Library” there to move it here.':'This library is empty.')
  const none=add(root,'p');none.setAttribute('role','status')
  find.oninput=()=>{
   const q=find.value.trim().toLowerCase();let n=0
@@ -89,7 +89,7 @@ function libraryChoice(box,{article,library,team,dirty}){
  const of=id=>d.libraries.find(l=>l.library===id),names=()=>!d||held?[]:(of(now)?.audience||[]).map(id=>d.audiences.find(x=>x.id===id)?.name||'a former audience')
  const readers=()=>['the whole team',...names()].join(', ').replace(/, ([^,]*)$/,' and $1')
  const ready=api('/knowledge/libraries').then(x=>{
-  if(!box.isConnected||!x.manager)return
+  if(!box.isConnected||!x.edits)return
   d=x
   const before=d.of[article]||d.first;held??=(d.team_only||[]).includes(article)
   if(!of(now)||!of(now).active&&now!==before)now=before
@@ -109,7 +109,7 @@ function libraryChoice(box,{article,library,team,dirty}){
 async function libraryOf(box,article){
  let d
  try{d=await api('/knowledge/libraries')}catch{return}
- if(!box.isConnected||!d.manager||d.libraries.filter(l=>l.active).length<2&&!d.libraries.some(l=>l.audience?.length))return
+ if(!box.isConnected||!d.edits||d.libraries.filter(l=>l.active).length<2&&!d.libraries.some(l=>l.audience?.length))return
  const before=d.of[article]||d.first,pick=add(add(box,'label','Library'),'select'),said=add(box,'small');said.setAttribute('role','status')
  for(const l of d.libraries)if(l.active||l.library===before)add(pick,'option',l.name+(l.active?'':' · retired')).value=l.library
  pick.value=before

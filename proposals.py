@@ -16,12 +16,13 @@ from pydantic import BaseModel, ConfigDict, Field
 import amend
 import attributes
 import contracts
+import editing
 import leaving
 import locations
 import rules
 import together
 import words
-from integrations import manager
+from integrations import full, manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
 
 MOST_OPEN = 30
@@ -314,6 +315,11 @@ class Decision(BaseModel):
     values: dict[str,str|int|bool] = Field(default_factory=dict,max_length=80)
 
 
+def may_decide(user, change):
+    """Who keeps the records decides, and about an asset or a contract only an administrator, because of the prices in it."""
+    return full(user) or manager(user) and not editing.priced(change)
+
+
 def decided(connect, user, proposal, d, check=None):
     """The one way to accept or reject a proposed change. check: looks again under the lock, before anything is saved."""
     with connect() as db:
@@ -321,6 +327,8 @@ def decided(connect, user, proposal, d, check=None):
         row = db.execute(ROWS+"AND p.id=%s",(user.tenant,proposal)).fetchone()
         if not row:
             refuse(404,"Unknown proposal")
+        if not may_decide(user,row["change"]):
+            refuse(403,"Only an administrator decides about assets and contracts.")
         if row["outcome"]:
             refuse(409,"Someone already decided this.")
         if d.outcome == "rejected" and not d.reason.strip():
@@ -510,14 +518,16 @@ def register_proposals(app, identity, connect):
         from articles import render
         with connect() as db:
             shown = one(db,user,key)
+            row = db.execute("SELECT change FROM proposal WHERE tenant=%s AND id=%s",(user.tenant,key)).fetchone()
+        may = full(user) if shown["kind"] == "care" or shown.get("rules") else may_decide(user,row["change"] if row else {})
         if shown["kind"] == "article":
             old = shown["replaces"]
             shown |= dict(html=render(shown["text"])[0],replaces=old and dict(title=old["title"],html=render(old["text"])[0]))
-        if shown.get("rows") and not manager(user):
+        if shown.get("rows") and not may:
             shown |= dict(rows=[],reason=None,evidence=None,article=None)
         if shown.get("article"):
             shown["article"] = dict(title=shown["article"]["title"],html=render(shown["article"]["markdown"])[0])
-        return shown | dict(may=manager(user))
+        return shown | dict(may=may)
 
     @app.post("/waiting/{key}")
     def decide_one(key:UUID,d:OneDecision,user=Depends(identity)):
@@ -552,7 +562,7 @@ def register_proposals(app, identity, connect):
                 c = r["change"]
                 if pack := PACKS.get(c["kind"]):
                     # A price or a serial number can be in any part of it. So whoever decides reads it, and everybody else only what it is about.
-                    boss, text = manager(user), c.get("article")
+                    boss, text = may_decide(user,c), c.get("article")
                     return dict(id=r["id"],by=r["who"],what=title(state,c),recorded_at=r["recorded_at"],items=[dict(id=k,name=state["item"][k]["name"]) for k in involved(c)[:6]],similar=[],
                                 rows=pack.rows(state,c,bool(steward_of(db,user.tenant,r["person"]))) if boss else [],reason=r["reason"] if boss else None,evidence=r["evidence"] if boss else None,rule=rules.said(r["rule"]),
                                 article=dict(title=text["title"],html=render(text["markdown"])[0]) if boss and text else None,warn=pack.warnings(db,user.tenant,state,c) if boss and not r["outcome"] else [],

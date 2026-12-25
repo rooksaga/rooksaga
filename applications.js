@@ -21,7 +21,7 @@ async function applicationsView(root,note='',answers=[]){
  const reads=d.on||d.containers!=='off'
  if(!d.applications.length)add(root,'p',!d.manager?'An administrator decides about applications.':reads?'No application waits for a decision.':'Two apps notice which applications run on your machines. Neither is switched on.')
  if(d.containers==='failed')add(root,'p','The log server did not answer the last time. The containers below are from before.','tag')
- if(d.manager&&(!d.on||d.containers==='off')){
+ if(isAdmin()&&(!d.on||d.containers==='off')){
   const row=add(root,'div','','tools')
   if(!d.on)button(row,'Find what answers behind a proxy',()=>show('App Store','appversions'))
   if(d.containers==='off')button(row,'Find what runs in containers',()=>show('App Store','loki'))

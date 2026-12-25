@@ -119,7 +119,7 @@ function need(fields){if(missing(fields))throw Error('Please fill in what is mar
 // Nothing here yet: what belongs here, and the first step for those who may take it. All others learn whom to ask.
 function nothing(box,text,step,go){
  const el=add(box,'div','','nothing');add(el,'p',text)
- if(step&&myRole==='administrator')button(el,step,go);else if(step)add(el,'p','An administrator can add it.')
+ if(step&&keepsRecords())button(el,step,go);else if(step)add(el,'p','An administrator can add it.')
  return el
 }
 

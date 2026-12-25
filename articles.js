@@ -187,7 +187,7 @@ async function articleSpace(parent,page,focus){
    reader.replaceChildren()
    for(const b of list.children)b.classList.toggle('selected',b.dataset.id===a.article)
    const head=docs.latest.find(row=>row.article===a.article)
-   if(head){
+   if(head&&(head.type!=='rules'||isAdmin())){
     const tools=add(reader,'div','','row')
     button(tools,head.status==='archived'?'Restore as draft':head.revision>a.revision?'Edit latest draft':'Edit Markdown',
       run(async()=>editor(await api(version(head)),head)))
@@ -234,12 +234,12 @@ async function articleSpace(parent,page,focus){
    }
    const named=visible.find(a=>a.article===id)
    // Never show another article instead of the one that was asked for.
-   if(id&&!named&&!asked){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Only administrators can open drafts.')}
+   if(id&&!named&&!asked){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Only editors and administrators can open drafts.')}
    else if(visible.length)open(named||visible[0]).catch(fail)
    else{
     add(list,'p','No matches','item')
     add(reader,'h2','No articles in this view')
-    add(reader,'p',data.manager?'Create a Markdown article or select another status. Drafts are visible only to administrators.':'Published guidance for your organization will appear here.')
+    add(reader,'p',data.manager?'Create a Markdown article or select another status. Only editors and administrators see drafts.':'Published guidance for your organization will appear here.')
    }
   }
   search.oninput=filter.onchange=()=>{asked=true;draw()}
@@ -269,7 +269,7 @@ async function articleSpace(parent,page,focus){
   }
   const title=input(content,'Article title',a.title||'')
   title.maxLength=200
-  const type=select(content,'What are you writing?',[['article','An article · explains something to people'],['rules','Rules for assistants · how things are here']],a.type||'article')
+  const type=select(content,'What are you writing?',[['article','An article · explains something to people'],...(isAdmin()?[['rules','Rules for assistants · how things are here']]:[])],a.type||'article')
   const about_rules=add(content,'div','','guidance')
   const shelf=libraryChoice(add(content,'section'),{article:head.article,library:a.library,team:a.team_only,dirty:()=>dirty()})
   const files=new Map()
@@ -555,7 +555,7 @@ async function articleSpace(parent,page,focus){
     add(row,'h4',newOffering?'New offering':s.offering||'Service default')
     if(s.id)add(row,'p',steward(s.effective)+(s.steward?'':' · inherited'))
     for(const a of docs.published.filter(a=>a.scope===s.id&&s.id))button(row,a.title,()=>show('Knowledge',{article:a.article}))
-    if(!data.manager)return
+    if(!isAdmin())return
     const name=newOffering?input(row,'Offering name'):null
     const who=select(row,'Knowledge steward',[['',newOffering||s.offering?'Inherit service steward':'Choose user or group'],...options()],s.steward)
     button(row,newOffering?'Add offering':'Save assignment',run(async()=>{
@@ -566,7 +566,7 @@ async function articleSpace(parent,page,focus){
    }
    edit(assignments.find(s=>!s.offering)||{offering:''})
    for(const s of assignments.filter(s=>s.offering))edit(s)
-   if(assignments.length&&data.manager)edit({},true)
+   if(assignments.length&&isAdmin())edit({},true)
   }
  }
  function assess(){
