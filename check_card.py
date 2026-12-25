@@ -80,7 +80,7 @@ async def main():
         assert ui["resourceUri"] == mcp_server.CARD_AT and known["answer_card"]["_meta"]["ui"]["visibility"] == ["app"] and known["answer_card"]["annotations"]["destructiveHint"]
         page = (await rpc("resources/read",uri=ui["resourceUri"]))["contents"][0]
         assert page["mimeType"] == "text/html;profile=mcp-app" and "http" not in page["text"] and "--ground:" in page["text"] and "/*LOOK*/" not in page["text"] and "innerHTML" not in page["text"]
-        # Somebody who is no administrator says it on the page.
+        # Somebody who is no administrator and looks after nothing says it on the page.
         assert not {"look_after","answer_card"} & set(await tools("Robin")) and "does not include" in await use("look_after","Robin",items=[dome],said="Mine")
 
         # One sentence for two CIs. Nothing is saved before the button, and it waits under My tasks as well.
@@ -122,6 +122,37 @@ async def main():
         call("POST","/handover/"+shy["id"],dict(answer="yes")); assert owner(shed) == "Sky Bright"
         leave("read"); assert "look_after" not in await tools()
         leave("suggest")
+        # Somebody else: that one is asked, under the name the person said, and only they can answer. No button stands for them.
+        leave("accept"); tent = item("Tent"); asked = await use("look_after",items=[tent],said="Kim should help with it",duty="support",who="kim")
+        assert (asked["status"],asked["what"]) == ("asked","Kim helps with this CI") and "card" not in asked and "seen" not in asked and not owner(tent), asked
+        assert "already" in await use("look_after",items=[tent],said="Again",duty="support",who="Kim") and "whom they mean" in await use("look_after",items=[tent],said="He",who="Someone")
+        r = await press(dict(id=asked["id"],seen="x")); assert "Somebody else" in str(r), r; call("GET","/waiting/"+asked["id"],by="Kim",code=404); call("POST","/handover/"+asked["id"],dict(answer="yes"),403)
+        [t] = [t for t in tasks("Kim") if t["care"] == asked["id"]]; assert "You told your assistant" not in json.dumps(t) and "Sky Bright" in json.dumps(t), t
+        call("POST","/handover/"+asked["id"],dict(answer="yes"),by="Kim"); d = (await use("get_item",id=tent))["responsibilities"]
+        assert d["support"]["name"] == "Kim" and d["support"]["may_decide"] == ["Kim"] and d["owner"]["may_decide"] == [] and [s["name"] for s in d["if_it_fails"]["steps"]] == ["Kim"], d
+        assert "chosen for a service" in await use("look_after",items=[tent],said="x",duty="steward")
+
+        # Robin has the reviewer role. With a responsibility the own assistant suggests and decides for exactly that, and it never takes one.
+        club = call("POST","/inventory",dict(kind="item",reason="Checked",revision=call("GET","/inventory")["revision"],name="Club evenings",category="Business service"))["ref"]
+        call("POST","/inventory",dict(kind="relation",subject=club,name="depends on",target=tent,reason="Checked",revision=call("GET","/inventory")["revision"]))
+        call("POST","/me/assistants",dict(way="key",program="Desk",state="accept",revision=next(p for p in call("GET","/me/assistants",by="Robin")["programs"])["revision"]),403,"Robin")
+        made = await use("look_after",items=[club],said="Robin runs them",who="Robin"); call("POST","/handover/"+made["id"],dict(answer="yes"),by="Robin"); leave("accept","Robin")
+        assert {"propose_ci_change","propose_article","decide_proposal","look_after"} <= set(await tools("Robin"))
+        assert not {"propose_asset","propose_contract","propose_together","propose_locations","list_contracts_and_assets","point_out_same"} & set(await tools("Robin")) and "what they look after" in (await use("about","Robin"))["may"]
+        rev = lambda i:call("GET","/inventory")["item"][i]["revision"]; change = lambda i,**v:use("propose_ci_change","Robin",id=i,revision=rev(i),changes=dict(purpose="Members meet here"),reason="Clearer",evidence="Robin said so")
+        assert "does not look after" in await change(gate); mine = await change(club); whole = await use("review_proposal","Robin",id=mine["proposal"])
+        assert (await use("decide_proposal","Robin",id=mine["proposal"],decision="accepted",seen=whole["seen"],words="Yes, save it"))["outcome"] == "accepted" and call("GET","/inventory")["item"][club]["reason"] == "Members meet here"
+        assert "does not look after" in await use("propose_change","Robin",action="add_link",reason="x",evidence="x",item=club,revision=rev(club),relationship="depends on",target=gate)
+        assert "does not look after" in await use("propose_change","Robin",action="create_item",reason="x",evidence="x",name="New thing",class_id="Host",purpose="Something")
+        r = await use("propose_article","Robin",title="The gate",markdown="Text",reason="x",items=[gate]); assert "does not look after" in r, r
+        text = await use("propose_article","Robin",title="Before the evening",markdown="1. Open the tent",reason="New members ask",items=[club]); whole = await use("review_proposal","Robin",id=text["article"])
+        assert (await use("decide_proposal","Robin",id=text["article"],decision="accepted",seen=whole["seen"],words="Publish it"))["outcome"] == "accepted"
+        assert "Nobody takes" in await use("look_after","Robin",items=[gate],said="Mine now") and "Only the person who looks after it" in await use("look_after","Robin",items=[gate],said="Kim",who="Kim")
+        r = await use("look_after","Robin",items=[club],said="Kim keeps the texts",duty="steward",who="Kim"); assert r["status"] == "asked", r
+        assert "page" in await use("my_tasks","Robin")
+        # The setting ends it at once, also for a connection that exists.
+        call("POST","/duties/decides",dict(decides=False)); assert "propose_ci_change" not in await tools("Robin") and "does not include" in await change(club)
+        assert "Only editors" in (await use("get_item",id=club))["responsibilities"]["note"]; call("POST","/duties/decides",dict(decides=True))
         for wrong in (dict(items=[],said="x"),dict(items=[uuid4().hex],said="x"),dict(items=[dome],said=" "),dict(items=["x"],said="x"),dict(items=[uuid4().hex for _ in range(21)],said="x")):
             assert isinstance(await use("look_after",**wrong),str), wrong
 

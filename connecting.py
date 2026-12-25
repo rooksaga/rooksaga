@@ -402,14 +402,16 @@ def register_connecting(app, identity, connect):
         return await run_in_threadpool(asking,a,user,bool(provider) and await provider.asks())
 
     def asking(a, user, asks):
+        from duties import looks_after
         settings = settings_now()
         q = read(a.query)
         with connect() as db:
+            helps = looks_after(db,user)
             before = earlier(db,user,settings,q["host"])
             taken = sorted({k["program"] for k in personal.keys(db,user.tenant,settings,user.subject) if not k["over"]})
         no = urlencode(dict(error="access_denied",iss=origin()) | ({"state":q["state"]} if q["state"] is not None else {}))
         return dict(name=q["name"],host=q["host"],here=q["here"],asks=asks,days=min(personal.days(settings),366 if asks else UNASKED),before=before,taken=taken,
-                    suggests=role(user) in ("administrator","editor"),no=q["address"]+("&" if urlsplit(q["address"]).query else "?")+no)
+                    suggests=role(user) in ("administrator","editor") or helps,no=q["address"]+("&" if urlsplit(q["address"]).query else "?")+no)
 
     @app.post("/me/assistants/allow")
     def allow(a:Allow,user=Depends(identity)):

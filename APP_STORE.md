@@ -337,7 +337,9 @@ installs and enables "Agent access" in the App Store.
 There are two types of agents. The way of signing in decides which one it is.
 
 - **Personal agent:** the assistant of one person. It sees what this person sees,
-  checked at each request, and never more. The assistant of an administrator can
+  checked at each request, and never more. The assistant of a reviewer suggests only
+  what this person may decide, because they look after it. It can ask somebody else to
+  help, and only that one can say yes. An assistant never holds a responsibility. The assistant of an administrator can
   also suggest changes, read filtered log messages and see the open tasks of its
   person. It never gives a right. It saves nothing, unless its person chose for exactly
   this assistant that it saves what they accept in a talk. Then it shows the whole

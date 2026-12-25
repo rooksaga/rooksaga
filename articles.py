@@ -151,7 +151,7 @@ def record(user, data, connect, grant=None, also=None):
         raise HTTPException(422,"Remove unused attachments.")
     with connect() as db:
         # For an agent: the delegation that allows it, or a refusal.
-        grant=grant(db,key) if grant else (None,None)
+        grant=grant(db,key,data) if grant else (None,None)
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(tenant,str(key)))
         last=db.execute("""SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s
                            ORDER BY revision DESC LIMIT 1""",(tenant,key)).fetchone()
@@ -452,7 +452,7 @@ def register_articles(app,identity,connect):
     from duties import Rights
     @app.post("/knowledge/articles/{article}/suggest")
     def suggest(article:UUID,body:AgentDraft,user=Depends(identity)):
-        return suggest_change(user,article,body,connect,lambda db,key:agent_access(db,user,key,write=True))
+        return suggest_change(user,article,body,connect,lambda db,key,data=None:agent_access(db,user,key,write=True))
 
     @app.post("/knowledge/scopes")
     def update_scope(body:Scope,user=Depends(identity)):
