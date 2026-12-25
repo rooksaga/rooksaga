@@ -136,6 +136,7 @@ def person_now(db, tenant, account, name):
 def as_caller(db, row):
     """The assistant behind a key, with what its person has at this moment, or None."""
     from agents import Caller, tenant
+    from duties import looks_after
     from reading import audience
     user = person_now(db,tenant(),row["account"],row["name"]) if not row["over"] else None
     left = user and smaller(chosen(db,tenant(),user.subject),"key",row["program"])
@@ -143,7 +144,8 @@ def as_caller(db, row):
         return None
     guest = user.role == "guest"
     return Caller(tenant(),caller(user.subject),user.display_name,"key","guest" if guest else "personal",True,
-                  audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read",accepts=left == "accept")
+                  audience=tuple(audience(db,user)) if guest else (),subject=user.subject,role=user.role,program=row["program"],limited=left == "read",accepts=left == "accept",
+                  duties=looks_after(db,user))
 
 
 def by_key(connect, token, settings):
@@ -224,13 +226,14 @@ def register_personal(app, identity, connect):
     @app.get("/me/assistants")
     def show(user=Depends(identity)):
         from agents import switched_on
+        from duties import looks_after
         from integrations import current, manager
         from mcp_server import PATH, origin
         settings = switched_on(connect)
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
             mine = connections(db,user.tenant,settings,user.subject)
-            state = current(db,user.tenant,"mcp")
+            state, helps = current(db,user.tenant,"mcp"), looks_after(db,user)
         every = said.get(("",""),dict(state="suggest",revision=0))
         for m in mine:
             row = said.get((m["way"],m["program"]),dict(state="suggest",revision=0))
@@ -239,16 +242,19 @@ def register_personal(app, identity, connect):
         # What an administrator needs to allow it from this page.
         rules = dict(ready=state["installed"] and state["enabled"],revision=state["revision"],days=days(state["settings"])) if manager(user) else None
         return dict(on=allowed(settings),days=days(settings),path=PATH,address=origin()+PATH if origin() else None,rules=rules,
-                    direct=bool(origin()),suggests=role(user) == "administrator",
+                    direct=bool(origin()),suggests=role(user) in ("administrator",editing.ROLE) or helps,
                     all=dict(state=every["state"],revision=every["revision"]),programs=mine,most=KEYS)
 
     @app.post("/me/assistants")
     def choose(c:Choice,user=Depends(identity)):
         """Only for the own assistants. It can take something away, and give back at most what the person has."""
         if c.state == "accept":
+            from duties import looks_after
             from integrations import manager
-            if not manager(editing.assisted(user)):
-                raise HTTPException(403,"Only an administrator or an editor can accept suggestions, so only their assistant can save them.")
+            with connect() as db:
+                helps = looks_after(db,user)
+            if not manager(editing.assisted(user)) and not helps:
+                raise HTTPException(403,"Only administrators, editors and those who look after something can accept suggestions, so only their assistant can save them.")
             if not c.way:
                 raise HTTPException(422,"Choose this for one assistant that you know, not for all of them.")
         with connect() as db:

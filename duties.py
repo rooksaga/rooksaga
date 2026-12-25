@@ -102,6 +102,41 @@ def holders(db, tenant):
     return found | {str(s["steward"]) for s in scopes(db,tenant).values() if s["steward"]} | {l["steward"] for l in libraries(db,tenant).values() if l["steward"]}
 
 
+def looks_after(db, user):
+    """Whether a reviewer has any duty at all, and the setting makes it count. What exactly they may decide is in Rights."""
+    from articles import directory
+    from tasks import members
+    if user.tenant != os.getenv("APP_STORE_TENANT") or role(user) != "reviewer" or not decides(db,user.tenant):
+        return False
+    person = people.person_of(db,user)
+    entries = person and directory(db,user.tenant)
+    return bool(person) and any(str(person["id"]) in members(entries,p) for p in holders(db,user.tenant) if p in entries)
+
+
+def deciding(finder, duty, key):
+    """The people and groups whose duty counts for a decision: on the item, on its service, or on every service that needs it, if all say the same."""
+    items = finder.state["item"]
+    def at(k):
+        return next((frozenset(p) for d in NEXT[duty] if (p := finder.at(d,k))),None) if k else None
+    if found := at(key) or at(items[key].get("service")):
+        return found
+    reach = impact(finder.state,key)
+    need = {frozenset(at(a["item"]) or at(items[a["item"]].get("service")) or ()) for a in [*reach["affected"],*reach["unclear"]] if "Service" in parents(finder.state["class"],a["category"])}
+    return need.pop() if len(need) == 1 else frozenset()
+
+
+def who_decides(db, tenant, finder, key):
+    """For an assistant: who has which duty for one CI, and who may decide about it."""
+    gives, names = decides(db,tenant), lambda duty:sorted(finder.name(p) for p in deciding(finder,duty,key))
+    duties = {}
+    for d,(label,_) in DUTIES.items():
+        party, why = finder.duty(d,key)
+        duties[d] = dict(called=label,name=finder.name(party) if party else None,why=why,may_decide=names(d) if gives else [])
+    return dict(**duties,if_it_fails=on_failure(db,tenant,finder,key),
+                note="may_decide: with the reviewer role. The owner decides about connections and about the end of a CI, the support team or the owner about its facts, the knowledge steward or the other two about its articles. "
+                     "Editors and administrators can always decide." if gives else "Only editors and administrators decide here. A responsibility says who is asked.")
+
+
 class Rights:
     """What a reviewer may decide because they look after it. Never assets, contracts, settings, people or rights.
 
@@ -118,23 +153,12 @@ class Rights:
         from tasks import members
         return bool(self.me) and any(self.me in members(self.finder.entries,p) for p in parties if p)
 
-    def closest(self, duty, key):
-        """The record that counts for a right: on the item, on its service, or on every service that needs it, if all say the same."""
-        f, items = self.finder, self.finder.state["item"]
-        def at(k):
-            return next((frozenset(p) for d in NEXT[duty] if (p := f.at(d,k))),None) if k else None
-        if found := at(key) or at(items[key].get("service")):
-            return found
-        reach = impact(f.state,key)
-        need = {frozenset(at(a["item"]) or at(items[a["item"]].get("service")) or ()) for a in [*reach["affected"],*reach["unclear"]] if "Service" in parents(f.state["class"],a["category"])}
-        return need.pop() if len(need) == 1 else frozenset()
-
     def has(self, duty, key):
         """Whether this person has the duty for a CI. The owner may do what the others may."""
         if not self.me or key not in self.finder.state["item"] or retired(self.finder.state,key):
             return False
         if (duty,key) not in self.close:
-            self.close[duty,key] = self.mine(self.closest(duty,key)) or duty != "owner" and self.has("owner",key)
+            self.close[duty,key] = self.mine(deciding(self.finder,duty,key)) or duty != "owner" and self.has("owner",key)
         return self.close[duty,key]
 
     def change(self, c):

@@ -202,7 +202,70 @@ def shown(db, tenant, r):
     return whole | dict(seen=hashlib.sha256(json.dumps(whole,sort_keys=True).encode()).hexdigest()[:24])
 
 
-def offer_self(connect, user, items, said):
+def owns(db, tenant, entries, me, items):
+    """Whether the person is the recorded owner of all of these, alone or in a group."""
+    import tasks
+    known = owners(db,tenant)
+    return bool(me) and all(any(me in tasks.members(entries,r["source"][10:]) for r in known.get(i,[]) if r["source"].startswith("directory:")) for i in items)
+
+
+def not_a_service(state, items):
+    if any("Service" not in parents(state["class"],state["item"][i]["category"]) or state["item"][i].get("service") for i in items):
+        return "A Knowledge steward is chosen for a service. Its CIs follow."
+
+
+def allowed(db, user, state, entries, shelves, me, duty, items):
+    """Whether this person may ask somebody for these, for longer. The same on the page and in a chat."""
+    if len(about(state,duty,items,shelves)) != len(items):
+        refuse(422,"Choose libraries that are in use." if duty == "library" else "Choose CIs that are not retired.")
+    if duty == "steward" and (wrong := not_a_service(state,items)):
+        refuse(422,wrong)
+    if not manager(user) and (duty == "library" or not owns(db,user.tenant,entries,me,items)):
+        refuse(403,"Only the person who looks after it, or an administrator, can pass it on for longer.")
+    if any(r["duty"] == duty and set(i) & set(items) for r,i in asks(read(db,user.tenant),state,entries,shelves)):
+        refuse(409,"Somebody was asked already. Wait for the answer, or take the question back.")
+
+
+def whoever(connect, user):
+    """The person behind this sign-in, for what they keep themselves."""
+    with connect() as db:
+        person = people.person_of(db,user)
+    return person and str(person["id"])
+
+
+def ask_other(connect, user, items, who, duty, said):
+    """The person told their own assistant that somebody else should do it. Only that one can say yes, under My tasks."""
+    from articles import directory
+    from duties import fits
+    from libraries import libraries
+    from personal import actor
+    import tasks
+    said, items = " ".join(said.split())[:300], list(dict.fromkeys(items))
+    if not said or "\0" in said:
+        refuse(422,"Give the words of the person.")
+    if not 1 <= len(items) <= 20:
+        refuse(422,"Name 1 to 20 CIs by their ID. Find them with search.")
+    with connect() as db:
+        people.lock(db,user.tenant)
+        state, entries, person = snapshot(db,user.tenant), directory(db,user.tenant), people.person_of(db,user)
+        me, linked = person and str(person["id"]), able(db,user.tenant)
+        choice = {k:e["name"] for k,e in entries.items() if fits(e,duty) and tasks.members(entries,k) & linked}
+        found = [k for k,n in choice.items() if n.casefold() == who.strip().casefold()]
+        if len(found) != 1:
+            refuse(422,"Ask your person whom they mean. These can be asked: "+", ".join(sorted(choice.values(),key=str.casefold)[:30])+".")
+        if found[0] == me:
+            refuse(422,"That is your person. Leave who empty.")
+        allowed(db,user,state,entries,libraries(db,user.tenant),me,duty,items)
+        rest = left(db,user.tenant,duty,items,found[0])
+        if not rest:
+            return dict(status="known",note=f"{choice[found[0]]} does this already. Nothing to ask.")
+        key = uuid4()
+        db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,found[0],me,said,actor(user.subject),duty))
+        return dict(status="asked",**{k:v for k,v in shown(db,user.tenant,next(r for r in read(db,user.tenant) if r["id"] == key)).items() if k != "seen"},
+                    note=f"{choice[found[0]]} was asked and answers under My tasks. Until then nothing changes.")
+
+
+def offer_self(connect, user, items, said, duty="owner"):
     """The person told their own assistant that they look after something. It waits for their yes, like every handover."""
     from articles import directory
     from personal import actor
@@ -212,7 +275,7 @@ def offer_self(connect, user, items, said):
     if not 1 <= len(items) <= 20:
         refuse(422,"Name 1 to 20 CIs by their ID. Find them with search.")
     if not full(user):
-        refuse(403,"Only the assistant of an administrator can suggest this. Others ask on the page of the CI.")
+        refuse(403,"Nobody takes a responsibility themselves. An administrator gives it, or whoever looks after it now passes it on.")
     with connect() as db:
         people.lock(db,user.tenant)
         state, entries, person = snapshot(db,user.tenant), directory(db,user.tenant), people.person_of(db,user)
@@ -221,17 +284,19 @@ def offer_self(connect, user, items, said):
             refuse(403,"The sign-in of your person is not connected to a user record yet. An administrator does this on the People page.")
         if any(i not in state["item"] or retired(state,i) for i in items):
             refuse(422,"Choose CIs that are not retired. Find them with search.")
-        rest = left(db,user.tenant,"owner",items,me)
+        if duty == "steward" and (wrong := not_a_service(state,items)):
+            refuse(422,wrong)
+        rest = left(db,user.tenant,duty,items,me)
         if not rest:
-            return dict(status="known",note="Your person looks after "+("it" if len(items) == 1 else "all of them")+" already. Nothing to decide.")
+            return dict(status="known",note="Your person "+CARE[duty][1]+" "+("it" if len(items) == 1 else "all of them")+" already. Nothing to decide.")
         rows = read(db,user.tenant)
         # The same request twice, for example after a lost answer, is one question.
-        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == actor(user.subject) and r["party"] == me and r["duty"] == "owner" and set(r["items"]) == set(rest)),None)
+        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == actor(user.subject) and r["party"] == me and r["duty"] == duty and set(r["items"]) == set(rest)),None)
         if not again:
-            if any(r["duty"] == "owner" and set(i) & set(rest) for r,i in asks(rows,state,entries)):
+            if any(r["duty"] == duty and set(i) & set(rest) for r,i in asks(rows,state,entries)):
                 refuse(409,"Somebody was asked already whether they look after one of these. It waits for their answer.")
             key = uuid4()
-            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,me,me,said,actor(user.subject)))
+            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,me,me,said,actor(user.subject),duty))
             again = next(r for r in read(db,user.tenant) if r["id"] == key)
         return dict(status="waiting",**shown(db,user.tenant,again))
 
@@ -272,11 +337,6 @@ def register_handover(app, identity, connect):
     from duties import finder_of, fits
     from libraries import libraries
     import tasks
-
-    def owns(db, tenant, entries, me, items):
-        """Whether the person is the recorded owner of all of these, alone or in a group."""
-        known = owners(db,tenant)
-        return bool(me) and all(any(me in tasks.members(entries,r["source"][10:]) for r in known.get(i,[]) if r["source"].startswith("directory:")) for i in items)
 
     @app.get("/handover.js")
     def script(user=Depends(identity)):
@@ -335,14 +395,8 @@ def register_handover(app, identity, connect):
             elif not party or not items:
                 refuse(422,"Choose what it is about and who should look after it.")
             shelves = libraries(db,user.tenant)
-            if len(about(state,n.duty,items,shelves)) != len(items):
-                refuse(422,"Choose libraries that are in use." if n.duty == "library" else "Choose CIs that are not retired.")
-            if n.duty == "steward" and any("Service" not in parents(state["class"],state["item"][i]["category"]) or state["item"][i].get("service") for i in items):
-                refuse(422,"A Knowledge steward is chosen for a service. Its CIs follow.")
-            if items and not boss and (n.duty == "library" or not owns(db,user.tenant,entries,me,items)):
-                refuse(403,"Only the person who looks after it, or an administrator, can pass it on for longer.")
-            if any(r["duty"] == n.duty and set(i) & set(items) for r,i in asks(read(db,user.tenant),state,entries,shelves)):
-                refuse(409,"Somebody was asked already. Wait for the answer, or take the question back.")
+            if items:
+                allowed(db,user,state,entries,shelves,me,n.duty,items)
             key = uuid4()
             db.execute("INSERT INTO handover(id,tenant,task,version,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                        (key,user.tenant,n.task,n.version,items,party,me,n.note,user.subject,n.duty))

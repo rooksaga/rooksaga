@@ -40,6 +40,20 @@
     ]
   },
   {
+    "topic": "Start here",
+    "id": "who-looks-after-what",
+    "title": "Who looks after what?",
+    "intro": "Say it once for each service. Its machines and programs follow by themselves. Everything is on one page under People, Responsibilities.",
+    "sections": [
+      ["Four answers","The Service owner answers for the service. The Support team helps when something is wrong. The Knowledge steward keeps its articles correct. A Library steward checks the articles of a library that nobody else looks after. One person can be all of them. A group is better when somebody is away sometimes."],
+      ["How to start","Open Responsibilities, tick the services that belong together, and choose who it is. If you choose somebody else, they are asked and have to say yes. Leave empty what you do not know. The owner is asked instead."],
+      ["When something fails","A group with support level 1 takes every report first. Then comes the support team of the CI, or of its service. Then comes the provider, if a contract includes support. The owner is told, because the service suffers. The page of each CI shows these steps for exactly this CI."],
+      ["What a responsibility allows","A person with the reviewer role decides about suggestions for what they look after, and publishes its articles. An administrator can switch this off under Settings, Unassigned tasks. Assets, contracts, settings and people stay with administrators."],
+      ["Where it ends","A machine that carries services of two owners gives neither of them a right to decide about it. Give the machine a support team of its own. A new connection needs the owner of both ends."],
+      ["In a chat with your assistant","Ask “Who decides about the telescope booking?” or say “Kim should help with it”. Kim is asked under My tasks and has to say yes. Ask “What waits for me?” and you get a link to your tasks. An assistant never looks after anything itself."]
+    ]
+  },
+  {
     "topic": "Modeling",
     "id": "choose-a-class-and-read-a-relationship-both-ways",
     "title": "Choose a class and read a relationship both ways",

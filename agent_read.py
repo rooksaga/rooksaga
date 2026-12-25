@@ -100,7 +100,7 @@ def support(db, tenant, state, key):
 def item(db, tenant, key):
     from articles import directory
     from components import shown
-    from duties import finder_of
+    from duties import finder_of, who_decides
     state = snapshot(db,tenant)
     resolve(state)
     if key not in state["item"]:
@@ -177,6 +177,7 @@ def item(db, tenant, key):
                 components=[dict(names=s["names"],switched_off=s["off"],to_be_removed=s["leaving"],state_unclear=s["unclear"],source=f"Ansible role {s['role']}. What should be installed, not what is.",read=s["read_at"],problem=s["problem"] or None)
                             for s in shown(db,tenant,key)],
                 responsible=dict(name=people[party]["name"],why=why) if party else None,
+                responsibilities=who_decides(db,tenant,finder,key),
                 support=helpers,facts=facts,connections=links[:100],connections_total=len(links),articles=docs[:MOST],articles_total=len(docs),
                 **(dict(comes_with_it=[dict(title=l["title"],about=l["intro"]) for l in own]) if own else {}),
                 if_it_fails=dict(status=reach["status"],note=reach["note"],affected_total=len(reach["affected"]),

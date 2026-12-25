@@ -80,7 +80,7 @@ def reach(state, given):
 
 def for_article(tenant, agent, items=()):
     """Used by the function that saves articles. Finds the delegation, or refuses. items: all of them have to be in reach."""
-    def grant(db, key):
+    def grant(db, key, data=None):
         given = delegations(db,tenant,agent)
         direct = next((d for d in given if d["target"] == "article:"+str(key)),None)
         part = reach(snapshot(db,tenant),given) if items or not direct else {}
@@ -259,6 +259,14 @@ def propose_pack(connect, tenant, person, caller, reason, evidence, package, rul
         return keep(db,tenant,who,state,c,base_of(state,c),reason,evidence,caller,None,person,dict(id=None,revision=None),rule)
 
 
+def within(db, tenant, person, allows):
+    """The assistant of a reviewer suggests only what this person may decide. Everything else is feedback."""
+    import personal
+    user = personal.person_now(db,tenant,person,person)
+    if user and role(user) == "reviewer" and not allows(Rights(db,user)):
+        refuse(403,"Your person does not look after this, so they cannot decide about it. get_item says who does. Use send_feedback to pass on what is wrong.")
+
+
 def room(db, tenant, who, article=None):
     """Too many open suggestions help nobody. Changes and drafts of articles count together, a better version of an own draft does not."""
     open_, = db.execute(f"""SELECT (SELECT count(*) FROM proposal p WHERE p.tenant=%s AND {WHO}=%s AND NOT EXISTS (SELECT 1 FROM proposal_end e WHERE e.proposal=p.id))
@@ -270,6 +278,8 @@ def room(db, tenant, who, article=None):
 
 def keep(db, tenant, who, state, body, base, reason, evidence, caller, agent, person, d, rule=""):
     """Stores the suggestion, unless the same one waits or was rejected already."""
+    if person:
+        within(db,tenant,person,lambda rights:rights.change(body))
     earlier = db.execute(ROWS+f"AND {WHO}=%s ORDER BY p.recorded_at DESC",(tenant,who)).fetchall()
     room(db,tenant,who)
     rule = rules.named(db,tenant,rule)
@@ -359,7 +369,8 @@ def decided(connect, user, proposal, d, check=None):
                    (proposal,d.outcome,d.reason.strip(),made,user.subject))
         from feedback import follow
         follow(db,user.tenant,user.subject,proposal,d.outcome == "accepted")
-        return dict(outcome=d.outcome,ref=ref,answers=answers)
+        # Taking back is for those who keep all records, so only they get the button.
+        return dict(outcome=d.outcome,ref=ref,answers=answers if manager(user) else [])
 
 
 def steward_of(db, tenant, account):

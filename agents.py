@@ -37,7 +37,7 @@ PREFIX = "omn_"
 PROFILES = {"guest": dict(label="Guest",text="Reads the articles that are open to chosen audiences. Nothing else."),
             "consult": dict(label="Read",text="Reads reviewed records and published articles. Changes nothing."),
             "maintain": dict(label="Propose",text="Also suggests changes. A person approves each one."),
-            "personal": dict(label="Personal",text="Sees what its person sees. An administrator's one also suggests changes. It saves nothing itself."),
+            "personal": dict(label="Personal",text="Sees what its person sees. The one of an administrator or an editor also suggests changes, and the one of a reviewer about what this person looks after."),
             "operate": dict(label="Operate",text="Tests connected sources and can stop one. Changes no records.")}
 # A role can be chosen as soon as it has tools of its own.
 AVAILABLE = {"guest","consult","maintain","operate"}
@@ -69,6 +69,8 @@ class Caller:
     limited: bool = False
     # The person left it to save what they accept in a talk.
     accepts: bool = False
+    # A reviewer who looks after something. For exactly that, their assistant suggests (duties.Rights).
+    duties: bool = False
     # For a machine agent: what its group has on top of the role.
     rights: tuple = ()
 

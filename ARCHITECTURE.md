@@ -164,6 +164,8 @@ a target design is complete.
   the person decided. It saves only exactly what was shown (`seen`). In a chat a card shows the
   same (`proposals.for_card`). A card cannot see the sign-in of a browser, so its button leads to
   that page. It decides itself only for a person who allowed that, and only what fits on it.
+  The assistant of a reviewer is held to `Rights` twice: when it suggests (`proposals.within`)
+  and again when the person decides.
 - **An assistant that knows only the address.** With an access provider for people,
   Rooksaga gives out the access itself (`connecting.py`, OAuth 2.1
   with PKCE, RFC 9728, 8414, 7591). The assistant introduces itself, and that stores nothing:
