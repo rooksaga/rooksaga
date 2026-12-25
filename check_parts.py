@@ -101,6 +101,24 @@ with patch.object(integrations,"REGISTRY",dict(room=Tool())), patch.object(integ
     # The tool was refused the settings of a machine: nothing that a person saved changes.
     links = relations(); slots.pop(film); again(); assert relations() == links and items()[unit]["fields"]["device_at"].count("PCI") == 2
 
+    # What sits in a slot is a part of that host. The tool names the host by its cluster and its node, and both have to fit.
+    within = lambda:sorted((r["subject"],r["target"],r["active"]) for r in call("GET","/inventory")["relation"].values() if r["name"] == "part-of")
+    waits = lambda:[(c["subject"],c["target"],c["instead_of"]) for c in call("GET","/inventory/connections")["connections"] if c["name"] == "part-of"]
+    settle = lambda s,t,accept=True:call("POST","/inventory/connections",dict(pairs=[dict(subject=s,target=t,name="part-of")],accept=accept))
+    assert not within() and not waits(), "nobody knows the hosts yet"
+    host = lambda name,cluster,node:save("item",name=name,category="Host",fields=dict(pve_cluster=cluster,node_name=node))
+    north, south_host = host("North dome","north","dome"), host("South dome","south","dome")
+    clock_card = next(k for k,i in items().items() if i["name"] == "Clock card")
+    assert sorted(waits()) == sorted((k,north,[]) for k in (unit,stick,clock_card)), waits()
+    settle(unit,north); settle(stick,north,False); assert within() == [(unit,north,True)] or (unit,north,True) in within(); assert [w[0] for w in waits()] == [clock_card], "refused is not asked again"
+    # It was moved into another host: asked once, and the old one ends. In two hosts at once is a mistake, and nobody guesses.
+    sits = lambda where:save("item",ref=unit,name="Picture card",category="Hardware component",fields=dict(device_at=where))
+    sits("north/dome · PCI 03:00, south/dome · PCI 03:00"); assert unit not in {w[0] for w in waits()}
+    sits("south/dome · PCI 03:00"); assert (unit,south_host,["North dome"]) in waits()
+    settle(unit,south_host); assert (unit,north,False) in within() and (unit,south_host,True) in within() and unit not in {w[0] for w in waits()}
+    # Whoever names a part from now on has said where it sits, and is not asked a second time.
+    late = named(ask("08:00"),name="Late card")["item"]; assert (late,north,True) in within() and late not in {w[0] for w in waits()}
+
 text = open("parts.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","pve_") if w in text]
 
 # The app asks for nothing new and keeps nothing else of the settings.

@@ -128,6 +128,12 @@ def register_parts(app, identity, connect):
                 if u["item"] not in there:
                     change(db,user,state,Change(revision=state["revision"],kind="relation",subject=u["item"],target=item,name="depends-on",
                                                 reason=f"Reported by {part['source']}: {LIST[USES]['label']} · {', '.join(sorted(set(n.places)))}"),None)
+            # Whoever says where a part sits has also said which host it is a part of.
+            state = snapshot(db,user.tenant)
+            resolve(state)
+            for c in dots.connections(state,facts):
+                if c["subject"] == item and c["name"] == "part-of":
+                    dots.settle(db,user,state,c,True)
             return dict(item=item,connected=len(part["users"]))
 
     @app.post("/inventory/parts/leave")

@@ -678,7 +678,13 @@
       "meaning": "The host and the slots or ports where a part is plugged in",
       "kind": "configuration",
       "since": "0.2.0",
-      "list": true
+      "list": true,
+      "connects": {
+        "as": "part-of",
+        "to": ["pve_cluster", "node_name"],
+        "joined": "/",
+        "before": " · "
+      }
     },
     "memory_bytes": {
       "label": "Memory",
