@@ -162,10 +162,10 @@ function detailPanel(parent,g,actions){
     open.replaceChildren();twin.replaceChildren();twin.hidden=!d.twin
     // What somebody looks for here may be written there.
     if(d.twin){add(twin,'span','This looks like the same as “'+d.twin.name+'”. What is missing here may be there. ');button(twin,'Open '+d.twin.name,()=>show('Inventory','Items',d.twin.item),'quiet');if(myRole==='administrator')button(twin,'Decide',()=>show('Duplicates'),'quiet')}
-    const names=d.facts.filter(f=>f.attribute==='web_addresses'&&f.state==='seen').flatMap(f=>f.value.split(/,\s*/)).filter((x,i,all)=>/^(https?:\/\/)?[a-z0-9.-]+(:\d+)?(\/\S*)?$/i.test(x)&&all.indexOf(x)===i)
+    const names=webNames(d.facts.filter(f=>measure.row(f.attribute)?.opens&&f.state==='seen').map(f=>f.value))
     // One application can serve many websites. The first ones are enough at a glance.
     const rest=names.length>5?document.createElement('details'):null;if(rest)add(rest,'summary',names.length-4+' more')
-    for(const [i,x] of names.entries()){const a=add(add(rest&&i>3?rest:open,'div'),'a',x.replace(/^https?:\/\//i,''));a.href=/^https?:/i.test(x)?x:'https://'+x;a.target='_blank';a.rel='noreferrer'}
+    for(const [i,x] of names.entries())webLink(add(rest&&i>3?rest:open,'div'),x)
     if(rest)open.append(rest)
     title.hidden=open.hidden=!names.length
    }).catch(()=>{})

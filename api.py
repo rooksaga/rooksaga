@@ -10,6 +10,7 @@ from sign_in_check import register_check
 from integrations import register
 from inventory import register_inventory
 from exchange import register_exchange
+from ci_page import register_ci_page
 from impact import register_impact
 from attributes import register_attributes
 from findings import register_findings
@@ -108,6 +109,7 @@ register(app, identity, connect)
 register_inventory(app, identity, connect)
 register_exchange(app, identity, connect)
 register_impact(app, identity, connect)
+register_ci_page(app, identity, connect)
 register_schedule(app, identity, connect)
 register_findings(app, identity, connect)
 register_wiring(app, identity, connect)

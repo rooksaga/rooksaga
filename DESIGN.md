@@ -26,6 +26,18 @@ The look says what matters: what something is, how sure we are, and what to do n
 9. **Works from 320 px to a wall screen**, by day and night, with the keyboard, and with reduced movement.
 10. **Nothing comes from another server.** Fonts are in `fonts/`, with their licences.
 
+## The page of a CI
+
+People come with a question, so the answers stand first and always in this order, for every class:
+
+1. **Right now**: one large word, since when, and who says so.
+2. **Impact**: a chain. Above the CI stands what stops with it, below what it needs. More than a few of a kind are one line with a number.
+3. **Key facts**: the ones its class leads with. The model has the list (`lead` in `model/catalog.json`), never the page.
+4. **Still missing**: what only a person can say, with one button for each line. A list of work, not a warning.
+5. **Everything else** is folded, and each fold says what is inside.
+
+There are no pages for roles. Rights decide only which buttons show. If something can be opened in a browser, that is the main button.
+
 ## Checks
 
 `python3 -m unittest test_design` reads the files: names of colours, contrast, text sizes, no outside addresses.

@@ -62,11 +62,13 @@
   "classes": {
     "compute": {
       "label": "Compute",
-      "parent": null
+      "parent": null,
+      "lead": ["address", "domains", "cpu_count", "memory_bytes", "disk_bytes", "network"]
     },
     "host": {
       "label": "Host",
-      "parent": "compute"
+      "parent": "compute",
+      "lead": ["address", "processor", "memory_bytes", "software", "version", "model"]
     },
     "virtual-machine": {
       "label": "Virtual machine",
@@ -78,15 +80,18 @@
     },
     "storage-system": {
       "label": "Storage system",
-      "parent": "compute"
+      "parent": "compute",
+      "lead": ["address", "model", "capacity_bytes", "memory_bytes", "version", "plugged_into"]
     },
     "connected-device": {
       "label": "Connected device",
-      "parent": "compute"
+      "parent": "compute",
+      "lead": ["address", "maker", "model", "version", "serial", "plugged_into"]
     },
     "hardware-component": {
       "label": "Hardware component",
-      "parent": null
+      "parent": null,
+      "lead": ["maker", "model", "serial", "device_at"]
     },
     "network": {
       "label": "Network",
@@ -94,19 +99,23 @@
     },
     "network-device": {
       "label": "Network device",
-      "parent": "network"
+      "parent": "network",
+      "lead": ["address", "model", "version", "plugged_into", "maker", "serial"]
     },
     "network-segment": {
       "label": "Network segment",
-      "parent": "network"
+      "parent": "network",
+      "lead": ["vlan", "address_range", "location"]
     },
     "ip-address": {
       "label": "IP address",
-      "parent": "network"
+      "parent": "network",
+      "lead": ["address", "address_range"]
     },
     "software": {
       "label": "Software",
-      "parent": null
+      "parent": null,
+      "lead": ["version", "planned_version", "web_addresses", "signs_in_at", "software", "port"]
     },
     "software-instance": {
       "label": "Software instance",
@@ -126,7 +135,8 @@
     },
     "delivery": {
       "label": "Delivery",
-      "parent": null
+      "parent": null,
+      "lead": ["domains", "backend", "redirects_to", "protocol", "port", "cdn"]
     },
     "proxy-route": {
       "label": "Proxy route",
@@ -134,7 +144,8 @@
     },
     "dns-record": {
       "label": "DNS record",
-      "parent": "delivery"
+      "parent": "delivery",
+      "lead": ["type", "value", "ttl", "cdn"]
     },
     "endpoint": {
       "label": "Endpoint",
@@ -455,6 +466,7 @@
       }
     },
     "web_addresses": {
+      "opens": true,
       "label": "Web address",
       "type": "string",
       "meaning": "Names under which people open it in a browser. The domains of a machine say what is forwarded to it, for all of its applications",

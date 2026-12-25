@@ -32,6 +32,7 @@
 </dialog>
 <script src="/look.js"></script>
 <script src="/live.js"></script>
+<script src="/ci_page.js"></script>
 <script src="/logs.js"></script>
 <script src="/together.js"></script>
 <script src="/appstore.js"></script>
@@ -1177,6 +1178,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const reason=input(box,'Purpose',o.reason,'What does this support?')
   const read=fields(box,o.fields)
   save(box,id?'Save CI':'Create CI',()=>missing([name,reason])?null:({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
+  return {place,reason}
  }
  if(page==='Planned')return plannedView(root,d,opened)
  if(['Assets','Contracts','Ending soon'].includes(page))return ownedView(root,page,d,opened)
@@ -1439,31 +1441,47 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   // The name is the title of the page.
   if(parent===main&&matchMedia(ROOMY).matches)rail(main,entries(d.item).filter(([k,x])=>k===id||life(x)!=='retired'&&(page!=='Services'||root_(x.category)==='Service')).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,x])=>[k,x.name,d.class[x.category].name]),id,k=>show('Inventory',listed,k))
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
-  add(head,'p',[path(d.class,o.category),path(d.place,o.place)||'No place',stateName(o)+(d.should?.[id]&&life(o)!=='retired'?' · '+measure.words(d.should[id].says):''),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
-  add(head,'p',o.reason,'lead')
+  const hosts=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.name==='runs-on'&&r.subject===id).map(r=>d.item[r.target].name)
+  // What is as usual is not said. The class above, the missing place and the state “Active” stand further down.
+  add(head,'p',[d.class[o.category].name,hosts.length?'on '+hosts.join(', '):'',path(d.place,o.place),[life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
+  if(o.described)add(head,'p',o.reason,'lead')
   if(o.window)add(head,'p',o.window.why+' · '+(o.window.until?'It ends by itself.':'Somebody has to end it.'),'tag')
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
   if(o.life?.left?.length){const left=add(head,'details');add(left,'summary','Was open when it was retired · '+o.life.left.length);for(const t of o.life.left)add(left,'p',t)}
   for(const w of o.warnings||[])add(head,'p',w.text,w.level==='gap'?'tag':'')
-  const bar=add(head,'div','','tools')
-  button(bar,'Show on the map',()=>show('Graph',{key:'item:'+id}))
+  const bar=add(head,'div','','tools'),opens=life(o)==='retired'?'':opensAt(d,id,cat==='Service')
+  if(opens)webLink(bar,opens,'Open '+opens.replace(/^https?:\/\//i,''),'press primary')
   // Everything that can be changed is behind one button. Who may only read does not see it.
   const panel=admin&&sidePanel(root,'Change '+o.name),change=panel.body
-  if(admin)button(bar,'Change',()=>panel.open(),'primary')
-  if(admin&&life(o)!=='retired'&&(()=>{let c=o.category;while(c){if(c==='Compute')return true;c=d.class[c].parent}})())button(bar,'What is this for?',()=>whatFor(root,id,o.name,n=>go(page,n)))
-  feedbackButton(bar,'item',id,o.revision)
-  // First what stops, then whom to ask.
-  const first=add(root,'div','','first'),left=add(first,'div'),right=add(first,'div')
-  const owner=add(right,'div'),said=add(right,'section'),ask=add(right,'section')
-  const top=(into,title,term)=>{const c=add(into,'article');headed(c,title,term,'h2');return c}
-  if(life(o)!=='retired')liveView(add(root,'section'),id)
-  const grid=add(root,'div','','cockpit'),stacks=[1,2,3,4].slice(0,3).map(()=>add(grid,'div'))
-  const card=(n,title,term)=>{const c=add(stacks[Math.min(n,stacks.length-1)],'article');headed(c,title,term);return c}
+  if(admin)button(bar,'Change',()=>panel.open(),opens?'':'primary')
+  else feedbackButton(bar,'item',id,o.revision,{text:'Ask for help',only:'question'})
+  // One main button. What is needed now and then stands behind the last one.
+  const more=add(head,'div','','tools'),rest_=button(bar,'More',()=>{more.hidden=!more.hidden;rest_.setAttribute('aria-expanded',String(!more.hidden))});more.hidden=true;rest_.setAttribute('aria-expanded','false')
+  button(more,'Show on the map',()=>show('Graph',{key:'item:'+id}))
+  if(admin&&life(o)!=='retired'&&(()=>{let c=o.category;while(c){if(c==='Compute')return true;c=d.class[c].parent}})())button(more,'What is this for?',()=>whatFor(root,id,o.name,n=>go(page,n)))
+  feedbackButton(more,'item',id,o.revision)
+  // First the answers: how it is, what stops with it, its key facts, and what is missing. Below stands what explains them.
+  const first=add(root,'div','','answers'),states={},editing={}
+  if(life(o)!=='retired'){
+   liveView(add(first,'section'),id,all=>{states.now=all;states.draw?.(all)})
+   const hit=add(first,'section','','hit');headed(hit,'Impact','impact','h2');hangsOn(hit,id,o.name,states)
+   const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[])
+   const last=add(first,'section'),gaps=add(last,'div'),owner=add(last,'div');headed(owner,'Ownership','owner','h2');gaps.hidden=owner.hidden=true
+   const edit=part=>()=>{panel.open();editing.box.open=true;editing[part].focus()}
+   const ask=async()=>{
+    while(owner.children.length>1)owner.lastChild.remove()
+    const [rows,mine]=await Promise.all([admin?stillMissing(gaps,id,{purpose:['Write it',edit('reason')],place:['Choose',edit('place')],copy:['Say how',()=>show('Inventory','Backups')],owner:['Choose',line=>handoverForm(line,{item:id,done:ask})]}):[],looksAfterBox(owner,id)])
+    // Nobody looks after it: then the line above says so, and has the button.
+    owner.hidden=rows.some(r=>r.what==='owner')&&!mine?.waiting?.length
+   };ask().catch(e=>{gaps.hidden=false;add(gaps,'p',e.message)})
+  }
+  const grid=add(root,'div','','folds'),said=add(root,'section'),asked=add(root,'section')
+  const card=(title,term,count='')=>{const c=fold(grid,title);if(count!=='')add(c.firstChild,'small',String(count),'inside');if(term)headed(c,'',term);return c}
   successors(add(root,'section'),id)
   toldBox(add(root,'section'),id)
-  if(canReview()&&life(o)!=='retired')askAbout(ask,id,d)
-  let box=card(1,'Relationships','relationship')
+  if(canReview()&&life(o)!=='retired')askAbout(asked,id,d)
   const name=k=>d.item[k].name,links=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&[r.subject,r.target].includes(id))
+  const allFacts=card('All facts','attribute',(entries(o.resolved).length||'none')+' recorded');let box=card('Relationships','relationship',links.length||'none')
   // What a tool reports and nobody confirmed stands here too, so that it is not missing without a word.
   const reportedLinks=add(box,'div');staticFacts(id,x=>{if(!reportedLinks.isConnected)return;reportedLinks.replaceChildren();if(!x.connections?.length)return;add(reportedLinks,'small','Reported, not confirmed yet · '+x.connections.length);for(const c of x.connections){const line=add(reportedLinks,'div','','reported');add(line,'strong',c.subject===id?c.label+' '+c.target_name:c.subject_name+' '+c.label+' this');sure(line,'observed',c.source);const said=add(line,'small');said.setAttribute('role','alert');if(admin){const row=add(line,'div','','tools'),run=accept=>async()=>{try{await api('/inventory/connections',{pairs:[{subject:c.subject,target:c.target,name:c.name}],accept});staticFacts.forget();go(page,accept?'Added: '+c.subject_name+' '+c.label+' '+c.target_name:'Noted. It is not suggested again.')}catch(e){said.textContent=e.message}};button(row,'Accept',run(true));button(row,'Not this',run(false))}}}).catch(()=>{})
   for(const [title,mine,other] of [['It needs','subject','target'],['It is needed by','target','subject']]){
@@ -1487,7 +1505,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    for(const [,r] of paused)add(box,'p',d.item[r.subject].name+' → '+r.label+' → '+d.item[r.target].name+' · not counted, one side is retired')
 
    box=inner}
-  box=card(0,'Attributes','attribute')
+  box=allFacts
   const facts=add(box,'dl','','factlist')
   for(const [k,v] of entries(o.resolved)){
    const say=measure.apart(k,v.facts.map(f=>f.value)),seen=measure.row(k)?.kind==='state',latest=v.facts.map(f=>f.observed).sort().at(-1)
@@ -1505,41 +1523,28 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(life(o)!=='retired')reportedFacts(box,id)
   if(admin&&life(o)!=='retired'&&['Compute','Host','Virtual machine','Container'].some(k=>{let c=o.category;while(c){if(c===k)return true;c=d.class[c].parent}}))ownReport(box,id,()=>go(page,'Saved. What it says stands under Attributes.'))
   explain(fold(box,'About the class '+d.class[o.category].name),classGuide(o.category))
-  if(life(o)!=='retired'){
-   const hit=top(left,'Impact','impact')
-   add(hit,'p','Loading…')
-   api('/inventory/impact/'+encodeURIComponent(id)).then(r=>{
-    hit.replaceChildren();headed(hit,'Impact','impact','h2')
-    add(hit,'p',r.affected.length?'If '+o.name+' fails, '+r.affected.length+(r.affected.length===1?' CI is':' CIs are')+' affected.':r.note,r.affected.length?'tag':'')
-    const few=innerWidth<=900?3:8,near=r.affected.slice(0,few),rest=r.affected.slice(few)
-    const line=(into,x)=>{const b=button(into,'',()=>show('Inventory','Items',x.item),'item');add(b,'strong',x.name);add(b,'small',x.category+(x.path.length>1?' · through '+x.path.slice(0,-1).map(s=>name(s.subject)).join(', '):''))}
-    const panel=add(hit,'div','','links'+(near.length>4?' many':''));for(const x of near)line(panel,x)
-    if(rest.length){const more=fold(hit,rest.length+' more');for(const x of rest)line(more,x)}
-    if(r.unclear.length)add(hit,'small','Not sure about '+r.unclear.map(x=>x.name).join(', '))
-    const deep=fold(hit,'What it needs, and what it affects, in layers');deep.ontoggle=()=>{if(deep.open&&!deep.loaded){deep.loaded=true;layersView(add(deep,'div'),id,ref=>show('Inventory','Items',ref),async(into,path,draw)=>{try{draw(await api(path))}catch(e){add(into,'p',e.message)}})}}
-   }).catch(e=>{hit.replaceChildren();headed(hit,'Impact','impact','h2');add(hit,'p',e.message)})
-  }
-  box=stacks[1];portsOf(box,d,id)
-  if(life(o)!=='retired')looksAfterBox(top(owner,'Ownership','owner'),id)
+  if(life(o)!=='retired'){const deep=card('Every step, in layers','','what it needs and affects');deep.ontoggle=()=>{if(deep.open&&!deep.loaded){deep.loaded=true;layersView(add(deep,'div'),id,ref=>show('Inventory','Items',ref),async(into,path,draw)=>{try{draw(await api(path))}catch(e){add(into,'p',e.message)}})}}}
+  portsOf(grid,d,id)
   saidBox(said,id)
-  box=card(2,'Knowledge','knowledge')
+  box=card('Knowledge','knowledge');const written=add(box.firstChild,'small','','inside')
   const before=box.children.length
   contextDocs(box,d,docs,'item',id)
   if(box.children.length===before)add(box,'p','No published article explains it yet.')
-  box=card(2,'Assets and contracts','asset')
+  const count=documentationFor(d,docs,'item',id).length;written.textContent=count?count+(count===1?' article':' articles'):'none yet'
+  box=card('Assets and contracts','asset','parts, devices, contracts')
   const parts=fold(box,'Components');parts.ontoggle=()=>{if(parts.open&&!parts.loaded){parts.loaded=true;componentsOf(parts,id,o.name)}}
   const owned=fold(box,'Devices and contracts');owned.ontoggle=()=>{if(owned.open&&!owned.loaded){owned.loaded=true;ownedBy(owned,id,admin&&o.resolved?.model?.value&&life(o)!=='retired'?{name:o.name,place:o.place,maker:o.resolved.maker?.value||'',model:o.resolved.model.value,kind:o.category==='Network device'?'Network device':'Other'}:null)}}
   if(o.plan&&life(o)!=='retired'){
-   box=card(0,'Lifecycle and care','lifecycle')
+   box=card('Lifecycle and care','lifecycle',stateName(o))
    const says=p=>p.label+': '+d.care.words[p.value].toLowerCase()
    add(box,'p',(o.care?.use?d.care.uses[o.care.use].label:'Use not set, treated as production')+(o.care?.unique?' · holds something unique':''))
    add(box,'p',o.plan.map(says).join(' · '))
    windowsOf(box,id,o.name,d,admin,n=>go(page,n))
    for(const p of o.plan)if(p.reason)add(box,'p','Different on purpose · '+says(p)+' · '+p.reason)
   }
-  if(life(o)!=='retired'){box=card(2,'Backups');copiesOf(box,id)}
+  if(life(o)!=='retired'){box=card('Backups');const how=add(box.firstChild,'small','','inside');copiesOf(box,id).then(text=>{how.textContent=text||''})}
   if(cat==='Service'){
-   box=card(2,'Questions worth asking')
+   box=card('Questions worth asking')
    add(box,'p','What would stop working if this service failed? Which components are needed for recovery?')
    if(d.ai){
     const answer=add(box,'p'), cost=add(box,'small')
@@ -1552,7 +1557,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    }
   }
   if(admin)box=change
-  if(admin&&life(o)!=='retired')editor(fold(box,'Name, class, location and purpose'),id,o)
+  if(admin&&life(o)!=='retired'){editing.box=fold(box,'Name, class, location and purpose');Object.assign(editing,editor(editing.box,id,o))}
   if(admin){
    const state=fold(box,'Lifecycle · '+stateName(o))
    const dated=k=>d.care?.dated.includes(k)
@@ -1627,7 +1632,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    readBack()
    save(rel,'Save relationship',()=>({kind:'relation',subject:id,name:type.value,target:target.value,reason:reason.value}))
   }
-  box=card(1,'Sources and history','evidence')
+  box=card('Sources and history','evidence','who changed what')
   for(const [ref,r] of entries(d.link))if(r.target===id){
    const source=fold(box,d.source[ref].feed+' · '+d.source[ref].name)
    add(source,'p',r.reason)

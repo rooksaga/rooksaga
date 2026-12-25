@@ -40,7 +40,7 @@ class Words(unittest.TestCase):
             self.assertTrue(page["title"] and page["says"].endswith((".", "?")) and len(page["says"]) <= 200, name)
 
     def test_every_term_is_explained(self):
-        used = set(re.findall(r"(?:headed|card)\([^;\n]*?,'([a-z]+)'\)", "\n".join(SCRIPTS.values())))
+        used = set(re.findall(r"(?:headed|card)\([^;\n]*?,'([a-z]+)'[,)]", "\n".join(SCRIPTS.values())))
         self.assertGreater(len(used), 5)
         self.assertEqual(used - set(WORDS["terms"]), set(), "terms on a page without an explanation")
         for key, term in WORDS["terms"].items():

@@ -724,7 +724,7 @@ async function habits(b){
  p.off('request',watch);if(wrote)say('Map','a tap wrote something')
  // A person types what runs on a machine. Known programs join at once, the unknown one gets its questions with the only service chosen.
  const corner='Play corner '+Date.now(),cornerId=await p.evaluate(async n=>{const d=await api('/inventory');return (await api('/inventory',{kind:'item',name:n,category:'Virtual machine',reason:'Games',revision:d.revision})).ref},corner)
- await p.evaluate(id=>show('Inventory','Items',id),cornerId);await p.click('main button:has-text("What is this for?")');const why=p.locator('dialog[open]');await why.locator('label:has-text("What else runs here?") input').fill('Sunshine, Lutris, Rocks & Comets');await why.locator('button:text-is("Add to the chain")').click()
+ await p.evaluate(id=>show('Inventory','Items',id),cornerId);await p.click('main .itemhead button:text-is("More")');await p.click('main button:has-text("What is this for?")');const why=p.locator('dialog[open]');await why.locator('label:has-text("What else runs here?") input').fill('Sunshine, Lutris, Rocks & Comets');await why.locator('button:text-is("Add to the chain")').click()
  await why.locator('label:has-text("What do people use it for?") select').waitFor();if(await why.locator('label:has-text("What do people use it for?") select').inputValue()!=='games')say('What is this for?','the only service is not chosen for the unknown program')
  await why.locator('label:has-text("Which program here does it need?") select').selectOption('Lutris');await why.locator('button:text-is("Add to the chain")').click();await why.locator('button:text-is("Accept all 4"), button:text-is("Accept all 3")').click();await p.waitForSelector('main >> text=/relationships? (was|were) added/');await p.evaluate(()=>document.querySelector('dialog[open]')?.close())
  await p.setViewportSize({width:1280,height:860})
@@ -749,6 +749,43 @@ async function habits(b){
  await mine.getByRole('button',{name:'Copy the key'}).click();await mine.getByRole('button',{name:/^(Copied|Select the key and copy it)$/}).waitFor()
  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('A person on a phone','is wider than the screen')
  if(process.env.LOOK_SHOTS)await mine.screenshot({path:process.env.LOOK_SHOTS+'/person-390.png'})
+ await p.context().close()
+}
+// The page of a CI answers first, on a phone and on a desk, for a machine, a program, a service and a network device.
+async function answers(b){
+ const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Page of a CI',text)}
+ const made=await p.evaluate(async()=>{
+  let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
+  const item=(name,category,reason,fields={})=>save({kind:'item',name,category,reason,fields}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
+  const dome=await item('Dome computer','Host','ok',{address:'192.0.2.9',processor:'Eight cores',serial:'DX-1'}),box=await item('Music box','Virtual machine','Plays music in the club room',{address:'192.0.2.8',memory_bytes:4294967296}),player=await item('Star player','Software instance','Plays the music',{version:'3.1',web_addresses:'music.example.org'}),music=await item('Club music','Business service','Members listen to music'),hub=await item('Hall switch','Network device','As reported by a tool',{model:'SW 8',address:'192.0.2.7'})
+  await link(box,'runs-on',dome);await link(player,'runs-on',box);await link(music,'depends-on',player);return {dome,box,player,music,hub}
+ })
+ const order=()=>p.evaluate(()=>[...document.querySelectorAll('.answers h2')].filter(e=>e.checkVisibility()).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(e=>e.textContent.replace(/ · .*/,'')).join(', '))
+ const visit=async id=>{await p.evaluate(id=>show('Inventory','Items',id),id);await p.locator('.answers .hang.me').waitFor();await p.locator('.answers .gap').first().waitFor()}
+ for(const [width,height] of [[390,844],[1280,900],[320,640]]){
+  await p.setViewportSize({width,height})
+  for(const [name,id] of Object.entries(made)){
+   await visit(id);for(const x of await p.evaluate(look))say('Page of a CI · '+name+' at '+width,x)
+   if(process.env.LOOK_SHOTS&&width!==320)await p.screenshot({path:process.env.LOOK_SHOTS+'/answers-'+name+'-'+width+'.png',fullPage:true})
+   if(width===390){want((await order()).startsWith('Right now, Impact'),name+' does not answer first: '+await order());want(await p.locator('.answers .hang').first().evaluate(e=>e.getBoundingClientRect().bottom<innerHeight-70),name+' shows the impact only after scrolling')}
+  }
+ }
+ await p.setViewportSize({width:390,height:844})
+ const facts=()=>p.locator('.answers dt:visible').allInnerTexts(),gaps=()=>p.locator('.answers .gap').allInnerTexts()
+ await visit(made.dome);want((await facts()).join()==='Address,Processor','a machine leads with '+await facts());want(!(await p.locator('.itemhead').innerText()).includes('ok'),'shows a purpose that says nothing');want((await gaps()).length===4,'the machine misses '+(await gaps()).length+' answers')
+ // Each button opens the field that closes the line, and the line is gone afterwards.
+ await p.click('.gap button:text-is("Write it")');want(await p.evaluate(()=>document.activeElement.closest('label')?.textContent.startsWith('Purpose')),'the button for the purpose leads somewhere else')
+ await p.locator('dialog[open] label:has-text("Purpose") input').fill('Opens and turns the dome');await p.click('dialog[open] button:text-is("Save CI")');await p.locator('.itemhead .lead:text-is("Opens and turns the dome")').waitFor();await p.locator('.answers .gap').first().waitFor();want((await gaps()).length===3,'the answer about the purpose does not close its line')
+ await p.click('.gap:has-text("Who looks after it") button');await p.locator('.gap form select').waitFor();await p.click('.gap:has-text("How it is copied")>button');await p.locator('h1:has-text("Backups")').waitFor()
+ await visit(made.player);want(await p.locator('.itemhead a.primary:text-is("Open music.example.org")').count()===1&&await p.locator('main .primary:visible').count()===1,'a program does not offer to open it');want(!(await gaps()).join().includes('Where it stands'),'asks a program for a place');want(!(await gaps()).join().includes('copied'),'asks a program for a copy of its own')
+ await visit(made.music);want(await p.locator('.itemhead a.primary:text-is("Open music.example.org")').count()===1,'a service does not lead to its program');want(/Star player[\s\S]*Music box[\s\S]*Dome computer/.test(await p.locator('.chain').innerText()),'does not go down to the machine')
+ await visit(made.hub);want((await facts()).join()==='Address,Model','a network device leads with '+await facts());want((await gaps()).join().includes('What it is for'),'takes the words of a tool for a purpose')
+ // Nothing is lost: what stood on the page is one press away.
+ for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text("'+title+'"))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
+ await p.click('.itemhead button:text-is("More")');for(const text of ['Show on the map','Ideas or thanks'])want(await p.locator('.itemhead button:text-is("'+text+'")').isVisible(),text+' is missing behind More')
+ // Many of one kind are one line, and each is still there.
+ await p.evaluate(async dome=>{for(let n=1;n<7;n++){const {revision}=await api('/inventory'),r=await api('/inventory',{kind:'item',name:'Star box '+n,category:'Virtual machine',reason:'Checked',revision});await api('/inventory',{kind:'relation',subject:r.ref,name:'runs-on',target:dome,reason:'Checked',revision:(await api('/inventory')).revision})}},made.dome)
+ await visit(made.dome);const many=p.locator('.hang.many details:has-text("Machines · 7")');await many.locator('summary').click();await many.locator('.item').nth(6).waitFor();want(await many.locator('.item').count()===7,'does not show all machines behind one line')
  await p.context().close()
 }
 // What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.
@@ -786,7 +823,7 @@ async function steady(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

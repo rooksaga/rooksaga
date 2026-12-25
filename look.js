@@ -220,15 +220,16 @@ function inWords(parent,label,a,b,names=''){
 }
 // A heading with a question mark that explains the word where it stands.
 function headed(parent,title,id,tag='h3'){
- const line=add(parent,'div','','headed');add(line,tag,title)
+ // Without a title only the question stands there, for a fold that has its title already.
+ const line=add(parent,'div','','headed');if(title)add(line,tag,title)
  const term=WORDS.terms[id];if(!term)return line
- const b=button(line,'?',()=>{
+ const b=button(line,title?'?':'What does “'+term.name+'” mean?',()=>{
   const old=line.nextElementSibling?.matches('.meaning')&&line.nextElementSibling
   b.setAttribute('aria-expanded',!old)
   if(old)return old.remove()
   const box=document.createElement('div');box.className='meaning';line.after(box)
   add(box,'strong',term.name);meaning(box,term);button(box,'Open the glossary',()=>show('Knowledge',{page:'Glossary',term:id}),'quiet')
- },'why')
+ },title?'why':'quiet')
  b.setAttribute('aria-label','What does “'+term.name+'” mean?');b.setAttribute('aria-expanded','false')
  return line
 }
