@@ -132,12 +132,7 @@ def attach(db, user, article, ref, note):
         return
     if len(last["links"]) >= 50:
         raise HTTPException(422,"The article has 50 links already. Remove one there first.")
-    db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
-            steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type)
-        SELECT tenant,article,revision+1,title,markdown,status,links||%s,images,review_on,%s,%s,decision_id,
-            steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type
-        FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
-        (Jsonb([dict(kind="item",ref=ref,inherit=False,origin="name")]),note[:500],user.subject,user.tenant,article,last["revision"]))
+    again(db,user,article,last["revision"],[*last["links"],dict(kind="item",ref=ref,inherit=False,origin="name")],note)
 
 
 def detach(db, user, article, ref, note):
@@ -146,12 +141,25 @@ def detach(db, user, article, ref, note):
     last = db.execute("SELECT revision,links FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(user.tenant,article)).fetchone()
     left = [l for l in last["links"] if (l["kind"],l["ref"],l.get("origin")) != ("item",ref,"name")] if last else []
     if last and len(left) < len(last["links"]):
-        db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
-                steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type)
-            SELECT tenant,article,revision+1,title,markdown,status,%s,images,review_on,%s,%s,decision_id,
-                steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type
-            FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
-            (Jsonb(left),note[:500],user.subject,user.tenant,article,last["revision"]))
+        again(db,user,article,last["revision"],left,note)
+
+
+def swap(db, user, article, old, new, note):
+    """The CI is recorded under another one now. Only the link changes: text, approval, steward and review date stay as they are."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,str(article)))
+    last = db.execute("SELECT revision,links FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision DESC LIMIT 1",(user.tenant,article)).fetchone()
+    is_, there = lambda l,k:(l["kind"],l["ref"]) == ("item",k), any((l["kind"],l["ref"]) == ("item",new) for l in last["links"])
+    again(db,user,article,last["revision"],[dict(l,ref=new) if is_(l,old) else l for l in last["links"] if not (there and is_(l,old))],note)
+
+
+def again(db, user, article, revision, links, note):
+    """The same article with other links."""
+    db.execute("""INSERT INTO knowledge_revision (tenant,article,revision,title,markdown,status,links,images,review_on,note,author,decision_id,
+            steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type)
+        SELECT tenant,article,revision+1,title,markdown,status,%s,images,review_on,%s,%s,decision_id,
+            steward,cadence,expires,approved_by,scope,delegation,delegation_revision,type
+        FROM knowledge_revision WHERE tenant=%s AND article=%s AND revision=%s""",
+        (Jsonb(links),note[:500],user.subject,user.tenant,article,revision))
 
 
 def refused(db, tenant, article, text):

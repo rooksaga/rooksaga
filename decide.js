@@ -12,16 +12,24 @@ async function doubles(box,note=''){
  add(box,'h2','Written down twice?')
  for(const p of d.pairs){
   const el=add(box,'article');add(el,'h3',p.goes.name+' and '+p.stays.name);if(p.hint){const h=add(el,'p');add(h,'span','Pointed out by '+p.hint.by,'tag');add(h,'span',' “'+p.hint.reason+'” No rule of Rooksaga found this, so look closely.')}else add(el,'p','They have '+p.why.join(' and ')+'.')
-  for(const [o,what] of [[p.stays,'stays'],[p.goes,'goes']]){
-   const line=add(el,'p');add(line,'strong',o.name+' · '+what);add(line,'br');add(line,'small',[o.kind,o.runs_on.length?'runs on '+o.runs_on.join(', '):'no machine',o.connections+(o.connections===1?' connection':' connections'),o.tools?'known to '+o.tools+(o.tools===1?' record':' records')+' of your tools':''].filter(Boolean).join(' · '))
-  }
-  if(p.left.length){add(el,'p','Before they can be joined, look at this first:');const ul=add(el,'ul');for(const x of p.left)add(ul,'li',x)}
-  else add(el,'p',(p.moves.length?'Added to it: '+p.moves.join(', ')+'. ':'Everything it is connected with is known at “'+p.stays.name+'” already. ')+'“'+p.goes.name+'” is retired. It keeps its history, and you can restore it.')
-  const row=add(el,'div','','tools'),said=add(el,'p');said.setAttribute('role','status')
-  const send=(way,text)=>async()=>{try{const x=await api('/inventory/doubles/'+way,{goes:p.goes.item,stays:p.stays.item});staticFacts.forget();box.replaceChildren();return doubles(box,text(x))}catch(e){said.textContent=e.message;said.className='tag'}}
-  if(!p.left.length)button(row,'It is the same, keep '+p.stays.name,send('join',x=>'Joined. “'+x.stays+'” stays, “'+x.retired+'” is retired.'))
-  button(row,'They are two different things',send('apart',()=>'Noted. You are not asked again about these two.'))
-  for(const o of [p.goes,p.stays])button(row,'Open '+o.name,()=>show('Inventory','Items',o.item),'quiet')
+  // Both ways are here already, so turning it round asks nobody.
+  const pick=add(add(el,'label','Which one stays?'),'select'),body=add(el,'div'),said=add(el,'p');said.setAttribute('role','status')
+  for(const [n,w] of [p,p.other].entries())add(pick,'option',w.stays.name+(n?'':' · recommended')).value=n
+  const send=(way,w,more,text)=>async()=>{try{const x=await api('/inventory/doubles/'+way,{goes:w.goes.item,stays:w.stays.item,...more()});staticFacts.forget();box.replaceChildren();return doubles(box,text(x))}catch(e){said.textContent=e.message;said.className='tag'}}
+  const draw=()=>{
+   const w=+pick.value?p.other:p,take=[];body.replaceChildren();said.textContent=''
+   for(const [o,what] of [[w.stays,'stays'],[w.goes,'goes']]){
+    const line=add(body,'p');add(line,'strong',o.name+' · '+what);add(line,'br');add(line,'small',[o.kind,o.runs_on.length?'runs on '+o.runs_on.join(', '):'no machine',o.connections+(o.connections===1?' connection':' connections'),o.tools?'known to '+o.tools+(o.tools===1?' record':' records')+' of your tools':''].filter(Boolean).join(' · '))
+   }
+   const moving=[...w.along,...w.moves]
+   if(moving.length){add(body,'p','This moves to “'+w.stays.name+'”:');const ul=add(body,'ul');for(const x of moving)add(ul,'li',x)}else add(body,'p','Everything about it is known at “'+w.stays.name+'” already.')
+   for(const f of w.differs){const s=add(add(body,'label',f.label),'select');add(s,'option',f.theirs+' · from '+w.stays.name).value='';add(s,'option',f.mine+' · from '+w.goes.name).value=f.field;take.push(s)}
+   const row=add(el,'div','','tools');body.append(row)
+   if(w.left.length){row.before(Object.assign(document.createElement('p'),{textContent:'Settle this first. It cannot be moved by itself:'}));const ul=document.createElement('ul');row.before(ul);for(const x of w.left)add(ul,'li',x.text);for(const page of new Set(w.left.map(x=>x.page).filter(Boolean)))button(row,'Open '+page,()=>['Assets','Backups'].includes(page)?show('Inventory',page):show(page))}
+   else{add(body,'p','“'+w.goes.name+'” is retired then. It keeps its history, and you can restore it.','hint');body.append(row);button(row,'Join them, keep '+w.stays.name,send('join',w,()=>({take:take.map(s=>s.value).filter(Boolean)}),x=>'Joined. “'+x.stays+'” stays, “'+x.retired+'” is retired.'))}
+   button(row,'They are two different things',send('apart',w,()=>({}),()=>'Noted. You are not asked again about these two.'))
+   for(const o of [w.goes,w.stays])button(row,'Open '+o.name,()=>show('Inventory','Items',o.item),'quiet')
+  };pick.onchange=draw;draw()
  }
 }
 async function duplicatesView(root){

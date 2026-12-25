@@ -165,6 +165,7 @@ function mapExplorer(body,g,requested,parts){
  const summary=add(main,'p')
  const legend=add(main,'div','','legend');legend.setAttribute('aria-label','What the lines mean')
  for(const kind of ['confirmed','observed','reported','inferred'])sure(legend,kind)
+ signs(main)
  summary.setAttribute('role','status')
  const foot=add(main,'div','','asked')
  const list=add(main,'section')

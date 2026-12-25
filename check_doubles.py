@@ -51,17 +51,24 @@ assert show("reader") == [] and call("POST","/inventory/doubles/join",pair(one),
 assert call("GET",f"/inventory/dots/{plain}",by="reader")["twin"] == dict(item=here,name="Page Maker on north01") and call("GET",f"/inventory/dots/{here}")["twin"]["item"] == plain and call("GET",f"/inventory/dots/{north}")["twin"] is None
 assert any(t["key"] == "same:twice" and t["count"] == 1 for t in call("GET","/tasks")["tasks"])
 
-# What cannot be moved is named, and nothing is joined before.
+# What hangs on it moves along: the article, the contract, the device and the link of a tool. What no rule can move is named, and nothing is joined before.
 article = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Write a page",markdown="Press New.",steward=guide,links=[dict(kind="item",ref=plain)]))["article"]
-assert show()[0]["left"] == ["The article “Write a page” is about it."]; before = edges()
-assert "Write a page" in call("POST","/inventory/doubles/join",pair(one),422)["detail"] and edges() == before
-call("POST","/knowledge/articles",dict(article=article,revision=1,status="published",title="Write a page",markdown="Press New.",steward=guide,links=[dict(kind="item",ref=here)]))
+device = call("POST","/owned/assets",dict(name="Page box",kind="Computer",state="in stock"))["record"]
+call("POST",f"/owned/assets/{device}/use",dict(item=plain,use=0,since=str(__import__("datetime").date.today())))
+deal = call("POST","/owned/contracts",dict(name="Page care",provider="Club shop",renewal="none",pays_for=[dict(kind="item",ref=plain)]))["record"]
+p, = show(); assert p["left"] == [] and p["along"] == ["The purpose “Writes the pages”","The article “Write a page”","The device Page box","The contract Page care"], p
+store = save(name="Page store",category="Storage system"); plan = dict(what="machine",hours=24,reason="Every night",target=plain,store=store)
+record = call("POST","/backups",plan)["record"]; p, = show(); assert [x["page"] for x in p["left"]] == ["Backups"], p["left"]
+before = edges(); assert "backup plan" in call("POST","/inventory/doubles/join",pair(one),422)["detail"] and edges() == before
+rev = next(x for x in call("GET","/backups")["plans"] if x["record"] == record)["revision"]; call("POST","/backups",dict(plan,target=here,record=record,revision=rev))
 
 # One yes: the connections move, nothing is said twice, and the other one is retired with its history.
 done = call("POST","/inventory/doubles/join",pair(one)); assert done["retired"] == "Page Maker" and sorted(done["moved"]) == sorted(one["moves"]), done
 assert edges() == {("Page Maker on north01","runs-on","north01"),("Page on north","runs-on","north"),("Club website","depends-on","Page Maker on north01"),("Club website","depends-on","Page on north"),
                    ("Star chat","depends-on","Page Maker on north01"),("Page Maker on north01","depends-on","Sign-in")}, edges()
 gone = call("GET","/inventory")["item"][plain]; assert gone["life"]["state"] == "retired" and "written down twice" in gone["life"]["reason"] and gone["reason"] == "Writes the pages"
+links = lambda a:[l["ref"] for l in next(x for x in call("GET","/knowledge/articles")["published"] if x["article"] == a)["links"]]
+own = call("GET",f"/owned/item/{here}"); assert links(article) == [here] and [d["name"] for d in own["devices"]] == ["Page box"] and [c["name"] for c in own["contracts"]] == ["Page care"], own
 assert show() == [] and call("POST","/inventory/doubles/join",pair(one),409) and call("GET",f"/inventory/dots/{here}")["twin"] is None
 
 # Two installations on two machines, a part with the same name, another family, and three of a kind are no mistake.
@@ -76,9 +83,15 @@ a, b = save(name="Box in the shed",category="Host",fields=dict(serial="STAR-0001
 p, = show(); assert p["why"] == ["the same serial number"] and {p["goes"]["item"],p["stays"]["item"]} == {a,b}
 call("POST","/inventory/doubles/apart",pair(p),403,"reader"); call("POST","/inventory/doubles/apart",pair(p)); assert show() == []
 
-# A fact that only the other one has is never lost.
+# A fact that only the other one has is never lost. Where both say something else, a person chooses, and can keep either of them.
 x, y = save(name="Rain gauge",category="Connected device",fields=dict(model="RG-1")), save(name="rain-gauge",category="Connected device"); tie(y,"depends on",north)
-p, = show(); assert p["goes"]["item"] == x and "RG-1" in p["left"][0] and p["why"] == ["the same words in the name"], p
+p, = show(); assert p["goes"]["item"] == x and "RG-1" in p["along"][0] and p["differs"] == [] and p["why"] == ["the same words in the name"], p
+save(ref=y,name="rain-gauge",category="Connected device",fields=dict(model="RG-2",firmware="4"))
+p, = show(); assert [(f["field"],f["mine"],f["theirs"]) for f in p["differs"]] == [("model","RG-1","RG-2")] and p["along"] == [], p
+turned = p["other"]; assert (turned["goes"]["item"],turned["stays"]["item"]) == (y,x) and any("4" in a for a in turned["along"]) and [f["mine"] for f in turned["differs"]] == ["RG-2"], turned
+call("POST","/inventory/doubles/join",dict(pair(p),take=["serial"]),409); assert call("GET","/inventory")["item"][x].get("life",{}).get("state") != "retired"
+call("POST","/inventory/doubles/join",dict(pair(turned),take=["model"])); now = call("GET","/inventory")["item"]
+assert now[x]["fields"] == dict(model="RG-2",firmware="4") and now[y]["life"]["state"] == "retired" and ("Rain gauge","depends-on","north01") in edges(), now[x]
 
 # The copy on a machine that is switched off is found by its words, although nobody knows this product.
 from datetime import date, timedelta

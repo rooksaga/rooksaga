@@ -816,6 +816,20 @@ async function comeBack(b){
  await p.getByRole('button',{name:'Show the new list'}).click();await p.getByText('Lamp 3 waits').first().waitFor();want(!(await text()).includes('meanwhile'),'keeps the line about the new list')
  await p.context().close()
 }
+// Two records of one thing: a person sees what moves, chooses which one stays, and joins them with one press.
+async function joining(b){
+ const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Written down twice',text)}
+ await p.evaluate(async()=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{reason:'Test',revision:d.revision,...v})).ref}
+  const box=await add({kind:'item',name:'Join box',category:'Host'}),one=await add({kind:'item',name:'Star diary on Join box',category:'Software instance',fields:{version:'2'}}),two=await add({kind:'item',name:'Star diary',category:'Application',fields:{version:'1',domains:'diary.example.org'}})
+  for(const s of [one,two])await add({kind:'relation',subject:s,name:'runs on',target:box});await add({kind:'relation',subject:await add({kind:'item',name:'Night notes',category:'Business service'}),name:'depends on',target:one})})
+ await p.evaluate(()=>show('Duplicates'));const card=p.locator('article:has(h3:has-text("Star diary"))'),text=()=>card.innerText();await card.waitFor()
+ want(/Star diary on Join box · stays/.test(await text())&&/Domains diary\.example\.org/.test(await text()),'does not say what moves: '+(await text()).slice(0,300))
+ for(const x of await p.evaluate(look))say('Written down twice',x);if(process.env.LOOK_SHOTS)await card.screenshot({path:process.env.LOOK_SHOTS+'/join-390.png'})
+ await card.getByLabel('Which one stays?').selectOption({label:'Star diary'});want(/Star diary · stays/.test(await text())&&await card.getByRole('button',{name:'Join them, keep Star diary',exact:true}).count()===1,'cannot be turned round')
+ await card.getByLabel('Which one stays?').selectOption('0');await card.getByLabel('Version').selectOption('version');await card.getByRole('button',{name:'Join them, keep Star diary on Join box'}).click();await p.getByText('Joined. “Star diary on Join box” stays').waitFor()
+ const got=await p.evaluate(async()=>Object.values((await api('/inventory')).item).find(i=>i.name==='Star diary on Join box').fields);want(got.version==='1'&&got.domains==='diary.example.org','loses a value: '+JSON.stringify(got))
+ await p.context().close()
+}
 // The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
 async function walk(b){
  const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Map',text)};let read=0,wrote=0
@@ -830,11 +844,11 @@ async function walk(b){
  p.on('request',r=>{if(r.method()==='POST')wrote++})
  const middle=()=>p.locator('.walk .hang.me strong').innerText(),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/map-'+n+'.png',fullPage:true})
  // It stands before any tool has answered.
- let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .lead:has-text("Walk pictures")').waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
- await p.locator('.walk .lead:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .lead').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .lead:has-text("Walk dome")').innerText()).includes('4 CIs stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .lead:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
+ let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .hop:has-text("Walk pictures")').waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
+ await p.locator('.walk .hop:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .hop').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .hop:has-text("Walk dome")').innerText()).includes('4 CIs stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .hop:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
  for(const x of await p.evaluate(look))say('Map · start',x);await shot('start-390')
  // One press walks, and what is above and below stands on the first screen.
- await p.click('.walk .lead:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
+ await p.click('.walk .hop:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
  const seen=await p.evaluate(()=>{const menu=[...document.querySelectorAll('nav')].map(n=>n.getBoundingClientRect()).find(r=>r.bottom>=innerHeight-1&&r.width>300)?.top||innerHeight;return [...document.querySelectorAll('.walk .chain .hang')].map(e=>{const r=e.lastElementChild.getBoundingClientRect();return [e.querySelector('strong,button').textContent,r.top>0&&r.bottom<=menu]})});want(seen.length===4&&seen.slice(0,3).every(x=>x[1]),'does not show its neighbours at once: '+JSON.stringify(seen))
  want((await p.locator('.walk .fault').innerText()).includes('Walk dome'),'does not name the cause');want((await p.locator('.walk .otherlink').allInnerTexts()).join().includes('“Walk gate” routes to “Walk album”'),'does not say its other links')
  want(!/Software instance”/.test(await p.locator('.walk').innerText()),'still shows the class as a record');for(const x of await p.evaluate(look))say('Map · line',x);await shot('line-390')
@@ -846,7 +860,7 @@ async function walk(b){
  want(read===1,'asked the tools '+read+' times');await p.click('.walk .asked button');await p.waitForFunction(()=>!document.querySelector('.walk .asked button'));want(read===2,'the button does not ask the tool that took long')
  // The same link opens the same CI in the drawing, with its marks. A narrower window turns it into the line again.
  const link=await p.evaluate(()=>location.hash);await p.setViewportSize({width:1440,height:900});await p.locator('svg.map .node.centre title').waitFor({state:'attached'});want(await p.locator('svg.map .node.centre title').textContent()==='Walk box'&&await p.evaluate(()=>location.hash)===link,'opens something else on a desk');await p.locator('svg.map circle.is.problem').first().waitFor()
- want(!(await p.locator('svg.map .node').evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')))).some(x=>/, Class\b/.test(x)),'draws a class as a box');await shot('desk-1440');await p.click('button:text-is("Start")');await p.locator('.walk .lead').first().waitFor();await shot('start-1440');await p.click('.walk .lead:has-text("Walk dome")');await p.locator('svg.map .node.centre').waitFor();await p.goBack();await p.locator('.walk .lead').first().waitFor().catch(()=>want(false,'Back does not lead to the start on a desk'))
+ want(!(await p.locator('svg.map .node').evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')))).some(x=>/, Class\b/.test(x)),'draws a class as a box');await shot('desk-1440');await p.click('button:text-is("Start")');await p.locator('.walk .hop').first().waitFor();await shot('start-1440');await p.click('.walk .hop:has-text("Walk dome")');await p.locator('svg.map .node.centre').waitFor();await p.goBack();await p.locator('.walk .hop').first().waitFor().catch(()=>want(false,'Back does not lead to the start on a desk'))
  await p.goForward();await p.locator('svg.map').waitFor();await p.setViewportSize({width:1100,height:800});await p.locator('.walk .hang.me').waitFor();for(const x of await p.evaluate(look))say('Map · 1100',x)
  want(!wrote,'a step wrote something');await p.context().close()
 }
@@ -865,6 +879,16 @@ async function steady(b){
  if(!/You can skip this/.test(says)||!/“star-map” is a recipe that only dome gets/.test(says))say('From automation','does not explain its question: '+says.slice(0,160))
  if(/gallery/.test(says))say('From automation','asks about a program that is a CI already');if(await ask.locator('text=base · 2 machines').isVisible())say('From automation','puts groundwork first')
  for(const x of await p.evaluate(look))say('From automation',x)
+ // Locations are a tree and look like one: what is inside stands further in, and each row counts everything below it.
+ await p.evaluate(async()=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{reason:'Test',revision:d.revision,...v})).ref};const land=await add({kind:'place',name:'Tree land',parent:'',category:'Country'}),town=await add({kind:'place',name:'Tree town',parent:land}),room=await add({kind:'place',name:'Tree room',parent:town});await add({kind:'place',name:'Tree other land',parent:''});await add({kind:'item',name:'Tree clock',category:'Host',place:room})})
+ for(const [width,height] of [[390,844],[1280,900]]){
+  await p.setViewportSize({width,height});await p.evaluate(()=>{openPage('Inventory','Locations')});const row=n=>p.locator('.tree summary').filter({hasText:n});await row('Tree room').waitFor()
+  const at=async n=>(await row(n).evaluate(e=>e.getBoundingClientRect().left)),[land,town,room,other]=[await at('Tree land'),await at('Tree town'),await at('Tree room'),await at('Tree other land')]
+  if(!(land+12<town&&town+12<room&&land===other))say('Locations','does not show what is inside of what at '+width)
+  if(!/Tree land\s*Country · 1 CI$/.test(await row('Tree land').innerText())||!/empty$/.test(await row('Tree other land').innerText()))say('Locations','counts wrongly: '+await row('Tree land').innerText())
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/tree-'+width+'.png',fullPage:true})
+ }
+ await p.locator('.tree summary').filter({hasText:'Tree room'}).click();for(const x of await p.evaluate(look))say('Locations',x);await p.locator('.tree button:text-is("Tree clock")').click();await p.locator('main>h1:text-is("Tree clock")').waitFor()
  // Only what stands somewhere by itself can lack a location: the host, not its virtual machine and not the service.
  const mark='Lamp '+Date.now();await p.evaluate(async n=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{kind:'item',reason:'Test',revision:d.revision,...v})).ref}
   const host=await add({name:n+' host',category:'Host'}),guest=await add({name:n+' guest',category:'Virtual machine'});await add({kind:'relation',subject:guest,name:'runs on',target:host});await add({name:n+' service',category:'Business service'})},mark)
@@ -885,7 +909,7 @@ async function steady(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await comeBack(b);await walk(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

@@ -31,9 +31,9 @@ async function hangsOn(box,id,name,states,o={}){
  add(me,'small',stops.length?'If it stops, '+stops.length+(stops.length===1?' CI stops':' CIs stop')+' with it.':up.note)
  const needs=of(down,'yes');for(const l of [...down.layers])layer(down,l,true,needs.length)
  if(!needs.length)add(me,'small','What it needs itself is not recorded.','block')
- o.tail?.(me)
+ o.tail?.(me);signs(box)
  // How the neighbours are comes from the live reading, a moment later.
- states.draw=all=>{for(const el of list.querySelectorAll('[data-item]')){const n=all.get(el.dataset.item);if(!n)continue;el.parentElement.dataset.state=n.state;el.parentElement.toggleAttribute('data-sure',!!n.sure);let said=el.querySelector('.is');said||=add(el.querySelector('small'),'span','','is');said.classList.toggle('sr',!!n.calm&&!el.parentElement.matches('.me'));said.textContent=' · '+measure.words(n.says)}
+ states.draw=all=>{for(const el of list.querySelectorAll('[data-item]')){const n=all.get(el.dataset.item);if(!n)continue;el.parentElement.dataset.state=n.state;el.parentElement.toggleAttribute('data-sure',!!n.sure);let said=el.querySelector('.is');said||=add(el.querySelector('small'),'span','','is');said.textContent=' · '+measure.words(n.says)}
   // A closed line of many says that one of them needs a look.
   for(const el of list.querySelectorAll('[data-items]')){const known=el.dataset.items.split(' ').map(k=>all.get(k)).filter(Boolean),bad=known.filter(n=>!n.calm&&!['working','unknown'].includes(n.state)).sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state));if(!known.length)continue
    el.parentElement.dataset.state=bad[0]?.state||(known.length<el.dataset.items.split(' ').length||known.some(n=>n.state!=='working')?'':'working');let said=el.querySelector('summary .is');said||=add(el.querySelector('summary'),'span','','is');said.textContent=bad.length?' · '+bad.length+(bad.length===1?' needs':' need')+' a look':''}}
