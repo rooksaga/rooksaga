@@ -189,7 +189,7 @@ a target design is complete.
   kept build of the version before it, named in `bridges.json`.
   `restore.sh` takes an older backup through it, and `test_steps.py` refuses such a step
   without it. `samples/` holds a backup of each release, and every build restores all of them.
-- **Versions.** `RELEASE` and `version.sh` number them. The server keeps the build of each release, and `step-back.sh`
+- **Versions.** `RELEASE` and `version.sh` number them. A server can follow releases only, see DEPLOY.md. The server keeps the build of each release, and `step-back.sh`
   goes back to one on the same records. That works because steps only add, and it stops at one that did more.
 - **The automatic backup.** `nightly.py` decides when, `targets.py` alone writes to a share, by SMB
   or NFS, and `rescue.py` makes the file as for a download. An administrator chooses the target in the settings, and it is tested
