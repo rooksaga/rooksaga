@@ -360,13 +360,13 @@ def for_item(db, tenant, state, key, boss, me=None):
 
 
 def behind(everything, used):
-    """What each item is made of, for its box on the map: maker and model of the device, or its name. Everybody sees these two."""
+    """What each item is made of, for its box on the map: maker and model of the device, or its name, and what kind of device it is. Everybody sees these."""
     result = {}
     for key,steps in used.items():
         a = everything.get(key,{})
         if steps[-1]["item"] and a.get("type") == "asset" and a["state"] not in GONE:
             name = " ".join(x for x in (agreed("maker",a["maker"]) or a["maker"],a["called"]) if x) if a["called"] else a["name"]
-            result.setdefault(steps[-1]["item"],[]).append(dict(record=key,name=name))
+            result.setdefault(steps[-1]["item"],[]).append(dict(record=key,name=name,kind=a["kind"]))
     return {k:sorted(v,key=lambda d:(d["name"].casefold(),d["record"])) for k,v in result.items()}
 
 
