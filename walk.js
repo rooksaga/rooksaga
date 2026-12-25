@@ -5,6 +5,15 @@ const mapNow=(()=>{
  let at=0,last=null
  return slow=>{if(!last||slow||Date.now()-at>3e4){at=Date.now();const mine=last=api('/live/states'+(slow?'?slow=true':'')).then(d=>({...d,of:new Map(Object.entries(d.states).map(([k,x])=>[k,{...x,calm:x.state==='working'||x.rests,state:x.rests?'off':x.state,says:x.sure?x.says:x.rests?'Resting':HOW[x.state]||'Not known'}]))}));mine.catch(()=>{if(last===mine)last=null})}return last}
 })()
+// The marks in words. Colour says how it is, and the line how sure that is.
+function signs(box){
+ const el=add(box,'details','','signs');add(el,'summary','What the signs mean')
+ for(const [state,sure,word,text] of [['working',0,'Works','A tool looks at it and says so.'],['working',1,'Should work','No tool looks at it directly, but everything it needs works.'],['warning',0,'Needs a look','It runs, and a tool reports something about it.'],['problem',0,'Does not work','A tool says so.'],['problem',1,'Probably does not work','Something it needs does not work.'],['',0,'Not known, or off','No tool can say anything about it, it is switched off, or it rests.']]){
+  const row=add(el,'p','','hop');row.dataset.state=state;row.toggleAttribute('data-sure',!!sure);add(row,'strong',word);add(row,'small',text)
+ }
+ add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga.','hint')
+ return el
+}
 // What was asked, when, and which tool waits for a press.
 function askedNow(box,d,again){
  box.replaceChildren()
@@ -65,18 +74,19 @@ function mapWalk(root,g,map,parts){
  }
  // One row that leads on, with its mark.
  function lead(list,key,small){
-  const b=button(list,'',()=>visit(key),'item lead');b.dataset.key=key;add(b,'strong',name(key));add(b,'small',small);return b
+  const b=button(list,'',()=>visit(key),'item hop');b.dataset.key=key;add(b,'strong',name(key));add(b,'small',small);return b
  }
  function marks(){
   for(const b of body.querySelectorAll('[data-key]')){
-   const x=now?.get(b.dataset.key.slice(5));if(!x)continue
-   b.dataset.state=x.rests?'rests':x.state;b.toggleAttribute('data-sure',!!x.sure);let is=b.querySelector('.is');is||=add(b.querySelector('small'),'span','','is');is.className='is'+(x.calm?' sr':'');is.textContent=' · '+x.says
+   if(!now||!b.dataset.key.startsWith('item:'))continue
+   const x=now.get(b.dataset.key.slice(5))||{state:'unknown',says:'Not known'}
+   b.dataset.state=x.rests?'rests':x.state;b.toggleAttribute('data-sure',!!x.sure);let is=b.querySelector('.is');is||=add(b.querySelector('small'),'span','','is');is.textContent=' · '+x.says
   }
  }
  function start(){
   const services=keys.filter(k=>nodes[k].service&&!nodes[k].parent_service&&nodes[k].active!==false).sort((a,b)=>name(a).localeCompare(name(b)))
   const left=add(body,'section'),right=add(body,'section');body.className='answers'
-  if(services.length){add(left,'h2','Services');const list=add(left,'div','','leads');for(const k of services)lead(list,k,typeName(g,nodes[k]))
+  if(services.length){add(left,'h2','Services');signs(left);const list=add(left,'div','','leads');for(const k of services)lead(list,k,typeName(g,nodes[k]))
    // What does not work comes first.
    told=()=>{marks();const rank=b=>{const x=now?.get(b.dataset.key.slice(5));return !x||x.calm||x.state==='unknown'?9:['problem','warning','off'].indexOf(x.state)};list.append(...[...list.children].sort((a,b)=>rank(a)-rank(b)))}}
   else{told=marks;add(left,'p','No service is recorded yet. A service is what people use, such as mail or music.');button(left,'Open services',()=>show('Inventory','Services'))}

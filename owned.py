@@ -457,6 +457,18 @@ def save_contract(db, user, c):
     return write(db,user,c.record or uuid4(),"contract",c.revision+1,body | dict(support=contracts.settled(directory(db,user.tenant),body,before)))
 
 
+def move(db, user, state, old, new):
+    """The CI is recorded under another one now: its device and the contracts that pay for it go there."""
+    lock(db,user.tenant)
+    own, used, today = for_item(db,user.tenant,state,old,False), uses(db,user.tenant), today_of(db)
+    for d in own["devices"]:
+        new_use(db,user,d["record"],new,today,used[str(d["record"])])
+    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (record) * FROM owned_revision WHERE tenant=%s AND kind='contract' ORDER BY record,revision DESC) c
+            WHERE body->'pays_for' @> jsonb_build_array(jsonb_build_object('kind','item','ref',%s::text))""",(user.tenant,old)).fetchall():
+        paid = [dict(p,ref=new) if (p["kind"],p["ref"]) == ("item",old) else p for p in r["body"]["pays_for"]]
+        write(db,user,r["record"],"contract",r["revision"]+1,r["body"]|dict(pays_for=[p for n,p in enumerate(paid) if p not in paid[:n]]))
+
+
 def in_place(everything, used, item):
     """The device that stands behind this CI now. Parts, such as a memory module, do not count."""
     return next((everything[k] for k,steps in used.items() if steps and steps[-1]["item"] == item and everything.get(k,{}).get("kind","Part") != "Part"),None)

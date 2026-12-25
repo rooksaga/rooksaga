@@ -176,6 +176,8 @@ async def main():
         assert "No current delegation" in await ask(client,key,"propose_change",**new)
         place = delegate("place:"+dome)
         assert "whole number" in await ask(client,key,"propose_change",**new|dict(facts={"memory_bytes":"much"}))
+        # What a person bought is an asset. As a fact of a CI nobody would find it.
+        assert "belongs to an asset" in await ask(client,key,"propose_change",**new|dict(facts={"purchase_date":"2026-01-02"})) and len(call("GET","/proposals")["open"]) == 0
         fourth = said(await ask(client,key,"propose_change",**new|dict(name="Star Gallery")))
         shown = call("GET","/proposals")["open"][0]
         assert shown["similar"] == [dict(id=site,name="Star gallery")] and shown["purpose"] == "Takes photos" and shown["place"] == "Dome"

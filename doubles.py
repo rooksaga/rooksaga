@@ -1,7 +1,7 @@
 """One thing that was written down as two CIs. Fixed rules find them, a person decides, and one step joins them.
 
 Only a clear sign counts: the same serial number, MAC address or uuid, or the same words in the name. A copy on another machine is a
-thing of its own. What no rule can see, such as two different words for one thing, an assistant may point out. Joining moves the connections and retires the CI that knows less. Nothing is deleted, and it can be restored."""
+thing of its own. What no rule can see, such as two different words for one thing, an assistant may point out. Joining moves everything to the one that a person keeps and retires the other. Nothing is deleted, and it can be restored."""
 import re
 
 from fastapi import Depends, HTTPException
@@ -11,7 +11,7 @@ import attributes
 import leaving
 import owned
 from integrations import manager
-from inventory import RELATION_LABELS, Change, change, parents, retired, snapshot
+from inventory import RELATION_LABELS, Change, change, parents, retired, snapshot, write
 from reconcile import index_inventory
 
 SURE = {"serial":"serial number","MAC":"MAC address","uuid":"uuid"}
@@ -163,20 +163,50 @@ def moves(state, goes, stays):
     return result
 
 
-def keeps(db, user, state, goes, stays):
-    """What hangs on the one that goes and is not moved here. While something is left, a person has to look at it first."""
-    from shared_graph import latest, live, today
-    free = dict(state,relation={k:e for k,e in state["relation"].items() if goes not in (e["subject"],e["target"])})
-    left = [p["text"] for p in leaving.points(db,user.tenant,free,goes)]
+def about(db, tenant, key):
+    """Articles that are linked to it."""
+    return db.execute("""SELECT article,title FROM (SELECT DISTINCT ON (article) * FROM knowledge_revision WHERE tenant=%s
+        ORDER BY article,revision DESC) a WHERE status<>'archived' AND links @> jsonb_build_array(jsonb_build_object('kind','item','ref',%s::text)) ORDER BY title""",(tenant,key)).fetchall()
+
+
+def own_words(state, goes, stays):
+    """(attributes only the one that goes has, those with another value on both). What a person or tool said later stays with its source."""
+    mine, theirs = ({k:v for k,v in state["item"][x].get("fields",{}).items() if v not in ("",None)} for x in (goes,stays))
+    return {k:v for k,v in mine.items() if k not in theirs}, {k:(v,theirs[k]) for k,v in mine.items() if k in theirs and theirs[k] != v}
+
+
+def readable(field, value):
+    return f"{attributes.LIST.get(field,{}).get('label',field)} {attributes.readable(value,attributes.LIST.get(field,{}))}"
+
+
+def better(state, goes, stays):
+    """(purpose, location) that the one that stays gets, because it has none that says something."""
+    from ci_page import described
+    a, b = state["item"][goes], state["item"][stays]
+    return (a["reason"] if described(a["reason"]) and not described(b["reason"]) else ""), (a["placed"] if a["placed"] and not b["place"] else "")
+
+
+def along(db, user, state, goes, stays):
+    """What moves to the one that stays, next to the connections."""
+    only, _ = own_words(state,goes,stays)
+    purpose, place = better(state,goes,stays)
     own = owned.for_item(db,user.tenant,state,goes,False)
-    left += [f"The asset {a['name']} is in use for it." for a in own["devices"]]+[f"The contract {c['name']} pays for it." for c in own["contracts"]]
-    left += [f"The article “{r['title']}” is about it." for r in db.execute("""SELECT title FROM (SELECT DISTINCT ON (article) * FROM knowledge_revision WHERE tenant=%s
-        ORDER BY article,revision DESC) a WHERE status<>'archived' AND links @> jsonb_build_array(jsonb_build_object('kind','item','ref',%s::text)) ORDER BY title""",(user.tenant,goes)).fetchall()]
+    return [*(readable(k,v) for k,v in only.items()),*([f"The purpose “{purpose}”"] if purpose else []),*([f"The location {state['place'][place]['name']}"] if place else []),
+            *(f"The article “{r['title']}”" for r in about(db,user.tenant,goes)),*(f"The device {a['name']}" for a in own["devices"]),*(f"The contract {c['name']}" for c in own["contracts"]),
+            *(f"What {state['source'][ref]['feed']} reports as “{state['source'][ref]['name']}”" for ref,link in state["link"].items() if link.get("target") == goes and ref in state["source"])]
+
+
+def keeps(db, user, state, goes, stays):
+    """What no rule can move. While something is left, a person has to look at it first. page: where that is."""
+    from shared_graph import latest, live, today
+    free = dict(state,relation={k:e for k,e in state["relation"].items() if goes not in (e["subject"],e["target"])},link={k:l for k,l in state["link"].items() if l.get("target") != goes})
+    left = [dict(text=p["text"],page=p.get("page","")) for p in leaving.points(db,user.tenant,free,goes)]
+    one, two = (owned.for_item(db,user.tenant,state,k,False)["devices"] for k in (goes,stays))
+    if one and two:
+        left.append(dict(text=f"Each has a device: {one[0]['name']} and {two[0]['name']}. End the use of one of them.",page="Assets"))
     day, me = today(db), "item:"+goes
     if any(live(r,day) and me in (r.get("source"),r.get("target")) for r in latest(db,user.tenant).values()):
-        left.append("Somebody is responsible for it, or it is linked on the page Organization.")
-    mine, theirs = state["item"][goes], state["item"][stays]
-    left += [f"Only here: {attributes.LIST.get(k,{}).get('label',k)} {attributes.readable(v,attributes.LIST.get(k,{}))}." for k,v in mine.get("fields",{}).items() if v not in ("",None) and theirs.get("fields",{}).get(k) != v]
+        left.append(dict(text="Somebody is responsible for it, or it is linked on the page Organization.",page="Organization"))
     return left
 
 
@@ -187,15 +217,36 @@ def said(state, edge):
 
 def shown(db, user, state, pair):
     """A pair with everything that a person needs to decide."""
-    look, goes, stays = Look(state), pair["goes"], pair["stays"]
+    look = Look(state)
     one = lambda k:dict(item=k,name=look.name(k),kind=state["item"][k]["category"],purpose=state["item"][k].get("reason",""),runs_on=sorted(look.name(h) for h in look.hosts.get(k,())),connections=look.count.get(k,0),tools=look.told.get(k,0))
-    plan = moves(state,goes,stays)
-    return dict(goes=one(goes),stays=one(stays),why=pair["why"],hint=pair.get("hint"),moves=[said(state,new) for _,new,there in plan if new and not there],left=keeps(db,user,state,goes,stays))
+
+    def way(goes, stays):
+        both = own_words(state,goes,stays)[1]
+        return dict(goes=one(goes),stays=one(stays),moves=[said(state,new) for _,new,there in moves(state,goes,stays) if new and not there],along=along(db,user,state,goes,stays),
+                    differs=[dict(field=k,label=attributes.LIST.get(k,{}).get("label",k),mine=str(attributes.readable(a,attributes.LIST.get(k,{}))),theirs=str(attributes.readable(b,attributes.LIST.get(k,{})))) for k,(a,b) in both.items()],
+                    left=keeps(db,user,state,goes,stays))
+    # The first way is recommended. A person can turn it round.
+    return dict(way(pair["goes"],pair["stays"]),why=pair["why"],hint=pair.get("hint"),other=way(pair["stays"],pair["goes"]))
 
 
-def join(db, user, state, goes, stays):
-    """Moves the connections and retires the one that goes. All in one step, or nothing."""
-    why, saved = f"The same as “{state['item'][stays]['name']}”, written down twice", []
+def join(db, user, state, goes, stays, take=()):
+    """Moves everything and retires the one that goes. All in one step, or nothing. take: attributes whose value comes from it."""
+    import mentions
+    why, saved, it = f"The same as “{state['item'][stays]['name']}”, written down twice", [], state["item"][stays]
+    note = f"“{state['item'][goes]['name']}” is the same as “{it['name']}”"
+    only, both = own_words(state,goes,stays)
+    if set(take)-set(both):
+        raise HTTPException(409,"This changed meanwhile. The page shows the current state.")
+    new, (purpose, place) = only | {k:both[k][0] for k in take}, better(state,goes,stays)
+    for r in about(db,user.tenant,goes):
+        mentions.swap(db,user,r["article"],goes,stays,note)
+    owned.move(db,user,state,goes,stays)
+    for ref,link in state["link"].items():
+        if link.get("target") == goes:
+            write(db,user,"link",ref,{k:v for k,v in link.items() if k not in ("actor","observed","revision")}|dict(target=stays,action="link",reason=why))
+    if new or purpose or place:
+        change(db,user,state,Change(revision=state["revision"],kind="item",ref=stays,name=it["name"],category=it["category"],place=place or it["place"],fields=it["fields"]|new,reason=purpose or it["reason"]),None)
+        state = snapshot(db,user.tenant)
     def save(edge, action):
         change(db,user,state,Change(revision=state["revision"],kind="relation",action=action,subject=edge[0],name=edge[1],target=edge[2],reason=why),None)
     for old,new,there in moves(state,goes,stays):
@@ -211,6 +262,7 @@ class Pair(BaseModel):
     model_config = ConfigDict(extra="forbid",strict=True)
     goes: str = Field(max_length=128)
     stays: str = Field(max_length=128)
+    take: list[str] = Field(default_factory=list,max_length=80)
 
 
 def register_doubles(app, identity, connect):
@@ -225,7 +277,7 @@ def register_doubles(app, identity, connect):
             raise HTTPException(403,"Administrator required")
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
         state = snapshot(db,user.tenant)
-        if not any((x["goes"],x["stays"]) == (p.goes,p.stays) for x in open_pairs(db,user.tenant,state)):
+        if not any({x["goes"],x["stays"]} == {p.goes,p.stays} for x in open_pairs(db,user.tenant,state)):
             raise HTTPException(409,"This changed meanwhile. The page shows the current state.")
         return state
 
@@ -234,8 +286,8 @@ def register_doubles(app, identity, connect):
         with connect() as db:
             state = found(db,user,p)
             if left := keeps(db,user,state,p.goes,p.stays):
-                raise HTTPException(422,"First: "+" ".join(left[:3]))
-            saved = join(db,user,state,p.goes,p.stays)
+                raise HTTPException(422,"First: "+" ".join(x["text"] for x in left[:3]))
+            saved = join(db,user,state,p.goes,p.stays,p.take)
         return dict(stays=state["item"][p.stays]["name"],retired=state["item"][p.goes]["name"],moved=saved)
 
     @app.post("/inventory/doubles/apart")

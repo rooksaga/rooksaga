@@ -322,13 +322,14 @@ async function habits(b){
  // One thing that was written down twice: what stays, what moves, and one button. What cannot be moved is named instead.
  const once=(item,name,kind,runs_on,connections,tools)=>({item,name,kind,purpose:'',runs_on,connections,tools}),album=once('a','Sky Album','Application',[],2,0),onBox=once('b','Sky Album on observatory/box','Software instance',['observatory/box'],3,1)
  let joined=null;await p.route('**/inventory/doubles**',r=>{if(r.request().method()==='POST'){joined=r.request().postDataJSON();return r.fulfill({json:{stays:onBox.name,retired:album.name,moved:['x']}})}
-  return r.fulfill({json:{manager:true,pairs:joined?[]:[{goes:album,stays:onBox,why:['the same name, without the machine in it'],moves:['Photos depends on Sky Album on observatory/box'],left:[]},{goes:once('c','Lens','Host',[],0,0),stays:once('d','lens','Host',[],1,2),why:[],hint:{by:'Star chat',reason:'Both are the big lens.'},moves:[],left:['The article “Clean the lens” is about it.']}]}})})
- await p.evaluate(()=>show('Duplicates'));const twice=p.locator('.decide article:has-text("Sky Album and Sky Album on observatory/box")').first(),stuck=p.locator('.decide article:has-text("Clean the lens")').first();await twice.waitFor();const both=await twice.innerText()
- if(!both.includes('runs on observatory/box · 3 connections · known to 1 record of your tools')||!both.includes('Added to it: Photos depends on Sky Album on observatory/box.')||!both.includes('you can restore it'))say('Duplicates','does not say what happens: '+both)
+  const way=(goes,stays,moves=[],left=[])=>({goes,stays,moves,along:[],differs:[],left}),lens=once('c','Lens','Host',[],0,0),big=once('d','lens','Host',[],1,2),plan=[{text:'It has a backup plan: machine',page:'Backups'}]
+  return r.fulfill({json:{manager:true,pairs:joined?[]:[{...way(album,onBox,['Photos depends on Sky Album on observatory/box']),other:way(onBox,album),why:['the same name, without the machine in it']},{...way(lens,big,[],plan),other:way(big,lens,[],plan),why:[],hint:{by:'Star chat',reason:'Both are the big lens.'}}]}})})
+ await p.evaluate(()=>show('Duplicates'));const twice=p.locator('.decide article:has-text("Sky Album and Sky Album on observatory/box")').first(),stuck=p.locator('.decide article:has-text("a backup plan")').first();await twice.waitFor();const both=await twice.innerText()
+ if(!both.includes('runs on observatory/box · 3 connections · known to 1 record of your tools')||!/This moves to “Sky Album on observatory\/box”:\s+Photos depends on Sky Album on observatory\/box/.test(both)||!both.includes('you can restore it'))say('Duplicates','does not say what happens: '+both)
  if(!/Pointed out by Star chat “Both are the big lens.” No rule/.test(await stuck.innerText()))say('Duplicates','does not say that an assistant pointed it out')
- if(await stuck.locator('button:has-text("It is the same")').count()||!(await stuck.innerText()).includes('look at this first'))say('Duplicates','offers to join although something is left')
+ if(await stuck.locator('button:has-text("Join them")').count()||!await stuck.locator('button:text-is("Open Backups")').count())say('Duplicates','offers to join although something is left')
  if(process.env.LOOK_SHOTS){const was=p.viewportSize();for(const w of [390,1280]){await p.setViewportSize({width:w,height:844});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Duplicates','is wider than the window of '+w);await p.screenshot({path:process.env.LOOK_SHOTS+'/doubles-'+w+'.png'})}await p.setViewportSize(was)}
- await twice.locator('button:text-is("It is the same, keep Sky Album on observatory/box")').click();await p.locator('text=Joined. “Sky Album on observatory/box” stays').waitFor();if(joined?.goes!=='a'||joined.stays!=='b')say('Duplicates','joins the wrong way')
+ await twice.locator('button:text-is("Join them, keep Sky Album on observatory/box")').click();await p.locator('text=Joined. “Sky Album on observatory/box” stays').waitFor();if(joined?.goes!=='a'||joined.stays!=='b')say('Duplicates','joins the wrong way')
  await p.unroute('**/inventory/doubles**');await p.evaluate(()=>show('Applications'))
  // The order of the sources: a numbered list, moved by dragging and with the arrows, on a phone and on a computer.
  const ranked=()=>({manager:true,revision:7,providers:['Manual','UniFi','Ansible','Gate / Machines'],fields:[
@@ -765,7 +766,10 @@ async function answers(b){
  // Each button opens the field that closes the line, and the line is gone afterwards.
  await p.click('.gap button:text-is("Write it")');want(await p.evaluate(()=>document.activeElement.closest('label')?.textContent.startsWith('Purpose')),'the button for the purpose leads somewhere else')
  await p.locator('dialog[open] label:has-text("Purpose") input').fill('Opens and turns the dome');await p.click('dialog[open] button:text-is("Save CI")');await p.locator('.itemhead .lead:text-is("Opens and turns the dome")').waitFor();await p.locator('.answers .gap').first().waitFor();want((await gaps()).length===3,'the answer about the purpose does not close its line')
- await p.click('.gap:has-text("Who looks after it") button');await p.locator('.gap form select').waitFor();await p.click('.gap:has-text("How it is copied")>button');await p.locator('h1:has-text("Backups")').waitFor()
+ // Who chooses themselves is not asked: the button saves, and there is no word to write.
+ await p.route('**/handover/choices',r=>r.fulfill({json:[{id:'me',name:'Guide',kind:'person',me:true},{id:'kim',name:'Kim',kind:'person',me:false}]}));await p.click('.gap:has-text("Who looks after it") button');const whom=p.locator('.gap form select'),press=()=>p.locator('.gap form button').innerText();await whom.waitFor()
+ await whom.selectOption('me');want(await press()==='Save'&&!await p.locator('.gap form label:has-text("A word to them")').isVisible(),'asks a person who chose themselves');await whom.selectOption('kim');want(await press()==='Ask','does not ask somebody else');await p.unroute('**/handover/choices')
+ await p.click('.gap:has-text("How it is copied")>button');await p.locator('h1:has-text("Backups")').waitFor()
  await visit(made.player);want(await p.locator('.itemhead a.primary:text-is("Open music.example.org")').count()===1&&await p.locator('main .primary:visible').count()===1,'a program does not offer to open it');want(!(await gaps()).join().includes('Where it stands'),'asks a program for a place');want(!(await gaps()).join().includes('copied'),'asks a program for a copy of its own')
  await visit(made.music);want(await p.locator('.itemhead a.primary:text-is("Open music.example.org")').count()===1,'a service does not lead to its program');want(/Star player[\s\S]*Music box[\s\S]*Dome computer/.test(await p.locator('.chain').innerText()),'does not go down to the machine')
  await visit(made.hub);want((await facts()).join()==='Address,Model','a network device leads with '+await facts());want((await gaps()).join().includes('What it is for'),'takes the words of a tool for a purpose')
@@ -816,6 +820,20 @@ async function comeBack(b){
  await p.getByRole('button',{name:'Show the new list'}).click();await p.getByText('Lamp 3 waits').first().waitFor();want(!(await text()).includes('meanwhile'),'keeps the line about the new list')
  await p.context().close()
 }
+// Two records of one thing: a person sees what moves, chooses which one stays, and joins them with one press.
+async function joining(b){
+ const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Written down twice',text)}
+ await p.evaluate(async()=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{reason:'Test',revision:d.revision,...v})).ref}
+  const box=await add({kind:'item',name:'Join box',category:'Host'}),one=await add({kind:'item',name:'Star diary on Join box',category:'Software instance',fields:{version:'2'}}),two=await add({kind:'item',name:'Star diary',category:'Application',fields:{version:'1',domains:'diary.example.org'}})
+  for(const s of [one,two])await add({kind:'relation',subject:s,name:'runs on',target:box});await add({kind:'relation',subject:await add({kind:'item',name:'Night notes',category:'Business service'}),name:'depends on',target:one})})
+ await p.evaluate(()=>show('Duplicates'));const card=p.locator('article:has(h3:has-text("Star diary"))'),text=()=>card.innerText();await card.waitFor()
+ want(/Star diary on Join box · stays/.test(await text())&&/Domains diary\.example\.org/.test(await text()),'does not say what moves: '+(await text()).slice(0,300))
+ for(const x of await p.evaluate(look))say('Written down twice',x);if(process.env.LOOK_SHOTS)await card.screenshot({path:process.env.LOOK_SHOTS+'/join-390.png'})
+ await card.getByLabel('Which one stays?').selectOption({label:'Star diary'});want(/Star diary · stays/.test(await text())&&await card.getByRole('button',{name:'Join them, keep Star diary',exact:true}).count()===1,'cannot be turned round')
+ await card.getByLabel('Which one stays?').selectOption('0');await card.getByLabel('Version').selectOption('version');await card.getByRole('button',{name:'Join them, keep Star diary on Join box'}).click();await p.getByText('Joined. “Star diary on Join box” stays').waitFor()
+ const got=await p.evaluate(async()=>Object.values((await api('/inventory')).item).find(i=>i.name==='Star diary on Join box').fields);want(got.version==='1'&&got.domains==='diary.example.org','loses a value: '+JSON.stringify(got))
+ await p.context().close()
+}
 // The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
 async function walk(b){
  const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Map',text)};let read=0,wrote=0
@@ -830,11 +848,13 @@ async function walk(b){
  p.on('request',r=>{if(r.method()==='POST')wrote++})
  const middle=()=>p.locator('.walk .hang.me strong').innerText(),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/map-'+n+'.png',fullPage:true})
  // It stands before any tool has answered.
- let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .lead:has-text("Walk pictures")').waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
- await p.locator('.walk .lead:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .lead').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .lead:has-text("Walk dome")').innerText()).includes('4 CIs stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .lead:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
+ let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .hop:has-text("Walk pictures")').waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
+ await p.locator('.walk .hop:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .leads .hop').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .hop:has-text("Walk dome")').innerText()).includes('4 CIs stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .hop:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
+ want(await p.locator('.walk .leads .hop[data-state]').evaluateAll(x=>x.length>0&&x.every(r=>r.querySelector('.is').innerText.length>4)),'has a sign without a word')
+ await p.click('.walk .signs summary');want((await p.locator('.walk .signs .hop strong').allInnerTexts()).length===6&&/dotted one is a conclusion/.test(await p.locator('.walk .signs').innerText()),'does not explain the signs');for(const x of await p.evaluate(look))say('Map · signs',x);await shot('signs-390');await p.click('.walk .signs summary')
  for(const x of await p.evaluate(look))say('Map · start',x);await shot('start-390')
  // One press walks, and what is above and below stands on the first screen.
- await p.click('.walk .lead:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
+ await p.click('.walk .hop:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
  const seen=await p.evaluate(()=>{const menu=[...document.querySelectorAll('nav')].map(n=>n.getBoundingClientRect()).find(r=>r.bottom>=innerHeight-1&&r.width>300)?.top||innerHeight;return [...document.querySelectorAll('.walk .chain .hang')].map(e=>{const r=e.lastElementChild.getBoundingClientRect();return [e.querySelector('strong,button').textContent,r.top>0&&r.bottom<=menu]})});want(seen.length===4&&seen.slice(0,3).every(x=>x[1]),'does not show its neighbours at once: '+JSON.stringify(seen))
  want((await p.locator('.walk .fault').innerText()).includes('Walk dome'),'does not name the cause');want((await p.locator('.walk .otherlink').allInnerTexts()).join().includes('“Walk gate” routes to “Walk album”'),'does not say its other links')
  want(!/Software instance”/.test(await p.locator('.walk').innerText()),'still shows the class as a record');for(const x of await p.evaluate(look))say('Map · line',x);await shot('line-390')
@@ -846,7 +866,7 @@ async function walk(b){
  want(read===1,'asked the tools '+read+' times');await p.click('.walk .asked button');await p.waitForFunction(()=>!document.querySelector('.walk .asked button'));want(read===2,'the button does not ask the tool that took long')
  // The same link opens the same CI in the drawing, with its marks. A narrower window turns it into the line again.
  const link=await p.evaluate(()=>location.hash);await p.setViewportSize({width:1440,height:900});await p.locator('svg.map .node.centre title').waitFor({state:'attached'});want(await p.locator('svg.map .node.centre title').textContent()==='Walk box'&&await p.evaluate(()=>location.hash)===link,'opens something else on a desk');await p.locator('svg.map circle.is.problem').first().waitFor()
- want(!(await p.locator('svg.map .node').evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')))).some(x=>/, Class\b/.test(x)),'draws a class as a box');await shot('desk-1440');await p.click('button:text-is("Start")');await p.locator('.walk .lead').first().waitFor();await shot('start-1440');await p.click('.walk .lead:has-text("Walk dome")');await p.locator('svg.map .node.centre').waitFor();await p.goBack();await p.locator('.walk .lead').first().waitFor().catch(()=>want(false,'Back does not lead to the start on a desk'))
+ want(!(await p.locator('svg.map .node').evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')))).some(x=>/, Class\b/.test(x)),'draws a class as a box');await shot('desk-1440');await p.click('button:text-is("Start")');await p.locator('.walk .leads .hop').first().waitFor();await shot('start-1440');await p.click('.walk .hop:has-text("Walk dome")');await p.locator('svg.map .node.centre').waitFor();await p.goBack();await p.locator('.walk .leads .hop').first().waitFor().catch(()=>want(false,'Back does not lead to the start on a desk'))
  await p.goForward();await p.locator('svg.map').waitFor();await p.setViewportSize({width:1100,height:800});await p.locator('.walk .hang.me').waitFor();for(const x of await p.evaluate(look))say('Map · 1100',x)
  want(!wrote,'a step wrote something');await p.context().close()
 }
@@ -865,6 +885,16 @@ async function steady(b){
  if(!/You can skip this/.test(says)||!/“star-map” is a recipe that only dome gets/.test(says))say('From automation','does not explain its question: '+says.slice(0,160))
  if(/gallery/.test(says))say('From automation','asks about a program that is a CI already');if(await ask.locator('text=base · 2 machines').isVisible())say('From automation','puts groundwork first')
  for(const x of await p.evaluate(look))say('From automation',x)
+ // Locations are a tree and look like one: what is inside stands further in, and each row counts everything below it.
+ const wood='Tree '+Date.now();await p.evaluate(async T=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{reason:'Test',revision:d.revision,...v})).ref};const land=await add({kind:'place',name:T+' land',parent:'',category:'Country'}),town=await add({kind:'place',name:T+' town',parent:land}),room=await add({kind:'place',name:T+' room',parent:town});await add({kind:'place',name:T+' other land',parent:''});await add({kind:'item',name:T+' clock',category:'Host',place:room})},wood)
+ for(const [width,height] of [[390,844],[1280,900]]){
+  await p.setViewportSize({width,height});await p.evaluate(()=>{openPage('Inventory','Locations')});const row=n=>p.locator('.tree summary:has(>.inside)').filter({hasText:n});await row(wood+' room').waitFor()
+  const at=async n=>(await row(n).evaluate(e=>e.getBoundingClientRect().left)),[land,town,room,other]=[await at(wood+' land'),await at(wood+' town'),await at(wood+' room'),await at(wood+' other land')]
+  if(!(land+12<town&&town+12<room&&land===other))say('Locations','does not show what is inside of what at '+width)
+  if(!/ land\s*Country · 1 CI$/.test(await row(wood+' land').innerText())||!/empty$/.test(await row(wood+' other land').innerText()))say('Locations','counts wrongly: '+await row(wood+' land').innerText())
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/tree-'+width+'.png',fullPage:true})
+ }
+ await p.locator('.tree summary:has(>.inside)').filter({hasText:wood+' room'}).click();for(const x of await p.evaluate(look))say('Locations',x);await p.locator('.tree button:text-is("'+wood+' clock")').click();await p.locator('main>h1:text-is("'+wood+' clock")').waitFor()
  // Only what stands somewhere by itself can lack a location: the host, not its virtual machine and not the service.
  const mark='Lamp '+Date.now();await p.evaluate(async n=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{kind:'item',reason:'Test',revision:d.revision,...v})).ref}
   const host=await add({name:n+' host',category:'Host'}),guest=await add({name:n+' guest',category:'Virtual machine'});await add({kind:'relation',subject:guest,name:'runs on',target:host});await add({name:n+' service',category:'Business service'})},mark)
@@ -885,7 +915,7 @@ async function steady(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await comeBack(b);await walk(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

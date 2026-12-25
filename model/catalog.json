@@ -486,7 +486,7 @@
       "connects": {
         "as": "depends-on",
         "to": "web_addresses",
-        "ask": "Accept it only if people cannot get in without this sign-in. Some applications have a sign-in of their own as well."
+        "ask": "Accept it if people get in only with this sign-in. An emergency account that they do not know about does not count. If they can also use a sign-in of the application itself, it does not depend on this one."
       }
     },
     "watched_as": {

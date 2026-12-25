@@ -15,7 +15,7 @@ async function lookupBox(box,assets,again){
   button(add(el,'div','','tools'),'Let an assistant look it up',run(async()=>{const r=await api('/lookups',{});await again(r.asked===1?'1 question is ready for an assistant.':r.asked+' questions are ready for an assistant.')}))
   add(el,'small','It gets maker and model only. No name, number, place or price. Every answer needs your yes.')
  }
- if(!d.helpers&&(open.length||d.missing))add(el,'p','No assistant may propose anything yet. Set up a machine agent in the App Store, under Agent access, in a group with the role Propose.','tag')
+ if(!d.helpers&&(open.length||d.missing))add(el,'p','This needs an agent that works by itself, and there is none yet. Settings, App Store, Agent access: add a machine agent to a group with the role Propose. Your own assistant is not asked here.','tag')
  if(open.length)add(el,'p',(open.length===1?'1 question waits':open.length+' questions wait')+' for an assistant: '+open.slice(0,6).map(r=>r.maker+' '+r.model).join(', ')+(open.length>6?' and '+(open.length-6)+' more':''))
  el.append(said)
  const certain=ready.filter(r=>r.level==='maker')

@@ -163,6 +163,8 @@ def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0
         state, given = snapshot(db,tenant), [] if person else delegations(db,tenant,agent)
         part = reach(state,given)
         if action == "create_item":
+            if wrong := attributes.strange(v["fields"]):
+                refuse(422,wrong)
             c = dict(kind="item",name=v["name"],category=v["category"],place=v["place"],reason=v["purpose"],fields=v["fields"])
             above = {("class",k) for k in parents(state["class"],v["category"])} if v["category"] in state["class"] else set()
             above |= {("place",k) for k in parents(state["place"],v["place"])} if v["place"] in state["place"] else set()
