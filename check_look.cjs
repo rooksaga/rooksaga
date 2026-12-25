@@ -224,7 +224,7 @@ async function habits(b){
  await p.click('nav [data-page=Planned]');await want('Planned outages','Calendar');await p.click('.sides [data-view="Ending soon"]');await want('Renewals and end of life','A view');if(await p.locator('nav [data-page=Planned][aria-current]').count()!==1)say('Menu','loses the page when the view changes')
  if(await p.locator('nav [data-area=Settings]:visible').count())say('Menu','shows the settings to everybody');await p.click('#user summary');await p.click('#user button:text-is("Settings")');await want('App Store','Settings');if(!await p.locator('nav [data-page=Agents]').isVisible())say('Settings','does not show its pages')
  // Earlier addresses, from links, notes and the history of the browser.
- for(const [to,title] of [[['Overview'],''],[['Connections'],'All suggestions'],[['Map',{page:'Reconciliation'}],'All suggestions'],[['Graph',{page:'Organization'}],'Organization'],[['Graph',{page:'Agents'}],'Agents'],[['Evidence'],'Sources'],[['Inventory','Discovery'],'Discovery'],[['Inventory','Classes'],'CI classes'],[['Knowledge',{page:'Service ownership'}],'Responsibilities'],[['Knowledge',{page:'Portability'}],'Import and export'],[['Backups'],'Backups'],[['Tasks'],'Unassigned tasks']]){await p.evaluate(x=>{show(...x)},to);if(title)await want(title,'Earlier address '+JSON.stringify(to));else await p.locator('.sides [data-view=Today][aria-current]').waitFor()}
+ for(const [to,title] of [[['Overview'],''],[['Connections'],'All suggestions'],[['Map',{page:'Reconciliation'}],'All suggestions'],[['Graph',{page:'Organization'}],'Organization'],[['Graph',{page:'Agents'}],'Agents'],[['Evidence'],'Sources'],[['Inventory','Discovery'],'Discovery'],[['Inventory','Classes'],'CI classes'],[['Knowledge',{page:'Service ownership'}],'Responsibilities'],[['Knowledge',{page:'Portability'}],'Import and export'],[['Backups'],'Backups'],[['Tasks'],'Assignment rules']]){await p.evaluate(x=>{show(...x)},to);if(title)await want(title,'Earlier address '+JSON.stringify(to));else await p.locator('.sides [data-view=Today][aria-current]').waitFor()}
  await p.evaluate(()=>show('Graph'));await want(/^Around |^Service map$/,'An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
  await p.evaluate(()=>show('Duplicates'));await want('All suggestions','An earlier address');await p.waitForSelector('.decide article:not(.done):visible')
@@ -1305,12 +1305,37 @@ async function writtenFind(b){
  }
  await p.unrouteAll({behavior:'ignoreErrors'});await p.context().close()
 }
+// The rules who helps: one answer for first help, and an ordered list for who repairs.
+async function helpRules(b){
+ for(const kind of ['desk','night','phone','small']){
+  const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Assignment rules '+kind,text)},T='Rule '+kind+' '
+  const id=await p.evaluate(async T=>{
+   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Keeps the club going',...body});revision=(await api('/inventory')).revision;return r.ref}
+   const hill=await save({kind:'place',name:T+'hill',parent:''}),mast=await save({kind:'item',name:T+'mast',category:'Host',place:hill}),me=(await api('/auth/me')).person.id,d=await api('/assign')
+   const crew=(await api('/agents/access')).groups[0],agent=(await api('/agents/new',{name:T+'helper',party:me,group:crew.group||crew.id||'00000000-0000-4000-8000-000000000001'})).agent
+   await api('/assign',{revision:d.revision,first:null,lines:[],rest:{party:null}});return {hill,mast,me,agent}},T)
+  await p.evaluate(()=>show('Tasks'));const row=n=>p.locator('.assign>li').nth(n),field=(at,l)=>at.locator('label:has-text("'+l+'") select'),main=p.locator('main')
+  await row(0).locator('.covers:has-text("Covers")').waitFor();want(await p.locator('.assign>li').count()===1&&/Everything else/.test(await row(0).innerText()),'does not begin with one line for everything else');want(!await main.locator('.primary:visible').count(),'offers to save before anything is changed')
+  await field(main,'Who gives first help').selectOption({label:T+'helper · agent'});want(!(await field(row(0),'Who repairs').innerText()).includes(T+'helper'),'offers an agent for repairs')
+  await main.locator('button:text-is("Add a line")').press('Enter');want(await p.evaluate(()=>document.activeElement===document.querySelector('.assign>li select')),'the keyboard does not go to the new line');want(/Choose what is missing/.test(await row(0).innerText()),'does not say that the line is not finished')
+  await field(row(0),'Location').selectOption(id.hill);await field(row(0),'Who repairs').selectOption(id.me);await row(0).locator('.covers:has-text("Covers 1 CI")').waitFor().catch(()=>want(false,'does not count before saving'))
+  await main.locator('button:text-is("Add a line")').click();await field(row(1),'Class').selectOption('Host');await field(row(1),'Who repairs').selectOption(id.me);await row(1).locator('.covers:has-text("Covers")').waitFor()
+  await row(1).locator('button:text-is("↑")').focus();await p.keyboard.press('Enter');await row(1).locator('.covers:has-text("Covers no CI")').waitFor().catch(()=>want(false,'a line below a wider one still covers something'));want(await field(row(0),'Class').inputValue()==='Host','does not move up with the keyboard')
+  want(await p.evaluate(()=>document.activeElement.closest('.assign li')===document.querySelector('.assign>li')),'the keyboard loses the moved line');await row(0).locator('button:text-is("Remove")').click();await row(0).locator('.covers:has-text("Covers 1 CI")').waitFor()
+  for(const t of await p.evaluate(look))want(false,t);await p.addScriptTag({content:axe});for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,v)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/rules-'+kind+'.png',fullPage:true})
+  await main.locator('button:text-is("Save the rules")').click();await main.locator('[role=status]:text-is("Saved.")').waitFor();want(await p.locator('.assign>li').count()===2&&await field(main,'Who gives first help').inputValue()==='agent '+id.agent,'does not keep what was saved')
+  await p.evaluate(k=>show('Inventory','Items',k),id.mast);const fold=p.locator('main h2:text-is("Ownership")').locator('xpath=../..');const said=fold.locator('text=/Level 1, gives first help/');await said.waitFor().catch(()=>want(false,'the page of a CI does not name first help'));const text=await fold.innerText();want(text.includes(T+'helper · agent')&&text.includes('Level 2, helps through the rule “'+T+'hill”'),'the page of a CI does not say which rule it is: '+text.slice(0,300))
+  if(process.env.LOOK_SHOTS)await fold.screenshot({path:process.env.LOOK_SHOTS+'/rules-ci-'+kind+'.png'})
+  await p.evaluate(async()=>{const d=await api('/assign');await api('/assign',{revision:d.revision,first:null,lines:[],rest:{party:null}})});await p.context().close()
+ }
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

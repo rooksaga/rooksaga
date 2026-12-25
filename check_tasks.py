@@ -129,17 +129,20 @@ assert next(a for a in call("chair","GET","/knowledge/articles")["published"] if
 call("Altair","POST","/tasks",dict(later,until=(today+timedelta(days=7)).isoformat()),403)
 post("/tasks/still-correct",dict(article=other,revision=2))
 
-# Without a steward: the administrators, then the fallback group once one is chosen.
+# Without a steward: the administrators, then the last line of the rules once it names somebody.
 draft = article("Star party",status="draft")
 dk = "article:"+draft
 assert "no active steward" in mine("chair")[dk]["why"] and not every("Vega")
 empty = post("/directory",dict(kind="group",name="Empty team"))["id"]
 stranger = post("/directory",dict(kind="user",name="Never here"))["id"]
 team = post("/directory",dict(kind="group",name="Night team",members=[people["Vega"],stranger]))["id"]
-post("/tasks/fallback",dict(group=empty),422); post("/tasks/fallback",dict(group=people["Vega"]),422)
-post("/tasks/fallback",dict(group=team),403,"Vega"); post("/tasks/fallback",dict(group=team))
+def last(party, code=200, by="chair"):
+    post("/assign",dict(revision=call("chair","GET","/assign")["revision"],lines=[],rest=dict(party=party)),code,by)
+
+
+last(empty,422); last(stranger,422); last(team,403,"Vega"); last(team)
 assert titles("Vega") == ["Star party"] and not mine("chair") and mine("Vega")[dk]["for"] == "Night team"
-# The last person who can sign in cannot leave the fallback group, in any way.
+# The last person who can sign in cannot leave the group of the last rule, in any way.
 vega = dict(id=people["Vega"],revision=1,kind="user",name="Vega")
 post("/directory",dict(vega,active=False),422)
 post("/directory",dict(id=team,revision=1,kind="group",name="Night team",members=[stranger]),422)
@@ -179,7 +182,7 @@ with patch("findings.sources",return_value=reported):
     assert "missing:r1" in mine("Kim") and not mine("Robin")
     retire(own,people["Kim"],server)
     assert "missing:r1" in mine("Robin")
-    # Three services with different owners: one task for the fallback group.
+    # Three services with different owners: one task, for the last line of the rules.
     link(album,"depends on",machine); link(shop,"depends on",machine)
     second, third = owner(people["Kim"],album), owner(people["chair"],shop)
     assert "different owners: Club shop, Star album, Telescope booking" in mine("Vega")["missing:r1"]["why"]
@@ -187,8 +190,8 @@ with patch("findings.sources",return_value=reported):
     retire(second,people["Kim"],album); retire(third,people["chair"],shop)
     assert "missing:r1" in mine("Robin")
     link(booking,"depends on",machine,action="undo")
-    assert "Nobody is recorded" in mine("Vega")["missing:r1"]["why"] and not mine("Robin")
-    # Waiting too long reaches the fallback group as well.
+    assert mine("Vega")["missing:r1"]["why"] == "Night team helps through the rule “Everything else”" and not mine("Robin")
+    # Waiting too long reaches the last line of the rules as well.
     link(booking,"depends on",machine)
     reported[0]["missing"][0]["last_seen"] = now-timedelta(days=20)
     assert "missing:r1" in mine("Robin") and "more than two weeks" in mine("Vega")["missing:r1"]["why"]
@@ -249,7 +252,7 @@ with patch.dict(os.environ,ACCOUNTS=json.dumps(accounts)):
     arrive(connect,Principal(tenant,"robin.star","robin.star","reader",None),"reader")
 assert mine("chair")["sign-ins"]["count"] == 1 and "sign-ins" not in mine("Vega")
 assert not any("robin" in json.dumps(t).lower() for t in mine("chair").values())
-post("/tasks/fallback",dict(group=None))
+last(None)
 with connect() as db:
     assert db.execute("SELECT count(*) AS n FROM task_event WHERE tenant=%s",(tenant,)).fetchone()["n"] == 7
 print("PASS tasks reach the closest responsible person, say why, and disappear with their reason")

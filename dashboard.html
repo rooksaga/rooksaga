@@ -46,6 +46,7 @@
 <script src="/lookup.js"></script>
 <script src="/handover.js"></script>
 <script src="/duties.js"></script>
+<script src="/assign.js"></script>
 <script src="/units.js"></script>
 <script src="/detail.js"></script>
 <script src="/layers.js"></script>
@@ -474,7 +475,7 @@ function show(next,focus,filter){
  if(sub==='Usage')return usageView()
  if(sub==='Backup')return rescueView(add(main,'section'))
  if(sub==='History')return keepingView(add(main,'section'))
- if(sub==='Tasks')return fallbackView(add(main,'div'))
+ if(sub==='Tasks'){assignView(add(main,'section'));return decidesBox(add(main,'section'))}
  if(['Agents','Activity','Organization'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
  if(sub==='Sources'){const found=sourceFindings(add(main,'section'));namesBox(add(main,'section'));return found}

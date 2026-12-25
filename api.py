@@ -37,6 +37,7 @@ from public_names import register_public_names
 from catalogue import register_catalogue
 from compared import register_compared
 from handover import register_handover
+from assign import register_assign
 from duties import register_duties
 from successor import register_successor
 from doubles import register_doubles
@@ -130,6 +131,7 @@ register_leaving(app, identity, connect)
 register_used(app, identity, connect)
 register_handover(app, identity, connect)
 register_duties(app, identity, connect)
+register_assign(app, identity, connect)
 register_successor(app, identity, connect)
 register_doubles(app, identity, connect)
 register_ranks(app, identity, connect)

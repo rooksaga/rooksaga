@@ -138,7 +138,7 @@
   },
   "Responsibilities": {
    "title": "Responsibilities",
-   "says": "Who answers for a service, who helps when it fails, and who keeps its articles correct. What this allows is under Settings, Unassigned tasks."
+   "says": "Who answers for a service, who helps when it fails, and who keeps its articles correct. What this allows is under Settings, Assignment rules."
   },
   "App Store": {
    "title": "App Store",
@@ -157,8 +157,8 @@
    "says": "Choose a class to see all its attributes, who fills them and how a value is written. When two tools report the same attribute, the order says which one is shown. One CI can be an exception."
   },
   "Tasks": {
-   "title": "Unassigned tasks",
-   "says": "Who gets a task when nobody is responsible, and what a responsibility allows."
+   "title": "Assignment rules",
+   "says": "Who gives first help and who repairs when nobody was chosen for a CI, and what a responsibility allows."
   },
   "Import and export": {
    "title": "Import and export",
@@ -369,7 +369,7 @@
   },
   "support-team": {
    "name": "Support team",
-   "says": "The person or team that helps when something fails, and knows whether its facts are right. This is level 2. Level 1 takes every report first, level 3 is the provider of a support contract.",
+   "says": "Who repairs it when it fails (level 2), chosen for a CI or by the assignment rules. Level 1 gives first help and takes every report. Level 3 is the provider of a support contract.",
    "example": "The lens helpers repair the photo archive. Robin still answers for it.",
    "also": [
     "level 2",

@@ -90,7 +90,7 @@ desk = item("Booking program","Application"); needs(booking,desk); needs(desk,ma
 torn = fails(machine); assert torn["steps"] == [] and torn["unclear"] == "It supports services with different support teams: Photo archive, Telescope booking" and [p["name"] for p in torn["inform"]] == ["Robin","Vega"]
 give("support",kim,"Kim",machine); assert [s["name"] for s in fails(machine)["steps"]] == ["Kim"] and fails(program)["steps"][0]["name"] == "Lens helpers"
 
-# Step one takes every report, step three is the provider of the contract for the device.
+# Step one gives first help, step three is the provider of the contract for the device.
 call("POST","/directory",dict(kind="group",name="Front desk",purposes=["support"],level=1,members=[vega]))
 device = call("POST","/owned/assets",dict(name="Shelf computer 2024",kind="Computer"))["record"]; call("POST",f"/owned/assets/{device}/use",dict(use=0,item=machine,since=str(date.today())))
 care = dict(name="Mount care",provider="Polar Optics",kind="support",renewal="none",support=dict(channels=[dict(how="phone",address="+45 00 00 00 00")]),pays_for=[dict(kind="asset",ref=device)])
