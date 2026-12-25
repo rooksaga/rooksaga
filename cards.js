@@ -36,7 +36,7 @@ function whoSays(el,card){
 }
 // One card. done(text, answers) is called when it is saved. first: its main button stands out.
 function decisionCard(el,card,{task,boss,first=true,done,more}){
- const inner=add(el,'div');let note
+ const inner=add(el,'div'),leave=new Set();let note
  async function draw(change=false){
   inner.replaceChildren()
   if(card.says)add(inner,'p',card.says)
@@ -49,6 +49,11 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
    if(card.ends)endsOf(inner,card)
    valuesTable(inner,card)
   }
+  // The articles that name it. They are linked with the same yes, unless a person unticks them.
+  for(const a of boss?card.articles||[]:[]){
+   const l=add(inner,'label','','tick'),t=add(l,'input'),x=add(l,'span');t.type='checkbox';t.checked=!leave.has(a.id)
+   t.onchange=()=>t.checked?leave.delete(a.id):leave.add(a.id);add(x,'span','Link the article “'+a.title+'”');add(x,'small',a.why[0].toUpperCase()+a.why.slice(1)+'.')
+  }
   whoSays(inner,card)
   said=note=add(inner,'p');said.setAttribute('role','alert')
   const row=add(inner,'div','','tools')
@@ -56,9 +61,9 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
   const send=(answer,more={})=>async()=>{
    for(const b of row.querySelectorAll('button'))b.disabled=true
    const free=()=>{for(const b of row.querySelectorAll('button'))b.disabled=false}
-   let reply;try{reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{}),...more}}catch(e){note.textContent=e.message;free();return}
+   let reply;try{reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{}),...(answer==='accept'&&card.articles?.length?{articles:card.articles.map(a=>a.id).filter(k=>!leave.has(k))}:{}),...more}}catch(e){note.textContent=e.message;free();return}
    try{
-    const x=await api('/tasks/answer',{task,replies:[reply]});done(x.said,x.answers)
+    const x=await api('/tasks/answer',{task,replies:[reply]});done(x.said,x.answers,x.made)
    }catch(e){
     // The source says something else by now. The card shows it here, nobody has to go and read it again.
     const now=(await api('/tasks').catch(()=>({tasks:[]}))).tasks.find(t=>t.cards?.some(c=>c.id===card.id)),fresh=now?.cards.find(c=>c.id===card.id)
@@ -113,11 +118,22 @@ function changeForm(el,card,d){
  }
 }
 // What was saved, in one line, with the way back.
-function savedLine(el,text,answers,again){
+function savedLine(el,text,answers,again,made){
  const line=el.tagName==='ARTICLE'?el:add(el,'article');line.replaceChildren();line.className='saved'
  const said=add(line,'span',text);said.setAttribute('role','status')
  const b=button(line,'Undo',async()=>{b.disabled=true;try{const x=await api('/tasks/undo',{answers});await again(x.said)}catch(e){said.textContent=e.message;b.remove()}},'quiet')
+ if(made?.length)ownAlso(line,said,b,made)
  return line
+}
+// A new CI for a device that one can touch: the asset behind it is one more press.
+async function ownAlso(line,said,undo,made){
+ let mine;try{mine=(await api('/owned/suggested')).assets.map(a=>a.item).filter(i=>made.includes(i))}catch{return}
+ if(!mine.length||!line.isConnected)return
+ const b=button(line,mine.length===1?'Add it as an asset':'Add '+mine.length+' assets',async()=>{
+  b.disabled=true
+  try{await api('/owned/suggested',{items:mine});said.textContent+=mine.length===1?' The asset is added.':' '+mine.length+' assets are added.';b.remove();undo.remove()}catch(e){said.textContent=e.message;b.disabled=false}
+ })
+ undo.before(b)
 }
 function latelyList(root,list,again){
  if(!list?.length)return

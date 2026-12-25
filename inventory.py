@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from integrations import full, manager, current
 import websites
 import wiring
+import written
 from discovery import discover, DEFAULTS, digest, FEEDS
 from apps import ansible, openrouter, proxmox, unifi
 from apps.saved import Told
@@ -19,7 +20,7 @@ from attributes import LIST, agreed, gate, renamed
 import care
 import editing
 import components
-from reconcile import LEARNED, LINK_ONLY, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported, steady
+from reconcile import LEARNED, LINK_ONLY, WRITTEN, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported, steady
 from usage import Meter
 import autopilot
 import runs
@@ -289,6 +290,8 @@ def propose(state, appstate, provider, rows, index):
             if not reasons and not state["link"].get(row["ref"]):
                 continue
         old = state["source"].get(row["ref"], {})
+        if key in WRITTEN and not mapped["place"]:
+            mapped["place"] = old.get("place","") if old else written.stands(state,row)
         part = reviewed_part(mapped,names)
         proof = digest(part)
         linked = state["link"].get(row["ref"], {}).get("target")
@@ -334,6 +337,10 @@ def preview(state, appstate,provider="node64",connection="",got=None):
         raise HTTPException(502, str(exc)) from None
     except (ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError, httpx.HTTPError):
         raise HTTPException(502, "Cannot read the provider. Check connection, certificate and access.") from None
+    index=index_inventory(state)
+    # First of all: what may be personal and is written down nowhere ends here.
+    rows, others = written.pick(state,index,rows)
+    status = {**status,**others}
     # An app cannot bring values that the model does not know. What does not fit is left out and counted.
     odd = []
     for row in rows:
@@ -349,7 +356,6 @@ def preview(state, appstate,provider="node64",connection="",got=None):
         if row.pop("unread",False):
             before = state["source"].get(row["ref"],{}).get("raw",{})
             row["fields"].update({k:before[k] for k in LEARNED.get(row["source"],()) if k in before})
-    index=index_inventory(state)
     verdict=runs.judge(state,provider,connection,rows,status)
     import named
     proposals=named.successors(state,propose(state,appstate,provider,rows,index),verdict[2])

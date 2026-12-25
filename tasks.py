@@ -18,6 +18,8 @@ import clock
 import dots
 import feedback
 import findings
+import written
+from reconcile import WRITTEN
 import owned
 import backups
 import editing
@@ -251,6 +253,8 @@ def found(db, tenant, user):
                 continue
             target = card.get("item")
             if not target:
+                if f["source"] in WRITTEN:
+                    written.explain(db,tenant,card,feed)
                 fresh.append((f,card))
                 continue
             party, why = finder.facts(target)

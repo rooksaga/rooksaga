@@ -90,6 +90,10 @@ a target design is complete.
   source calls differently is one question with one yes. So is a new record that has
   the address, the hardware ID or the roles of one that is no longer reported.
   No app decides about identity, it only says in its manifest how it knows a record.
+- **What may be personal is a find only if somebody wrote about it.** An app marks such a kind of
+  record with `written_only`, for example devices on the Wi-Fi. `written.py` compares each one with
+  the published articles, the CIs and the assets while the source is read, and drops the rest before
+  anything is saved or shown. Only their number is left. No app has a rule of its own for this.
 - **Planned is not installed.** `version` is what runs, `planned_version` is what the
   automation asks for. `versions.py` puts them side by side and never makes one of both.
 - **An attribute can suggest a relationship.** The model says it with `connects`, for example

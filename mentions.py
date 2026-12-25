@@ -102,19 +102,24 @@ def named(state, title, text, known=(), also=()):
     return rows[:MOST]
 
 
-def naming(db, tenant, name):
-    """Published articles that name something, with the reason. One with a newer draft is left out, its author decides there."""
+def published(db, tenant):
+    """Every published article as it is read now. One with a newer draft is left out, its author decides there."""
+    return db.execute("""SELECT * FROM (SELECT DISTINCT ON (article) article,revision,type,title,markdown,status,links FROM knowledge_revision
+        WHERE tenant=%s ORDER BY article,revision DESC) a WHERE status='published' AND type='article' ORDER BY title,article""",(tenant,)).fetchall()
+
+
+def naming(db, tenant, name, alone=True, rows=None):
+    """Published articles that name something, with the reason. alone: whether a single word in the text is enough."""
     want = tuple(words(name))
     if not want:
         return []
-    rows = []
-    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (article) article,revision,type,title,markdown,status,links FROM knowledge_revision
-            WHERE tenant=%s ORDER BY article,revision DESC) a WHERE status='published' AND type='article' ORDER BY title,article""",(tenant,)).fetchall():
+    found = []
+    for r in published(db,tenant) if rows is None else rows:
         title, text = (sum(1 for _ in scan(words(t),{want},{want[0]:{len(want)}})) for t in (r["title"],PICTURE.sub(r"\1",r["markdown"])))
-        if title or text and not weak(want):
-            rows.append(dict(article=str(r["article"]),title=r["title"],links=r["links"],
+        if title or text and not weak(want) and (alone or len(want) > 1):
+            found.append(dict(article=str(r["article"]),title=r["title"],links=r["links"],
                 why="named in the title" if title else "named once in the text" if text == 1 else f"named {text} times in the text"))
-    return rows
+    return found
 
 
 def linked(db, tenant, article, ref):

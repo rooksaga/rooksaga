@@ -180,6 +180,8 @@ class Reply(BaseModel):
     category: str = Field(default="",max_length=128)
     # Another CI than the suggested one. Empty text means something new.
     target: str|None = Field(default=None,max_length=128)
+    # Articles that the card named and that the person wants to link.
+    articles: list[str] = Field(default_factory=list,max_length=10)
 
 
 class Replies(BaseModel):
@@ -275,7 +277,8 @@ def record(db, user, state, card, row, r):
 
 def register_cards(app, identity, connect):
     import dots
-    from inventory import Change, change, resolve, simulate, snapshot, write
+    import mentions
+    from inventory import Change, change, require, resolve, simulate, snapshot, write
 
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -316,7 +319,7 @@ def register_cards(app, identity, connect):
                 with connect() as db:
                     findings.renew(db,user.tenant,at["provider"],at["connection"],[row for _,row in other if row],found["plan"])
                 raise HTTPException(409,(ELSE if any(row for _,row in other) else GONE).format(LABELS[at["provider"]]))
-        ids, said = [], []
+        ids, said, made = [], [], []
         with connect() as db:
             lock(db,user.tenant,at["provider"] if at else "")
             before = snapshot(db,user.tenant)
@@ -325,9 +328,19 @@ def register_cards(app, identity, connect):
             resolve(before)
             open_ = {} if at else {(c["subject"],c["name"],c["target"]):c for c in dots.connections(before,dots.stored(db,user.tenant))}
             for r in a.replies:
-                card, start = cards[r.card], newest(db,user.tenant)
+                card, start, tied = cards[r.card], newest(db,user.tenant), []
                 if at:
+                    require(set(r.articles) <= {x["id"] for x in card.get("articles",[])},"Link only articles that the card names.")
                     text = record(db,user,before,card,rows.get(card["at"]["ref"]),r)
+                    if r.answer == "accept" and not card.get("item"):
+                        key = snapshot(db,user.tenant)["link"][card["at"]["ref"]]["target"]
+                        made += [] if key in before["item"] else [key]
+                        for article in dict.fromkeys(r.articles):
+                            if not mentions.linked(db,user.tenant,article,key):
+                                mentions.attach(db,user,article,key,f"Is about “{card['record']}”")
+                                tied.append([article,key])
+                        if tied:
+                            text += f" {counted(len(tied),'article')} linked."
                 else:
                     e = card["ends"]
                     pair = open_.get((e["subject"],e["name"],e["target"]))
@@ -337,15 +350,14 @@ def register_cards(app, identity, connect):
                     dots.settle(db,user,before,pair,r.answer == "accept",other)
                     end = before["item"][other]["name"] if other else e["target_name"]
                     text = f"“{e['subject_name']}” {e['label']} “{end}”." if r.answer == "accept" else f"Noted. “{e['subject_name']}” {e['label']} “{end}” is not suggested again."
-                ids.append(keep(db,user,r.card,r.version,r.answer,text,start,card.get("at")))
+                ids.append(keep(db,user,r.card,r.version,r.answer,text,start,card.get("at"),tied))
                 said.append(text)
-        return dict(said=said[0] if len(said) == 1 else f"{len(said)} decisions are saved.",answers=ids)
+        return dict(said=said[0] if len(said) == 1 else f"{len(said)} decisions are saved.",answers=ids,made=made)
 
     @app.post("/tasks/undo")
     def undo(b:Back,user=Depends(administrator)):
         """Puts back what was there before. Refuses if somebody worked on it since, because that would be lost."""
         import leaving
-        import mentions
         with connect() as db:
             lock(db,user.tenant)
             rows = db.execute("""SELECT a.*,u.id AS undone FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id

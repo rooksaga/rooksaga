@@ -126,6 +126,9 @@ def pairs(nodes,skip,limit=250):
 # What tells machines apart and was not always reported.
 # These records say more about an item that is there. They never become one.
 LINK_ONLY = {s for app in APPS.values() for s,r in app.manifest["discovery"].items() if r.get("link_only")}
+# These may be personal. Only what is written down somewhere is a find, see written.py. The words say how the others are counted.
+# They come and go, so one that is off is not missing.
+WRITTEN = {s:r["written_only"] for app in APPS.values() for s,r in app.manifest["discovery"].items() if r.get("written_only")}
 # What an app reports, but nobody has to decide: names that only lead to something, and parts of the tool itself.
 KNOWN = {source:how for app in APPS.values() for source,how in app.manifest.get("dots",{}).items() if how in ("leads_to","part")}
 # What may change on a record without being another thing, as its app says.

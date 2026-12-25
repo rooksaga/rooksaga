@@ -119,19 +119,19 @@ async function tasksView(root,note='',choice={}){
   const one=t.cards.length===1,[extra,other]=others(t)
   let left=t.cards.length
   // The others of this list still wait, so the task is a new version of itself.
-  const saved=async(at,text,answers)=>{
-   if(choice.one)return next(text,answers)
-   savedLine(at,text,answers,again)
+  const saved=async(at,text,answers,made)=>{
+   if(choice.one)return next(text,answers,made)
+   savedLine(at,text,answers,again,made)
    if(--left<=0)extra.remove()
    try{const now=(await api('/tasks')).tasks;countTasks(now);t.version=now.find(x=>x.key===t.key)?.version||t.version}catch{}
   }
-  if(one){decisionCard(el,t.cards[0],{task:t.key,boss:d.manager,done:(text,answers)=>saved(el,text,answers)});el.append(extra);return rest(extra,t,said,other)}
+  if(one){decisionCard(el,t.cards[0],{task:t.key,boss:d.manager,done:(text,answers,made)=>saved(el,text,answers,made)});el.append(extra);return rest(extra,t,said,other)}
   const clear=t.cards.filter(c=>c.sure),top=add(el,'div','','tools')
   if(d.manager&&clear.length>1){
    const all=button(top,clear.length===t.cards.length?'Accept all '+clear.length:'Accept the '+clear.length+' clear ones',async()=>{
     all.disabled=true
     try{const x=await api('/tasks/answer',{task:t.key,replies:clear.map(c=>({card:c.id,version:c.version,answer:'accept'}))})
-     if(clear.length===t.cards.length)saved(el,x.said,x.answers),left=0,extra.remove()
+     if(clear.length===t.cards.length)saved(el,x.said,x.answers,x.made),left=0,extra.remove()
      else await again(x.said)
     }catch(e){await again(e.message)}
    },'primary')
@@ -141,7 +141,7 @@ async function tasksView(root,note='',choice={}){
   for(const c of t.cards){
    const box=add(list,'details');add(box,'summary',c.question.replace(/ Is that right\?$/,''))
    const inside=add(box,'div')
-   box.ontoggle=()=>{if(box.open&&!inside.childElementCount)decisionCard(inside,c,{task:t.key,boss:d.manager,first:false,done:(text,answers)=>{const line=add(document.createElement('div'),'article');box.replaceWith(line);top.querySelector('.primary')?.remove();saved(line,text,answers)}})}
+   box.ontoggle=()=>{if(box.open&&!inside.childElementCount)decisionCard(inside,c,{task:t.key,boss:d.manager,first:false,done:(text,answers,made)=>{const line=add(document.createElement('div'),'article');box.replaceWith(line);top.querySelector('.primary')?.remove();saved(line,text,answers,made)}})}
   }
   el.append(extra);rest(extra,t,said,other)
  }
@@ -201,7 +201,7 @@ async function tasksView(root,note='',choice={}){
   wait.onchange=()=>{if(+wait.value)act('Hidden until then. A due date does not move.',()=>send('later',measure.dayIn(+wait.value)))()}
  }
  // One after another. Each decision leads to the next one, and the last one can be taken back.
- function next(text,answers){return again('',{...choice,saved:{text,answers}})}
+ function next(text,answers,made){return again('',{...choice,saved:{text,answers,made}})}
  if(choice.one)return oneByOne()
  function oneByOne(){
   // Of a task with many answers each answer is a step of its own.
@@ -209,7 +209,7 @@ async function tasksView(root,note='',choice={}){
   const past=choice.past||[],left=steps.filter(([k])=>!past.includes(k)),asked=now.some(t=>t.kind==='question'),heading=$('main>h1')
   body.replaceChildren();body.className='oneway';for(const x of document.querySelectorAll('main>.about,main>.pages,main>.sides'))x.remove()
   if(heading)heading.textContent=left.length?left.length===1?'The last one':left.length+' to go':past.length&&steps.length?'That was the last one':asked?'Some questions for you':'Nothing waits for you'
-  if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}))
+  if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}),choice.saved.made)
   if(left.length){
    const [key,t]=left[0];card(body,t)
    const row=add(body,'div','','tools');button(row,INSIDE[t.key]?'Next':'Skip',()=>again('',{...choice,saved:null,past:[...past,key]}));button(row,'All as a list',()=>show('My tasks'),'quiet')

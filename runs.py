@@ -5,7 +5,7 @@ from collections import Counter
 
 from psycopg.types.json import Jsonb
 
-from reconcile import LINK_ONLY
+from reconcile import LINK_ONLY, WRITTEN
 
 
 def instance(rows, provider, connection):
@@ -19,7 +19,7 @@ def expected(state, provider, name):
         target = state["link"].get(ref,{}).get("target")
         return target and state["item"][target].get("life",{}).get("state")!="retired"
     return {ref:row for ref,row in state["source"].items()
-            if row["source"] not in LINK_ONLY and row.get("provider","").casefold()==provider and row.get("instance")==name and used(ref)}
+            if row["source"] not in LINK_ONLY and row["source"] not in WRITTEN and row.get("provider","").casefold()==provider and row.get("instance")==name and used(ref)}
 
 
 def judge(state, provider, connection, rows, status):

@@ -16,6 +16,7 @@ RULES=manifest["discovery"]
 LEADS=tuple(RULES["unifi_devices"]["attributes"])
 NETWORK=tuple(RULES["unifi_networks"]["attributes"])
 LABEL,THING="UniFi","console"
+LATER=("unifi_clients","unifi_wireless")
 WRONG="Check the HTTPS address, the short name and the API key."
 
 saved=Saved("unifi","UNIFI_PRIVATE_DIR")
@@ -24,11 +25,12 @@ conflict,save_key,pause,forget=saved.conflict,saved.save_key,saved.pause,saved.f
 
 BASE="/proxy/network/integration"
 ID=r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
-# Everything this app can ask for. Phones and visitors on WiFi are personal, so only wired devices are requested.
+# Everything this app can ask for. The documented list of devices is only asked for those on a cable.
 PATHS=re.compile(rf"/v1/sites(?:/{ID}/(?:devices/{ID}/statistics/latest|(?:devices|networks)(?:/{ID})?|clients))?")
 WIRED="type.eq('WIRED')"
 # The documented interface names the switch of a device, but not the port. An older one does, without a promise that it stays.
-# Everything still works without it. Its answer covers every connected device. Only the port, the maker of the network card and the model of wired ones are read.
+# Everything still works without it. Its answer covers every connected device. Of a wireless one only its
+# address and its name are read, and the core drops everything that is written down nowhere before anything is saved.
 OLDER="/proxy/network/api"
 OLDER_PATHS=re.compile(r"/s/[a-z0-9]{1,32}/stat/(?:sta|device)")
 PAGE,MOST=200,5000
@@ -105,6 +107,10 @@ def text(value,most=255):
     return " ".join(value.split())
 
 
+def tidy(name):
+    return " ".join(str(name or "").replace("\0","").split())[:255]
+
+
 def plain(value):
     """A MAC address in one way of writing."""
     mac=re.sub("[-:.]","",value).lower()
@@ -114,21 +120,24 @@ def plain(value):
 
 
 def plugged(get,site):
-    """Switch and port by MAC address, or nothing if this console does not say."""
+    """Switch and port by MAC address, and the wireless devices with their names. Nothing if this console does not say."""
     import httpx
-    found={}
+    found,loose={},[]
     try:
         place=f"/s/{site['internalReference']}/stat/"
         for row in get(place+"sta",older=True)["data"]:
             if row.get("is_wired") and row.get("sw_mac") and type(row.get("sw_port")) is int:
                 found[plain(row["mac"])]=(plain(row["sw_mac"]),row["sw_port"])
+            if row.get("is_wired") is False:
+                mac,given=plain(row["mac"]),tidy(row.get("name"))
+                loose.append(dict(mac=mac,name=given or tidy(row.get("hostname")) or mac,given=bool(given)))
         for row in get(place+"device",older=True)["data"]:
             up=row.get("uplink") or {}
             if up.get("uplink_mac") and type(up.get("uplink_remote_port")) is int:
                 found[plain(row["mac"])]=(plain(up["uplink_mac"]),up["uplink_remote_port"])
     except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
-        return {}
-    return found
+        return {},[]
+    return found,loose
 
 
 def made(get,site):
@@ -194,12 +203,16 @@ def read(settings):
                 if area:
                     ranges.append((area,ref))
             ranges.sort(key=lambda r:-r[0].prefixlen)
-            on=plugged(get,site)
+            on,loose=plugged(get,site)
+            for client in loose:
+                ref=digest([LABEL,alias,"unifi_wireless",client["mac"]])
+                rows[ref]=dict(ref=ref,provider=LABEL,instance=alias,source="unifi_wireless",external=client["mac"],name=client["name"],given=client["given"],uplink=None,
+                               fields=accept(RULES["unifi_wireless"]["attributes"],dict(mac=client["mac"],location=text(site["name"]))))
             for client in pages(get,place+"/clients",filter=WIRED):
                 if client["type"]!="WIRED":
                     continue
                 mac,address=plain(client["macAddress"]),client.get("ipAddress") or ""
-                wired.append(dict(name=" ".join(str(client.get("name") or mac).replace("\0","").split())[:255],mac=mac,address=address,
+                wired.append(dict(name=tidy(client.get("name")) or mac,mac=mac,address=address,
                     uplink=client["uplinkDeviceId"],port=on.get(mac),
                     network=next((ref for area,ref in ranges if address and ip_address(address) in area),None)))
             ports.update(on)
@@ -220,7 +233,7 @@ def read(settings):
         ref=digest([LABEL,alias,"unifi_clients",client["mac"]])
         rows[ref]=dict(ref=ref,provider=LABEL,instance=alias,source="unifi_clients",external=client["mac"],name=client["name"],
                        fields=accept(RULES["unifi_clients"]["attributes"],dict(mac=client["mac"],address=client["address"])))
-    status={source:str(sum(row["source"]==source for row in rows.values())) for source in RULES if source!="unifi_clients"}
+    status={source:str(sum(row["source"]==source for row in rows.values())) for source in RULES if source not in LATER}
     status["Wired devices"]=str(len(wired))
     if left_out:
         status["Not adopted, left out"]=str(left_out)
@@ -228,9 +241,9 @@ def read(settings):
 
 
 def discover(settings):
-    """What a connection offers. Machines on a cable only say more about items that are there."""
+    """What a connection offers for sure. What is on a cable or on the Wi-Fi counts only after a comparison with the inventory."""
     rows, status, _ = read(settings)
-    return [r for r in rows if r["source"] != "unifi_clients"], status
+    return [r for r in rows if r["source"] not in LATER], status
 
 
 def dots(settings):
@@ -251,7 +264,7 @@ def dots(settings):
         if row["source"]=="unifi_clients" and more.get("model"):
             more["maker"]="Ubiquiti"
         return dict(row,fields=row["fields"]|accept(more,more))
-    return [add(r) for r in rows if r["source"]!="unifi_networks"]
+    return [add(r) for r in rows if r["source"] not in ("unifi_networks","unifi_wireless")]
 
 
 CONDITION={"ONLINE":"working","OFFLINE":"problem","CONNECTION_INTERRUPTED":"problem","ISOLATED":"problem"}
