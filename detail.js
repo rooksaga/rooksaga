@@ -360,7 +360,7 @@ function detailPanel(parent,g,actions){
   value(list,'Direction','From “'+name(e.source)+'” to “'+name(e.target)+'”.')
   add(list,'dt','Meaning')
   const meaning=add(list,'dd',e.role?'A role assignment. It describes responsibility and never grants access.':MEANINGS[e.relation]||'No description is kept for this kind of connection.')
-  if(e.ref&&WORDS.links[e.relation]){meaning.replaceChildren();inWords(meaning,e.relation,name(e.source),name(e.target))}
+  if(e.ref&&WORDS.links[e.relation]){meaning.replaceChildren();inWords(meaning,e.relation,name(e.source),name(e.target));architects(meaning,e.relation,name(e.source),name(e.target))}
   const reason=e.reason||e.evidence
   value(list,'Reason',reason||'Not recorded',reason?'':'missing')
   value(list,'Evidence',[e.authority,e.origin&&'origin: '+e.origin,e.confidence!=null?e.confidence+'% confidence':'',e.actor&&personName(e.actor),

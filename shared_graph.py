@@ -263,7 +263,7 @@ def project(db,tenant,review=False):
     meant=planned.should(state)
     for key,item in state["item"].items():
         node=nodes["item:"+key]
-        node.update(category=item["category"],service="Service" in parents(state["class"],item["category"]),
+        node.update(category=item["category"],line=list(parents(state["class"],item["category"])),service="Service" in parents(state["class"],item["category"]),
                     purpose=item["reason"],observed=item["observed"],life=lifecycle(item),use=item.get("care",{}).get("use",""),active=not retired(state,key))
         if key in meant:
             node["now"]=meant[key]
@@ -363,6 +363,10 @@ def register_graph(app,identity,connect):
     @app.get("/map.js")
     def service_map(user=Depends(identity)):
         return FileResponse("map.js",media_type="text/javascript")
+
+    @app.get("/layers.js")
+    def layers_page(user=Depends(identity)):
+        return FileResponse("layers.js",media_type="text/javascript")
 
     @app.get("/walk.js")
     def line(user=Depends(identity)):

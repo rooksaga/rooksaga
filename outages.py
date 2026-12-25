@@ -136,6 +136,16 @@ def about(db, tenant, state, ref, now=None):
                 count=len(result),seconds=sum(r["seconds"] for r in result),rows=result)
 
 
+def often(db, tenant):
+    """How many outages each CI had itself, for all of them at once. What two tools saw at the same time counts once."""
+    count, last = {}, {}
+    for r in db.execute("SELECT item,starts,ends FROM outage WHERE tenant=%s AND ends>now()-%s ORDER BY starts,ends DESC",(tenant,timedelta(days=SHOWN))).fetchall():
+        if r["item"] not in last or r["starts"] >= last[r["item"]]:
+            count[r["item"]] = count.get(r["item"],0)+1
+            last[r["item"]] = r["ends"]
+    return count
+
+
 def for_agent(db, tenant, state, ref):
     d = about(db,tenant,state,ref)
     if not d["rows"] and not d["watched"]:

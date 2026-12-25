@@ -210,6 +210,8 @@ function inWords(parent,label,a,b,names=''){
  const told={a,b,names},fill=text=>text.replace(/\{(a|b|names)\}/g,(_,k)=>told[k])
  add(parent,'p',fill(names&&said.named||said.says));add(parent,'p',fill(said.fails),'hint')
 }
+// The word of architects for the same thing. It stands where a connection is explained, not where one is decided.
+function architects(parent,label,a,b){const said=WORDS.links[label];if(said)add(parent,'p',said.architects.replace(/\{(a|b)\}/g,(_,k)=>({a,b})[k]),'hint')}
 // A heading with a question mark that explains the word where it stands.
 function headed(parent,title,id,tag='h3'){
  // Without a title only the question stands there, for a fold that has its title already.

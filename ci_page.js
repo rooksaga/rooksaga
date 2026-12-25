@@ -22,7 +22,7 @@ async function hangsOn(box,id,name,states,o={}){
  function layer(x,l,below,total){
   const rows=l.rows.filter(r=>r.effect==='yes')
   if(rows.length<2||rows.length<=3&&total<=5)return rows.forEach(r=>single(x,r,below))
-  const all=step('many'),el=add(all,'details');all.dataset.items=rows.map(r=>r.item).join(' ');add(el,'summary',l.name+' · '+rows.length+' ');add(el.firstChild,'small',rows.slice(0,3).map(r=>r.name).join(', ')+(rows.length>3?' and '+(rows.length-3)+' more':''))
+  const all=step('many'),el=add(all,'details');all.dataset.items=rows.map(r=>r.item).join(' ');const top=add(add(el,'summary'),'span',l.name+' · '+rows.length);add(top,'small',rows.slice(0,3).map(r=>r.name).join(', ')+(rows.length>3?' and '+(rows.length-3)+' more':''))
   el.ontoggle=()=>{if(el.open&&el.children.length===1)for(const r of rows){const b=open(add(el,'div'),r,'item');b.replaceChildren();b.dataset.item=r.item;add(b,'strong',r.name);add(b,'small',how(x,r,below));states.draw(states.now||new Map())}}
  }
  for(const l of up.layers)layer(up,l,false,stops.length)
@@ -36,7 +36,7 @@ async function hangsOn(box,id,name,states,o={}){
  states.draw=all=>{for(const el of list.querySelectorAll('[data-item]')){const n=all.get(el.dataset.item);if(!n)continue;el.parentElement.dataset.state=n.state;el.parentElement.toggleAttribute('data-sure',!!n.sure);let said=el.querySelector('.is');said||=add(el.querySelector('small'),'span','','is');said.textContent=' · '+measure.words(n.says)}
   // A closed line of many says that one of them needs a look.
   for(const el of list.querySelectorAll('[data-items]')){const known=el.dataset.items.split(' ').map(k=>all.get(k)).filter(Boolean),bad=known.filter(n=>!n.calm&&!['working','unknown'].includes(n.state)).sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state));if(!known.length)continue
-   el.parentElement.dataset.state=bad[0]?.state||(known.length<el.dataset.items.split(' ').length||known.some(n=>n.state!=='working')?'':'working');let said=el.querySelector('summary .is');said||=add(el.querySelector('summary'),'span','','is');said.textContent=bad.length?' · '+bad.length+(bad.length===1?' needs':' need')+' a look':''}}
+   el.parentElement.dataset.state=bad[0]?.state||(known.length<el.dataset.items.split(' ').length||known.some(n=>n.state!=='working')?'':'working');let said=el.querySelector('summary .is');if(!said){said=add(el.querySelector('summary>span'),'span','','is');said.after(said.previousElementSibling)};said.textContent=bad.length?' · '+bad.length+(bad.length===1?' needs':' need')+' a look':''}}
  states.draw(states.now||new Map())
  // What hangs together already, for a page that lists the rest.
  const sure=[...stops,...needs];return {links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
