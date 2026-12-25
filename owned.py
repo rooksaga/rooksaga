@@ -324,8 +324,9 @@ def behind(everything, used):
     for key,steps in used.items():
         a = everything.get(key,{})
         if steps[-1]["item"] and a.get("type") == "asset" and a["state"] not in GONE:
-            result.setdefault(steps[-1]["item"],[]).append(" ".join(x for x in (agreed("maker",a["maker"]) or a["maker"],a["called"]) if x) if a["called"] else a["name"])
-    return {k:sorted(v,key=str.casefold) for k,v in result.items()}
+            name = " ".join(x for x in (agreed("maker",a["maker"]) or a["maker"],a["called"]) if x) if a["called"] else a["name"]
+            result.setdefault(steps[-1]["item"],[]).append(dict(record=key,name=name))
+    return {k:sorted(v,key=lambda d:(d["name"].casefold(),d["record"])) for k,v in result.items()}
 
 
 # Things one can touch. A machine that runs on another one, a network or a program is not one of them.

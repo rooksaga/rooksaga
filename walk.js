@@ -68,7 +68,7 @@ function mapWalk(root,g,map,parts){
  function choose(next){s={...s,selected:next};store(false);drawer?.open(next);mark();drawer?.focus()}
  function close(){
   const was=s.selected;s={...s,selected:null};store(false);drawer?.open(null);mark()
-  body.querySelector(was?.type==='edge'?'[data-edge="'+CSS.escape(was.id)+'"]':'.centre')?.focus({preventScroll:true})
+  body.querySelector(was?.type==='edge'?'[data-edge="'+CSS.escape(was.id)+'"]':'.centre .press,button.centre')?.focus({preventScroll:true})
  }
  function mark(){for(const l of body.querySelectorAll('[data-edge]'))l.setAttribute('aria-current',String(s.selected?.type==='edge'&&l.dataset.edge===s.selected.id))}
  function heading(){

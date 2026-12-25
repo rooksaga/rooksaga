@@ -74,11 +74,13 @@ everything = json.dumps([call("GET",p,by="Altair") for p in ("/owned","/owned/it
 assert "SN-1" not in everything and "39900" not in everything and rows("assets","elsewhere") == {}
 # The box of a CI on the map says which device it is, for everybody, and nothing else about the device.
 box = lambda ref,by="Altair":(call("GET",f"/inventory/layers/{ref}?way=needs",by=by)["devices"],next(r["devices"] for l in call("GET","/inventory/landscape",by=by)["layers"] for r in l["rows"] if r["item"] == ref))
-assert box(host) == (["Small computer 2021"],["Small computer 2021"]) and box(booking) == ([],[]), box(host)
-assert next(r["devices"] for l in call("GET",f"/inventory/layers/{booking}?way=needs",by="Altair")["layers"] for r in l["rows"] if r["item"] == host) == ["Small computer 2021"]
+one = [dict(record=old,name="Small computer 2021")]
+assert box(host) == (one,one) and box(booking) == ([],[]), box(host)
+assert next(r["devices"] for l in call("GET",f"/inventory/layers/{booking}?way=needs",by="Altair")["layers"] for r in l["rows"] if r["item"] == host) == one
 import owned
 behind = lambda state="in use",**v:owned.behind({"a":dict(type="asset",state=state,name="Box 1",maker="Acme",called=None)|v},{"a":[dict(item=host)]})
-assert behind(called="Dome 5") == {host:["Acme Dome 5"]} and behind(called="Dome 5",maker="") == {host:["Dome 5"]} and behind() == {host:["Box 1"]} and behind("retired") == {}
+said = lambda name:{host:[dict(record="a",name=name)]}
+assert behind(called="Dome 5") == said("Acme Dome 5") and behind(called="Dome 5",maker="") == said("Dome 5") and behind() == said("Box 1") and behind("retired") == {}
 assert owned.behind({"a":dict(type="asset",state="spare",name="Box 1",maker="",called=None)},{"a":[dict(item=host),dict(item=None)]}) == {}
 # The same number asks, and does not merge.
 assert "already" in asset("Small computer 2026",409,serial="sn-1")["detail"]
