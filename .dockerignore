@@ -93,6 +93,7 @@
 !054.sql
 !planned.py
 !restart.py
+!outages.py
 !alerts.py
 !clock.py
 !public_names.py
@@ -112,6 +113,7 @@
 !065.sql
 !066.sql
 !067.sql
+!068.sql
 !rules.py
 !emergency.py
 !rescue.js
@@ -132,6 +134,7 @@
 !catalogue.js
 !planned.js
 !restart.js
+!outages.js
 !own_report.py
 !hours.py
 !own_report.js

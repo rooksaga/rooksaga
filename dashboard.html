@@ -87,6 +87,7 @@
 <script src="/purpose.js"></script>
 <script src="/planned.js"></script>
 <script src="/restart.js"></script>
+<script src="/outages.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -1563,6 +1564,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    windowsOf(box,id,o.name,d,admin,n=>go(page,n))
    for(const p of o.plan)if(p.reason)add(box,'p','Different on purpose · '+says(p)+' · '+p.reason)
   }
+  {box=card('Outages','outage');const how=add(box.firstChild,'small','','inside');outagesOf(box,id).then(text=>{how.textContent=text})}
   if(life(o)!=='retired'){box=card('Backups');const how=add(box.firstChild,'small','','inside');copiesOf(box,id).then(text=>{how.textContent=text||''})}
   if(cat==='Service'){
    box=card('Questions worth asking')

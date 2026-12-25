@@ -10,7 +10,7 @@ ROUTES = {
         # Records, and what waits for a decision about them.
         "/inventory", "/inventory/advice", "/inventory/applications", "/inventory/connections", "/inventory/doubles", "/inventory/installed",
         "/inventory/missing/{ref}", "/inventory/names", "/inventory/names/loose", "/inventory/parts", "/inventory/successors", "/inventory/where",
-        "/starter", "/planned", "/restart/{ref}", "/backups", "/backups/item/{ref}", "/overview", "/tasks", "/proposals", "/waiting/{key}",
+        "/starter", "/planned", "/restart/{ref}", "/outages/{ref}", "/backups", "/backups/item/{ref}", "/overview", "/tasks", "/proposals", "/waiting/{key}",
         # Articles, drafts and earlier versions included.
         "/knowledge", "/knowledge/articles", "/knowledge/articles/{article}", "/knowledge/articles/{article}/history", "/knowledge/images/{image}",
         "/knowledge/libraries", "/knowledge/told", "/questions", "/questions/item/{ref}",

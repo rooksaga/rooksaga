@@ -170,6 +170,31 @@ def judged(host, by, problems, opened=None):
         notes, texts, by, silent, known, done)
 
 
+def silences(_, wanted, days):
+    """When Monitor64 got no answer at all from a machine, for each one that it watches. Only what is over. Other problems are no silence."""
+    import httpx
+    from live import pick
+    from reconcile import signals
+    token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
+    if not token or not ready():
+        raise ValueError()
+
+    def read(answer):
+        return answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
+    with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=15) as client:
+        ask = session(client, token)
+        listed = read(ask("tools/call", {"name": "monitor64_overview", "arguments": {}}, 2))["hosts"] or []
+        over = read(ask("tools/call", {"name": "monitor64_problems", "arguments": {"status": "closed", "range": "24h" if days <= 1 else "7d" if days <= 7 else "30d", "limit": 200}}, 3))["problems"] or []
+    hosts = {("hosts", str(h["id"])): h for h in listed}
+    rows = [(signals(str(h["name"]), {"address": h.get("address")}), h) for h in hosts.values()]
+    said = {}
+    for key, want in wanted.items():
+        host, _ = pick(want, hosts, rows, ("hosts",))
+        if host and not host.get("paused"):
+            said[key] = [dict(number=p["id"], starts=p.get("opened"), ends=p.get("closed")) for p in over if p.get("host_id") == host["id"] and p.get("worst") == "unreachable"]
+    return said
+
+
 def live(_, wanted):
     """What Monitor64 says about each item, from one overview."""
     import httpx

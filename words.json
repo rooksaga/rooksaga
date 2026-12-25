@@ -564,7 +564,6 @@
    "says": "An unplanned interruption of a service, or a service that is worse than promised.",
    "example": "Nobody can book the telescope this evening.",
    "also": [
-    "outage",
     "disruption"
    ],
    "see": [
@@ -609,6 +608,18 @@
     "lifecycle",
     "maintenance-window",
     "planned-outage"
+   ]
+  },
+  "outage": {
+   "name": "Outage",
+   "says": "Something was silent although it was meant to run. Rest, planned outages and the time to start do not count. It is written down once, after it is over.",
+   "example": "The picture store starts every morning at 07:00. Today it answered at 09:00, so the outage took 2 hours.",
+   "also": [
+    "downtime"
+   ],
+   "see": [
+    "planned-outage",
+    "operating-times"
    ]
   },
   "planned-outage": {

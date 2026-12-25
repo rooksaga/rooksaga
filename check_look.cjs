@@ -964,12 +964,23 @@ async function steady(b){
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/roles-390.png',fullPage:true})
  await p.context().close()
 }
+// Outages of the past: nobody looked, nothing happened, and a list with the newest first.
+async function gone(b){
+ const p=await open(b,'phone'),T=h=>new Date(Date.now()-h*36e5).toISOString(),row=(h,s,along=[])=>({item:'x',name:'Dome host',starts:T(h),ends:T(h-s/3600),seconds:s,tool:'Night watcher',along});let said
+ await p.route('**/outages/*',r=>r.fulfill({json:said}));const some=await p.evaluate(async()=>{const d=await api('/inventory');return Object.entries(d.item).find(([,o])=>d.class[o.category].name!=='Service')[0]})
+ for(const [name,d,words] of [['unwatched',{own:true,watched:false,since:null,days:90,count:0,seconds:0,rows:[]},/nothing is known about earlier outages/],['calm',{own:true,watched:true,since:T(48),days:90,count:0,seconds:0,rows:[]},/No outages since /],
+  ['often',{own:true,watched:true,since:T(2400),days:90,count:7,seconds:58000,rows:[row(20,7200,[{item:'g',name:'Gate'}]),row(90,900),row(200,28000),row(400,3000),row(700,7000),row(800,8000),row(900,3900)]},/7 outages in the last 90 days, 16 h 7 min in all[^]*2 h · [^]*needed by it: Gate[^]*Show all 7/]]){
+  said=d;await p.evaluate(i=>show('Inventory','Items',i),some);const box=p.locator('.folds>details').filter({has:p.locator('summary',{hasText:/^Outages/})});await box.waitFor();await box.locator('>summary').click();await box.locator('p').first().waitFor()
+  const text=await box.innerText();if(!words.test(text))say('Outages · '+name,'says: '+text.slice(0,200));for(const x of await p.evaluate(look))say('Outages · '+name,x);await p.evaluate(()=>show('History'));await p.waitForTimeout(200)
+ }
+ await p.context().close()
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
