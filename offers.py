@@ -11,6 +11,7 @@ from providers import WEBSITES
 from reconcile import LINK_ONLY, index_inventory, signals
 import websites
 import wiring
+from written import LONGER
 
 # These sources are responsible for what they report, so a record without a match is something new.
 KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks"}
@@ -67,6 +68,8 @@ def offers(state, result):
         found[ref] = dict(action="link",target=target,sure=bool(strong and alone and not against),
                           why="Same "+" and ".join(sorted(r if r in SAME or r in ("IP address","earlier name",row.get("same")) else "name" for r in reasons if r != "short hostname" or not reasons & {"name or hostname"}))+
                           ("" if alone else ", like another record of this source")+(". Not the same: "+", ".join(dict.fromkeys(against)) if against else ""))
+        if reasons == {LONGER}:
+            found[ref].update(sure=False,why=f"Its name holds “{row['name']}”, and it stands at the same location")
         if gone := row.get("successor_of"):
             found[ref].update(sure=False,why=f"Same {row['same']} as “{state['source'][gone]['name']}”, which is no longer reported")
     for ref,offer in found.items():

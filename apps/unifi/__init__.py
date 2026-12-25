@@ -27,7 +27,7 @@ BASE="/proxy/network/integration"
 ID=r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 # Everything this app can ask for. The documented list of devices is only asked for those on a cable.
 PATHS=re.compile(rf"/v1/sites(?:/{ID}/(?:devices/{ID}/statistics/latest|(?:devices|networks)(?:/{ID})?|clients))?")
-WIRED="type.eq('WIRED')"
+WIRED,WIRELESS="type.eq('WIRED')","type.eq('WIRELESS')"
 # The documented interface names the switch of a device, but not the port. An older one does, without a promise that it stays.
 # Everything still works without it. Its answer covers every connected device. Of a wireless one only its
 # address and its name are read, and the core drops everything that is written down nowhere before anything is saved.
@@ -75,7 +75,7 @@ def opened(settings):
     import httpx
     with httpx.Client(verify=trust(settings["ca"]),timeout=10,trust_env=False,follow_redirects=False) as client:
         def get(path,older=False,**query):
-            if not (OLDER_PATHS if older else PATHS).fullmatch(path) or path.endswith("/clients") and query.get("filter")!=WIRED:
+            if not (OLDER_PATHS if older else PATHS).fullmatch(path) or path.endswith("/clients") and query.get("filter") not in (WIRED,WIRELESS):
                 raise ValueError()
             with client.stream("GET",settings["endpoint"]+(OLDER if older else BASE)+path,params=query,
                                headers={"X-API-KEY":settings["secret"],"Accept":"application/json"}) as response:
@@ -271,10 +271,11 @@ CONDITION={"ONLINE":"working","OFFLINE":"problem","CONNECTION_INTERRUPTED":"prob
 
 
 def live(settings,wanted):
-    """State and load of network devices, and which machines are on a cable right now."""
+    """State and load of network devices, and which machines are on a cable or on the Wi-Fi right now."""
     from live import CLOSER,answer,pick
     from reconcile import signals
-    said,closer={},0
+    # Of the wireless devices only those that a person linked to a CI. Everybody else on the Wi-Fi is nobody's business.
+    said,closer,loose={},0,{key:{mac for kind,mac in want["records"] if kind=="unifi_wireless"} for key,want in wanted.items()}
     with opened(settings) as get:
         for site in pages(get,"/v1/sites"):
             place="/v1/sites/"+str(UUID(site["id"]))
@@ -282,6 +283,11 @@ def live(settings,wanted):
             own=[(signals("",dict(mac=d["macAddress"],address=d.get("ipAddress"))),d) for d in devices.values()]
             cables=[(signals("",dict(mac=c["macAddress"],address=c.get("ipAddress"))),c) for c in pages(get,place+"/clients",filter=WIRED)]
             clients={("unifi_clients",plain(c["macAddress"])):c for _,c in cables}
+            if any(loose.values()):
+                since={plain(c["macAddress"]):c.get("connectedAt") for c in pages(get,place+"/clients",filter=WIRELESS)}
+                for key,macs in loose.items():
+                    for mac in macs&since.keys():
+                        said[key]=answer("working",since[mac],"On the Wi-Fi")
             for key,want in wanted.items():
                 device,by=pick(want,devices,own,("unifi_devices",))
                 if not device:
@@ -306,6 +312,10 @@ def live(settings,wanted):
                     notes.append("This UniFi version no longer supports it")
                 said[key]=answer(CONDITION.get(device["state"],"unknown"),
                                  says="" if device["state"] in CONDITION else device["state"].capitalize().replace("_"," "),readings=readings,notes=notes,by=by)
+    # It may sleep or be switched off on purpose, so its absence is said and is no fault.
+    for key,macs in loose.items():
+        if macs and key not in said:
+            said[key]=answer("unknown",says="Not on the Wi-Fi right now")
     return said
 
 

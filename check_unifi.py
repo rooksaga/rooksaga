@@ -57,8 +57,8 @@ def answer(path, query):
     if path == "/v1/sites":
         rows = [dict(id=SITE,internalReference="default",name="Observatory")]
     elif path == f"/v1/sites/{SITE}/clients":
-        assert query["filter"] == "type.eq('WIRED')"
-        rows = [{k:v for k,v in c.items() if k != "_port"} for c in cables]
+        assert query["filter"] in ("type.eq('WIRED')","type.eq('WIRELESS')")
+        rows = [{k:v for k,v in c.items() if k != "_port"} for c in cables] if "WIRED'" in query["filter"] else [dict(type="WIRELESS",macAddress=m,connectedAt="2030-05-10T08:00:00Z") for m,_,_ in air]
     elif path == f"/v1/sites/{SITE}/networks":
         rows = [{k:v for k,v in n.items() if k != "ipv4Configuration"} for n in networks]
     elif "/networks/" in path:
@@ -279,6 +279,22 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,UNIFI_PRIVA
         # It is switched off, or its article is gone. An accepted device stays, and is not missing.
         gone, air[:] = air[:], []; result = scan(); assert result["outcome"] == "complete" and "Comet-Go" not in [m["name"] for m in result["missing"]]; air[:] = gone
         assert loose(scan()) == ["Comet-Go","Tea kettle"]
+        # Somebody made the CI by hand already, under a longer name and at the same location. So the question is which one it is, and never a second CI.
+        far = save("place",name="Far yard",category="site"); air.append(("00:00:5e:00:53:06","Tide Pump",""))
+        assert loose(scan()) == ["Comet-Go","Tea kettle"]
+        away = save("item",name="Tide Pump beach",category="Connected device",reason="Pumps",place=far,fields={}); assert loose(scan()) == ["Comet-Go","Tea kettle"], "it stands somewhere else"
+        pump = save("item",name="Tide Pump dome",category="Connected device",reason="Pumps",place=yard,fields={})
+        result = scan(); row = by_name(result)["Tide Pump"]; offer = result["offers"][row["ref"]]; assert (offer["action"],offer["target"],offer["sure"]) == ("link",pump,False), offer
+        _, card = asked_about("Tide Pump"); assert card["target"] == pump, card
+        # Online or not is read for a device that a person linked, and for nobody else.
+        import live
+        def see(ref):
+            live._lists.clear(); getattr(live,"_kept",{}).clear(); return call("GET",f"/inventory/live/{ref}/unifi?connection=dome")["item"]
+        assert see(pump) is None
+        assert card["what"] == "same" and card["question"] == "Is “Tide Pump” your “Tide Pump dome”?", card["question"]
+        reply("Tide Pump","accept"); assert by_name(scan())["Tide Pump"]["linked"] == pump
+        now = see(pump); assert (now["state"],now["says"],now["since"]) == ("working","On the Wi-Fi","2030-05-10T08:00:00Z"), now
+        air.pop(); now = see(pump); assert (now["state"],now["says"]) == ("unknown","Not on the Wi-Fi right now"), now
         with connect() as db:
             kept = json.dumps([list(db.execute(f"SELECT to_jsonb(x) AS b FROM {t} x WHERE tenant=%s",(tenant,)).fetchall()) for t in ("inventory_revision","discovery_finding","discovery_run","ci_fact","task_answer")],default=str)
         assert not [w for w in ("visitors-tablet","phone-of-a-guest","00:00:5e:00:53:02","00:00:5e:00:53:03","02:00:5e:00:53:04") if w in kept] and "Comet-Go" in kept

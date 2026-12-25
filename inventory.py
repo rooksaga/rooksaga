@@ -289,6 +289,8 @@ def propose(state, appstate, provider, rows, index):
             reasons={k:why for k,why in reasons.items() if {"MAC","IP address"} & set(why) and "Compute" in parents(state["class"],state["item"][k]["category"])}
             if not reasons and not state["link"].get(row["ref"]):
                 continue
+        if key in WRITTEN and not reasons and not state["link"].get(row["ref"]):
+            reasons = {k:[written.LONGER] for k in written.meant(state,row)}
         old = state["source"].get(row["ref"], {})
         if key in WRITTEN and not mapped["place"]:
             mapped["place"] = old.get("place","") if old else written.stands(state,row)
