@@ -16,7 +16,8 @@ SVG path, without colors. It is our own drawing of what the app is for. The logo
 a product is used only after the rules of its maker were read.
 
 An app declares all of this in its `manifest.json`, under `about`, `mappings`,
-`discovery` and `live`. The build fails if an example shows something that the app
+`discovery` and `live`. A step has a title and either one text or a list with one line per
+click. The build fails if an example shows something that the app
 does not report, or if live answers are promised and not built.
 
 ## Decide about many records at once

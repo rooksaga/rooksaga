@@ -126,7 +126,7 @@ details>summary:hover{color:var(--act)}
 :is(.sheet,article,.detail) .guidance{padding:0;background:none}.guidance p:last-child{margin:0}.guidance strong{margin-right:8px;color:var(--ink)}.guidance p:first-child{color:var(--ink)}
 #expired{position:sticky;top:0;z-index:4;box-shadow:var(--lift)}
 .context-chip{display:inline-block;margin:4px 5px 12px 0;padding:4px 10px;border-radius:8px;background:var(--pick)}
-.plain{margin:0 0 12px;padding-left:20px;color:var(--soft)}.plain li{margin:5px 0}
+.plain{margin:0 0 12px;padding-left:20px;color:var(--soft)}.plain li{margin:5px 0}.steps{margin:0;padding-left:22px}.steps>li{margin:0 0 16px}.steps p{margin:4px 0 0}.steps .plain{margin:4px 0 0;padding-left:18px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:1px 10px;border:1px solid var(--edge);border-radius:20px;font-size:var(--small);font-weight:600;color:var(--soft)}
 .chip.on{border-color:var(--act);color:var(--act)}.chip.wait{border-color:var(--care);color:var(--care)}
 .maps{width:100%;border-collapse:collapse}.maps td{padding:9px 10px 9px 0;border-top:1px solid var(--rule);vertical-align:top}
