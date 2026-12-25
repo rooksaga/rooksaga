@@ -1,6 +1,6 @@
 // Opens every page in a real browser, by day and night, on a phone and on a desk. DESIGN.md has the rules.
 // Needs playwright-core and axe-core, a running application and an administrator:
-//   LOOK_URL=http://127.0.0.1:8080 LOOK_USER=guide:… LOOK_READER=guest:… CHROME=/usr/bin/google-chrome node check_look.cjs [folder for pictures]
+//   LOOK_URL=http://127.0.0.1:8080 LOOK_USER=guide:… LOOK_READER=guest:… LOOK_EDITOR=keeper:… CHROME=/usr/bin/google-chrome node check_look.cjs [folder for pictures]
 const {chromium}=require('playwright-core'),fs=require('fs'),axe=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8')
 const url=process.env.LOOK_URL||'http://127.0.0.1:8080',[username,password]=(process.env.LOOK_USER||'').split(':'),pictures=process.argv[2]
 const WINDOWS={desk:[1280,860,'light'],night:[1280,860,'dark'],phone:[390,800,'light'],phonenight:[390,800,'dark'],small:[320,640,'light'],wide:[2200,1200,'light']}
@@ -69,6 +69,30 @@ async function reader(b){
   const found=await p.evaluate(()=>[...document.querySelectorAll('main button,main summary')].filter(e=>e.checkVisibility()&&/^(Add|New|Save|Change|Edit|Import|Accept|Not this|Create|Remove|Delete|Set|Turn on|Manage)\b/.test(e.textContent.trim())).map(e=>e.textContent.trim()))
   if(found.length)say('Reader · '+at.filter(Boolean).join(' · '),'can press '+found.join(', '))
  }
+ await c.close()
+}
+// An editor keeps the records. No page asks for something that the server then refuses, and nothing leads to a page for administrators.
+async function editor(b){
+ if(!process.env.LOOK_EDITOR)return
+ const [username,password]=process.env.LOOK_EDITOR.split(':'),c=await b.newContext({viewport:{width:1280,height:860},httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000)
+ let at='start';p.on('pageerror',e=>say('Editor · '+at,String(e).slice(0,200)));p.on('response',r=>{if(r.status()===403)say('Editor · '+at,'is refused: '+r.request().method()+' '+new URL(r.url()).pathname)})
+ await p.goto(url,{waitUntil:'networkidle'})
+ const settled=async()=>{await p.waitForLoadState('networkidle');await p.waitForTimeout(200)}
+ const wrongWay=()=>[...document.querySelectorAll('main button')].filter(e=>e.checkVisibility()&&/App Store|Discovery|Undo link|Add class|Add an? (asset|contract|user|group|person)/i.test(e.textContent)).map(e=>e.textContent.slice(0,40))
+ for(const [a,s] of await all(p)){
+  at=[a,s].filter(Boolean).join(' · ');await go(p,[a,s]);await settled()
+  // Closed parts load when somebody opens them.
+  await p.evaluate(()=>{for(const d of document.querySelectorAll('main details'))d.open=true});await settled()
+  // The glossary only names the pages.
+  const found=s==='Glossary'?[]:await p.evaluate(wrongWay);if(found.length)say('Editor · '+at,'shows '+found.join(', '))
+ }
+ at='one item';await p.evaluate(async()=>{const d=await api('/inventory');show('Inventory','Items',Object.keys(d.item).find(k=>d.item[k].category==='Host'))});await settled()
+ await p.getByRole('button',{name:'More',exact:true}).first().click();await p.getByRole('button',{name:'Change',exact:true}).first().click()
+ await p.evaluate(()=>{for(const d of document.querySelectorAll('details'))d.open=true});await settled()
+ const found=await p.evaluate(wrongWay);if(found.length)say('Editor · one item','shows '+found.join(', '))
+ at='add';await p.evaluate(()=>show('Inventory','Items'));await settled();await p.getByRole('button',{name:'Add CI',exact:true}).click()
+ if(process.env.LOOK_SHOTS){await p.evaluate(()=>show('My tasks'));await settled();await p.screenshot({path:process.env.LOOK_SHOTS+'/editor-tasks.png'})}
+ if(await p.locator('#settings-tab').isVisible())say('Editor','sees the settings')
  await c.close()
 }
 async function pages(b,kind){
@@ -921,7 +945,7 @@ async function steady(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

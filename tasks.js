@@ -28,7 +28,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)freshTasks.
 setInterval(()=>{if(freshTasks.root?.isConnected)tasksAgain()},60000)
 function openTask(t,boss){
  if(t.article)return show('Knowledge',{article:t.article,latest:t.kind==='approve'})
- if(boss&&t.discovery)return show('Inventory','Discovery',t.discovery)
+ if(boss&&t.discovery&&isAdmin())return show('Inventory','Discovery',t.discovery)
  if(t.kind==='lesson')return show('Knowledge',{library:'rooksaga',lesson:t.lesson})
  if(t.item)return show('Inventory','Items',t.item)
  if(t.kind==='restore')return show('Inventory','Backups',t.record)
@@ -158,7 +158,7 @@ async function tasksView(root,note='',choice={}){
   if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
   else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
-  else add(row,'small',t.kind==='approve'?'Only administrators can open drafts for now.':'An administrator decides this.')
+  else add(row,'small',t.kind==='approve'?'Only editors and administrators can open drafts.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
   if(t.kind==='alerts')button(row,'Leave it so',act('You are not asked about this again.',()=>api('/tasks/alerts',{key:t.key})))
   if(t.kind==='review'&&!t.expired){
@@ -191,7 +191,7 @@ async function tasksView(root,note='',choice={}){
   }
  }
  latelyList(body,d.lately,again)
- if(d.manager)button(body,'Who gets tasks that belong to nobody',()=>show('Tasks'),'quiet')
+ if(isAdmin())button(body,'Who gets tasks that belong to nobody',()=>show('Tasks'),'quiet')
 }
 // Settings: the group that gets tasks without a responsible person.
 async function fallbackView(root,note=''){

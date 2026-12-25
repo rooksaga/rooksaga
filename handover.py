@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import clock
 import people
 from auth import role
-from integrations import manager
+from integrations import full, manager
 from inventory import retired, snapshot
 
 # After that it is back with the person who passed it on.
@@ -163,7 +163,7 @@ def offer_self(connect, user, items, said):
         refuse(422,"Give the words of the person.")
     if not 1 <= len(items) <= 20:
         refuse(422,"Name 1 to 20 CIs by their ID. Find them with search.")
-    if not manager(user):
+    if not full(user):
         refuse(403,"Only the assistant of an administrator can suggest this. Others ask on the page of the CI.")
     with connect() as db:
         people.lock(db,user.tenant)
@@ -197,7 +197,7 @@ def exactly(connect, user, record, seen, answer, note):
             refuse(403,"This is decided on the page.")
         if shown(db,user.tenant,r)["seen"] != seen:
             refuse(409,"Something changed since this was shown. Look at it again, or decide it under My tasks.")
-    if not manager(user):
+    if not full(user):
         refuse(403,"Administrator required")
     return answered(connect,user,record,Answer(answer=answer,note=note),same)
 

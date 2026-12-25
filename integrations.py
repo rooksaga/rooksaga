@@ -25,9 +25,15 @@ class Command(BaseModel):
     settings: dict[str, str] = Field(default_factory=dict)
 
 
-def manager(user):
+def full(user):
+    """An administrator, and nobody else."""
     # App credentials belong to one organization, so the role alone is not enough.
     return user.tenant == os.getenv("APP_STORE_TENANT") and role(user) == "administrator"
+
+
+def manager(user):
+    """Who keeps the records: an administrator, or an editor at one of the addresses in editing.py."""
+    return full(user) or user.edits and user.tenant == os.getenv("APP_STORE_TENANT")
 
 
 def current(db, tenant, key):

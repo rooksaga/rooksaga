@@ -32,14 +32,14 @@ async function namesBox(box){
    for(const n of r.names){
     const row=add(part,'article'),open=n.machines.find(m=>!m.decided);add(row,'strong',n.name)
     add(row,'p','Leads to '+(n.to.join(', ')||'nothing known')+(n.machines.length?' · '+n.machines.map(m=>m.source+' calls it '+m.name).join(', '):' · No other tool knows this machine.'))
-    if(open)button(add(row,'div','','tools'),'Decide about '+open.name,()=>show('Inventory','Discovery',{provider:open.provider,connection:open.connection,ref:open.ref}))
+    if(open&&isAdmin())button(add(row,'div','','tools'),'Decide about '+open.name,()=>show('Inventory','Discovery',{provider:open.provider,connection:open.connection,ref:open.ref}))
    }
   })
  }
  if(!d.on){
   inUse();within()
   add(box,'p','The public name service can say where the names of your websites lead, and which ones are left over. It learns only the names, never a machine or an inside address.')
-  button(box,'Open “Public names” in the App Store',()=>show('App Store','publicnames'))
+  if(isAdmin())button(box,'Open “Public names” in the App Store',()=>show('App Store','publicnames'))
   return
  }
  const said=add(box,'p');said.setAttribute('role','status')

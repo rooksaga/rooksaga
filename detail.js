@@ -161,7 +161,7 @@ function detailPanel(parent,g,actions){
    staticFacts(key.slice(5),d=>{
     open.replaceChildren();twin.replaceChildren();twin.hidden=!d.twin
     // What somebody looks for here may be written there.
-    if(d.twin){add(twin,'span','This looks like the same as “'+d.twin.name+'”. What is missing here may be there. ');button(twin,'Open '+d.twin.name,()=>show('Inventory','Items',d.twin.item),'quiet');if(myRole==='administrator')button(twin,'Decide',()=>show('Duplicates'),'quiet')}
+    if(d.twin){add(twin,'span','This looks like the same as “'+d.twin.name+'”. What is missing here may be there. ');button(twin,'Open '+d.twin.name,()=>show('Inventory','Items',d.twin.item),'quiet');if(keepsRecords())button(twin,'Decide',()=>show('Duplicates'),'quiet')}
     const names=webNames(d.facts.filter(f=>measure.row(f.attribute)?.opens&&f.state==='seen').map(f=>f.value))
     // One application can serve many websites. The first ones are enough at a glance.
     const rest=names.length>5?document.createElement('details'):null;if(rest)add(rest,'summary',names.length-4+' more')

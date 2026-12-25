@@ -73,6 +73,7 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
    if(words[0])button(row,words[0],send('accept'),main)
    if(card.what==='look'){
     if(card.item)button(row,'Open the CI',()=>show('Inventory','Items',card.item),main)
+    else if(!card.category&&!isAdmin())add(row,'small','An administrator decides this one, on the page Discovery.')
     else if(!card.category)button(row,'Look at it in Discovery',()=>show('Inventory','Discovery',card.at),main)
    }else if(card.what==='other')button(row,'No, it is still “'+card.keeps+'”',send('accept',{target:card.item}))
    else if(card.what!=='renamed'&&(card.values.length||card.what!=='details'))button(row,choose?'Choose':'Change',()=>draw(true),choose?main:'')

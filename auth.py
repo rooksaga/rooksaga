@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBasic
 
-ROLES = ("guest", "reader", "reviewer", "administrator", "agent")
+ROLES = ("guest", "reader", "reviewer", "editor", "administrator", "agent")
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,8 @@ class Principal:
     role: str | None = None
     # When the session ends, in seconds since 1970. None if the plugin has no sessions.
     until: float | None = None
+    # An editor, at an address that editing.py lists. Set by the check of every request and never by a sign-in.
+    edits: bool = False
 
 
 def recovery(user):

@@ -46,7 +46,8 @@ async function toldView(root,note=''){
   for(const a of r.articles)for(const s of a.sentences)sentence(box,a,s)
   if(!d.manager)continue
   const row=add(box,'div','','tools')
-  if(r.also){add(box,'p',sourceName(r.also)+' reports something with this name too. Decide it there, then both are done.');button(row,'Open in Discovery',()=>show('Inventory','Discovery',r.also))}
+  if(r.also&&!isAdmin())add(box,'p',sourceName(r.also)+' reports something with this name too. An administrator can decide it on the page Discovery.')
+  else if(r.also){add(box,'p',sourceName(r.also)+' reports something with this name too. Decide it there, then both are done.');button(row,'Open in Discovery',()=>show('Inventory','Discovery',r.also))}
   button(row,'It is this one',()=>{
    row.hidden=true
    const form=add(box,'div','','tools'),pick=add(add(form,'label','Which record?'),'select');add(pick,'option','Choose a record').value=''

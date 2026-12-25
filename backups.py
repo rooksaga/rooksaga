@@ -295,7 +295,7 @@ def register_backups(app, identity, connect):
             rows.append(dict(item=key,name=item["name"],status=j["status"],independent=j["independent"],said=[t for level,t in j["said"] if level == "gap"][:1],host=host))
             if j["status"] == "gap":
                 hosts.setdefault(host,[]).append(key)
-        return dict(manager=manager(user),can_test=role(user) in ("administrator","reviewer"),items=sorted(rows,key=lambda r:(r["name"].casefold(),r["item"])),
+        return dict(manager=manager(user),can_test=role(user) in ("administrator","editor","reviewer"),items=sorted(rows,key=lambda r:(r["name"].casefold(),r["item"])),
                     without=[dict(host=h,name=copies.name(h) if h else "",items=v) for h,v in sorted(hosts.items(),key=lambda x:(-len(x[1]),x[0]))],
                     articles=read,rules=[dict(r,every=span(r["hours"]),plans=[dict(record=p["record"],title=title(copies,p)) for p in copies.plans.values() if p.get("rule") == r["record"]])
                                          for r in sorted(rules,key=lambda r:r["name"].casefold())],
@@ -373,7 +373,7 @@ def register_backups(app, identity, connect):
     @app.post("/backups/tested")
     def tested(p:Proof,user=Depends(identity)):
         """Somebody brought a copy back, or tried to."""
-        if role(user) not in ("administrator","reviewer"):
+        if role(user) not in ("administrator","editor","reviewer"):
             refuse(403,"Reviewer role required")
         with connect() as db:
             known = plans(db,user.tenant).get(str(p.record))

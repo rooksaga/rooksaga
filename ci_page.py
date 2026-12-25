@@ -87,7 +87,7 @@ def missing(db, tenant, state, key):
 
 def register_ci_page(app, identity, connect):
     from fastapi.responses import FileResponse
-    from integrations import manager
+    from integrations import full, manager
 
     @app.get("/ci_page.js")
     def script(user=Depends(identity)):
@@ -103,4 +103,5 @@ def register_ci_page(app, identity, connect):
             resolve(state)
             if ref not in state["item"]:
                 raise HTTPException(404,"Unknown CI")
-            return missing(db,user.tenant,state,ref)
+            # Who is responsible also decides who sees prices, so that stays with administrators.
+            return [r for r in missing(db,user.tenant,state,ref) if r["what"] != "owner" or full(user)]

@@ -14,7 +14,7 @@ import ends
 import dots
 import leaving
 import people
-from integrations import manager
+from integrations import full, manager
 from inventory import lifecycle, parents, resolve, snapshot
 from quality import Guidance
 from tasks import Finder, members, recorded_owners, waiting
@@ -156,7 +156,7 @@ class Page:
 
     def sources(self):
         """Everything records come from. Only for administrators, because only they can decide about it."""
-        if not self.boss or self.view == "services":
+        if not full(self.user) or self.view == "services":
             return None
         from findings import sources
         import autopilot

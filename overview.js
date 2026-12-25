@@ -39,6 +39,7 @@ async function overviewView(root,chosen){
   if(!d.manager)return add(box,'p','Nothing is recorded yet. An administrator adds the first records.')
   const steps=add(box,'div','','panel')
   row(steps,'1. Add what you want to know about','A service people use, such as photos or email. One is enough to begin.',()=>show('Inventory','Services'))
+  if(!isAdmin())return
   row(steps,'2. Say who looks after it','Then questions and reviews go to the right person.',()=>show('Responsibilities'))
   row(steps,'3. Connect a source','Machines and their details can come from an app instead of typing them.',()=>show('App Store'))
   return
@@ -61,7 +62,7 @@ async function overviewView(root,chosen){
  block({mine:'What you look after',everything:'Everything in use',services:'Services'}[view],d.look_after,(box,b)=>{
   if(!b.total){
    add(box,'p',view!=='mine'?'Nothing yet.':d.for_you.person===false?'This fills when your sign-in is connected to a user record.':'Nothing is assigned to you yet.')
-   if(view==='mine'&&d.manager)button(box,'Say who looks after what',()=>show('Responsibilities'))
+   if(view==='mine'&&isAdmin())button(box,'Say who looks after what',()=>show('Responsibilities'))
    return
   }
   const list=add(box,'div','','panel')
@@ -76,7 +77,7 @@ async function overviewView(root,chosen){
   if(!b.total)return add(box,'p','No gaps found.')
   const list=add(box,'div','','panel')
   const text=x=>x.what==='care'?x.text:x.what==='conflict'?'Sources disagree about '+x.fields.map(measure.label).join(', '):x.what==='nobody'?'Nobody is responsible':'No published article explains it'
-  for(const x of b.rows)row(list,x.name,text(x),()=>x.article?show('Knowledge',{article:x.article}):x.what==='article'?show('Knowledge',{item:x.item}):x.what==='nobody'&&d.manager?show('Responsibilities'):show('Inventory','Items',x.item))
+  for(const x of b.rows)row(list,x.name,text(x),()=>x.article?show('Knowledge',{article:x.article}):x.what==='article'?show('Knowledge',{item:x.item}):x.what==='nobody'&&isAdmin()?show('Responsibilities'):show('Inventory','Items',x.item))
   if(b.total>b.rows.length)add(box,'small',(b.total-b.rows.length)+' more. They appear when these are done.')
  },at(0,1,2,2))
  if(d.sources)block('Sources',d.sources,(box,b)=>{
