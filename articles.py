@@ -595,8 +595,10 @@ def register_articles(app,identity,connect):
                 # Names of groups at the provider are for administrators.
                 people={k:{x:v for x,v in e.items() if x!="external"} for k,e in people.items()}
             from move import translations
+            from people import person_of
+            own=person_of(db,user) if manager(user) else None
             return dict(published=published,latest=latest,scopes=scopes(db,user.tenant),directory=people,translations=translations(db,user.tenant),
-                        **(dict(keeps=[r["article"] for r in latest],writes=rights.any(),me=rights.me) if rights and rights.me else {}))
+                        **(dict(keeps=[r["article"] for r in latest],writes=rights.any(),me=rights.me) if rights and rights.me else dict(me=str(own["id"])) if own else {}))
 
     @app.get("/knowledge/articles/{article}/history")
     def history(article:UUID,user=Depends(identity)):

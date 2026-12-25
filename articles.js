@@ -138,7 +138,7 @@ async function articleSpace(parent,page,focus){
   if(initial)s.value=initial
   return s
  }
- function printArticle(box,a){
+ function printArticle(box,a,asked=false){
   add(box,'small',a.status+' · v'+a.revision+' · '+date(a.recorded_at)+' · '+personName(a.author),'good')
   add(box,'h2',a.title)
   if(a.status==='published'){
@@ -149,7 +149,7 @@ async function articleSpace(parent,page,focus){
   if(a.type==='rules')add(box,'p','Rules for assistants. Every assistant that may suggest something here gets this text first. Guests never see it.','hint')
   if(a.expired)add(box,'strong','Expired · verify before use','tag')
   const source=docs.scopes[a.scope]
-  add(box,'p','Knowledge steward · '+steward(owner(a))+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):' · direct'))
+  if(!asked)add(box,'p','Knowledge steward · '+steward(owner(a))+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):' · direct'))
   if(a.approved_by)add(box,'small','Approved by '+personName(a.approved_by)+' · looked after by '+steward(a.steward))
   if(a.expires)add(box,'p','Valid until '+measure.day(a.expires))
   if(a.review_on)add(box,'p',(a.overdue?'Review overdue · ':'Review by ')+a.review_on,a.overdue?'tag':'')
@@ -164,13 +164,13 @@ async function articleSpace(parent,page,focus){
   const search=input(controls,'Find articles','','search')
   search.placeholder='Title or linked record'
   if(focus?.search)search.value=focus.search
-  const options=[['published','Published']]
+  const views=[['published','Published']]
   const edits=data.manager||!!docs.keeps?.length||docs.writes
-  if(edits)options.push(['latest',data.manager?'All latest revisions':'Those you look after'],['draft','Drafts'],['archived','Archived'])
+  if(edits)views.push(['latest',data.manager?'All latest revisions':'Those you look after'],['draft','Drafts'],['archived','Archived'])
   // A link opens the article it names, also when only a draft of it exists.
   const wanted=id&&(focus?.latest&&docs.latest.some(a=>a.article===id)||!docs.published.some(a=>a.article===id))
-  const filter=select(controls,'Show',options,id&&edits&&(wanted||!focus?.article)?'latest':'published')
-  if(data.manager||docs.writes)button(controls,'New article',()=>editor(), 'primary')
+  const filter=select(controls,'Show',views,id&&edits&&(wanted||!focus?.article)?'latest':'published')
+  const fresh=data.manager||docs.writes?button(controls,'New article',()=>editor(),'primary'):null
   if(edits)for(const [key,kept] of keptText.all()){
    const box=add(content,'div','','guidance')
    add(box,'p','Unsaved text: “'+(kept.title||'No title yet')+'” · '+date(kept.at)+' · kept in this browser only')
@@ -178,6 +178,25 @@ async function articleSpace(parent,page,focus){
    button(tools,'Continue writing',()=>editor({},kept.head||{},false,key),'primary')
    button(tools,'Discard',async()=>{if(await askFirst('Discard “'+(kept.title||'No title yet')+'”? This cannot be undone.')){keptText.drop(key);box.remove()}})
   }
+  // Over a draft: who keeps it up to date, and one press to publish it as it is. Then the next draft stands there.
+  function publishBar(bar,a,shelf){
+   const theirs=!data.manager,follows=docs.scopes[a.scope]?.effective,who=select(bar,'Knowledge steward',[['','Choose who keeps it up to date'],...options().map(([id])=>[id,steward(id)])],follows||a.steward||docs.me||'')
+   who.disabled=theirs||!!follows;who.setAttribute('aria-describedby','publishing')
+   const go=button(bar,'Publish',async()=>{
+    if(!who.value){said.textContent='Choose who keeps this article up to date.';who.focus();return}
+    if(a.type==='rules'&&!await askFirst('Publish these rules? Every assistant that may suggest something here gets them.'))return
+    const body={...payload(a),steward:who.value,status:'published',note:'',...(shelf?.edits?{library:shelf.of[a.article]||shelf.first}:{})}
+    go.disabled=true
+    try{
+     try{await api(docsURL,body)}
+     catch(e){if(!/^This opens the article to/.test(e.message)||!await askFirst(e.message.replace(' Confirm it on the page.','')+' Continue?'))throw e;await api(docsURL,{...body,opens:true})}
+     const left=shown.filter(x=>x.status==='draft'&&x.article!==a.article),at=shown.findIndex(x=>x.article===a.article),next=left.find(x=>shown.indexOf(x)>at)||left[0]
+     await refresh(next?next.article:a.article,'Published “'+a.title+'”.'+(next?' '+(left.length===1?'One draft is':left.length+' drafts are')+' left. Here is the next one.':''));message.scrollIntoView({block:'nearest'})
+    }catch(e){said.textContent=e.message;go.disabled=false}
+   },'primary')
+   const said=add(bar,'small','The whole team can read it then.');said.id='publishing';said.setAttribute('role','status')
+  }
+  let shown=[]
   const grid=add(content,'div','','reading'),list=add(grid,'div','','panel'),reader=add(grid,'article')
   let turn=0,asked=false
   async function open(current){
@@ -186,8 +205,11 @@ async function articleSpace(parent,page,focus){
    if(turn!==index)return
    reader.replaceChildren()
    for(const b of list.children)b.classList.toggle('selected',b.dataset.id===a.article)
-   const head=docs.latest.find(row=>row.article===a.article)
+   const head=docs.latest.find(row=>row.article===a.article),waits=!!head&&(head.type!=='rules'||isAdmin())&&head.status==='draft'&&head.revision===a.revision
    if(head&&(head.type!=='rules'||isAdmin())){
+    if(waits)publishBar(add(reader,'div','','row publish'),a,await api('/knowledge/libraries').catch(()=>null))
+    if(turn!==index)return
+    fresh?.classList.toggle('primary',!waits)
     const tools=add(reader,'div','','row')
     button(tools,head.status==='archived'?'Restore as draft':head.revision>a.revision?'Edit latest draft':'Edit Markdown',
       run(async()=>editor(await api(version(head)),head)))
@@ -198,7 +220,7 @@ async function articleSpace(parent,page,focus){
      await refresh(null,'Archived. Earlier versions are retained.')
     }))
    }
-   printArticle(reader,a)
+   printArticle(reader,a,waits)
    if(head){
     libraryOf(add(reader,'div'),a.article)
     const history=panel(reader,'Version history')
@@ -226,6 +248,7 @@ async function articleSpace(parent,page,focus){
     (filter.value==='latest'||a.status===filter.value)&&
     [a.title,...a.links.map(l=>contextLabel(data,l.kind,l.ref))].join(' ').toLowerCase().includes(q))
    visible.sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at))
+   shown=visible
    for(const a of visible){
     const b=button(list,'',run(async()=>{await open(a);if(innerWidth<760)reader.scrollIntoView()}),'item')
     b.dataset.id=a.article

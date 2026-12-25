@@ -1044,12 +1044,31 @@ async function gone(b){
  }
  await p.context().close()
 }
+// A draft is published where it is read: whoever keeps it stands on top, and the next draft follows. Without a steward nothing is published.
+async function publishing(b){
+ const p=await open(b,'desk'),save=(title,steward='')=>p.evaluate(x=>api(docsURL,{revision:0,title:x[0],markdown:'## Steps\n\nLook at the dome.',links:[],status:'draft',note:'',steward:x[1]}),[title,steward])
+ const keeper=await p.evaluate(()=>api('/directory',{kind:'user',name:'Dome keeper',active:true,members:[]})),two=await save('Second dome draft'),one=await save('First dome draft')
+ for(const width of [1280,390]){
+  await p.setViewportSize({width,height:844});await p.evaluate(id=>show('Knowledge',{article:id,latest:true}),width>400?one.article:two.article)
+  const bar=p.locator('.publish'),who=bar.locator('select'),go=bar.locator('button:text-is("Publish")');await go.waitFor()
+  if(await p.locator('main .primary:visible').count()!==1)say('Publish '+width,'has more than one main button')
+  for(const x of await p.evaluate(look))say('Publish '+width,x)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/publish-'+width+'.png'})
+  const title=await p.locator('.reading article h2').first().innerText(),order=await p.evaluate(()=>document.querySelector('.publish').compareDocumentPosition(document.querySelector('.reading article h2'))&4);if(!order)say('Publish '+width,'the steward does not stand above the title')
+  await who.selectOption('');await go.click();if(!/Choose who keeps/.test(await bar.innerText()))say('Publish '+width,'does not say that a steward is missing')
+  await who.selectOption({label:'Dome keeper'});await go.click();await p.locator('[role=status]:has-text("Published “'+title+'”")').waitFor().catch(()=>say('Publish '+width,'does not say that it is published'))
+  const kept=await p.evaluate(t=>api(docsURL).then(d=>d.published.find(a=>a.title===t)),title);if(kept?.steward!==keeper.id)say('Publish '+width,'is not published with the chosen steward')
+ }
+ if(await p.locator('.publish').count()&&await p.locator('.reading article h2:text-is("First dome draft")').count())say('Publish','offers to publish what is published')
+ for(const x of [one,two])await p.evaluate(async id=>{const a=await api(docsURL+'/'+id);await api(docsURL,{article:a.article,revision:a.revision,title:a.title,markdown:a.markdown,links:a.links,status:'archived',note:'Archived',steward:a.steward})},x.article)
+ await p.context().close()
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
