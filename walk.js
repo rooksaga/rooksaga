@@ -12,6 +12,7 @@ function signs(box,drawn){
  }
  add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
  add(el,'p','CDN is a content network: servers of a provider that receive the visitors first and pass them on.','hint')
+ add(el,'p','A contract stands on the CI in the middle. On another CI it appears 30 days before somebody has to decide, or when its date has passed.','hint')
  if(drawn)add(el,'p','An arrow points to what is needed. A thin grey line, and a dashed box, mean that nobody knows yet whether a fault gets through there.','hint')
  return el
 }

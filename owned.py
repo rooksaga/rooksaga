@@ -329,6 +329,23 @@ def behind(everything, used):
     return {k:sorted(v,key=lambda d:(d["name"].casefold(),d["record"])) for k,v in result.items()}
 
 
+def paid(everything, used, today, boss):
+    """The contracts that pay for each CI, for its box on the map: name, next date and whether somebody has to act. Never a price or a number."""
+    result = {}
+    for key,c in everything.items():
+        if c["type"] != "contract" or c["state"] != "active":
+            continue
+        # A renewal that comes by itself needs nobody, and a day to cancel that has passed stops nothing.
+        rows = [d for d in dates(c) if (boss or d["what"] != "Payment method ends") and (d["on"] >= today or d["what"] not in ("Renews by itself","Last day to cancel"))]
+        urgent = [d for d in rows if d["what"] != "Renews by itself" and d["on"] <= today+timedelta(days=SOON)]
+        first = min(urgent or rows,key=lambda d:d["on"],default=None)
+        due = "" if not urgent else "passed" if first["on"] < today else "soon"
+        told = dict(record=key,name=c["name"],due=due,**(dict(first,days=(first["on"]-today).days) if first else dict(what="",on=None,days=None)))
+        for ref in {p["ref"] if p["kind"] == "item" else used[p["ref"]][-1]["item"] if used.get(p["ref"]) else None for p in c["pays_for"]}-{None}:
+            result.setdefault(ref,[]).append(told)
+    return {k:sorted(v,key=lambda c:(not c["due"],c["on"] or date.max,c["name"].casefold(),c["record"])) for k,v in result.items()}
+
+
 # Things one can touch. A machine that runs on another one, a network or a program is not one of them.
 TOUCH = {"Network device":"Network device","Storage system":"Storage","Host":"Computer","Connected device":"Sensor or controller"}
 

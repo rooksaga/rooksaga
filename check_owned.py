@@ -129,6 +129,25 @@ call("POST",f"/owned/contracts/{late}/keep",dict(revision=1),403,by="Altair"); c
 assert date.fromisoformat(rows("contracts")["Late"]["renews_on"]).year == date.fromisoformat(on(60)).year+1 and task("Late") is None
 from owned import later
 assert later(date(2026,1,31),1) == date(2026,2,28) and later(date(2027,12,5),1) == date(2028,1,5) and later(date(2028,2,29),12) == date(2029,2,28)
+# The map: every contract on the CI that a person looks at, on another CI only what needs somebody. No price, and the end of a payment method only for administrators.
+def centre(ref, by="chair"):
+    return {c["name"]:c for c in call("GET",f"/inventory/layers/{ref}?way=needs",by=by)["contracts"]}
+def elsewhere(ref, by="chair"):
+    return next([c["name"] for c in r["contracts"]] for l in call("GET","/inventory/landscape",by=by)["layers"] for r in l["rows"] if r["item"] == ref)
+assert centre(booking)["Mailboxes"] == dict(record=mail,name="Mailboxes",what="Last day to cancel",on=on(30),days=30,due="soon") and elsewhere(news) == ["Mailboxes"], centre(booking)
+far = contract("Far away",renewal="by hand",renews_on=on(31),pays_for=[pays[0]])["record"]
+assert centre(booking,"Altair")["Far away"]["due"] == "" and list(centre(booking)) == ["Mailboxes","Far away"] and elsewhere(booking,"Altair") == ["Mailboxes"]
+card = contract("Card",renews_on=on(200),payment_ends=on(5),pays_for=[dict(kind="asset",ref=call("GET","/owned/item/"+host)["devices"][0]["record"])])["record"]
+assert centre(host)["Card"]["what"] == "Payment method ends" and elsewhere(host) == ["Card"] and centre(host,"Altair")["Card"]["what"] == "Last day to cancel" and elsewhere(host,"Altair") == []
+assert next(r["contracts"] for l in call("GET",f"/inventory/layers/{booking}?way=needs",by="chair")["layers"] for r in l["rows"] if r["item"] == host)[0]["name"] == "Card"
+call("GET",f"/inventory/layers/{host}?way=needs",None,404,by="elsewhere")
+then, base = date(2030,5,10), dict(type="contract",state="active",name="Plan",end=None,payment_ends=None,renewal="automatic",renews_on=None,notice_days=0,pays_for=[dict(kind="item",ref="x")])
+said = lambda **v:[(c["what"],c["days"],c["due"]) for c in owned.paid({"c":base|v},{},then,True).get("x",[])]
+assert said() == [("",None,"")] and said(state="ended") == [] and said(end="2030-05-09") == [("Contract ends",-1,"passed")] and said(end="2030-05-10") == [("Contract ends",0,"soon")]
+assert said(end="2030-06-09") == [("Contract ends",30,"soon")] and said(end="2030-06-10") == [("Contract ends",31,"")]
+# A renewal that comes by itself never warns, before its day or after it. The day to cancel before it does, until it has passed.
+assert said(renews_on="2030-05-20",notice_days=30) == [("Renews by itself",10,"")] and said(renews_on="2030-05-01") == [("",None,"")] and said(renews_on="2030-06-05",notice_days=10) == [("Last day to cancel",16,"soon")]
+assert said(renewal="by hand",renews_on="2030-05-01") == [("Must be renewed",-9,"passed")] and owned.paid({"c":base|dict(pays_for=[dict(kind="asset",ref="a")])},{},then,True) == {}
 # Retired services leave a contract that pays for nothing. It can still be saved.
 for key,name in ((news,"Newsletter"),(booking,"Booking")):
     save("item",ref=key,action="life",life="retired",anyway=True,reason="Club decision")

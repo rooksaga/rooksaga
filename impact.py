@@ -85,12 +85,17 @@ def in_order(found):
     return [dict(name=name,group=GROUPS.get(name,"other"),rows=found[name]) for name in ORDER if name in found]
 
 
-def landscape(state, outages=None, opens=None, devices=None):
-    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it and which device it is."""
+def urgent(contracts, ref):
+    """Of the contracts that pay for a CI, those that need somebody. The others stand only on the CI that a person looks at."""
+    return [c for c in (contracts or {}).get(ref,[]) if c["due"]]
+
+
+def landscape(state, outages=None, opens=None, devices=None, contracts=None):
+    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is and which contract needs a decision."""
     found, stops = {}, hanging(state)
     for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
         if not retired(state,key):
-            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[])))
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=urgent(contracts,key)))
     return in_order(found)
 
 
@@ -163,7 +168,7 @@ def hanging(state):
     return count
 
 
-def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None):
+def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items = state["item"]
     if way == "affects":
@@ -184,28 +189,30 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
     order, stops = {"yes":0,"unclear":1,"no":2}, hanging(state)
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]))
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=urgent(contracts,k))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
     return dict(item=ref,name=items[ref]["name"],way=way,note=note,revision=state["revision"],names=names,
-                layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref),
+                layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref)|dict(contracts=(contracts or {}).get(ref,[])),
                 layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 
 
 def register_impact(app, identity, connect):
     from fastapi import Depends, HTTPException
+    from integrations import manager
     from inventory import snapshot
     from dots import opened, stored
     from outages import often
-    from owned import behind, records, uses
+    from owned import behind, paid, records, today_of, uses
     from public_names import alone, through, told
 
     @app.get("/inventory/landscape")
     def everything(user=Depends(identity)):
         with connect() as db:
             state = snapshot(db,user.tenant)
-            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(records(db,user.tenant),uses(db,user.tenant))))
+            things, used = records(db,user.tenant), uses(db,user.tenant)
+            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user))))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -219,8 +226,9 @@ def register_impact(app, identity, connect):
     def around(ref:str,way:Literal["needs","affects"]="needs",user=Depends(identity)):
         with connect() as db:
             state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
-            devices, ways = behind(records(db,user.tenant),uses(db,user.tenant)), told(db,user.tenant,state)
+            things, used, ways = records(db,user.tenant), uses(db,user.tenant), told(db,user.tenant,state)
+            contracts = paid(things,used,today_of(db),manager(user))
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
         opens = opened(state,facts)
-        return layers(state,ref,way,outages,opens,devices,alone(ways),through(opens,ways))
+        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts)

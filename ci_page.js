@@ -25,16 +25,16 @@ async function hangsOn(box,id,name,states,o={}){
  const of=(x,effect)=>x.layers.flatMap(l=>l.rows.filter(r=>r.effect===effect)),stops=of(up,'yes'),go=o.go||(r=>show('Inventory','Items',r.item)),open=(into,r,look='quiet')=>button(into,r.name,()=>go(r),look)
  const how=(x,r,below)=>r.path.length===1?(below?name+' '+r.path[0].label+' it':r.path[0].subject===id?name+' '+r.path[0].label+' it':r.path[0].label+' this'):'through '+[...new Set(r.path.flatMap(p=>[p.subject,p.target]))].filter(k=>k!==id&&k!==r.item).map(k=>x.names[k]).join(', ')
  function step(look=''){const el=add(list,'div','','hang '+look);add(el,'i').setAttribute('aria-hidden','true');return add(el,'div')}
- function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.devices),how(x,r,below)].filter(Boolean).join(' · '));if(o.go)addressFold(el,r.opens,r.cdn)}
+ function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.devices),how(x,r,below)].filter(Boolean).join(' · '));for(const c of r.contracts||[])contractLink(add(el,'small','','waysin'),c);if(o.go)addressFold(el,r.opens,r.cdn)}
  function layer(x,l,below,total){
   const rows=l.rows.filter(r=>r.effect==='yes')
   if(rows.length<2||rows.length<=3&&total<=5)return rows.forEach(r=>single(x,r,below))
-  const all=step('many'),el=add(all,'details');all.dataset.items=rows.map(r=>r.item).join(' ');const top=add(add(el,'summary'),'span',l.name+' · '+rows.length);add(top,'small',rows.slice(0,3).map(r=>r.name).join(', ')+(rows.length>3?' and '+(rows.length-3)+' more':''))
-  el.ontoggle=()=>{if(el.open&&el.children.length===1)for(const r of rows){const b=open(add(el,'div'),r,'item');b.replaceChildren();b.dataset.item=r.item;add(b,'strong',r.name);add(b,'small',how(x,r,below));states.draw(states.now||new Map())}}
+  const all=step('many'),el=add(all,'details');all.dataset.items=rows.map(r=>r.item).join(' ');const top=add(add(el,'summary'),'span',l.name+' · '+rows.length);add(top,'small',rows.slice(0,3).map(r=>r.name).join(', ')+(rows.length>3?' and '+(rows.length-3)+' more':''));const due=rows.flatMap(r=>(r.contracts||[]).map(c=>[r,c]));if(due.length)add(top,'small',due.length===1?'Contract of '+due[0][0].name+': '+dueOf(due[0][1]):due.length+' contracts need a decision','due').dataset.due=due.some(([,c])=>c.due==='passed')?'passed':'soon'
+  el.ontoggle=()=>{if(el.open&&el.children.length===1)for(const r of rows){const b=open(add(el,'div'),r,'item');b.replaceChildren();b.dataset.item=r.item;add(b,'strong',r.name);add(b,'small',how(x,r,below));for(const c of r.contracts||[])add(b,'small',c.name+' '+dueOf(c),'due').dataset.due=c.due;states.draw(states.now||new Map())}}
  }
  for(const l of up.layers)layer(up,l,false,stops.length)
  if(!o.go)for(const r of of(up,'unclear'))single(up,r,false,'open')
- const me=step('me');add(me,'strong',name);o.head?.(me);if(up.devices?.length)deviceLink(add(me,'small','','waysin'),up.devices)
+ const me=step('me');add(me,'strong',name);o.head?.(me);if(up.devices?.length)deviceLink(add(me,'small','','waysin'),up.devices);for(const c of up.contracts||[])if(o.go||c.due)contractLink(add(me,'small','','waysin'),c)
  add(me,'small',stops.length?'If it stops, '+stops.length+(stops.length===1?' CI stops':' CIs stop')+' with it.':up.note)
  const needs=of(down,'yes');for(const l of [...down.layers])layer(down,l,true,needs.length)
  if(!needs.length)add(me,'small','What it needs itself is not recorded.','block')
@@ -42,7 +42,7 @@ async function hangsOn(box,id,name,states,o={}){
   addressFold(me,up.opens,up.cdn)
   // On the way in, the outermost first. The drawing has boxes and lines for it.
   const front=of(down,'unclear').filter(r=>{const p=r.path.at(-1);return p.label==='routes to'&&p.subject===r.item}).sort((a,b)=>b.path.length-a.path.length)
-  if(front.length){const way=add(me,'small','Reached through','waysin');front.forEach((r,i)=>{if(i)way.append('and');open(way,r)})}
+  if(front.length){const way=add(me,'small','Reached through','waysin');front.forEach((r,i)=>{if(i)way.append('and');open(way,r)});for(const r of front)for(const c of r.contracts||[])contractLink(add(me,'small','Contract of '+r.name,'waysin'),c)}
  }
  o.tail?.(me);signs(box)
  // How the neighbours are comes from the live reading, a moment later.
