@@ -882,7 +882,8 @@ async function walk(b){
  const id=await p.evaluate(async()=>{
   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
   const item=(name,category)=>save({kind:'item',name,category}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
-  const dome=await item('Walk dome','Host'),box=await item('Walk box','Virtual machine'),app=await item('Walk album','Software instance'),club=await item('Walk pictures','Business service'),gate=await item('Walk gate','Network device'),spare=await item('Walk spare','Virtual machine')
+  const dome=await item('Walk dome','Host'),box=await item('Walk box','Virtual machine'),app=await item('Walk album','Software instance'),club=await item('Walk pictures','Business service'),gate=await item('Walk gate','Network device'),spare=await item('Walk spare','Virtual machine'),net=await item('Walk net','Technical service')
+  await link(net,'routes-to',gate)
   await link(box,'runs-on',dome);await link(spare,'runs-on',dome);await link(app,'runs-on',box);await link(club,'depends-on',app);await link(gate,'routes-to',app);await save({kind:'item',ref:app,name:'Walk album',category:'Software instance',fields:{web_addresses:'walk.example.org, xn--mne-ula.example.org, https://walk.example.net/a, b.walk.example.org, c.walk.example.org, d.walk.example.org, e.walk.example.org, javascript:alert(1)'}});const device=await api('/owned/assets',{name:'Walk computer 1',kind:'Computer',maker:'Walkmaker',model:'Model Seven Workstation'});await api('/owned/assets/'+device.record+'/use',{use:0,item:dome,since:new Date().toISOString().slice(0,10)});return {dome,box,app,club,gate,spare}
  })
  // One answer in large words. Nobody said when the pictures are used, so it is never a yes.
@@ -915,6 +916,14 @@ async function walk(b){
  // A connection that a tool reports waits on the map as well, so an empty picture explains itself.
  const cable={subject:id.dome,subject_name:'Walk dome',target:id.gate,target_name:'Walk gate',name:'depends-on',label:'depends on',source:'Network plan',names:'Walk gate, port 4',why:'Walk gate, port 4',ask:'',ports:[4],instead_of:[],moves:[]}
  await p.route('**/inventory/dots/'+id.dome,async r=>{const d=await (await r.fetch()).json();return r.fulfill({json:{...d,connections:[cable]}})});let sent=null
+ // What receives the visitors first stands on the map too, and each address says whether they come that way.
+ await p.route('**/inventory/layers/**',async r=>{const a=await r.fetch(),d=await a.json(),mark=x=>{if(x.opens?.length)x.cdn=x.opens.slice(0,2)};mark(d);for(const l of d.layers)l.rows.forEach(mark);return r.fulfill({json:d})})
+ for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
+  await p.setViewportSize({width,height});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.app);await p.waitForFunction(()=>/Walk net/.test(document.querySelector('.walk')?.innerText)).catch(()=>want(false,'does not show the way of the visitors on the '+name))
+  const text=await p.locator('.walk').innerText();want(text.includes('2 through a CDN'),'does not say which addresses use a content network on the '+name);if(name==='phone')want(/arrive through Walk net and Walk gate/.test(text),'names the way in the wrong order: '+text);else want(await p.locator('.box.sites a:has-text("CDN")').count()===2,'marks the wrong addresses')
+  for(const x of await p.evaluate(look))say('Map · visitors '+name,x);await shot('visitors-'+width)
+ }
+ await p.unroute('**/inventory/layers/**')
  await p.route('**/inventory/connections',r=>{if(r.request().method()!=='POST')return r.continue();sent=r.request().postDataJSON();return r.fulfill({json:{done:1}})})
  for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
   await p.setViewportSize({width,height});await p.evaluate(k=>{staticFacts.forget();show('Map',{key:'item:'+k})},id.dome);const waits=p.locator('.walk .reports');await waits.locator('button:text-is("Accept")').waitFor().catch(()=>want(false,'does not show a reported connection on the '+name))

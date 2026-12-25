@@ -11,7 +11,8 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:nobody", APP_STORE
                                        "visitor":dict(tenant=tenant,token=token,role="reader"),
                                        "guest":dict(tenant="other-"+tenant,token=token,role="administrator")}))
 import impact
-from api import app
+from api import app, connect
+import inventory
 client = TestClient(app)
 client.auth = ("guide",token)
 
@@ -88,6 +89,22 @@ assert opens == {"a":["a.example.org","b.example.org","måne.example.org"]}, ope
 save("item",ref=proxy,name="Front door",category="Software instance",fields=dict(web_addresses="door.example.org"))
 assert next(r for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"] if r["name"] == "Front door")["opens"] == ["door.example.org"]
 assert next(r for l in client.get(f"/inventory/layers/{album}?way=needs").json()["layers"] for r in l["rows"] if r["name"] == "Gallery machine")["opens"] == [] and client.get(f"/inventory/layers/{proxy}?way=needs").json()["opens"] == ["door.example.org"]
+# The way of the visitors goes to its beginning: the proxy in front of the machine, and the content network in front of that.
+net, edge = item("Outer net","Technical service"), item("Outer gate","Software instance")
+link(net,"routes to",proxy); link(edge,"routes to",net)
+front = lambda ref:{n for rows in around(ref,"needs").values() for n,e in rows if e == "unclear"} & {"Front door","Outer net","Outer gate"}
+assert front(booking) == {"Front door","Outer net","Outer gate"} and front(proxy) == {"Outer net","Outer gate"} and front(net) == {"Front door","Outer gate"} and not front(host), (front(booking),front(proxy),front(net),front(host))
+path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Outer net")["path"]
+assert [s["label"] for s in path] == ["depends on","routes to","routes to"]
+with connect() as db:
+    state = inventory.snapshot(db,tenant)
+shown = lambda ref,alone:{r["name"] for l in impact.layers(state,ref,"needs",alone=alone)["layers"] for r in l["rows"]}
+assert "Outer net" not in shown(booking,{album,booking}) and "Front door" in shown(booking,{album}) and "Outer net" in shown(proxy,{proxy}), "a CI whose names lead past the network does not show it"
+link(proxy,"routes to",net); assert front(booking) >= {"Front door","Outer net"}, "a circle has an end"
+link(proxy,"routes to",net,action="undo"); save("item",action="life",ref=net,life="retired",anyway=True); assert front(booking) == {"Front door"}
+import public_names
+ways = [dict(name=n,item=i,cdn=c) for n,i,c in (("a.example.org","a","yes"),("b.example.org","a","no"),("c.example.org","b","no"),("d.example.org","c",""),("xn--mne-ula.example.org","a","yes"))]
+assert public_names.alone(ways) == {"b"} and public_names.through({"x":["https://a.example.org/start","b.example.org","måne.example.org"],"y":["c.example.org"]},ways) == {"x":["https://a.example.org/start","måne.example.org"]}
 # Nothing here may sound like permission to switch something off.
 assert ask(lonely)["status"] == "none recorded" and "not proof" in ask(lonely)["note"] and not ask(lonely)["affected"]
 network = ask(segment)

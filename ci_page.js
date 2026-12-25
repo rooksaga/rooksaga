@@ -8,11 +8,12 @@ function opensAt(d,id,service){
  const all=webNames(at.flatMap(k=>[...Object.entries(d.item[k].resolved||{}).map(([f,v])=>[f,v.value]),...(d.reported?.[k]||[])]).filter(([f,v])=>v&&measure.row(f)?.opens).map(([,v])=>v))
  return all.length===1?all[0]:''
 }
-const addressCount=n=>n+(n===1?' web address':' web addresses')
+// cdn: those that a content network receives first. Nothing is said where no tool knows.
+const addressCount=(n,cdn=[])=>n+(n===1?' web address':' web addresses')+(!cdn.length?'':cdn.length<n?' · '+cdn.length+' through a CDN':' · through a CDN')
 // Where there is no room for a box, the addresses are closed until somebody wants them.
-function addressFold(parent,values){
+function addressFold(parent,values,cdn=[]){
  const names=webNames(values||[]);if(!names.length)return
- const el=add(parent,'details','','opens');add(el,'summary',addressCount(names.length));for(const x of names)webLink(add(el,'div'),x)
+ const el=add(parent,'details','','opens');add(el,'summary',addressCount(names.length,cdn));for(const x of names){const row=add(el,'div');webLink(row,x);if(cdn.length&&cdn.length<names.length&&cdn.includes(x))add(row,'small',' · CDN')}
 }
 // One line from what stops with it, over the CI, down to what it needs.
 // o: what the map does differently. go: where a name leads, head and tail: more about the CI itself. Links without a clear effect stand elsewhere there.
@@ -24,7 +25,7 @@ async function hangsOn(box,id,name,states,o={}){
  const of=(x,effect)=>x.layers.flatMap(l=>l.rows.filter(r=>r.effect===effect)),stops=of(up,'yes'),go=o.go||(r=>show('Inventory','Items',r.item)),open=(into,r,look='quiet')=>button(into,r.name,()=>go(r),look)
  const how=(x,r,below)=>r.path.length===1?(below?name+' '+r.path[0].label+' it':r.path[0].subject===id?name+' '+r.path[0].label+' it':r.path[0].label+' this'):'through '+[...new Set(r.path.flatMap(p=>[p.subject,p.target]))].filter(k=>k!==id&&k!==r.item).map(k=>x.names[k]).join(', ')
  function step(look=''){const el=add(list,'div','','hang '+look);add(el,'i').setAttribute('aria-hidden','true');return add(el,'div')}
- function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.name,r.devices),how(x,r,below)].filter(Boolean).join(' · '));if(o.go)addressFold(el,r.opens)}
+ function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.name,r.devices),how(x,r,below)].filter(Boolean).join(' · '));if(o.go)addressFold(el,r.opens,r.cdn)}
  function layer(x,l,below,total){
   const rows=l.rows.filter(r=>r.effect==='yes')
   if(rows.length<2||rows.length<=3&&total<=5)return rows.forEach(r=>single(x,r,below))
@@ -37,7 +38,12 @@ async function hangsOn(box,id,name,states,o={}){
  add(me,'small',stops.length?'If it stops, '+stops.length+(stops.length===1?' CI stops':' CIs stop')+' with it.':up.note)
  const needs=of(down,'yes');for(const l of [...down.layers])layer(down,l,true,needs.length)
  if(!needs.length)add(me,'small','What it needs itself is not recorded.','block')
- if(o.go)addressFold(me,up.opens)
+ if(o.go){
+  addressFold(me,up.opens,up.cdn)
+  // On the way in, the outermost first. The drawing has boxes and lines for it.
+  const front=of(down,'unclear').filter(r=>{const p=r.path.at(-1);return p.label==='routes to'&&p.subject===r.item}).sort((a,b)=>b.path.length-a.path.length)
+  if(front.length){const way=add(me,'small','Visitors arrive through ','waysin');front.forEach((r,i)=>{if(i)way.append(i===front.length-1?' and ':', ');open(way,r)})}
+ }
  o.tail?.(me);signs(box)
  // How the neighbours are comes from the live reading, a moment later.
  states.draw=all=>{for(const el of list.querySelectorAll('[data-item]')){const n=all.get(el.dataset.item);if(!n)continue;el.parentElement.dataset.state=n.state;el.parentElement.toggleAttribute('data-sure',!!n.sure);let said=el.querySelector('.is');said||=add(el.querySelector('small'),'span','','is');said.textContent=' · '+measure.words(n.says)}
