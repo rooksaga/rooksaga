@@ -827,7 +827,9 @@ async function answers(b){
  await visit(made.hub)
  // Nothing is lost: what stood on the page is one press away.
  for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text("'+title+'"))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
- await p.click('.itemhead button:text-is("More")');for(const text of ['Show on the map','Ideas or thanks'])want(await p.locator('.itemhead button:text-is("'+text+'")').isVisible(),text+' is missing behind More')
+ await p.click('.itemhead button:text-is("More")');want(await p.locator('.itemhead button:text-is("Ideas or thanks")').isVisible(),'Ideas or thanks is missing behind More');want(await p.locator('button:text-is("Show on the map")').count()===1,'has not one way to the map')
+ // The map opens at this CI with one press, and Back returns to it.
+ await p.click('.hit .headed button:text-is("Show on the map")');await p.locator('.walk [data-item="'+made.hub+'"],.layers .box.centre').first().waitFor();want((await p.evaluate(()=>location.hash)).startsWith('#map=item:'+made.hub),'the map does not open at this CI');await p.goBack();await p.locator('.hit').waitFor()
  // Where it stands comes from the machine below. It is said once, with a way there, and changed there.
  await p.evaluate(async({dome})=>{const save=async body=>(await api('/inventory',{reason:'Checked',...body,revision:(await api('/inventory')).revision})).ref
   const hall=await save({kind:'place',name:'Music hall',parent:''}),d=(await api('/inventory')).item[dome];await save({kind:'item',ref:dome,name:d.name,category:d.category,place:hall,fields:d.fields,reason:d.reason})
@@ -910,6 +912,15 @@ async function walk(b){
  // The websites of an application stand with it, closed. An address leads to it as well.
  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.club);const sites=p.locator('.walk .opens');await sites.waitFor();want(await sites.locator('summary').innerText()==='7 web addresses','counts the web addresses wrongly');await sites.locator('summary').click();want((await sites.locator('a').allInnerTexts()).includes('måne.example.org')&&(await sites.locator('a').evaluateAll(x=>x.map(a=>a.protocol))).every(x=>x==='https:'),'writes the web addresses wrongly');for(const x of await p.evaluate(look))say('Map · websites',x);await shot('sites-390')
  await p.locator('.walk>input').fill('måne.ex');await p.locator('.walk .results button:has-text("Walk album")').waitFor().catch(()=>want(false,'does not find an application by its address'));await p.locator('.walk>input').fill('')
+ // A connection that a tool reports waits on the map as well, so an empty picture explains itself.
+ const cable={subject:id.dome,subject_name:'Walk dome',target:id.gate,target_name:'Walk gate',name:'depends-on',label:'depends on',source:'Network plan',names:'Walk gate, port 4',why:'Walk gate, port 4',ask:'',ports:[4],instead_of:[],moves:[]}
+ await p.route('**/inventory/dots/'+id.dome,async r=>{const d=await (await r.fetch()).json();return r.fulfill({json:{...d,connections:[cable]}})});let sent=null
+ await p.route('**/inventory/connections',r=>{if(r.request().method()!=='POST')return r.continue();sent=r.request().postDataJSON();return r.fulfill({json:{done:1}})})
+ for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
+  await p.setViewportSize({width,height});await p.evaluate(k=>{staticFacts.forget();show('Map',{key:'item:'+k})},id.dome);const waits=p.locator('.walk .reports');await waits.locator('button:text-is("Accept")').waitFor().catch(()=>want(false,'does not show a reported connection on the '+name))
+  const text=await waits.innerText();want(['Reported, not confirmed yet · 1','depends on Walk gate','Network plan','port 4'].every(x=>text.includes(x)),'says too little about a reported connection: '+text);for(const x of await p.evaluate(look))say('Map · reported '+name,x);await shot('reported-'+width)
+ }
+ await p.locator('.walk .reports button:text-is("Accept")').click();await p.waitForTimeout(400);want(sent?.accept===true&&sent.pairs[0].target===id.gate,'does not save the accepted connection: '+JSON.stringify(sent));wrote=0;await p.unroute('**/inventory/dots/'+id.dome);await p.unroute('**/inventory/connections');await p.setViewportSize({width:390,height:844});await p.evaluate(()=>staticFacts.forget())
  // The mark is a word, too.
  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.box);await p.locator('.walk .hang.me .is').waitFor();want((await p.locator('.walk .hang.me').innerText()).includes('Works'),'does not say how the CI in the middle is')
  // Back returns, and the names on top lead back.

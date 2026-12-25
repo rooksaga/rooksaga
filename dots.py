@@ -13,7 +13,7 @@ keeps its address and its port. How a machine is right now is asked live and nev
 Nothing here changes the inventory. The tools are read after each check of a source, and when somebody opens a machine and the
 last reading is older than an hour."""
 from concurrent.futures import ThreadPoolExecutor
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 import logging
 import threading
 from datetime import datetime, timedelta, timezone
@@ -410,6 +410,8 @@ def summary(state, facts, key):
     result = {}
     for row in rows:
         entry = LIST[row["attribute"]]
+        if entry.get("helper"):
+            continue
         value = agreed(row["attribute"],readable(row["value"])) if isinstance(row["value"],str) else row["value"]
         if value == "":
             continue
@@ -449,10 +451,55 @@ def held(state, facts):
     return has
 
 
+def guests(state):
+    """The machines inside of others: host to what runs on it. And everything that has no cable of its own."""
+    from inventory import parents, retired
+    below = {}
+    for e in state["relation"].values():
+        if e["active"] and e["name"] == "runs-on" and not retired(state,e["target"]):
+            below.setdefault(e["target"],set()).add(e["subject"])
+    return below, set().union(*below.values()) | {k for k,i in state["item"].items() if {"Virtual machine","Container"} & set(parents(state["class"],i["category"]))}
+
+
+def through_hosts(state, has):
+    """A virtual machine is seen on the cable of its host. If all of them are seen at one place, that is the place of the host."""
+    below, inside = guests(state)
+    for name in [k for k,v in LIST.items() if v.get("through_host")]:
+        for host,on in below.items():
+            seen = [has[k][name] for k in on if name in has.get(k,{})]
+            if host not in inside and name not in has.get(host,{}) and len(seen) > 1 and len({tuple(sorted(s)) for s in seen}) == 1:
+                has.setdefault(host,{})[name] = seen[0]
+        for k in inside:
+            has.get(k,{}).pop(name,None)
+    return has
+
+
+def nets(has):
+    """Every address range that somebody has, the narrowest first."""
+    found = []
+    for key,own in has.items():
+        for text in own.get("address_range",{}):
+            try:
+                found.append((ip_network(str(text).strip(),strict=False),key))
+            except ValueError:
+                pass
+    return sorted(found,key=lambda n:-n[0].prefixlen)
+
+
+def around(ranges, text):
+    """The things whose range holds this address. Two of the same width are no answer, such as the same range in two houses."""
+    try:
+        address = ip_address(str(text).strip())
+    except ValueError:
+        return []
+    fits = [(net.prefixlen,key) for net,key in ranges if net.version == address.version and address in net]
+    return sorted({k for width,k in fits if width == fits[0][0]})
+
+
 def connections(state, facts):
     """Relationships that the tools report and nobody confirmed or refused yet, from what is stored. state is resolved."""
-    from inventory import RELATION_LABELS
-    has, said = held(state,facts), {}         # per machine what it has, and attribute and value to the machines that have it
+    from inventory import CATALOG, RELATION_LABELS, parents
+    has, said = through_hosts(state,held(state,facts)), {}         # per machine what it has, and attribute and value to the machines that have it
     for key,own in has.items():
         for name,values in own.items():
             for value in values:
@@ -461,26 +508,45 @@ def connections(state, facts):
     for e in state["relation"].values():
         if e["active"] or e.get("refused"):
             known.setdefault((e["subject"],e["name"]),{})[e["target"]] = e["active"]
-    result = []
+    result, ends, ranges = [], set(), nets(has)
+    lives = {}                                 # and the networks that a machine has an address in
     for name,entry in LIST.items():
         link = entry.get("connects")
         for key,own in has.items() if link else ():
-            for value,source in own.get(name,{}).items():
+            for full,source in own.get(name,{}).items():
+                value, _, port = full.partition(link["port_after"]) if "port_after" in link else (full,"","")
                 # The first attribute that somebody has decides, so a weaker sign never overrules a stronger one.
-                there = [k for k in next((said[a,value] for a in ([link["to"]] if isinstance(link["to"],str) else link["to"]) if (a,value) in said),()) if k != key]
+                if link.get("inside"):
+                    if CATALOG["classes"][link["of"]]["label"] not in parents(state["class"],state["item"][key]["category"]):
+                        continue
+                    there = around(ranges,value)
+                    lives.setdefault(key,set()).update(there)
+                else:
+                    there = [k for k in next((said[a,value] for a in ([link["to"]] if isinstance(link["to"],str) else link["to"]) if (a,value) in said),()) if k != key]
                 if len(there) > 1 and link.get("within"):
                     there = [k for k in there if set(has[k].get(link["within"],{})) & set(own.get(link["within"],{}))]
                 if len(there) != 1:
                     continue
                 start, end = (there[0],key) if link.get("starts_there") else (key,there[0])
                 before = known.get((start,link["as"]),{})
+                if "port_after" in link:
+                    ends.add(end)
                 if end not in before and not any((r["subject"],r["target"],r["name"]) == (start,end,link["as"]) for r in result):
                     shown = sorted(readable(v) for v,who in own.get(link.get("shows"),{}).items() if who == source)
                     names = ", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "")
                     result.append(dict(subject=start,subject_name=state["item"][start]["name"],target=end,target_name=state["item"][end]["name"],name=link["as"],
                                        label=RELATION_LABELS.get(link["as"],link["as"]),source=source,
-                                       why=names or f"{entry['label']} · {value}",names=names,ask=link.get("ask",""),
-                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list"))))
+                                       why=names or f"{entry['label']} · {value}",names=names,ask=link.get("ask",""),ports=[int(port)] if port else [],cable="port_after" in link,inside=bool(link.get("inside")),moves=[],
+                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list") and not {"port_after","inside"} & set(link))))
+    # Something else can be needed besides the switch. An older cable is known by its port, or because cables lead there. That it moved is asked where it was confirmed.
+    plugged = {e["subject"] for e in state["relation"].values() if e["active"] and e["name"] == "depends-on" and (e.get("ports") or e["target"] in ends)}
+    result = [c for c in result if not (c.pop("cable") and c["subject"] in plugged)]
+    # Another address in another network: the earlier network ends when the new one is accepted.
+    networks = {k for _,k in ranges}
+    for c in result:
+        if c.pop("inside"):
+            c["moves"] = sorted(t for t,on in known.get((c["subject"],c["name"]),{}).items() if on and t in networks-lives[c["subject"]])
+            c["instead_of"] = sorted(state["item"][t]["name"] for t in c["moves"])
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 
 
@@ -510,17 +576,19 @@ def more(facts):
 def settle(db, user, state, c, accept, target=""):
     """One reported connection, confirmed or refused. With target a person says that it leads somewhere else."""
     from inventory import Change, change
-    say = lambda to,action="",reason="":change(db,user,state,Change(revision=state["revision"],kind="relation",action=action,subject=c["subject"],target=to,name=c["name"],reason=reason),None)
+    say = lambda to,action="",reason="",ports=None:change(db,user,state,Change(revision=state["revision"],kind="relation",action=action,subject=c["subject"],target=to,name=c["name"],reason=reason),None,ports)
     if accept and c["name"] == "runs-on":
         # A machine runs on one host at a time. The earlier one ends, its history stays.
         for old in [e for e in state["relation"].values() if e["active"] and e["subject"] == c["subject"] and e["name"] == c["name"] and e["target"] != target]:
             say(old["target"],"undo",f"Moved, reported by {c['source']}")
+    for old in c["moves"] if accept else ():
+        say(old,"undo",f"Its address is in another network, reported by {c['source']}")
     if target:
         say(target,reason=f"Said by a person. {c['source']} reports {c['target_name']}")
     if target or not accept:
         say(c["target"],"refuse",f"Not right, although {c['source']} reports it")
     else:
-        say(c["target"],reason=f"Reported by {c['source']}: {c['why']}")
+        say(c["target"],reason=f"Reported by {c['source']}: {c['why']}",ports=c["ports"])
 
 
 def register_dots(app, identity, connect):

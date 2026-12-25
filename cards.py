@@ -135,7 +135,7 @@ def of_connections(found):
                            what="connection",question=f"“{c['subject_name']}” {c['label']} “{c['target_name']}”. Is that right?",says=" ".join(said),
                            by=c["source"],on=None,how=c["why"],doubt="",values=[],target=c["target"],sure=not c["instead_of"],
                            ends=dict(subject=c["subject"],subject_name=c["subject_name"],name=c["name"],label=c["label"],target=c["target"],target_name=c["target_name"]),
-                           instead_of=c["instead_of"]))
+                           instead_of=c["instead_of"],replaces=c["name"] == "runs-on" or bool(c["moves"])))
     return result
 
 

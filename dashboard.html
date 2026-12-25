@@ -1479,14 +1479,14 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(life(o)!=='retired'&&restartable(d,o))button(bar,'Can I restart it?',()=>show('Restart',id))
   // One main button. What is needed now and then stands behind the last one.
   const more=add(head,'div','','tools'),rest_=button(bar,'More',()=>{more.hidden=!more.hidden;rest_.setAttribute('aria-expanded',String(!more.hidden))});more.hidden=true;rest_.setAttribute('aria-expanded','false')
-  button(more,'Show on the map',()=>show('Graph',{key:'item:'+id}))
+  const onMap=()=>show('Graph',{key:'item:'+id});if(life(o)==='retired')button(more,'Show on the map',onMap)
   if(admin&&life(o)!=='retired'&&(()=>{let c=o.category;while(c){if(c==='Compute')return true;c=d.class[c].parent}})())button(more,'What is this for?',()=>whatFor(root,id,o.name,n=>go(page,n)))
   feedbackButton(more,'item',id,o.revision)
   // First the answers: how it is, what stops with it, its key facts, and what is missing. Below stands what explains them.
   const first=add(root,'div','','answers'),states={},editing={}
   if(life(o)!=='retired'){
    liveView(add(first,'section'),id,all=>{states.now=all;states.draw?.(all)})
-   const hit=add(first,'section','','hit');headed(hit,'Impact','impact','h2');hangsOn(hit,id,o.name,states)
+   const hit=add(first,'section','','hit');const title=headed(hit,'Impact','impact','h2');button(title,'Show on the map',onMap,'aside');hangsOn(hit,id,o.name,states)
    const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[],{name:path(d.place,o.place),through:o.through&&d.item[o.through].name,open:()=>show('Inventory','Items',o.through)})
    const last=add(first,'section'),gaps=add(last,'div'),owner=add(last,'div');headed(owner,'Ownership','owner','h2');gaps.hidden=owner.hidden=true
    const edit=part=>()=>{panel.open();editing.box.open=true;editing[part].focus()}
@@ -1505,7 +1505,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const name=k=>d.item[k].name,links=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&[r.subject,r.target].includes(id))
   const allFacts=card('All facts','attribute',(entries(o.resolved).length||'none')+' recorded');let box=card('Relationships','relationship',links.length||'none')
   // What a tool reports and nobody confirmed stands here too, so that it is not missing without a word.
-  const reportedLinks=add(box,'div');staticFacts(id,x=>{if(!reportedLinks.isConnected)return;reportedLinks.replaceChildren();if(!x.connections?.length)return;add(reportedLinks,'small','Reported, not confirmed yet · '+x.connections.length);for(const c of x.connections){const line=add(reportedLinks,'div','','reported');add(line,'strong',c.subject===id?c.label+' '+c.target_name:c.subject_name+' '+c.label+' this');sure(line,'observed',c.source);const said=add(line,'small');said.setAttribute('role','alert');if(admin){const row=add(line,'div','','tools'),run=accept=>async()=>{try{await api('/inventory/connections',{pairs:[{subject:c.subject,target:c.target,name:c.name}],accept});staticFacts.forget();go(page,accept?'Added: '+c.subject_name+' '+c.label+' '+c.target_name:'Noted. It is not suggested again.')}catch(e){said.textContent=e.message}};button(row,'Accept',run(true));button(row,'Not this',run(false))}}}).catch(()=>{})
+  reportedLinks(add(box,'div'),id,admin,said=>go(page,said))
   for(const [title,mine,other] of [['It needs','subject','target'],['It is needed by','target','subject']]){
    const rows=links.filter(r=>r[mine]===id).sort((a,b)=>(a.ports?.[0]||0)-(b.ports?.[0]||0)||name(a[other]).localeCompare(name(b[other])))
    if(!rows.length)continue

@@ -210,6 +210,45 @@ assert marked(noted,seen("address","192.0.2.5"),seen("address","192.0.2.9")) == 
 assert marked(noted,seen("mac","02:00:00:00:00:06"),seen("domains","b.example.org")) == {} and marked(one(),seen("address","192.0.2.9")) == {}
 print("PASS from MAC address to IP address, port and domain names, each with its source, kept while a machine is off")
 
+# Who is plugged in where. A cable that a tool sees is suggested as "depends on", with the port, for every tool and every kind of device.
+plug = lambda n,name,to="",**f:row("switches",mac(n),name,mac=mac(n),**f,**(dict(cable_end=to,plugged_into="Named by the tool, port 9") if to else {}))
+gate, hub, far, quiet, split, store = (save("item",name=n,category=c,fields=f) for n,c,f in (("Garden gateway","Network device",dict(mac=mac(32))),("Garden switch","Network device",dict(mac=mac(33))),
+    ("Garden access point","Network device",dict(mac=mac(34))),("Quiet host","Host",{}),("Split host","Host",{}),("Garden storage","Host",dict(mac=mac(35)))))
+inside = {n:save("item",name=f"Garden machine {n}",category="Virtual machine",fields=dict(mac=mac(n))) for n in (40,41,42,43)}
+for n,host in ((40,quiet),(41,quiet),(42,split),(43,split)): save("relation",subject=inside[n],target=host,name="runs on")
+save("relation",subject=far,target=store,name="depends on")
+garden = Tool("Garden plan",dict(switches="is"),plug(32,"gate"),plug(33,"hub",mac(32)+"/10"),plug(34,"far",mac(32)+"/1"),plug(35,"store",mac(33)),
+    plug(40,"a",mac(33)+"/4"),plug(41,"b",mac(33)+"/4"),plug(42,"c",mac(33)+"/5"),plug(43,"d",mac(33)+"/6"))
+with patch.object(integrations,"REGISTRY",dict(garden=garden)), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+    again = lambda:dots.refresh(connect,tenant)
+    asks = lambda:{(c["subject"],c["target"]):c for c in call("GET","/inventory/connections")["connections"] if c["name"] == "depends-on"}
+    answer = lambda pair,accept:call("POST","/inventory/connections",dict(pairs=[dict(subject=pair[0],target=pair[1],name="depends-on")],accept=accept))
+    again(); found = asks()
+    # A machine inside a host has no cable. The host has it if all of its machines are seen at one place, and nobody guesses if they are not.
+    assert set(found) == {(hub,gate),(far,gate),(store,hub),(quiet,hub)}, [(c["subject_name"],c["target_name"]) for c in found.values()]
+    assert found[far,gate]["ports"] == [1] and found[quiet,hub]["ports"] == [4] and found[store,hub]["ports"] == [] and found[far,gate]["names"] == "Named by the tool, port 9" and found[far,gate]["instead_of"] == []
+    told = call("GET","/inventory/dots/"+far); assert [c["target"] for c in told["connections"]] == [gate] and "cable_end" not in {f["attribute"] for f in told["facts"]} and mac(32) not in json.dumps(told["facts"]), told
+    answer((far,gate),True); answer((hub,gate),True); answer((store,hub),False)
+    edges = {(e["subject"],e["target"]):e for e in call("GET","/inventory")["relation"].values() if e["active"]}
+    assert edges[far,gate]["ports"] == [1] and edges[far,store]["name"] == "depends-on" and (store,hub) not in edges and set(asks()) == {(quiet,hub)}
+    stops = lambda k:{r["item"] for l in call("GET","/inventory/layers/"+k+"?way=affects")["layers"] for r in l["rows"] if r["effect"] == "yes"}
+    assert {far,hub} <= stops(gate) and quiet not in stops(gate)
+    answer((quiet,hub),True); assert {far,hub,quiet,inside[40],inside[41]} <= stops(gate), "what hangs on the switch stops with the gateway"
+    # A cable that was moved is asked where it was confirmed, and never here a second time.
+    garden.rows = [*garden.rows[:2],plug(34,"far",mac(33)+"/2"),*garden.rows[3:]]; again(); assert asks() == {}, asks()
+    # A machine lives in the network whose range holds its address. The narrowest one counts, and the same range in two houses says nothing.
+    lawn, pond, wide, twin1, twin2 = (save("item",name=n,category="Network segment",fields=dict(address_range=r)) for n,r in (("Lawn","198.51.100.0/25"),("Pond","198.51.100.128/25"),("All of the garden","198.51.100.0/24"),("House one","203.0.113.0/24"),("House two","203.0.113.0/24")))
+    lamp, lost, server = (save("item",name=n,category="Host",fields=dict(address=a)) for n,a in (("Lawn lamp","198.51.100.7"),("Lost lamp","203.0.113.9"),("Name only","lamp.example.org")))
+    sign = save("item",name="Garden site",category="Software instance",fields=dict(address="198.51.100.8"))
+    assert set(asks()) == {(lamp,lawn)} and asks()[lamp,lawn]["why"] == "Address · 198.51.100.7", asks()
+    answer((lamp,lawn),True); assert lamp in stops(lawn) and asks() == {}
+    # Another address: the new network is suggested, and accepting it ends the old one. What else it needs stays.
+    save("relation",subject=lamp,target=store,name="depends on"); save("item",ref=lamp,name="Lawn lamp",category="Host",fields=dict(address="198.51.100.200"))
+    assert asks()[lamp,pond]["instead_of"] == ["Lawn"]; answer((lamp,pond),True)
+    assert lamp in stops(pond) and lamp not in stops(lawn) and lamp in stops(store) and asks() == {}
+print("PASS a machine lives in the network that holds its address, and moves with it")
+print("PASS a cable is suggested as a connection with its port, for a host through its machines, and never for a machine inside")
+
 # No tool has a name in the part that connects them, on the server and on the page.
 for name in ("dots.py","live.js"):
     text = open(name).read().casefold(); assert not [w for w in ("proxmox","unifi","node64","ansible","pve_") if w in text], name

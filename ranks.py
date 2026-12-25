@@ -130,7 +130,7 @@ def attributes(state, facts, on, category):
                 seen[field][source] += 1
     reported = set(rows)
     for field,row in LIST.items():
-        if not row.get("product") and not row.get("replaced_by") and row["kind"] != "state":
+        if not row.get("product") and not row.get("helper") and not row.get("replaced_by") and row["kind"] != "state":
             fresh(field)
     for field,r in rows.items():
         there = can.get(field,{})

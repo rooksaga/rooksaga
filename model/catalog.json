@@ -251,7 +251,13 @@
       ],
       "identifies": "place",
       "glance": 1,
-      "form": "place"
+      "form": "place",
+      "connects": {
+        "as": "depends-on",
+        "to": "address_range",
+        "inside": true,
+        "of": "compute"
+      }
     },
     "serial": {
       "label": "Serial number",
@@ -561,6 +567,21 @@
       ],
       "glance": 3,
       "through_host": true
+    },
+    "cable_end": {
+      "label": "Cable leads to",
+      "type": "string",
+      "meaning": "Network address of the device at the other end of the cable, and after a slash the number of the port there",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "through_host": true,
+      "helper": true,
+      "connects": {
+        "as": "depends-on",
+        "to": "mac",
+        "shows": "plugged_into",
+        "port_after": "/"
+      }
     },
     "network": {
       "label": "Network",

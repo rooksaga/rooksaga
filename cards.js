@@ -29,7 +29,7 @@ function valuesTable(el,card,edit){
 function endsOf(el,card){
  const e=card.ends,box=add(el,'div','','join')
  add(box,'b',e.subject_name);add(box,'span',e.label+' →');add(box,'b',e.target_name)
- if(card.instead_of.length)add(el,'p','Recorded now: '+card.instead_of.join(', ')+(e.name==='runs-on'?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
+ if(card.instead_of.length)add(el,'p','Recorded now: '+card.instead_of.join(', ')+(card.replaces?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
 }
 function whoSays(el,card){
  add(el,'p',['Says '+card.by+(card.on?', '+measure.date(card.on):''),card.how].filter(Boolean).join(' · ')+(/[.?]$/.test(card.how||'')?'':'.'),'who')
