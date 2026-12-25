@@ -1254,10 +1254,11 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(shapes)addPanel(root,kind==='place'?'Add location':'Add class',box=>node(box))
   if(kind==='place'&&admin)whereTheyStand(add(root,'div'),text=>go(page,text)).catch(()=>{})
   // A tree stands as a tree. Each row says how much is there, with everything below it.
-  const mine=id=>entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id&&life(v)!=='retired'),below=id=>entries(tree).filter(([,v])=>(v.parent||'')===id).sort((a,b)=>a[1].name.localeCompare(b[1].name)),count=id=>mine(id).length+below(id).reduce((n,[k])=>n+count(k),0)
+  const mine=id=>entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id&&life(v)!=='retired'),below=id=>entries(tree).filter(([,v])=>(v.parent||'')===id).sort((a,b)=>(kind==='place')*((a[0]==='outside')-(b[0]==='outside'))||a[1].name.localeCompare(b[1].name)),count=id=>mine(id).length+below(id).reduce((n,[k])=>n+count(k),0)
   const branch=(at,id)=>{for(const [k,v] of below(id)){entry(at,k,v);if(below(k).length)branch(add(at,'div','','branch'),k)}}
   function entry(at,id,o){
    const box=fold(at,o.name),n=count(id);add(box.firstChild,'small',[kind==='place'?o.category:'',n?n+(n===1?' CI':' CIs'):'empty'].filter(Boolean).join(' · '),'inside')
+   if(kind==='place'&&id==='outside')add(box,'p','Built in, for what somebody else runs, such as an e-mail provider. Choose it as the location of such a CI. Rooksaga never guesses it, because from the outside a forgotten location looks the same.')
    if(kind==='class')explain(box,classGuide(id))
    if(kind==='class')button(box,'All attributes and who fills them',()=>{classAt=id;show('Inventory','Field sources')})
    contextDocs(box,d,docs,kind,id)

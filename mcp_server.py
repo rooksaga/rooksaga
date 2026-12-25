@@ -425,7 +425,7 @@ def build(connect):
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. What runs on something else stands where that stands, so name only the host and never its virtual machines or programs. One yes saves all of it. "
-          "Read list_choices first: it has the locations that exist and the rules of this place. If a rule says where something is, give its ID as rule. list_gaps with kind unplaced has the devices without one, with their addresses. What no rule answers, ask your person once, such as which network is where. Never conclude it from a name or an address alone.",True,card=("model","app"))
+          "Read list_choices first: it has the locations that exist and the rules of this place. If a rule says where something is, give its ID as rule. list_gaps with kind unplaced has the devices without one, with their addresses. What no rule answers, ask your person once, such as which network is where. The built-in location Outside is for what somebody else runs, such as an e-mail provider, and your person says so first. Never conclude it from a name or an address alone.",True,card=("model","app"))
     async def propose_locations(ctx:Context, reason:str, evidence:str, places:list[locations.Location]|None=None, there:list[locations.There]|None=None, rule:str="") -> dict:
         def work(c):
             if len(places or []) > 30 or len(there or []) > locations.MOST:

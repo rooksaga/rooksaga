@@ -1052,6 +1052,36 @@ async function lists(b){
  }
 }
 // The numbers on the boxes of the map, and the list that each of them opens.
+// The map of one location: by day and night, with the keyboard, and on a small phone.
+async function placed(b){
+ for(const kind of ['desk','night','phone','small']){
+  const p=await open(b,kind),T='Place '+kind+' ',want=(ok,text)=>{if(!ok)say('Location '+kind,text)},shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/place-'+n+'-'+kind+'.png'})
+  const id=await p.evaluate(async T=>{
+   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
+   const place=(name,parent='')=>save({kind:'place',name:T+name,parent}),item=(name,category,place='')=>save({kind:'item',name:T+name,category,place}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
+   const hill=await place('hill'),dome=await place('dome',hill),cellar=await place('cellar'),lens=await item('lens','Host',dome),tape=await item('tape','Host',cellar),post=await item('post','Technical service','outside'),lost=await item('lost','Host'),player=await item('player','Software instance'),show_=await item('show','Business service')
+   await link(player,'runs-on',lens);await link(player,'depends-on',tape);await link(player,'depends-on',post);await link(show_,'depends-on',player);return {hill,dome,cellar,lens,tape,post,lost,player,show:show_}
+  },T)
+  const box=n=>p.locator('.layers .box[data-key="item:'+id[n]+'"]'),pick=p.locator('.atplace select'),said=p.locator('.atplace [role=status]'),pale=n=>box(n).evaluate(b=>b.matches('.away'))
+  const all=async()=>{await p.waitForFunction(()=>document.querySelector('.layers .box'));for(const more=p.locator('.layer>.quiet:visible');await more.count();)await more.first().click()}
+  await p.evaluate(()=>{history.replaceState(null,'','#map=start');mapState=null;show('Map')});await pick.waitFor();await all()
+  want(await box('lens').locator('.standsat').innerText()===T+'dome'&&await box('post').locator('.standsat').innerText()==='Outside'&&!await box('lost').locator('.standsat').count(),'does not name the location in a box while all are shown')
+  const names=await pick.locator('option').allInnerTexts();want(names[0]==='All locations'&&names.at(-1).startsWith('Location missing · ')&&names.at(-2).startsWith('Outside · ')&&names.some(n=>n===T+'hill / '+T+'dome · 3'),'offers other locations: '+names.join(', '))
+  // With the keyboard, and the focus stays on the choice.
+  await pick.focus();await pick.selectOption(id.hill);await said.filter({hasText:'3 CIs here, and 2 elsewhere that they need'}).waitFor({timeout:6000}).catch(async()=>want(false,'does not say how many are here: '+await said.innerText()));await all()
+  want(!await pale('lens')&&!await pale('show')&&await pale('tape')&&await pale('post')&&!await box('lost').count(),'shows the wrong CIs for a location');want(!await p.locator('.layers .standsat').count(),'names the location although only one is shown');want(await pick.evaluate(e=>e===document.activeElement),'loses the focus after the choice')
+  const hash=await p.evaluate(()=>location.hash);want(hash.includes('at='+id.hill)&&!hash.toLowerCase().includes('hill'),'keeps no address, or one with a name: '+hash);for(const x of await p.evaluate(look))say('Location '+kind,x);await p.evaluate(axe);for(const v of await p.evaluate(async()=>(await axe.run()).violations.map(v=>v.id+' '+v.nodes[0].target)))say('Location '+kind,v);await shot('chosen')
+  // Walking on keeps the location, Back and a new window too.
+  await box('show').locator('.press').or(p.locator('button.box[data-key="item:'+id.show+'"]')).first().click();await p.locator('main h1:text-is("Around '+T+'show")').waitFor();if(kind==='desk'||kind==='night'){await box('tape').waitFor();want(await pale('tape')&&await pale('post')&&!await pale('lens')&&!await pale('player'),'does not keep the location around a CI');for(const x of await p.evaluate(look))say('Location around '+kind,x);await shot('around')}else want(!await pick.count(),'offers a choice around a CI on a phone, where it changes nothing')
+  await p.goBack();await p.waitForFunction(k=>document.querySelector('.atplace select')?.value===k,id.hill,{timeout:6000}).catch(()=>want(false,'Back forgets the location'))
+  const other=await p.context().newPage();await other.goto(url+'/'+hash,{waitUntil:'networkidle'});await other.waitForFunction(k=>document.querySelector('.atplace select')?.value===k,id.hill,{timeout:6000}).catch(()=>want(false,'the address does not open the location'));await other.close()
+  // Outside is no gap, and a gap is not outside.
+  await pick.selectOption('outside');await said.filter({hasText:' here'}).waitFor();await all();want(await box('post').count()===1&&!await box('lost').count()&&!await box('lens').count(),'mixes up what is outside');await pick.selectOption('missing');await said.filter({hasText:'without a location'}).waitFor();await all();want(await box('lost').count()===1&&!await box('post').count(),'mixes up what has no location')
+  await pick.selectOption('');await p.waitForFunction(()=>document.querySelector('.layers .standsat'));want(!(await p.evaluate(()=>location.hash)).includes('at='),'keeps the location in the address after all were chosen')
+  if(kind==='desk'){await p.evaluate(()=>show('Inventory','Locations'));const row=p.locator('main details:has(>summary:has-text("Outside"))').last();await row.locator('summary').first().click();want(/never guesses/.test(await row.innerText())&&!await row.locator('button:has-text("Save changes")').count(),'does not explain the built-in location, or lets somebody change it')}
+  await p.close()
+ }
+}
 async function counted(b){
  for(const kind of ['desk','night']){
   const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Counts '+kind,text)},T='Count '+kind+' ',shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/counts-'+n+'-'+kind+'.png'})
@@ -1269,7 +1299,7 @@ async function writtenFind(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await lists(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

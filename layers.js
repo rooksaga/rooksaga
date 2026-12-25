@@ -47,7 +47,7 @@ function addressBox(list,r,press){
 // Layers of boxes. o.press: what a press does. o.count: what a press on a number does, and without it the number of CIs stands in words. o.most: how many of a layer stand there at once. Returns how to put them in order again.
 function layerBoxes(box,layers,o){
  const all=layers.map(l=>{
-  const el=add(box,'section','','layer');el.dataset.group=l.group;if(l.most)el.classList.add('plugs');add(add(el,'h2',l.name),'small',' · '+l.rows.reduce((n,r)=>n+(r.of?webNames(r.of.opens).length:1),0))
+  const el=add(box,'section','','layer');el.dataset.group=l.group;if(l.most)el.classList.add('plugs');const own=l.rows.filter(r=>!r.away).reduce((n,r)=>n+(r.of?webNames(r.of.opens).length:1),0),title=add(el,'h2',l.name);if(own)add(title,'small',' · '+own)
   const list=add(el,'div','','boxes'),more=button(el,'',()=>{whole=true;show_();o.moved?.()},'quiet');let whole=false
   let level=l.rows[0]?.level
   for(const r of l.rows){
@@ -56,10 +56,10 @@ function layerBoxes(box,layers,o){
    const names=o.opens?[]:webNames(r.opens||[])
    const key='item:'+r.item,device=!o.count&&r.devices?.length,paid=(r.contracts||[]).filter(c=>c.due),counted=o.count&&Object.values(COUNTS).some(c=>c.of(r)),own=device||paid.length||counted
    // A box with a device, a contract or a number leads to several places, so it holds several buttons. The first one lies under everything and is as large as the box.
-   const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??''
+   const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??'';b.classList.toggle('away',!!r.away)
    // The ports in use stand on the upper edge, and each cable ends at its number.
    if(r.ports?.length){b.classList.add('switch');const all=add(b,'span','','ports');all.setAttribute('aria-hidden','true');for(const n of r.ports)add(all,'span',String(n)).dataset.port=n}
-   icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''))
+   icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''));if(o.at&&r.at)add(b,'small',r.at,'standsat')
    if(counted)counts(b,r,key,o.count)
    if(device||paid.length||r.stops&&!o.count||r.outages||names.length){const told=add(b,'span','','told');if(r.stops&&!o.count)tell(told,'stops',COUNTS.impact.words(r.stops));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
@@ -156,10 +156,10 @@ function notDrawn(box,name,left,go){
 async function chainInLayers(box,g,key,edges,o){
  const wait=add(box,'p','Loading…');wait.setAttribute('role','status')
  const id=key.slice(5);let up,down
- try{[up,down]=await Promise.all(['affects','needs'].map(way=>api('/inventory/layers/'+encodeURIComponent(id)+'?way='+way)))}catch(e){failed(wait,e);return}
+ try{[up,down]=await Promise.all(['affects','needs'].map(way=>api('/inventory/layers/'+encodeURIComponent(id)+'?way='+way+(o.at?'&place='+encodeURIComponent(o.at):''))))}catch(e){failed(wait,e);return}
  if(!box.isConnected)return
- wait.remove()
- const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',stops:up.stops,outages:up.outages}]])
+ wait.remove();const said=o.places(up);if(said&&up.place)said.textContent='What stands elsewhere is drawn paler.'
+ const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',at:up.at,stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
  rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,articles:up.articles,plugged:up.plugged})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
@@ -192,7 +192,7 @@ async function chainInLayers(box,g,key,edges,o){
  add(box,'p',stops?'If '+up.name+' stops, '+stops+(stops===1?' CI stops':' CIs stop')+' with it.':up.note)
  const map=add(box,'div','','layers wired'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
  const lines=svg(map,'svg',{class:'lines'}),defs=svg(lines,'defs',{}),paths=svg(lines,'g',{});for(const id of ['arrow','arrow-open'])svg(svg(defs,'marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'}),'path',{d:'M0 0L10 5L0 10z'})
- const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,opens:true,most:o.most,press:o.press,count:o.count,moved:()=>draw(),
+ const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,at:!up.place,opens:true,most:o.most,press:o.press,count:o.count,moved:()=>draw(),
   box(b,r){boxes.set('item:'+r.item,b);b.classList.toggle('centre',r.item===id);if(r.item===id)b.setAttribute('aria-current','true');b.classList.toggle('open',r.effect==='unclear')
    // Who looks at a box sees which lines are its own.
    for(const [on,off] of [['pointerenter','pointerleave'],['focusin','focusout']]){b.addEventListener(on,()=>only('item:'+r.item));b.addEventListener(off,()=>only(''))}}})

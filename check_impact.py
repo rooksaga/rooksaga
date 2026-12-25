@@ -157,6 +157,29 @@ planned = save("item",name="New album",category="Technical service",life="planne
 link(planned,"depends on",lonely)
 assert ask(lonely)["affected"][0]["state"] == "planned"
 
+# One location of the map: what is there, and what it needs from elsewhere. A service is where the things are that it needs.
+hill = save("place",name="Hill"); dome = save("place",name="Dome",parent=hill); cellar = save("place",name="Cellar")
+def at(name, category, place=""):
+    return save("item",name=name,category=category,place=place)
+def shown(place):
+    d = client.get("/inventory/landscape",params=dict(place=place)).json()
+    return d, {r["name"]:r["away"] for l in d["layers"] for r in l["rows"]}
+lens, tape, post, forgotten = at("Lens box","Host",dome), at("Tape box","Host",cellar), at("Pigeon mail","Technical service","outside"), at("Lost box","Host")
+stars, letters, app_ = item("Star show","Business service"), item("Letters","Business service"), item("Star player","Software instance")
+link(app_,"runs on",lens); link(app_,"depends on",tape); link(app_,"depends on",post); link(stars,"depends on",app_); link(letters,"depends on",post)
+state = client.get("/inventory").json(); where = {k:state["item"][k]["where"] for k in (app_,stars,letters,post,forgotten)}
+assert where == {app_:[dome],stars:[dome],letters:["outside"],post:["outside"],forgotten:[]}, where
+d, rows = shown(hill); assert rows["Lens box"] is rows["Star player"] is rows["Star show"] is False and rows["Tape box"] is rows["Pigeon mail"] is True and not {"Letters","Lost box"} & set(rows), rows
+assert all(not any(a["away"] and not b["away"] for a,b in zip(l["rows"],l["rows"][1:])) for l in d["layers"]), "what is needed from elsewhere stands last"
+places = {p["id"]:p for p in d["places"]}; assert places[hill]["n"] == places[dome]["n"] == 3 and places[dome]["name"] == "Hill / Dome" and places[cellar]["n"] == 1 and places["outside"]["n"] == 2 and d["places"][-1]["name"] == "Location missing"
+_, rows = shown("outside"); assert rows == {"Pigeon mail":False,"Letters":False}, rows
+_, rows = shown("missing"); assert rows["Lost box"] is False and not any(rows.values()) and not {"Letters","Pigeon mail","Star show"} & set(rows) and len(rows) == places["missing"]["n"], rows
+d, rows = shown("gone"); assert d["place"] == "" and not any(rows.values()) and {"Lost box","Lens box","Letters"} <= set(rows)
+boxes = {r["name"]:r["at"] for l in d["layers"] for r in l["rows"]}; assert (boxes["Lens box"],boxes["Star show"],boxes["Letters"],boxes["Lost box"]) == ("Dome","Dome","Outside","")
+chain = client.get("/inventory/layers/"+stars,params=dict(way="needs",place=dome)).json(); assert chain["place"] == dome and {r["name"]:r["away"] for l in chain["layers"] for r in l["rows"]} == {"Star player":False,"Lens box":False,"Tape box":True,"Pigeon mail":True}
+# “Outside” is built in. Nobody renames it, and nothing lies inside of it.
+save("place",422,ref="outside",name="Abroad"); save("place",422,name="Far away",parent="outside")
+
 client.auth = ("visitor",token)
 assert ask(host)["affected"] == answer["affected"]
 client.auth = ("guest",token)

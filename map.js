@@ -14,7 +14,8 @@ function fingerprint(text){
 const nodeToken=key=>/^[a-z]+:[0-9a-f-]{32,64}$/.test(key)?key:'h'+fingerprint(key)
 // A list beside the map is named by its kind and the ID of its CI.
 const selectionToken=x=>x.type!=='edge'?nodeToken(x.id):'e'+fingerprint(x.id)
-const freshState=centre=>({centre,selected:null})
+// at: the location that is chosen on the map. It stays while somebody walks on.
+const freshState=(centre,at='')=>({centre,at,selected:null})
 
 function mapExplorer(body,g,requested,parts){
  // What a source said stands with the fact it belongs to, and the class stands in each box. As boxes of their own they would hide what depends on what.
@@ -25,7 +26,7 @@ function mapExplorer(body,g,requested,parts){
  function fromAddress(){
   const wanted=new URLSearchParams(location.hash.slice(1))
   if(!wanted.has('map'))return null
-  const centre=keys.find(k=>nodeToken(k)===wanted.get('map')),next=freshState(centre||''),sel=wanted.get('sel')
+  const centre=keys.find(k=>nodeToken(k)===wanted.get('map')),next=freshState(centre||'',wanted.get('at')||''),sel=wanted.get('sel')
   if(sel){
    const node=keys.find(k=>nodeToken(k)===sel),edge=edges.find(e=>'e'+fingerprint(edgeID(e))===sel)
    next.selected=edge?{type:'edge',id:edgeID(edge)}:{type:'node',id:node||sel}
@@ -41,7 +42,7 @@ function mapExplorer(body,g,requested,parts){
   else enter('',entry?.map||fromAddress()||mapState,entry?.n||0,false)
  }
  // The address carries only record identifiers or fingerprints, never names.
- const address=s=>'#map='+(s.centre?nodeToken(s.centre):'start')+(s.selected?.type==='list'?'&list='+s.selected.of:'')+(s.selected?'&sel='+selectionToken(s.selected):'')
+ const address=s=>'#map='+(s.centre?nodeToken(s.centre):'start')+(s.at?'&at='+encodeURIComponent(s.at):'')+(s.selected?.type==='list'?'&list='+s.selected.of:'')+(s.selected?'&sel='+selectionToken(s.selected):'')
  mapWalk(root,g,{nodes,edges,keys,name,label,fromAddress,begin,address},parts)
 }
 addEventListener('popstate',e=>{

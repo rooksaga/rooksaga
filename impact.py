@@ -4,7 +4,7 @@ An empty list is easily read as "safe to switch off". So every answer says how m
 from typing import Literal
 
 from care import state_of
-from inventory import GUIDE, RELATION_LABELS, parents, retired
+from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired
 
 # yes: if the second item fails, the first one is affected. no: it is not. unclear: it depends, a person must check.
 SPREAD = GUIDE["failure"]["relationships"]
@@ -82,7 +82,8 @@ def layer_of(state, category):
 
 def whereabouts(state):
     """Where each CI is, for the filter of a list. What stands somewhere, on its own or through what it runs on, is there (see stands() in inventory).
-    A service stands nowhere itself. It is wherever something is that it needs, so it can be in several places."""
+    A service stands nowhere itself. It is wherever something is that it needs, so it can be in several places. Almost everything needs
+    something from outside, so that counts only if nothing needed stands at a place of one's own."""
     below, found = {}, {}
     for edge in state["relation"].values():
         if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["target"]):
@@ -100,8 +101,47 @@ def whereabouts(state):
                     where.add(state["item"][other]["place"])
                 else:
                     queue.append(other)
-        found[ref] = sorted(where)
+        found[ref] = sorted(where-{OUTSIDE} or where)
     return found
+
+
+NOWHERE = "missing"
+
+
+def spots(state, where, refs):
+    """The locations to choose from on the map, each with how many CIs are there or further inside, and at the end those without one."""
+    count = {}
+    for ref in refs:
+        for key in {p for w in where[ref] for p in parents(state["place"],w)} or {NOWHERE}:
+            count[key] = count.get(key,0)+1
+    path = lambda k:" / ".join(state["place"][p]["name"] for p in reversed(list(parents(state["place"],k))))
+    named = [dict(id=k,name="Location missing" if k == NOWHERE else path(k),n=n) for k,n in count.items()]
+    return sorted(named,key=lambda p:(p["id"] == NOWHERE,p["id"] == OUTSIDE,p["name"].casefold(),p["id"]))
+
+
+def here(state, where, place):
+    """What is at this location or further inside of it."""
+    return {k for k,at in where.items() if (not at if place == NOWHERE else any(place in parents(state["place"],w) for w in at))}
+
+
+def standing(state, where, ref):
+    """The location in the box of a CI, in few words."""
+    at = where[ref]
+    return "" if not at else state["place"][at[0]]["name"] if len(at) == 1 else f"{len(at)} locations"
+
+
+def needed_by(state, refs):
+    """Everything that must work for these CIs, through any number of steps, without the CIs themselves."""
+    below = {}
+    for e in state["relation"].values():
+        if e["active"] and SPREAD.get(e["name"]) == "yes" and not retired(state,e["target"]):
+            below.setdefault(e["subject"],set()).add(e["target"])
+    seen, queue = set(refs), list(refs)
+    for key in queue:
+        for other in below.get(key,set())-seen:
+            seen.add(other)
+            queue.append(other)
+    return seen-set(refs)
 
 
 def in_order(found):
@@ -118,12 +158,17 @@ def plugged(state):
     return {k:sorted(v,key=lambda p:(p["name"].casefold(),p["item"])) for k,v in found.items()}
 
 
-def landscape(state, outages=None, opens=None, devices=None, contracts=None, articles=None):
-    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is, which contracts pay for it and which articles explain it."""
-    found, stops = {}, hanging(state)
+def landscape(state, outages=None, opens=None, devices=None, contracts=None, articles=None, place=""):
+    """With a location: what is there, and what it needs from elsewhere, marked as away. Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is, which contracts pay for it and which articles explain it."""
+    found, stops, where = {}, hanging(state), whereabouts(state)
+    there = here(state,where,place) if place else None
+    # A list of gaps is no picture of a location, so nothing else stands beside it.
+    away = needed_by(state,{k for k in there if not retired(state,k)}) if place and place != NOWHERE else set()
     for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
-        if not retired(state,key):
-            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[])))
+        if not retired(state,key) and (there is None or key in there or key in away):
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[]),at=standing(state,where,key),away=key in away))
+    for rows in found.values():
+        rows.sort(key=lambda r:r["away"])
     return in_order(found)
 
 
@@ -208,7 +253,7 @@ def hanging(state):
     return count
 
 
-def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None):
+def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None, place=""):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items, left = state["item"], {}
     if way == "affects":
@@ -228,14 +273,15 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     found = {}
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
-    order, stops, sockets = {"yes":0,"unclear":1,"no":2}, hanging(state), plugged(state)
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]))
+    order, stops, sockets, where = {"yes":0,"unclear":1,"no":2}, hanging(state), plugged(state), whereabouts(state)
+    there = here(state,where,place) if place else None
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there)
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
     # Named and not drawn, so that nobody misses it and nobody takes it for something that is needed.
     beside_it = sorted((dict(item=k,name=items[k]["name"],part=items[p[-1][1]["subject"]]["name"],whole=items[p[-1][1]["target"]]["name"]) for k,p in left.items() if k not in {r["item"] for r in rows}),key=lambda x:(x["name"].casefold(),x["item"]))
-    return dict(item=ref,name=items[ref]["name"],way=way,note=note,left=beside_it,revision=state["revision"],names=names,
+    return dict(item=ref,places=spots(state,where,[k for k in items if not retired(state,k)]),place=place,name=items[ref]["name"],way=way,note=note,left=beside_it,revision=state["revision"],names=names,
                 layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref),
                 layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 
@@ -244,6 +290,10 @@ def register_impact(app, identity, connect):
     from fastapi import Depends, HTTPException
     from integrations import manager
     from inventory import snapshot
+
+    def known(state, place):
+        # A location that is gone chooses nothing, so that an old address still opens the map.
+        return place if place == NOWHERE or place in state["place"] else ""
     from dots import opened, stored
     from outages import often
     from owned import behind, paid, records, today_of, uses
@@ -251,11 +301,12 @@ def register_impact(app, identity, connect):
     from quality import explaining
 
     @app.get("/inventory/landscape")
-    def everything(user=Depends(identity)):
+    def everything(place:str="",user=Depends(identity)):
         with connect() as db:
             state = snapshot(db,user.tenant)
             things, used = records(db,user.tenant), uses(db,user.tenant)
-            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state)))
+            where, place = whereabouts(state), known(state,place)
+            return dict(place=place,places=spots(state,where,[k for k in state["item"] if not retired(state,k)]),layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state),place))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -266,7 +317,7 @@ def register_impact(app, identity, connect):
         return impact(state,ref)
 
     @app.get("/inventory/layers/{ref}")
-    def around(ref:str,way:Literal["needs","affects"]="needs",user=Depends(identity)):
+    def around(ref:str,way:Literal["needs","affects"]="needs",place:str="",user=Depends(identity)):
         with connect() as db:
             state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
             things, used, ways = records(db,user.tenant), uses(db,user.tenant), told(db,user.tenant,state)
@@ -274,4 +325,4 @@ def register_impact(app, identity, connect):
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
         opens = opened(state,facts)
-        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles)
+        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place))
