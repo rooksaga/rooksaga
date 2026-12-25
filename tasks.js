@@ -190,7 +190,7 @@ async function tasksView(root,note='',choice={}){
   // Of a task with many answers each answer is a step of its own.
   const steps=now.filter(t=>t.kind!=='question').flatMap(t=>t.cards?t.cards.map(c=>[t.key+'|'+c.id,{...t,cards:[c],title:c.question.replace(/ Is that right\?$/,'')}]):[[t.key,t]])
   const past=choice.past||[],left=steps.filter(([k])=>!past.includes(k)),asked=now.some(t=>t.kind==='question'),heading=$('main>h1')
-  body.replaceChildren();body.className='oneway';$('main>.about')?.remove()
+  body.replaceChildren();body.className='oneway';for(const x of document.querySelectorAll('main>.about,main>.pages'))x.remove()
   if(heading)heading.textContent=left.length?left.length===1?'The last one':left.length+' to go':past.length&&steps.length?'That was the last one':asked?'Some questions for you':'Nothing waits for you'
   if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}))
   if(left.length){
