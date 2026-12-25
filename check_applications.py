@@ -78,7 +78,7 @@ jobs = lambda:[t for t in call("GET","/tasks")["tasks"] if t.get("page") == "App
 
 with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",fetch), patch.object(dots,"later",lambda c,t:dots.refresh(c,t)), patch.object(dots,"changes",dots.changes):
     # Off at first: nothing is asked, and the page says so.
-    applications.tick(connect); assert not asked and quick() == dict(ai=None,on=False,nowhere=[],containers="off",unknown=[],applications=[],left_out=[],uses=dict(production="Production",test="Test",development="Development"),manager=True) and not jobs()
+    applications.tick(connect); assert not asked and quick() == dict(ai=None,on=False,nowhere=[],containers="off",unknown=[],brief=[],applications=[],left_out=[],uses=dict(production="Production",test="Test",development="Development"),manager=True) and not jobs()
     store("install"); store("enable")
     # Reading the tools again would take away the facts of the invented gate, so here only the applications are a source.
     real = dots.feeds

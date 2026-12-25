@@ -38,6 +38,8 @@ People come with a question, so the answers stand first and always in this order
 
 There are no pages for roles. Rights decide only which buttons show. If something can be opened in a browser, that is the main button.
 
+A list asks only about what lasts. Something that a tool saw for a short time, or not any more, is no question. It is named in a closed part of the page, with the day when it was seen last.
+
 ## Trees and signs
 
 What has a parent is drawn as a tree: what is inside stands further in, under a line, and each row counts everything below it. A tree is never a flat list of long names.

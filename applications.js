@@ -142,6 +142,7 @@ async function applicationsView(root,note='',answers=[]){
   const el=add(root,'details');add(el,'summary',p.software+' runs on '+p.machine_name);el.ontoggle=()=>{if(el.open&&el.children.length===1)form(add(el,'div'),p)};el.open=p===rest[0]
  }
  if(d.unknown.length)add(root,'p',(d.unknown.length===1?'One machine has':d.unknown.length+' machines have')+' containers but no clear CI: '+d.unknown.slice(0,8).join(', ')+'. Add the machine first, then its applications show here.','hint')
+ if(d.brief?.length){const el=add(root,'details');add(el,'summary','Not asked yet · '+d.brief.length);add(el,'p','A log server heard these on fewer than three days, or not in the last week. That can be a test, or something that is gone. If one of them stays, you are asked.');for(const p of d.brief)add(el,'p',p.software+' on '+p.machine_name+' · last heard '+measure.date(p.heard))}
  if(d.nowhere?.length)add(root,'p','People also sign in to '+d.nowhere.slice(0,8).join(', ')+(d.nowhere.length>8?' and '+(d.nowhere.length-8)+' more':'')+'. No tool says on which machine '+(d.nowhere.length===1?'it answers':'they answer')+', so nothing is suggested. Add such an application yourself under Configuration items, with its web address.','hint')
  if(d.left_out.length){
   const out=add(root,'details');add(out,'summary','Not needed · '+d.left_out.length)
