@@ -129,6 +129,21 @@ assert impact.plugged(wires) == {"a":[dict(item="s",name="Switch",ports=[3,12])]
 import public_names
 ways = [dict(name=n,item=i,cdn=c) for n,i,c in (("a.example.org","a","yes"),("b.example.org","a","no"),("c.example.org","b","no"),("d.example.org","c",""),("xn--mne-ula.example.org","a","yes"))]
 assert public_names.alone(ways) == {"b"} and public_names.through({"x":["https://a.example.org/start","b.example.org","måne.example.org"],"y":["c.example.org"]},ways) == {"x":["https://a.example.org/start","måne.example.org"]}
+# The articles about a CI stand on its box, the overdue ones first. What applies to a whole class, a draft and rules for assistants are not counted.
+from datetime import date, timedelta
+def article(title, when, status="published", kind="item", ref=None, **values):
+    r = client.post("/knowledge/articles",headers={"X-Rooksaga":"1"},json=dict(revision=0,status=status,title=title,markdown="Open the dome first.",steward=str(who),links=[dict(kind=kind,ref=ref or lonely)],review_on=str(date.today()+timedelta(days=when)),**values))
+    assert r.status_code == 200, r.text
+who = client.post("/directory",headers={"X-Rooksaga":"1"},json=dict(kind="user",name="Vega")).json()["id"]
+article("Later",90); article("Sooner",20); article("Not ready",5,status="draft"); article("Every host",5,kind="class",ref="Host")
+told = lambda:next(r["articles"] for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"] if r["item"] == lonely)
+assert [(a["title"],a["overdue"]) for a in told()] == [("Sooner",False),("Later",False)] and client.get(f"/inventory/layers/{lonely}?way=needs").json()["articles"] == told(), told()
+import quality
+late = dict(article="a",title="Old",review_on=date(2001,1,1),overdue=True,expired=False,links=[dict(kind="item",ref="x")],scope=None,type="article")
+class Rows:
+    def execute(self,*_): return self
+    def fetchall(self): return [late|dict(article="b",title="New",review_on=date(2001,1,2),overdue=False),late|dict(article="c",title="No date",review_on=None,overdue=False),late|dict(article="d",title="Rule",type="rules"),late]
+assert [a["title"] for a in quality.explaining(Rows(),"t",{})["x"]] == ["Old","New","No date"]
 # Nothing here may sound like permission to switch something off.
 assert ask(lonely)["status"] == "none recorded" and "not proof" in ask(lonely)["note"] and not ask(lonely)["affected"]
 network = ask(segment)

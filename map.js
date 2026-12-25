@@ -12,7 +12,8 @@ function fingerprint(text){
  return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')
 }
 const nodeToken=key=>/^[a-z]+:[0-9a-f-]{32,64}$/.test(key)?key:'h'+fingerprint(key)
-const selectionToken=x=>x.type==='node'?nodeToken(x.id):'e'+fingerprint(x.id)
+// A list beside the map is named by its kind and the ID of its CI.
+const selectionToken=x=>x.type!=='edge'?nodeToken(x.id):'e'+fingerprint(x.id)
 const freshState=centre=>({centre,selected:null})
 
 function mapExplorer(body,g,requested,parts){
@@ -29,6 +30,7 @@ function mapExplorer(body,g,requested,parts){
    const node=keys.find(k=>nodeToken(k)===sel),edge=edges.find(e=>'e'+fingerprint(edgeID(e))===sel)
    next.selected=edge?{type:'edge',id:edgeID(edge)}:{type:'node',id:node||sel}
   }
+  const list=wanted.get('list');if(next.selected&&Object.hasOwn(COUNTS,list||''))next.selected=next.selected.type==='node'&&nodes[next.selected.id]?.kind==='item'?{type:'list',of:list,id:next.selected.id}:null
   next.lost=!centre&&wanted.get('map')!=='start';return next
  }
  // Arriving from another page: an explicit record wins, then this history entry, then the link, then the last map.
@@ -39,7 +41,7 @@ function mapExplorer(body,g,requested,parts){
   else enter('',entry?.map||fromAddress()||mapState,entry?.n||0,false)
  }
  // The address carries only record identifiers or fingerprints, never names.
- const address=s=>'#map='+(s.centre?nodeToken(s.centre):'start')+(s.selected?'&sel='+selectionToken(s.selected):'')
+ const address=s=>'#map='+(s.centre?nodeToken(s.centre):'start')+(s.selected?.type==='list'?'&list='+s.selected.of:'')+(s.selected?'&sel='+selectionToken(s.selected):'')
  mapWalk(root,g,{nodes,edges,keys,name,label,fromAddress,begin,address},parts)
 }
 addEventListener('popstate',e=>{

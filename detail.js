@@ -397,6 +397,8 @@ function detailPanel(parent,g,actions){
    selection.type==='edge'?edge(found):node(selection.id)
    return true
   },
+  // Something else than a record: the caller draws it.
+  other(kind,title,draw){seq++;current=null;head(kind,title);draw(box)},
   focus(){box.querySelector('h2')?.focus({preventScroll:true})},
  }
 }
