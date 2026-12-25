@@ -18,9 +18,17 @@ case "$*" in
 "inspect "*) cat image;;
 "run "*sha256sum*) echo "001.sql same"; if [[ "$ADD" == yes ]]; then echo "002.sql new"; fi;;
 "run "*head*) echo "-- development-additive";;
-"exec db pg_dump "*) exit 1;;
+"exec db pg_dump "*-Fc*) [[ -n "$HERE" ]] && echo dump;;
+"exec db pg_dump "*) printf "$HERE";;
+"run --network none "*) echo copy;;
+"exec copy pg_isready "*|"stop copy") :;;
+"exec -i copy pg_restore "*) cat >/dev/null;;
+"exec copy pg_dump "*) printf "$THERE";;
+"run "*"container:copy "*migrate.py) touch copied;;
+"compose "*"run "*" migrate") touch moved;;
+"exec copy psql "*) echo "001.sql same"; [[ ! -e copied ]] || echo "002.sql new";;
 "run "*"ls *.sql") printf '001.sql\n002.sql\n003.sql\n';;
-"exec db psql "*) echo "${SCHEMA:-001.sql same}";;
+"exec db psql "*) echo "${SCHEMA:-001.sql same}"; [[ ! -e moved ]] || echo "002.sql new";;
 "compose "*"up "*) if [[ "$ROOKSAGA_IMAGE" == *previous-local ]]; then echo old > image; else echo new > image; fi;;
 *) echo "$*" >&2; exit 1;;
 esac
@@ -35,6 +43,13 @@ if BUSY=yes bash update-dev.sh; then exit 1; else test "$?" = 75; fi
 if ADD=yes bash update-dev.sh "sha256:$(printf '%064d' 1)"; then exit 1; fi
 test -d .migration-backups
 test "$(cat image)" = old
+# A copy with other rows stops the update. The same rows in another order do not.
+add() { ADD=yes HERE='COPY a\none\ntwo\n' THERE="$1" bash update-dev.sh "sha256:$(printf '%064d' 1)"; }
+if add 'COPY a\none\nthree\n'; then exit 1; fi
+test ! -e moved && test "$(cat image)" = old
+add 'COPY a\ntwo\none\n'
+test -e moved && test "$(cat image)" = new
+rm moved copied; echo old >image
 for schema in changed newer; do
   if SCHEMA="$schema" bash update-dev.sh; then exit 1; fi
   test "$(cat image)" = old
