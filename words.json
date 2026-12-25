@@ -62,7 +62,7 @@
   },
   "Articles": {
    "title": "Articles",
-   "says": "Write, review and publish knowledge articles. Only editors and administrators see a draft."
+   "says": "Write, review and publish knowledge articles. A draft is seen by whoever keeps it, by editors and by administrators."
   },
   "Quality": {
    "title": "Knowledge quality",
@@ -150,7 +150,7 @@
   },
   "Responsibilities": {
    "title": "Responsibilities",
-   "says": "Who answers for a service, who helps when it fails, and who keeps its articles correct."
+   "says": "Who answers for a service, who helps when it fails, and who keeps its articles correct. What this allows is under Settings, Unassigned tasks."
   },
   "App Store": {
    "title": "App Store",
@@ -170,7 +170,7 @@
   },
   "Tasks": {
    "title": "Unassigned tasks",
-   "says": "Who gets a task when nobody is responsible."
+   "says": "Who gets a task when nobody is responsible, and what a responsibility allows."
   },
   "Import and export": {
    "title": "Import and export",

@@ -47,7 +47,7 @@ The provider's groups decide what a person can do. Set at least one group. Leave
 | Role | Can do |
 |---|---|
 | Reader | Read everything ordinary accounts can read. Every change is refused. |
-| Reviewer | Also import evidence, record reviews and decide on matching records. |
+| Reviewer | Also import evidence, record reviews and decide on matching records. For what a person looks after: accept suggestions and publish articles, unless an administrator switches that off. |
 | Editor | Also keep the records: CIs, locations, relationships and articles, and decide what tools and assistants suggest. Prices, serial numbers, settings and rights stay with administrators. |
 | Administrator | Also manage assets, contracts, classes, sources, users and groups, and apps. |
 | Agent | Only what a registered agent may do. See Agent contract in APP_STORE.md. |

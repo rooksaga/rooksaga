@@ -311,7 +311,8 @@ The closest recorded responsibility wins: the owner or knowledge steward of the
 record, or its support team when it is about facts, alerts or a copy, then of the service it belongs to, then of the nearest service that
 relies on it. If those services have different owners, or nobody is recorded,
 the fallback group gets the task. Without a fallback group it goes to the
-administrators. The task always says why it reached you. A task gives no right.
+administrators. The task always says why it reached you. A task alone gives no right. A responsibility does,
+as far as an administrator allows it under Settings, Unassigned tasks.
 
 ### State, use and care
 

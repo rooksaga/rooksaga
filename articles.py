@@ -449,6 +449,7 @@ def suggest_change(user,article,body,connect,grant,title="",items=None):
 
 
 def register_articles(app,identity,connect):
+    from duties import Rights
     @app.post("/knowledge/articles/{article}/suggest")
     def suggest(article:UUID,body:AgentDraft,user=Depends(identity)):
         return suggest_change(user,article,body,connect,lambda db,key:agent_access(db,user,key,write=True))
@@ -481,7 +482,6 @@ def register_articles(app,identity,connect):
 
     @app.post("/knowledge/preview")
     def preview(body:Text,user=Depends(identity)):
-        guard(user)
         return {"html":render(body.markdown)[0],"spots":spots(body.markdown)}
 
     @app.post("/knowledge/analysis")
@@ -544,7 +544,8 @@ def register_articles(app,identity,connect):
 
     @app.post("/knowledge/articles")
     async def save(request:Request,user=Depends(identity)):
-        guard(user)
+        if not manager(user):
+            await run_in_threadpool(keeps_any,user)
         raw=bytearray()
         async for part in request.stream():
             raw.extend(part)
@@ -554,7 +555,24 @@ def register_articles(app,identity,connect):
             data=Article.model_validate_json(raw)
         except ValidationError:
             raise HTTPException(422,"Check title, body, links and review date.") from None
+        if not manager(user):
+            await run_in_threadpool(may_write,user,data)
         return await run_in_threadpool(record,user,data,connect)
+
+    def keeps_any(user):
+        """Before the content is read: somebody without any article to look after sends nothing here."""
+        with connect() as db:
+            if not Rights(db,user).me:
+                guard(user)
+
+    def may_write(user,data):
+        with connect() as db:
+            if not Rights(db,user).write(data):
+                raise HTTPException(403,"You can save articles that you look after. Their library, the service they follow and their steward stay as they are.")
+
+    def may_read(db,user,article):
+        """Drafts and earlier versions are for those who edit them."""
+        return manager(user) or bool(Rights(db,user).article(article))
 
     @app.get("/knowledge/articles")
     def articles(user=Depends(identity)):
@@ -565,6 +583,11 @@ def register_articles(app,identity,connect):
             if manager(user):
                 latest=db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
                                      WHERE tenant=%s ORDER BY article, revision DESC""",(user.tenant,)).fetchall()
+            rights=None if manager(user) else Rights(db,user)
+            if rights and rights.me:
+                # Whoever keeps an article reads its drafts too. Nobody else learns that there are any.
+                latest=[r for r in db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
+                                     WHERE tenant=%s ORDER BY article, revision DESC""",(user.tenant,)).fetchall() if rights.article(r["article"])]
             people=directory(db,user.tenant)
             if manager(user):
                 people|=ready_made(people)
@@ -572,12 +595,14 @@ def register_articles(app,identity,connect):
                 # Names of groups at the provider are for administrators.
                 people={k:{x:v for x,v in e.items() if x!="external"} for k,e in people.items()}
             from move import translations
-            return dict(published=published,latest=latest,scopes=scopes(db,user.tenant),directory=people,translations=translations(db,user.tenant))
+            return dict(published=published,latest=latest,scopes=scopes(db,user.tenant),directory=people,translations=translations(db,user.tenant),
+                        **(dict(keeps=[r["article"] for r in latest],writes=rights.any(),me=rights.me) if rights and rights.me else {}))
 
     @app.get("/knowledge/articles/{article}/history")
     def history(article:UUID,user=Depends(identity)):
-        guard(user)
         with connect() as db:
+            if not may_read(db,user,article):
+                guard(user)
             return db.execute(f"""SELECT {COLUMNS} FROM knowledge_revision
                     WHERE tenant=%s AND article=%s ORDER BY revision DESC""",(user.tenant,article)).fetchall()
 
@@ -585,7 +610,7 @@ def register_articles(app,identity,connect):
     def read(article:UUID,revision:int=0,user=Depends(identity)):
         with connect() as db:
             agent_access(db,user,article)
-            if revision and manager(user):
+            if revision and may_read(db,user,article):
                 row=db.execute(f"""SELECT {COLUMNS},markdown FROM knowledge_revision
                     WHERE tenant=%s AND article=%s AND revision=%s""",(user.tenant,article,revision)).fetchone()
             else:
@@ -606,6 +631,8 @@ def register_articles(app,identity,connect):
             if row and role(user)=="guest":
                 from reading import of
                 row=row if any(image in a["images"] for a in of(db,user).values()) else None
+            if not row and any(may_read(db,user,r["article"]) for r in db.execute("SELECT DISTINCT article FROM knowledge_revision WHERE tenant=%s AND %s=ANY(images)",(user.tenant,image)).fetchall()):
+                row=db.execute("SELECT mime,content FROM knowledge_image WHERE tenant=%s AND id=%s",(user.tenant,image)).fetchone()
         if not row:
             raise HTTPException(404,"Image unavailable")
         return Response(bytes(row["content"]),media_type=row["mime"],headers={"X-Content-Type-Options":"nosniff"})
