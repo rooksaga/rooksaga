@@ -11,7 +11,7 @@ import httpx
 from psycopg.types.json import Jsonb
 
 from integrations import current
-from live import about, machine, pick
+from live import SURE, about, machine, pick
 
 log = logging.getLogger("rooksaga.containers")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -108,11 +108,20 @@ def split(db, tenant):
 def machines(state, names, provider):
     """Name of a machine to its CI. A name that fits several CIs, or none, stays out."""
     from reconcile import signals
-    rows, found = [(signals(n,{}),n) for n in names], {}
-    for key in state["item"]:
-        if machine(state,key) and (n := pick(dict(about(state,provider,"",key),records=[]),{},rows)[0]):
-            found.setdefault(n,[]).append(key)
-    return {n:k[0] for n,k in found.items() if len(k) == 1}
+    wants, found = {k:dict(about(state,provider,"",k),records=[]) for k in state["item"] if machine(state,k)}, {}
+    # Each name by itself: a machine that was renamed reports under both for a while. What it is called now comes before an earlier name.
+    for n in names:
+        own, by = [(signals(n,{}),n)], {}
+        for key,want in wants.items():
+            hit, sign = pick(want,{},own)
+            if hit:
+                by.setdefault(sign,[]).append(key)
+        for sign in SURE:
+            if sign in by:
+                if len(by[sign]) == 1:
+                    found[n] = by[sign][0]
+                break
+    return found
 
 
 def running(db, tenant, state):
@@ -131,6 +140,9 @@ def running(db, tenant, state):
         mine = {w for m,w in apart if m == item}
         for word,group in by_image(grouped(names,mine),{n:said[1:] for n,said in names.items()},mine).items():
             rows, at = group["rows"], max(names[n][0] for n in group["rows"])
+            # Under its earlier name the same machine said this before.
+            if (before := found.get((item,spelled(word)))) and before["heard"] > at:
+                continue
             found[item,spelled(word)] = dict(names=[],versions=group["versions"],also=[spelled(w) for w in group["also"]],source=title,read_at=at,containers=rows,heard=at,quiet=now-at > QUIET,
                                              word=word,apart=next((w for w in mine if w in (words(rows[0])[:1] or [""])+[built_as(names[rows[0]][1])]),""))
     return found, sorted(set(hosts)-set(known))

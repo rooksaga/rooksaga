@@ -186,6 +186,30 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
             script.append(wrong); assert "secret" not in ask(book,502)["detail"]
         assert count() == had, "asking saves nothing"
 
+    # Somebody recorded it elsewhere, such as in a talk with an assistant. Only its machine is missing: one line with a tick, and no second CI.
+    WROTE.update({("hut","star-log"):range(9),("hut","twin"):range(9),("north","twin"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
+    log_ = save(name="Star-Log",category="Software instance"); twin = save(name="Twin",category="Software instance"); had = count()
+    r = found()["star-log","hut"]; assert (r["joins"],r["clear"],r["name"]) == (log_,True,"Star-Log"), r
+    assert found()["Twin","hut"]["joins"] == found()["Twin","north"]["joins"] == "", "found on two machines: a person says which one"
+    several([one(r)]); assert count() == had and ("Star-Log","runs-on","hut") in edges() and ("star-log","hut") not in found()
+    save("relation",subject=twin,target=north,name="runs on"); assert ("Twin","north") not in found() and not found()["Twin","hut"]["joins"], "the name is enough on its own machine"
+    # An assistant suggests such a program. What Rooksaga knows about its machine is on the suggestion, so one yes leaves no task.
+    import proposals, together
+    WROTE.update({("hut","tide-table"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True); assert ("tide-table","hut") in found()
+    kind = next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Software instance")
+    with connect() as db: me = db.execute("SELECT actor FROM inventory_revision WHERE tenant=%s ORDER BY revision LIMIT 1",(tenant,)).fetchone()["actor"]
+    tell = lambda name:proposals.propose_together(connect,tenant,me,"helper","",0,together.NewCI(name=name,class_id=kind,purpose="Shows the tides"),None,[],None,"Asked for","Said in the talk")
+    seen_ = lambda made:call("GET","/waiting/"+str(made["proposal"]))
+    told = tell("Tide-Table"); assert told["what"] == "New: Tide-Table, with CI and 1 relationship" and ["Relationship","Tide-Table runs on hut"] in seen_(told)["rows"], told
+    call("POST","/waiting/"+str(told["proposal"]),dict(outcome="accepted",seen=seen_(told)["seen"])); assert ("Tide-Table","runs-on","hut") in edges() and ("tide-table","hut") not in found()
+    WROTE.update({("hut","moon-log"):range(9),("north","moon-log"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
+    assert not any(r[0] == "Relationship" for r in seen_(tell("moon-log"))["rows"]), "two machines: a person says which one"
+    # A machine that was renamed reports under both names for a while. It is one machine, and what it says now counts.
+    item = call("GET","/inventory")["item"][north]; save(ref=north,name="northern",category=item["category"],fields=item["fields"])
+    WROTE.update({("northern","moon-map"):range(9),("north","moon-map"):[4]}); containers.refresh(connect,tenant,"loki",loki,force=True)
+    assert "north" not in show()["unknown"] and not found()["moon-map","northern"]["quiet"], (show()["unknown"],set(found()))
+    item = call("GET","/inventory")["item"][north]; save(ref=north,name="north",category=item["category"],fields=item["fields"])
+
     # Not needed is remembered. Without the checkmark nothing is asked, and nothing is suggested. What was saved stays.
     call("POST","/inventory/applications/leave",dict(machine=hut,software="Grafana",left_out=True)); assert ("Grafana","hut") not in found()
     tick(False); seen.clear(); assert containers.tick(connect) == 0 and not seen and {k for k in found()} == {("Nextcloud","hut")} and ("Photos","depends-on","Immich") in edges()

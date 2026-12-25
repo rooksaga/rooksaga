@@ -32,11 +32,17 @@ People come with a question, so the answers stand first and always in this order
 
 1. **Right now**: one large word, since when, and who says so.
 2. **Impact**: a chain. Above the CI stands what stops with it, below what it needs. More than a few of a kind are one line with a number.
-3. **Key facts**: the ones its class leads with. The model has the list (`lead` in `model/catalog.json`), never the page.
+3. **Key facts**: the location, with the CI from which it is known, and the ones its class leads with. The model has the list (`lead` in `model/catalog.json`), never the page.
 4. **Still missing**: what only a person can say, with one button for each line. A list of work, not a warning.
 5. **Everything else** is folded, and each fold says what is inside.
 
 There are no pages for roles. Rights decide only which buttons show. If something can be opened in a browser, that is the main button.
+
+## Lists of work
+
+- **What is done elsewhere leaves the list.** Tasks are worked out from the inventory each time. The page looks again when a person comes back to it, and once in a minute.
+- **What somebody has begun is never redrawn.** Then one line offers the new list.
+- **Never ask for what is recorded already.** If only a part is missing, the task asks for this part, with a tick and not with a form.
 
 ## The map
 

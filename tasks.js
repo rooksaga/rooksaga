@@ -7,6 +7,25 @@ async function countTasks(list){
   return open
  }catch{return 0}
 }
+// Somebody may have done the work elsewhere, such as in a talk with an assistant. Who comes back sees the list as it is now.
+// What a person has begun is never redrawn. Then a line offers the new list.
+const freshTasks={root:null,seen:'',draw:null,left:0,asking:false}
+addEventListener('input',e=>{const r=freshTasks.root;if(r?.contains(e.target))r.dataset.begun='1'},true)
+async function tasksAgain(){
+ const f=freshTasks
+ if(document.hidden||f.asking)return
+ if(!f.root?.isConnected)return countTasks()
+ f.asking=true
+ try{
+  const now=(await api('/tasks')).tasks,root=f.root
+  if(!root?.isConnected||JSON.stringify(now)===f.seen)return
+  countTasks(now)
+  if(!root.dataset.begun&&!document.querySelector('dialog[open]')){const at=scrollY;await f.draw();scrollTo(0,at);return}
+  if(!root.querySelector('.newer')){const line=document.createElement('p');line.className='newer tag';root.prepend(line);line.append('The list changed meanwhile. ');button(line,'Show the new list',()=>f.draw(),'quiet')}
+ }catch{/* The next look comes by itself. */}finally{f.asking=false}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)freshTasks.left=Date.now();else if(Date.now()-freshTasks.left>3000)tasksAgain()})
+setInterval(()=>{if(freshTasks.root?.isConnected)tasksAgain()},60000)
 function openTask(t,boss){
  if(t.article)return show('Knowledge',{article:t.article,latest:t.kind==='approve'})
  if(boss&&t.discovery)return show('Inventory','Discovery',t.discovery)
@@ -30,6 +49,7 @@ async function tasksView(root,note='',choice={}){
  if(!root.isConnected)return
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
+ delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
  const day=t=>measure.day(t)
  const names={backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own

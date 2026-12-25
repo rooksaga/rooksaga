@@ -342,7 +342,7 @@ def build(connect):
           "For what your person tells you about one thing. One yes saves all of it. Only what they said or showed you: leave out the parts and fields you do not know, or ask. "
           "asset: a device they own, with where and when it was bought. It is a record of its own, so a device in use needs both, the asset and its CI. Only an asset: propose_asset. "
           "contract: something they pay for again and again or until a day, such as hosting, a domain or support, with who is paid and how it renews. A single purchase is no contract. Only a contract: propose_contract. "
-          "Look for the CI with search first: if it exists, give ci with its revision, otherwise new_ci. links: how this CI is related to others that exist. "
+          "Look for the CI with search first: if it exists, give ci with its revision, otherwise new_ci. links: how this CI is related to others that exist. A program needs the machine it runs on: if the answer does not show it, ask your person and link it. "
           "article: only if there is something worth knowing next time. rule: the ID of the rule from list_choices that you followed, if one says so. Never put a price, serial number, address or payment detail into a name, purpose, reason, evidence or article.",True,card=("model","app"))
     async def propose_together(ctx:Context, reason:str, evidence:str, ci:str="", revision:int=0, new_ci:together.NewCI|None=None, asset:together.Device|None=None,
                                links:list[together.Link]|None=None, article:together.Text|None=None, contract:together.Deal|None=None, rule:str="") -> dict:
@@ -396,7 +396,7 @@ def build(connect):
         return await suggest(ctx,"propose_ci_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_ci_change(connect,c.tenant,c.subject,c.key,id,revision,changes,reason,evidence,rule)))
 
     @tool("propose_locations","Propose locations, and which CIs are there",
-          "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. One yes saves all of it. "
+          "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. What runs on something else stands where that stands, so name only the host and never its virtual machines or programs. One yes saves all of it. "
           "Read list_choices first: it has the locations that exist and the rules of this place. If a rule says where something is, give its ID as rule. list_gaps with kind unplaced has the devices without one, with their addresses. What no rule answers, ask your person once, such as which network is where. Never conclude it from a name or an address alone.",True,card=("model","app"))
     async def propose_locations(ctx:Context, reason:str, evidence:str, places:list[locations.Location]|None=None, there:list[locations.There]|None=None, rule:str="") -> dict:
         def work(c):

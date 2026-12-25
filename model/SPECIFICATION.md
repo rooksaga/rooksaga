@@ -12,7 +12,7 @@ Identifiers are opaque and case sensitive. Scope them by originating namespace, 
 
 ## Meaning and structure
 
-Each item must have a name, class, purpose and attributes. A purpose describes the effect or role worth remembering. Every built-in class has a stable key. The class tree groups kinds of things. Location parents instead describe physical containment. A location can have any depth. Neither tree may contain a cycle or a missing parent. Each collection must have distinct IDs. Custom class IDs start with x- and may reference a built-in or another extension as parent. A class label alone never establishes equivalence across namespaces.
+Each item must have a name, class, purpose and attributes. A purpose describes the effect or role worth remembering. Every built-in class has a stable key. The class tree groups kinds of things. Location parents instead describe physical containment. A location can have any depth. What runs on something stands where that stands, through any number of steps. So does a part, unless it has a location of its own. An inherited location is never stored or exported. If an item runs on several others in different locations, none is inherited. Neither tree may contain a cycle or a missing parent. Each collection must have distinct IDs. Custom class IDs start with x- and may reference a built-in or another extension as parent. A class label alone never establishes equivalence across namespaces.
 
 Relationships have a source, a verb, a destination and a reason. Both endpoints must exist in the item set and must differ. Each directed triple occurs at most once. The inverse label is for reading the same assertion backwards. It does not create a second assertion. No relationship establishes responsibility by implication.
 

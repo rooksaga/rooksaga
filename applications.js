@@ -37,6 +37,7 @@ async function applicationsView(root,note='',answers=[]){
   if(p.known.length){
    known=field('Is it here already?','select');add(known,'option','No, create it').value=''
    for(const c of p.known)add(known,'option','Yes, '+c.name).value=c.item
+   known.value=p.joins
   }
   const idea=add(el,'div');idea.setAttribute('role','status')
   const name=field('Name');name.value=p.name
@@ -116,11 +117,12 @@ async function applicationsView(root,note='',answers=[]){
  if(easy.length){
   const panel=add(root,'section'),lines=[]
   add(panel,'h3','Save together · '+easy.length)
-  add(panel,'p','Untick what is wrong. Each one becomes a CI between the service and its machine. Nothing is saved before you press the button.')
+  add(panel,'p','Untick what is wrong. Each one becomes a CI between its service and its machine. Nothing is saved before you press the button.')
   for(const p of easy){
    const line=add(panel,'label','','tick'),tick=add(line,'input'),text=add(line,'span');tick.type='checkbox';tick.checked=true;tick.onchange=()=>count()
-   add(text,'strong',serviceNames(p).join(', ')+' → '+p.name+' → '+p.machine_name)
+   add(text,'strong',[serviceNames(p).join(', '),p.name,p.machine_name].filter(Boolean).join(' → '))
    const titled=p.articles.filter(a=>a.why==='named in the title')
+   if(p.joins)add(text,'small','You recorded it already. Only its machine is missing.')
    add(text,'small',applicationSays(p)+(titled.length?' · links the article '+titled.map(a=>'“'+a.title+'”').join(', '):''))
    lines.push([tick,p,titled])
    const more=add(panel,'details');add(more,'summary','Change '+p.name);more.ontoggle=()=>{if(more.open&&more.children.length===1)form(add(more,'div'),p)}

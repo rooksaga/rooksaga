@@ -42,10 +42,14 @@ async function hangsOn(box,id,name,states,o={}){
  const sure=[...stops,...needs];return {links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
 }
 // The facts that the class leads with. The model has the list, and a fact without a value is left out.
-function keyFacts(card,id,o,lead){
+function keyFacts(card,id,o,lead,where){
  const list=add(card,'dl','','facts')
  function draw(told){
   list.replaceChildren()
+  if(where?.name){
+   const one=add(list,'div');add(one,'dt','Location');const dd=add(one,'dd',where.name)
+   if(where.through){const by=add(dd,'small','through ');button(by,where.through,where.open,'quiet')}
+  }
   for(const k of lead){
    const v=o.resolved?.[k],rows=told.filter(f=>f.attribute===k),has=v&&v.value!==null&&v.value!==undefined,text=has?measure.apart(k,v.facts.map(f=>f.value))(v.value):[...new Set(factValues(rows))].join(', ')
    if(!text&&!v?.conflict)continue
@@ -64,6 +68,6 @@ async function stillMissing(card,id,acts){
  if(!card.isConnected)return rows
  card.replaceChildren();card.hidden=!rows.length
  if(rows.length)add(card,'h2','Still missing · '+rows.length)
- for(const r of rows){const line=add(card,'div','','gap'),words=add(line,'span',r.title);add(words,'small',r.says);button(line,acts[r.what][0],()=>acts[r.what][1](line)).setAttribute('aria-label',acts[r.what][0]+' · '+r.title)}
+ for(const r of rows){const line=add(card,'div','','gap'),words=add(line,'span',r.title);add(words,'small',r.says);button(line,acts[r.what][0],()=>acts[r.what][1](line,r)).setAttribute('aria-label',acts[r.what][0]+' · '+r.title)}
  return rows
 }
