@@ -136,8 +136,8 @@ def heard(*names):
     with connect() as db:
         return containers.machines(snapshot(db,tenant),list(names),"loki")
 assert heard("roof-pi") == {"roof-pi":pi}
-# Both names in its list: the one of today counts.
-assert heard("roof-pi","tower-pi") == {"tower-pi":pi}
+# Both names in its list are the same machine, so none of them is called unknown.
+assert heard("roof-pi","tower-pi") == {"roof-pi":pi,"tower-pi":pi}
 # Another CI has that name now. Then the earlier one says nothing any more, and never leads to the wrong CI.
 new = save("item",name="roof-pi",category="Virtual machine",fields={}); assert heard("roof-pi") == {"roof-pi":new} and heard("roof-pi","tower-pi") == {"roof-pi":new,"tower-pi":pi}
 # Two CIs had it: it says nothing either.
