@@ -1,8 +1,8 @@
 """Where things are, suggested in a talk and decided once: new locations, changed ones, and the CIs that are there.
 Each is saved by the function that its page uses, all in one step."""
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
-from inventory import Change, change, parents, retired, snapshot
+from inventory import Change, carriers, change, parents, retired, snapshot
 from together import Strict, refuse
 
 KIND = "locations"
@@ -17,9 +17,10 @@ class Location(Strict):
 
 
 class There(Strict):
+    # An assistant that connected earlier may still send a field from before.
+    model_config = ConfigDict(extra="ignore",str_strip_whitespace=True)
     ci: str = Field(max_length=128,description="ID of the CI, from search")
     location: str = Field(max_length=255,description="ID of a location, or the name of a new one in this suggestion")
-    with_what_runs_on_it: bool = Field(default=False,description="Also what runs on it or is part of it and has no location yet, such as the virtual machines of a host")
 
 
 def on_top(state, ci):
@@ -68,11 +69,10 @@ def package(state, places, there, reason):
     for t in there:
         if t.ci not in state["item"] or retired(state,t.ci):
             refuse(422,"Name CIs by their ID from search, and none that is retired.")
+        on, name = carriers(state,t.ci,("runs-on",)), lambda k:state["item"][k]["name"]
+        if len(on) == 1:
+            refuse(422,f"{name(t.ci)} runs on {name(on[0])}, so it stands where that stands. Leave it out, and say where {name(on[0])} is.")
         where[t.ci] = find(t.location)
-    for t in there:
-        for k in on_top(state,t.ci) if t.with_what_runs_on_it else ():
-            if not state["item"][k]["place"] and not retired(state,k):
-                where.setdefault(k,find(t.location))
     where = {k:p for k,p in where.items() if state["item"][k]["place"] != p}
     if not kept and not where:
         refuse(422,"These CIs are recorded there already.")

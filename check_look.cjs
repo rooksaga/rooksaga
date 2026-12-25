@@ -784,9 +784,36 @@ async function answers(b){
  // Nothing is lost: what stood on the page is one press away.
  for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text("'+title+'"))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
  await p.click('.itemhead button:text-is("More")');for(const text of ['Show on the map','Ideas or thanks'])want(await p.locator('.itemhead button:text-is("'+text+'")').isVisible(),text+' is missing behind More')
+ // Where it stands comes from the machine below. It is said once, with a way there, and changed there.
+ await p.evaluate(async({dome})=>{const save=async body=>(await api('/inventory',{reason:'Checked',...body,revision:(await api('/inventory')).revision})).ref
+  const hall=await save({kind:'place',name:'Music hall',parent:''}),d=(await api('/inventory')).item[dome];await save({kind:'item',ref:dome,name:d.name,category:d.category,place:hall,fields:d.fields,reason:d.reason})
+  const part=await save({kind:'item',name:'Dome lamp',category:'Hardware component'});await save({kind:'relation',subject:part,name:'part-of',target:dome});window.lampId=part},made)
+ await visit(made.box);const spot=p.locator('.answers .facts>div:has(dt:text-is("Location"))');want(/Music hall\s*through Dome computer/.test(await spot.innerText()),'does not say from where the location is known: '+await spot.innerText())
+ want(!(await p.locator('.itemhead').innerText()).includes('Music hall'),'says the location twice');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/stands-390.png',fullPage:true})
+ const place=p.locator('dialog[open] label:has-text("Location") select'),edit=async()=>{await p.locator('.itemhead button:text-is("Change")').click();const fold=p.locator('dialog[open] details:has(label:has-text("Location"))').first();if(await fold.count()&&!await fold.evaluate(d=>d.open))await fold.locator('summary').first().click();await place.waitFor()}
+ await edit();want(await place.isDisabled()&&(await p.locator('dialog[open]').innerText()).includes('It runs on Dome computer, so it stands where Dome computer stands.'),'lets a machine on a host move by itself');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/stands-edit.png'})
+ await p.keyboard.press('Escape');await spot.getByRole('button',{name:'Dome computer'}).click();await p.locator('main>h1:text-is("Dome computer")').waitFor()
+ await visit(await p.evaluate(()=>window.lampId));await edit();want(!await place.isDisabled()&&await place.locator('option').first().innerText()==='Where Dome computer stands'&&await place.inputValue()==='','a part cannot follow the whole, or not stand elsewhere');await p.keyboard.press('Escape')
  // Many of one kind are one line, and each is still there.
  await p.evaluate(async dome=>{for(let n=1;n<7;n++){const {revision}=await api('/inventory'),r=await api('/inventory',{kind:'item',name:'Star box '+n,category:'Virtual machine',reason:'Checked',revision});await api('/inventory',{kind:'relation',subject:r.ref,name:'runs-on',target:dome,reason:'Checked',revision:(await api('/inventory')).revision})}},made.dome)
  await visit(made.dome);const many=p.locator('.hang.many details:has-text("Machines · 7")');await many.locator('summary').click();await many.locator('.item').nth(6).waitFor();want(await many.locator('.item').count()===7,'does not show all machines behind one line')
+ await p.context().close()
+}
+// A list of tasks follows what happens elsewhere, but never while a person writes in it.
+async function comeBack(b){
+ const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('My tasks',text)}
+ const task=n=>({key:'t'+n,version:'1',kind:'connection',title:'Lamp '+n+' waits',ask:'Look at it.',since:'2026-01-02',mine:true,later:false,overdue:false,services:0,why:'Test'});let list=[task(1),task(2)]
+ await p.route('**/tasks',r=>r.fulfill({json:{tasks:list,person:{name:'Robin'},manager:true,can_write:true,lately:[]}}))
+ const back=async()=>{await p.evaluate(()=>{freshTasks.left=0;document.dispatchEvent(new Event('visibilitychange'))});await p.waitForTimeout(500)},text=()=>p.locator('main').innerText()
+ await p.evaluate(()=>show('My tasks'));await p.getByText('Lamp 2 waits').first().waitFor()
+ await p.evaluate(()=>{window.same=document.querySelector('main article')});await back();want(await p.evaluate(()=>window.same?.isConnected),'draws a list again that did not change')
+ list=[task(2)];await back();want(!(await text()).includes('Lamp 1 waits')&&(await text()).includes('Lamp 2 waits'),'still shows a task that was done elsewhere')
+ await p.evaluate(()=>{const box=document.createElement('input');box.id='begun';[...document.querySelectorAll('main article')].find(a=>a.checkVisibility()&&a.textContent.includes('Lamp 2')).append(box)});await p.fill('#begun','half a word');list=[task(3)];await back()
+ want(await p.locator('#begun').inputValue().catch(()=>'')==='half a word','redraws a form that somebody has begun')
+ want(await p.getByText('The list changed meanwhile.').count()===1,'does not say that there is a new list');await back();want(await p.getByText('The list changed meanwhile.').count()===1,'says it twice')
+ for(const x of await p.evaluate(look))say('My tasks, changed meanwhile',x)
+ if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/tasks-changed.png'})
+ await p.getByRole('button',{name:'Show the new list'}).click();await p.getByText('Lamp 3 waits').first().waitFor();want(!(await text()).includes('meanwhile'),'keeps the line about the new list')
  await p.context().close()
 }
 // The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
@@ -858,7 +885,7 @@ async function steady(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await walk(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await comeBack(b);await walk(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

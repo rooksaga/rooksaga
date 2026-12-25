@@ -410,21 +410,23 @@ async def main():
             assert first[hall]["runs_on_it"] == 2 and not {shedm,deep} & set(first) and all(inv()["item"][k]["category"] not in ("Business service","Technical service","Software instance") for k in first), first
             spots = lambda **v:ask(mine,"propose_locations",**(dict(reason="Asked for",evidence="Said in the talk") | v))
             two = await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")]); assert isinstance(two,dict), two
-            assert two["what"] == "2 new locations · Say where 4 CIs are" and two["rows"][2:] == [["New location","North hall · Site"],["New location","North hall / Shelf"],["In North hall","Lens box"],["In Shelf · 3","north/app, north/host, north/vm"]] and two["card"] is True, two
+            assert "runs on north/host, so it stands where that stands" in await spots(places=[dict(name="Attic")],there=[dict(ci=shedm,location="Attic")])
+            assert two["what"] == "2 new locations · Say where 2 CIs are" and two["rows"][2:] == [["New location","North hall · Site"],["New location","North hall / Shelf"],["In North hall","Lens box"],["In Shelf","north/host"]] and two["card"] is True, two
             assert not inv()["place"] and "waits already" in await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")])
             assert (await press(two))["outcome"] == "accepted"; now = inv(); at = {p["name"]:k for k,p in now["place"].items()}
             assert now["place"][at["Shelf"]]["parent"] == at["North hall"] and [now["item"][k]["place"] for k in (hall,shedm,deep,lens)] == [at["Shelf"]]*3+[at["North hall"]]
+            assert [(now["item"][k]["placed"],now["item"][k]["through"]) for k in (hall,shedm,deep)] == [(at["Shelf"],""),("",hall),("",shedm)] and (await ask(mine,"get_item",id=deep))["place_known_from"] == "north/vm", "written down once"
             assert hall not in {g["item_id"] for g in (await lost())["gaps"]}
             assert now["item"][hall]["reason"] == "Checked" and now["item"][hall]["fields"] == dict(memory_bytes=1024), "only the location is new"
             assert call("GET","/inventory/history/place/"+at["North hall"])[0]["proposed_by"] == "assistant:"+SKY and {p["type"] for p in (await ask(mine,"list_choices"))["places"]} == {"Site",""}
-            # Rename and move. What has a location stays there, unless the person named it.
-            ref = await spots(places=[dict(name="South hall"),dict(id=at["Shelf"],name="Rack",inside="South hall")],there=[dict(ci=deep,location=at["North hall"]),dict(ci=hall,location=at["Shelf"],with_what_runs_on_it=True)])
-            assert ["Rename","Shelf to Rack"] in ref["rows"] and ["Move","Rack to South hall"] in ref["rows"] and ["In North hall","north/app (until now Shelf)"] in ref["rows"], ref
-            assert (await press(ref))["outcome"] == "accepted"; now = inv(); assert now["place"][at["Shelf"]]["name"] == "Rack" and [now["item"][k]["place"] for k in (hall,deep)] == [at["Shelf"],at["North hall"]]
+            # Rename and move.
+            ref = await spots(places=[dict(name="South hall"),dict(id=at["Shelf"],name="Rack",inside="South hall")],there=[dict(ci=lens,location=at["Shelf"])])
+            assert ["Rename","Shelf to Rack"] in ref["rows"] and ["Move","Rack to South hall"] in ref["rows"] and ["In Shelf","Lens box (until now North hall)"] in ref["rows"], ref
+            assert (await press(ref))["outcome"] == "accepted"; now = inv(); assert now["place"][at["Shelf"]]["name"] == "Rack" and [now["item"][k]["place"] for k in (hall,deep,lens)] == [at["Shelf"]]*3
             # Something like it is there already, or something changed: a person looks at it on the page.
             again_ = await spots(places=[dict(name="Rack")]); assert "exists already" in again_["warn"] and again_["card"] is False; page(SKY,"POST","/waiting/"+again_["proposal"],dict(outcome="rejected",seen=again_["seen"],reason="The same"))
-            lost_ = await spots(there=[dict(ci=shedm,location=at["North hall"])]); save("place",ref=at["North hall"],name="North hall 1",parent="",category="Site"); assert "decided in Rooksaga" in await press(lost_)
-            look_ = page(SKY,"GET","/waiting/"+lost_["proposal"]); assert look_["changed_meanwhile"]; page(SKY,"POST","/waiting/"+lost_["proposal"],dict(outcome="accepted",seen=look_["seen"]),409); assert inv()["item"][shedm]["place"] == at["Shelf"]
+            lost_ = await spots(there=[dict(ci=lens,location=at["North hall"])]); save("place",ref=at["North hall"],name="North hall 1",parent="",category="Site"); assert "decided in Rooksaga" in await press(lost_)
+            look_ = page(SKY,"GET","/waiting/"+lost_["proposal"]); assert look_["changed_meanwhile"]; page(SKY,"POST","/waiting/"+lost_["proposal"],dict(outcome="accepted",seen=look_["seen"]),409); assert inv()["item"][lens]["place"] == at["Shelf"]
             for wrong in (dict(),dict(places=[dict(name="")]),dict(places=[dict(name="A",inside="B"),dict(name="B")]),dict(places=[dict(name="A"),dict(name="a")]),dict(places=[dict(id="nothing",name="A")]),dict(places=[dict(id=at["Shelf"])]),
                           dict(places=[dict(id=at["North hall"],inside=at["North hall"])]),dict(there=[dict(ci=hall,location="Moon")]),dict(there=[dict(ci="nothing",location=at["Shelf"])]),dict(there=[dict(ci=hall,location=at["Shelf"])])):
                 assert isinstance(await spots(**wrong),str), wrong

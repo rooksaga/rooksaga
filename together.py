@@ -112,8 +112,10 @@ def package(item, new, asset, links, article, reason, contract=None):
     if contract:
         ids = list(dict.fromkeys(k for k in contract.also_pays_for if k != item))
         more["contract"] = contract.model_dump(mode="json",exclude={"price","price_covers_months","includes","also_pays_for"}) | dict(lines=[l.model_dump() for l in contract.includes],amount=cents(contract.price),period=contract.price_covers_months,others=ids)
+    # What runs on something stands where that stands, so its own location stays empty.
+    carried = any(relation_key(l.relationship) == "runs-on" and not l.starts_there for l in links)
     return more | dict(kind=KIND,ref="",action="",reason=reason,item=item,asset=kept,
-                new=dict(kind="item",name=new.name,category=new.class_id,place=new.place_id,reason=new.purpose,fields=new.facts) if new else None,
+                new=dict(kind="item",name=new.name,category=new.class_id,place="" if carried else new.place_id,reason=new.purpose,fields=new.facts) if new else None,
                 links=[dict(name=l.relationship,ci=l.ci,starts_there=l.starts_there) for l in links],article=article.model_dump() if article else None)
 
 

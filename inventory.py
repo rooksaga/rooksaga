@@ -145,9 +145,48 @@ def snapshot(db, tenant):
         # A link to a retired item stays recorded but counts nowhere. Restoring the item brings it back.
         edge["suspended"] = edge["active"] and any(retired(state,edge[k]) for k in ("subject","target"))
         edge["active"] = edge["active"] and not edge["suspended"]
+    stands(state)
     import named
     import planned
     return planned.attach(named.attach(state),planned.read(db,tenant))
+
+
+def carriers(state, key, by=("runs-on","part-of")):
+    return sorted({e["target"] for e in state["relation"].values() if e["active"] and e["subject"] == key and e["name"] in by})
+
+
+def stands(state):
+    """Where each CI stands. What runs on something stands where that stands, through any number of steps, and so does a part.
+    A part can have a location of its own, such as a sensor of the dome in the garden. place is where it stands, through the CI
+    from which that is known, and placed what is recorded on the CI itself."""
+    items, below = state["item"], {}
+    for e in state["relation"].values():
+        if e["active"] and e["name"] in ("runs-on","part-of"):
+            below.setdefault((e["subject"],e["name"]),set()).add(e["target"])
+    known = {}
+
+    def find(key, seen):
+        if key in known:
+            return known[key]
+        own, seen = (items[key].get("place") or "",""), seen|{key}
+
+        def carried(name):
+            on = sorted(below.get((key,name),()))
+            where = {find(k,seen)[0] for k in on if k not in seen}
+            # Two hosts in two places, or one of them unknown: then nothing is said.
+            return (where.pop(),on[0]) if len(where) == 1 and "" not in where else ("","")
+        found = next((f for f in (carried("runs-on"),own,carried("part-of")) if f[0]),("",""))
+        if len(seen) == 1:
+            known[key] = found
+        return found
+    where = {k:find(k,frozenset()) for k in items}
+    for k,(place,through) in where.items():
+        items[k].update(placed=items[k].get("place") or "",place=place,through=through)
+
+
+def kept_of(item, *more):
+    """What stays as it is when something else about a CI is saved. An inherited location is no part of it."""
+    return {k:item["placed"] if k == "place" else item[k] for k in (*KEPT,*more) if k in item}
 
 
 def lifecycle(item):
@@ -379,7 +418,7 @@ def change(db, user, state, c, proposal, ports=None):
         elif old.get("service"):
             require(not retired(state,old["service"]), "Restore its service first.")
         # The purpose of the item stays as it was. The reason belongs to this change of state.
-        body = {k:old[k] for k in KEPT if k in old}
+        body = kept_of(old)
         write(db, user, "item", ref, dict(body,life=dict(state=c.life,reason=c.reason.strip(),**more)))
         return {"ref": ref}
     elif kind == "item" and c.action == "care":
@@ -389,7 +428,7 @@ def change(db, user, state, c, proposal, ports=None):
             wanted = care.check_care(c.care)
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
-        body = {k:old[k] for k in KEPT if k in old}
+        body = kept_of(old)
         if old.get("life"):
             body["life"] = old["life"]
         write(db, user, "item", ref, dict(body,care=wanted))
@@ -404,8 +443,12 @@ def change(db, user, state, c, proposal, ports=None):
         kept = {k:v for k,v in c.fields.items() if k in before and before[k] == v}
         good, refused = gate({k:v for k,v in c.fields.items() if k not in kept},own=True)
         require(not refused, " ".join(why for _,why in refused))
-        body = dict(name=name, category=c.category, place=c.place, fields=renamed(kept|good))
         existing=items.get(ref,{})
+        # What it inherits is not written down a second time. Then it is right by itself after a move.
+        through, inherits = existing.get("through"), bool(existing.get("through")) and c.place in ("",existing["place"])
+        require(inherits or not through or through not in carriers(state,ref,("runs-on",)),
+                f"It runs on {items[through]['name'] if through else ''}, so it stands where that stands. Change the location there.")
+        body = dict(name=name, category=c.category, place="" if inherits else c.place, fields=renamed(kept|good))
         import named
         if existing and (had := named.before(existing,name)):
             body["earlier"]=had

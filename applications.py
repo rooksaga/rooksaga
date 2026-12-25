@@ -129,10 +129,24 @@ def edges(state, name):
     return [(e["subject"],e["target"]) for e in state["relation"].values() if e["active"] and e["name"] == name]
 
 
+def software_of(state, key):
+    """What it is a copy of. Without a word about it the name counts: a program that a person recorded as Star Map is Star Map."""
+    return str(state["item"][key]["fields"].get("software") or state["item"][key]["name"]).casefold()
+
+
 def recorded(state):
     """(machine, software) to the CI that stands for it: a program with this software that runs on this machine."""
     on = edges(state,"runs-on")
-    return {(m,str(state["item"][k]["fields"].get("software") or "").casefold()):k for k in programs(state) for s,m in on if s == k}
+    return {(m,software_of(state,k)):k for k in programs(state) for s,m in on if s == k}
+
+
+def machine_of(db, tenant, state, new):
+    """(machine, software) of a program that somebody wants to record, if it was found on exactly one machine. Otherwise None."""
+    if new["category"] not in state["class"] or FAMILY not in parents(state["class"],new["category"]):
+        return None
+    called = str(new["fields"].get("software") or new["name"]).casefold()
+    there = [(r["machine"],r["software"]) for r in open_ones(db,tenant,state) if r["software"].casefold() == called]
+    return there[0] if len(there) == 1 else None
 
 
 def usable(state):
@@ -176,6 +190,8 @@ def waiting(state, found, left_out=(), decided=None, facts=None):
     """Applications without a CI, with the services that could depend on them."""
     have, name = recorded(state), lambda k:state["item"][k]["name"]
     needs, on = edges(state,"depends-on"), edges(state,"runs-on")
+    left = [s.casefold() for m,s in found if (m,s.casefold()) not in have and (m,s) not in left_out]
+    placed = {s for s,_ in on}
     result = []
     for (machine,software),r in found.items():
         if (machine,software.casefold()) in have or (machine,software) in left_out:
@@ -187,9 +203,12 @@ def waiting(state, found, left_out=(), decided=None, facts=None):
         fits = provides(state,software,services,decided or {})
         # A single service is a clear answer only if nothing else runs on this machine.
         only = len(services) == 1 and not any((k,machine) in on for k in programs(state)) and sum(m == machine for m,_ in found) == 1
+        # Recorded already, only nobody said where it runs. That is no question if it was found on one machine and there is one such CI.
+        loose = [k for k in programs(state) if k not in placed and software_of(state,k) == software.casefold()]
+        joins = loose[0] if len(loose) == 1 and left.count(software.casefold()) == 1 else ""
         # A program that is there already and says nothing else about its software, or is on this machine.
-        there = [k for k in programs(state) if software.casefold() in name(k).casefold() or (k,machine) in on and not state["item"][k]["fields"].get("software")]
-        result.append(dict(machine=machine,machine_name=name(machine),software=software,versions=r["versions"],names=r["names"],source=r["source"],use=use,
+        there = [k for k in programs(state) if k in loose or software.casefold() in name(k).casefold() or (k,machine) in on and not state["item"][k]["fields"].get("software")]
+        result.append(dict(joins=joins,machine=machine,machine_name=name(machine),software=software,versions=r["versions"],names=r["names"],source=r["source"],use=use,
                            services=[dict(item=s,name=name(s),chosen=s in fits or only and not fits) for s in services],
                            containers=r.get("containers",[]),heard=r.get("heard"),quiet=r.get("quiet",False),word=r.get("word",""),apart=r.get("apart",""),
                            # The containers of one application can have another name than the application. A person sees what is there.
@@ -203,6 +222,9 @@ def clear(state, rows):
     """Marks what can be saved in one list: no CI that could be meant already, and a name and a purpose that need no person."""
     taken = {i["name"].casefold() for k,i in state["item"].items() if not retired(state,k)}
     for r in rows:
+        if r["joins"]:
+            r.update(name=state["item"][r["joins"]]["name"],purpose=state["item"][r["joins"]]["reason"],clear=True,services=[dict(s,chosen=False) for s in r["services"]])
+            continue
         many = sum(o["software"] == r["software"] for o in rows) > 1 or r["software"].casefold() in taken
         r["name"] = f"{r['software']} on {r['machine_name']}" if many else r["software"]
         uses = [s["name"] for s in r["services"] if s["chosen"]]
@@ -367,7 +389,7 @@ def save(db, user, n, row=None):
         name = " ".join(n.name.split())
         if any(i["name"].casefold() == name.casefold() and not retired(state,k) for k,i in state["item"].items()):
             raise HTTPException(409,f"There is a CI “{name}” already. Choose it from the list, or take another name.")
-        body = dict(name=name,category=CLASS,place=state["item"][n.machine]["place"] or "",reason=n.purpose,fields=dict(software=n.software))
+        body = dict(name=name,category=CLASS,reason=n.purpose,fields=dict(software=n.software))
     item = change(db,user,state,Change(revision=state["revision"],kind="item",**body),None)["ref"]
     state = snapshot(db,user.tenant)
     services = list(dict.fromkeys(n.services))
@@ -483,7 +505,7 @@ def register_applications(app, identity, connect):
             for o in m.applications:
                 if not (row := rows.get((o.machine,o.software))) or set(o.services) != {s["item"] for s in row["services"] if s["chosen"]}:
                     raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
-                made = save(db,user,Named(machine=o.machine,software=o.software,name=row["name"],purpose=row["purpose"],services=o.services,articles=o.articles,use=row["use"]),row)
+                made = save(db,user,Named(machine=o.machine,software=o.software,item=row["joins"],name=row["name"],purpose=row["purpose"],services=o.services,articles=o.articles,use=row["use"]),row)
                 answers += made["answers"]
         import dots
         dots.later(connect,user.tenant)

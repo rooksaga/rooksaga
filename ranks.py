@@ -11,7 +11,7 @@ from attributes import LIST, written
 from discovery import digest
 import integrations
 from integrations import manager
-from inventory import ALL_DEFAULTS, ALL_FEEDS, FEEDS, KEPT, PROVIDERS, parents, ranking, resolve, retired, snapshot, write
+from inventory import ALL_DEFAULTS, ALL_FEEDS, FEEDS, PROVIDERS, kept_of, parents, ranking, resolve, retired, snapshot, write
 import owned
 import named
 from providers import APPS, LABELS, leader
@@ -240,7 +240,7 @@ def register_ranks(app, identity, connect):
             resolve(state)
             now, own = item["resolved"].get(o.field), dict(item.get("own",{}))
             need(now,"This CI has no such value.")
-            body = {k:item[k] for k in (*KEPT,"life") if k in item}
+            body = kept_of(item,"life")
             if o.way == "usual":
                 need(now.get("own"),"This follows the usual order already.")
                 own.pop(o.field,None)

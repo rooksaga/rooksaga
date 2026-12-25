@@ -1175,7 +1175,10 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const category=select(box,'Class',classes.filter(([k])=>k!=='service-offering'||o.service),o.category||(page==='Services'?'Technical service':'Host'))
   if(o.service){name.disabled=true;category.disabled=true}
   const other=d.called?.[id];if(other){const hint=add(box,'p',other.by.join(', ')+' call it “'+other.name+'” now. ');name.parentElement.after(hint);button(hint,'Use this name',()=>{name.value=other.name},'link')}
-  const place=select(box,'Location',locations,o.place)
+  // What runs on something stands where that stands. A part can stand somewhere else.
+  const on=o.through&&d.item[o.through].name,carried=on&&entries(d.relation).some(([,r])=>r.active&&r.name==='runs-on'&&r.subject===id&&r.target===o.through)
+  const place=select(box,'Location',on&&!carried?[['','Where '+on+' stands'],...locations.slice(1)]:locations,on&&!carried?o.placed:o.place)
+  if(carried){place.disabled=true;place.parentElement.after(add(box,'p','It runs on '+on+', so it stands where '+on+' stands. Change the location there.','hint'))}
   const reason=input(box,'Purpose',o.reason,'What does this support?')
   const read=fields(box,o.fields)
   save(box,id?'Save CI':'Create CI',()=>missing([name,reason])?null:({kind:'item',ref:id,name:name.value,category:category.value,place:place.value,reason:reason.value,fields:read()}))
@@ -1240,7 +1243,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    contextDocs(box,d,docs,kind,id)
    if(o.category)add(box,'small',o.category)
    const members=entries(d.item).filter(([,v])=>v[kind==='class'?'category':'place']===id)
-   add(box,'p',members.map(([,v])=>v.name).join(' · ')||'No directly assigned CIs')
+   const there=members.filter(([,v])=>!v.through),more=members.length-there.length
+   add(box,'p',(there.map(([,v])=>v.name).join(' · ')||'No directly assigned CIs')+(more?' · and '+more+' that '+(more===1?'runs':'run')+' on something here or '+(more===1?'is':'are')+' part of it':''))
    if(admin&&o.revision)node(box,id,o)
   }
   if(kind==='place'){
@@ -1444,7 +1448,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
   const hosts=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.name==='runs-on'&&r.subject===id).map(r=>d.item[r.target].name)
   // What is as usual is not said. The class above, the missing place and the state “Active” stand further down.
-  add(head,'p',[d.class[o.category].name,hosts.length?'on '+hosts.join(', '):'',path(d.place,o.place),[life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
+  add(head,'p',[d.class[o.category].name,hosts.length?'on '+hosts.join(', '):'',[life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   if(o.described)add(head,'p',o.reason,'lead')
   if(o.window)add(head,'p',o.window.why+' · '+(o.window.until?'It ends by itself.':'Somebody has to end it.'),'tag')
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
@@ -1466,12 +1470,12 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(life(o)!=='retired'){
    liveView(add(first,'section'),id,all=>{states.now=all;states.draw?.(all)})
    const hit=add(first,'section','','hit');headed(hit,'Impact','impact','h2');hangsOn(hit,id,o.name,states)
-   const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[])
+   const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[],{name:path(d.place,o.place),through:o.through&&d.item[o.through].name,open:()=>show('Inventory','Items',o.through)})
    const last=add(first,'section'),gaps=add(last,'div'),owner=add(last,'div');headed(owner,'Ownership','owner','h2');gaps.hidden=owner.hidden=true
    const edit=part=>()=>{panel.open();editing.box.open=true;editing[part].focus()}
    const ask=async()=>{
     while(owner.children.length>1)owner.lastChild.remove()
-    const [rows,mine]=await Promise.all([admin?stillMissing(gaps,id,{purpose:['Write it',edit('reason')],place:['Choose',edit('place')],copy:['Say how',()=>show('Inventory','Backups')],owner:['Choose',line=>handoverForm(line,{item:id,done:ask})]}):[],looksAfterBox(owner,id)])
+    const [rows,mine]=await Promise.all([admin?stillMissing(gaps,id,{purpose:['Write it',edit('reason')],place:['Choose',edit('place')],stands:['Open it',(line,r)=>show('Inventory','Items',r.item)],copy:['Say how',()=>show('Inventory','Backups')],owner:['Choose',line=>handoverForm(line,{item:id,done:ask})]}):[],looksAfterBox(owner,id)])
     // Nobody looks after it: then the line above says so, and has the button.
     owner.hidden=rows.some(r=>r.what==='owner')&&!mine?.waiting?.length
    };ask().catch(e=>{gaps.hidden=false;add(gaps,'p',e.message)})

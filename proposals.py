@@ -217,6 +217,12 @@ def propose_together(connect, tenant, person, caller, item, revision, new, asset
     """What a person told their assistant about one thing, as one suggestion."""
     def package(db, state, why):
         c = together.package(item,new,asset,links,article,why,contract)
+        # A program was often found on its machine already. Then the person says yes to both at once, and no task is left.
+        if c["new"] and not any(relation_key(l["name"]) == "runs-on" and not l["starts_there"] for l in c["links"]):
+            import applications
+            if found := applications.machine_of(db,tenant,state,c["new"]):
+                c["links"].append(dict(name="runs on",ci=found[0],starts_there=False))
+                c["new"]["fields"] = c["new"]["fields"] | dict(software=found[1])
         if any(k not in state["item"] for k in involved(c)):
             refuse(422,"Use the IDs from search.")
         if item and revision != state["item"][item]["revision"]:

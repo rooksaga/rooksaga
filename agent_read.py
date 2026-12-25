@@ -160,7 +160,7 @@ def item(db, tenant, key):
     import questions
     told = questions.about(db,tenant,key,state)
     return dict(note=NOTE,id=key,revision=row["revision"],recorded=row["observed"],name=row["name"],earlier_names=row.get("earlier",[]),kind=lineage(state,row["category"]),
-                place=[state["place"][p]["name"] for p in parents(state["place"],row["place"])],purpose=row["reason"],
+                place=[state["place"][p]["name"] for p in parents(state["place"],row["place"])],place_known_from=state["item"][row["through"]]["name"] if row["through"] else None,purpose=row["reason"],
                 meant_now=planned.should(state).get(key,{}).get("says"),
                 state=dict(name=care.STATES[lifecycle(row)]["label"],meaning=care.STATES[lifecycle(row)]["meaning"],
                            reason=life.get("reason"),look_again_on=life.get("until")),

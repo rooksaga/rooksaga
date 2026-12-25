@@ -50,7 +50,8 @@ player = save(kind="item",name="Star player",category="Software instance",reason
 club = save(kind="item",name="Club music",category="Business service",reason="Members listen to music")
 for a,name,b in ((box,"runs-on",host),(player,"runs-on",box),(club,"depends-on",player)):
     save(kind="relation",subject=a,name=name,target=b)
-assert missing(host) == ["purpose","owner","place","copy"] and missing(box) == ["owner","copy"]
+assert missing(host) == ["purpose","owner","place","copy"] and missing(box) == ["owner","stands","copy"]
+assert next(r for r in call("GET","/inventory/missing/"+box) if r["what"] == "stands")["item"] == host, "leads to the machine that carries it"
 # A program stands nowhere and is copied with its machine. A service has no copy.
 assert missing(player) == ["purpose","owner"] and missing(club) == ["owner"]
 assert missing(host,by="Altair") == [] and call("GET","/inventory/missing/nothing",code=404)
@@ -64,6 +65,8 @@ call("POST","/graph/records",dict(type="relationship",name="accountable for",sou
 assert missing(host) == ["copy"]
 save(kind="item",action="life",ref=host,life="retired",anyway=True)
 assert missing(host) == []
+
+save(kind="item",action="life",ref=host,life="active",reason="Back"); assert "stands" not in missing(box)
 
 # An assistant reads the leading facts first, too.
 with connect() as db:

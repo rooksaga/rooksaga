@@ -43,7 +43,7 @@ def export(state, namespace):
             continue  # The file format has no lifecycle, so a retired item would come back as active.
         out = {"id":key,"name":row["name"],"class":cid(row["category"]),"purpose":row["reason"],
                "attributes":{},"evidence":[]}
-        if row["place"]:
+        if row["place"] and not row["through"]:
             out["location"] = row["place"]
         for field, decision in row["resolved"].items():
             if decision["value"] is not None:

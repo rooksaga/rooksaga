@@ -2,7 +2,7 @@
 The model names the facts for each class. No class, no fact and no tool is named here."""
 from fastapi import Depends, HTTPException
 
-from inventory import CATALOG, parents, resolve, retired, snapshot
+from inventory import CATALOG, carriers, parents, resolve, retired, snapshot
 
 MOST, LISTED = 6, CATALOG["attributes"]
 # How a CI is described that nobody has described yet.
@@ -40,6 +40,15 @@ def described(text):
     return len((text or "").strip()) >= SHORT and not text.startswith(REPORTED)
 
 
+def foot(state, key):
+    """What carries it in the end: from a virtual machine to its host."""
+    seen = {key}
+    while (on := [k for k in carriers(state,key) if k not in seen]):
+        key = on[0]
+        seen.add(key)
+    return key
+
+
 def missing(db, tenant, state, key):
     """What only a person can say about this CI. At most four lines, each closed at one place."""
     from articles import directory, scopes
@@ -54,6 +63,10 @@ def missing(db, tenant, state, key):
         found.append(dict(what="purpose",title="What it is for",says="Nobody wrote it down"))
     if not tasks.Finder(state,directory(db,tenant),scopes(db,tenant),tasks.recorded_owners(db,tenant)).item(key)[0]:
         found.append(dict(what="owner",title="Who looks after it",says="Questions go to the administrators until then"))
+    on = carriers(state,key)
+    if on and not row["place"] and "Software" not in parents(state["class"],row["category"]) and (lost := [k for k in map(lambda k:foot(state,k),on) if k in homeless(state)]):
+        name = state["item"][lost[0]]["name"]
+        found.append(dict(what="stands",title="Where it stands",says=f"It stands where {name} stands, and nobody recorded that yet",item=lost[0],name=name))
     if key in homeless(state):
         found.append(dict(what="place",title="Where it stands",says="Needed when somebody has to go there"))
     # A program is copied together with its machine, so the question stands there.
