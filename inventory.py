@@ -126,11 +126,17 @@ def require(ok, message="Check the selected values"):
         raise HTTPException(422, message)
 
 
+# The built-in location for what somebody else runs, such as an e-mail provider. Only a person says that something is there:
+# from the records alone it looks the same as a forgotten location.
+OUTSIDE = "outside"
+
+
 def snapshot(db, tenant):
     state = {k: {} for k in KINDS}
     state["class"].update(SEEDS)
     state["class"]["service-offering"]=dict(name="Service offering",parent="Service",
         guide=["A defined variant of an existing service.","Create it under People → Responsibilities, then write down what it promises on the page of the service.","Weekend telescope sessions."])
+    state["place"][OUTSIDE] = dict(name="Outside",parent="",category="Run by somebody else",revision=0)
     state["revision"] = 0
     for row in db.execute("""
         SELECT DISTINCT ON(kind,ref) * FROM inventory_revision
@@ -390,6 +396,7 @@ def change(db, user, state, c, proposal, ports=None):
         require(ref!="service-offering" and c.parent!="service-offering","Use People → Responsibilities for offerings.")
     if kind in ("class", "place"):
         tree = state[kind]
+        require(kind != "place" or OUTSIDE not in (ref,c.parent), "“Outside” is built in. It has no locations inside of it and keeps its name.")
         require(name and (not c.ref or ref in tree) and (not c.parent or c.parent in tree))
         require(ref not in SEEDS and ref not in parents(tree, c.parent), "Invalid parent or cycle")
         require(not any(k != ref and v["parent"] == c.parent and v["name"].casefold() == name.casefold()

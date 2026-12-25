@@ -14,7 +14,7 @@ from discovery import digest
 from integrations import REGISTRY, manager
 from reconcile import signals, index_inventory, candidates
 import lessons
-from inventory import CLASS_IDS, snapshot, write, resolve, require, change, Change, retired
+from inventory import CLASS_IDS, OUTSIDE, snapshot, write, resolve, require, change, Change, retired
 
 BASE = Path(__file__).parent
 VERSION = CATALOG["version"]
@@ -32,6 +32,8 @@ def export(state, namespace):
             data["classes"].append({"id":cid(key),"name":row["name"],
                                     **({"parent":cid(row["parent"])} if row["parent"] else {})})
     for key, row in state["place"].items():
+        if key == OUTSIDE and not any(i["place"] == key for i in state["item"].values()):
+            continue
         out = {"id":key,"name":row["name"]}
         if row["parent"]:
             out["parent"] = row["parent"]

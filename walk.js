@@ -13,6 +13,7 @@ function signs(box,drawn,counted){
  }
  if(counted)for(const c of Object.values(COUNTS)){const row=add(el,'p','','means');icon(row,'',TELLS[c.sign]);add(row,'span',c.explain)}
  add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
+ add(el,'p','With one location chosen, a paler box with a dotted edge stands elsewhere and is needed here.','hint')
  add(el,'p','CDN is a content network: servers of a provider that receive the visitors first and pass them on.','hint')
  add(el,'p',counted?'A contract has a line of its own from 30 days before somebody has to decide, and when its date has passed.':'A contract stands on the CI in the middle. On another CI it appears 30 days before somebody has to decide, or when its date has passed.','hint')
  if(drawn)add(el,'p','An arrow points to what is needed. A thin grey line, and a dashed box, mean that nobody knows yet whether a fault gets through there.','hint')
@@ -50,7 +51,7 @@ function openRecord(n,key){
 }
 function mapWalk(root,g,map,parts){
  const {nodes,edges,keys,name,label}=map,box=add(root,'section','','walk')
- const search=add(box,'input'),results=add(box,'div','','panel results'),notice=add(box,'p','','tag'),trail=add(box,'div','','trail'),body=add(box,'div'),foot=add(box,'div','','asked')
+ const search=add(box,'input'),results=add(box,'div','','panel results'),notice=add(box,'p','','tag'),trail=add(box,'div','','trail'),only=add(box,'div','','atplace'),body=add(box,'div'),foot=add(box,'div','','asked')
  search.type='search';search.placeholder='Find a record';search.setAttribute('aria-label','Find a record');results.hidden=true;notice.setAttribute('role','status');trail.setAttribute('role','navigation');trail.setAttribute('aria-label','The way here')
  // Boxes, lines and the details beside them need a wide window. In less room names would be cut off or too small to read.
  const wide=()=>root.clientWidth>=860,spare=()=>root.clientWidth>=1060
@@ -64,8 +65,17 @@ function mapWalk(root,g,map,parts){
  function visit(key,way=[...s.way,s.centre],open=true){
   if(key===s.centre&&key)return choose({type:'node',id:key})
   s={...s,top:scrollY};store(false)
-  s={...freshState(key),way:way.filter((k,i,all)=>k!==key&&all.lastIndexOf(k)===i).slice(-3)};if(key&&open&&spare())s.selected={type:'node',id:key}
+  s={...freshState(key,s.at),way:way.filter((k,i,all)=>k!==key&&all.lastIndexOf(k)===i).slice(-3)};if(key&&open&&spare())s.selected={type:'node',id:key}
   store(true);scrollTo(0,0);draw();$('main>h1').focus?.({preventScroll:true})
+ }
+ // One location instead of all. The server says which ones there are and what belongs to each, so the list comes with the map.
+ function placeChoice(d){
+  const held=only.contains(document.activeElement);only.replaceChildren();s.at=d.place;if(d.places.length<2&&!d.place)return
+  const pick=add(add(only,'label','Location'),'select'),said=add(only,'p');said.setAttribute('role','status');add(pick,'option','All locations').value=''
+  // What is chosen stays in the list, also when nothing is there any more.
+  for(const p of [...d.places,...(d.place&&!d.places.some(p=>p.id===d.place)?[{id:d.place,name:nodes['place:'+d.place]?.name||'Outside',n:0}]:[])])add(pick,'option',p.name+' · '+p.n).value=p.id
+  pick.value=d.place;pick.onchange=()=>{s={...s,at:pick.value,selected:null};store(false);draw()};if(held)pick.focus({preventScroll:true})
+  return said
  }
  // The details of a box or a line stand beside the drawing.
  function choose(next){s={...s,selected:next};store(false);present();mark();drawer?.focus()}
@@ -127,15 +137,17 @@ function mapWalk(root,g,map,parts){
   }
  }
  // What does not work comes first.
- const rank=b=>{const x=now?.get(b.dataset.key.slice(5));return !x||x.calm||x.state==='unknown'?9:['problem','warning','off'].indexOf(x.state)}
+ const rank=b=>{const x=now?.get(b.dataset.key.slice(5));return b.matches('.away')?99:!x||x.calm||x.state==='unknown'?9:['problem','warning','off'].indexOf(x.state)}
  async function start(){
   const left=add(body,'div'),wait=add(left,'p','Loading…','wait');wait.setAttribute('role','status')
-  let d;try{d=await api('/inventory/landscape')}catch(e){return failed(wait,e)}
+  let d;try{d=await api('/inventory/landscape'+(s.at?'?place='+encodeURIComponent(s.at):''))}catch(e){return failed(wait,e)}
   if(!wait.isConnected)return
+  const said=placeChoice(d),rows_=d.layers.flatMap(l=>l.rows),far=rows_.filter(r=>r.away).length,near=rows_.length-far
+  if(said&&d.place)said.textContent=near+(near===1?' CI':' CIs')+(d.place==='missing'?' without a location. Open one and set it.':' here'+(far?', and '+far+' elsewhere that '+(near===1?'it needs':'they need')+', drawn paler':'')+'.')
   wait.remove();const layers=d.layers.map(l=>({...l,rows:l.rows.filter(r=>nodes['item:'+r.item])}))
-  if(!layers.some(l=>l.group==='use')){add(left,'p','No service is recorded yet. A service is what people use, such as mail or music.');button(add(left,'div','','tools'),'Open services',()=>show('Inventory','Services'))}
+  if(!d.place&&!layers.some(l=>l.group==='use')){add(left,'p','No service is recorded yet. A service is what people use, such as mail or music.');button(add(left,'div','','tools'),'Open services',()=>show('Inventory','Services'))}
   if(wide()){body.className='explore';drawer=panelBeside()}
-  signs(left,false,wide());const order=layerBoxes(add(left,'div','','layers'),layers,{g,most:wide()?12:4,press:k=>visit(k),count:wide()?count:null})
+  signs(left,false,wide());const order=layerBoxes(add(left,'div','','layers'),layers,{g,at:!d.place,most:wide()?12:4,press:k=>visit(k),count:wide()?count:null})
   rowsOf=new Map(layers.flatMap(l=>l.rows).map(r=>[r.item,r]));told=()=>{marks();if(now)order(rank)};told();if(s.selected?.type==='list')present()
  }
  // Every other link of the CI, as a sentence.
@@ -168,7 +180,7 @@ function mapWalk(root,g,map,parts){
   const reports=document.createElement('div');wide()?line.before(reports):line.after(reports);reportedLinks(reports,key.slice(5),g.manager,()=>show('Map',{key}))
   namesThatLead(ways,key,n.name,()=>ways.isConnected&&s.centre===key)
   told=()=>{}
-  const found=wide()?await chainInLayers(line,g,key,edges,{most:spare()?8:6,press:k=>visit(k),count,choose:e=>choose({type:'edge',id:edgeID(e)})}):await hangsOn(line,key.slice(5),n.name,states,{go:r=>visit('item:'+r.item),
+  const found=wide()?await chainInLayers(line,g,key,edges,{at:s.at,places:placeChoice,most:spare()?8:6,press:k=>visit(k),count,choose:e=>choose({type:'edge',id:edgeID(e)})}):await hangsOn(line,key.slice(5),n.name,states,{go:r=>visit('item:'+r.item),
    head(me){const is=add(me,'small',typeName(g,n)+(shortStatus(n)?' · '+shortStatus(n):''));me.dataset.item=key.slice(5);return is},tail:open})
   if(!found||!line.isConnected)return
   rowsOf=found.rows;keep=found.keep||keep
@@ -184,7 +196,7 @@ function mapWalk(root,g,map,parts){
   others(drawn?add(left,'section'):right,key,found.links)
  }
  function draw(){
-  body.replaceChildren();body.className='';drawer=null;rowsOf=new Map();keep=()=>{};document.body.classList.remove('sheet-open');states.draw=()=>{};told=()=>{};roomy=wide();heading()
+  body.replaceChildren();if(!(wide()&&nodes[s.centre]?.kind==='item')&&s.centre)only.replaceChildren();body.className='';drawer=null;rowsOf=new Map();keep=()=>{};document.body.classList.remove('sheet-open');states.draw=()=>{};told=()=>{};roomy=wide();heading()
   if(s.centre)centre(s.centre);else start()
  }
  function restore(saved){

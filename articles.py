@@ -19,7 +19,7 @@ from apps import openrouter
 from groups import check, may_be_steward, ready_made
 from auth import role
 from integrations import current, full, manager
-from inventory import retired, snapshot, write
+from inventory import OUTSIDE, retired, snapshot, write
 from shared_graph import agent_access
 from tasks import keep_fallback
 from told import Mark, keep_marks
@@ -364,6 +364,9 @@ def knowledge_graph(db,tenant,state):
 
     for kind in ("class","place","item"):
         for key,row in state[kind].items():
+            # The built-in location is a record on the map only if something is there.
+            if kind == "place" and key == OUTSIDE and not any(i.get("place") == key for i in state["item"].values()):
+                continue
             node=kind+":"+key
             nodes[node]=dict(kind=kind,name=row["name"],revision=row.get("revision"))
             if row.get("parent"):

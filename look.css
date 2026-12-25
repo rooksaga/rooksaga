@@ -301,3 +301,6 @@ main:has(.filling){overflow-anchor:none}
 @media(max-width:1080px){.colhead{display:none}.table .item{display:block}.table .item strong{display:block;margin-bottom:2px}.table .item small{display:inline}.table .item small:not(.none)~small:not(.none)::before{content:" · "}.table .item .unit{display:inline}}
 /* A heading stands exactly over its column. The arrow says what is sorted, so no heading is filled. */
 .colhead button,.colhead button:hover{padding-inline:0;background:none;border-color:transparent;color:var(--act)}
+/* Which location the map shows. What is needed from elsewhere steps back, and its words stay readable. */
+.atplace:empty{display:none}.atplace{display:flex;flex-wrap:wrap;align-items:end;gap:6px 16px;margin:12px 0}.atplace label{margin:0;flex:0 1 360px;min-width:0}.atplace select{width:100%}.atplace p{margin:0 0 9px;color:var(--soft)}
+.box.away{border-style:dotted;background:transparent}.box.away strong{color:var(--soft);font-weight:500}.box.away>svg,.box.away .counts{opacity:.75}.box .standsat{color:var(--soft)}
