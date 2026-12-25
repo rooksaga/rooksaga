@@ -6,10 +6,13 @@ const SIGNS={Service:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10
 const signOf=(g,key)=>{const line=g.nodes[key]?.line||[];return SIGNS[line.find(x=>SIGNS[x])]||SIGNS.Compute}
 
 // A small sign with its words. A sign alone would have to be guessed.
-const TELLS={device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M10 3v5M10 8H4.500v3M10 8h5.500v3M3 11h3v3.500H3zM14 11h3v3.500h-3z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
+const TELLS={contract:'M5 3h7l3 3v11H5zM12 3v3h3M7.500 10h5M7.500 13h5',device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M10 3v5M10 8H4.500v3M10 8h5.500v3M3 11h3v3.500H3zM14 11h3v3.500h-3z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
 // The device behind a CI in words, and as a way to its asset.
 const deviceOf=all=>all?.length?all[0].name+(all.length>1?' and '+(all.length-1)+' more':''):''
 function deviceLink(box,all){const b=button(box,deviceOf(all),()=>show('Inventory','Assets',all[0].record),'quiet device');b.setAttribute('aria-label','Open the asset '+all[0].name);return b}
+// A contract that pays for a CI, with its next date. The words say what the colour says.
+const dueOf=c=>!c.what?'':c.what[0].toLowerCase()+c.what.slice(1)+' '+measure.day(c.on)+(c.due==='passed'?' · passed':c.due==='soon'?c.days?' · in '+c.days+(c.days===1?' day':' days'):' · today':'')
+function contractLink(box,c){const b=button(box,c.name,()=>show('Inventory','Contracts',c.record),'quiet device');b.dataset.due=c.due;if(c.what)add(b,'small',dueOf(c));b.setAttribute('aria-label','Open the contract '+c.name+(c.what?', '+dueOf(c):''));return b}
 function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[kind]);return el}
 
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
@@ -28,11 +31,11 @@ function layerBoxes(box,layers,o){
   for(const r of l.rows){
    if(r.of){o.box?.(addressBox(list,r,o.press),r);continue}
    const names=o.opens?[]:webNames(r.opens||[])
-   const key='item:'+r.item,own=r.devices?.length
-   // A box with a device leads to two places, so it holds two buttons. The first one lies under everything and is as large as the box.
+   const key='item:'+r.item,device=r.devices?.length,paid=r.contracts||[],own=device||paid.length
+   // A box with a device or a contract leads to several places, so it holds several buttons. The first one lies under everything and is as large as the box.
    const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??''
    icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''))
-   if(own||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */if(own)deviceLink(tell(told,'device',''),r.devices)}
+   if(own||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
   }
   const show_=()=>{const rows=[...list.children];rows.forEach((b,i)=>b.hidden=!whole&&i>=o.most&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
@@ -71,7 +74,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove()
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
- rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn})
+ rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
  const open=[...rows.values()].filter(r=>webNames(r.opens||[]).length),SITES='Websites and access'
  for(const r of open)rows.set('sites:'+r.item,{item:'sites:'+r.item,name:r.name,effect:r.effect,in:SITES,of:r,most:open.length>1?2:6})

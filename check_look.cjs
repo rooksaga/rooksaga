@@ -749,7 +749,7 @@ async function habits(b){
   await near.click();if(!await there(next))say('Map','one tap does not walk to '+next)
   if(await open()!==next)say('Map','the details of '+next+' are not open')
   await p.goBack();if(!await there(began))say('Map','Back does not return to '+began)
-  await near.focus();await p.keyboard.press('Enter');if(!await there(next))say('Map','Enter does not walk')
+  await near.evaluate(b=>(b.querySelector('.press')||b).focus());await p.keyboard.press('Enter');if(!await there(next))say('Map','Enter does not walk')
  }
  p.off('request',watch);if(wrote)say('Map','a tap wrote something')
  // A person types what runs on a machine. Known programs join at once, the unknown one gets its questions with the only service chosen.
@@ -924,10 +924,22 @@ async function walk(b){
   for(const x of await p.evaluate(look))say('Map · visitors '+name,x);await shot('visitors-'+width)
  }
  await p.unroute('**/inventory/layers/**')
+ // A contract stands on the CI in the middle. On another CI it stands only when somebody has to decide, and words say what the colour says.
+ const plans=await p.evaluate(async x=>{const on=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10),made=[];for(const [name,ref,v] of [['Walk plan',x.club,{renews_on:on(90),renew_months:12,renewal:'by hand'}],['Walk rent',x.box,{renews_on:on(12),renew_months:12,renewal:'by hand'}],['Walk lease',x.gate,{end:on(-3),renewal:'none'}]]){const c={name,provider:'Pigeon Post',pays_for:[{kind:'item',ref}],...v};made.push({c,...await api('/owned/contracts',c)})}return made},id)
+ for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
+  await p.setViewportSize({width,height});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.app);await p.locator('.walk .device:has-text("Walk rent")').first().waitFor().catch(()=>want(false,'does not say that a contract needs a decision on the '+name))
+  const text=await p.locator('.walk').innerText();want(/must be renewed .+ · in 1[123] days/.test(text)&&/contract ends .+ · passed/.test(text)&&!text.includes('Walk plan'),'says the wrong things about contracts on the '+name+': '+text);for(const x of await p.evaluate(look))say('Map · contracts '+name,x);await shot('contracts-'+width)
+  const [soon,over]=await p.evaluate(()=>['soon','passed'].map(d=>getComputedStyle(document.querySelector('.walk [data-due='+d+'] small')).color));want(soon!==over,'has one colour for soon and passed on the '+name)
+  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.club);const plan=p.locator('.walk .device:has-text("Walk plan")').first();await plan.waitFor().catch(()=>want(false,'does not name the contract of the CI in the middle on the '+name));await plan.click();await p.locator('main details[open]>summary:has-text("Walk plan")').waitFor().catch(()=>want(false,'does not open the contract on the '+name));await p.goBack();await p.locator('main h1:text-is("Around Walk pictures")').waitFor()
+ }
+ // A folded layer says it too, otherwise the warning would wait where nobody looks.
+ await p.route('**/inventory/layers/**',async r=>{const a=await r.fetch(),d=await a.json(),l=d.layers.find(l=>l.rows.some(x=>x.name==='Walk box'));if(l){const x=l.rows.find(x=>x.name==='Walk box');for(let i=1;i<6;i++)l.rows.push({...x,name:'Copy '+i,contracts:[]})}await r.fulfill({response:a,json:d})})
+ await p.setViewportSize({width:390,height:844});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.app);await p.locator('.walk .many summary').first().waitFor();want(/Contract of Walk box: must be renewed .+ · in 1[123] days/.test(await p.locator('.walk .many summary').first().innerText()),'hides a contract that needs a decision in a folded layer');await p.unroute('**/inventory/layers/**')
+ await p.evaluate(async made=>{for(const x of made)await api('/owned/contracts',{...x.c,record:x.record,revision:x.revision||1,state:'ended'})},plans)
  // The device in a box and on the line leads to its asset, the rest of the box to the CI. Back returns to the map.
  for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
   await p.setViewportSize({width,height});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.dome);const link=p.locator('.walk .device').first();await link.waitFor().catch(()=>want(false,'has no way to the asset on the '+name));want(await link.innerText()==='Walkmaker Model Seven Workstation','does not name the device on the '+name)
-  if(name==='desk'){const at=await p.locator('.box.two').first().evaluate(b=>{b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect(),d=b.querySelector('.device').getBoundingClientRect(),hit=(x,y)=>document.elementFromPoint(x,y)?.className;return [hit(r.left+60,r.top+20),hit(r.right-20,r.top+20),hit(r.left+r.width/2,r.top+r.height/2),hit(d.left+20,d.top+d.height/2)]});want(at.slice(0,3).every(x=>x==='press')&&at[3].includes('device'),'a press in the box leads to the wrong place: '+at)}
+  if(name==='desk'){const at=await p.locator('.box.centre').evaluate(b=>{b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect(),d=b.querySelector('.device').getBoundingClientRect(),hit=(x,y)=>document.elementFromPoint(x,y)?.className;return [hit(r.left+60,r.top+20),hit(r.right-20,r.top+20),hit(r.left+r.width/2,r.top+r.height/2),hit(d.left+20,d.top+d.height/2)]});want(at.slice(0,3).every(x=>x==='press')&&at[3].includes('device'),'a press in the box leads to the wrong place: '+at)}
   await link.click();await p.locator('main h1:text-is("Assets")').waitFor().catch(()=>want(false,'does not open the asset on the '+name));const row=p.locator('main details[open]>summary:has-text("Walk computer 1")');await row.waitFor().catch(()=>want(false,'opens another asset on the '+name));await p.waitForTimeout(300);want(await row.evaluate(e=>{const r=e.getBoundingClientRect(),q=[...document.querySelectorAll('main h2')].find(h=>h.textContent==='How long do they get updates?');return r.top>=0&&r.bottom<innerHeight*.9&&(!q||q.getBoundingClientRect().top>r.top)}),'does not show the opened asset first on the '+name);await p.goBack();await p.locator('main h1:text-is("Around Walk dome")').waitFor().catch(()=>want(false,'Back does not return from the asset on the '+name))
  }
  await p.route('**/inventory/connections',r=>{if(r.request().method()!=='POST')return r.continue();sent=r.request().postDataJSON();return r.fulfill({json:{done:1}})})
