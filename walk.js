@@ -143,6 +143,7 @@ function mapWalk(root,g,map,parts){
    if(bad){add(fault,'strong','Look here first: ');button(fault,bad.name,()=>visit('item:'+bad.item),'quiet');add(fault,'small',now.get(bad.item).says+'. '+n.name+' needs it.')}
   }
   if(drawn){for(const kind of ['confirmed','observed','reported','inferred'])sure(line.querySelector('.legend')||add(line,'div','','legend'),kind);signs(line,true);drawer.open(s.selected);mark()}
+  notDrawn(line,n.name,found.left,r=>visit('item:'+r.item))
   told();others(drawn?add(left,'section'):right,key,found.links)
  }
  function draw(){
