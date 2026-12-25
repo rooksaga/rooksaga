@@ -243,6 +243,7 @@
 !graph.js
 !detail.js
 !map.js
+!walk.js
 !reconcile.py
 !apps/proxmox/__init__.py
 !apps/proxmox/manifest.json

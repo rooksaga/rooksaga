@@ -363,6 +363,10 @@ def register_graph(app,identity,connect):
     def service_map(user=Depends(identity)):
         return FileResponse("map.js",media_type="text/javascript")
 
+    @app.get("/walk.js")
+    def line(user=Depends(identity)):
+        return FileResponse("walk.js",media_type="text/javascript")
+
     @app.get("/knowledge/graph")
     @app.get("/graph")
     def graph(user=Depends(identity)):

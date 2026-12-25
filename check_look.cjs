@@ -465,7 +465,7 @@ async function habits(b){
  await first.locator('input').first().fill('Picture card 2');await first.locator('input[type=checkbox]').last().uncheck();await first.locator('.primary').click();await p.waitForSelector('text=Picture card 2 is saved, and 2 machines depend on it.')
  if(!sent||sent.places.length!==1||sent.users.join()!=='a,b'||sent.name!=='Picture card 2')say('Components','sends something else than what was chosen');await p.unroute('**/inventory/parts')
  // The map gets most of the space beside the menu.
- await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map');await p.waitForTimeout(400);const part=await p.evaluate(()=>{const r=document.querySelector('svg.map').getBoundingClientRect(),side=document.querySelector('.side').getBoundingClientRect().right;return r.width*(Math.min(r.bottom,innerHeight)-r.top)/((innerWidth-side)*innerHeight)})
+ await p.setViewportSize({width:1440,height:900});await p.evaluate(async()=>{const d=await api('/inventory');show('Map',{key:'item:'+Object.keys(d.item)[0]})});await p.waitForSelector('svg.map');await p.waitForTimeout(400);const part=await p.evaluate(()=>{const r=document.querySelector('svg.map').getBoundingClientRect(),side=document.querySelector('.side').getBoundingClientRect().right;return r.width*(Math.min(r.bottom,innerHeight)-r.top)/((innerWidth-side)*innerHeight)})
  if(part<.6)say('Map','fills only '+Math.round(part*100)+' percent of the space beside the menu')
  // What rests as planned is named and is no problem. A tool that does not know the plan becomes a task that can be left so.
  const calm={provider:'node64',connection:'',title:'Night watcher',at:new Date().toISOString(),error:'',known:5,working:1,asked:5,expected:3,left:0,rows:[{item:'c',name:'Dome lamp',state:'problem',says:'Disk 2 fails',since:null,messages:[],work:'New fan',services:[],more:0,along:[]}],planned:[{item:'a',name:'Game corner',says:'No answer, runs on demand'},{item:'b',name:'Picture store',says:'Off as planned, starts 2026-12-24T16:00Z'},{item:'d',name:'Copy vault',says:'Off as planned, starts 2026-12-24T16:00Z'}]}
@@ -600,14 +600,6 @@ async function habits(b){
   let asked=0;const restart=r=>++asked<3?(asked<2?r.abort():r.fulfill({status:502,contentType:'text/html',body:'<h1>Bad Gateway</h1>'})):r.continue()
   await p.route('**/inventory',restart);await p.evaluate(()=>{show('Inventory','Items')});await items().catch(()=>say('Restart','the list does not come back by itself'));if(asked<3)say('Restart','was not tried');await p.unroute('**/inventory',restart)
  }
- // On a phone a tap in the map says what it is and offers to open it, and nothing covers what was tapped.
- {
-  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>show('Map'));const box=p.locator('[data-pick^="map:node:"]'),card=p.locator('.mapcard');await box.nth(1).waitFor();const key=await box.nth(1).getAttribute('data-pick'),called=(await box.nth(1).getAttribute('aria-label')).split(', ')[0]
-  await box.nth(1).click();await p.waitForTimeout(600);if(!(await card.innerText()).includes(called))say('Map','the card does not name what was tapped')
-  const at=await p.evaluate(k=>[document.querySelector('[data-pick="'+k+'"]'),document.querySelector('.mapcard'),document.querySelector('nav')].map(e=>{const r=e.getBoundingClientRect();return [r.top,r.bottom]}),key);if(at[0][0]<0||at[0][1]>at[1][0]||at[1][1]>at[2][0])say('Map','the card covers what was tapped: '+JSON.stringify(at))
-  await card.locator('button:text-is("Open")').click();const open=p.locator('.detail.open');await open.waitFor();if(!(await open.innerText()).includes(called))say('Map','Open shows something else');await open.locator('button:text-is("Close")').click()
-  await p.setViewportSize({width:1280,height:800});if(await card.isVisible())say('Map','the card also stands beside the details of a wide window')
- }
  // A backup needs a recovery key that a person showed once. The page tells the next step and no other.
  for(const [width,height] of [[390,844],[1280,800]]){
   const wide=n=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth).then(x=>x&&say('Backup',n+' is wider than the window')),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/backup-'+n+'-'+width+'.png',fullPage:true})
@@ -693,33 +685,30 @@ async function habits(b){
  }
  // Where people open an application stands on its first page, as a link.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[{attribute:'web_addresses',value:'album.example.org, https://rented.example.net/mail, javascript:alert(1), c.example.org, d.example.org, e.example.org, f.example.org',source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false}],twin:{item:'x',name:'Sky Album on observatory/box'},connections:[],unread:[],demand:[]}}))
- for(const [width,height] of [[1280,800],[390,844]]){
+ for(const [width,height] of [[1440,900]]){
   await p.setViewportSize({width,height});await p.evaluate(async()=>{const d=await api('/inventory');staticFacts.forget();show('Map',{key:'item:'+Object.keys(d.item)[0]})});await p.waitForSelector('svg.map .node.centre');if(!await p.locator('main dt:text-is("Web address")').count())await p.locator('svg.map .node.centre').click()
   await p.locator('text=This looks like the same as “Sky Album on observatory/box”').first().waitFor().catch(()=>say('Details','does not point to the other record at '+width));if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/twin-'+width+'.png'})
   const link=p.locator('dd a[href="https://album.example.org"]').first();await link.waitFor().catch(()=>say('Details','does not show the web address at '+width));const all=await p.locator('dd a[target=_blank]').evaluateAll(x=>x.map(a=>a.getAttribute('href')));if(all.some(h=>!h.startsWith('https://'))||!all.includes('https://rented.example.net/mail')||!await p.locator('dd summary:text-is("2 more")').count())say('Details','writes the addresses wrongly: '+all.join(' '));if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/address-'+width+'.png'})
-  if(width===390)await p.locator('button:text-is("Close")').first().click().catch(()=>{})
  }
  await p.unroute('**/inventory/dots/*');await p.evaluate(()=>staticFacts.forget())
  // Names that lead to a machine stand on the map too, although they are no boxes.
  await p.route('**/inventory/dots/*',r=>r.fulfill({json:{facts:[['domains','album.example.org'],['domains','a-rather-long-name-for-a-picture-album.example.org'],['local_names','album.test.example.org'],['memory_bytes',1]].map(([attribute,value])=>({attribute,value,source:'Gate',how:'said so',state:'seen',last_seen:new Date().toISOString(),glance:0,recorded:false})),connections:[],unread:[],demand:[]}}))
- for(const [width,height] of [[1280,800],[390,844]]){
-  await p.setViewportSize({width,height});await p.evaluate(()=>{staticFacts.forget();show('Map')});const ways=p.locator('.ways summary');await ways.waitFor().catch(()=>say('Map','says nothing about names at '+width))
+ for(const [width,height] of [[1440,900],[1280,800],[390,844]]){
+  await p.setViewportSize({width,height});await p.evaluate(async()=>{staticFacts.forget();const d=await api('/inventory');show('Map',{key:'item:'+Object.keys(d.item)[0]})});const ways=p.locator('.ways summary');await ways.waitFor().catch(()=>say('Map','says nothing about names at '+width))
   if(!/^3 names lead to /.test(await ways.textContent()))say('Map','counts the names wrongly: '+await ways.textContent());await ways.click()
   if(!await p.locator('.ways li:text-is("album.example.org")').isVisible()||await p.locator('.ways dt').count()!==2)say('Map','does not list the names')
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Map','the names are wider than the window at '+width);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/ways-'+width+'.png'})
  }
  await p.unroute('**/inventory/dots/*');await p.evaluate(()=>staticFacts.forget())
  let wrote=0;const watch=r=>{if(r.method()==='POST')wrote++};p.on('request',watch)
- for(const [width,height] of [[1280,800],[390,844]]){
-  await p.setViewportSize({width,height});await p.evaluate(()=>show('Map'));await p.waitForSelector('svg.map .node.centre');await p.waitForTimeout(400)
+ {
+  await p.setViewportSize({width:1440,height:900});await p.evaluate(async()=>{const d=await api('/inventory'),used=Object.values(d.relation).find(r=>r.active);show('Map',{key:'item:'+used.subject})});await p.waitForSelector('svg.map .node.centre');await p.waitForTimeout(400)
   const at=()=>p.evaluate(()=>document.querySelector('svg.map .node.centre title').textContent),open=()=>p.evaluate(()=>document.querySelector('.detail.open h2')?.textContent||''),near='svg.map .node:not(.centre):not(.more)',began=await at(),next=await p.locator(near+' title').first().textContent()
-  const cut=await p.evaluate(()=>{const m=document.querySelector('svg.map').getBoundingClientRect();return {out:[...document.querySelectorAll('svg.map .node rect')].filter(r=>{const b=r.getBoundingClientRect();return b.left<m.left||b.right>m.right}).length,small:Math.min(...[...document.querySelectorAll('svg.map .node text:not(.kind)')].map(t=>parseFloat(getComputedStyle(t).fontSize)*new DOMMatrix(getComputedStyle(document.querySelector('svg.map .world')).transform).a)),seen:document.querySelector('svg.map').textContent.includes('Observation')}})
-  if(width<900&&(cut.out||cut.small<13))say('Map',cut.out+' boxes are cut off on a phone, the smallest name is '+cut.small.toFixed(1)+' high');if(cut.seen)say('Map','draws applied evidence as a box')
-  await p.locator(near).first().click();await p.waitForTimeout(400);if(await at()!==next)say('Map','one tap does not walk to '+next+' at '+width)
-  if(width<900){if(await open())say('Map','one tap opens the details on a phone');await p.locator('svg.map .node.centre').click();await p.waitForTimeout(300)}
-  if(await open()!==next)say('Map','the details of '+next+' are not open at '+width);if(width<900)await p.click('.detail button:text-is("Close")')
-  await p.goBack();if(width<900)await p.goBack().then(()=>p.waitForTimeout(300)).then(()=>p.goBack());await p.waitForTimeout(400);if(await at()!==began)say('Map','Back does not return to '+began+' at '+width)
-  await p.locator(near).first().focus();await p.keyboard.press('Enter');await p.waitForTimeout(400);if(await at()===began)say('Map','Enter does not walk at '+width)
+  if(await p.evaluate(()=>document.querySelector('svg.map').textContent.includes('Observation')))say('Map','draws applied evidence as a box')
+  await p.locator(near).first().click();await p.waitForTimeout(400);if(await at()!==next)say('Map','one tap does not walk to '+next)
+  if(await open()!==next)say('Map','the details of '+next+' are not open')
+  await p.goBack();await p.waitForTimeout(400);if(await at()!==began)say('Map','Back does not return to '+began)
+  await p.locator(near).first().focus();await p.keyboard.press('Enter');await p.waitForTimeout(400);if(await at()===began)say('Map','Enter does not walk')
  }
  p.off('request',watch);if(wrote)say('Map','a tap wrote something')
  // A person types what runs on a machine. Known programs join at once, the unknown one gets its questions with the only service chosen.
@@ -800,6 +789,40 @@ async function answers(b){
  await visit(made.dome);const many=p.locator('.hang.many details:has-text("Machines · 7")');await many.locator('summary').click();await many.locator('.item').nth(6).waitFor();want(await many.locator('.item').count()===7,'does not show all machines behind one line')
  await p.context().close()
 }
+// The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
+async function walk(b){
+ const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Map',text)};let read=0,wrote=0
+ const id=await p.evaluate(async()=>{
+  let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
+  const item=(name,category)=>save({kind:'item',name,category}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
+  const dome=await item('Walk dome','Host'),box=await item('Walk box','Virtual machine'),app=await item('Walk album','Software instance'),club=await item('Walk pictures','Business service'),gate=await item('Walk gate','Network device'),spare=await item('Walk spare','Virtual machine')
+  await link(box,'runs-on',dome);await link(spare,'runs-on',dome);await link(app,'runs-on',box);await link(club,'depends-on',app);await link(gate,'routes-to',app);return {dome,box,app,club,gate,spare}
+ })
+ let hold=null
+ await p.route('**/live/states*',async r=>{read++;if(hold)await hold;await r.fulfill({json:{at:new Date().toISOString(),failed:[],tools:2,held:r.request().url().includes('slow')?[]:['Night watcher'],states:{[id.dome]:{state:'problem',says:'No answer',rests:false},[id.box]:{state:'working',says:'Running',rests:false},[id.spare]:{state:'off',says:'Off as planned',rests:true},[id.club]:{state:'problem',says:'Probably does not work',rests:false,sure:'inferred',parts:[id.dome]}}}})})
+ p.on('request',r=>{if(r.method()==='POST')wrote++})
+ const middle=()=>p.locator('.walk .hang.me strong').innerText(),shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/map-'+n+'.png',fullPage:true})
+ // It stands before any tool has answered.
+ let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .lead:has-text("Walk pictures")').waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
+ await p.locator('.walk .lead:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .lead').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .lead:has-text("Walk dome")').innerText()).includes('4 CIs stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .lead:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
+ for(const x of await p.evaluate(look))say('Map · start',x);await shot('start-390')
+ // One press walks, and what is above and below stands on the first screen.
+ await p.click('.walk .lead:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
+ const seen=await p.evaluate(()=>{const menu=[...document.querySelectorAll('nav')].map(n=>n.getBoundingClientRect()).find(r=>r.bottom>=innerHeight-1&&r.width>300)?.top||innerHeight;return [...document.querySelectorAll('.walk .chain .hang')].map(e=>{const r=e.lastElementChild.getBoundingClientRect();return [e.querySelector('strong,button').textContent,r.top>0&&r.bottom<=menu]})});want(seen.length===4&&seen.slice(0,3).every(x=>x[1]),'does not show its neighbours at once: '+JSON.stringify(seen))
+ want((await p.locator('.walk .fault').innerText()).includes('Walk dome'),'does not name the cause');want((await p.locator('.walk .otherlink').allInnerTexts()).join().includes('“Walk gate” routes to “Walk album”'),'does not say its other links')
+ want(!/Software instance”/.test(await p.locator('.walk').innerText()),'still shows the class as a record');for(const x of await p.evaluate(look))say('Map · line',x);await shot('line-390')
+ for(const name of ['dome','gate','club']){await p.evaluate(k=>show('Map',{key:'item:'+k}),id[name]);await p.waitForFunction(k=>document.querySelector('.walk .hang.me [data-key],.walk .hang.me>div')?.dataset.item===k,id[name]);await p.waitForTimeout(150);for(const x of await p.evaluate(look))say('Map · '+name,x)}
+ // The mark is a word, too.
+ await p.evaluate(k=>show('Map',{key:'item:'+k}),id.box);await p.locator('.walk .hang.me .is').waitFor();want((await p.locator('.walk .hang.me').innerText()).includes('Works'),'does not say how the CI in the middle is')
+ // Back returns, and the names on top lead back.
+ await p.click('.walk .hang button:text-is("Walk dome")');await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk dome');want((await p.locator('.walk .trail').innerText()).includes('Walk box'),'does not say the way here');await p.goBack();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk box').catch(()=>want(false,'Back does not return'))
+ want(read===1,'asked the tools '+read+' times');await p.click('.walk .asked button');await p.waitForFunction(()=>!document.querySelector('.walk .asked button'));want(read===2,'the button does not ask the tool that took long')
+ // The same link opens the same CI in the drawing, with its marks. A narrower window turns it into the line again.
+ const link=await p.evaluate(()=>location.hash);await p.setViewportSize({width:1440,height:900});await p.locator('svg.map .node.centre title').waitFor({state:'attached'});want(await p.locator('svg.map .node.centre title').textContent()==='Walk box'&&await p.evaluate(()=>location.hash)===link,'opens something else on a desk');await p.locator('svg.map circle.is.problem').first().waitFor()
+ want(!(await p.locator('svg.map .node').evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')))).some(x=>/, Class\b/.test(x)),'draws a class as a box');await shot('desk-1440');await p.click('button:text-is("Start")');await p.locator('.walk .lead').first().waitFor();await shot('start-1440');await p.click('.walk .lead:has-text("Walk dome")');await p.locator('svg.map .node.centre').waitFor();await p.goBack();await p.locator('.walk .lead').first().waitFor().catch(()=>want(false,'Back does not lead to the start on a desk'))
+ await p.goForward();await p.locator('svg.map').waitFor();await p.setViewportSize({width:1100,height:800});await p.locator('.walk .hang.me').waitFor();for(const x of await p.evaluate(look))say('Map · 1100',x)
+ want(!wrote,'a step wrote something');await p.context().close()
+}
 // What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.
 async function steady(b){
  const p=await open(b,'phone');let wait=0
@@ -835,7 +858,7 @@ async function steady(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await answers(b);await walk(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
