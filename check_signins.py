@@ -119,5 +119,5 @@ with opened, names, later, answer:
 # Paused or removed: nothing is suggested, and the token is gone.
 store("connection",cluster="club",action="disconnect"); assert authentik.connections() == {} and call("GET","/inventory/applications")["nowhere"] == []
 # Rooksaga works without this connection, and its page says so. A token that expires would get a new key.
-ways = " ".join(t for _,t in authentik.manifest["about"]["steps"]); assert all(w in ways for w in ("an extra","Switch off Expiring","Can view Application")), ways
+ways = " ".join(t if isinstance(t,str) else " ".join(t) for _,t in authentik.manifest["about"]["steps"]); assert all(w in ways for w in ("an extra","Switch off Expiring","Can view Application")), ways
 server.shutdown(); print("PASS signins")
