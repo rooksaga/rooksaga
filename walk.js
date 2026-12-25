@@ -5,14 +5,16 @@ const mapNow=(()=>{
  return slow=>{if(!last||slow||Date.now()-at>3e4){at=Date.now();const mine=last=api('/live/states'+(slow?'?slow=true':'')).then(d=>({...d,of:new Map(Object.entries(d.states).map(([k,x])=>[k,{...x,calm:x.state==='working'||x.rests,state:x.rests?'off':x.state,says:x.sure?x.says:x.rests?'Resting':HOW[x.state]||'Not known'}]))}));mine.catch(()=>{if(last===mine)last=null})}return last}
 })()
 // The marks in words. Colour says how it is, and the line how sure that is.
-function signs(box,drawn){
+// drawn: a chain with lines. counted: boxes with numbers.
+function signs(box,drawn,counted){
  const el=add(box,'details','','signs');add(el,'summary','What the signs mean')
  for(const [state,sure,word,text] of [['working',0,'Works','A tool looks at it and says so.'],['working',1,'Should work','No tool looks at it directly, but everything it needs works.'],['warning',0,'Needs a look','It runs, and a tool reports something about it.'],['problem',0,'Does not work','A tool says so.'],['problem',1,'Probably does not work','Something it needs does not work.'],['',0,'Not known, or off','No tool can say anything about it, it is switched off, or it rests.']]){
   const row=add(el,'p','','hop');row.dataset.state=state;row.toggleAttribute('data-sure',!!sure);add(row,'strong',word);add(row,'small',text)
  }
+ if(counted)for(const c of Object.values(COUNTS)){const row=add(el,'p','','means');icon(row,'',TELLS[c.sign]);add(row,'span',c.explain)}
  add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
  add(el,'p','CDN is a content network: servers of a provider that receive the visitors first and pass them on.','hint')
- add(el,'p','A contract stands on the CI in the middle. On another CI it appears 30 days before somebody has to decide, or when its date has passed.','hint')
+ add(el,'p',counted?'A contract has a line of its own from 30 days before somebody has to decide, and when its date has passed.':'A contract stands on the CI in the middle. On another CI it appears 30 days before somebody has to decide, or when its date has passed.','hint')
  if(drawn)add(el,'p','An arrow points to what is needed. A thin grey line, and a dashed box, mean that nobody knows yet whether a fault gets through there.','hint')
  return el
 }
@@ -52,7 +54,7 @@ function mapWalk(root,g,map,parts){
  search.type='search';search.placeholder='Find a record';search.setAttribute('aria-label','Find a record');results.hidden=true;notice.setAttribute('role','status');trail.setAttribute('role','navigation');trail.setAttribute('aria-label','The way here')
  // Boxes, lines and the details beside them need a wide window. In less room names would be cut off or too small to read.
  const wide=()=>root.clientWidth>=860,spare=()=>root.clientWidth>=1060
- let s,depth=0,now=null,drawer=null,roomy=wide()
+ let s,depth=0,now=null,drawer=null,roomy=wide(),rowsOf=new Map(),keep=()=>{}
  function store(push){
   mapState=s;if(push)depth++
   // Some browsers limit how often history may be written. A missed update is harmless.
@@ -66,10 +68,41 @@ function mapWalk(root,g,map,parts){
   store(true);scrollTo(0,0);draw();$('main>h1').focus?.({preventScroll:true})
  }
  // The details of a box or a line stand beside the drawing.
- function choose(next){s={...s,selected:next};store(false);drawer?.open(next);mark();drawer?.focus()}
+ function choose(next){s={...s,selected:next};store(false);present();mark();drawer?.focus()}
+ // A list beside the map holds the CIs, contracts or articles that a number counted. Where there is no room beside the map, it lies over it.
+ function present(){
+  const x=s.selected,r=x?.type==='list'&&rowsOf.get(x.id.slice(5)),c=r&&COUNTS[x.of]
+  for(const b of body.querySelectorAll('.count[aria-expanded]'))b.setAttribute('aria-expanded',String(!!c&&b.dataset.list===x.of&&b.closest('[data-key]').dataset.key===x.id))
+  dim(null);if(!c)return void drawer?.open(x?.type==='list'?null:x)
+  if(!drawer){drawer=panelBeside();body.prepend(body.querySelector(':scope>.detail'))}
+  drawer.other('On the map',c.title(c.of(r),name(x.id)),into=>{
+   const fill=rows=>{countedRows(into,x.of,rows,{name,type:k=>nodes[k]?typeName(g,nodes[k]):'',go:walkFromList});marks()}
+   if(x.of!=='impact')return fill(r[x.of])
+   const wait=add(into,'p','Loading…');wait.setAttribute('role','status')
+   api('/inventory/impact/'+encodeURIComponent(x.id.slice(5))).then(d=>{if(s.selected!==x||!wait.isConnected)return;wait.remove();into.querySelector('h2').textContent=c.title(d.affected.length,name(x.id));fill(d.affected);dim(new Set([x.id,...d.affected.map(a=>'item:'+a.item)]))},e=>{if(wait.isConnected)failed(wait,e)})
+  })
+ }
+ const panelBeside=()=>detailPanel(body,g,{close,select:x=>x.type==='node'&&nodes[x.id]&&x.id!==s.centre?visit(x.id):choose(x)})
+ function dim(keys){for(const b of body.querySelectorAll('.layers .box'))b.classList.toggle('dim',!!keys&&!keys.has(b.dataset.key||b.dataset.of));keep(keys)}
+ // The list stays in the history, so that Back returns to it, also from the CI that stands in the middle already.
+ function walkFromList(key){
+  if(key!==s.centre)return visit(key)
+  s={...s,top:scrollY};store(false);s={...s,selected:{type:'node',id:key}};store(true);present();mark();drawer.focus()
+ }
+ // One entry needs no list: the press leads to it. The number stays where it is on the screen while the list takes its room.
+ async function count(of,key){
+  const x=s.selected,r=rowsOf.get(key.slice(5)),at=()=>numberOf(of,key)?.getBoundingClientRect().top||0
+  if(x?.type==='list'&&x.of===of&&x.id===key)return close()
+  if(COUNTS[of].of(r)>1){const before=at();choose({type:'list',of,id:key});return scrollBy(0,at()-before)}
+  s={...s,top:scrollY};store(false)
+  if(of==='contracts')return show('Inventory','Contracts',r.contracts[0].record)
+  if(of==='articles')return show('Knowledge',{article:r.articles[0].article})
+  try{const d=await api('/inventory/impact/'+encodeURIComponent(key.slice(5)));if(box.isConnected&&d.affected.length)visit('item:'+d.affected[0].item)}catch(e){notice.textContent=e.message}
+ }
+ const numberOf=(of,key)=>body.querySelector('[data-key="'+CSS.escape(key)+'"] [data-list="'+of+'"]')
  function close(){
-  const was=s.selected;s={...s,selected:null};store(false);drawer?.open(null);mark()
-  body.querySelector(was?.type==='edge'?'[data-edge="'+CSS.escape(was.id)+'"]':'.centre .press,button.centre')?.focus({preventScroll:true})
+  const was=s.selected;s={...s,selected:null};store(false);present();mark()
+  ;(was?.type==='list'?numberOf(was.of,was.id):body.querySelector(was?.type==='edge'?'[data-edge="'+CSS.escape(was.id)+'"]':'.centre .press,button.centre'))?.focus({preventScroll:true})
  }
  function mark(){for(const l of body.querySelectorAll('[data-edge]'))l.setAttribute('aria-current',String(s.selected?.type==='edge'&&l.dataset.edge===s.selected.id))}
  function heading(){
@@ -89,19 +122,20 @@ function mapWalk(root,g,map,parts){
   for(const b of body.querySelectorAll('[data-key]')){
    if(!now||!b.dataset.key.startsWith('item:'))continue
    const x=now.get(b.dataset.key.slice(5))||{state:'unknown',says:'Not known',calm:true}
-   b.dataset.state=x.rests?'rests':x.state;b.toggleAttribute('data-sure',!!x.sure);let is=b.querySelector('.is');is||=add(b.querySelector('small'),'span');is.className='is'+(x.calm||x.state==='unknown'?' unseen':'');is.textContent=measure.words(x.says)
+   b.dataset.state=x.rests?'rests':x.state;b.toggleAttribute('data-sure',!!x.sure);let is=b.querySelector('.is');is||=add(b.querySelector('small'),'span');is.className='is'+((x.calm||x.state==='unknown')&&!b.matches('.counted>*')?' unseen':'');is.textContent=measure.words(x.says)
   }
  }
  // What does not work comes first.
  const rank=b=>{const x=now?.get(b.dataset.key.slice(5));return !x||x.calm||x.state==='unknown'?9:['problem','warning','off'].indexOf(x.state)}
  async function start(){
-  const wait=add(body,'p','Loading…','wait');wait.setAttribute('role','status')
+  const left=add(body,'div'),wait=add(left,'p','Loading…','wait');wait.setAttribute('role','status')
   let d;try{d=await api('/inventory/landscape')}catch(e){return failed(wait,e)}
   if(!wait.isConnected)return
   wait.remove();const layers=d.layers.map(l=>({...l,rows:l.rows.filter(r=>nodes['item:'+r.item])}))
-  if(!layers.some(l=>l.group==='use')){add(body,'p','No service is recorded yet. A service is what people use, such as mail or music.');button(add(body,'div','','tools'),'Open services',()=>show('Inventory','Services'))}
-  signs(body);const order=layerBoxes(add(body,'div','','layers'),layers,{g,most:wide()?12:4,press:k=>visit(k)})
-  told=()=>{marks();if(now)order(rank)};told()
+  if(!layers.some(l=>l.group==='use')){add(left,'p','No service is recorded yet. A service is what people use, such as mail or music.');button(add(left,'div','','tools'),'Open services',()=>show('Inventory','Services'))}
+  if(wide()){body.className='explore';drawer=panelBeside()}
+  signs(left,false,wide());const order=layerBoxes(add(left,'div','','layers'),layers,{g,most:wide()?12:4,press:k=>visit(k),count:wide()?count:null})
+  rowsOf=new Map(layers.flatMap(l=>l.rows).map(r=>[r.item,r]));told=()=>{marks();if(now)order(rank)};told();if(s.selected?.type==='list')present()
  }
  // Every other link of the CI, as a sentence.
  function others(list,key,shown){
@@ -122,7 +156,7 @@ function mapWalk(root,g,map,parts){
  }
  async function centre(key){
   const n=nodes[key],drawn=wide()&&n.kind==='item',left=add(body,'section'),right=drawn?left:add(body,'section');body.className=drawn?'explore':'answers'
-  if(drawn)drawer=detailPanel(body,g,{close,select:x=>x.type==='node'&&nodes[x.id]&&x.id!==s.centre?visit(x.id):choose(x)})
+  if(drawn)drawer=panelBeside()
   const open=box=>button(box,'Open',()=>openRecord(n,key),'primary').setAttribute('aria-label','Open '+n.name)
   if(n.kind!=='item'){
    const me=add(add(add(left,'div','','chain'),'div','','hang me'),'i').parentElement,card=add(me,'div');add(card,'strong',n.name);add(card,'small',typeName(g,n));open(card)
@@ -133,21 +167,23 @@ function mapWalk(root,g,map,parts){
   const reports=document.createElement('div');wide()?line.before(reports):line.after(reports);reportedLinks(reports,key.slice(5),g.manager,()=>show('Map',{key}))
   namesThatLead(ways,key,n.name,()=>ways.isConnected&&s.centre===key)
   told=()=>{}
-  const found=wide()?await chainInLayers(line,g,key,edges,{most:spare()?8:6,press:k=>visit(k),choose:e=>choose({type:'edge',id:edgeID(e)})}):await hangsOn(line,key.slice(5),n.name,states,{go:r=>visit('item:'+r.item),
+  const found=wide()?await chainInLayers(line,g,key,edges,{most:spare()?8:6,press:k=>visit(k),count,choose:e=>choose({type:'edge',id:edgeID(e)})}):await hangsOn(line,key.slice(5),n.name,states,{go:r=>visit('item:'+r.item),
    head(me){const is=add(me,'small',typeName(g,n)+(shortStatus(n)?' · '+shortStatus(n):''));me.dataset.item=key.slice(5);return is},tail:open})
   if(!found||!line.isConnected)return
+  rowsOf=found.rows;keep=found.keep||keep
   // The deepest thing below that does not work is the likely cause.
   told=()=>{
    if(wide())marks()
    const bad=found.below.filter(r=>{const x=now?.get(r.item);return x&&!x.calm&&!x.sure&&['problem','off'].includes(x.state)}).at(-1);fault.hidden=!bad;fault.replaceChildren()
    if(bad){add(fault,'strong','Look here first: ');button(fault,bad.name,()=>visit('item:'+bad.item),'quiet');add(fault,'small',now.get(bad.item).says+'. '+n.name+' needs it.')}
   }
-  if(drawn){for(const kind of ['confirmed','observed','reported','inferred'])sure(line.querySelector('.legend')||add(line,'div','','legend'),kind);signs(line,true);drawer.open(s.selected);mark()}
+  if(drawn){for(const kind of ['confirmed','observed','reported','inferred'])sure(line.querySelector('.legend')||add(line,'div','','legend'),kind);signs(line,true,true)}
   notDrawn(line,n.name,found.left,r=>visit('item:'+r.item))
-  told();others(drawn?add(left,'section'):right,key,found.links)
+  told();if(drawn||s.selected?.type==='list'){present();mark()}
+  others(drawn?add(left,'section'):right,key,found.links)
  }
  function draw(){
-  body.replaceChildren();body.className='';drawer=null;document.body.classList.remove('sheet-open');states.draw=()=>{};told=()=>{};roomy=wide();heading()
+  body.replaceChildren();body.className='';drawer=null;rowsOf=new Map();keep=()=>{};document.body.classList.remove('sheet-open');states.draw=()=>{};told=()=>{};roomy=wide();heading()
   if(s.centre)centre(s.centre);else start()
  }
  function restore(saved){

@@ -94,17 +94,12 @@ def plugged(state):
     return {k:sorted(v,key=lambda p:(p["name"].casefold(),p["item"])) for k,v in found.items()}
 
 
-def urgent(contracts, ref):
-    """Of the contracts that pay for a CI, those that need somebody. The others stand only on the CI that a person looks at."""
-    return [c for c in (contracts or {}).get(ref,[]) if c["due"]]
-
-
-def landscape(state, outages=None, opens=None, devices=None, contracts=None):
-    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is and which contract needs a decision."""
+def landscape(state, outages=None, opens=None, devices=None, contracts=None, articles=None):
+    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is, which contracts pay for it and which articles explain it."""
     found, stops = {}, hanging(state)
     for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
         if not retired(state,key):
-            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=urgent(contracts,key)))
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[])))
     return in_order(found)
 
 
@@ -189,7 +184,7 @@ def hanging(state):
     return count
 
 
-def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None):
+def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items, left = state["item"], {}
     if way == "affects":
@@ -210,14 +205,14 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
     order, stops, sockets = {"yes":0,"unclear":1,"no":2}, hanging(state), plugged(state)
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=urgent(contracts,k),plugged=sockets.get(k,[]))
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
     # Named and not drawn, so that nobody misses it and nobody takes it for something that is needed.
     beside_it = sorted((dict(item=k,name=items[k]["name"],part=items[p[-1][1]["subject"]]["name"],whole=items[p[-1][1]["target"]]["name"]) for k,p in left.items() if k not in {r["item"] for r in rows}),key=lambda x:(x["name"].casefold(),x["item"]))
     return dict(item=ref,name=items[ref]["name"],way=way,note=note,left=beside_it,revision=state["revision"],names=names,
-                layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref)|dict(contracts=(contracts or {}).get(ref,[])),
+                layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref),
                 layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 
 
@@ -229,13 +224,14 @@ def register_impact(app, identity, connect):
     from outages import often
     from owned import behind, paid, records, today_of, uses
     from public_names import alone, through, told
+    from quality import explaining
 
     @app.get("/inventory/landscape")
     def everything(user=Depends(identity)):
         with connect() as db:
             state = snapshot(db,user.tenant)
             things, used = records(db,user.tenant), uses(db,user.tenant)
-            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user))))
+            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state)))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -250,8 +246,8 @@ def register_impact(app, identity, connect):
         with connect() as db:
             state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
             things, used, ways = records(db,user.tenant), uses(db,user.tenant), told(db,user.tenant,state)
-            contracts = paid(things,used,today_of(db),manager(user))
+            contracts, articles = paid(things,used,today_of(db),manager(user)), explaining(db,user.tenant,state)
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
         opens = opened(state,facts)
-        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts)
+        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles)

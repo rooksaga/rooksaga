@@ -1,4 +1,6 @@
 """What is missing or out of date. The page, the overview and agents all get this one answer."""
+from datetime import date
+
 from fastapi import Depends
 
 import noted
@@ -36,6 +38,17 @@ class Guidance:
                 if links & above:
                     found.setdefault(str(doc["article"]),(doc,False))
         return list(found.values())
+
+
+def explaining(db, tenant, state):
+    """The published articles about each item itself, for its box on the map. What applies to a whole class or place is not counted.
+
+    The ones whose review is overdue come first."""
+    from articles import COLUMNS, PUBLIC
+    rows = db.execute(f"SELECT {COLUMNS} FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
+    rows.sort(key=lambda r:(not (r["overdue"] or r["expired"]),r["review_on"] or date.max,r["title"].casefold(),str(r["article"])))
+    return {ref:[dict(article=str(d["article"]),title=d["title"],review_on=d["review_on"],overdue=d["overdue"] or d["expired"]) for d in docs]
+            for ref,docs in Guidance(state,rows).direct.items()}
 
 
 def changed_since(state, uses, key, when, cache):
