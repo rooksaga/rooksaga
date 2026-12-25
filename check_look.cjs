@@ -219,12 +219,12 @@ async function habits(b){
  const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(text.test?!text.test(now):now!==text)say(what,'shows '+now+' instead of '+text)}
  await p.click('nav [data-area=Inventory]');await want('Configuration items','Menu')
  await p.click('nav [data-page=Services]');await want('Service catalogue','Page in the menu')
+ await p.goBack();await want('Configuration items','Back')
  // Views of one page stand below its title. Settings open from the menu of the person.
  await p.click('nav [data-page=Planned]');await want('Planned outages','Calendar');await p.click('.sides [data-view="Ending soon"]');await want('Renewals and end of life','A view');if(await p.locator('nav [data-page=Planned][aria-current]').count()!==1)say('Menu','loses the page when the view changes')
  if(await p.locator('nav [data-area=Settings]:visible').count())say('Menu','shows the settings to everybody');await p.click('#user summary');await p.click('#user button:text-is("Settings")');await want('App Store','Settings');if(!await p.locator('nav [data-page=Agents]').isVisible())say('Settings','does not show its pages')
  // Earlier addresses, from links, notes and the history of the browser.
  for(const [to,title] of [[['Overview'],''],[['Connections'],'All suggestions'],[['Map',{page:'Reconciliation'}],'All suggestions'],[['Graph',{page:'Organization'}],'Organization'],[['Graph',{page:'Agents'}],'Agents'],[['Evidence'],'Sources'],[['Inventory','Discovery'],'Discovery'],[['Inventory','Classes'],'CI classes'],[['Knowledge',{page:'Service ownership'}],'Responsibilities'],[['Knowledge',{page:'Portability'}],'Import and export'],[['Backups'],'Backups'],[['Tasks'],'Unassigned tasks']]){await p.evaluate(x=>{show(...x)},to);if(title)await want(title,'Earlier address '+JSON.stringify(to));else await p.locator('.sides [data-view=Today][aria-current]').waitFor()}
- await p.goBack();await want('Configuration items','Back')
  await p.evaluate(()=>show('Graph'));await want(/^Around |^Service map$/,'An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
  await p.evaluate(()=>show('Duplicates'));await want('All suggestions','An earlier address');await p.waitForSelector('.decide article:not(.done):visible')

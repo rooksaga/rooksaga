@@ -188,7 +188,7 @@ const pageTitle=()=>titleOf(here||tab)
 // A page that needs longer says so. It is never just empty.
 let patience=0
 function waiting(){
- const filled=()=>[...main.children].some(e=>!e.matches('h1,.pages,.about,.loading')&&e.innerText.trim())
+ const filled=()=>[...main.children].some(e=>!e.matches('h1,.pages,.sides,.about,.loading')&&e.innerText.trim())
  clearTimeout(patience)
  patience=setTimeout(()=>{
   if(filled())return
