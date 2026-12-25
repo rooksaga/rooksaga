@@ -42,7 +42,7 @@ async function hangsOn(box,id,name,states,o={}){
   addressFold(me,up.opens,up.cdn)
   // On the way in, the outermost first. The drawing has boxes and lines for it.
   const front=of(down,'unclear').filter(r=>{const p=r.path.at(-1);return p.label==='routes to'&&p.subject===r.item}).sort((a,b)=>b.path.length-a.path.length)
-  if(front.length){const way=add(me,'small','Visitors arrive through ','waysin');front.forEach((r,i)=>{if(i)way.append(i===front.length-1?' and ':', ');open(way,r)})}
+  if(front.length){const way=add(me,'small','Reached through','waysin');front.forEach((r,i)=>{if(i)way.append('and');open(way,r)})}
  }
  o.tail?.(me);signs(box)
  // How the neighbours are comes from the live reading, a moment later.

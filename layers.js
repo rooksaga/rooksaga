@@ -14,7 +14,7 @@ function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[ki
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
 function addressBox(list,r,press){
  const el=add(list,'div','','box sites'),names=webNames(r.of.opens);button(el,r.of.name,()=>press('item:'+r.of.item),'quiet').setAttribute('aria-label','Go to '+r.of.name);icon(el,'',TELLS.opens);add(el,'small',addressCount(names.length,r.of.cdn))
- const all=add(el,'div'),some=r.of.cdn?.length<names.length?r.of.cdn:[],rows=names.map((x,i)=>{const a=webLink(all,x);if(some.includes(x))add(a,'small',' CDN');a.hidden=i>=r.most;return a})
+ const all=add(el,'div'),some=r.of.cdn?.length<names.length?r.of.cdn:[],rows=names.map((x,i)=>{const a=webLink(all,x);if(some.includes(x))add(a,'small','CDN');a.hidden=i>=r.most;return a})
  if(names.length>r.most){const more=button(el,'Show '+(names.length-r.most)+' more',()=>{for(const a of rows)a.hidden=false;more.remove();rows[r.most].focus()},'quiet')}
  return el
 }
