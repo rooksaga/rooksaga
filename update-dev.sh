@@ -50,9 +50,10 @@ if [[ "$incoming" != "$applied" ]]; then
   done
   docker exec -i "$testdb" pg_restore --no-acl --no-owner --exit-on-error -U postgres -d postgres < "$backup/postgres.dump"
   [[ "$(query "$testdb")" == "$applied" ]] || exit 1
-  fingerprint() { docker exec "$1" pg_dump -U postgres --data-only --no-owner --no-acl postgres | sed '/^\\restrict /d;/^\\unrestrict /d' | sha256sum; }
+  # Sorted: a restore may put a short row into a gap further up. The order on the disk says nothing about the data.
+  fingerprint() { docker exec "$1" pg_dump -U postgres --data-only --no-owner --no-acl postgres | sed '/^\\restrict /d;/^\\unrestrict /d' | LC_ALL=C sort | sha256sum; }
   fingerprint "$db" > "$backup/data.sha"
-  fingerprint "$testdb" | cmp -s - "$backup/data.sha"
+  fingerprint "$testdb" | cmp -s - "$backup/data.sha" || { echo "The restored copy differs from the database. Nothing was changed." >&2; exit 1; }
   docker run --rm --network "container:$testdb" -e PGHOST=127.0.0.1 -e PGUSER=postgres -e PGPASSWORD=unused \
     -e APP_DB_PASSWORD="$(openssl rand -hex 32)" "$ROOKSAGA_IMAGE" python migrate.py >"$backup/rehearsal.log" 2>&1
   [[ "$(query "$testdb")" == "$incoming" ]] || exit 1
