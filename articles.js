@@ -543,12 +543,12 @@ async function articleSpace(parent,page,focus){
  }
  function scopeName(s){return data.item[s.service].name+(s.offering?' / '+s.offering:'')}
  function ownership(){
-  add(content,'h2','Who looks after knowledge')
-  add(content,'p','Choose who keeps the articles about a service up to date. A variant of a service, such as bookings at the weekend, has the same person or team until you choose another one. Only articles that follow the service change with it.')
-  if(!services().length)nothing(content,'No service yet. Knowledge gets its owner through the service it is about.','Open the service catalogue',()=>show('Inventory','Services'))
-  if(!options().length)add(content,'p','Create a user or group first.')
+  dutiesView(add(content,'section'))
+  if(!services().length)return
+  const more=panel(content,'Articles and variants of a service')
+  add(more,'p','A variant of a service, such as bookings at the weekend, has the same Knowledge steward until you choose another one. Only articles that follow the service change with it.')
   for(const [id,item] of services().filter(([,item])=>!item.service)){
-   const box=panel(content,item.name)
+   const box=panel(more,item.name)
    const assignments=Object.values(docs.scopes).filter(s=>s.service===id)
    function edit(s,newOffering=false){
     const row=add(box,'article')

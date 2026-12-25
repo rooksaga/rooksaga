@@ -23,6 +23,7 @@ import backups
 import editing
 import handover
 import lessons
+import libraries
 import lookup
 import nightly
 import people
@@ -31,6 +32,7 @@ import interview
 import questions
 from auth import role
 from care import STATES
+from duties import finder_of
 from impact import impact
 from integrations import current, full, manager
 from inventory import parents, resolve, retired, snapshot
@@ -38,6 +40,7 @@ from providers import LABELS
 
 UNOPENED = timedelta(days=14)
 NOBODY = "Nobody is recorded for this"
+MANY = {"owner":"owners","support":"support teams","steward":"stewards"}
 
 
 def members(entries, party):
@@ -68,24 +71,14 @@ def keep_fallback(db, tenant):
 
 
 def recorded_owners(db, tenant):
-    """Confirmed 'accountable for' links. A suggestion from a source or an agent counts for nothing."""
-    from shared_graph import latest, live, today
-    records, day = latest(db,tenant), today(db)
-    links = [r for r in records.values() if r["type"] == "relationship" and live(r,day)]
-    users = {r["target"]:r["source"] for r in links if r["name"] == "represents"}
-    result = {}
-    for r in links:
-        if r["name"] == "accountable for" and r["origin"] in ("declared","confirmed"):
-            source = users.get(r["source"],r["source"])
-            if source.startswith("directory:") and r["target"].startswith("item:"):
-                result.setdefault(r["target"][5:],set()).add(source[10:])
-    return result
+    from duties import recorded
+    return recorded(db,tenant,"owner")
 
 
 class Finder:
     """Whose task is it. Returns the party and a sentence that says why."""
-    def __init__(self, state, entries, scopes, owners):
-        self.state, self.entries, self.owners = state, entries, owners
+    def __init__(self, state, entries, scopes, owners, helpers=None):
+        self.state, self.entries, self.owners, self.helpers = state, entries, owners, helpers or {}
         self.stewards = {}
         for s in scopes.values():
             key = UUID(str(s["id"])).hex if s["offering"] else s["service"]
@@ -95,17 +88,18 @@ class Finder:
     def name(self, party):
         return self.entries[party]["name"]
 
+    def at(self, duty, key):
+        """Who has this duty by a record on the item itself, if somebody active is behind it."""
+        found = [self.stewards.get(key)] if duty == "steward" else (self.owners if duty == "owner" else self.helpers).get(key,())
+        return {p for p in found if p and members(self.entries,p)}
+
     def here(self, key):
         """Recorded on the item itself: its owners, or else its knowledge steward."""
-        own = {p for p in self.owners.get(key,()) if members(self.entries,p)}
-        if own:
-            return own
-        steward = self.stewards.get(key)
-        return {steward} if steward and members(self.entries,steward) else set()
+        return self.at("owner",key) or self.at("steward",key)
 
     def owners_of(self, key):
         """Who owns it: its own owner, or else the one of its service, or else those of the nearest services that need it. Never a steward."""
-        own = lambda k:{p for p in self.owners.get(k,()) if members(self.entries,p)}
+        own = lambda k:self.at("owner",k)
         found = own(key) or own(self.state["item"][key].get("service"))
         for a in [] if found else sorted(self.affected(key),key=lambda a:len(a["path"])):
             if found and len(a["path"]) > near:
@@ -120,42 +114,63 @@ class Finder:
                                if "Service" in parents(self.state["class"],a["category"])]
         return self.cache[key]
 
+    def duty(self, duty, key):
+        """Who has this duty for the item, or stands in for it: without a steward the support team, without that the owner.
+        What is recorded closer counts more, so the owner of a machine helps before the team of a service on it."""
+        from duties import DUTIES, NEXT
+        has = lambda k:next((d for d in NEXT[duty] if self.at(d,k)),None)
+        return self.closest(key,lambda k:self.at(has(k),k) if has(k) else set(),lambda k:DUTIES[has(k)][1],MANY[duty])
+
+    def facts(self, key):
+        """Who can say whether a value is right: who helps with it, or else who looks after it."""
+        party, why = self.duty("support",key)
+        return (party,why) if party else self.item(key)
+
     def item(self, key):
+        return self.closest(key,self.here,lambda k:"looks after",MANY["owner"])
+
+    def closest(self, key, here, does, many):
         items = self.state["item"]
-        found, at = self.here(key), key
+        found, at = here(key), key
         if not found and items[key].get("service"):
             at = items[key]["service"]
-            found = self.here(at)
+            found = here(at)
         if len(found) > 1:
-            return None, "Several owners are recorded for "+items[at]["name"]
+            return None, f"Several {many} are recorded for "+items[at]["name"]
         if found:
             party = found.pop()
-            return party, self.name(party)+" looks after "+items[at]["name"]+("" if at == key else ", which "+items[key]["name"]+" belongs to")
+            return party, f"{self.name(party)} {does(at)} "+items[at]["name"]+("" if at == key else ", which "+items[key]["name"]+" belongs to")
         near = {}
         for a in self.affected(key):
             service = a["item"]
-            who = self.here(service) or (self.here(items[service]["service"]) if items[service].get("service") else set())
+            who, by = here(service), service
+            if not who and items[service].get("service"):
+                by = items[service]["service"]
+                who = here(by)
             if who:
-                near.setdefault(len(a["path"]),[]).append((items[service]["name"],who))
+                near.setdefault(len(a["path"]),[]).append((items[service]["name"],who,does(by)))
         if near:
             closest = near[min(near)]
-            who = set.union(*(w for _,w in closest))
-            names = ", ".join(sorted(n for n,_ in closest))
+            who = set.union(*(w for _,w,_ in closest))
+            names = ", ".join(sorted(n for n,_,_ in closest))
             if len(who) == 1:
                 party = who.pop()
-                return party, self.name(party)+" looks after "+names+", which relies on "+items[key]["name"]
-            return None, "It supports services with different owners: "+names
+                return party, f"{self.name(party)} {closest[0][2]} {names}, which relies on "+items[key]["name"]
+            return None, f"It supports services with different {many}: "+names
         return None, NOBODY
 
-    def article(self, row, scopes):
+    def article(self, row, scopes, shelf=None):
+        """shelf: the library it is in. Its steward gets what nobody else looks after."""
         party = str(scopes[str(row["scope"])]["effective"]) if row["scope"] else row["steward"]
         if party and members(self.entries,party):
             return party, self.name(party)+" keeps this article up to date"
         for link in row["links"]:
             if link["kind"] == "item" and link["ref"] in self.state["item"]:
-                party, why = self.item(link["ref"])
+                party, why = self.duty("steward",link["ref"])
                 if party:
                     return party, "The article has no active steward. "+why
+        if shelf and shelf["steward"] and members(self.entries,shelf["steward"]):
+            return shelf["steward"], "The article has no active steward. "+self.name(shelf["steward"])+" keeps the library "+shelf["name"]
         return None, "The article has no active steward"
 
 
@@ -168,7 +183,9 @@ def found(db, tenant, user):
     state = snapshot(db,tenant)
     resolve(state)
     entries, scopes = directory(db,tenant), read_scopes(db,tenant)
-    finder = Finder(state,entries,scopes,recorded_owners(db,tenant))
+    finder = finder_of(db,tenant,state)
+    shelves, homes = libraries.libraries(db,tenant), libraries.homes(db,tenant)
+    shelf = lambda key:shelves[homes.get(str(key),libraries.FIRST)]
     today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
     result = []
 
@@ -179,7 +196,7 @@ def found(db, tenant, user):
     published = db.execute(f"SELECT {COLUMNS} FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
     for row in db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
                               WHERE tenant=%s ORDER BY article,revision DESC""",(tenant,)).fetchall():
-        party, why = finder.article(row,scopes) if row["status"] != "archived" else (None,"")
+        party, why = finder.article(row,scopes,shelf(row["article"])) if row["status"] != "archived" else (None,"")
         items = [x["ref"] for x in row["links"] if x["kind"] == "item" and x["ref"] in state["item"]]
         more = dict(article=str(row["article"]),revision=row["revision"],
                     weight=max((len(finder.affected(i)) for i in items),default=0))
@@ -227,7 +244,7 @@ def found(db, tenant, user):
             if not target:
                 fresh.append((f,card))
                 continue
-            party, why = finder.item(target)
+            party, why = finder.facts(target)
             if card["what"] == "renamed":
                 called.setdefault(party,[]).append((f,card,why))
                 continue
@@ -287,7 +304,7 @@ def found(db, tenant, user):
                      str(row["person"]),"you sent this",**more)
             continue
         if kind == "article":
-            party, why = finder.article(next(a for a in published if str(a["article"]) == f["target"]),scopes)
+            party, why = finder.article(next(a for a in published if str(a["article"]) == f["target"]),scopes,shelf(f["target"]))
         elif kind in ("item","relation"):
             party, why = finder.item(f["target"] if kind == "item" else state["relation"][f["target"]]["subject"])
         else:
@@ -312,11 +329,13 @@ def found(db, tenant, user):
         task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
              clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals",full=editing.priced(p["change"]))
 
-    for r,items in handover.asks(handover.read(db,tenant),state,entries):
-        names = [state["item"][i]["name"] for i in items]
+    for r,items in handover.asks(handover.read(db,tenant),state,entries,shelves):
+        names, (_,do,gets) = list(items.values()), handover.CARE[r["duty"]]
+        them = "it" if len(names) == 1 else "them"
         task("care:"+str(r["id"]),1,"care"," and ".join(names) if len(names) < 3 else f"{names[0]} and {len(names)-1} more",
-             ("You told your assistant that you look after "+("it" if len(names) == 1 else "them")+". Is that right?" if r["person"] == r["party"] else handover.name(entries,r["person"])+" asks: will you look after "+("it" if len(names) == 1 else "them")+"?")+" You would get the questions and decisions about "+("it." if len(names) == 1 else "them."),
-             clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=state["item"][i]["name"]) for i in items],care=str(r["id"]))
+             (f"You told your assistant that you {do} {them}. Is that right?" if r["person"] == r["party"] else f"{handover.name(entries,r['person'])} asks: will you {do} {them}?")+f" {gets} {them}.",
+             clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=n) for i,n in items.items()] if r["duty"] != "library" else [],
+             care=str(r["id"]),yes=f"Yes, I {do} {them}")
 
     old = lessons.outdated(db,tenant)
     if old:
@@ -333,13 +352,13 @@ def found(db, tenant, user):
 
     copies = backups.Copies(state,backups.plans(db,tenant))
     for p,on,last in backups.due(copies,backups.proofs(db,tenant),today):
-        party, why = finder.item(p["target"])
+        party, why = finder.facts(p["target"])
         task("restore:"+p["record"],p["revision"],"restore",backups.title(copies,p),
              (f"The last tried copy was on {last}." if last else "Nobody has tried this copy yet.")+" Bring one back and note how it went.",on,party,why,
              len(finder.affected(p["target"])),overdue=on < today,page="Backups",record=p["record"])
 
     for a in alerts.waiting(db,tenant,state):
-        party, why = finder.item(a["item"])
+        party, why = finder.facts(a["item"])
         task(a["key"],1,"alerts",a["name"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])),item=a["item"])
 
     asked = questions.read(db,tenant)

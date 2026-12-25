@@ -1,10 +1,10 @@
 // "Not me": pass a task on, or ask somebody to look after something. It is theirs only after a yes.
-async function handoverForm(box,{task,item,done}){
+async function handoverForm(box,{task,item,duty='owner',done}){
  const old=box.querySelector(':scope > .handover');if(old)return old.remove()
  const form=add(box,'form','','handover');form.onsubmit=e=>e.preventDefault()
- let list;try{list=await api('/handover/choices')}catch(e){return add(form,'p',e.message)}
+ let list;try{list=await api('/handover/choices?duty='+duty)}catch(e){return add(form,'p',e.message)}
  if(!form.isConnected)return
- const pick=add(add(form,'label',task?'Whose is it?':'Who should look after it?'),'select')
+ const pick=add(add(form,'label',task?'Whose is it?':duty==='support'?'Who helps when it fails?':'Who should look after it?'),'select')
  add(pick,'option',task?'I do not know':'Choose …').value=''
  for(const p of list){if(task&&p.me)continue;add(pick,'option',p.name+(p.me?' · that is you':p.kind==='group'?' · group':'')).value=p.id}
  const self=()=>!task&&!!list.find(p=>p.id===pick.value)?.me
@@ -16,8 +16,8 @@ async function handoverForm(box,{task,item,done}){
  const send=button(add(form,'div','','tools'),task?'Pass it on':'Ask',async()=>{
   if(!task&&!pick.value){said.textContent='Choose who should look after it.';return}
   send.disabled=true
-  try{await api('/handover',{...(task?{task:task.key,version:task.version}:{items:[item]}),party:pick.value||null,lasting:!!always?.checked,note:self()?'':note.value})
-   await done(self()?'Saved. You look after it.':pick.value?pick.selectedOptions[0].textContent.replace(/ · group$/,'')+' is asked. Until then it stays with '+(task?'you.':'whoever has it now.'):'Passed on. Somebody else decides whose it is.')}
+  try{await api('/handover',{...(task?{task:task.key,version:task.version}:{items:[item],duty}),party:pick.value||null,lasting:!!always?.checked,note:self()?'':note.value})
+   await done(self()?duty==='owner'?'Saved. You look after it.':'Saved.':pick.value?pick.selectedOptions[0].textContent.replace(/ · group$/,'')+' is asked. Until then it stays with '+(task?'you.':'whoever has it now.'):'Passed on. Somebody else decides whose it is.')}
   catch(e){said.textContent=e.message;send.disabled=false}
  },'primary')
  // Nobody asks themselves. Who chooses their own name says yes with it.
@@ -36,7 +36,7 @@ async function looksAfterBox(box,id){
  if(!box.isConnected||!d.fallback)return d
  add(box,'p',d.name?(d.here?d.name:d.why):'Nobody in particular. Questions go to '+d.fallback+'.')
  if(!d.name&&d.why&&!/^Nobody/.test(d.why))add(add(box,'p'),'small',d.why)
- const again=async text=>{box.replaceChildren(box.firstElementChild);await looksAfterBox(box,id);add(box,'p',text,'good')},said=document.createElement('p');said.setAttribute('role','alert')
+ const again=async text=>{box.replaceChildren();await looksAfterBox(box,id);add(box,'p',text,'good')},said=document.createElement('p');said.setAttribute('role','alert')
  for(const w of d.waiting){const row=add(box,'div','','tools');add(row,'span',w.to+' was asked '+date(w.since).split(',')[0]+', no answer yet');if(w.mine)button(row,'Yes, I look after it',async()=>{try{await api('/handover/'+w.id,{answer:'yes',note:''});await again('Saved. You look after it.')}catch(e){said.textContent=e.message}});if(d.may_ask)button(row,'Take it back',async()=>{try{await api('/handover/'+w.id,{answer:'withdrawn'});await again('Taken back.')}catch(e){said.textContent=e.message}})}
  box.append(said)
  if(d.may_ask&&!d.waiting.length)button(add(box,'div','','tools'),d.here?'Hand it over':'Ask somebody',()=>handoverForm(box,{item:id,done:again}))

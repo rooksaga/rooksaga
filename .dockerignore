@@ -109,6 +109,7 @@
 !063.sql
 !064.sql
 !065.sql
+!066.sql
 !rules.py
 !emergency.py
 !rescue.js
@@ -156,7 +157,9 @@
 !leaving.py
 !used.py
 !handover.py
+!duties.py
 !handover.js
+!duties.js
 !ways.py
 !mentions.py
 !mentions.js

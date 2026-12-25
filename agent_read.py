@@ -98,15 +98,15 @@ def support(db, tenant, state, key):
 
 
 def item(db, tenant, key):
-    from articles import directory, scopes
+    from articles import directory
     from components import shown
-    from tasks import Finder, recorded_owners
+    from duties import finder_of
     state = snapshot(db,tenant)
     resolve(state)
     if key not in state["item"]:
         raise Refused("There is no CI with this ID. Use search to find it.")
     row, people = state["item"][key], directory(db,tenant)
-    finder = Finder(state,people,scopes(db,tenant),recorded_owners(db,tenant))
+    finder = finder_of(db,tenant,state)
     party, why = finder.item(key)
     facts = []
     import ci_page

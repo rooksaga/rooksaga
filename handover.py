@@ -1,8 +1,9 @@
 """Pass a task on, or ask somebody to look after something. Nobody gets a duty without saying yes.
 
 Until the other one answers, it stays with the person who had it. What is agreed for longer becomes the normal
-"accountable for" record, so there is still only one place that says who looks after an item."""
+record of that duty, so there is still only one place that says who looks after an item."""
 from datetime import timedelta
+from typing import Literal
 import hashlib
 import json
 from uuid import UUID, uuid4
@@ -15,20 +16,18 @@ import clock
 import people
 from auth import role
 from integrations import full, manager
-from inventory import retired, snapshot
+from inventory import parents, retired, snapshot
 
 # After that it is back with the person who passed it on.
 WAIT = timedelta(days=7)
 MOST = 50
+# What somebody is asked to do: as a report, as a question, and what it brings.
+CARE = {"owner":("looks after","look after","You would get the questions and decisions about"),"support":("helps with","help with","You would get what is wrong with"),
+        "steward":("keeps the articles about","keep the articles about","You would get the articles and feedback about"),"library":("keeps the library","keep the library","You would get the articles that nobody else looks after in")}
 
 
 def refuse(status, text):
     raise HTTPException(status,text)
-
-
-def owner_choice(entry):
-    """People, and groups that may answer for something. A group without a purpose is older than purposes."""
-    return entry["active"] and (entry["kind"] == "user" or not entry.get("purposes") or "ownership" in entry["purposes"])
 
 
 def read(db, tenant):
@@ -83,28 +82,38 @@ def apply(tasks, rows, entries, linked, backup):
             t["refused"] = name(entries,r["party"])+" did not answer for a week"
 
 
-def asks(rows, state, entries):
+def about(state, duty, items, shelves=None):
+    """What of this still exists: ID to name. A library stands beside the items, because it is no CI."""
+    if duty == "library":
+        return {i:shelves[i]["name"] for i in items if shelves and i in shelves and shelves[i]["active"]}
+    return {i:state["item"][i]["name"] for i in items if i in state["item"] and not retired(state,i)}
+
+
+def asks(rows, state, entries, shelves=None):
     """Open questions whether somebody looks after something. Each is one task, also for several items."""
     for r in rows:
-        items = [i for i in r["items"] if i in state["item"] and not retired(state,i)]
-        if r["open"] and not r["task"] and items:
+        if r["open"] and not r["task"] and (items := about(state,r["duty"],r["items"],shelves)):
             yield r, items
 
 
-def owners(db, tenant):
+def owners(db, tenant, duty="owner"):
     """Active direct records per item: party to graph record."""
+    from duties import LINKS
     from shared_graph import latest, live, today
     day, found = today(db), {}
     for r in latest(db,tenant).values():
-        if r["type"] == "relationship" and r["name"] == "accountable for" and r["target"].startswith("item:") and live(r,day):
+        if r["type"] == "relationship" and r["name"] == LINKS[duty] and r["target"].startswith("item:") and live(r,day):
             found.setdefault(r["target"][5:],[]).append(r)
     return found
 
 
-def settle(db, user, items, party, by, taker, note):
-    """The agreed owner replaces the one before. There is one at a time."""
+def settle(db, user, duty, items, party, by, taker, note):
+    """The agreed person or group replaces the one before. There is one at a time for each duty."""
+    from duties import LINKS
     from shared_graph import Record, save
-    known = owners(db,user.tenant)
+    if duty in ("steward","library"):
+        return keeps(db,user,duty,items,party)
+    known = owners(db,user.tenant,duty)
     source = "directory:"+party
     agreed = f"{by} asked, {taker} agreed" if by != taker else f"{taker} said so and confirmed it"
     for item in items:
@@ -115,7 +124,35 @@ def settle(db, user, items, party, by, taker, note):
                 continue
             save(db,user,Record(**{k:r[k] for k in Record.model_fields if k in r and k not in ("active","evidence")}|dict(active=False,evidence=f"Handed over. {agreed}")))
         if not there:
-            save(db,user,Record(type="relationship",name="accountable for",source=source,target="item:"+item,evidence=agreed+(f": {note}" if note else ""),authority="Agreed between them",origin="declared"))
+            save(db,user,Record(type="relationship",name=LINKS[duty],source=source,target="item:"+item,evidence=agreed+(f": {note}" if note else ""),authority="Agreed between them",origin="declared"))
+
+
+def keeps(db, user, duty, items, party):
+    """The steward of a service stands in its knowledge assignment, the one of a library in the library."""
+    import articles
+    import libraries
+    if duty == "library":
+        libraries.lock(db,user.tenant)
+        for l in [l for k,l in libraries.libraries(db,user.tenant).items() if k in items and l["steward"] != party]:
+            libraries.keep(db,user,l | dict(steward=party))
+        return
+    now = {s["service"]:s for s in articles.scopes(db,user.tenant).values() if not s["offering"]}
+    for item in items:
+        if str(now.get(item,{}).get("steward")) != party:
+            articles.edit_scope(db,user,articles.Scope(service=item,revision=now.get(item,{}).get("revision",0),steward=party))
+
+
+def left(db, tenant, duty, items, party):
+    """Which of these somebody else has, or nobody."""
+    import articles
+    import libraries
+    if duty == "library":
+        have = {k:[l["steward"]] for k,l in libraries.libraries(db,tenant).items()}
+    elif duty == "steward":
+        have = {s["service"]:[str(s["steward"])] for s in articles.scopes(db,tenant).values() if not s["offering"]}
+    else:
+        have = {k:[r["source"][10:] for r in rows] for k,rows in owners(db,tenant,duty).items()}
+    return [i for i in items if have.get(i) != [party]]
 
 
 def answered(connect, user, record, a, check=None):
@@ -137,8 +174,9 @@ def answered(connect, user, record, a, check=None):
         if check:
             check(db,r)
         if a.answer == "yes" and r["items"]:
+            from libraries import libraries
             state = snapshot(db,user.tenant)
-            settle(db,user,[i for i in r["items"] if i in state["item"] and not retired(state,i)],r["party"],name(entries,r["person"]),name(entries,me),r["note"])
+            settle(db,user,r["duty"],list(about(state,r["duty"],r["items"],libraries(db,user.tenant))),r["party"],name(entries,r["person"]),name(entries,me),r["note"])
         db.execute("INSERT INTO handover_event(handover,answer,note,person,actor) VALUES (%s,%s,%s,%s,%s)",(record,a.answer,a.note,me,user.subject))
     return dict(saved=True)
 
@@ -146,10 +184,20 @@ def answered(connect, user, record, a, check=None):
 def shown(db, tenant, r):
     """What a person has to see before they say yes. seen stands for exactly this content."""
     from articles import directory
-    state, entries, known = snapshot(db,tenant), directory(db,tenant), owners(db,tenant)
-    items = [dict(id=i,name=state["item"][i]["name"],now=", ".join(sorted(name(entries,o["source"][10:]) if o["source"].startswith("directory:") else "Somebody" for o in known.get(i,[]))))
-             for i in r["items"] if i in state["item"] and not retired(state,i)]
-    whole = dict(id=str(r["id"]),kind="care",what=f"{name(entries,r['party'])} looks after "+("this CI" if len(items) == 1 else f"these {len(items)} CIs"),
+    from libraries import libraries
+    state, entries, shelves = snapshot(db,tenant), directory(db,tenant), libraries(db,tenant)
+    if r["duty"] == "library":
+        now = lambda i:shelves[i]["steward"] and name(entries,shelves[i]["steward"]) or ""
+    elif r["duty"] == "steward":
+        from articles import scopes
+        by = {s["service"]:str(s["steward"]) for s in scopes(db,tenant).values() if not s["offering"]}
+        now = lambda i:name(entries,by[i]) if i in by else ""
+    else:
+        known = owners(db,tenant,r["duty"])
+        now = lambda i:", ".join(sorted(name(entries,o["source"][10:]) if o["source"].startswith("directory:") else "Somebody" for o in known.get(i,[])))
+    items = [dict(id=i,name=n,now=now(i)) for i,n in about(state,r["duty"],r["items"],shelves).items()]
+    thing = "" if r["duty"] == "library" else "this CI" if len(items) == 1 else f"these {len(items)} CIs"
+    whole = dict(id=str(r["id"]),kind="care",what=f"{name(entries,r['party'])} {CARE[r['duty']][0]} "+(thing or " and ".join(i["name"] for i in items)),
                  person=name(entries,r["party"]),said=r["note"],items=items)
     return whole | dict(seen=hashlib.sha256(json.dumps(whole,sort_keys=True).encode()).hexdigest()[:24])
 
@@ -169,22 +217,21 @@ def offer_self(connect, user, items, said):
         people.lock(db,user.tenant)
         state, entries, person = snapshot(db,user.tenant), directory(db,user.tenant), people.person_of(db,user)
         me = person and str(person["id"])
-        if not me or not owner_choice(entries[me]) or me not in able(db,user.tenant):
+        if not me or not entries[me]["active"] or me not in able(db,user.tenant):
             refuse(403,"The sign-in of your person is not connected to a user record yet. An administrator does this on the People page.")
         if any(i not in state["item"] or retired(state,i) for i in items):
             refuse(422,"Choose CIs that are not retired. Find them with search.")
-        known = owners(db,user.tenant)
-        left = [i for i in items if not [o["source"] for o in known.get(i,[])] == ["directory:"+me]]
-        if not left:
+        rest = left(db,user.tenant,"owner",items,me)
+        if not rest:
             return dict(status="known",note="Your person looks after "+("it" if len(items) == 1 else "all of them")+" already. Nothing to decide.")
         rows = read(db,user.tenant)
         # The same request twice, for example after a lost answer, is one question.
-        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == actor(user.subject) and r["party"] == me and set(r["items"]) == set(left)),None)
+        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == actor(user.subject) and r["party"] == me and r["duty"] == "owner" and set(r["items"]) == set(rest)),None)
         if not again:
-            if any(set(i) & set(left) for r,i in asks(rows,state,entries)):
+            if any(r["duty"] == "owner" and set(i) & set(rest) for r,i in asks(rows,state,entries)):
                 refuse(409,"Somebody was asked already whether they look after one of these. It waits for their answer.")
             key = uuid4()
-            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,left,me,me,said,actor(user.subject)))
+            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,me,me,said,actor(user.subject)))
             again = next(r for r in read(db,user.tenant) if r["id"] == key)
         return dict(status="waiting",**shown(db,user.tenant,again))
 
@@ -208,6 +255,7 @@ class New(BaseModel):
     version: str = Field(default="",max_length=100)
     items: list[str] = Field(default_factory=list,max_length=MOST)
     party: UUID | None = None
+    duty: Literal["owner","support","steward","library"] = "owner"
     # From now on, not only this once.
     lasting: bool = False
     note: str = Field(default="",max_length=300,pattern=r"^[^\x00]*$")
@@ -220,7 +268,9 @@ class Answer(BaseModel):
 
 
 def register_handover(app, identity, connect):
-    from articles import directory, scopes
+    from articles import directory
+    from duties import finder_of, fits
+    from libraries import libraries
     import tasks
 
     def owns(db, tenant, entries, me, items):
@@ -233,23 +283,23 @@ def register_handover(app, identity, connect):
         return FileResponse("handover.js",media_type="text/javascript")
 
     @app.get("/handover/choices")
-    def choices(user=Depends(identity)):
+    def choices(duty:Literal["owner","support","steward","library"]="owner",user=Depends(identity)):
         """Who can be asked: people who can sign in here, and groups with at least one of them."""
         with connect() as db:
             entries, linked, person = directory(db,user.tenant), able(db,user.tenant), people.person_of(db,user)
         me = person and str(person["id"])
-        return sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if owner_choice(e) and tasks.members(entries,k) & linked),key=lambda r:(r["kind"],r["name"].casefold()))
+        return sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,duty) and tasks.members(entries,k) & linked),key=lambda r:(r["kind"],r["name"].casefold()))
 
     @app.get("/handover/item/{ref}")
     def looks_after(ref:str,user=Depends(identity)):
         with connect() as db:
-            state, entries = snapshot(db,user.tenant), directory(db,user.tenant)
+            finder = finder_of(db,user.tenant)
+            state, entries = finder.state, finder.entries
             if ref not in state["item"]:
                 refuse(404,"Unknown CI")
             me = people.person_of(db,user)
-            finder = tasks.Finder(state,entries,scopes(db,user.tenant),tasks.recorded_owners(db,user.tenant))
             party, why = (None,"") if retired(state,ref) else finder.item(ref)
-            back, waits = tasks.fallback(db,user.tenant), [r for r,items in asks(read(db,user.tenant),state,entries) if ref in items]
+            back, waits = tasks.fallback(db,user.tenant), [r for r,items in asks(read(db,user.tenant),state,entries) if ref in items and r["duty"] == "owner"]
             return dict(name=party and entries[party]["name"],here=bool(finder.here(ref)),why=why,fallback=name(entries,back) if back else "the administrators",
                         may_ask=manager(user) or role(user) != "reader" and owns(db,user.tenant,entries,me and str(me["id"]),[ref]),
                         waiting=[dict(id=str(r["id"]),to=name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and str(me["id"]) in tasks.members(entries,r["party"])) for r in waits])
@@ -264,7 +314,7 @@ def register_handover(app, identity, connect):
             me, boss = person and str(person["id"]), manager(user)
             state, party = snapshot(db,user.tenant), n.party and str(n.party)
             linked = able(db,user.tenant)
-            if party and not (party in entries and owner_choice(entries[party]) and tasks.members(entries,party) & linked):
+            if party and not (party in entries and fits(entries[party],n.duty) and tasks.members(entries,party) & linked):
                 refuse(422,"Choose somebody who can sign in here and save something.")
             items = list(dict.fromkeys(n.items))
             if n.task:
@@ -277,24 +327,29 @@ def register_handover(app, identity, connect):
                     refuse(422,"This task cannot be passed on.")
                 if party == me:
                     refuse(422,"That is you. Choose somebody else.")
+                if n.duty != "owner":
+                    refuse(422,"A task is passed on as it is.")
                 if n.items or n.lasting and not (party and t.get("item")):
                     refuse(422,"Only the care for a CI can be passed on for longer.")
                 items = [t["item"]] if n.lasting else []
             elif not party or not items:
                 refuse(422,"Choose what it is about and who should look after it.")
-            if any(i not in state["item"] or retired(state,i) for i in items):
-                refuse(422,"Choose CIs that are not retired.")
-            if items and not boss and not owns(db,user.tenant,entries,me,items):
+            shelves = libraries(db,user.tenant)
+            if len(about(state,n.duty,items,shelves)) != len(items):
+                refuse(422,"Choose libraries that are in use." if n.duty == "library" else "Choose CIs that are not retired.")
+            if n.duty == "steward" and any("Service" not in parents(state["class"],state["item"][i]["category"]) or state["item"][i].get("service") for i in items):
+                refuse(422,"A Knowledge steward is chosen for a service. Its CIs follow.")
+            if items and not boss and (n.duty == "library" or not owns(db,user.tenant,entries,me,items)):
                 refuse(403,"Only the person who looks after it, or an administrator, can pass it on for longer.")
-            if any(set(i) & set(items) for r,i in asks(read(db,user.tenant),state,entries)):
+            if any(r["duty"] == n.duty and set(i) & set(items) for r,i in asks(read(db,user.tenant),state,entries,shelves)):
                 refuse(409,"Somebody was asked already. Wait for the answer, or take the question back.")
             key = uuid4()
-            db.execute("INSERT INTO handover(id,tenant,task,version,items,party,person,note,actor) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                       (key,user.tenant,n.task,n.version,items,party,me,n.note,user.subject))
+            db.execute("INSERT INTO handover(id,tenant,task,version,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                       (key,user.tenant,n.task,n.version,items,party,me,n.note,user.subject,n.duty))
             # Who chooses themselves has said yes with it. Nobody is asked, and it is saved like every other answer.
             mine = bool(me) and party == me
             if mine:
-                settle(db,user,items,me,name(entries,me),name(entries,me),n.note)
+                settle(db,user,n.duty,items,me,name(entries,me),name(entries,me),n.note)
                 db.execute("INSERT INTO handover_event(handover,answer,note,person,actor) VALUES (%s,'yes','',%s,%s)",(key,me,user.subject))
         return dict(id=key,yours=mine)
 

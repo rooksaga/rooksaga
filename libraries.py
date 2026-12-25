@@ -27,9 +27,15 @@ def refuse(status, text):
 
 
 def libraries(db, tenant):
-    start = dict(library=FIRST,revision=0,name="Our knowledge",description="",active=True,audience=[],contact="")
-    return {FIRST:start} | {str(r["library"]):dict(r,library=str(r["library"])) for r in db.execute("""SELECT DISTINCT ON (library)
-        library,revision,name,description,active,audience,contact FROM library_revision WHERE tenant=%s ORDER BY library,revision DESC""",(tenant,))}
+    start = dict(library=FIRST,revision=0,name="Our knowledge",description="",active=True,audience=[],contact="",steward=None)
+    return {FIRST:start} | {str(r["library"]):dict(r,library=str(r["library"]),steward=r["steward"] and str(r["steward"])) for r in db.execute("""SELECT DISTINCT ON (library)
+        library,revision,name,description,active,audience,contact,steward FROM library_revision WHERE tenant=%s ORDER BY library,revision DESC""",(tenant,))}
+
+
+def keep(db, user, l):
+    """The next revision of a library. l: all of it, with the revision before."""
+    db.execute("""INSERT INTO library_revision(tenant,library,revision,name,description,active,actor,audience,contact,steward)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(user.tenant,l["library"],l["revision"]+1,l["name"],l["description"],l["active"],user.subject,l["audience"],l["contact"],l["steward"]))
 
 
 def homes(db, tenant):
@@ -278,7 +284,7 @@ def register_libraries(app, identity, connect):
             if not l.active and key == FIRST:
                 refuse(422,"New articles start in this library, so it stays. You can rename it.")
             from reading import EVERY, audience_groups, gain
-            old = before or dict(audience=[],contact="",active=False)
+            old = before or dict(audience=[],contact="",active=False,steward=None)
             audience = list(dict.fromkeys(l.audience)) if "audience" in l.model_fields_set else list(old["audience"])
             contact = l.contact if "contact" in l.model_fields_set else old["contact"]
             if not set(audience) <= {EVERY,*audience_groups(db,user.tenant),*old["audience"]}:
@@ -286,8 +292,7 @@ def register_libraries(app, identity, connect):
             more = gain(db,user.tenant,old["audience"] if old["active"] else [],audience if l.active else [])
             if more and not l.opens:
                 refuse(409,"This opens the library to: "+", ".join(more)+". Confirm it on the page.")
-            db.execute("""INSERT INTO library_revision(tenant,library,revision,name,description,active,actor,audience,contact)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",(user.tenant,key,l.revision+1,l.name,l.description,l.active,user.subject,audience,contact))
+            keep(db,user,dict(library=key,revision=l.revision,name=l.name,description=l.description,active=l.active,audience=audience,contact=contact,steward=old["steward"]))
         return dict(library=key,revision=l.revision+1)
 
     @app.post("/knowledge/articles/{article}/library")

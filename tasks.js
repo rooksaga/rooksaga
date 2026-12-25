@@ -150,8 +150,9 @@ async function tasksView(root,note='',choice={}){
    catch(e){said.textContent=e.message;for(const b of row.querySelectorAll('button'))b.disabled=false}
   }
   if(t.kind==='care'){
-   for(const i of t.items)button(row,'Look at '+i.name,()=>show('Inventory','Items',i.id))
-   if(t.mine&&d.person)handoverAnswer(add(el,'div','','tools'),t.care,'Yes, I look after '+(t.items.length===1?'it':'them'),again,said)
+   const all=t.items.length>3?add(row,'details'):row;if(all!==row)add(all,'summary','All '+t.items.length+' of them')
+   for(const i of t.items)button(all,'Look at '+i.name,()=>show('Inventory','Items',i.id))
+   if(t.mine&&d.person)handoverAnswer(add(el,'div','','tools'),t.care,t.yes,again,said)
    return
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||['feedback','owned','restore'].includes(t.kind)
