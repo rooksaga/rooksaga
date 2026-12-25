@@ -190,13 +190,17 @@ async function articleSpace(parent,page,focus){
     try{
      try{await api(docsURL,body)}
      catch(e){if(!/^This opens the article to/.test(e.message)||!await askFirst(e.message.replace(' Confirm it on the page.','')+' Continue?'))throw e;await api(docsURL,{...body,opens:true})}
-     const left=shown.filter(x=>x.status==='draft'&&x.article!==a.article),at=shown.findIndex(x=>x.article===a.article),next=left.find(x=>shown.indexOf(x)>at)||left[0]
-     await refresh(next?next.article:a.article,'Published “'+a.title+'”.'+(next?' '+(left.length===1?'One draft is':left.length+' drafts are')+' left. Here is the next one.':''));message.scrollIntoView({block:'nearest'})
+     await onward(a,'Published “'+a.title+'”.',a.article)
     }catch(e){said.textContent=e.message;go.disabled=false}
    },'primary')
    const said=add(bar,'small','The whole team can read it then.');said.id='publishing';said.setAttribute('role','status')
   }
   let shown=[]
+  // One draft is decided, so the next one stands there.
+  async function onward(a,words,last=null){
+   const left=shown.filter(x=>x.status==='draft'&&x.article!==a.article),at=shown.findIndex(x=>x.article===a.article),next=left.find(x=>shown.indexOf(x)>at)||left[0]
+   await refresh(next?next.article:last,words+(next?' '+(left.length===1?'One draft is':left.length+' drafts are')+' left. Here is the next one.':''));message.scrollIntoView({block:'nearest'})
+  }
   const grid=add(content,'div','','reading'),list=add(grid,'div','','panel'),reader=add(grid,'article')
   let turn=0,asked=false
   async function open(current){
@@ -217,7 +221,8 @@ async function articleSpace(parent,page,focus){
      if(!await askFirst('Archive this article and withdraw its published version?'))return
      const item=await api(version(head))
      await api(docsURL,{...payload(item),status:'archived',note:'Archived'})
-     await refresh(null,'Archived. Earlier versions are retained.')
+     const words='Archived “'+a.title+'”. Earlier versions are kept.'
+     if(waits)await onward(a,words);else await refresh(null,words)
     }))
    }
    printArticle(reader,a,waits)

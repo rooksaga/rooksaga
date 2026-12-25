@@ -89,11 +89,11 @@ assert "already in use" in join(409)["detail"] and "another alias" in join(409,c
 
 # A check is a fact about a machine that is known. It is no CI and no task.
 host, archive, cafe, lamp = (save(name=n,category="Host",fields=f) for n,f in (("north",dict(address="192.0.2.40")),("attic",dict(address="192.0.2.41")),("club.example.org",{}),("lamp",dict(address="192.0.2.90"))))
-tasks = len(call("GET","/tasks")["tasks"]); found = call("POST","/inventory/discover?provider=uptimekuma",{})
+tasks = len([t for t in call("GET","/tasks")["tasks"] if t["kind"] != "source"]); found = call("POST","/inventory/discover?provider=uptimekuma",{})
 assert {found["plan"][r["ref"]][0] for r in found["rows"]} == {"known"} and not any(o["sure"] for o in found["offers"].values()) and len(found["rows"]) == 5, found["plan"]
 names = {r["external"]:(r["name"],r["ref"],r["fields"]) for r in found["rows"]}
 assert names["2"][0] == 'Star map "old", copy' and names["2"][2] == dict(backend="192.0.2.40",port=8080,protocol="http",watched_as='Star map "old" copy'), names["2"]
-assert len(call("GET","/tasks")["tasks"]) == tasks
+assert len([t for t in call("GET","/tasks")["tasks"] if t["kind"] != "source"]) == tasks
 import dots
 assert dots.refresh(connect,tenant)
 facts = lambda ref:{f["attribute"]:f["value"] for f in call("GET","/inventory/dots/"+ref)["facts"] if f["source"].startswith("Uptime Kuma")}

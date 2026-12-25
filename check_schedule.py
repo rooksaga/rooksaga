@@ -91,13 +91,24 @@ patch("inventory.discover",source).start()
 no_model = patch.object(openrouter,"generate",side_effect=AssertionError("A schedule must not call a model")).start()
 
 app_action("install")
+def quiet(by="guide"):
+    """The task that asks for a reading, if there is one."""
+    client.auth = (by,token); found = [t for t in client.get("/tasks").json().get("tasks",[]) if t["kind"] == "source"]; client.auth = ("guide",token)
+    assert len(found) < 2, found
+    return found[0] if found else None
+
+
+assert quiet() is None
 app_action("enable")
+# Connected and never read: an administrator is asked, nobody else.
+assert quiet()["source"]["new"] and quiet()["mine"] and "was not read yet" in quiet()["title"] and quiet("helper") is quiet("visitor") is None
 assert show()["state"] == "off" and not show()["ready"] and tick() is None and not reads
 
 # Only after a complete preview by a person, with the settings of today.
 turn("on",409)
 behave["note"] = " (partial)"
 scan()
+assert quiet() is None, "Read once and left off is a choice, not a task"
 turn("on",409)
 behave.clear()
 scan()
@@ -250,7 +261,9 @@ post("/inventory",dict(revision=state()["revision"],kind="mapping",ref="hosts",c
 assert show()["state"] == "stopped" and "changed" in show()["reason"] and not show()["ready"]
 past(2)
 count = len(reads)
+t = quiet(); assert not t["source"]["new"] and "not read by itself any more" in t["title"] and t["source"]["minutes"] == show()["minutes"]
 assert tick() == "stopped" and tick() is None and len(reads) == count
+assert quiet()["source"] == t["source"]
 turn("on",409)
 scan()
 turn("on")
