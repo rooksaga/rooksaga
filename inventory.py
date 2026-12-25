@@ -618,11 +618,17 @@ def register_inventory(app, identity, connect):
             software = ends.noted(db,user.tenant,state)
             import dots
             facts = dots.open_to(dots.stored(db,user.tenant),full(user))
+            import quality
+            found = quality.gaps(db,user.tenant,state)
+        import impact
+        stops, where = impact.hanging(state), impact.whereabouts(state)
+        lacking = quality.lacks(found,state,where)
         import leaving
         warned = leaving.warnings(state,software,dots.having(facts,"watched_as"))
         for key,item in state["item"].items():
             item["plan"] = care.plan(item,said.get((key,"loss"),{}).get("value") == "yes",care.holds(parents(state["class"],item["category"])))
             item["warnings"] = warned.get(key,[])
+            item.update(stops=stops.get(key,0),where=where[key],lacks=lacking.get(key,[]))
         import named
         for ref,link in state["link"].items():
             if link["target"]:

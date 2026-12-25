@@ -264,7 +264,7 @@ async function habits(b){
  const copied=[];for(const l of ['Name','Maker','Model','Serial number','How many equal ones','Bought on','Price'])copied.push(await field(l).inputValue());copied.push(await field('Kind','select').inputValue())
  if(copied.join('|')!=='|Skylink|Radio Pro||1|||Network device')say('Assets','another of the same model starts with '+copied.join('|'))
  if(!await form.locator('text=Keep 1 for a device with its own serial number').isVisible())say('Assets','does not say when to use a number')
- await field('Name').fill(yard);await field('Serial number').fill('SN '+yard);await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is("'+yard+'")');await every();await p.getByLabel('Search',{exact:true}).fill('sn '+roof);if(await p.locator('main .item:visible').count()!==1)say('Assets','the search does not find a serial number');await p.getByLabel('Search',{exact:true}).fill('')
+ await field('Name').fill(yard);await field('Serial number').fill('SN '+yard);await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is("'+yard+'")');await every();const devices=p.getByLabel('Search assets',{exact:true});await devices.fill('sn '+roof);await devices.press('Enter');if(await p.locator('main .item:visible').count()!==1)say('Assets','the search does not find a serial number');await devices.fill('');await devices.press('Enter')
  if(await p.locator('main .item:has-text("'+roof+'")').count()!==1)say('Assets','the first device of the model is gone')
  // While typing the model, one tap fills in maker and model. Nothing is filled in before.
  await p.route('**/owned/models?*',r=>r.fulfill({json:{on:true,rows:[{maker:'Skylink',model:'Sky-Radio-5',source:'list'},{maker:'Skylink',model:'Sky-Radio-5-Max',source:'list'}]}}))
@@ -998,6 +998,52 @@ async function walk(b){
  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.dome);await p.locator('.walk .box:has-text("Walk card")').waitFor({timeout:8000}).catch(()=>want(false,'hides a part around its own machine'));want(!await p.locator('.walk .beside').count(),'leaves something out around the machine itself')
  await p.context().close()
 }
+// One bar for the long lists: what it finds, what it says, and whether its address leads back to the same list.
+async function lists(b){
+ for(const kind of ['desk','night']){
+  const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('List '+kind,text)},T='Shelf '+kind+' ',shot=n=>process.env.LOOK_SHOTS&&p.screenshot({path:process.env.LOOK_SHOTS+'/list-'+n+'-'+kind+'.png'})
+  const id=await p.evaluate(async T=>{
+   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Keeps the club going',...body});revision=(await api('/inventory')).revision;return r.ref}
+   const place=(name,parent='')=>save({kind:'place',name:T+name,parent,category:'site'}),item=(name,category,place='')=>save({kind:'item',name:T+name,category,place}),needs=(subject,target,name='depends-on')=>save({kind:'relation',subject,name,target})
+   const hill=await place('hill'),room=await place('room',hill),yard=await place('yard'),rack=await item('rack','Host',room),shed=await item('shed','Host',yard),sky=await item('sky','Virtual machine'),lamp=await item('lamp','Connected device'),show_=await item('show','Business service'),tour=await item('tour','Business service'),old=await item('old','Host',room)
+   await needs(sky,rack,'runs-on');await needs(show_,sky);await needs(tour,sky);await needs(tour,shed)
+   await save({kind:'item',ref:old,action:'life',life:'retired',reason:'It broke',anyway:true})
+   for(let n=1;n<9;n++)await item('spare '+n,'Host',yard)
+   const who=(await api('/directory',{kind:'user',name:T+'keeper'})).id;for(const [title,links] of [['sweep the hill',[rack]],['paint the yard',[shed]],['sing a song',[]],...Array.from({length:10},(_,n)=>['spare '+(n+1),[shed]])])await api('/knowledge/articles',{revision:0,status:'published',title:T+title,markdown:'Take the ladder.',steward:who,links:links.map(ref=>({kind:'item',ref}))})
+   return {hill,room,yard,rack,shed,sky,lamp,show:show_,tour,old}
+  },T)
+  const pick=l=>p.locator('.baroptions [data-choice='+{Type:'type',Location:'place',State:'state','Something missing':'missing','Group by':'group','Sort by':'sort'}[l]+']'),rows=p.locator('main .items .item:visible'),count=p.locator('.barsaid [role=status]'),names=async()=>(await rows.locator('strong').allInnerTexts()).filter(n=>n.startsWith(T)).map(n=>n.slice(T.length)),search=p.locator('.listhead input[type=search]')
+  const open_=async page=>{await p.evaluate(page=>show('Inventory',page),page);await p.locator('main .items .item').first().waitFor()},type=async t=>{await search.fill(t);await p.waitForTimeout(220)}
+  await open_('Items');const every=await rows.count(),heads=(await p.locator('.items>h2').allInnerTexts()).map(t=>+t.split(' · ').pop());want(heads.length>2&&heads.reduce((a,n)=>a+n,0)===every&&await count.innerText()===every+' CIs','does not group by type, or counts wrongly: '+heads+' of '+every+', '+await count.innerText());for(const x of await p.evaluate(look))say('List '+kind,x);await shot('all')
+  await p.evaluate(axe);for(const v of await p.evaluate(async()=>(await axe.run()).violations.map(v=>v.id+' '+v.nodes.length+' × '+v.nodes[0].target)))say('List '+kind,v)
+  // Search and filters work together, and the number is the number of rows.
+  await type(T.trim());const same=async text=>{const n=await rows.count();want(await count.innerText()===n+(n===1?' CI matches':' CIs match'),text+': says '+await count.innerText()+' for '+n)}
+  await same('search');await pick('Location').selectOption(id.hill);want((await names()).sort().join()==='rack,show,sky,tour','finds other CIs inside of a place: '+await names());await same('place')
+  await pick('Location').selectOption(id.yard);want((await names()).includes('tour')&&(await names()).includes('shed')&&!(await names()).includes('show'),'does not find a service at its second place: '+await names())
+  await pick('Location').selectOption('missing');want((await names()).join()==='lamp','names another CI without a location: '+await names());await pick('Location').selectOption('')
+  await pick('Something missing').selectOption('No location');want((await names()).join()==='lamp','lists other gaps than asked for: '+await names());await pick('Something missing').selectOption('')
+  // What is over stands below, folded, and in the open when somebody asks for it.
+  want(!(await names()).includes('old')&&await p.locator('.items details summary').innerText()==='Retired · 1','hides or mixes in what is retired');await pick('State').selectOption('retired');want((await names()).join()==='old','does not list what is retired: '+await names());await pick('State').selectOption('')
+  // The order says why it is so.
+  await pick('Group by').selectOption('none');await pick('Sort by').selectOption('impact');want((await names())[0]==='rack'&&/3 stop with it/.test(await rows.first().innerText()),'does not begin with the most impact: '+await rows.first().innerText());want(!await p.locator('.items>h2').count(),'groups although nobody asked')
+  await pick('Location').selectOption(id.hill);await shot('chosen');const hash=await p.evaluate(()=>location.hash),before=(await names()).join();want(/list=items/.test(hash)&&/sort=impact/.test(hash)&&!/hill|room/.test(hash),'has no address, or one with a name of a place: '+hash)
+  const again=async text=>{await p.waitForFunction(n=>document.querySelectorAll('main .items>.item').length===n,before.split(',').length,{timeout:6000}).catch(()=>{});want((await names()).join()===before,text+': '+await names())}
+  await rows.first().click();await p.locator('main>h1:text-is("'+T+'rack")').waitFor();await p.goBack();await again('Back loses the choice');await rows.first().click();await p.locator('main>.crumb').click();await again('the way back on the page loses the choice')
+  await p.reload({waitUntil:'networkidle'});await again('a new start loses the choice');const other=await p.context().newPage();await other.goto(url+'/'+hash,{waitUntil:'networkidle'});await other.waitForFunction(()=>document.querySelectorAll('main .items>.item').length===4,null,{timeout:6000}).catch(()=>want(false,'the address shows another list in a new window'));await other.close()
+  // One filter goes with one press, all of them with another. The keyboard is not lost.
+  const chip=p.locator('.chip');want(await chip.count()===1&&/^Remove the filter Location: /.test(await chip.getAttribute('aria-label')),'does not show the filter in use');await chip.focus();await p.keyboard.press('Enter');want(await pick('Location').inputValue()===''&&await pick('Location').evaluate(e=>e===document.activeElement),'does not remove one filter by keyboard')
+  await pick('Type').selectOption('Host');await p.locator('.chips >> text="Clear all"').click();want(await search.inputValue()===''&&await rows.count()===every&&await search.evaluate(e=>e===document.activeElement),'does not clear everything');await type('nothing is called this');want(await count.innerText()==='0 CIs match'&&/Nothing matches/.test(await p.locator('.items').innerText()),'does not say that nothing matches')
+  // The menu begins anew. The other lists have the same bar, and a short one has the search only.
+  await open_('Items');want(await search.inputValue()===''&&await rows.count()===every,'the menu does not begin anew');await open_('Services');want(await rows.count()<=12||(await p.locator('.items>h2').allInnerTexts()).some(t=>/^Business service · /.test(t)),'does not group the services')
+  for(const page of ['Assets','Contracts']){await p.evaluate(page=>show('Inventory',page),page);await p.waitForLoadState('networkidle');const n=await p.locator('main .items .item').count();want(n>12||!n||!await p.locator('.baroptions select').count(),page+' has options for '+n+' rows')}
+  await p.evaluate(()=>show('Knowledge',{page:'Articles'}));await p.locator('.reading .item').first().waitFor();const titles=async()=>(await p.locator('.reading .item strong').allInnerTexts()).filter(t=>t.startsWith(T)).map(t=>t.slice(T.length));await pick('Location').selectOption(id.hill);want((await titles()).join()==='sweep the hill','finds other articles at a place: '+await titles());await pick('Location').selectOption('');await pick('Something missing').selectOption('Nothing is linked');want((await titles()).join()==='sing a song','finds other articles without a link: '+await titles());for(const x of await p.evaluate(look))say('List '+kind+' · articles',x);await shot('articles')
+  // On a phone the options stand behind one button that says how many are in use.
+  for(const width of [390,320]){
+   await p.setViewportSize({width,height:800});await open_('Items');const more=p.locator('.baropen');want(await more.isVisible()&&!await pick('Type').isVisible(),'shows all options on a phone');await more.click();want(await more.getAttribute('aria-expanded')==='true','does not say that the options are open');await pick('Location').selectOption(id.hill);want(await more.innerText()==='Filter and sort · 1','does not say how many are in use: '+await more.innerText());for(const x of await p.evaluate(look))say('List '+kind+' · '+width,x);await shot('phone-'+width)
+  }
+  await p.context().close()
+ }
+}
 // The numbers on the boxes of the map, and the list that each of them opens.
 async function counted(b){
  for(const kind of ['desk','night']){
@@ -1212,7 +1258,7 @@ async function writtenFind(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await lists(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

@@ -295,7 +295,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   const heading=$('main>h1'),ended=one.state==='ended'
   if(heading){
    heading.textContent=one.name;for(const x of document.querySelectorAll('main>.pages,main>.sides,main>.about'))x.remove()
-   if(!$('main>.crumb'))heading.before(button(body,asset?'← All assets':'← All contracts',()=>show('Inventory',page),'quiet crumb'))
+   if(!$('main>.crumb'))heading.before(button(body,asset?'← All assets':'← All contracts',()=>backToList(asset?'assets':'contracts'),'quiet crumb'))
   }
   if(asset)add(body,'p',[whatIs(one),one.state].filter(Boolean).join(' · '));else if(ended)add(body,'p','Ended','tag')
   return (asset?assetPage:contractCard)(body,one)
@@ -309,16 +309,24 @@ async function ownedView(root,page,inventory,opened='',note=''){
   const sums={};for(const c of all)if(c.state==='active'&&c.cost)sums[c.cost.currency]=(sums[c.cost.currency]||0)+c.cost.year
   if(Object.keys(sums).length)add(body,'p','Fixed cost per year · '+Object.entries(sums).map(([k,v])=>money(v,k)).join(' and ')+(all.some(c=>c.state==='active'&&c.usage_based)?', plus what varies with use':''))
  }
- const closed=r=>asset?['retired','disposed'].includes(r.state):r.state==='ended',query=input(body,'Search')
- const list=add(body,'section'),old=all.filter(closed),found=[]
- const line=(box,r)=>{
-  const row=button(box,'',()=>show('Inventory',page,r.record),'item'),words=(asset?[whatIs(r),standsIn(r),r.item&&'used for '+r.uses.at(-1).name,r.state]:[r.provider,r.pays.map(p=>p.name).filter(Boolean).join(', '),r.idle?'pays for nothing':'']).filter(Boolean).join(' · ')
-  add(row,'strong',r.name);add(row,'small',words);found.push([row,[r.name,words,r.kind,r.serial,r.supplier,r.number,r.customer,r.responsible,r.note].filter(Boolean).join(' ').toLowerCase()])
- }
- for(const r of all.filter(r=>!closed(r)))line(list,r)
- if(!all.length)add(list,'p',asset?'No device yet. Add one when it has a price, a warranty or a serial number worth keeping.':'No contract yet. Start with one that a service would stop without, such as a domain name or a mailbox.')
- const past=old.length&&fold(list,(asset?'Retired and disposed':'Ended')+' · '+old.length);for(const r of old)line(past,r)
- query.oninput=()=>{const q=query.value.trim().toLowerCase();for(const [row,text] of found)row.hidden=!text.includes(q);if(past)past.hidden=![...past.querySelectorAll('.item')].some(x=>!x.hidden)}
+ if(!all.length)return add(body,'p',asset?'No device yet. Add one when it has a price, a warranty or a serial number worth keeping.':'No contract yet. Start with one that a service would stop without, such as a domain name or a mailbox.')
+ const next=r=>r.dates.map(x=>x.on).filter(on=>on>=d.today).sort()[0]||'9999',spot=placeFacet(inventory.place),upper=t=>t[0].toUpperCase()+t.slice(1)
+ const rows=all.map(r=>{
+  const words=(asset?[whatIs(r),standsIn(r),r.item&&'used for '+r.uses.at(-1).name,r.state]:[r.provider,r.pays.map(p=>p.name).filter(Boolean).join(', '),r.idle?'pays for nothing':'']).filter(Boolean).join(' · ')
+  const lacks=(asset?[['No location',!r.where.length],['No CI behind it',!r.item],['No warranty date',!r.warranty_until],['No serial number',d.manager&&!r.serial],['No price',d.manager&&r.amount==null]]:
+   [['Nobody said what it pays for',!r.pays.length],['Pays for nothing in use',r.idle],['No date',!r.dates.length],['No price',d.manager&&r.amount==null&&!r.usage_based]]).filter(([,x])=>x).map(([t])=>t)
+  return {id:r.record,name:r.name,words,kind:asset?r.kind:d.contract_kinds[r.kind]||r.kind,state:r.state,where:r.where||[],lacks,changed:r.confirmed,next:next(r),closed:asset?['retired','disposed'].includes(r.state):r.state==='ended',
+   text:[r.name,words,r.kind,r.serial,r.supplier,r.number,r.customer,r.responsible,r.note].filter(Boolean).join(' ').toLowerCase()}
+ })
+ const kind={key:'type',label:'Type',of:r=>[r.kind],name:upper}
+ listBar(add(body,'div','','tools listhead'),body,{name:asset?'assets':'contracts',words:asset?['asset','assets']:['contract','contracts'],rows,over:asset?'Retired and disposed':'Ended',
+  facets:[kind,...(asset?[spot]:[]),{key:'state',label:'State',all:asset?'Owned':'Running',ends:true,of:r=>[r.state],name:upper},{key:'missing',label:'Something missing',all:'Any',gap:true,of:r=>r.lacks,name:v=>v}],
+  groups:[{key:'none',label:'Nothing'},{key:'type',label:'Type',of:r=>r.kind,name:upper},...(asset?[{key:'place',label:'Location',of:r=>r.where[0]||NOWHERE,name:spot.name}]:[])],
+  sorts:[{key:'name',label:'Name'},{key:'changed',label:'Last changed',order:lately},{key:'next',label:'Next date',order:(a,b)=>a.next.localeCompare(b.next)}],
+  row(box,r,sort){
+   const row=button(box,'',()=>show('Inventory',page,r.id),'item');add(row,'strong',r.name);add(row,'small',r.words)
+   if(sort==='next')add(row,'small',r.next==='9999'?'No date ahead':'Next date '+when(r.next));if(sort==='changed')add(row,'small','Changed '+date(r.changed))
+  }})
 }
 // On the page of an item: the devices behind it and the contracts that pay for it.
 async function ownedBy(box,id,device){

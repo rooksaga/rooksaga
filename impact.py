@@ -80,6 +80,30 @@ def layer_of(state, category):
     return next((name for name,classes,_ in LAYERS if classes & line),"Other")
 
 
+def whereabouts(state):
+    """Where each CI is, for the filter of a list. What stands somewhere, on its own or through what it runs on, is there (see stands() in inventory).
+    A service stands nowhere itself. It is wherever something is that it needs, so it can be in several places."""
+    below, found = {}, {}
+    for edge in state["relation"].values():
+        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["target"]):
+            below.setdefault(edge["subject"],set()).add(edge["target"])
+    for ref,item in state["item"].items():
+        if item["place"] or list(parents(state["class"],item["category"]))[-1] != "Service":
+            found[ref] = [item["place"]] if item["place"] else []
+            continue
+        seen, queue, where = {ref}, [ref], set()
+        for key in queue:
+            for other in below.get(key,set())-seen:
+                seen.add(other)
+                # What stands somewhere says where. What that needs in turn can be far away and is its own matter.
+                if state["item"][other]["place"]:
+                    where.add(state["item"][other]["place"])
+                else:
+                    queue.append(other)
+        found[ref] = sorted(where)
+    return found
+
+
 def in_order(found):
     """Layers from the top to the bottom, without the empty ones."""
     return [dict(name=name,group=GROUPS.get(name,"other"),rows=found[name]) for name in ORDER if name in found]

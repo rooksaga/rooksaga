@@ -49,6 +49,7 @@
 <script src="/units.js"></script>
 <script src="/detail.js"></script>
 <script src="/layers.js"></script>
+<script src="/bar.js"></script>
 <script src="/walk.js"></script>
 <script src="/map.js"></script>
 <script src="/graph.js"></script>
@@ -485,7 +486,8 @@ function show(next,focus,filter){
 async function load(){
  try{
   rows=await api('/observations')
-  if(tab==='Inventory'&&location.hash.startsWith('#item='))show('Inventory',sub==='Services'?sub:'Items',location.hash.slice(6))
+  if(location.hash.startsWith('#list='))openList()
+  else if(tab==='Inventory'&&location.hash.startsWith('#item='))show('Inventory',sub==='Services'?sub:'Items',location.hash.slice(6))
   else if(kept){const k=kept;kept=null;show(k.tab,k.focus,k.filter)}
   else show(sub==='Decisions'&&deciding||sub||tab)
  }
@@ -1424,36 +1426,35 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  }
  const root_=k=>{while(d.class[k].parent)k=d.class[k].parent;return k}
  if(opened&&d.item[opened])return itemPage(opened,d.item[opened])
- const head=add(root,'div','','tools listhead'),query=add(head,'input'),thing=page==='Services'?'service':'CI'
- query.type='search';query.placeholder='Search '+thing+'s';query.setAttribute('aria-label',query.placeholder)
+ const head=add(root,'div','','tools listhead'),thing=page==='Services'?'service':'CI'
  if(admin){
   const form=sidePanel(root,'Add a '+(thing==='CI'?'configuration item (CI)':'service'),box=>editor(box))
   button(head,'Add '+thing,()=>form.open(),'primary')
  }
  if(canReview()&&page==='Items')button(head,'Import',()=>dialog.showModal())
  if(admin&&page==='Services')starterList(add(root,'div'),n=>go('Services',n))
- const gone=entries(d.item).filter(([,o])=>life(o)==='retired').length
- const old=input(root,'Show retired CIs · '+gone);old.type='checkbox';old.parentElement.hidden=!gone
- const list=add(root,'section','','panel items table'),none=add(root,'p','Nothing matches.')
- for(const [id,o] of entries(d.item).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
-  if(page==='Services'&&root_(o.category)!=='Service')continue
-  const said=(d.reported?.[id]||[]),known=k=>o.resolved[k]?.value??said.find(([a])=>a===k)?.[1]
-  const row=button(list,'',()=>show('Inventory',page==='Services'?page:'Items',id),'item')
-  add(row,'strong',o.name)
-  add(row,'small',d.class[o.category].name)
-  add(row,'small',[path(d.place,o.place),known('address'),known('model'),life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '))
-  row.dataset.life=life(o)
-  row.dataset.text=[o.name,d.class[o.category].name,path(d.place,o.place),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))]),...said.map(([k,v])=>measure.shown(k,v))].join(' ').toLowerCase()
- }
- if(!list.children.length){none.remove();query.disabled=true
+ const listed=entries(d.item).filter(([,o])=>page!=='Services'||root_(o.category)==='Service').map(([id,o])=>{
+  const said=(d.reported?.[id]||[]),known=k=>o.resolved[k]?.value??said.find(([a])=>a===k)?.[1],class_=d.class[o.category].name,over=life(o)==='retired'
+  const at=o.place?path(d.place,o.place):o.where.length>1?'At '+o.where.length+' locations':o.where.length?path(d.place,o.where[0]):''
+  return {id,name:o.name,class:o.category,class_,where:o.where,life:life(o),lacks:o.lacks,stops:o.stops,changed:o.observed,closed:over,
+   about:[at,known('address'),known('model'),life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&!over?measure.words(d.should[id].says):''],
+   text:[o.name,class_,...o.where.map(w=>path(d.place,w)),o.reason,...entries(o.resolved).flatMap(([k,v])=>[measure.label(k),...v.facts.map(f=>measure.shown(k,f.value))]),...said.map(([k,v])=>measure.shown(k,v))].join(' ').toLowerCase()}
+ })
+ if(!listed.length){
   if(page==='Services')nothing(root,'No service yet. Start with one that people use, such as photos or a weather page. One is enough to begin.')
   else nothing(root,'Nothing is recorded yet. Add a first CI, import a list, or connect a tool that already knows your machines.','Connect a tool',()=>show('App Store'))
+  return
  }
- old.onchange=query.oninput=()=>{
-  for(const row of list.children)row.hidden=row.dataset.life==='retired'&&!old.checked||!row.dataset.text.includes(query.value.trim().toLowerCase())
-  none.hidden=[...list.children].some(row=>!row.hidden)
- }
- query.oninput()
+ const type={key:'type',label:'Type',of:r=>[r.class],name:v=>d.class[v].name,has:(r,v)=>inside(d.class,r.class,v)},spot=placeFacet(d.place)
+ listBar(head,root,{name:page==='Services'?'services':'items',words:[thing,thing+'s'],rows:listed,over:'Retired',
+  facets:[type,spot,{key:'state',label:'State',all:'In use',ends:true,of:r=>[r.life],name:v=>d.care.states[v]?.label||word(v)},{key:'missing',label:'Something missing',all:'Any',gap:true,of:r=>r.lacks,name:v=>v}],
+  groups:[{key:'type',label:'Type',of:r=>r.class,name:v=>d.class[v].name},{key:'place',label:'Location',of:r=>r.where.length>1?'several':r.where[0]||NOWHERE,name:v=>v==='several'?'Several locations':spot.name(v)},{key:'none',label:'Nothing'}],
+  sorts:[{key:'name',label:'Name'},{key:'changed',label:'Last changed',order:lately},{key:'impact',label:'Most impact',order:(a,b)=>b.stops-a.stops}],
+  row(box,r,sort){
+   const row=button(box,'',()=>show('Inventory',page==='Services'?page:'Items',r.id),'item');row.dataset.id=r.id
+   add(row,'strong',r.name);add(row,'small',r.class_)
+   add(row,'small',[sort==='impact'&&r.stops?r.stops+(r.stops===1?' stops':' stop')+' with it':sort==='changed'?'Changed '+date(r.changed):'',...r.about].filter(Boolean).join(' · '))
+  }})
  // Everything about one item on one page. What must be read from outside loads on its own and holds nothing up.
  function itemPage(id,o){
   document.body.classList.add('wide')
@@ -1461,9 +1462,10 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const cat=root_(o.category),listed=page==='Services'?page:'Items'
   if(location.hash!=='#item='+id)window.history.pushState({item:id,page:listed},'','#item='+id)
   const head=add(root,'div','','itemhead')
-  const crumb=button(head,'← All '+(listed==='Items'?'CIs':'services'),()=>show('Inventory',listed),'quiet crumb')
+  const crumb=button(head,'← All '+(listed==='Items'?'CIs':'services'),()=>backToList(listed==='Items'?'items':'services'),'quiet crumb')
   // The name is the title of the page.
-  if(parent===main&&matchMedia(ROOMY).matches)rail(main,entries(d.item).filter(([k,x])=>k===id||life(x)!=='retired'&&(page!=='Services'||root_(x.category)==='Service')).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,x])=>[k,x.name,d.class[x.category].name]),id,k=>show('Inventory',listed,k))
+  if(parent===main&&matchMedia(ROOMY).matches){const before=listShown[page==='Services'?'services':'items'],as=before?.includes(id)&&before
+   rail(main,(as?as.filter(k=>d.item[k]).map(k=>[k,d.item[k]]):entries(d.item).filter(([k,x])=>k===id||life(x)!=='retired'&&(page!=='Services'||root_(x.category)==='Service')).sort((a,b)=>a[1].name.localeCompare(b[1].name))).map(([k,x])=>[k,x.name,d.class[x.category].name]),id,k=>show('Inventory',listed,k))}
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);for(const x of document.querySelectorAll('main>.pages,main>.sides,main>.about'))x.remove()}
   const hosts=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.name==='runs-on'&&r.subject===id).map(r=>d.item[r.target].name)
   // What is as usual is not said. The class above, the missing place and the state “Active” stand further down.
@@ -1983,7 +1985,7 @@ addEventListener('focus',()=>{if($('#expired')&&!$('#expired').hidden)api('/auth
 setInterval(()=>{if(typed&&profile?.until&&$('#expired')&&profile.until*1000<Date.now())$('#expired').hidden=false},15000)
 if(location.hash==='#sign-in-check')tab='App Store'
 if(location.hash.startsWith('#map='))tab='Map'
-if(location.hash.startsWith('#item='))tab='Inventory'
+if(/^#(item|list)=/.test(location.hash))tab='Inventory'
 if(location.hash==='#tasks')tab='My tasks'
 let back=null
 try{back=JSON.parse(sessionStorage.getItem('return'))}catch{}
