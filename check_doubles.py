@@ -83,6 +83,28 @@ a, b = save(name="Box in the shed",category="Host",fields=dict(serial="STAR-0001
 p, = show(); assert p["why"] == ["the same serial number"] and {p["goes"]["item"],p["stays"]["item"]} == {a,b}
 call("POST","/inventory/doubles/apart",pair(p),403,"reader"); call("POST","/inventory/doubles/apart",pair(p)); assert show() == []
 
+# One tool that lists both says that they are two, also when one is a copy of the other. Two connections of it can see the same thing, but its name alone is no sign.
+from inventory import snapshot
+import copy, doubles
+one, two = save(name="Moon desk",category="Virtual machine",fields=dict(uuid="0a0a0a0a-1111-4222-8333-444444444444")), save(name="moon-desk",category="Virtual machine")
+with connect() as db:
+    plainly, answered = snapshot(db,tenant), doubles.kept(db,tenant)
+def lists(a, b, uuid=False):
+    s = copy.deepcopy(plainly)
+    for ref,(k,(kind,at)) in enumerate(((one,a),(two,b))):
+        s["source"][f"s{ref}"] = dict(source=kind,instance=at,name=s["item"][k]["name"],fields={},raw={},feed="Star tool"); s["link"][f"s{ref}"] = dict(target=k,action="link")
+    if uuid: s["item"][two]["fields"]["uuid"] = s["item"][one]["fields"]["uuid"]
+    return len(doubles.pairs(s,answered))
+assert lists(("pve_qemu","a"),("hosts","")) == 1, "two tools with one name each are asked about"
+assert [lists(("pve_qemu","a"),("pve_qemu",at),uuid) for at in "ab" for uuid in (False,True)] == [0,0,0,1]
+assert lists(("kuma_checks","a"),("kuma_checks","a")) == 1, "names that lead to a thing do not count things"
+p, = show(); call("POST","/inventory/doubles/apart",pair(p)); assert show() == []
+# People and teams have a list of their own. A CI is never asked about there, so nobody answers twice.
+call("POST","/graph/records",dict(type="entity",kind="Person",name="guide",evidence="Club list",authority="Club"))
+names = lambda:call("GET","/graph/manage")["candidates"]
+c, = names(); assert not c["source"].startswith("item:") and any(t["key"] == "same:graph" and "same name" in t["ask"] for t in call("GET","/tasks")["tasks"])
+call("POST","/graph/records",dict(type="identity",name="distinct identities",source=c["source"],target=c["target"],basis=c["basis"],origin="confirmed",authority="A person looked at both",evidence="Two different ones")); assert names() == []
+
 # A fact that only the other one has is never lost. Where both say something else, a person chooses, and can keep either of them.
 x, y = save(name="Rain gauge",category="Connected device",fields=dict(model="RG-1")), save(name="rain-gauge",category="Connected device"); tie(y,"depends on",north)
 p, = show(); assert p["goes"]["item"] == x and "RG-1" in p["along"][0] and p["differs"] == [] and p["why"] == ["the same words in the name"], p

@@ -341,7 +341,7 @@ def project(db,tenant,review=False):
                     max(nodes[a].get("evidence_revision",0),nodes[b].get("evidence_revision",0))]
         reviewed_pairs={pair for pair,r in decisions.items() if all(k in nodes for k in pair)
                         and r["basis"]==identity_basis(*pair)}
-        candidates,more=pairs(nodes,state,reviewed_pairs)
+        candidates,more=pairs(nodes,reviewed_pairs)
         graph.update(candidates=[],more=more)
         for (a,b),hints in candidates:
             basis=identity_basis(a,b)

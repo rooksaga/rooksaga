@@ -1110,12 +1110,25 @@ async function trueTasks(b){
  }
  await p.unrouteAll({behavior:'ignoreErrors'});await p.context().close()
 }
+// Two people with one name: one press answers it, and the question is gone. A CI is never asked about on this list.
+async function sameNames(b){
+ const p=await open(b,'desk'),made=[]
+ for(const width of [1280,390]){
+  const name='Dome guest '+width;await p.evaluate(async n=>{await api('/directory',{kind:'user',name:n,active:true,members:[]});await api('/graph/records',{type:'entity',kind:'Person',name:n,evidence:'Club list',authority:'Club'})},name)
+  await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('Duplicates'))
+  const box=p.locator('main article:has(h3:text-is("'+name+'"))'),two=box.locator('button:text-is("Two different ones")');await two.waitFor().catch(()=>say('Same names '+width,'is not asked with two buttons'))
+  if(await box.locator('input').count())say('Same names '+width,'asks for more than an answer')
+  for(const x of await p.evaluate(look))say('Same names '+width,x);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/names-'+width+'.png',fullPage:true})
+  await two.click();await p.locator('[role=status]:has-text("You are not asked about these two again.")').waitFor().catch(()=>say('Same names '+width,'does not confirm the answer'));if(await box.count())say('Same names '+width,'asks again')
+ }
+ await p.context().close()
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

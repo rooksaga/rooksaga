@@ -402,7 +402,8 @@ def found(db, tenant, user):
              None,None,"Records that may be the same have no owner yet",count=twins,page="Identity review",administrators=True)
     for key,n,page in (("same:evidence",len(pairs),"Identity review"),("same:graph",len(graph["candidates"]),"Graph")):
         if n:
-            task(key,n,"identity","Possible duplicates",f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?",
+            task(key,n,"identity","Possible duplicates",(f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?" if key == "same:evidence" else
+                 f"{n} {'pair' if n == 1 else 'pairs'} of people, teams or accounts {'has' if n == 1 else 'have'} the same name. Is it the same one?"),
                  None,None,"Records that may be the same have no owner yet",count=n,page=page)
     open_accounts = [r for r in people.links(db,tenant).values() if r["state"] == "waiting"]
     if open_accounts:

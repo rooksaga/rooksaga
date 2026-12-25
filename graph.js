@@ -106,19 +106,20 @@ async function graphView(parent,focus={}){
  }
  function reconcile(){
   openHere(parent,g.candidates.filter(c=>!c.prior).length)
-  add(body,'p','Two records that could be the same person, team or thing. Say whether they are. Both records stay, and nobody gets more rights through it.')
-  if(!g.candidates.length)add(body,'p','No unresolved candidates.')
-  if(g.more)add(body,'p','Additional matches exist. Narrow shared identifiers before reviewing all matches.')
+  if(g.candidates.length)add(body,'p','Two people, teams or accounts with the same name. Is it the same one? Both records stay, and nobody gets more rights through it.')
+  else add(body,'p','No two people, teams or accounts have the same name.')
+  if(g.more)add(body,'p','There are more. They show here once some of these are answered.')
   for(const candidate of g.candidates){
    const {source,target,basis,hints,prior}=candidate
-   const box=panel(body,label(source)+' / '+label(target))
-   add(box,'p','Shared signals · '+hints.join(', '))
-   for(const id of [source,target]){
-    jump(box,id)
-    add(box,'small',id.slice(-8)+' · '+(nodes[id].purpose||nodes[id].evidence||nodes[id].kind))
-   }
-   if(prior)add(box,'p','Evidence changed. Retire the earlier decision below before deciding again.')
-   else form(panel(box,'Review identity'),'identity',{source,target,basis,origin:'confirmed'})
+   const box=add(body,'article');add(box,'h3',nodes[source].name)
+   add(box,'p',nodes[source].kind+' and '+nodes[target].kind+' · '+hints.join(', '))
+   const row=add(box,'div','','tools');for(const id of [source,target])button(row,'Look at the '+nodes[id].kind.toLowerCase(),()=>go('Explore',id),'quiet')
+   if(prior){add(box,'p','One of them changed after the last answer. Retire that answer below, then decide again.');continue}
+   const answers=add(box,'div','','tools'),said=add(box,'p');said.setAttribute('role','alert')
+   for(const [text,name] of [['The same one','same identity'],['Two different ones','distinct identities']])button(answers,text,async()=>{
+    for(const b of answers.children)b.disabled=true
+    try{await api('/graph/records',{type:'identity',name,source,target,basis,origin:'confirmed',authority:'A person looked at both',evidence:text});parent.replaceChildren();await graphView(parent,{page,bare:focus.bare,notice:name==='same identity'?'Noted. They are the same one.':'Noted. You are not asked about these two again.'})}catch(e){said.textContent=e.message;for(const b of answers.children)b.disabled=false}
+   })
   }
   for(const r of records.filter(r=>r.type==='identity'&&r.active)){
    const box=panel(body,'Reviewed · '+title(r))
@@ -158,10 +159,7 @@ async function graphView(parent,focus={}){
     pick('criticality','Criticality',['Unassessed','Low','Moderate','High','Critical'])
     text('outcome','Service outcome');text('commitment','Commitments');text('support','Support arrangements')
    }else{
-    if(type==='identity'&&!r.id){
-     fixed.source=r.source;fixed.target=r.target
-     pick('name','Identity decision',['distinct identities','same identity'])
-    }else if(r.id||type==='verification'){
+    if(r.id||type==='verification'){
      Object.assign(fixed,{source:r.source,target:r.target,name:r.name,role:r.role||''})
     }else if(type==='relationship'){
      const verb=pick('name','Connection',Object.keys(g.links))
