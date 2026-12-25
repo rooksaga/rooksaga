@@ -23,11 +23,37 @@
     "headline": "An extra: shows what people can no longer open if the sign-in fails.",
     "answers": ["Which applications stop letting people in if the sign-in fails?", "Which applications do people use that nobody has described here?"],
     "steps": [
-      ["Is it worth it for you?", "This connection is an extra. Without it Rooksaga works the same, and you connect each application with the sign-in yourself. With it, Rooksaga suggests these connections and finds applications that nobody has described. It takes about five minutes. You need an administrator of Authentik, version 2026.11 or newer"],
-      ["Create a role that may only look", "In the admin interface of Authentik open Directory, Roles and choose New Role. Call it Rooksaga view only and save. Open the role, then Permissions, Assigned global permissions, Assign permission. Search for Application, choose “Can view Application” and nothing else, and assign it"],
-      ["Create an account for Rooksaga", "Open Directory, Users, choose New User and then Service Account. Call it rooksaga. Switch off Create group and Expiring. Authentik then shows a password. It is not needed, so close the window. Open the new account, then Roles, Add to existing role, and choose Rooksaga view only"],
-      ["Create its token", "Open Directory, Tokens and App passwords and choose Create. Enter rooksaga-view as the identifier, choose the account rooksaga as the user and API Token as the intent. Switch off Expiring. Otherwise Authentik gives the token a new key on that day, and Rooksaga can no longer read. Save, then copy the key with the copy button in the list"],
-      ["Connect it here", "Enter the address that people see when they sign in, a short name of your choice and the key as API token. Then choose Connect. Rooksaga tests it at once and says how many applications it sees"],
+      ["Decide whether you need it", [
+        "This connection is an extra. Without it Rooksaga works the same, and you connect each application with the sign-in yourself.",
+        "With it, Rooksaga suggests these connections and finds applications that nobody has described.",
+        "You need five minutes, an administrator of Authentik, and version 2026.11 or newer."
+      ]],
+      ["Create a role that may only look", [
+        "In Authentik open the admin interface, then Directory, Roles.",
+        "Choose New Role, enter “Rooksaga view only” as the name and save.",
+        "Open the new role, then Permissions, Assigned global permissions.",
+        "Choose Assign permission and search for “application”.",
+        "Add “Can view Application” and nothing else. Then choose Assign."
+      ]],
+      ["Create an account for Rooksaga", [
+        "Open Directory, Users and choose New User, then Service Account.",
+        "Enter “rooksaga” as the username.",
+        "Switch off Create group and Expiring, and choose Next.",
+        "Authentik shows a password. You do not need it, so close the window.",
+        "Open the new account, then Roles, Add to existing role, and choose “Rooksaga view only”."
+      ]],
+      ["Create its token", [
+        "Open Directory, Tokens and App passwords and choose Create.",
+        "Enter “rooksaga-view” as the identifier.",
+        "Choose the account “rooksaga” as the user and API Token as the intent.",
+        "Switch off Expiring. Otherwise Authentik gives the token a new key one day, and Rooksaga can no longer read.",
+        "Save. Then copy the key with the copy button in the list."
+      ]],
+      ["Connect it here", [
+        "Choose Install on this page if you have not done it yet.",
+        "Enter the address that people see when they sign in, a short name of your choice, and the key as API token.",
+        "Choose Connect. Rooksaga tests it at once and says how many applications it sees."
+      ]],
       ["Decide", "Missing applications appear under My tasks, Applications. For the others you are asked whether they depend on the sign-in"]
     ],
     "connects": [],
