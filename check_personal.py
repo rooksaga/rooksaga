@@ -281,7 +281,7 @@ async def main():
             see = page(SKY,"GET","/waiting/"+key_); assert see["may"] and see["evidence"] == "Seen" and see["seen"]
             for other_ in (VEGA,HOME+"#404"): page(other_,"GET","/waiting/"+key_,None,404); page(other_,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),404)
             page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),403,role="reader"); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen="x"),409); page(SKY,"POST","/waiting/"+key_,dict(outcome="rejected",seen=see["seen"]),422)
-            assert page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]))["outcome"] == "accepted"; page(SKY,"GET","/waiting/"+key_,None,409); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),409)
+            linked_ = page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"])); assert linked_["outcome"] == "accepted" and {o["id"] for o in linked_["opens"]} == {lens,dome}, linked_; page(SKY,"GET","/waiting/"+key_,None,409); page(SKY,"POST","/waiting/"+key_,dict(outcome="accepted",seen=see["seen"]),409)
             # The card shows the same. It decides itself only if the person allowed it, and only what fits on it.
             listed = {t["name"]:t for t in (await rpc(mine,"tools/list")).json()["result"]["tools"]}; assert all("resourceUri" in listed[n]["_meta"]["ui"] for n in ("propose_change","propose_article","propose_article_change","look_after"))
             assert way["seen"] == see["seen"] and "Lens box" in way["what"] and way["rows"] == [["It would mean","Lens box needs Dome to work. If Dome fails, Lens box fails too."],["Reason","It stands there"],["Evidence","Seen"]] and way["card"] is True, way
@@ -311,7 +311,7 @@ async def main():
                 seen_ = json.dumps(page(SKY,"GET",path,role="reader")); assert not any(w in seen_ for w in ("1396.01","139601","S-77","Corner shop","Order confirmation")), (path,seen_)
             full = page(SKY,"GET","/waiting/"+pack["proposal"]); assert "<strong>twice</strong>" in full["article"]["html"] and full["seen"] == pack["seen"]
             assert "<strong>twice</strong>" in next(p for p in page(SKY,"GET","/proposals")["open"] if p["id"] == pack["proposal"])["article"]["html"]
-            yes = page(SKY,"POST","/waiting/"+pack["proposal"],dict(outcome="accepted",seen=pack["seen"])); store_ = yes["ref"]; state_ = call("GET","/inventory")
+            yes = page(SKY,"POST","/waiting/"+pack["proposal"],dict(outcome="accepted",seen=pack["seen"])); store_ = yes["ref"]; assert [(o["page"],o["name"]) for o in yes["opens"]][:2] == [("Items","north/store"),("Assets","Shelf box 9")] and yes["opens"][0]["id"] == store_, yes; state_ = call("GET","/inventory")
             assert state_["item"][store_]["name"] == "north/store" and {(e["subject"],e["target"]) for e in state_["relation"].values() if e["active"] and store_ in (e["subject"],e["target"])} == {(store_,lens),(dome,store_)}
             own_ = box()["Shelf box 9"]; assert (own_["state"],own_["amount"],own_["currency"],own_["supplier"],own_["item"]) == ("in use",139601,"EUR","Corner shop",store_), own_
             art_ = next(a for a in public().values() if a["title"] == "Care of the store"); assert art_["steward"] == sky and [l["ref"] for l in art_["links"]] == [store_]
