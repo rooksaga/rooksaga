@@ -455,7 +455,7 @@ function show(next,focus,filter){
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
  if(tab==='Restart')return restartView(add(main,'div'),focus)
- if(tab==='My tasks'&&(!sub||sub===tab))return tasksView(add(main,'div'))
+ if(tab==='My tasks'&&(!sub||sub===tab))return tasksView(add(main,'div'),'',focus?.one?{one:true}:{})
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
  if(tab==='Map')return graphView(add(main,'div'),focus)
  if(tab==='Knowledge')return knowledgeView(focus)

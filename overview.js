@@ -48,16 +48,17 @@ async function overviewView(root,chosen){
  // One column on a phone, up to four on a large screen. The order of importance stays.
  const n=innerWidth>=2100?4:innerWidth>=1500?3:innerWidth>750?2:1,grid=add(root,'div','','board n'+n),stack=Array.from({length:n},()=>add(grid,'div'))
  const at=(...places)=>stack[places[n-1]]
- if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine')block('For you',d.for_you,(box,b)=>{
+ // First what does not work. Who looks after nothing yet sees all of it.
+ rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
+ if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine')block('Waits for you',d.for_you,(box,b)=>{
   if(!b.total)add(box,'p',b.person?'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
   else{
    const list=add(box,'div','','panel')
-   for(const t of b.rows)row(list,t.title,t.ask,()=>openTask(t,d.manager),t.overdue?'due '+day(t.since):'')
-   button(box,b.total>b.rows.length?'All my tasks · '+b.total:'Open My tasks',()=>show('My tasks'))
+   for(const t of b.rows.slice(0,3))row(list,t.title,t.ask,()=>openTask(t,d.manager),t.overdue?'due '+day(t.since):'')
+   const row_=add(box,'div','','tools');button(row_,'One after another',()=>show('My tasks',{one:true}),'primary');button(row_,b.total>3?'All my tasks · '+b.total:'Open My tasks',()=>show('My tasks'))
   }
   if(b.others)add(box,'small',b.others+(b.others===1?' task is':' tasks are')+' with other people.')
  },at(0,0,0,0))
- rightNow(add(at(0,1,0,0),'section'),view)
  newestWords(add(at(0,1,1,1),'section'))
  block({mine:'What you look after',everything:'Everything in use',services:'Services'}[view],d.look_after,(box,b)=>{
   if(!b.total){
