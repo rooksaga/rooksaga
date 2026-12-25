@@ -75,7 +75,7 @@ def opened(settings):
     import httpx
     with httpx.Client(verify=trust(settings["ca"]),timeout=10,trust_env=False,follow_redirects=False) as client:
         def get(path,older=False,**query):
-            if not (OLDER_PATHS if older else PATHS).fullmatch(path) or path.endswith("/clients") and query.get("filter")!=WIRED:
+            if not (OLDER_PATHS if older else PATHS).fullmatch(path) or path.endswith("/clients") and query.get("filter") not in (WIRED,WIRELESS):
                 raise ValueError()
             with client.stream("GET",settings["endpoint"]+(OLDER if older else BASE)+path,params=query,
                                headers={"X-API-KEY":settings["secret"],"Accept":"application/json"}) as response:
