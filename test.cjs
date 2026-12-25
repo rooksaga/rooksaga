@@ -44,15 +44,24 @@ new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\
  assert.equal(withPicture('',{end:0},pic),'![Lens](/x)\\n')
 `)(assert)
 
-// A line of the map leads from box to box, and beside each box that it does not touch.
+// The lines of the map run beside each box that they do not touch, and no two of them lie on each other.
 new Function('assert',source('layers.js')+`
- const box=(left,top)=>({left,right:left+200,x:left+100,top,bottom:top+80}),row=(top,...lefts)=>({top,bottom:top+80,boxes:lefts.map(l=>box(l,top))})
- const rows=[row(0,300),row(200,60,300,540),row(400,300)],top=rows[0].boxes[0],under=rows[2].boxes[0]
- const upright=d=>[...d.matchAll(/([-0-9.]+) [-0-9.]+L([-0-9.]+) /g)].map(m=>+m[2]),clear=d=>upright(d).every(x=>rows[1].boxes.every(b=>x<b.left||x>b.right))
- for(const [a,b] of [[top,under],[under,top]]){const d=wayOf(a,b,rows);assert.equal(upright(d).length,1,d);assert.ok(clear(d),d);assert.ok(d.startsWith('M400 '+(a===top?80:400)),d);assert.ok(d.endsWith('400 '+(b===under?400:80)),d)}
- assert.equal(upright(wayOf(top,rows[1].boxes[0],rows)).length,0,'the next row needs no way around')
- assert.notEqual(wayOf(top,under,rows,18),wayOf(top,under,rows));assert.equal(beside(rows[1].boxes,20),20)
- assert.match(wayOf(rows[1].boxes[0],rows[1].boxes[2],rows),/^M200 280C.* 600 280$/)
+ const box=(key,left,top)=>({key,left,right:left+200,x:left+100,top,bottom:top+80}),row=(top,all)=>({top,bottom:top+80,boxes:Object.entries(all).map(([k,l])=>box(k,l,top))})
+ const rows=[row(0,{a:60,b:300,c:540}),row(130,{d:60,e:300,f:540}),row(260,{g:180,h:420})],all=rows.flatMap(r=>r.boxes),of=k=>all.find(b=>b.key===k)
+ const links=[['a','g'],['b','g'],['c','g'],['a','h'],['b','h'],['c','f'],['g','d'],['d','e'],['c','d']].map(([from,to])=>({from,to,kind:'x'})),ways=cables(rows,links,800)
+ const parts=w=>w.slice(1).map((q,i)=>[w[i],q]).filter(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1])>1)
+ links.forEach((l,i)=>{
+  const w=ways[i],a=of(l.from),b=of(l.to),[x,y]=w[0],[u,v]=w.at(-1)
+  assert.ok(x>a.left&&x<a.right&&(y===a.top||y===a.bottom),l.from+' '+w[0]);assert.ok(u>b.left&&u<b.right&&(v===b.top||v===b.bottom),l.to+' '+w.at(-1))
+  for(const [p,q] of parts(w)){assert.ok(Math.abs(p[0]-q[0])<.6||Math.abs(p[1]-q[1])<.6,'a line runs aslant');for(const k of all)assert.ok(Math.max(p[0],q[0])<=k.left||Math.min(p[0],q[0])>=k.right||Math.max(p[1],q[1])<=k.top||Math.min(p[1],q[1])>=k.bottom,l.from+l.to+' runs through '+k.key)}
+ })
+ const over=(a,b,c,d)=>Math.min(Math.max(a,b),Math.max(c,d))-Math.max(Math.min(a,b),Math.min(c,d))
+ links.forEach((l,i)=>links.forEach((m,j)=>{if(j<=i||l.to===m.to)return;for(const [p,q] of parts(ways[i]))for(const [r,s] of parts(ways[j]))for(const n of [0,1])assert.ok(!(Math.abs(p[n]-q[n])<.6&&Math.abs(r[n]-s[n])<.6&&Math.abs(p[n]-r[n])<3&&over(p[1-n],q[1-n],r[1-n],s[1-n])>3),l.from+l.to+' lies on '+m.from+m.to)}))
+ // A cable ends exactly at its port, a little above the box.
+ const [plug]=cables(rows,[{from:'b',to:'e',kind:'x',at:333,rise:12}],800);assert.deepEqual(plug.at(-1),[333,118]);assert.ok(wayOf(plug).startsWith('M333 118'),'a line starts at its arrow')
+ // A line without a port ends beside the signs of the ports.
+ const signs=[[385,415]],busy=[row(0,{a:60,b:300}),{top:130,bottom:210,boxes:[{...box('s',300,130),signs}]}];for(const w of cables(busy,[{from:'a',to:'s',kind:'x'},{from:'b',to:'s',kind:'y'}],800)){const x=w.at(-1)[0];assert.ok(x>300&&x<500&&(x<380||x>420),'a line ends behind a port: '+x)}
+ assert.equal(portWords([4]),'Port 4');assert.equal(portOf({ports:[2,7],name:'Hall switch'}),'Ports 2, 7 of Hall switch')
 `)(assert)
 new Function('addEventListener','assert',source('map.js')+`
  assert.equal(nodeToken('item:'+'a'.repeat(32)),'item:'+'a'.repeat(32))

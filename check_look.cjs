@@ -965,7 +965,25 @@ async function walk(b){
  await p.keyboard.press('Escape');await p.locator('.detail.open').waitFor({state:'detached'}).catch(()=>want(false,'Escape does not close the details'));want(await p.evaluate(()=>document.activeElement.matches('.lines .link')),'forgets which line was open')
  await p.click('button:text-is("Start")');await p.locator('.layer .box').first().waitFor();await shot('start-1440');await p.click('.box:has-text("Walk dome")');await p.locator('.box.centre').waitFor();await p.goBack();await p.locator('main h1:text-is("Service map")').waitFor().catch(()=>want(false,'Back does not lead to the start on a desk'))
  await p.goForward();await p.locator('.box.centre').waitFor();for(const [width,sign] of [[1280,'.box.centre'],[1024,'.walk .hang.me']]){await p.setViewportSize({width,height:800});await p.locator(sign).waitFor();for(const x of await p.evaluate(look))say('Map · '+width,x)}
- want(!wrote,'a step wrote something');await p.context().close()
+ want(!wrote,'a step wrote something')
+ // A switch shows its ports. Each cable ends at its number, and no line lies on another one.
+ await p.evaluate(async([dome,spare,gate])=>{for(const subject of [dome,spare])await api('/inventory',{revision:(await api('/inventory')).revision,reason:'Checked',kind:'relation',subject,name:'depends-on',target:gate})},[id.dome,id.spare,id.gate])
+ const ports={[id.dome]:[4],[id.spare]:[2,7]};await p.route('**/inventory/layers/*',async r=>{const d=await(await r.fetch()).json(),own=k=>ports[k]?[{item:id.gate,name:'Walk gate',ports:ports[k]}]:[];d.plugged=own(new URL(r.request().url()).pathname.split('/').at(-1));for(const l of d.layers)for(const x of l.rows)x.plugged=own(x.item);await r.fulfill({json:d})})
+ for(const k of ['gate','dome','box']){
+  await p.setViewportSize({width:1440,height:900});await p.evaluate(k=>show('Map',{key:'item:'+k}),id[k]);await p.locator('.box.centre[data-key="item:'+id[k]+'"]').waitFor();await p.waitForTimeout(300)
+  const found=await p.evaluate(()=>{
+   const lines=[...document.querySelectorAll('.lines .link')].map(g=>{const e=g.querySelector('.line'),m=e.getScreenCTM(),n=e.getTotalLength(),s=[];for(let t=0;t<=n;t+=3){const q=e.getPointAtLength(t).matrixTransform(m);s.push([q.x,q.y])}return {s,to:g.dataset.to,from:g.dataset.from,says:g.getAttribute('aria-label')||''}}),bad=[]
+   lines.forEach((a,i)=>lines.forEach((b,j)=>{if(j>i&&a.to!==b.to&&a.s.filter(([x,y])=>b.s.some(([u,v])=>Math.abs(u-x)+Math.abs(v-y)<3)).length>5)bad.push(a.says+' lies on '+b.says)}))
+   const ends=lines.filter(l=>/ Ports? \d/.test(l.says)).map(l=>{const n=l.says.match(/ Ports? (\d+)/)[1],r=document.querySelector('.box[data-key="'+l.to+'"] [data-port="'+n+'"]').getBoundingClientRect();return Math.abs(r.left+r.width/2-l.s[0][0])<2&&Math.abs(r.top-l.s[0][1])<4})
+    lines.filter(l=>!/ Ports? \d/.test(l.says)).forEach(l=>[l.s[0],l.s.at(-1)].forEach(([x,y])=>document.querySelectorAll('[data-port]').forEach(e=>{const r=e.getBoundingClientRect();if(x>r.left-3&&x<r.right+3&&y>r.top-8&&y<r.bottom+8)bad.push(l.says+' ends behind port '+e.textContent)})))
+   return {bad,ends,ports:[...document.querySelectorAll('[data-port]')].map(x=>x.textContent).join()}
+  })
+  want(!found.bad.length,'draws lines on each other: '+found.bad.join(' and '));want(found.ports===(k==='box'?'4':'2,4,7')&&found.ends.length===(k==='box'?1:2)&&found.ends.every(Boolean),'does not lead a cable to its port around '+k+': '+JSON.stringify(found));for(const x of await p.evaluate(look))say('Map · ports',x);if(k==='gate')await shot('ports-1440')
+ }
+ await p.setViewportSize({width:390,height:844});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.gate);const face=p.locator('.walk .face li');await face.first().waitFor().catch(()=>want(false,'does not list the ports on the phone'))
+ want((await face.allInnerTexts()).map(x=>x.replace(/\s+/g,' ')).join('|')==='2, 7 Walk spare|4 Walk dome','lists the wrong ports: '+await face.allInnerTexts());for(const x of await p.evaluate(look))say('Map · ports on a phone',x);await shot('ports-390')
+ await p.evaluate(k=>show('Map',{key:'item:'+k}),id.dome);await p.locator('.walk .me:has-text("Port 4 of Walk gate")').waitFor().catch(()=>want(false,'does not say the port of the CI in the middle on the phone'))
+ await p.unroute('**/inventory/layers/*');await p.context().close()
 }
 // What real use showed: a slow answer, a quick next tap, and a question that nobody could answer.
 async function steady(b){

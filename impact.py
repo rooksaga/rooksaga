@@ -85,6 +85,15 @@ def in_order(found):
     return [dict(name=name,group=GROUPS.get(name,"other"),rows=found[name]) for name in ORDER if name in found]
 
 
+def plugged(state):
+    """Which port of which device each CI is plugged into, as far as a source named the port."""
+    found = {}
+    for e in state["relation"].values():
+        if e["active"] and e.get("ports") and not retired(state,e["target"]):
+            found.setdefault(e["subject"],[]).append(dict(item=e["target"],name=state["item"][e["target"]]["name"],ports=sorted(e["ports"])))
+    return {k:sorted(v,key=lambda p:(p["name"].casefold(),p["item"])) for k,v in found.items()}
+
+
 def urgent(contracts, ref):
     """Of the contracts that pay for a CI, those that need somebody. The others stand only on the CI that a person looks at."""
     return [c for c in (contracts or {}).get(ref,[]) if c["due"]]
@@ -123,7 +132,8 @@ def needs(state, ref):
     unclear = {}
     for current,path in paths.items():
         for key,edge,other in sorted(uncertain.get(current,[]),key=lambda x:x[0]):
-            if other not in paths:
+            # What a needed proxy passes on to others belongs to them. Only its way to this chain matters here.
+            if other not in paths and not (edge["name"] == "routes-to" and edge["subject"] == current != ref):
                 unclear.setdefault(other,path+[(key,edge)])
     return {k:p for k,p in paths.items() if k != ref}, unclear, {k:p for k,p in helped if k not in paths and k not in unclear}
 
@@ -188,8 +198,8 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     found = {}
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
-    order, stops = {"yes":0,"unclear":1,"no":2}, hanging(state)
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=urgent(contracts,k))
+    order, stops, sockets = {"yes":0,"unclear":1,"no":2}, hanging(state), plugged(state)
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=urgent(contracts,k),plugged=sockets.get(k,[]))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
