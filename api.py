@@ -11,6 +11,7 @@ from integrations import register
 from inventory import register_inventory
 from exchange import register_exchange
 from ci_page import register_ci_page
+from networks import register_networks
 from impact import register_impact
 from attributes import register_attributes
 from findings import register_findings
@@ -110,6 +111,7 @@ register_inventory(app, identity, connect)
 register_exchange(app, identity, connect)
 register_impact(app, identity, connect)
 register_ci_page(app, identity, connect)
+register_networks(app, identity, connect)
 register_schedule(app, identity, connect)
 register_findings(app, identity, connect)
 register_wiring(app, identity, connect)

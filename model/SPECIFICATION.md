@@ -19,6 +19,7 @@ Relationships have a source, a verb, a destination and a reason. Both endpoints 
 - depends-on records a requirement for a stated outcome.
 - runs-on records where a workload executes.
 - supports records a contribution without claiming failure impact.
+- A network segment can have a location. Then the address of a device suggests where the device stands. A person decides, and a network that reaches over several places has none.
 - routes-to records the destination of forwarded traffic.
 - monitors records which target an observer checks.
 - part-of records membership in a larger whole.

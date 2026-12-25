@@ -50,11 +50,12 @@ def foot(state, key):
 
 
 def missing(db, tenant, state, key):
-    """What only a person can say about this CI. At most four lines, each closed at one place."""
+    """What only a person can say about this CI. At most five lines, each closed at one place."""
     from articles import directory, scopes
     from locations import homeless
     import backups
     import handover
+    import networks
     import tasks
     row = state["item"][key]
     if retired(state,key):
@@ -70,8 +71,12 @@ def missing(db, tenant, state, key):
     if on and not row["place"] and "Software" not in parents(state["class"],row["category"]) and (lost := [k for k in map(lambda k:foot(state,k),on) if k in homeless(state)]):
         name = state["item"][lost[0]]["name"]
         found.append(dict(what="stands",title="Where it stands",says=f"It stands where {name} stands, and nobody recorded that yet",item=lost[0],name=name))
+    # The address says it, if its network has a location.
+    said = next(iter(networks.suggested(db,tenant,state,key)),None)
     if key in homeless(state):
-        found.append(dict(what="place",title="Where it stands",says="Needed when somebody has to go there"))
+        found.append(dict(what="place",title="Where it stands",says=f"Its address belongs to the network {said['network_name']}, and that is in {said['place_name']}" if said else "Needed when somebody has to go there",where=said))
+    elif said:
+        found.append(dict(what="place",title="Where it stands",says=f"Recorded in {said['here']}, but its address belongs to the network {said['network_name']} in {said['place_name']}",where=said))
     # A program is copied together with its machine, so the question stands there.
     carried = "Software" in parents(state["class"],row["category"]) and any(
         e["active"] and e["name"] == "runs-on" and e["subject"] == key for e in state["relation"].values())
