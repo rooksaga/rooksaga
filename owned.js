@@ -55,6 +55,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  }
 
  const asset=page==='Assets',all=asset?d.assets:d.contracts
+ const one=typeof opened==='string'&&all.find(r=>r.record===opened)
  if(!d.manager)add(body,'small','Prices and numbers are visible to administrators only.')
  else if(asset&&!opened)assetsBehind(add(body,'div'),()=>show('Inventory','Assets'))
 
@@ -180,45 +181,56 @@ async function ownedView(root,page,inventory,opened='',note=''){
  const clue=list=>list.map(c=>c.label+' '+c.value+' ('+c.source+')').join(' · ')
  // What can be done stands at the top of an opened line, and each form opens in the panel, also on a phone.
  const actions=(box,list)=>{if(!d.manager)return;const row=add(box,'div','','tools');for(const [label,title,fill,look] of list)button(row,label,()=>sidePanel(body,title,fill).open(),look)}
- function assetCard(box,a){
+ const whatIs=a=>[a.kind,[a.maker,a.called].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
+ // Where a device stands: its own place, or where the machine is that it is used for or built into.
+ function standsIn(a,seen=[]){
+  const at=k=>places.find(([id])=>id===k)?.[1]
+  if(a.place)return at(a.place)
+  const there=a.item&&at(inventory.item[a.item]?.place);if(there)return there
+  const whole=d.assets.find(x=>x.record===a.part_of);return whole&&!seen.includes(whole.record)?standsIn(whole,[...seen,a.record]):''
+ }
+ // One device on its own page: what it is, what it is used for with what the tools know about that, and what nobody recorded yet.
+ function assetPage(box,a){
   actions(box,[['Edit','Change '+a.name,b=>assetForm(b,a),'primary'],...(['retired','disposed'].includes(a.state)?[]:[...(a.item?[]:[['Create its CI','Create the CI of '+a.name,b=>ciForm(b,a)]]),[a.item?'Replace or end its use':'Use it for a CI',a.item?'Replace '+a.name+' or end its use':'Use '+a.name+' for a CI',b=>useForms(b,a)]]),...(a.model?[['Add another of this model','Add another '+[a.maker,a.called].filter(Boolean).join(' '),b=>assetForm(b,undefined,undefined,{kind:a.kind,maker:a.maker,model:a.called})]]:[])])
-  add(box,'p',[a.kind,a.quantity>1?a.quantity+' pieces':'',[a.maker,a.called].filter(Boolean).join(' '),a.place_name].filter(Boolean).join(' · '))
-  if(a.called!==a.model){
-   const p=add(box,'p','Entered as “'+a.model+'” '),said=alertIn(box)
-   if(d.manager)button(p,'It is not '+a.called,run(p,said,async()=>{await api('/owned/models',{maker:a.maker,model:a.model,name:null});await again(a.model+' has its own name again.',a.record)}))
+  const parted=add(box,'div','','answers'),gone=['retired','disposed'].includes(a.state)
+  const own=add(parted,'section');add(own,'h2','About the device');const facts=add(own,'dl','','facts')
+  const fact=(name,value,small='')=>{if(value==null||value==='')return;const one=add(facts,'div');add(one,'dt',name);const dd=add(one,'dd',value);if(small)add(dd,'small',small);return dd}
+  fact('Kind',a.kind);fact('Maker',a.maker);const model=fact('Model',a.called||a.model)
+  if(a.model&&a.called!==a.model){
+   add(model,'small','Entered as “'+a.model+'”');const said=alertIn(own)
+   if(d.manager)button(own,'It is not '+a.called,run(own,said,async()=>{await api('/owned/models',{maker:a.maker,model:a.model,name:null});await again(a.model+' has its own name again.',a.record)}))
   }
-  if(a.clues?.length)add(box,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
-  const whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record)
-  if(whole)add(box,'p','Part of · '+whole.name)
-  if(parts.length)add(box,'p','Parts · '+names(parts))
-  if(a.item){const row=add(box,'div','','tools');button(row,'Is the device for '+a.uses.at(-1).name,()=>show('Inventory','Items',a.item));affected(box,a)}
-  if(a.responsible)add(box,'p','Responsible · '+a.responsible)
-  for(const x of a.dates)add(box,'p',x.what+' · '+when(x.on)+(x.what==='Warranty ends'&&a.warranty_from?' · according to '+a.warranty_from:''),away(x.on)<0?'tag':'')
-  if(a.updates&&!['retired','disposed'].includes(a.state)){
-   const p=add(box,'p',{full:'Gets all updates',security:'Gets security updates only',ended:'Gets no more updates. New security holes stay open.'}[a.updates]+' · checked '+day(a.updates_checked),a.updates==='ended'?'tag':'')
-   if(a.updates_from){p.append(' · ');const l=add(p,'a','Page of the maker');l.href=a.updates_from;l.target='_blank';l.rel='noopener noreferrer'}
-   if(d.manager){const said=alertIn(box);button(add(box,'div','','tools'),'Still true, I looked today',run(box,said,async()=>{await api('/owned/assets/'+a.record+'/checked',{revision:a.revision});await again('Noted for '+a.name+'.',a.record)}))}
-  }
-  if(!d.manager&&a.amount!=null)add(box,'p',money(a.amount,a.currency))
+  if(a.quantity>1)fact('Pieces',String(a.quantity))
+  fact('Serial number',a.serial);fact('Location',standsIn(a));fact('Responsible',a.responsible)
+  fact('Bought on',a.bought_on&&day(a.bought_on));fact('Bought from',a.supplier);fact('Price',money(a.amount,a.currency))
+  for(const x of a.dates)fact(x.what,when(x.on),x.what==='Warranty ends'&&a.warranty_from?'according to '+a.warranty_from:'')
+  if(a.updates&&!gone)fact('Updates',{full:'Gets all updates',security:'Security updates only',ended:'Gets no more. New security holes stay open.'}[a.updates],'checked '+day(a.updates_checked))
+  if(a.note)add(own,'p',a.note)
+  for(const [link,text] of [[a.receipt,'Receipt'],[!gone&&a.updates&&a.updates_from,'Updates, page of the maker']])if(link){const l=add(add(own,'p'),'a',text);l.href=link;l.target='_blank';l.rel='noopener noreferrer'}
+  if(a.clues?.length)add(own,'p',(a.maker&&!a.model?'The model is not recorded. ':'')+'Your tools say · '+clue(a.clues))
   if(d.manager){
-   const facts=[a.serial&&'Serial number '+a.serial,a.bought_on&&'bought '+day(a.bought_on),a.supplier&&'from '+a.supplier,a.amount!=null&&money(a.amount,a.currency)].filter(Boolean)
-   if(facts.length)add(box,'p',facts.join(' · '))
-  if(a.look_up){
-   const row=add(box,'div','','tools'),told=add(box,'small');told.setAttribute('role','status')
-   button(row,'Look it up at '+a.maker,async()=>{
+   const row=add(own,'div','','tools'),said=alertIn(own),told=add(own,'small');told.setAttribute('role','status')
+   if(a.updates&&!gone)button(row,'Updates are still like that, I looked today',run(row,said,async()=>{await api('/owned/assets/'+a.record+'/checked',{revision:a.revision});await again('Noted for '+a.name+'.',a.record)}))
+   if(a.look_up)button(row,'Look it up at '+a.maker,async()=>{
     // Copied first, because the new page takes the focus. It learns nothing about this one.
     const copied=navigator.clipboard?.writeText(a.serial)||Promise.reject();window.open(a.look_up,'_blank','noopener,noreferrer')
     try{await copied;told.textContent='The serial number is copied. Paste it there. Then enter model and warranty under “Edit”, with “Maker” as the source.'}
     catch{told.textContent='Enter the serial number there. Copying was not possible.'}
    })
   }
-   if(a.note)add(box,'p',a.note)
-   if(a.receipt){const l=add(box,'a','Receipt');l.href=a.receipt;l.target='_blank';l.rel='noopener noreferrer'}
-  }
-  if(a.uses.length>1||a.uses.length&&!a.item){
-   const past=fold(box,'Earlier use')
-   for(const u of a.uses)add(past,'p',day(u.since)+' · '+(u.name?'used for '+u.name:'use ended'))
-  }
+  const use=add(parted,'section','','hit'),whole=d.assets.find(x=>x.record===a.part_of),parts=d.assets.filter(x=>x.part_of===a.record),to=(into,x)=>button(into,x.name,()=>show('Inventory','Assets',x.record),'item')
+  add(use,'h2','Used for')
+  if(a.item){
+   const name=a.uses.at(-1).name,ci=inventory.item[a.item],row=button(use,'',()=>show('Inventory','Items',a.item),'item')
+   add(row,'strong',name);add(row,'small',[inventory.class[ci?.category]?.name,'since '+day(a.uses.at(-1).since)].filter(Boolean).join(' · '))
+   affected(use,a);button(add(use,'div','','tools'),'Show on the map',()=>show('Graph',{key:'item:'+a.item}))
+   const known=add(use,'div');add(known,'h3','What your tools know about '+name);known.hidden=true;keyFacts(known,a.item,ci,inventory.lead?.[ci?.category]||[])
+  }else if(!whole)add(use,'p',gone?'It is not used any more.':'For no CI yet, as far as recorded.')
+  if(whole){add(use,'h3','Part of');to(use,whole)}
+  if(parts.length){add(use,'h3','Parts · '+parts.length);for(const x of parts)to(use,x)}
+  if(a.uses.length>1||a.uses.length&&!a.item){add(use,'h3','Earlier use');for(const u of a.item?a.uses.slice(0,-1):a.uses)add(use,'p',day(u.since)+' · '+(u.name?'used for '+u.name:'use ended'))}
+  const open=d.manager&&!gone?[['Maker',a.maker],['Model',a.model],['Serial number',a.serial||a.quantity>1],['Warranty',a.warranty_until],['Updates',a.updates]].filter(([,v])=>!v).map(([k])=>k):[]
+  if(open.length){const gap=add(parted,'section');add(gap,'h2','Not recorded yet · '+open.length);add(gap,'p',open.join(', ')+'. You find them on the device, on the receipt or at the maker.');button(add(gap,'div','','tools'),'Fill in',()=>sidePanel(body,'Change '+a.name,b=>assetForm(b,a)).open())}
  }
  // What is paid against what is used. Who has a place is visible to administrators only.
  function usageOf(box,c){
@@ -277,8 +289,18 @@ async function ownedView(root,page,inventory,opened='',note=''){
    button(box,'It goes on for another '+d.periods[c.renew_months],run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
   }
  }
- // Somebody who comes for one device finds it at the top. What to tidy up in all of them stands below.
- const tidy=document.createElement('div');if(!opened)body.append(tidy)
+ // One device or one contract has a page of its own, with its name as the title. Back returns to where the person came from.
+ if(one){
+  remember(place('Inventory',page),'Inventory',page,opened)
+  const heading=$('main>h1'),ended=one.state==='ended'
+  if(heading){
+   heading.textContent=one.name;for(const x of document.querySelectorAll('main>.pages,main>.sides,main>.about'))x.remove()
+   if(!$('main>.crumb'))heading.before(button(body,asset?'← All assets':'← All contracts',()=>show('Inventory',page),'quiet crumb'))
+  }
+  if(asset)add(body,'p',[whatIs(one),one.state].filter(Boolean).join(' · '));else if(ended)add(body,'p','Ended','tag')
+  return (asset?assetPage:contractCard)(body,one)
+ }
+ const tidy=add(body,'div')
  if(asset&&d.manager)modelQuestions(add(tidy,'section'),d.models,text=>again(text))
  if(asset&&d.manager)lookupBox(add(tidy,'section'),d.assets,text=>again(text))
  const from=asset&&opened?.uses?opened:null
@@ -288,17 +310,15 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(Object.keys(sums).length)add(body,'p','Fixed cost per year · '+Object.entries(sums).map(([k,v])=>money(v,k)).join(' and ')+(all.some(c=>c.state==='active'&&c.usage_based)?', plus what varies with use':''))
  }
  const closed=r=>asset?['retired','disposed'].includes(r.state):r.state==='ended',query=input(body,'Search')
- const list=add(body,'section'),old=all.filter(closed)
- const card=(box,r)=>{
-  const el=fold(box,r.name+' · '+(asset?r.state:r.provider+(r.state==='ended'?' · ended':r.idle?' · pays for nothing':'')),r.record===opened)
-  ;(asset?assetCard:contractCard)(el,r)
-  if(r.record===opened)requestAnimationFrame(()=>el.scrollIntoView())
+ const list=add(body,'section'),old=all.filter(closed),found=[]
+ const line=(box,r)=>{
+  const row=button(box,'',()=>show('Inventory',page,r.record),'item'),words=(asset?[whatIs(r),standsIn(r),r.item&&'used for '+r.uses.at(-1).name,r.state]:[r.provider,r.pays.map(p=>p.name).filter(Boolean).join(', '),r.idle?'pays for nothing':'']).filter(Boolean).join(' · ')
+  add(row,'strong',r.name);add(row,'small',words);found.push([row,[r.name,words,r.kind,r.serial,r.supplier,r.number,r.customer,r.responsible,r.note].filter(Boolean).join(' ').toLowerCase()])
  }
- for(const r of all.filter(r=>!closed(r)))card(list,r)
+ for(const r of all.filter(r=>!closed(r)))line(list,r)
  if(!all.length)add(list,'p',asset?'No device yet. Add one when it has a price, a warranty or a serial number worth keeping.':'No contract yet. Start with one that a service would stop without, such as a domain name or a mailbox.')
- if(old.length){const box=fold(list,(asset?'Retired and disposed':'Ended')+' · '+old.length,old.some(r=>r.record===opened));for(const r of old)card(box,r)}
- query.oninput=()=>{const q=query.value.trim().toLowerCase();for(const el of list.children)el.hidden=!!q&&!el.textContent.toLowerCase().includes(q)}
- if(opened)body.append(tidy)
+ const past=old.length&&fold(list,(asset?'Retired and disposed':'Ended')+' · '+old.length);for(const r of old)line(past,r)
+ query.oninput=()=>{const q=query.value.trim().toLowerCase();for(const [row,text] of found)row.hidden=!text.includes(q);if(past)past.hidden=![...past.querySelectorAll('.item')].some(x=>!x.hidden)}
 }
 // On the page of an item: the devices behind it and the contracts that pay for it.
 async function ownedBy(box,id,device){
