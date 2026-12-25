@@ -273,6 +273,9 @@ def room(db, tenant, who, article=None):
         +(SELECT count(*) FROM (SELECT DISTINCT ON (article) article,author,status FROM knowledge_revision WHERE tenant=%s ORDER BY article,revision DESC) k
           WHERE k.author=%s AND k.status='draft' AND k.article IS DISTINCT FROM %s) AS n""",(tenant,who,tenant,who,article)).fetchone().values()
     if open_ >= MOST_OPEN:
+        # What was recorded in the meantime waits for nobody.
+        open_ -= sum(together.overtaken(db,tenant,r["change"]) for r in db.execute(ROWS+f"AND {WHO}=%s AND e.proposal IS NULL",(tenant,who)).fetchall())
+    if open_ >= MOST_OPEN:
         refuse(429,f"{MOST_OPEN} of your proposals wait already. Wait for a decision first, and tell the person what is left.")
 
 
@@ -301,7 +304,7 @@ def own(db, tenant, who, key):
     state = snapshot(db,tenant)
     rows = db.execute(ROWS+f"AND {WHO}=%s"+(" AND p.id=%s" if key else "")+" ORDER BY p.recorded_at DESC LIMIT 50",
                       (tenant,who,*([key] if key else []))).fetchall()
-    result = [dict(proposal=str(r["id"]),what=title(state,r["change"]),status=r["outcome"] or "waiting",answer=r["answer"],
+    result = [dict(proposal=str(r["id"]),what=title(state,r["change"]),status=r["outcome"] or ("recorded already, so nobody has to decide" if together.overtaken(db,tenant,r["change"]) else "waiting"),answer=r["answer"],
                    proposed=r["recorded_at"],decided=r["decided_at"]) for r in rows]
     drafts = db.execute("""SELECT DISTINCT ON (article) article,revision,title,recorded_at FROM knowledge_revision
         WHERE tenant=%s AND author=%s"""+(" AND article=%s" if key else "")+" ORDER BY article,revision DESC LIMIT 50",
@@ -316,7 +319,9 @@ def own(db, tenant, who, key):
 
 
 def waiting(db, tenant):
-    return db.execute(ROWS+"AND e.proposal IS NULL ORDER BY p.recorded_at,p.id",(tenant,)).fetchall()
+    """What a person still has to decide. A suggestion that was recorded in another way in the meantime is no question any more."""
+    rows = db.execute(ROWS+"AND e.proposal IS NULL ORDER BY p.recorded_at,p.id",(tenant,)).fetchall()
+    return [dict(r,change=together.recorded(db,tenant,r["change"])) for r in rows if not together.overtaken(db,tenant,r["change"])]
 
 
 class Decision(BaseModel):
@@ -393,6 +398,9 @@ def whole(db, tenant, account, key):
         if row["outcome"]:
             refuse(409,"This was decided already.")
         c = row["change"]
+        if together.overtaken(db,tenant,c):
+            refuse(409,"All of this is recorded already.")
+        c = together.recorded(db,tenant,c)
         new = c["kind"] == "item" and not c["ref"]
         shown = dict(kind="change",what=title(state,c),reason=row["reason"],evidence=row["evidence"],rule=rules.said(row["rule"]),changed_meanwhile=base_of(state,c) != row["base"])
         if new:
