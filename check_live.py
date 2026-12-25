@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
+import inventory
 import live
 from api import app, connect
 from apps import node64, proxmox, unifi
@@ -93,8 +94,35 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
     call("GET",f"/inventory/live/{host}/proxmox?connection=spare",code=404)
 
     # A service is not a machine. Its address belongs to the machine behind it, and only that one is asked about.
-    s = call("GET",f"/inventory/live/{page}/proxmox?connection=dome"); assert s["item"] is None and [a["name"] for a in s["around"]] == ["Camera computer"]
+    s = call("GET",f"/inventory/live/{page}/proxmox?connection=dome"); assert s["item"] is None and [(a["name"],a["how"]) for a in s["around"]] == [("Camera computer","it depends on this"),("Dome host","it needs this")]
     assert call("GET","/inventory/live/"+paper)["sources"] == []
+
+    # What nobody watches gets a conclusion from everything it needs. It never says "works", and names what is behind it.
+    kept = {k:dict(v) for k,v in SAID.items()}
+
+    def probably(ref=page):
+        live._kept.clear(); found = call("GET","/inventory/concluded/"+ref,by="visitor")
+        return found and (found["state"],found["says"],[p["name"] for p in found["parts"]],found["why"],found["sure"])
+    shaky = probably(); assert shaky[:3] == ("warning","May not work",["Dome host","Dome switch"]), shaky
+    fine = live.answer("working"); SAID["unifi"][switch] = SAID["node64"][switch] = SAID["node64"][host] = fine
+    good = probably(); assert good[:3] == ("working","Should work",["Camera computer","Dome host","Dome switch"]) and "No tool watches Star page itself." in good[3] and good[4] == "inferred"
+    SAID["proxmox"][camera] = live.answer("off"); off = probably(); assert off[:3] == ("problem","Probably does not work",["Camera computer"]) and "Switched off" in off[3], off
+    del SAID["proxmox"][camera]; assert probably()[:3] == ("unknown","Not known",["Camera computer"])
+    assert probably(host) is None and probably(paper) is None
+    with connect() as db:
+        state = inventory.snapshot(db,tenant)
+    near = lambda k,**more:dict(item=k,needed=True,**dict(live.answer("working"),**more))
+    tell = lambda *rows:live.concluded(state,page,[dict(item=None,around=list(rows))])
+    assert tell(near(camera,state="off",planned=True),near(host),near(switch))["says"] == "Resting"
+    assert tell(near(camera,state="noted")) is None and tell() is None
+    # A link that nobody confirmed any more leads nowhere, and a circle ends.
+    bond = next(k for k,e in state["relation"].items() if e["subject"] == page); state["relation"][bond]["active"] = False; assert tell(near(camera)) is None
+    state["relation"][bond]["active"] = True; state["relation"]["back"] = dict(state["relation"][bond],subject=switch,target=page); assert tell(near(camera),near(host),near(switch))["says"] == "Should work"
+    for k,v in kept.items():
+        SAID[k].clear(); SAID[k].update(v)
+    live._kept.clear(); told = live.for_agent(connect,tenant,"Altair",page)["concluded"]; assert told["says"] == "May not work" and "Nobody looked" in told["note"]
+    assert "concluded" not in live.for_agent(connect,tenant,"Altair",host)
+    call("GET",f"/inventory/live/{host}/node64")
 
     # Ten people looking at one thing ask once.
     asked.clear()
