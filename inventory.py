@@ -129,7 +129,7 @@ def snapshot(db, tenant):
     state = {k: {} for k in KINDS}
     state["class"].update(SEEDS)
     state["class"]["service-offering"]=dict(name="Service offering",parent="Service",
-        guide=["A defined variant of an existing service.","Create it under People → Responsibilities, then document its commitments in Portfolio.","Weekend telescope sessions."])
+        guide=["A defined variant of an existing service.","Create it under People → Responsibilities, then write down what it promises on the page of the service.","Weekend telescope sessions."])
     state["revision"] = 0
     for row in db.execute("""
         SELECT DISTINCT ON(kind,ref) * FROM inventory_revision

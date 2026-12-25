@@ -51,7 +51,7 @@ async function firstDay(b){
  const p=await open(b,'desk');if(await p.evaluate(async()=>Object.keys((await api('/inventory')).item).length))return p.context().close()
  for(const at of await all(p)){
   await go(p,at);await p.waitForLoadState('networkidle');await p.waitForTimeout(150)
-  const text=await p.evaluate(()=>[...document.querySelector('main').children].filter(e=>!e.matches('h1,.pages,.about')).map(e=>e.innerText).join(' ').trim())
+  const text=await p.evaluate(()=>[...document.querySelector('main').children].filter(e=>!e.matches('h1,.pages,.sides,.about')).map(e=>e.innerText).join(' ').trim())
   if(text.length<12||/not valid JSON|undefined|NaN/.test(text))say('First day · '+at.filter(Boolean).join(' · '),'says nothing useful: '+text.slice(0,60))
   for(const t of await p.evaluate(look))say('First day · '+at.join(' · '),t)
  }
@@ -219,6 +219,11 @@ async function habits(b){
  const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(text.test?!text.test(now):now!==text)say(what,'shows '+now+' instead of '+text)}
  await p.click('nav [data-area=Inventory]');await want('Configuration items','Menu')
  await p.click('nav [data-page=Services]');await want('Service catalogue','Page in the menu')
+ // Views of one page stand below its title. Settings open from the menu of the person.
+ await p.click('nav [data-page=Planned]');await want('Planned outages','Calendar');await p.click('.sides [data-view="Ending soon"]');await want('Renewals and end of life','A view');if(await p.locator('nav [data-page=Planned][aria-current]').count()!==1)say('Menu','loses the page when the view changes')
+ if(await p.locator('nav [data-area=Settings]:visible').count())say('Menu','shows the settings to everybody');await p.click('#user summary');await p.click('#user button:text-is("Settings")');await want('App Store','Settings');if(!await p.locator('nav [data-page=Agents]').isVisible())say('Settings','does not show its pages')
+ // Earlier addresses, from links, notes and the history of the browser.
+ for(const [to,title] of [[['Overview'],''],[['Connections'],'All suggestions'],[['Map',{page:'Reconciliation'}],'All suggestions'],[['Graph',{page:'Organization'}],'Organization'],[['Graph',{page:'Agents'}],'Agents'],[['Evidence'],'Sources'],[['Inventory','Discovery'],'Discovery'],[['Inventory','Classes'],'CI classes'],[['Knowledge',{page:'Service ownership'}],'Responsibilities'],[['Knowledge',{page:'Portability'}],'Import and export'],[['Backups'],'Backups'],[['Tasks'],'Unassigned tasks']]){await p.evaluate(x=>{show(...x)},to);if(title)await want(title,'Earlier address '+JSON.stringify(to));else await p.locator('.sides [data-view=Today][aria-current]').waitFor()}
  await p.goBack();await want('Configuration items','Back')
  await p.evaluate(()=>show('Graph'));await want(/^Around |^Service map$/,'An earlier name')
  await p.evaluate(()=>show('Inventory','Discovery'));await want('Discovery','A link from before the move')
@@ -237,7 +242,7 @@ async function habits(b){
  await p.evaluate(()=>show('Wall'));await p.waitForSelector('.wall h1');if(await p.locator('.wall button:visible').count())say('Wall','has something to press');await p.keyboard.press('Escape');await p.waitForTimeout(300);if(await p.evaluate(()=>document.body.classList.contains('wall')))say('Wall','Escape does not lead back')
  await p.setViewportSize({width:1280,height:860})
  // The same number in the title, in the menu and in the list.
- await p.evaluate(()=>show('Overview'));await p.waitForTimeout(700);const number=await p.evaluate(async()=>({title:document.querySelector('main>h1').textContent,menu:document.querySelector('nav [data-area="My tasks"]').dataset.count||'0',list:String((await api('/tasks')).tasks.filter(t=>t.mine&&!t.later).length)}))
+ await p.evaluate(()=>show('Overview'));await p.waitForTimeout(700);const number=await p.evaluate(async()=>({title:document.querySelector('main>h1').textContent,menu:document.querySelector('nav [data-area=Today]').dataset.count||'0',list:String((await api('/tasks')).tasks.filter(t=>t.mine&&!t.later).length)}))
  const words=['Nothing','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];if(number.menu!==number.list||!number.title.startsWith(words[number.list]||number.list))say('Overview','different numbers: '+JSON.stringify(number))
  // A state is chosen by a person. Nothing is chosen in advance, and a maintenance with a known end leads to a planned outage.
  await p.evaluate(async()=>{const d=await api('/inventory');await show('Inventory','Items',Object.entries(d.item).find(([,o])=>o.name==='Rack host lyra')[0])});await p.click('main button:text-is("Change")');await p.click('dialog[open] summary:has-text("Lifecycle")')
@@ -764,7 +769,7 @@ async function habits(b){
  if(await p.evaluate(()=>document.documentElement.dataset.look)!=='night')say('Night','was not kept')
  await p.evaluate(()=>{wear('');return profile?.person?.state==='linked'&&api('/me/preferences',{look:''})})
  await p.context().close();p=await open(b,'phone')
- await p.click('#more button');await p.click('nav [data-area=People]');await want('Users and groups','More on a phone')
+ if(await p.locator('nav [data-area]:visible').count()!==5)say('Menu','does not show five areas on a phone');await p.click('nav [data-area=People]');await want('Users and groups','Menu on a phone')
  if(await p.evaluate(()=>document.querySelector('nav').classList.contains('open')))say('More on a phone','stays open')
  // A person shows the fixed key of the account, and it can be copied. A local account has none.
  const mine=p.locator('details.invbox:has(> summary:has-text("· you"))').first();await mine.locator('> summary').click();if((await mine.innerText()).includes('Fixed key'))say('A person on a phone','shows a key for a local account')
@@ -918,7 +923,7 @@ async function steady(b){
  const p=await open(b,'phone');let wait=0
  await p.route(u=>/^\/(graph|graph\/manage|knowledge)$/.test(u.pathname),async r=>{if(wait)await new Promise(f=>setTimeout(f,wait));await r.continue().catch(()=>{})})
  // The braces matter: with a returned promise the browser would wait for the whole page.
- wait=1500;for(const [area,page] of [['Knowledge','Reference model'],['Map','Organization']]){
+ wait=1500;for(const [area,page] of [['Knowledge','Reference model'],['People','Organization']]){
   await p.evaluate(([a,s])=>{openPage(a,s)},[area,page]);await p.waitForSelector('.loading',{timeout:1300}).catch(()=>say(page,'stays empty while it loads'));await p.waitForSelector('.loading',{state:'detached'}).catch(()=>say(page,'says Loading for ever'))
   await p.evaluate(()=>{show('History')});await p.waitForTimeout(200);await p.evaluate(([a,s])=>{openPage(a,s)},[area,page]);await p.waitForTimeout(60);await p.evaluate(()=>{show('History')});await p.waitForTimeout(1900);const title=await p.textContent('h1');if(title!=='History')say(page,'puts its title on the next page: '+title)
  }

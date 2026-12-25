@@ -11,7 +11,7 @@ function feedbackButton(parent,kind,ref,revision,{text:label='Ideas or thanks',o
   for(const [k,v] of Object.entries(FEEDBACK))if(!only||k===only)add(what,'option',v).value=k
   what.parentElement.hidden=!!only
   const text=add(add(box,'label','Your words'),'textarea');text.maxLength=2000;text.rows=3;text.value=typeof words==='function'?words():words
-  add(box,'small','This changes nothing on the record. The team reads it, and you see the answer under Evidence, Feedback.')
+  add(box,'small','This changes nothing on the record. The team reads it, and you see the answer under People, Feedback.')
   const said=add(box,'p');said.setAttribute('role','alert')
   const row=add(box,'div','','tools')
   const send=button(row,'Send',async()=>{

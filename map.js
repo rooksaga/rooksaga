@@ -1,4 +1,4 @@
-// The map in Map → Explore. It shows the existing graph and never works out impact itself. Without room for a drawing, walk.js shows it as a line.
+// The service map. It shows the existing graph and never works out impact itself. Without room for a drawing, walk.js shows it as a line.
 const PAGE=8,COLUMN=330,ROW=72,WIDTH=210
 let mapState=null,mapLive=null
 
@@ -501,6 +501,6 @@ addEventListener('popstate',e=>{
    if(mapLive?.alive())mapLive.restore(e.state?.map,e.state?.n)
    else show('Graph')
   }else if(e.state?.item||location.hash.startsWith('#item='))show('Inventory',e.state?.page||'Items',e.state?.item||location.hash.slice(6))
-  else show(e.state?.tab||'Overview',e.state?.focus,e.state?.filter)
+  else show(e.state?.tab||'Today',e.state?.focus,e.state?.filter)
  }finally{backwards=false}
 })

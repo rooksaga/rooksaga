@@ -5,23 +5,21 @@ async function overviewView(root,chosen){
  let view=chosen||localStorage.getItem(kept)
  if(!VIEWS[view])view='mine'
  if(chosen){localStorage.setItem(kept,view);if(profile?.person?.state==='linked')api('/me/preferences',{overview:view}).catch(()=>{})}
- const bar=add(root,'div','','views')
- bar.setAttribute('role','group');bar.setAttribute('aria-label','View')
- for(const [key,name] of Object.entries(VIEWS)){
-  const b=button(bar,name,()=>{root.replaceChildren();return overviewView(root,key)})
-  b.setAttribute('aria-pressed',key===view)
- }
- if(matchMedia(ROOMY).matches)button(bar,'Show on the wall',()=>show('Wall'),'quiet')
  const status=add(root,'p','Loading…','wait');status.setAttribute('role','status')
  let d
  try{d=await api('/overview?view='+view)}catch(e){status.textContent=e.message;return}
- if(!root.isConnected||!bar.isConnected)return
+ if(!root.isConnected)return
  status.remove()
  document.body.classList.add('wide')
  // The title says it: the same number as in the menu and in My tasks.
  const open=d.for_you.total,title=$('main>h1')
  if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?spelled(open)+(open===1?' thing needs you':' things need you'):'Nothing needs you'
  const day=t=>(t.length===10?measure.day(t):measure.date(t).split(',')[0])
+ // Whose things the list shows. It is chosen where the list stands, and the page stays where it is.
+ function whose(box){
+  const bar=add(box,'div','','views');bar.setAttribute('role','group');bar.setAttribute('aria-label','What the list shows')
+  for(const [key,name] of Object.entries(VIEWS)){const b=button(bar,name,async()=>{const at=scrollY;root.replaceChildren();await overviewView(root,key);scrollTo(0,at)});b.setAttribute('aria-pressed',key===view)}
+ }
  const more=(box,b,text,go)=>{if(b.total>b.rows.length)button(box,text+' · '+b.total,go)}
  function block(title,b,draw,parent=root){
   const box=add(parent,'section');add(box,'h2',title)
@@ -61,6 +59,7 @@ async function overviewView(root,chosen){
  },at(0,0,0,0))
  newestWords(add(at(0,1,1,1),'section'))
  block({mine:'What you look after',everything:'Everything in use',services:'Services'}[view],d.look_after,(box,b)=>{
+  whose(box)
   if(!b.total){
    add(box,'p',view!=='mine'?'Nothing yet.':d.for_you.person===false?'This fills when your sign-in is connected to a user record.':'Nothing is assigned to you yet.')
    if(view==='mine'&&isAdmin())button(box,'Say who looks after what',()=>show('Responsibilities'))
@@ -100,6 +99,7 @@ async function overviewView(root,chosen){
    row(list,what,(c.you?'You':c.by||'An account without a user record')+' · '+date(c.at)+(c.count===1&&c.reason?' · '+c.reason:''),()=>c.kind==='article'?show('Knowledge',{article:c.id,latest:c.verb==='drafted'}):c.count>1?show('Inventory','Items'):show('Inventory','Items',c.id))
   }
  },at(0,1,1,3))
+ if(matchMedia(ROOMY).matches)button(add(root,'div','','tools'),'Show on the wall',()=>show('Wall'))
 }
 // The latest thing a person said, in their words.
 async function newestWords(box){

@@ -90,7 +90,7 @@
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
-let rows=[], tab='Overview', sub='', busy=false
+let rows=[], tab='Today', sub='', busy=false
 function add(parent,tag,text='',cls=''){
  const e=document.createElement(tag)
  e.textContent=text
@@ -322,47 +322,47 @@ function catalogue(focus,filter){
  search.oninput=source.onchange=status.onchange=draw
  draw()
 }
-// Where every page lives. Work is in the menu, settings are for administrators.
-const AREAS=['My tasks','Overview','Inventory','Map','Knowledge','Evidence','People','Settings']
-const PAGES={
- 'My tasks':()=>['My tasks','Decisions',...(myRole==='administrator'?['Discovery']:[])],
- Evidence:()=>groupsOf('Evidence').flatMap(([,pages])=>pages),
- People:()=>['Users and groups','Responsibilities'],
- Settings:()=>['App Store','Agents','Classes','Field sources','Tasks','Import and export','Backup','History','Usage','Activity'],
-}
-// The menu shows these below the area. A person sees what their role can use.
+// Where everything lives: five areas, their pages, and the views of each page. Settings stand in the menu of the person, for administrators.
+const AREAS=['Today','Inventory','Map','Knowledge','People','Settings']
+// [name of the page, its views]. The first view opens. A person sees what their role can use.
 function groupsOf(area){
  const admin=myRole==='administrator'
- if(area==='Inventory')return [['',['Items','Services','Planned','Assets','Contracts','Ending soon','Backups','Locations']]]
- if(area==='Map')return [['',['Explore','Organization','Relationships']]]
- if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Class guide','Reference model']]]
- if(area==='Evidence')return [['From systems',[...(admin?['Sources']:[]),'Observations']],['Conversations',['Feedback','From people']]]
- return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
+ if(area==='Today')return [['Today',['Today','My tasks','Decisions']]]
+ if(area==='Inventory')return [['Services',['Services']],['Configuration items',['Items','Backups']],['Assets',['Assets']],['Contracts',['Contracts']],['Locations',['Locations']],['Calendar',['Planned','Ending soon']]]
+ if(area==='Map')return [['Map',['Explore','Relationships']]]
+ if(area==='Knowledge')return [['Articles',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
+ if(area==='People')return [['Users and groups',['Users and groups','Responsibilities','Organization']],['Feedback',['Feedback','From people',...(admin?[]:['Observations'])]]]
+ if(area==='Settings'&&admin)return [['Tools',['App Store','Sources','Discovery','Observations']],['Assistants',['Agents','Usage']],['Classes and sources',['Classes','Field sources']],['Rules',['Tasks','History']],['Backup and export',['Backup','Import and export']],['Activity',['Activity']]]
+ return []
 }
-const openPage=(area,page)=>['Map','Knowledge'].includes(area)?show(area,{page}):area==='Inventory'?show(area,page):show(page)
-const EARLIER={Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates',Interviews:'Observations',Portfolio:'Services'}
+const EARLIER={Overview:'Today',Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates',Interviews:'Observations',Portfolio:'Services'}
 const MOVED={
- Map:{Portfolio:'Services',Reconciliation:'Duplicates',Activity:'Activity',Agents:'Agents'},
- Inventory:{Discovery:'Discovery',Classes:'Classes','Field sources':'Field sources'},
- Knowledge:{Dependencies:'Explore','Service ownership':'Responsibilities',Portability:'Import and export',Graph:'Map'},
+ Map:{Portfolio:'Services',Reconciliation:'Duplicates'},
+ Inventory:{Guide:'Class guide'},
+ Knowledge:{Dependencies:'Explore','Service ownership':'Responsibilities',Portability:'Import and export',Graph:'Explore'},
 }
+const viewsOf=area=>groupsOf(area).flatMap(([,views])=>views)
+const areaOf=view=>AREAS.find(a=>viewsOf(a).includes(view))
+const openPage=(area,view)=>show(area,{page:view})
 // Finds the place for a link. Earlier names keep working, also from the browser's history.
 function place(next,focus){
+ // A record of a source, or an earlier link to all of them.
+ if(next==='Evidence')return focus?{area:areaOf('Observations'),page:'Observations',focus}:place(isAdmin()?'Sources':'Observations')
  next=EARLIER[next]||next
- const page=typeof focus==='string'?focus:focus?.page,admin=myRole==='administrator'
- if(next==='Inventory'&&page==='Guide')return {area:'Knowledge',focus:{page:'Class guide'}}
- const moved=MOVED[next]?.[page]
- for(const area of ['Inventory','Map','Knowledge'])if(groupsOf(area)[0][1].includes(next))return {area,focus:area==='Inventory'?next:{...(typeof focus==='object'?focus:{}),page:next}}
+ const asked=typeof focus==='string'?focus:focus?.page,view=MOVED[next]?.[asked]||asked
+ if(next in KINDS||view in KINDS&&AREAS.includes(next))return {area:'Today',page:'Decisions',focus:next in KINDS?next:view}
  // Someone who is no administrator still reads classes, field sources and agents through a link.
- if(moved&&(admin||!PAGES.Settings().includes(moved)||moved==='Activity'))return place(moved)
- if(!admin&&['Classes','Field sources'].includes(next))return {area:'Inventory',focus:next}
- if(!admin&&next==='Agents')return {area:'Map',focus:{page:next}}
- if(next in KINDS)return {area:'My tasks',page:'Decisions',focus:next}
- for(const [area,pages] of Object.entries(PAGES)){
-  if(pages().includes(next))return {area,page:next,focus}
-  if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
+ for(const name of [view,next])if(!isAdmin()){
+  if(['Classes','Field sources'].includes(name))return {area:'Inventory',focus:name}
+  if(['Agents','Activity'].includes(name))return {area:'Map',focus:{page:name}}
  }
- return {area:[...AREAS,'You','Personal access','Connect','One decision','Restart','Wall'].includes(next)?next:'Overview',focus}
+ // Either the name of a view, or an area and a view, which may live in another area by now.
+ const named=AREAS.includes(next)&&next!==view?(areaOf(view)?view:''):areaOf(next)?next:'',area=named?areaOf(named):AREAS.includes(next)?next:''
+ if(!area)return {area:['You','Personal access','Connect','One decision','Restart','Wall'].includes(next)?next:'Today',focus}
+ const more=typeof focus==='object'&&focus||{}
+ if(area==='Inventory')return {area,focus:named||view||'Items'}
+ if(area==='Map'||area==='Knowledge')return {area,focus:named?{...more,page:named}:focus}
+ return {area,page:named||viewsOf(area)[0]||'',focus:named&&named===view?more:focus}
 }
 // Title and pages. Views call it to draw themselves again.
 function frame(){
@@ -445,17 +445,17 @@ function show(next,focus,filter){
  document.body.classList.remove('sheet-open')
  document.body.classList.remove('wide','wall')
  tab=to.area;sub=to.page||'';focus=to.focus
- openArea(tab,groupsOf(tab),sub||(tab==='Inventory'?focus||'Items':focus?.page)||'')
+ openArea(tab,sub||(tab==='Inventory'?focus||'Items':focus?.page)||'')
  scrollTo(0,0)
  frame()
- if(tab==='Overview')return overviewView(add(main,'div'))
+ if(sub==='Today')return overviewView(add(main,'div'))
  if(tab==='Wall')return wallView(add(main,'div'))
  if(tab==='You')return myPage(add(main,'div'))
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
  if(tab==='Restart')return restartView(add(main,'div'),focus)
- if(tab==='My tasks'&&(!sub||sub===tab))return tasksView(add(main,'div'),'',focus?.one?{one:true}:{})
+ if(sub==='My tasks')return tasksView(add(main,'div'),'',focus?.one?{one:true}:{})
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
  if(tab==='Map')return graphView(add(main,'div'),focus)
  if(tab==='Knowledge')return knowledgeView(focus)
@@ -468,7 +468,7 @@ function show(next,focus,filter){
  if(sub==='Backup')return rescueView(add(main,'section'))
  if(sub==='History')return keepingView(add(main,'section'))
  if(sub==='Tasks')return fallbackView(add(main,'div'))
- if(['Agents','Activity'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
+ if(['Agents','Activity','Organization'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
  if(sub==='Sources'){const found=sourceFindings(add(main,'section'));namesBox(add(main,'section'));return found}
  if(sub==='Feedback')return feedbackView(add(main,'div'))
@@ -1277,7 +1277,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  if(page==='Discovery'){
   button(root,'Look for duplicates',()=>show('Graph',{page:'Reconciliation'}))
   const mappings=fold(root,'Class, attribute and location mappings')
-  add(mappings,'p','For each source you choose the class, the location and the attribute that each of its fields fills. Skip leaves a field out. What the source said stays under Evidence.')
+  add(mappings,'p','For each source you choose the class, the location and the attribute that each of its fields fills. Skip leaves a field out. What the source said stays under Observations.')
   for(const [key,label] of entries(d.feeds)){
    const rule=d.mapping[key]||{},box=fold(mappings,label)
    const cat=select(box,'Target class',[['Skip','Skip'],...classes],rule.category||d.defaults[key])
@@ -1459,7 +1459,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const crumb=button(head,'← All '+(listed==='Items'?'CIs':'services'),()=>show('Inventory',listed),'quiet crumb')
   // The name is the title of the page.
   if(parent===main&&matchMedia(ROOMY).matches)rail(main,entries(d.item).filter(([k,x])=>k===id||life(x)!=='retired'&&(page!=='Services'||root_(x.category)==='Service')).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,x])=>[k,x.name,d.class[x.category].name]),id,k=>show('Inventory',listed,k))
-  const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);$('.pages')?.remove();$('.about')?.remove()}
+  const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);for(const x of document.querySelectorAll('main>.pages,main>.sides,main>.about'))x.remove()}
   const hosts=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.name==='runs-on'&&r.subject===id).map(r=>d.item[r.target].name)
   // What is as usual is not said. The class above, the missing place and the state “Active” stand further down.
   add(head,'p',[d.class[o.category].name,hosts.length?'on '+hosts.join(', '):'',[life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
@@ -1896,7 +1896,7 @@ $('#close').onclick=()=>dialog.close()
 $('#send').onclick=()=>submit($('#err'),async()=>{
  const result=await api('/collections',JSON.parse($('#payload').value))
  dialog.close()
- tab='Overview'
+ tab='Today'
  return result.added+(result.added===1?' new observation':' new observations')
 })
 api('/about').then(info=>{
@@ -1919,7 +1919,6 @@ function showProfile(user){
  profile=user
  measure.load(null,user.subject)
  myRole=user.role
- $('#settings-tab').hidden=myRole!=='administrator'
  $('#expired').hidden=true
  emergencyNote(user.emergency)
  const menu=$('#user'), box=$('#user>div'), named=myRole?myRole[0].toUpperCase()+myRole.slice(1):'No role'
@@ -1931,6 +1930,7 @@ function showProfile(user){
  add(box,'span',named,'tag good')
  button(box,'Your page',()=>{$('#user').open=false;show('You')})
  button(box,'Personal access',()=>{$('#user').open=false;show('Personal access')})
+ if(isAdmin())button(box,'Settings',()=>{$('#user').open=false;show('Settings')})
  if(user.mode==='oidc')button(box,'Sign out',signOut)
  else add(box,'small','Signed in with a local account. Close the browser to sign out.')
  box.append(installed)
@@ -1992,6 +1992,6 @@ if(opened){back=null;kept=opened==='tasks'?{tab:'My tasks'}:{tab:'One decision',
 if(askedToConnect()){back=kept=null;tab='Connect'}
 // Open tasks come first, unless the address or an earlier page says where to go.
 const counted=signedIn.then(()=>countTasks())
-Promise.all([signedIn,listed,counted,worded]).then(([,,open])=>{if(tab==='Overview'&&!back)tab=startPage()||(open?'My tasks':tab)}).then(load).then(()=>{if(back?.repeat)$('#msg').textContent='You were signed in again. Please repeat your last action.'})
+Promise.all([signedIn,listed,counted,worded]).then(([,,open])=>{if(tab==='Today'&&!back)tab=startPage()||tab}).then(load).then(()=>{if(back?.repeat)$('#msg').textContent='You were signed in again. Please repeat your last action.'})
 </script>
 </html>

@@ -15,7 +15,7 @@ async function myPage(root,note=''){
  add(you,'p',d.person?'You are '+d.person.name+' in Users and groups. Tasks and responsibilities use this record.':'Your sign-in is not connected to a user record yet. '+(myRole==='administrator'?'You can do that on the People page.':'An administrator does that. Until then no task can reach you.'))
  if(d.person)add(you,'p',d.groups.length?'Your groups: '+d.groups.map(g=>g.name).join(', ')+'.':'You are in no group for work.')
  const tools=add(you,'div','','tools')
- button(tools,'What I look after',()=>show('Overview'))
+ button(tools,'What I look after',()=>show('Today'))
  button(tools,'My tasks',()=>show('My tasks'))
  if(!d.person&&myRole==='administrator')button(tools,'Open People',()=>show('People'))
 
@@ -34,8 +34,8 @@ async function myPage(root,note=''){
  add(access,'p','Assistants such as Claude or ChatGPT can ask for you. They see what you see, never more. Look at which ones do, limit them or disconnect them.')
  button(add(access,'div','','tools'),'Open personal access',()=>show('Personal access'))
 
- const see=part('How you want to see things'),picks={},now={...measure.get(),overview:localStorage.getItem('overview:'+profile.subject)||'mine',start:startPage(),look:worn()}
- const extra={look:['Day or night',LOOKS],overview:['Overview opens with',Object.entries(VIEWS)],start:['Start page',[['','My tasks if something waits, otherwise Overview'],...['Overview','My tasks','Inventory','Map','Knowledge'].map(x=>[x,x])]]}
+ const see=part('How you want to see things'),picks={},now={...measure.get(),overview:localStorage.getItem('overview:'+profile.subject)||'mine',start:startPage().replace(/^Overview$/,''),look:worn()}
+ const extra={look:['Day or night',LOOKS],overview:['Today lists what you look after, or',Object.entries(VIEWS)],start:['Start page',[['','Today'],...['My tasks','Inventory','Map','Knowledge'].map(x=>[x,x])]]}
  for(const [key,[label,options]] of Object.entries({...measure.choices,...extra})){
   const s=picks[key]=add(add(see,'label',label),'select')
   for(const [v,text] of options)add(s,'option',text).value=v
