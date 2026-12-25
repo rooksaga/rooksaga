@@ -7,9 +7,10 @@ const signOf=(g,key)=>{const line=g.nodes[key]?.line||[];return SIGNS[line.find(
 
 // A small sign with its words. A sign alone would have to be guessed.
 const TELLS={device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M10 3v5M10 8H4.500v3M10 8h5.500v3M3 11h3v3.500H3zM14 11h3v3.500h-3z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
-// The device behind a CI, unless its name says so already.
-const deviceOf=(name,all)=>{const n=(all||[]).filter(x=>!x.toLowerCase().includes(name.toLowerCase()));return n.length?n[0]+(n.length>1?' and '+(n.length-1)+' more':''):''}
-function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[kind])}
+// The device behind a CI in words, and as a way to its asset.
+const deviceOf=all=>all?.length?all[0].name+(all.length>1?' and '+(all.length-1)+' more':''):''
+function deviceLink(box,all){const b=button(box,deviceOf(all),()=>show('Inventory','Assets',all[0].record),'quiet device');b.setAttribute('aria-label','Open the asset '+all[0].name);return b}
+function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[kind]);return el}
 
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
 function addressBox(list,r,press){
@@ -27,9 +28,11 @@ function layerBoxes(box,layers,o){
   for(const r of l.rows){
    if(r.of){o.box?.(addressBox(list,r,o.press),r);continue}
    const names=o.opens?[]:webNames(r.opens||[])
-   const key='item:'+r.item,b=button(list,'',()=>o.press(key),'box hop');b.dataset.key=key;b.dataset.row=r.rank??''
+   const key='item:'+r.item,own=r.devices?.length
+   // A box with a device leads to two places, so it holds two buttons. The first one lies under everything and is as large as the box.
+   const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??''
    icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''))
-   const device=deviceOf(r.name,r.devices);if(device||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(device)tell(told,'device',device);if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'))}
+   if(own||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */if(own)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
   }
   const show_=()=>{const rows=[...list.children];rows.forEach((b,i)=>b.hidden=!whole&&i>=o.most&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
@@ -90,7 +93,7 @@ async function chainInLayers(box,g,key,edges,o){
  const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name)})),{g,opens:true,most:o.most,press:o.press,moved:()=>draw(),
   box(b,r){boxes.set('item:'+r.item,b);b.classList.toggle('centre',r.item===id);if(r.item===id)b.setAttribute('aria-current','true');b.classList.toggle('open',r.effect==='unclear')
    // Who looks at a box sees which lines are its own.
-   for(const [on,off] of [['pointerenter','pointerleave'],['focus','blur']]){b.addEventListener(on,()=>only('item:'+r.item));b.addEventListener(off,()=>only(''))}}})
+   for(const [on,off] of [['pointerenter','pointerleave'],['focusin','focusout']]){b.addEventListener(on,()=>only('item:'+r.item));b.addEventListener(off,()=>only(''))}}})
  const only=k=>{for(const p of paths.children)p.classList.toggle('far',!!k&&p.dataset.from!==k&&p.dataset.to!==k)}
  function draw(){
   const held=document.activeElement?.closest?.('.lines [data-edge]')?.dataset.edge

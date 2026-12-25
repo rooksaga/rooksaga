@@ -56,7 +56,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
 
  const asset=page==='Assets',all=asset?d.assets:d.contracts
  if(!d.manager)add(body,'small','Prices and numbers are visible to administrators only.')
- else if(asset&&!focus)assetsBehind(add(body,'div'),()=>show('Inventory','Assets'))
+ else if(asset&&!opened)assetsBehind(add(body,'div'),()=>show('Inventory','Assets'))
 
  // `from` fills in what discovery knows about the item this device stands behind, `like` what devices of one model share.
  function assetForm(box,saved,from,like){
@@ -277,8 +277,10 @@ async function ownedView(root,page,inventory,opened='',note=''){
    button(box,'It goes on for another '+d.periods[c.renew_months],run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
   }
  }
- if(asset&&d.manager)modelQuestions(add(body,'section'),d.models,text=>again(text))
- if(asset&&d.manager)lookupBox(add(body,'section'),d.assets,text=>again(text))
+ // Somebody who comes for one device finds it at the top. What to tidy up in all of them stands below.
+ const tidy=document.createElement('div');if(!opened)body.append(tidy)
+ if(asset&&d.manager)modelQuestions(add(tidy,'section'),d.models,text=>again(text))
+ if(asset&&d.manager)lookupBox(add(tidy,'section'),d.assets,text=>again(text))
  const from=asset&&opened?.uses?opened:null
  if(d.manager)addPanel(body,from?'Add asset for '+from.name:asset?'Add asset':'Add contract',box=>(asset?assetForm:contractForm)(box,undefined,from),{open:!!from})
  if(!asset&&d.manager){
@@ -296,6 +298,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  if(!all.length)add(list,'p',asset?'No device yet. Add one when it has a price, a warranty or a serial number worth keeping.':'No contract yet. Start with one that a service would stop without, such as a domain name or a mailbox.')
  if(old.length){const box=fold(list,(asset?'Retired and disposed':'Ended')+' · '+old.length,old.some(r=>r.record===opened));for(const r of old)card(box,r)}
  query.oninput=()=>{const q=query.value.trim().toLowerCase();for(const el of list.children)el.hidden=!!q&&!el.textContent.toLowerCase().includes(q)}
+ if(opened)body.append(tidy)
 }
 // On the page of an item: the devices behind it and the contracts that pay for it.
 async function ownedBy(box,id,device){
