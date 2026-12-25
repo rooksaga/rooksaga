@@ -17,6 +17,8 @@ log = logging.getLogger("rooksaga.containers")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
 # The first look goes back a week, day by day. What was not heard for a month is not suggested any more.
 FIRST, SHOWN, QUIET = 7, timedelta(days=30), timedelta(hours=36)
+# Nobody is asked about something that was only tried out, or that is gone: it has to be heard on so many days, and once in the last week.
+DAYS, GONE = 3, timedelta(days=7)
 VERSION = re.compile(r"[vV]?[0-9][0-9A-Za-z.~+-]{0,40}")
 NUMBER = re.compile(r"[-_][0-9]+$")
 # A second word that names a part of an application, not another application.
@@ -89,15 +91,16 @@ def spelled(word):
 
 
 def heard(db, tenant):
-    """(machine name, container) to the last time it wrote something and what its image said then, from the database."""
-    on, last = [k for k in sources() if wanted(db,tenant,k)], {}
+    """(machine name, container) to the last time it wrote something, what its image said then, and on which days it was heard. From the database."""
+    on, last, days = [k for k in sources() if wanted(db,tenant,k)], {}, {}
     if on:
         for r in db.execute("SELECT heard,heard_at FROM container_reading WHERE tenant=%s AND source=ANY(%s) AND problem='' AND heard_at>now()-%s",(tenant,on,SHOWN)).fetchall():
             for host,names in r["heard"].items():
                 for n in names:
+                    days.setdefault((host,n),set()).add(r["heard_at"].date())
                     if (host,n) not in last or last[host,n][0] < r["heard_at"]:
                         last[host,n] = (r["heard_at"],*(names[n] if isinstance(names,dict) else ("","")))
-    return last, on
+    return last, on, days
 
 
 def split(db, tenant):
@@ -126,7 +129,7 @@ def machines(state, names, provider):
 
 def running(db, tenant, state):
     """(machine, software) to its containers, and the names of machines without a CI."""
-    last, on = heard(db,tenant)
+    last, on, days = heard(db,tenant)
     if not last:
         return {}, []
     hosts = {}
@@ -143,7 +146,9 @@ def running(db, tenant, state):
             # Under its earlier name the same machine said this before.
             if (before := found.get((item,spelled(word)))) and before["heard"] > at:
                 continue
-            found[item,spelled(word)] = dict(names=[],versions=group["versions"],also=[spelled(w) for w in group["also"]],source=title,read_at=at,containers=rows,heard=at,quiet=now-at > QUIET,
+            # Every name that the machine had counts, so that a new name does not make its programs new.
+            known_for = len(set().union(*(days.get((h,n),()) for h,k in known.items() if k == item for n in rows)))
+            found[item,spelled(word)] = dict(names=[],brief=known_for < DAYS or now-at > GONE,versions=group["versions"],also=[spelled(w) for w in group["also"]],source=title,read_at=at,containers=rows,heard=at,quiet=now-at > QUIET,
                                              word=word,apart=next((w for w in mine if w in (words(rows[0])[:1] or [""])+[built_as(names[rows[0]][1])]),""))
     return found, sorted(set(hosts)-set(known))
 

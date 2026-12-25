@@ -69,7 +69,7 @@ series = lambda:[p for _,u,p in seen if u.endswith("/series")]
 tick = lambda on,code=200,by="guide":call("POST","/apps/loki/containers",dict(on=on,revision=store()["revision"]),code,by)
 one = lambda a,**v:dict(machine=a["machine"],software=a["software"],services=[s["item"] for s in a["services"] if s["chosen"]]) | v
 
-with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransport(handle),**{x:v for x,v in k.items() if x != "verify"})), patch.object(dots,"later",lambda *a:None):
+with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransport(handle),**{x:v for x,v in k.items() if x != "verify"})), patch.object(dots,"later",lambda *a:None), patch.object(containers,"DAYS",1):
     north, south, hut = (save(name=n,category="Host") for n in ("north","south","hut"))
     photos, films, chess = (save(name=n,category="Business service") for n in ("Photos","Films and music","Chess evening"))
     code = save(name="Source code",category="Technical service")
@@ -209,6 +209,21 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     WROTE.update({("northern","moon-map"):range(9),("north","moon-map"):[4]}); containers.refresh(connect,tenant,"loki",loki,force=True)
     assert "north" not in show()["unknown"] and not found()["moon-map","northern"]["quiet"], (show()["unknown"],set(found()))
     item = call("GET","/inventory")["item"][north]; save(ref=north,name="north",category=item["category"],fields=item["fields"])
+
+    # What was only tried out is no question, and neither is what is gone. Both are named on the page, and no task speaks of them.
+    WROTE.update({("hut","one-evening"):[0],("hut","old-lamp"):range(9),("hut","new-chart"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
+    with connect() as db:
+        for back in (1,2):
+            db.execute("INSERT INTO container_reading(tenant,source,heard,heard_at,problem) VALUES (%s,'loki',%s,now()-%s,'')",(tenant,containers.Jsonb({"hut":{"new-chart":["",""]}}),timedelta(days=back)))
+        for back in (9,10,11):
+            db.execute("INSERT INTO container_reading(tenant,source,heard,heard_at,problem) VALUES (%s,'loki',%s,now()-%s,'')",(tenant,containers.Jsonb({"hut":{"ice-box":["",""]},"former":{"one-evening":["",""]}}),timedelta(days=back)))
+    with patch.object(containers,"DAYS",3):
+        apart = {b["software"].casefold() for b in show()["brief"]}; asked = {k[0].casefold() for k in found()}
+        assert {"one-evening","ice-box"} <= apart and "new-chart" in asked and not apart & asked, (apart,asked)
+        assert not any("one-evening" in json.dumps(t).casefold() for t in call("GET","/tasks")["tasks"]) and call("GET","/inventory/applications",by="reader")["brief"] == []
+        # The machine had another name before. Then its programs are as old as they were.
+        item = call("GET","/inventory")["item"][hut]; save(ref=hut,name="former",category=item["category"],fields=item["fields"]); save(ref=hut,name="hut",category=item["category"],fields=item["fields"])
+        assert "one-evening" in {k[0].casefold() for k in found()}
 
     # Not needed is remembered. Without the checkmark nothing is asked, and nothing is suggested. What was saved stays.
     call("POST","/inventory/applications/leave",dict(machine=hut,software="Grafana",left_out=True)); assert ("Grafana","hut") not in found()

@@ -70,7 +70,7 @@ def running(db, tenant, state):
         software = next((a for a in (software,*r["also"]) if (machine,a.casefold()) in have or (machine,a) in left_out),software)
         same = next((k for k in found if k[0] == machine and k[1].casefold() == software.casefold()),None)
         if same:
-            found[same].update({k:r[k] for k in ("containers","heard","quiet","word","apart")})
+            found[same].update({k:r[k] for k in ("containers","heard","quiet","word","apart","brief")})
             if not found[same]["versions"]:
                 found[same].update(versions=r["versions"],told=versions.CONTAINER)
         else:
@@ -186,6 +186,11 @@ def installs(facts, software):
     return next((r for r in roles if not starter.helper(r) and own & starter.tokens(r)),"") if roles else None
 
 
+def passing(r):
+    """Whether it was only heard for a short time, or not any more. Something that answers under a web name is there."""
+    return bool(r.get("brief")) and not r["names"]
+
+
 def waiting(state, found, left_out=(), decided=None, facts=None):
     """Applications without a CI, with the services that could depend on them."""
     have, name = recorded(state), lambda k:state["item"][k]["name"]
@@ -194,7 +199,7 @@ def waiting(state, found, left_out=(), decided=None, facts=None):
     placed = {s for s,_ in on}
     result = []
     for (machine,software),r in found.items():
-        if (machine,software.casefold()) in have or (machine,software) in left_out:
+        if (machine,software.casefold()) in have or (machine,software) in left_out or passing(r):
             continue
         # A service that already uses another application here may use this one too.
         here = {machine} | {k for k in programs(state) if (k,machine) in on}
@@ -458,10 +463,12 @@ def register_applications(app, identity, connect):
                 r["private"] = purpose.private(state,spoken,r["software"])
                 r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
             lost = containers.running(db,user.tenant,state)[1] if boss else []
+            have = recorded(state)
+            brief = sorted((dict(software=s,machine_name=name(m),heard=r["heard"]) for (m,s),r in running(db,user.tenant,state).items() if passing(r) and (m,s.casefold()) not in have and (m,s) not in choices(db,user.tenant)),key=lambda r:(r["software"].casefold(),r["machine_name"])) if boss else []
             people = signins.known(db,user.tenant) if boss else {}
             where = public_names.known(db,user.tenant,state) if people else {}
             nowhere = sorted({r["name"] for n,r in people.items() if n not in where and n not in written(state)},key=str.casefold)
-            return dict(ai=dict(model=model["settings"].get("model",""),question=purpose.question(["…"])) if model else None,on=current(db,user.tenant,APP)["enabled"],nowhere=nowhere,containers=containers.trouble(db,user.tenant),unknown=lost,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
+            return dict(ai=dict(model=model["settings"].get("model",""),question=purpose.question(["…"])) if model else None,on=current(db,user.tenant,APP)["enabled"],nowhere=nowhere,containers=containers.trouble(db,user.tenant),unknown=lost,brief=brief,applications=rows,left_out=out if boss else [],services=sorted((dict(item=k,name=name(k)) for k in usable(state)),key=lambda s:s["name"].casefold()) if boss else [],uses={k:v["label"] for k,v in care.USES.items()},manager=boss)
 
     @app.post("/inventory/applications")
     def accept(n:Named,user=Depends(administrator)):
