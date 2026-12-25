@@ -125,6 +125,21 @@ def gaps(db, tenant, state=None):
     return dict(reviews=reviews,missing=missing,conflicts=conflicts,unmapped=unmapped)
 
 
+def lacks(found, state, where):
+    """What is missing on each CI in use, in the words of the page Quality, for the filter of the list."""
+    from ci_page import described
+    result = {}
+    for says,rows in (("No article explains it",found["missing"]),("Sources disagree",found["conflicts"]),("Nothing says what it needs",found["unmapped"])):
+        for row in rows:
+            if says not in result.setdefault(row["item"],[]):
+                result[row["item"]].append(says)
+    for key,item in state["item"].items():
+        if not retired(state,key):
+            more = [says for says,gone in (("No location",not where[key]),("No purpose",not described(item["reason"]))) if gone]
+            result[key] = result.get(key,[])+more
+    return result
+
+
 def register_quality(app, identity, connect):
     @app.get("/knowledge/gaps")
     def show(user=Depends(identity)):

@@ -26,7 +26,11 @@ The look says what matters: what something is, how sure we are, and what to do n
    the current area stand below it, and a page with more than one view shows them below its title. On small screens the five areas stay at the bottom, and
    nothing is behind another button. A new page needs a question that no page answers yet. An address of a page that moved keeps working (`EARLIER`, `MOVED`).
 9. **Works from 320 px to a wall screen**, by day and night, with the keyboard, and with reduced movement.
-10. **Nothing comes from another server.** Fonts are in `fonts/`, with their licences.
+10. **One bar for every long list** (`bar.js`). Search first, then filters, then group and sort, and always the number of what is found. A list offers only what
+   makes sense for it, and a filter only values that occur. Up to twelve rows have the search only. What is in use shows as a chip that removes it, and one press
+   clears all. The choice stands in the address, with identifiers instead of names. What is over stands below, folded. On a phone the options are behind one button.
+   A new list uses this bar and draws no filter of its own.
+11. **Nothing comes from another server.** Fonts are in `fonts/`, with their licences.
 
 ## The page of a CI
 

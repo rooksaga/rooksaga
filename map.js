@@ -51,6 +51,7 @@ addEventListener('popstate',e=>{
    if(mapLive?.alive())mapLive.restore(e.state?.map,e.state?.n)
    else show('Graph')
   }else if(e.state?.item||location.hash.startsWith('#item='))show('Inventory',e.state?.page||'Items',e.state?.item||location.hash.slice(6))
+  else if(!e.state&&location.hash.startsWith('#list='))openList()
   else show(e.state?.tab||'Today',e.state?.focus,e.state?.filter)
  }finally{backwards=false}
 })

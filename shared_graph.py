@@ -368,6 +368,10 @@ def register_graph(app,identity,connect):
     def layers_page(user=Depends(identity)):
         return FileResponse("layers.js",media_type="text/javascript")
 
+    @app.get("/bar.js")
+    def list_bar(user=Depends(identity)):
+        return FileResponse("bar.js",media_type="text/javascript")
+
     @app.get("/walk.js")
     def line(user=Depends(identity)):
         return FileResponse("walk.js",media_type="text/javascript")

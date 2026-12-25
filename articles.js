@@ -161,15 +161,12 @@ async function articleSpace(parent,page,focus){
  }
  function library(id){
   const controls=add(content,'div','','tools')
-  const search=input(controls,'Find articles','','search')
-  search.placeholder='Title or linked record'
-  if(focus?.search)search.value=focus.search
   const views=[['published','Published']]
   const edits=data.manager||!!docs.keeps?.length||docs.writes
   if(edits)views.push(['latest',data.manager?'All latest revisions':'Those you look after'],['draft','Drafts'],['archived','Archived'])
   // A link opens the article it names, also when only a draft of it exists.
   const wanted=id&&(focus?.latest&&docs.latest.some(a=>a.article===id)||!docs.published.some(a=>a.article===id))
-  const filter=select(controls,'Show',views,id&&edits&&(wanted||!focus?.article)?'latest':'published')
+  const first=id&&edits&&(wanted||!focus?.article)?'latest':'published'
   const fresh=data.manager||docs.writes?button(controls,'New article',()=>editor(),'primary'):null
   if(edits)for(const [key,kept] of keptText.all()){
    const box=add(content,'div','','guidance')
@@ -201,8 +198,8 @@ async function articleSpace(parent,page,focus){
    const left=shown.filter(x=>x.status==='draft'&&x.article!==a.article),at=shown.findIndex(x=>x.article===a.article),next=left.find(x=>shown.indexOf(x)>at)||left[0]
    await refresh(next?next.article:last,words+(next?' '+(left.length===1?'One draft is':left.length+' drafts are')+' left. Here is the next one.':''));message.scrollIntoView({block:'nearest'})
   }
-  const grid=add(content,'div','','reading'),list=add(grid,'div','','panel'),reader=add(grid,'article')
-  let turn=0,asked=false
+  const top=add(content,'section'),grid=add(content,'div','','reading'),list=add(grid,'div','','panel'),reader=add(grid,'article')
+  let turn=0
   async function open(current){
    const index=++turn
    const a=await api(version(current))
@@ -245,33 +242,33 @@ async function articleSpace(parent,page,focus){
     }
    }
   }
-  function draw(){
-   turn++
-   list.replaceChildren();reader.replaceChildren()
-   const q=search.value.trim().toLowerCase()
-   const visible=(filter.value==='published'?docs.published:docs.latest).filter(a=>
-    (filter.value==='latest'||a.status===filter.value)&&
-    [a.title,...a.links.map(l=>contextLabel(data,l.kind,l.ref))].join(' ').toLowerCase().includes(q))
-   visible.sort((a,b)=>b.recorded_at.localeCompare(a.recorded_at))
-   shown=visible
-   for(const a of visible){
-    const b=button(list,'',run(async()=>{await open(a);if(innerWidth<760)reader.scrollIntoView()}),'item')
+  // Where an article belongs: where the CIs and places are that it is linked to.
+  const spot=placeFacet(data.place),where=a=>[...new Set(a.links.flatMap(l=>l.kind==='place'?[l.ref]:l.kind==='item'?data.item[l.ref]?.where||[]:[]))]
+  const listed=view=>(view==='published'?docs.published:docs.latest).filter(a=>view==='latest'||a.status===view).map(a=>({id:a.article,name:a.title,a,where:where(a),changed:a.recorded_at,next:a.review_on||'9999',
+   lacks:[['Nothing is linked',!a.links.length],['No review date',!a.review_on],['Review is overdue',a.overdue]].filter(([,x])=>x).map(([t])=>t),
+   text:[a.title,...a.links.map(l=>contextLabel(data,l.kind,l.ref))].join(' ').toLowerCase()}))
+  listBar(controls,top,{name:'articles',words:['article','articles'],rows:listed,list,search:focus?.search,view:edits?{label:'Show',options:views,value:first}:{options:[['published','']],value:'published',only:true},
+   facets:[spot,{key:'missing',label:'Something missing',all:'Any',gap:true,of:r=>r.lacks,name:v=>v}],
+   groups:[{key:'none',label:'Nothing'},{key:'place',label:'Location',of:r=>r.where.length>1?'several':r.where[0]||NOWHERE,name:v=>v==='several'?'Several locations':v===NOWHERE?'No location':spot.name(v)}],
+   sorts:[{key:'changed',label:'Last changed',order:lately},{key:'name',label:'Name'},{key:'next',label:'Next review',order:(a,b)=>a.next.localeCompare(b.next)}],
+   row(box,{a},sort){
+    const b=button(box,'',run(async()=>{await open(a);if(innerWidth<760)reader.scrollIntoView()}),'item')
     b.dataset.id=a.article
-    add(b,'small',(a.type==='rules'?'rules · ':'')+a.status+' · v'+a.revision+(a.overdue?' · Review due':''))
+    add(b,'small',(a.type==='rules'?'rules · ':'')+a.status+' · v'+a.revision+(a.overdue?' · Review due':sort==='next'&&a.review_on?' · Review by '+measure.day(a.review_on):''))
     add(b,'strong',a.title)
-   }
-   const named=visible.find(a=>a.article===id)
-   // Never show another article instead of the one that was asked for.
-   if(id&&!named&&!asked){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Whoever keeps it, editors and administrators can open drafts.')}
-   else if(visible.length)open(named||visible[0]).catch(fail)
-   else{
-    add(list,'p','No matches','item')
-    add(reader,'h2','No articles in this view')
-    add(reader,'p',data.manager?'Create a Markdown article or select another status. Only editors and administrators see drafts.':'Published guidance for your organization will appear here.')
-   }
-  }
-  search.oninput=filter.onchange=()=>{asked=true;draw()}
-  draw()
+   },
+   drawn(rows,begins){
+    turn++;reader.replaceChildren();shown=rows.map(r=>r.a)
+    const named=shown.find(a=>a.article===id)
+    // Never show another article instead of the one that was asked for.
+    if(id&&!named&&begins){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Whoever keeps it, editors and administrators can open drafts.')}
+    else if(shown.length)open(named||shown[0]).catch(fail)
+    else{
+     if(!list.children.length)add(list,'p','No matches','item')
+     add(reader,'h2','No articles in this view')
+     add(reader,'p',data.manager?'Create a Markdown article or select another status. Only editors and administrators see drafts.':'Published guidance for your organization will appear here.')
+    }
+   }})
  }
  function payload(a){
   const {article,revision,title,markdown,links,review_on,decision_id,scope,steward,cadence,expires}=a

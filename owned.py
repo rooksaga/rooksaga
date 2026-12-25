@@ -593,7 +593,7 @@ def register_owned(app, identity, connect):
                 # The page of the maker, for a person. The number is copied there by hand and never part of the address.
                 shown["look_up"] = MAKERS["makers"].get(shown["maker"],{}).get("look_up") if boss and r["serial"] else None
                 shown["clues"] = [c for c in clues(state,facts,now) if not shown.get(c["attribute"]) and (boss or c["attribute"] != "serial")] if now in state["item"] and not (r["maker"] and r["model"]) else []
-                shown.update(use=steps[-1]["id"] if steps else 0,item=now,services=services(state,now,cache) if now else [],
+                shown.update(use=steps[-1]["id"] if steps else 0,item=now,services=services(state,now,cache) if now else [],where=[at] if (at := (state["item"][now]["place"] if now in state["item"] else "") or r["place"]) in state["place"] else [],
                              uses=[dict(item=s["item"],name=state["item"][s["item"]]["name"] if s["item"] else None,since=s["since"]) for s in steps],
                              place_name=state["place"].get(r["place"],{}).get("name"),dates=dates(r,today))
             else:
