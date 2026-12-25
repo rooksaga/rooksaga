@@ -94,8 +94,9 @@ call("POST","/knowledge/articles",text|dict(article=article,revision=1,type="rul
 print("PASS an editor keeps CIs, locations, relationships and articles, but no class, no link to a source and no rules")
 
 # 3. Rights and prices. An editor makes nobody responsible, gives no role and sees no price.
-spy = lambda out:"4711" in json.dumps(out) or "S-0815" in json.dumps(out)
-box = call("POST","/owned/assets",dict(name="Mount box",kind="Computer",state="in stock",serial="S-0815",amount=471100,currency="EUR"),by="chair")["record"]
+# Long enough that no random ID has these digits.
+spy = lambda out:"98765432" in json.dumps(out) or "987654.32" in json.dumps(out) or "S-0815" in json.dumps(out)
+box = call("POST","/owned/assets",dict(name="Mount box",kind="Computer",state="in stock",serial="S-0815",amount=98765432,currency="EUR"),by="chair")["record"]
 call("POST",f"/owned/assets/{box}/use",dict(item=mount,use=0,since=str(date.today())),by="chair")
 assert spy(call("GET","/owned",by="chair"))
 for path in ("/owned",f"/owned/item/{mount}","/inventory","/tasks","/overview","/proposals"):
