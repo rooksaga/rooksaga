@@ -189,3 +189,11 @@ console.log('Unsaved text test passed')
  const d={class:{h:{name:'Host'}},item:{bbbbbbbb:{name:'Box',category:'h'},aaaaaaaa:{name:'Box',category:'h'},c:{name:'Arm',category:'h'}}}
  assert.deepEqual(itemChoices(d),[['c','Arm · Host'],['aaaaaaaa','Box · Host · aaaaaa'],['bbbbbbbb','Box · Host · bbbbbb']]);assert.deepEqual(itemChoices(d,(o,id)=>id==='c'),[['c','Arm · Host']])
 }
+
+// Whatever a person types becomes a short name that every app accepts.
+{
+ const shortName=new Function(source('connect.js')+';return shortName')(),allowed=/^[a-z0-9][a-z0-9_-]{0,62}$/
+ for(const [typed,kept] of [['Dømë','doeme'],[' Café Mond ','cafe-mond'],['Dome 2 (old)','dome-2-old'],['gate_1','gate_1'],['Straße','strasse']])assert.equal(shortName(typed),kept)
+ for(const typed of ['Ærø','-- hut --','x'.repeat(62)+' yz','_9'])assert.match(shortName(typed),allowed)
+ assert.equal(shortName(' -- '),'')
+}

@@ -141,7 +141,7 @@ function deviceForm(card,a,result,refresh,status){
  for(const c of saved)add(pick,'option',c.cluster+' · '+c.endpoint+(c.paused?' · paused':'')).value=c.cluster
  pick.parentElement.hidden=!saved.length
  const at=entry('Address of the device');at.placeholder='192.0.2.40'
- const name=entry('Short name');name.placeholder='Example: star-archive'
+ const name=entry('Short name');name.placeholder='Example: star-archive';keepShort(name)
  const version=add(add(card,'label','SNMP version'),'select')
  add(version,'option','Version 3, encrypted').value='3';add(version,'option','Version 2, not encrypted').value='2'
  const warn=add(card,'p','With version 2 the password travels readable through the network. Use it only if the device knows nothing else, and never a password that is used elsewhere.','tag')
@@ -158,11 +158,10 @@ function deviceForm(card,a,result,refresh,status){
  const go=button(card,'Connect',()=>{
   const need=[['the address',at],['a short name',name],...(version.value==='3'?[['the user name',user]]:[]),['the password',secret]].filter(([,x])=>!x.value.trim())
   if(need.length){result.textContent='Still missing: '+need.map(([n])=>n).join(', ')+'.';need[0][1].focus();return}
-  if(!/^[a-z0-9][a-z0-9_-]*$/.test(name.value.trim().toLowerCase())){result.textContent='Use only the letters a to z, numbers, - or _ in the short name.';name.focus();return}
   if(version.value==='3'&&[secret,second].some(x=>x.value&&x.value.length<8)){result.textContent='Passwords for version 3 have at least 8 characters.';secret.focus();return}
   const body={endpoint:at.value,cluster:name.value,version:version.value,user:user.value,secret:secret.value,privacy:second.value,replace:!!pick.value}
   secret.value=second.value='';return send(go,'connect',body)
- },'primary')
+ },'primary');go.before(result)
  const pause=button(card,'Pause this device',()=>send(pause,'connection',{cluster:pick.value,action:old().paused?'resume':'pause'}))
  const forget=button(card,'Remove this device',async()=>{if(await askFirst('Forget the address and sign-in of '+pick.value+'? Its CI and what was confirmed stay.'))send(forget,'connection',{cluster:pick.value,action:'disconnect'})})
  pick.onchange=()=>{
