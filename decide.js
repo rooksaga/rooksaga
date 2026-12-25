@@ -59,7 +59,7 @@ async function connectionsView(root,note=''){
   const el=add(root,'article');add(el,'h3',c.subject_name+' '+c.label+' '+c.target_name,'');inWords(el,c.label,c.subject_name,c.target_name,c.names)
   sure(add(el,'p'),'observed',c.source+' · '+c.why)
   if(c.ask)add(el,'p',c.ask)
-  if(c.instead_of.length)add(el,'p','Recorded now: '+c.instead_of.join(', ')+(c.name==='runs-on'?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
+  if(c.instead_of.length)add(el,'p','Recorded now: '+c.instead_of.join(', ')+(c.name==='runs-on'||c.moves.length?'. Accepting ends that one, its history stays.':'. That one stays.'),'tag')
   const row=add(el,'div','','tools')
   if(d.manager){button(row,'Accept',run([c],true));button(row,'Not this',run([c],false))}
   button(row,'Open '+c.subject_name,()=>show('Inventory','Items',c.subject),'quiet')
@@ -104,4 +104,21 @@ async function decideView(root,only=''){
  if(root.isConnected)draw()
  // The last list still counts, so the watch ends one picture later.
  requestAnimationFrame(()=>requestAnimationFrame(()=>{watch.disconnect();body.classList.remove('filling')}))
+}
+
+// What a tool reports about the connections of one CI and nobody confirmed yet. The page of the CI and the map show the same lines.
+function reportedLinks(box,id,mayDecide,done){
+ box.className='reports'
+ return staticFacts(id,x=>{
+  if(!box.isConnected)return
+  box.replaceChildren();if(!x.connections?.length)return
+  add(box,'h3','Reported, not confirmed yet · '+x.connections.length)
+  for(const c of x.connections){
+   const line=add(box,'div','','reported'),text=add(line,'div');add(text,'strong',c.subject===id?'It '+c.label+' '+c.target_name:c.subject_name+' '+c.label+' this');sure(text,'observed',c.source+' · '+c.why)
+   if(!mayDecide)continue
+   const row=add(line,'div','','tools'),wrong=add(line,'small');wrong.setAttribute('role','alert')
+   const run=accept=>async()=>{try{await api('/inventory/connections',{pairs:[{subject:c.subject,target:c.target,name:c.name}],accept});staticFacts.forget();done(accept?'Added: '+c.subject_name+' '+c.label+' '+c.target_name:'Noted. It is not suggested again.')}catch(e){wrong.textContent=e.message}}
+   button(row,'Accept',run(true));button(row,'Not this',run(false))
+  }
+ }).catch(()=>{})
 }

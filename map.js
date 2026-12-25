@@ -34,7 +34,8 @@ function mapExplorer(body,g,requested,parts){
  // Arriving from another page: an explicit record wins, then this history entry, then the link, then the last map.
  function begin(enter){
   const entry=history.state
-  if(requested&&nodes[requested])enter(requested,null,entry?.map?entry.n:0,!!(entry?.map||entry?.tab))
+  // The step to this page is in the history already. Only a walk from one place on the map to another is one more, or Back would lead here again.
+  if(requested&&nodes[requested])enter(requested,null,entry?.map?entry.n:0,!!(entry?.map&&entry.map.centre!==requested||entry?.item))
   else enter('',entry?.map||fromAddress()||mapState,entry?.n||0,false)
  }
  // The address carries only record identifiers or fingerprints, never names.

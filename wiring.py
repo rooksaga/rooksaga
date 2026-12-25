@@ -142,7 +142,8 @@ def moved(state, feed, placements):
     """Cables that were moved since a person confirmed them. Worth a decision even when nobody was looking."""
     rows, plan = [], {}
     for p in placements:
-        if not p["previous"] and not p["was"]:
+        # Another network is seen by the address, for every tool, and asked with the suggested connections.
+        if not p["previous"] and not p["was"] or state["item"][p["host"]]["category"] in NOT_A_DEVICE:
             continue
         name = state["item"][p["guest"]]["name"]+" → "+state["item"][p["host"]]["name"]+(", port "+", ".join(map(str,p["ports"])) if p["ports"] else "")
         ref = place(p)

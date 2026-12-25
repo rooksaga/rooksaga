@@ -246,7 +246,7 @@ def dots(settings):
     def add(row):
         cable=by_mac.get(row["external"],{}) if row["source"]=="unifi_clients" else row
         above,network=by_ref.get(cable.get("uplink")),by_ref.get(cable.get("network"))
-        more=dict(plugged_into=above["name"]+(f", port {cable['port']}" if cable.get("port") else "") if above else "",network=network["name"] if network else "",**(cards.get(row["external"],{}) if row["source"]=="unifi_clients" else {}))
+        more=dict(cable_end=above["external"]+(f"/{cable['port']}" if cable.get("port") else "") if above else "",plugged_into=above["name"]+(f", port {cable['port']}" if cable.get("port") else "") if above else "",network=network["name"] if network else "",**(cards.get(row["external"],{}) if row["source"]=="unifi_clients" else {}))
         # It knows models of its own only, so the maker is certain too.
         if row["source"]=="unifi_clients" and more.get("model"):
             more["maker"]="Ubiquiti"

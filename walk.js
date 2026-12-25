@@ -127,6 +127,8 @@ function mapWalk(root,g,map,parts){
    told=()=>{};return others(right,key,new Set())
   }
   const fault=add(left,'p','','fault'),ways=document.createElement('details'),line=add(left,'div');ways.className='ways';fault.hidden=true;wide()?line.before(ways):line.after(ways)
+  // A line that a tool knows and nobody confirmed is not drawn. Here it waits, so that an empty picture explains itself.
+  const reports=document.createElement('div');wide()?line.before(reports):line.after(reports);reportedLinks(reports,key.slice(5),g.manager,()=>show('Map',{key}))
   namesThatLead(ways,key,n.name,()=>ways.isConnected&&s.centre===key)
   told=()=>{}
   const found=wide()?await chainInLayers(line,g,key,edges,{most:spare()?8:6,press:k=>visit(k),choose:e=>choose({type:'edge',id:edgeID(e)})}):await hangsOn(line,key.slice(5),n.name,states,{go:r=>visit('item:'+r.item),
