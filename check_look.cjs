@@ -873,6 +873,9 @@ async function walk(b){
  want(await p.locator('.verdict .answer').innerText()==='Ask first'&&(await p.locator('.verdict').innerText()).includes('Walk pictures'),'says yes although nobody said when it is used');want(await p.locator('main h1').innerText()==='Can I restart Walk dome?','has the wrong title on the restart page')
  want(!await p.locator('.verdict button.primary').count(),'offers to plan before a time is chosen');for(const x of await p.evaluate(look))say('Restart',x)
  await p.evaluate(x=>show('Inventory','Items',x),id.club);await p.locator('main h1:text-is("Walk pictures")').waitFor();want(!await p.locator('main button:text-is("Can I restart it?")').count(),'offers to restart a service')
+ // Pages that were double. Their addresses lead to the page that has the content now.
+ const says=p.locator('.folds>details:has(>summary:has-text("What it promises"))');await says.locator('summary').first().click();await says.locator('text=Nobody wrote down yet').waitFor();want(await says.locator('summary:text-is("Write it down")').count()===1,'has no way to write down what a service promises')
+ for(const [to,title] of [[['Portfolio'],'Service catalogue'],[['Map',{page:'Portfolio'}],'Service catalogue'],[['Interviews'],'Observations'],[['Knowledge',{page:'Dependencies'}],'Service map'],[['Knowledge',{item:id.box}],'Walk box'],[['Services'],'Service catalogue']]){await p.evaluate(x=>{show(...x)},to);await p.locator('main h1:text-is("'+title+'")').waitFor({timeout:4000}).catch(()=>say('Earlier address '+JSON.stringify(to),'does not lead to '+title))}
  let hold=null
  await p.route('**/live/states*',async r=>{read++;if(hold)await hold;await r.fulfill({json:{at:new Date().toISOString(),failed:[],tools:2,held:r.request().url().includes('slow')?[]:['Night watcher'],states:{[id.dome]:{state:'problem',says:'No answer',rests:false},[id.box]:{state:'working',says:'Running',rests:false},[id.spare]:{state:'off',says:'Off as planned',rests:true},[id.club]:{state:'problem',says:'Probably does not work',rests:false,sure:'inferred',parts:[id.dome]}}}})})
  p.on('request',r=>{if(r.method()==='POST')wrote++})
@@ -905,7 +908,7 @@ async function steady(b){
  const p=await open(b,'phone');let wait=0
  await p.route(u=>/^\/(graph|graph\/manage|knowledge)$/.test(u.pathname),async r=>{if(wait)await new Promise(f=>setTimeout(f,wait));await r.continue().catch(()=>{})})
  // The braces matter: with a returned promise the browser would wait for the whole page.
- wait=1500;for(const [area,page] of [['Knowledge','Reference model'],['Map','Portfolio']]){
+ wait=1500;for(const [area,page] of [['Knowledge','Reference model'],['Map','Organization']]){
   await p.evaluate(([a,s])=>{openPage(a,s)},[area,page]);await p.waitForSelector('.loading',{timeout:1300}).catch(()=>say(page,'stays empty while it loads'));await p.waitForSelector('.loading',{state:'detached'}).catch(()=>say(page,'says Loading for ever'))
   await p.evaluate(()=>{show('History')});await p.waitForTimeout(200);await p.evaluate(([a,s])=>{openPage(a,s)},[area,page]);await p.waitForTimeout(60);await p.evaluate(()=>{show('History')});await p.waitForTimeout(1900);const title=await p.textContent('h1');if(title!=='History')say(page,'puts its title on the next page: '+title)
  }

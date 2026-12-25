@@ -291,7 +291,6 @@ function websitePreview(root,preview,inventory){
 const onPort=r=>r.ports?.length?' · port '+r.ports.join(', '):''
 const sourceName=s=>(WORDS.tools?.[s.provider]||s.provider)+(s.connection?' · '+s.connection:'')
 function catalogue(focus,filter){
- const interview=sub==='Interviews'
  const tools=add(main,'div','','tools'), search=add(tools,'input','','grow')
  search.type='search'
  search.placeholder='Search observations and contacts'
@@ -306,7 +305,7 @@ function catalogue(focus,filter){
  const source=select('All sources',[...new Set(rows.map(r=>r.source))].sort())
  const status=select('All statuses',['Open','Confirmed','Rejected'])
  // What is decided needs nobody any more. A record that somebody asked for is shown in any case.
- status.value=filter||(focus&&!interview?'':'Open')
+ status.value=filter||(focus?'':'Open')
  const count=add(main,'p'),list=add(main,'div')
  function draw(){
   list.replaceChildren()
@@ -335,17 +334,17 @@ const PAGES={
 function groupsOf(area){
  const admin=myRole==='administrator'
  if(area==='Inventory')return [['',['Items','Services','Planned','Assets','Contracts','Ending soon','Backups','Locations']]]
- if(area==='Map')return [['',['Explore','Portfolio','Organization','Relationships']]]
- if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Dependencies','Class guide','Reference model']]]
- if(area==='Evidence')return [['From systems',[...(admin?['Sources']:[]),'Observations']],['Conversations',['Feedback','From people','Interviews']]]
+ if(area==='Map')return [['',['Explore','Organization','Relationships']]]
+ if(area==='Knowledge')return [['',['Library','Articles','Glossary','Quality','Class guide','Reference model']]]
+ if(area==='Evidence')return [['From systems',[...(admin?['Sources']:[]),'Observations']],['Conversations',['Feedback','From people']]]
  return area==='Settings'&&!admin||!PAGES[area]?[]:[['',PAGES[area]()]]
 }
 const openPage=(area,page)=>['Map','Knowledge'].includes(area)?show(area,{page}):area==='Inventory'?show(area,page):show(page)
-const EARLIER={Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates'}
+const EARLIER={Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates',Interviews:'Observations',Portfolio:'Services'}
 const MOVED={
- Map:{Reconciliation:'Duplicates',Activity:'Activity',Agents:'Agents'},
+ Map:{Portfolio:'Services',Reconciliation:'Duplicates',Activity:'Activity',Agents:'Agents'},
  Inventory:{Discovery:'Discovery',Classes:'Classes','Field sources':'Field sources'},
- Knowledge:{'Service ownership':'Responsibilities',Portability:'Import and export',Graph:'Map'},
+ Knowledge:{Dependencies:'Explore','Service ownership':'Responsibilities',Portability:'Import and export',Graph:'Map'},
 }
 // Finds the place for a link. Earlier names keep working, also from the browser's history.
 function place(next,focus){
@@ -353,6 +352,7 @@ function place(next,focus){
  const page=typeof focus==='string'?focus:focus?.page,admin=myRole==='administrator'
  if(next==='Inventory'&&page==='Guide')return {area:'Knowledge',focus:{page:'Class guide'}}
  const moved=MOVED[next]?.[page]
+ for(const area of ['Inventory','Map','Knowledge'])if(groupsOf(area)[0][1].includes(next))return {area,focus:area==='Inventory'?next:{...(typeof focus==='object'?focus:{}),page:next}}
  // Someone who is no administrator still reads classes, field sources and agents through a link.
  if(moved&&(admin||!PAGES.Settings().includes(moved)||moved==='Activity'))return place(moved)
  if(!admin&&['Classes','Field sources'].includes(next))return {area:'Inventory',focus:next}
@@ -431,6 +431,8 @@ function remember(to,next,focus,filter){
 }
 function show(next,focus,filter){
  if(!leaveArticle())return
+ // An earlier address: what a CI needs and what needs it stands on its own page now.
+ if(next==='Knowledge'&&focus?.item)return show('Inventory','Items',focus.item)
  const to=place(next,focus)
  // Nothing typed, so nothing can be lost: the next page comes from the new version.
  if(!$('#fresh').hidden&&!typed){
@@ -1544,6 +1546,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(life(o)!=='retired'){const deep=card('Every step, in layers','','what it needs and affects');deep.ontoggle=()=>{if(deep.open&&!deep.loaded){deep.loaded=true;layersView(add(deep,'div'),id,ref=>show('Inventory','Items',ref),async(into,path,draw)=>{try{draw(await api(path))}catch(e){add(into,'p',e.message)}})}}}
   portsOf(grid,d,id)
   saidBox(said,id)
+  if(cat==='Service'){const says=card('What it promises','','outcome, support, how critical');says.ontoggle=()=>{if(says.open&&!says.loaded){says.loaded=true;graphView(add(says,'div'),{page:'Promises',key:'item:'+id,bare:true})}}}
   box=card('Knowledge','knowledge');const written=add(box.firstChild,'small','','inside')
   const before=box.children.length
   contextDocs(box,d,docs,'item',id)
@@ -1876,14 +1879,14 @@ async function knowledgeView(focus){
   if(!leaveArticle())return
   body.replaceChildren()
   if(!focus?.bare&&!bare&&root.isConnected)markPage(name)
-  if(['Articles','Quality','Dependencies','Service ownership'].includes(name))articleSpace(body,name,focus)
+  if(['Articles','Quality','Service ownership'].includes(name))articleSpace(body,name,focus)
   else if(name==='Library')librariesView(add(body,'section'),library,focus)
   else if(name==='Reference model')model()
   else if(name==='Glossary')glossary(body,focus?.term)
   else if(name==='Portability')portability()
   else inventoryView('Guide','','',body)
  }
- page(focus?.page|| (focus?.article?'Articles':focus?.item?'Dependencies':'Library'))
+ page(focus?.page|| (focus?.article?'Articles':'Library'))
  focus=null
 }
 buildMenu()

@@ -7,7 +7,6 @@ async function graphView(parent,focus={}){
  if(!root.isConnected)return
  const {nodes,edges}=g, entries=Object.entries(nodes),records=Object.values(g.records||{})
  const active=entries.filter(([,n])=>n.active!==false)
- const services=active.filter(([,n])=>n.service)
  const name=k=>nodes[k]?.name||'Unavailable'
  const label=k=>(nodes['class:'+nodes[k]?.category]?.name||nodes[k]?.kind)+' · '+name(k)
  const status=add(root,'p',focus.notice||'','good'),body=add(root,'section')
@@ -19,7 +18,7 @@ async function graphView(parent,focus={}){
   page=p;body.replaceChildren()
   if(!focus.bare&&body.isConnected)markPage(p)
   if(p==='Explore')explore(key)
-  else if(p==='Portfolio')portfolio()
+  else if(p==='Promises')promises(key)
   else if(p==='Activity')activity()
   else if(p==='Reconciliation')reconcile()
   else manage(p)
@@ -77,19 +76,12 @@ async function graphView(parent,focus={}){
   for(const [title,value] of [['Outcome',p.outcome],['Commitment',p.commitment],['Support',p.support]])if(value)add(box,'p',title+' · '+value)
   details(box,p)
  }
- function portfolio(){
-  const row=add(body,'div','','tools')
-  if(g.manager)button(row,'Manage offerings',()=>show('Knowledge',{page:'Service ownership'}))
-  button(row,'Open services',()=>show('Inventory','Services'))
-  if(!services.length)add(body,'p','Create a service in Inventory first.')
-  for(const [key,n] of services){
-   const box=panel(body,(n.parent_service?name(n.parent_service)+' / ':'')+n.name)
-   if(n.portfolio)profile(box,n.portfolio)
-   else add(box,'p','No reviewed commitments yet.')
-   for(const e of edges.filter(e=>e.target===key&&e.record))add(box,'p',name(e.source)+' · '+e.relation)
-   jump(box,key)
-   if(g.manager)form(panel(box,'Edit portfolio'), 'portfolio',records.find(r=>r.active&&r.type==='portfolio'&&r.target===key)||{target:key})
-  }
+ // What one service promises. It stands on the page of that service.
+ function promises(key){
+  const n=nodes[key];if(!n)return
+  if(n.portfolio)profile(body,n.portfolio);else add(body,'p','Nobody wrote down yet what this service promises.')
+  for(const e of edges.filter(e=>e.target===key&&e.record))add(body,'p',name(e.source)+' · '+e.relation)
+  if(g.manager){form(panel(body,n.portfolio?'Change it':'Write it down'),'portfolio',records.find(r=>r.active&&r.type==='portfolio'&&r.target===key)||{target:key});button(add(body,'div','','tools'),'Manage offerings',()=>show('Responsibilities'))}
  }
  function title(r){
   if(r.type==='entity')return r.kind+' · '+r.name
