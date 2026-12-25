@@ -6,7 +6,9 @@ const SIGNS={Service:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10
 const signOf=(g,key)=>{const line=g.nodes[key]?.line||[];return SIGNS[line.find(x=>SIGNS[x])]||SIGNS.Compute}
 
 // A small sign with its words. A sign alone would have to be guessed.
-const TELLS={stops:'M10 3v5M10 8H4.500v3M10 8h5.500v3M3 11h3v3.500H3zM14 11h3v3.500h-3z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
+const TELLS={device:'M4 4.500h12v7H4zM10 11.500v4M6.500 15.500h7',stops:'M10 3v5M10 8H4.500v3M10 8h5.500v3M3 11h3v3.500H3zM14 11h3v3.500h-3z',opens:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',outages:'M11 2.500L5 11h4.500L9 17.500 15 9h-4.500z'}
+// The device behind a CI, unless its name says so already.
+const deviceOf=(name,all)=>{const n=(all||[]).filter(x=>!x.toLowerCase().includes(name.toLowerCase()));return n.length?n[0]+(n.length>1?' and '+(n.length-1)+' more':''):''}
 function tell(box,kind,words){const el=add(box,'span',words);icon(el,'',TELLS[kind])}
 
 // The addresses of one application. They are facts and no CI, so the box has no light and no thick frame, and each line in it opens a website.
@@ -27,7 +29,7 @@ function layerBoxes(box,layers,o){
    const names=o.opens?[]:webNames(r.opens||[])
    const key='item:'+r.item,b=button(list,'',()=>o.press(key),'box hop');b.dataset.key=key;b.dataset.row=r.rank??''
    icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''))
-   if(r.stops||r.outages||names.length){const told=add(b,'span','','told');if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'))}
+   const device=deviceOf(r.name,r.devices);if(device||r.stops||r.outages||names.length){const told=add(b,'span','','told');if(device)tell(told,'device',device);if(r.stops)tell(told,'stops',r.stops+(r.stops===1?' stops with it':' stop with it'));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'))}
    o.box?.(b,r)
   }
   const show_=()=>{const rows=[...list.children];rows.forEach((b,i)=>b.hidden=!whole&&i>=o.most&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
@@ -66,7 +68,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove()
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
- rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens})
+ rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
  const open=[...rows.values()].filter(r=>webNames(r.opens||[]).length),SITES='Websites and access'
  for(const r of open)rows.set('sites:'+r.item,{item:'sites:'+r.item,name:r.name,effect:r.effect,in:SITES,of:r,most:open.length>1?2:6})

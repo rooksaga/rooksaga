@@ -318,6 +318,16 @@ def for_item(db, tenant, state, key, boss, me=None):
     return dict(devices=devices,earlier=sorted(ended,key=lambda d:d["until"],reverse=True),contracts=covers)
 
 
+def behind(everything, used):
+    """What each item is made of, for its box on the map: maker and model of the device, or its name. Everybody sees these two."""
+    result = {}
+    for key,steps in used.items():
+        a = everything.get(key,{})
+        if steps[-1]["item"] and a.get("type") == "asset" and a["state"] not in GONE:
+            result.setdefault(steps[-1]["item"],[]).append(" ".join(x for x in (agreed("maker",a["maker"]) or a["maker"],a["called"]) if x) if a["called"] else a["name"])
+    return {k:sorted(v,key=str.casefold) for k,v in result.items()}
+
+
 # Things one can touch. A machine that runs on another one, a network or a program is not one of them.
 TOUCH = {"Network device":"Network device","Storage system":"Storage","Host":"Computer","Connected device":"Sensor or controller"}
 

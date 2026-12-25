@@ -85,12 +85,12 @@ def in_order(found):
     return [dict(name=name,group=GROUPS.get(name,"other"),rows=found[name]) for name in ORDER if name in found]
 
 
-def landscape(state, outages=None, opens=None):
-    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately and where people open it."""
+def landscape(state, outages=None, opens=None, devices=None):
+    """Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it and which device it is."""
     found, stops = {}, hanging(state)
     for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
         if not retired(state,key):
-            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[])))
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[])))
     return in_order(found)
 
 
@@ -138,7 +138,7 @@ def hanging(state):
     return count
 
 
-def layers(state, ref, way, outages=None, opens=None):
+def layers(state, ref, way, outages=None, opens=None, devices=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items = state["item"]
     if way == "affects":
@@ -157,7 +157,7 @@ def layers(state, ref, way, outages=None, opens=None):
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
     order, stops = {"yes":0,"unclear":1,"no":2}, hanging(state)
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]))
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
@@ -171,12 +171,13 @@ def register_impact(app, identity, connect):
     from inventory import snapshot
     from dots import opened, stored
     from outages import often
+    from owned import behind, records, uses
 
     @app.get("/inventory/landscape")
     def everything(user=Depends(identity)):
         with connect() as db:
             state = snapshot(db,user.tenant)
-            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant))))
+            return dict(layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(records(db,user.tenant),uses(db,user.tenant))))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -190,6 +191,7 @@ def register_impact(app, identity, connect):
     def around(ref:str,way:Literal["needs","affects"]="needs",user=Depends(identity)):
         with connect() as db:
             state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
+            devices = behind(records(db,user.tenant),uses(db,user.tenant))
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
-        return layers(state,ref,way,outages,opened(state,facts))
+        return layers(state,ref,way,outages,opened(state,facts),devices)

@@ -24,7 +24,7 @@ async function hangsOn(box,id,name,states,o={}){
  const of=(x,effect)=>x.layers.flatMap(l=>l.rows.filter(r=>r.effect===effect)),stops=of(up,'yes'),go=o.go||(r=>show('Inventory','Items',r.item)),open=(into,r,look='quiet')=>button(into,r.name,()=>go(r),look)
  const how=(x,r,below)=>r.path.length===1?(below?name+' '+r.path[0].label+' it':r.path[0].subject===id?name+' '+r.path[0].label+' it':r.path[0].label+' this'):'through '+[...new Set(r.path.flatMap(p=>[p.subject,p.target]))].filter(k=>k!==id&&k!==r.item).map(k=>x.names[k]).join(', ')
  function step(look=''){const el=add(list,'div','','hang '+look);add(el,'i').setAttribute('aria-hidden','true');return add(el,'div')}
- function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',how(x,r,below));if(o.go)addressFold(el,r.opens)}
+ function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.name,r.devices),how(x,r,below)].filter(Boolean).join(' · '));if(o.go)addressFold(el,r.opens)}
  function layer(x,l,below,total){
   const rows=l.rows.filter(r=>r.effect==='yes')
   if(rows.length<2||rows.length<=3&&total<=5)return rows.forEach(r=>single(x,r,below))
@@ -33,7 +33,7 @@ async function hangsOn(box,id,name,states,o={}){
  }
  for(const l of up.layers)layer(up,l,false,stops.length)
  if(!o.go)for(const r of of(up,'unclear'))single(up,r,false,'open')
- const me=step('me');add(me,'strong',name);o.head?.(me)
+ const me=step('me');add(me,'strong',name);o.head?.(me);const device=deviceOf(name,up.devices);if(device)add(me,'small',device)
  add(me,'small',stops.length?'If it stops, '+stops.length+(stops.length===1?' CI stops':' CIs stop')+' with it.':up.note)
  const needs=of(down,'yes');for(const l of [...down.layers])layer(down,l,true,needs.length)
  if(!needs.length)add(me,'small','What it needs itself is not recorded.','block')

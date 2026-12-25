@@ -14,6 +14,7 @@ Nothing here changes the inventory. The tools are read after each check of a sou
 last reading is older than an hour."""
 from concurrent.futures import ThreadPoolExecutor
 from ipaddress import ip_address, ip_network
+from itertools import product
 import logging
 import threading
 from datetime import datetime, timedelta, timezone
@@ -504,17 +505,25 @@ def connections(state, facts):
         for name,values in own.items():
             for value in values:
                 said.setdefault((name,value),set()).add(key)
+    # A part names its host by several attributes together, such as cluster and node.
+    hosts = {}                                 # everything that parts can sit in, by relationship
+    for to,sign in {(tuple(v["connects"]["to"]),v["connects"]["joined"]) for v in LIST.values() if "joined" in v.get("connects",{})}:
+        for key,own in has.items():
+            for values in product(*(own.get(a,{}) for a in to)):
+                said.setdefault((to,sign.join(map(str,values))),set()).add(key); hosts.setdefault(to,set()).add(key)
     known = {}
     for e in state["relation"].values():
         if e["active"] or e.get("refused"):
             known.setdefault((e["subject"],e["name"]),{})[e["target"]] = e["active"]
     result, ends, ranges = [], set(), nets(has)
-    lives = {}                                 # and the networks that a machine has an address in
+    lives, sits = {}, {}                       # the networks that a machine has an address in, and the hosts that a part sits in
     for name,entry in LIST.items():
         link = entry.get("connects")
         for key,own in has.items() if link else ():
             for full,source in own.get(name,{}).items():
                 value, _, port = full.partition(link["port_after"]) if "port_after" in link else (full,"","")
+                if "joined" in link:
+                    value = str(full).partition(link["before"])[0]
                 # The first attribute that somebody has decides, so a weaker sign never overrules a stronger one.
                 if link.get("inside"):
                     if CATALOG["classes"][link["of"]]["label"] not in parents(state["class"],state["item"][key]["category"]):
@@ -522,11 +531,13 @@ def connections(state, facts):
                     there = around(ranges,value)
                     lives.setdefault(key,set()).update(there)
                 else:
-                    there = [k for k in next((said[a,value] for a in ([link["to"]] if isinstance(link["to"],str) else link["to"]) if (a,value) in said),()) if k != key]
+                    there = [k for k in next((said[a,value] for a in ([tuple(link["to"])] if "joined" in link else [link["to"]] if isinstance(link["to"],str) else link["to"]) if (a,value) in said),()) if k != key]
                 if len(there) > 1 and link.get("within"):
                     there = [k for k in there if set(has[k].get(link["within"],{})) & set(own.get(link["within"],{}))]
                 if len(there) != 1:
                     continue
+                if "joined" in link:
+                    sits.setdefault(key,set()).add(there[0])
                 start, end = (there[0],key) if link.get("starts_there") else (key,there[0])
                 before = known.get((start,link["as"]),{})
                 if "port_after" in link:
@@ -536,8 +547,8 @@ def connections(state, facts):
                     names = ", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "")
                     result.append(dict(subject=start,subject_name=state["item"][start]["name"],target=end,target_name=state["item"][end]["name"],name=link["as"],
                                        label=RELATION_LABELS.get(link["as"],link["as"]),source=source,
-                                       why=names or f"{entry['label']} · {value}",names=names,ask=link.get("ask",""),ports=[int(port)] if port else [],cable="port_after" in link,inside=bool(link.get("inside")),moves=[],
-                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list") and not {"port_after","inside"} & set(link))))
+                                       why=names or f"{entry['label']} · {value}",names=names,ask=link.get("ask",""),ports=[int(port)] if port else [],cable="port_after" in link,inside=bool(link.get("inside")),within=tuple(link["to"]) if "joined" in link else None,moves=[],
+                                       instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list") and not {"port_after","inside","joined"} & set(link))))
     # Something else can be needed besides the switch. An older cable is known by its port, or because cables lead there. That it moved is asked where it was confirmed.
     plugged = {e["subject"] for e in state["relation"].values() if e["active"] and e["name"] == "depends-on" and (e.get("ports") or e["target"] in ends)}
     result = [c for c in result if not (c.pop("cable") and c["subject"] in plugged)]
@@ -547,6 +558,12 @@ def connections(state, facts):
         if c.pop("inside"):
             c["moves"] = sorted(t for t,on in known.get((c["subject"],c["name"]),{}).items() if on and t in networks-lives[c["subject"]])
             c["instead_of"] = sorted(state["item"][t]["name"] for t in c["moves"])
+        # A part sits in one host. In two at once is a mistake that nobody can guess right.
+        host = c.pop("within")
+        if host:
+            c["moves"] = sorted(t for t,on in known.get((c["subject"],c["name"]),{}).items() if on and t in hosts[host]-sits[c["subject"]])
+            c["instead_of"] = sorted(state["item"][t]["name"] for t in c["moves"])
+    result = [c for c in result if not (c["subject"] in sits and c["target"] in sits[c["subject"]] and c["name"] == "part-of" and len(sits[c["subject"]]) > 1)]
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 
 
@@ -582,7 +599,7 @@ def settle(db, user, state, c, accept, target=""):
         for old in [e for e in state["relation"].values() if e["active"] and e["subject"] == c["subject"] and e["name"] == c["name"] and e["target"] != target]:
             say(old["target"],"undo",f"Moved, reported by {c['source']}")
     for old in c["moves"] if accept else ():
-        say(old,"undo",f"Its address is in another network, reported by {c['source']}")
+        say(old,"undo",("Its address is in another network" if c["name"] == "depends-on" else "It sits somewhere else now")+f", reported by {c['source']}")
     if target:
         say(target,reason=f"Said by a person. {c['source']} reports {c['target_name']}")
     if target or not accept:
