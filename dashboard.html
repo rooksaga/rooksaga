@@ -826,7 +826,7 @@ async function appStore(open=''){
     const endpoint=entry(uni?'Address of the console':'Proxmox HTTPS address','','url')
     endpoint.placeholder=uni?'https://192.0.2.1':'https://node.example.org:8006'
     const cluster=entry(uni?'Short name':'Stable cluster alias','')
-    cluster.placeholder='Example: observatory'
+    cluster.placeholder='Example: observatory';keepShort(cluster)
     const token=entry('Token ID','rooksaga@pve!inventory')
     const secret=entry(uni?'API key':'Token secret','','password')
     token.parentElement.hidden=uni
@@ -837,7 +837,6 @@ async function appStore(open=''){
      if(pending)return
      const empty=(uni?[['the address of the console',endpoint],['a short name',cluster],['the API key',secret]]:[['the Proxmox HTTPS address',endpoint],['a cluster alias',cluster],['the token ID',token],['the token secret',secret]]).filter(([,field])=>!field.value.trim())
      if(empty.length){result.textContent='Still missing: '+empty.map(([name])=>name).join(', ')+'.';empty[0][1].focus();return}
-     if(!/^[a-z0-9][a-z0-9_-]*$/.test(cluster.value.trim().toLowerCase())){result.textContent='Use only the letters a to z, numbers, - or _ in the '+(uni?'short name.':'cluster alias.');cluster.focus();return}
      if(!await askFirst('Verify the '+(uni?'key':'token')+' with '+endpoint.value+' and enable this read-only connection?'))return
      pending=true;connect.disabled=true
      try{
@@ -857,7 +856,7 @@ async function appStore(open=''){
       await refresh();status.textContent=answer.message
      }catch(e){result.textContent=e.message}
      finally{pending=false;secret.value='';connect.disabled=false}
-    },'primary')
+    },'primary');connect.before(result)
     const forget=button(card,'Remove this connection',async()=>{
      if(pending||!await askFirst('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? CIs in the inventory stay. Do not use this alias for another cluster later.'))return
      pending=true;forget.disabled=true

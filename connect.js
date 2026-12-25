@@ -1,3 +1,6 @@
+// The short name of a connection from whatever a person types: "Café Mond" becomes "cafe-mond". It is written back into the field, so nothing changes unseen.
+const shortName=text=>text.trim().toLowerCase().replace(/[øöœ]/g,'oe').replace(/[æä]/g,'ae').replace(/å/g,'aa').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9_-]+/g,'-').replace(/^[-_]+|-+$/g,'').slice(0,63).replace(/-+$/,'')
+const keepShort=x=>{x.addEventListener('change',()=>x.value=shortName(x.value));return x}
 // One form for every tool that is asked over the web. The app says in its description which fields it needs.
 function toolForm(card,a,result,refresh,status){
  const entry=(caption,type='text',more='')=>{const label=add(card,'label',caption),x=add(label,'input');x.type=type;x.autocomplete=type==='password'?'new-password':'off';x.spellcheck=false;if(more)add(label,'small',more);return x}
@@ -6,7 +9,7 @@ function toolForm(card,a,result,refresh,status){
  for(const c of saved)add(pick,'option',c.cluster+' · '+c.endpoint+(c.paused?' · paused':'')).value=c.cluster
  pick.parentElement.hidden=!saved.length
  const at=entry('Address of '+a.name,'url');at.placeholder=a.connect.example
- const name=entry('Short name','text','It always stands for the same installation.');name.placeholder='Example: observatory'
+ const name=entry('Short name','text','It always stands for the same installation.');name.placeholder='Example: observatory';keepShort(name)
  const inputs=a.connect.fields.map(f=>[f,entry(f.label,f.secret?'password':'text',f.hint||'')])
  async function send(control,path,body,agreed={}){
   if(control.disabled)return
@@ -28,9 +31,8 @@ function toolForm(card,a,result,refresh,status){
  const go=button(card,'Connect',()=>{
   const need=[['the address',at],['a short name',name],...inputs.filter(([f])=>!f.optional).map(([f,x])=>['the '+(/^[A-Z][a-z]/.test(f.label)?f.label[0].toLowerCase()+f.label.slice(1):f.label),x])].filter(([,x])=>!x.value.trim())
   if(need.length){result.textContent='Still missing: '+need.map(([n])=>n).join(', ')+'.';need[0][1].focus();return}
-  if(!/^[a-z0-9][a-z0-9_-]*$/.test(name.value.trim().toLowerCase())){result.textContent='Use only the letters a to z, numbers, - or _ in the short name.';name.focus();return}
   return send(go,'connect',{endpoint:at.value,cluster:name.value,replace:!!pick.value,...Object.fromEntries(inputs.map(([f,x])=>[f.key,x.value]))})
- },'primary')
+ },'primary');go.before(result)
  const pause=button(card,'Pause this connection',()=>send(pause,'connection',{cluster:pick.value,action:old().paused?'resume':'pause'}))
  const forget=button(card,'Remove this connection',async()=>{if(await askFirst('Forget the address and sign-in of '+pick.value+'? CIs in the inventory stay.'))send(forget,'connection',{cluster:pick.value,action:'disconnect'})})
  pick.onchange=()=>{
