@@ -48,7 +48,7 @@ function keyFacts(card,id,o,lead,where){
   list.replaceChildren()
   if(where?.name){
    const one=add(list,'div');add(one,'dt','Location');const dd=add(one,'dd',where.name)
-   if(where.through){const by=add(dd,'small','through ');button(by,where.through,where.open,'link')}
+   if(where.through){const by=add(dd,'small','through ');button(by,where.through,where.open,'quiet')}
   }
   for(const k of lead){
    const v=o.resolved?.[k],rows=told.filter(f=>f.attribute===k),has=v&&v.value!==null&&v.value!==undefined,text=has?measure.apart(k,v.facts.map(f=>f.value))(v.value):[...new Set(factValues(rows))].join(', ')
