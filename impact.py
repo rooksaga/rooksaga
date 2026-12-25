@@ -67,9 +67,31 @@ def impact(state, ref):
                 affected=affected,unclear=[result(key,path) for key,path in unclear.items()])
 
 
-# From what people want down to what it stands on. An empty layer is not filled with guesses.
-LAYERS = [("Business services",{"Business service"}),("Offerings",{"service-offering"}),("Technical services",{"Service"}),("Websites and access",{"Delivery"}),
-          ("Applications",{"Software"}),("Machines",{"Compute"}),("Parts inside of machines",{"Hardware component"}),("Network",{"Network"})]
+# From what people want down to what it stands on: the order in which architects draw, too. The group gives a layer its colour.
+# An empty layer is not filled with guesses. The first layer that fits counts, so what runs on a machine stands above the machines.
+LAYERS = [("Business services",{"Business service"},"use"),("Offerings",{"service-offering"},"use"),("Technical services",{"Service"},"use"),
+          ("Websites and access",{"Delivery"},"program"),("Applications",{"Software"},"program"),("Virtual machines",{"Virtual machine","Container"},"machine"),
+          ("Machines",{"Compute"},"machine"),("Parts inside of machines",{"Hardware component"},"machine"),("Network",{"Network"},"network")]
+ORDER, GROUPS = [name for name,_,_ in LAYERS]+["Other"], {name:group for name,_,group in LAYERS}
+
+
+def layer_of(state, category):
+    line = set(parents(state["class"],category))
+    return next((name for name,classes,_ in LAYERS if classes & line),"Other")
+
+
+def in_order(found):
+    """Layers from the top to the bottom, without the empty ones."""
+    return [dict(name=name,group=GROUPS.get(name,"other"),rows=found[name]) for name in ORDER if name in found]
+
+
+def landscape(state, outages=None):
+    """Everything in use, once, in its layer, with how many stop with it and how often it was out of service lately."""
+    found, stops = {}, hanging(state)
+    for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
+        if not retired(state,key):
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0)))
+    return in_order(found)
 
 
 def needs(state, ref):
@@ -101,25 +123,22 @@ def needs(state, ref):
     return {k:p for k,p in paths.items() if k != ref}, unclear, {k:p for k,p in helped if k not in paths and k not in unclear}
 
 
-def pillars(state, most=5):
-    """What most others hang on, with the number of CIs that stop with it. A CI under which only one other stands is no pillar."""
-    items, above = state["item"], {}
+def hanging(state):
+    """How many CIs stop with each one, directly or through others."""
+    above, count = {}, {}
     for edge in state["relation"].values():
         if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["subject"]):
             above.setdefault(edge["target"],set()).add(edge["subject"])
-    rows = []
     for ref in above:
-        if ref in items and not retired(state,ref):
-            found, queue = {ref}, [ref]
-            for key in queue:
-                new = above.get(key,set())-found
-                found |= new; queue += new
-            if len(found) > 2:
-                rows.append(dict(item=ref,name=items[ref]["name"],category=items[ref]["category"],count=len(found)-1))
-    return sorted(rows,key=lambda r:(-r["count"],r["name"].casefold(),r["item"]))[:most]
+        found, queue = {ref}, [ref]
+        for key in queue:
+            new = above.get(key,set())-found
+            found |= new; queue += new
+        count[ref] = len(found)-1
+    return count
 
 
-def layers(state, ref, way):
+def layers(state, ref, way, outages=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items = state["item"]
     if way == "affects":
@@ -136,22 +155,26 @@ def layers(state, ref, way):
         note = "What it needs, as far as confirmed links say so." if any(r["effect"] == "yes" for r in rows) else "No confirmed link says what it needs. That is not proof that it needs nothing."
     found = {}
     for r in rows:
-        line = list(parents(state["class"],r["category"]))
-        found.setdefault(next((name for name,classes in LAYERS if classes & set(line)),"Other"),[]).append(r)
-    order = {"yes":0,"unclear":1,"no":2}
+        found.setdefault(layer_of(state,r["category"]),[]).append(r)
+    order, stops = {"yes":0,"unclear":1,"no":2}, hanging(state)
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0))
+    for r in rows:
+        r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
     return dict(item=ref,name=items[ref]["name"],way=way,note=note,revision=state["revision"],names=names,
-                layers=[dict(name=name,rows=sorted(found[name],key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"]))) for name in [*(n for n,_ in LAYERS),"Other"] if name in found])
+                layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref),
+                layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 
 
 def register_impact(app, identity, connect):
     from fastapi import Depends, HTTPException
     from inventory import snapshot
+    from outages import often
 
-    @app.get("/inventory/pillars")
-    def hold(user=Depends(identity)):
+    @app.get("/inventory/landscape")
+    def everything(user=Depends(identity)):
         with connect() as db:
-            return pillars(snapshot(db,user.tenant))
+            return dict(layers=landscape(snapshot(db,user.tenant),often(db,user.tenant)))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -164,7 +187,7 @@ def register_impact(app, identity, connect):
     @app.get("/inventory/layers/{ref}")
     def around(ref:str,way:Literal["needs","affects"]="needs",user=Depends(identity)):
         with connect() as db:
-            state = snapshot(db,user.tenant)
+            state, outages = snapshot(db,user.tenant), often(db,user.tenant)
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
-        return layers(state,ref,way)
+        return layers(state,ref,way,outages)

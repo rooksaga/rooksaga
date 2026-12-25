@@ -10,6 +10,7 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:nobody", APP_STORE
                   ACCOUNTS=json.dumps({"guide":dict(tenant=tenant,token=token,role="administrator"),
                                        "visitor":dict(tenant=tenant,token=token,role="reader"),
                                        "guest":dict(tenant="other-"+tenant,token=token,role="administrator")}))
+import impact
 from api import app
 client = TestClient(app)
 client.auth = ("guide",token)
@@ -68,14 +69,16 @@ assert names(ask(album)["affected"]) == ["Booking"]
 def around(ref, way, code=200):
     r = client.get(f"/inventory/layers/{ref}?way={way}"); assert r.status_code == code, r.text
     return {l["name"]:[(x["name"],x["effect"]) for x in l["rows"]] for l in r.json()["layers"]} if code == 200 else None
-assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Machines":[("Gallery machine","yes"),("Rack host","yes")],"Network":[("Dome network","unclear")]}, around(booking,"needs")
+assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")],"Network":[("Dome network","unclear")]}, around(booking,"needs")
 assert ("Helper","no") in around(album,"needs")["Applications"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
-assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Applications":[("Front door","unclear")],"Machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
+assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
 path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Rack host")["path"]
 assert [s["label"] for s in path] == ["depends on","depends on","runs on"]
 assert "not proof" in client.get(f"/inventory/layers/{lonely}?way=needs").json()["note"] and around(lonely,"needs") == {}
-top = client.get("/inventory/pillars").json(); assert top and top == sorted(top,key=lambda r:(-r["count"],r["name"].casefold())) and len(top) <= 5
-assert all(r["count"] == len(ask(r["item"])["affected"]) >= 2 for r in top), top
+every = client.get("/inventory/landscape").json()["layers"]; boxes = {r["name"]:r for l in every for r in l["rows"]}
+assert [l["name"] for l in every] == [n for n in impact.ORDER if n in {l["name"] for l in every}] and len(boxes) == sum(len(l["rows"]) for l in every) and "Old album" not in boxes
+where = {r["name"]:l["name"] for l in every for r in l["rows"]}; assert where["Gallery machine"] == "Virtual machines" and where["Rack host"] == "Machines" and where["Star album"] == "Technical services", where
+assert all(r["stops"] == len(ask(r["item"])["affected"]) for r in boxes.values()) and boxes["Rack host"]["stops"] == 3 and boxes["Rack host"]["outages"] == 0
 around(host,"sideways",422); around("unknown","needs",404)
 # Nothing here may sound like permission to switch something off.
 assert ask(lonely)["status"] == "none recorded" and "not proof" in ask(lonely)["note"] and not ask(lonely)["affected"]

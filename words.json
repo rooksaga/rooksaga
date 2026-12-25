@@ -678,33 +678,39 @@
   "depends on": {
    "asks": "What does it need to work?",
    "says": "{a} needs {b} to work.",
-   "fails": "If {b} fails, {a} fails too."
+   "fails": "If {b} fails, {a} fails too.",
+   "architects": "Architects call this serving. Their arrow points the other way, from {b} to {a}."
   },
   "runs on": {
    "asks": "Where does it run?",
    "says": "{a} is installed on {b} and runs there.",
-   "fails": "If {b} is off, {a} is off too."
+   "fails": "If {b} is off, {a} is off too.",
+   "architects": "Architects call this assignment. Their arrow points the other way, from {b} to {a}."
   },
   "part of": {
    "asks": "What is it a part of?",
    "says": "{a} is a part of {b}.",
-   "fails": "Whether {b} works without {a} is not known."
+   "fails": "Whether {b} works without {a} is not known.",
+   "architects": "Architects call this composition, or aggregation if {a} can also stand without {b}."
   },
   "supports": {
    "asks": "What does it help?",
    "says": "{a} helps {b}.",
-   "fails": "{b} also works without {a}."
+   "fails": "{b} also works without {a}.",
+   "architects": "Architects call this serving, too. They do not say whether {b} works without {a}."
   },
   "routes to": {
    "asks": "Where does it send visitors?",
    "says": "Requests reach {a} first. It passes them on to {b}.",
    "named": "Visitors of {names} reach {a} first. It passes them on to {b}.",
-   "fails": "If {a} fails, nobody gets to {b} this way."
+   "fails": "If {a} fails, nobody gets to {b} this way.",
+   "architects": "Architects call this flow, from {a} to {b}."
   },
   "monitors": {
    "asks": "What does it watch?",
    "says": "{a} watches whether {b} works.",
-   "fails": "If {a} fails, {b} keeps running, but nobody is told about problems."
+   "fails": "If {a} fails, {b} keeps running, but nobody is told about problems.",
+   "architects": "Architects have no word of their own for {a} watching {b}. They draw a plain association."
   }
  }
 }

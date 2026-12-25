@@ -48,6 +48,7 @@
 <script src="/duties.js"></script>
 <script src="/units.js"></script>
 <script src="/detail.js"></script>
+<script src="/layers.js"></script>
 <script src="/walk.js"></script>
 <script src="/map.js"></script>
 <script src="/graph.js"></script>
@@ -1517,7 +1518,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    for(const [key,r] of entries(d.relation))if(r.active&&[r.subject,r.target].includes(id)){
     const link=fold(box,d.item[r.subject].name+' → '+r.label+' → '+d.item[r.target].name+onPort(r))
     add(link,'p',r.reason)
-    inWords(link,r.label,d.item[r.subject].name,d.item[r.target].name)
+    inWords(link,r.label,d.item[r.subject].name,d.item[r.target].name);architects(link,r.label,d.item[r.subject].name,d.item[r.target].name)
     if(Object.hasOwn(d.relations,r.label))explain(link,d.relations[r.label])
     feedbackButton(link,'relation',key,r.revision)
     if(admin)save(link,'Undo relationship',()=>({kind:'relation',action:'undo',subject:r.subject,target:r.target,name:r.name,reason:r.reason}))

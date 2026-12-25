@@ -255,6 +255,7 @@
 !detail.js
 !map.js
 !walk.js
+!layers.js
 !reconcile.py
 !apps/proxmox/__init__.py
 !apps/proxmox/manifest.json

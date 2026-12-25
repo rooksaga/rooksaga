@@ -62,13 +62,6 @@ async function graphView(parent,focus={}){
      form(review,'verification',{...previous,name:edge.relation,source:edge.source,target:edge.target,basis:edge.basis})
     }
    },
-   async reload(){
-    const graph=await api('/graph/manage')
-    if(!root.isConnected)return
-    parent.replaceChildren()
-    await graphView(parent,{page:'Explore',graph})
-    parent.querySelector('[data-pick="tool:refresh"]')?.focus({preventScroll:true})
-   },
   })
  }
  function profile(box,p){
