@@ -1063,12 +1063,30 @@ async function publishing(b){
  for(const x of [one,two])await p.evaluate(async id=>{const a=await api(docsURL+'/'+id);await api(docsURL,{article:a.article,revision:a.revision,title:a.title,markdown:a.markdown,links:a.links,status:'archived',note:'Archived',steward:a.steward})},x.article)
  await p.context().close()
 }
+// A contract that needs a decision is answered on its task. The task says what to do, and the answer ends it.
+async function goesOn(b){
+ const p=await open(b,'desk'),on=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10),made=[]
+ await p.route('**/tasks',async r=>{if(r.request().method()!=='GET')return r.continue();const a=await r.fetch(),d=await a.json();await r.fulfill({response:a,json:{...d,tasks:d.tasks.filter(t=>/^Dome (news|line)/.test(t.title))}})})
+ for(const width of [1280,390]){
+  const name='Dome news '+width,save=(name,v)=>p.evaluate(async x=>api('/owned/contracts',{name:x[0],provider:'Pigeon Post',renewal:'automatic',party:(await api(docsURL)).me||null,...x[1]}),[name,v])
+  made.push(name,'Dome line '+width);await save(name,{renews_on:on(10),renew_months:12});await save('Dome line '+width,{renews_on:on(3),renew_months:1})
+  await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
+  const card=p.locator('main article:has(h2:text-is("'+name+'"))'),keep=card.locator('button:text-is("Keep it for another year")');await keep.waitFor().catch(()=>say('Contract task '+width,'has no button that answers it'))
+  if(!/cancel it with Pigeon Post/.test(await card.innerText()))say('Contract task '+width,'does not say how it ends')
+  if(await p.locator('main:has-text("Dome line")').count())say('Contract task '+width,'asks about a contract that renews every month')
+  for(const x of await p.evaluate(look))say('Contract task '+width,x)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/keep-'+width+'.png'})
+  await keep.click();await p.locator('[role=status]:has-text("“'+name+'” goes on")').waitFor().catch(()=>say('Contract task '+width,'does not say that it goes on'));await card.waitFor({state:'detached'}).catch(()=>say('Contract task '+width,'stays after the answer'))
+ }
+ await p.evaluate(async names=>{for(const c of (await api('/owned')).contracts.filter(c=>names.includes(c.name)))await api('/owned/contracts',{name:c.name,provider:c.provider,renewal:'none',state:'ended',record:c.record,revision:c.revision})},made)
+ await p.context().close()
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await gone(b);await publishing(b);await goesOn(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

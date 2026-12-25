@@ -160,7 +160,10 @@ async function tasksView(root,note='',choice={}){
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||t.keeps||['feedback','owned','restore'].includes(t.kind)
   if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
-  else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
+  else if(t.kind==='owned'&&t.goes_on&&isAdmin()){
+   button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
+   button(row,'Open it',()=>openTask(t,d.manager))
+  }else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only editors and administrators can open drafts.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return

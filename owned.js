@@ -272,7 +272,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   add(box,'p',c.pays.length?(c.kind==='support'?'Covers · ':'Pays for · ')+c.pays.map(p=>p.name||'something that is not there any more').join(', '):'Nobody said yet what it '+(c.kind==='support'?'covers.':'pays for.'));affected(box,c)
   if(c.cost)add(box,'p',money(c.cost.year,c.cost.currency)+' per year · '+money(c.cost.month,c.cost.currency)+' per month'+(c.usage_based?' · plus a part that varies with use':''))
   else if(d.manager||c.amount!=null)add(box,'p',c.amount!=null?money(c.amount,c.currency)+' once'+(c.usage_based?' · plus a part that varies with use':''):c.usage_based?'The cost varies with use.':'No price recorded.')
-  for(const x of c.dates)add(box,'p',x.what+' · '+when(x.on),away(x.on)<0?'tag':'')
+  for(const x of c.dates)add(box,'p',x.what+(c.renew_months===1&&x.what==='Renews by itself'?' every month, so you can cancel it any month':'')+' · '+when(x.on),away(x.on)<0?'tag':'')
   if(c.responsible)add(box,'p','Responsible · '+c.responsible)
   helpBox(box,c.helps)
   if(c.usage)usageOf(box,c)
@@ -284,9 +284,9 @@ async function ownedView(root,page,inventory,opened='',note=''){
   for(const [k,t] of [['website','Customer page'],['document','Document']])if(c[k]){const l=add(box,'a',t);l.href=c[k];l.target='_blank';l.rel='noopener noreferrer';box.append(' ')}
   add(box,'small','Last confirmed '+date(c.confirmed))
   if(!d.manager)return
-  if(c.state==='active'&&c.renews_on&&c.renew_months){
+  if(c.goes_on){
    const said=alertIn(box)
-   button(box,'It goes on for another '+d.periods[c.renew_months],run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
+   button(box,c.goes_on,run(box,said,async()=>{await api('/owned/contracts/'+c.record+'/keep',{revision:c.revision});await again('The next renewal moved. Nothing was renewed or paid from here.',c.record)}))
   }
  }
  // One device or one contract has a page of its own, with its name as the title. Back returns to where the person came from.
