@@ -3,7 +3,7 @@
 // How everything is, asked once for all CIs and kept for half a minute, for the line and for the drawing.
 const mapNow=(()=>{
  let at=0,last=null
- return slow=>{if(!last||slow||Date.now()-at>3e4){at=Date.now();const mine=last=api('/live/states'+(slow?'?slow=true':'')).then(d=>({...d,of:new Map(Object.entries(d.states).map(([k,x])=>[k,{...x,calm:x.state==='working'||x.rests,says:x.sure?x.says:x.rests?'Resting':HOW[x.state]||'Not known'}]))}));mine.catch(()=>{if(last===mine)last=null})}return last}
+ return slow=>{if(!last||slow||Date.now()-at>3e4){at=Date.now();const mine=last=api('/live/states'+(slow?'?slow=true':'')).then(d=>({...d,of:new Map(Object.entries(d.states).map(([k,x])=>[k,{...x,calm:x.state==='working'||x.rests,state:x.rests?'off':x.state,says:x.sure?x.says:x.rests?'Resting':HOW[x.state]||'Not known'}]))}));mine.catch(()=>{if(last===mine)last=null})}return last}
 })()
 // What was asked, when, and which tool waits for a press.
 function askedNow(box,d,again){

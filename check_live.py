@@ -132,6 +132,11 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
     for _ in range(4):
         call("GET","/live/states")
     assert len(asked) == 3 and rows() == began
+    # What is put away may stand still, and that is no fault.
+    with_life = inventory.lifecycle
+    with patch.object(inventory,"lifecycle",lambda item:"archived" if item["name"] == "Dome host" else with_life(item)):
+        live._kept.clear(); assert call("GET","/live/states")["states"][host]["rests"]
+    live._kept.clear()
     # A tool that took long waits for a press.
     live._took[tenant,"node64",""] = 9; late = call("GET","/live/states"); assert late["held"] == [live.LABELS["node64"]] and late["states"][host]["state"] == "working"
     assert call("GET","/live/states?slow=true")["states"][host]["state"] == "problem"; live._took.clear()

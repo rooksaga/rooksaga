@@ -271,7 +271,10 @@ def whole(tenant, state, keys, source, more=None):
 
 def states(tenant, state, asked, more=None):
     """How every CI is, for the map. Each tool is asked once about everything. What no tool answers for gets a conclusion."""
+    from inventory import lifecycle
     more = more or {}
+    # What is put away or being worked on is allowed to stand still.
+    still = lambda k:lifecycle(state["item"][k]) in ("planned","dormant","archived") or bool(state["item"][k].get("window"))
     keys, said, failed, at = [k for k in state["item"] if machine(state,k)], {}, [], datetime.now(timezone.utc)
 
     def one(source):
@@ -286,7 +289,7 @@ def states(tenant, state, asked, more=None):
                         said.setdefault(k,[]).append(hours.compared(state,k,a,runs=hours.awake(answers)))
     # The worst answer leads, as on the page of the CI.
     lead = {k:min(rows,key=lambda a:("problem","warning","off","working").index(a["state"])) for k,rows in said.items()}
-    result = {k:dict(state=a["state"],says=a["says"],rests=bool(a["state"] == "off" and a.get("planned"))) for k,a in lead.items()}
+    result = {k:dict(state=a["state"],says=a["says"],rests=bool(a["state"] == "off" and a.get("planned") or a["state"] in ("off","problem") and still(k))) for k,a in lead.items()}
     for ref in state["item"]:
         needs = hours.needed(state,ref)[1:] if ref not in lead else ()
         found = concluded(state,ref,[dict(item=None,around=[dict(a,item=k,needed=True) for k in needs for a in said.get(k,())])]) if needs else None
