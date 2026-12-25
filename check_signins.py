@@ -118,4 +118,6 @@ with opened, names, later, answer:
     with connect() as db: assert "booking.example.org" in signins.known(db,tenant)
 # Paused or removed: nothing is suggested, and the token is gone.
 store("connection",cluster="club",action="disconnect"); assert authentik.connections() == {} and call("GET","/inventory/applications")["nowhere"] == []
+# Rooksaga works without this connection, and its page says so. A token that expires would get a new key.
+ways = " ".join(t for _,t in authentik.manifest["about"]["steps"]); assert all(w in ways for w in ("an extra","Switch off Expiring","Can view Application")), ways
 server.shutdown(); print("PASS signins")

@@ -31,6 +31,7 @@ A passed test uses the same rules as the real sign-in. It cannot see whether a p
        OIDC_CLIENT_SECRET=replace-via-secret-store
        OIDC_READER_GROUP=visitors
        OIDC_REVIEWER_GROUP=observers
+       OIDC_EDITOR_GROUP=keepers
        OIDC_ADMIN_GROUP=board
        OIDC_AGENT_GROUP=robots
        OIDC_TENANT=club
@@ -55,7 +56,7 @@ The provider's groups decide what a person can do. Set at least one group. Leave
 - No matching group means no access. The same applies to a missing or malformed group list.
 - Administrators need OIDC_TENANT and APP_STORE_TENANT to be the same organization.
 - The exact account in APP_STORE_ADMIN is always an administrator, without any group. Keep it as the way back in when groups are wrong. Remove its access by changing that setting.
-- The role Editor has no field in the sign-in settings. Give it to a group for access on the page Users and groups. The list of addresses that an editor may use is in editing.py. Everything that is not named there stays with administrators.
+- A server that was installed before the role Editor existed has a compose file without OIDC_EDITOR_GROUP. Enter the group in the App Store instead, or copy the new compose file to the host. The list of addresses that an editor may use is in editing.py. Everything that is not named there stays with administrators.
 - Any provider that sends group names in a groups list works.
 
 With Basic sign-in each account in ACCOUNTS names its role instead: reader, reviewer, editor, administrator or agent.

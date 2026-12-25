@@ -887,11 +887,55 @@ Such a website stays without a machine, until a CI has this name.
 Reads which applications people sign in to, once a day, only names and web addresses.
 It has no part in signing in to Rooksaga. That is set up separately, see SSO.md.
 
-1. Under Directory, Roles create a role and give it the global permission “Can view
-   Application”, and nothing else.
-2. Under Directory, Users choose New Service Account. Put it into a group with this role.
-3. Under Directory, Tokens and App passwords create a token for it with the intent API
-   Token. Enter it here with the address that people see when they sign in.
+This connection is an extra. Without it Rooksaga works the same, and you connect each
+application with the sign-in yourself.
+
+1. **A role that may only look.** In the admin interface open Directory, Roles, New Role
+   and call it `Rooksaga view only`. Open it, then Permissions, Assigned global
+   permissions, Assign permission. Choose “Can view Application”, and nothing else.
+2. **An account for Rooksaga.** Open Directory, Users, New User, Service Account and call
+   it `rooksaga`. Switch off Create group and Expiring. The password that Authentik shows
+   is not needed. Open the account, then Roles, Add to existing role, and choose the role.
+3. **Its token.** Open Directory, Tokens and App passwords, Create. Enter `rooksaga-view`
+   as the identifier, the account as the user and API Token as the intent. Switch off
+   Expiring: Authentik gives a token that expires a new key, and Rooksaga could no longer
+   read. Save, and copy the key with the copy button in the list.
+4. **Connect it.** Enter the key here with the address that people see when they sign in.
+
+If you set up Authentik with files, this blueprint does steps 1 to 3. It contains no key.
+Authentik makes one, and you copy it from the list as in step 3.
+
+```yaml
+version: 1
+metadata:
+  name: Rooksaga view only
+entries:
+  - model: authentik_rbac.role
+    id: role
+    identifiers:
+      name: Rooksaga view only
+    attrs:
+      permissions:
+        - authentik_core.view_application
+  - model: authentik_core.user
+    id: account
+    identifiers:
+      username: rooksaga
+    attrs:
+      name: Rooksaga view only
+      type: service_account
+      path: services
+      roles:
+        - !KeyOf role
+  - model: authentik_core.token
+    identifiers:
+      identifier: rooksaga-view
+    attrs:
+      user: !KeyOf account
+      intent: api
+      expiring: false
+      description: Rooksaga reads the list of applications.
+```
 
 It needs Authentik 2026.11 or newer. An older one shows such an account only its own
 applications, and Rooksaga says so. A full administrator token is never needed.

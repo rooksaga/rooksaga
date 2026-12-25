@@ -27,7 +27,7 @@ log = logging.getLogger("rooksaga.sign_in")
 
 
 FIELDS = ("ORIGIN", "ISSUER", "CLIENT_ID", "CLIENT_SECRET", "READER_GROUP", "REVIEWER_GROUP",
-          "ADMIN_GROUP", "AGENT_GROUP")
+          "EDITOR_GROUP", "ADMIN_GROUP", "AGENT_GROUP")
 
 
 def store_path():
@@ -84,7 +84,8 @@ def role_groups(values=None):
     """Read which provider group grants which role."""
     values = current() if values is None else values
     names = {role: values.get(key + "_GROUP", "") for role, key in (
-        ("agent", "AGENT"), ("administrator", "ADMIN"), ("reviewer", "REVIEWER"), ("reader", "READER"))}
+        ("agent", "AGENT"), ("administrator", "ADMIN"), ("editor", "EDITOR"), ("reviewer", "REVIEWER"),
+        ("reader", "READER"))}
     # The original single setting keeps its meaning: its members can review.
     original = values.get("GROUP", "")
     if original and names["reviewer"]:

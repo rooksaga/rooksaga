@@ -39,7 +39,7 @@ WAYS = {"encrypted":".tar.age","open":"-not-encrypted.tar.gz","open-with-passwor
 # Who is signed in at this moment is no knowledge. Everybody signs in again after a restore.
 LEFT_OUT = {"schema_versions","login_session"}
 SETTINGS = ("APP_STORE_TENANT","APP_STORE_ADMIN","KNOWLEDGE_AGENT","GRAPH_AGENTS","OPENROUTER_API_KEY","NODE64_URL","NODE64_MCP_TOKEN","AUTH_PLUGIN","ACCOUNTS","TZ",
-            *("OIDC_"+n for n in ("ISSUER","ORIGIN","CLIENT_ID","CLIENT_SECRET","GROUP","READER_GROUP","REVIEWER_GROUP","ADMIN_GROUP","AGENT_GROUP","TENANT")))
+            *("OIDC_"+n for n in ("ISSUER","ORIGIN","CLIENT_ID","CLIENT_SECRET","GROUP","READER_GROUP","REVIEWER_GROUP","EDITOR_GROUP","ADMIN_GROUP","AGENT_GROUP","TENANT")))
 HIDDEN = {"ACCOUNTS","OPENROUTER_API_KEY","NODE64_MCP_TOKEN","OIDC_CLIENT_SECRET"}
 SECRET = re.compile(r"AGE-SECRET-KEY-1[A-Z0-9]{58}")
 
