@@ -104,8 +104,9 @@ def candidates(index,name,fields):
             for key,hints in sorted(result.items())}
 
 
-def pairs(nodes,state,skip,limit=250):
-    index=index_inventory(state)
+def pairs(nodes,skip,limit=250):
+    """People, teams, accounts and agents with the same name. Two CIs that look alike are asked about in doubles.py, and only there."""
+    index=defaultdict(set)
     for key,node in nodes.items():
         domain={"Person":"person","user":"person","User account":"account",
                 "Service account":"account","group":"group","Agent":"agent"}.get(node["kind"])
@@ -114,10 +115,9 @@ def pairs(nodes,state,skip,limit=250):
     found={}
     for (field,_),keys in index.items():
         for a,b in combinations(sorted(keys),2):
-            pair=tuple(k if ":" in k else "item:"+k for k in (a,b))
-            if pair in skip or any(nodes[k].get("active") is False for k in pair if k.startswith("item:") and k in nodes):
+            if (a,b) in skip:
                 continue
-            found.setdefault(pair,set()).add(field)
+            found.setdefault((a,b),set()).add(field)
             if len(found)>limit:
                 return list(found.items())[:limit],True
     return list(found.items()),False

@@ -257,17 +257,9 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     post(scan,{},422)
     assert len(state()["source"])==4
     save("item",name="Second scope",category="Host",reason="Watch moon",fields=dict(address="192.0.2.4"))
-    graph=client.get("/graph/manage").json()
-    pair=graph["candidates"][0]
-    assert "IP address" in pair["hints"]
-    review=dict(type="identity",source=pair["source"],target=pair["target"],basis=pair["basis"],
-                authority="Club",evidence="Shared gateway",name="distinct identities",origin="confirmed")
-    post("/graph/records",dict(review,basis=[]),409)
-    post("/graph/records",review)
-    assert not client.get("/graph/manage").json()["candidates"]
+    # Two CIs with one address are no question for the list of people. Where CIs look alike, one page asks, and only for a clear sign.
+    assert client.get("/graph/manage").json()["candidates"]==[] and client.get("/inventory/doubles").json()["pairs"]==[]
     assert len(state()["item"])==5
-    # A saved state reading does not reopen the identity decision made above.
-    assert "item:"+guest in (pair["source"],pair["target"])
     post(url+"install",dict(revision=store()["revision"]))
     link(cfg)
     resources[1].update(status="stopped")
@@ -283,7 +275,6 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert state()["item"][guest]["resolved"]["power_state"]["value"]=="stopped"
     row=post(scan,{})["rows"][1]
     assert row["unchanged"] and row["state"]==row["saved"]
-    assert not client.get("/graph/manage").json()["candidates"]
     # A linked record that is no longer returned is reported, and only complete runs count.
     twin=dict(type="qemu",node="sky",name="Sundial",vmid=140,maxcpu=1,status="running")
     resources.append(twin)

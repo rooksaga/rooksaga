@@ -12,7 +12,7 @@ import leaving
 import owned
 from integrations import manager
 from inventory import RELATION_LABELS, Change, change, parents, retired, snapshot, write
-from reconcile import index_inventory
+from reconcile import KNOWN, LINK_ONLY, index_inventory
 
 SURE = {"serial":"serial number","MAC":"MAC address","uuid":"uuid"}
 # Words that only join a name with its place, as in "Mail on north-box".
@@ -41,10 +41,15 @@ class Look:
                 self.count[k] = self.count.get(k,0)+1
             if e["name"] == "runs-on":
                 self.hosts.setdefault(e["subject"],set()).add(e["target"])
-        self.told = {}
+        self.told, self.listed = {}, {}
         for link in state["link"].values():
             if link.get("target"):
                 self.told[link["target"]] = self.told.get(link["target"],0)+1
+        for ref,link in state["link"].items():
+            s = state["source"].get(ref)
+            # What only leads to a thing or watches it says nothing about how many there are.
+            if link.get("target") and s and s["source"] not in LINK_ONLY and s["source"] not in KNOWN:
+                self.listed.setdefault(link["target"],{}).setdefault(s["source"],set()).add(s.get("instance") or "")
         self.families = {k:list(parents(state["class"],i["category"])) if i["category"] in state["class"] else [i["category"]] for k,i in state["item"].items()}
 
     def name(self, key):
@@ -63,6 +68,12 @@ class Look:
         """Two programs on different machines are two installations."""
         one, two = self.hosts.get(a,set()), self.hosts.get(b,set())
         return bool(one and two and one != two)
+
+    def listed_apart(self, a, b, clear):
+        """One tool lists both, each as a thing of its own. A cloned machine keeps its uuid and is still a second one. Two connections of one
+        tool can see the same thing, such as a phone at two places, but then more than the name is the same."""
+        one, two = self.listed.get(a,{}), self.listed.get(b,{})
+        return any(one[s] & two[s] or not clear for s in one.keys() & two.keys())
 
     def order(self, a, b):
         """(stays, goes). The one that knows more stays: where it runs, what tools report about it, what it is connected with."""
@@ -92,7 +103,7 @@ def pairs(state, apart=(), hints=()):
             if a == b or not look.kin(a,b) or look.copies(a,b):
                 continue
             stays, goes = look.order(a,b)
-            if (goes,stays) in apart or (stays,goes) in apart:
+            if (goes,stays) in apart or (stays,goes) in apart or look.listed_apart(a,b,kind in SURE):
                 continue
             row = found.setdefault((goes,stays),dict(goes=goes,stays=stays,goes_name=look.name(goes),stays_name=look.name(stays),why=[]))
             why = "the same "+SURE[kind] if kind in SURE else "the same name" if look.name(a).casefold() == look.name(b).casefold() else "the same name, without the machine in it" if look.hosts.get(stays) and "Software" in look.families[stays] else "the same words in the name"
@@ -108,7 +119,10 @@ def pairs(state, apart=(), hints=()):
 
 
 def kept(db, tenant):
-    return {(r["old"],r["new"]) for r in db.execute("SELECT DISTINCT old,new FROM kept_apart WHERE tenant=%s",(tenant,))}
+    """What a person said about two things already, on this page or on the older one."""
+    from shared_graph import latest
+    said = {(r["old"],r["new"]) for r in db.execute("SELECT DISTINCT old,new FROM kept_apart WHERE tenant=%s",(tenant,))}
+    return said | {(r["source"][5:],r["target"][5:]) for r in latest(db,tenant).values() if r["type"] == "identity" and r["name"] == "distinct identities" and r["active"] and r["source"].startswith("item:")}
 
 
 def open_pairs(db, tenant, state):
