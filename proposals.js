@@ -61,13 +61,14 @@ async function proposalsView(root,note=''){
 const OPENS='rooksaga_open'
 function linkOpened(){const kept=document.cookie.split('; ').find(c=>c.startsWith(OPENS+'='));if(!kept)return '';document.cookie=OPENS+'=; Max-Age=0; Path=/; Secure; SameSite=Lax';return kept.slice(OPENS.length+1)}
 async function oneDecision(root,key){
+ const headline=text=>{$('main>h1').textContent=text;$('main>.about')?.remove()}
  const box=add(root,'section','','invbox'),tasks=()=>button(add(box,'div','','tools'),'Open My tasks',()=>show('My tasks'))
  let d
  try{d=await api('/waiting/'+encodeURIComponent(key))}catch(e){
   // The link of an assistant can also lead to an article.
   const known=await api(docsURL).catch(()=>null);if(!root.isConnected)return
   if(known?.published.some(a=>a.article===key)){show('Knowledge',{article:key});return}
-  add(box,'h2','Nothing to decide here');add(box,'p',e.message);add(box,'p','It was decided already, or it was suggested to somebody else. You are signed in as '+(profile?.name||'you')+'.','tag');tasks();return}
+  headline('Nothing to decide here');add(box,'p',e.message);add(box,'p','It was decided already, or it was suggested to somebody else. You are signed in as '+(profile?.name||'you')+'.','tag');tasks();return}
  if(!root.isConnected)return
  const care=d.kind==='care',article=d.kind==='article'
  add(box,'h2',care?d.what:article?d.title:d.what);add(box,'p',care?'You said it to your assistant.':'Your assistant suggests '+(article?(d.rules?(d.replaces?'a new text for these rules. Every assistant that may suggest something gets them.':'these new rules. Every assistant that may suggest something gets them.'):d.replaces?'a new text for this article.':'this new article.'):'this change.'))
@@ -92,13 +93,25 @@ async function oneDecision(root,key){
  const elsewhere=d.note&&(article?['Choose who is responsible',()=>show('Knowledge',{article:d.id})]:['Open it in My tasks',()=>show('From automation')])
  const why=care?null:add(add(box,'label','Why not, needed for “Reject”'),'input');if(why)why.maxLength=300
  const said=add(box,'p');said.setAttribute('role','alert')
- const act=add(box,'div','','tools'),decide=(outcome,text)=>async()=>{
+ const act=add(box,'div','','tools'),decide=outcome=>async()=>{
   if(outcome==='rejected'&&why&&!why.value.trim()){said.textContent='Say why, so your assistant does not suggest it again.';why.focus();return}
   for(const b of act.children)b.disabled=true
-  try{await api('/waiting/'+d.id,{outcome,seen:d.seen,reason:why?.value||''});countTasks();box.replaceChildren();const done=add(box,'p',text,'good');done.setAttribute('role','status');add(box,'p','You can go back to your assistant.');tasks()}
+  try{
+   const made=await api('/waiting/'+d.id,{outcome,seen:d.seen,reason:why?.value||''}),yes=outcome==='accepted',left=await countTasks()
+   if(!box.isConnected)return
+   // The question is answered, so the page says what is true now and where it goes on. What was decided stays in sight.
+   headline(yes?'Saved':'Rejected')
+   for(const e of box.querySelectorAll(':scope>p,:scope>label,:scope>.tools'))e.remove()
+   for(const e of facts.querySelectorAll('dt'))if(e.textContent==='It would mean')e.textContent='It means'
+   const done=add(box,'p',yes?'It counts from now on. Your assistant can see that you accepted it.':'Nothing was changed. Your assistant can read why.','good');done.setAttribute('role','status')
+   const next=add(box,'div','','tools')
+   for(const [n,o] of (made.opens||[]).entries())button(next,'Open '+o.name,()=>o.page==='Articles'?show('Knowledge',{article:o.id}):o.page==='Responsibilities'?show(o.page):show('Inventory',o.page,o.id||undefined),n?'':'primary')
+   if(left)button(next,'Open My tasks · '+left,()=>show('My tasks'))
+   box.querySelector('h2').after(done,next);scrollTo(0,0)
+  }
   catch(e){said.textContent=e.message;for(const b of act.children)b.disabled=false}
  }
  if(elsewhere){add(box,'p',article?'Nobody is responsible for this article yet. Choose somebody, and publish it there.':'Retiring is decided under My tasks. There you see what else hangs on it.','tag');button(act,...elsewhere,'primary')}
- else if(!d.changed_meanwhile)button(act,'Accept',decide('accepted','Accepted and saved.'),'primary')
- button(act,'Reject',decide('rejected','Rejected. Your assistant can read why.'))
+ else if(!d.changed_meanwhile)button(act,'Accept',decide('accepted'),'primary')
+ button(act,'Reject',decide('rejected'))
 }

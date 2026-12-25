@@ -483,6 +483,30 @@ def one(db, user, key):
     return handover.shown(db,user.tenant,asked) if asked else whole(db,user.tenant,user.subject,key)[0]
 
 
+def leads(db, tenant, key, shown, ref):
+    """Where a person finds what they just accepted. The page of a CI first, then the device or the contract, at most three."""
+    import owned
+    if shown["kind"] == "article":
+        return [dict(page="Articles",id=ref,name=shown["title"])]
+    state = snapshot(db,tenant)
+    if shown["kind"] == "care":
+        # A library is no CI, it stands beside the people.
+        known = [dict(page="Items",id=i["id"],name=i["name"]) for i in shown["items"][:3] if i["id"] in state["item"]]
+        return known or [dict(page="Responsibilities",id=None,name="Responsibilities")]
+    c = db.execute("SELECT change FROM proposal WHERE tenant=%s AND id=%s",(tenant,key)).fetchone()["change"]
+    found = [dict(page="Items",id=k,name=state["item"][k]["name"]) for k in dict.fromkeys([ref,*involved(c)]) if k in state["item"]]
+    if c["kind"] == locations.KIND:
+        found.insert(0,dict(page="Locations",id=None,name="Locations"))
+    everything = owned.records(db,tenant)
+    for kind,page in (("asset","Assets"),("contract","Contracts")):
+        name = (c.get(kind) or {}).get("name")
+        same = [k for k,r in everything.items() if r["type"] == kind and (str(k) == str(c.get("record")) or name and r["name"] == name)]
+        if same:
+            # Two with one name: the list shows both.
+            found.insert(1,dict(page=page,id=str(same[0]) if len(same) == 1 else None,name=everything[same[0]]["name"] if len(same) == 1 else page))
+    return found[:3]
+
+
 class OneDecision(BaseModel):
     model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
     outcome: Literal["accepted","rejected"]
@@ -557,7 +581,13 @@ def register_proposals(app, identity, connect):
 
     @app.post("/waiting/{key}")
     def decide_one(key:UUID,d:OneDecision,user=Depends(identity)):
-        return decide_shown(connect,user,key,d)
+        with connect() as db:
+            before = one(db,user,key)
+        made = decide_shown(connect,user,key,d)
+        if d.outcome == "rejected":
+            return made
+        with connect() as db:
+            return made | dict(opens=leads(db,user.tenant,key,before,made.get("ref")))
 
     @app.get("/decide.js")
     def decide_script(user=Depends(identity)):

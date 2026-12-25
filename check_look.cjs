@@ -182,11 +182,12 @@ async function habits(b){
   await p.goto(url,{waitUntil:'networkidle'});if(await p.locator('h2:text-is("Pen wants to connect")').count())say('Connect','asks again after the answer')
   // The link of an assistant opens exactly one suggestion, also after the page was loaded anew, and says when nothing waits there.
   const one='11111111-1111-4111-8111-111111111111';let told=null
-  await p.route('**/waiting/'+one,r=>r.request().method()==='POST'?(told=r.request().postDataJSON(),r.fulfill({json:{outcome:told.outcome}})):r.fulfill({json:{id:one,kind:'article',title:'One lamp for two',reason:'Two people asked for it',linked_to:[{id:'a',name:'Dome'},{id:'b',name:'Tent'}],library:'House',responsible:'Mira',html:'<p>Only one of them has the lamp.</p>',replaces:{title:'The lamp',html:'<p>Look in the dome.</p>'},seen:'s1',may:true}}))
+  await p.route('**/waiting/'+one,r=>r.request().method()==='POST'?(told=r.request().postDataJSON(),r.fulfill({json:{outcome:told.outcome,opens:[{page:'Articles',id:one,name:'One lamp for two'}]}})):r.fulfill({json:{id:one,kind:'article',title:'One lamp for two',reason:'Two people asked for it',linked_to:[{id:'a',name:'Dome'},{id:'b',name:'Tent'}],library:'House',responsible:'Mira',html:'<p>Only one of them has the lamp.</p>',replaces:{title:'The lamp',html:'<p>Look in the dome.</p>'},seen:'s1',may:true}}))
   await p.goto(url+'/open/'+one,{waitUntil:'networkidle'});await p.locator('h2:text-is("One lamp for two")').waitFor();await p.reload({waitUntil:'networkidle'});await p.locator('h2:text-is("One lamp for two")').waitFor()
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one.png',fullPage:true})
   await p.click('button:text-is("Reject")');if(told||!/Say why/.test(await p.locator('main').innerText()))say('One decision','rejects without a reason')
-  await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s1'||told.outcome!=='accepted')say('One decision','does not send what was shown')
+  await p.click('button:text-is("Accept")');await p.locator('h1:text-is("Saved")').waitFor();if(told?.seen!=='s1'||told.outcome!=='accepted')say('One decision','does not send what was shown')
+  {const after=await p.locator('main').innerText();if(/until you accept|suggests|Why not/.test(after))say('One decision','still asks after the answer');if(!after.includes('One lamp for two')||!await p.locator('main button.primary:text-is("Open One lamp for two")').isVisible())say('One decision','does not lead to what was saved')}
   // Several records with one yes: every line, the warning and the text of the article.
   const both='33333333-3333-4333-8333-333333333333';told=null
   await p.route('**/waiting/'+both,r=>r.request().method()==='POST'?(told=r.request().postDataJSON(),r.fulfill({json:{outcome:told.outcome}})):r.fulfill({json:{id:both,kind:'change',what:'New: north/store, with CI, asset, 1 relationship and article',reason:'Bought for the club',evidence:'Order confirmation in the talk',changed_meanwhile:false,
@@ -201,8 +202,8 @@ async function habits(b){
   if(wrong)say('Prices',wrong)
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('One decision','is wider than the phone')
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/both.png',fullPage:true})
-  await p.click('button:text-is("Accept")');await p.locator('text=Accepted and saved.').waitFor();if(told?.seen!=='s2')say('One decision','does not send what was shown')
-  await p.goto(url+'/open/22222222-2222-4222-8222-222222222222',{waitUntil:'networkidle'});await p.locator('h2:text-is("Nothing to decide here")').waitFor()
+  await p.click('button:text-is("Accept")');await p.locator('h1:text-is("Saved")').waitFor();if(told?.seen!=='s2')say('One decision','does not send what was shown')
+  await p.goto(url+'/open/22222222-2222-4222-8222-222222222222',{waitUntil:'networkidle'});await p.locator('h1:text-is("Nothing to decide here")').waitFor()
   // The link that an assistant gives to an article opens the article.
   const read=await p.evaluate(async()=>{const known=(await api(docsURL)).published[0];if(known)return known;const who=(await api('/directory',{kind:'user',name:'Lamp keeper'})).id;return {title:'Light the lamp',article:(await api(docsURL,{revision:0,status:'published',title:'Light the lamp',markdown:'Turn the knob.',steward:who,links:[]})).article}})
   {await p.goto(url+'/open/'+read.article,{waitUntil:'networkidle'});await p.locator('article h2').filter({hasText:read.title}).first().waitFor({timeout:8000}).catch(()=>say('Link to an article','does not open “'+read.title+'”'))}
