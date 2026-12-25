@@ -100,7 +100,8 @@ article article{padding:14px 0 0;border-radius:0;background:none;border-top:1px 
 .item:hover strong{color:var(--act);text-decoration:underline;text-underline-offset:3px}
 .panel>.item:last-child,.links>.item:last-child{border-bottom:0}article>.invbox:last-child{margin-bottom:-12px}
 /* A list with columns: name, kind, details. */
-.table .item{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.3fr);gap:4px 24px;align-items:baseline;padding:14px 10px;margin-inline:-10px;width:calc(100% + 20px);max-width:none}.table .item:hover{background:var(--alt)}.table small{font-size:var(--text)}
+.table .item,.colhead{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,.75fr);gap:4px 24px}.colhead{align-items:center;color:var(--soft);font-size:var(--small);font-weight:600}.colhead[hidden]{display:none}.colhead button{justify-self:start;margin:0;text-align:left}.colhead [data-way=down]::after{content:" ↓"}.colhead [data-way=up]::after{content:" ↑"}.colhead+.items{border-top:0}.table .item .unit{display:none}.table .late{color:var(--bad);font-weight:600}
+.table .item{align-items:baseline;padding:14px 10px;margin-inline:-10px;width:calc(100% + 20px);max-width:none}.table .item:hover{background:var(--alt)}.table small{font-size:var(--text)}
 .listhead{margin:0 0 18px}.sheet[open]{position:fixed;inset:0 0 0 auto;width:min(600px,100vw);max-width:none;height:100dvh;max-height:none;margin:0;padding:0 28px 40px;overflow:auto;border:0;border-radius:18px 0 0 18px;background:var(--ground);color:var(--ink)}
 .sheethead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 -28px 12px;padding:20px 28px 14px;border-bottom:1px solid var(--rule);background:var(--ground)}.sheethead h2{margin:0}.wrong{display:block;margin-top:6px;color:var(--bad);font-weight:600}[aria-invalid=true]{border-color:var(--bad)}
 .crumb{padding:0;margin:-14px 0 2px;text-decoration:none}
@@ -231,7 +232,7 @@ nav>ul{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}nav button{position:r
 nav button{flex-direction:column;gap:2px;font-weight:500}nav [aria-current=true],nav [aria-current=true]:hover{background:none;color:var(--act);font-weight:700}
 nav .sub,#settings-tab{display:none}
 #user>summary::after{transform:translateY(-2px) rotate(135deg)}
-.table .item{grid-template-columns:minmax(0,1fr) auto}.table .item small+small{grid-column:1/-1}.table small{font-size:var(--small)}.listhead button{flex:1}
+.table small{font-size:var(--small)}.listhead button{flex:1}
 nav [data-count]::after{position:absolute;top:3px;left:calc(50% + 11px);margin:0;min-width:20px;padding:0 5px;border-radius:10px;background:var(--act);color:var(--on-act);text-align:center}
 .pages{display:flex!important;gap:20px;margin:0 -18px 20px;padding:0 18px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
 .first,.reading,.explore,.edit-grid,.board.n2{grid-template-columns:minmax(0,1fr)}.reading .panel{max-height:260px;overflow:auto}.columns{display:block}.stats{grid-template-columns:1fr 1fr}
@@ -296,3 +297,7 @@ main:has(.filling){overflow-anchor:none}
 .chips button{margin:0}.chip{border-radius:999px;background:var(--pick);border-color:transparent;overflow-wrap:anywhere;text-align:left}.chip::after{content:"×";margin-left:8px;font-weight:600}
 .items>h2{margin:26px 0 6px;font-size:var(--lead)}.items>h2:first-child{margin-top:8px}.reading .panel>h2{margin:18px 12px 4px;font-size:var(--text)}
 @media(max-width:900px){.baropen{display:block;width:100%}.baroptions{display:none;margin-top:12px}.baroptions.open{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}.baroptions label{max-width:none}}
+/* In little room a row is a name with one line below it, so the headings go. */
+@media(max-width:1080px){.colhead{display:none}.table .item{display:block}.table .item strong{display:block;margin-bottom:2px}.table .item small{display:inline}.table .item small:not(.none)~small:not(.none)::before{content:" · "}.table .item .unit{display:inline}}
+/* A heading stands exactly over its column. The arrow says what is sorted, so no heading is filled. */
+.colhead button,.colhead button:hover{padding-inline:0;background:none;border-color:transparent;color:var(--act)}
