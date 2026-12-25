@@ -128,7 +128,7 @@ async def main():
             page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
-            reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks"}
+            reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","my_tasks"}
             mine, small = person(), person("8","reader","vega")
             assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | {"send_feedback"} and await tools(person("8","reviewer","vega")) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}

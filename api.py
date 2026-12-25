@@ -62,6 +62,7 @@ from talk import register_talk
 from follow import register_follow
 from purpose import register_purpose
 from planned import register_planned
+from restart import register_restart
 from alerts import register_alerts
 from door import register_door
 from personal import register_personal
@@ -161,6 +162,7 @@ register_talk(app, identity, connect)
 register_follow(app, identity, connect)
 register_purpose(app, identity, connect)
 register_planned(app, identity, connect)
+register_restart(app, identity, connect)
 register_alerts(app, identity, connect)
 register_door(app)
 register_personal(app, identity, connect)

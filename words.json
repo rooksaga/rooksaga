@@ -200,6 +200,10 @@
    "title": "Connect an assistant",
    "says": "An assistant asks for access in your name. You decide whether it gets it."
   },
+  "Restart": {
+   "title": "Can I restart it?",
+   "says": "What stops with it, when it is used, and when it fits. Rooksaga restarts nothing itself."
+  },
   "One decision": {
    "title": "Accept or reject",
    "says": "Your assistant suggested this. Nothing is saved until you accept it."

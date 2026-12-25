@@ -86,6 +86,7 @@
 <script src="/follow.js"></script>
 <script src="/purpose.js"></script>
 <script src="/planned.js"></script>
+<script src="/restart.js"></script>
 <script>
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
@@ -361,7 +362,7 @@ function place(next,focus){
   if(pages().includes(next))return {area,page:next,focus}
   if(area===next)return {area,page:area==='Evidence'&&focus?'Observations':area==='Evidence'&&admin?'Sources':pages()[0],focus}
  }
- return {area:[...AREAS,'You','Personal access','Connect','One decision','Wall'].includes(next)?next:'Overview',focus}
+ return {area:[...AREAS,'You','Personal access','Connect','One decision','Restart','Wall'].includes(next)?next:'Overview',focus}
 }
 // Title and pages. Views call it to draw themselves again.
 function frame(){
@@ -451,6 +452,7 @@ function show(next,focus,filter){
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
+ if(tab==='Restart')return restartView(add(main,'div'),focus)
  if(tab==='My tasks'&&(!sub||sub===tab))return tasksView(add(main,'div'))
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
  if(tab==='Map')return graphView(add(main,'div'),focus)
@@ -1470,6 +1472,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const panel=admin&&sidePanel(root,'Change '+o.name),change=panel.body
   if(admin)button(bar,'Change',()=>panel.open(),opens?'':'primary')
   else feedbackButton(bar,'item',id,o.revision,{text:'Ask for help',only:'question'})
+  if(life(o)!=='retired'&&restartable(d,o))button(bar,'Can I restart it?',()=>show('Restart',id))
   // One main button. What is needed now and then stands behind the last one.
   const more=add(head,'div','','tools'),rest_=button(bar,'More',()=>{more.hidden=!more.hidden;rest_.setAttribute('aria-expanded',String(!more.hidden))});more.hidden=true;rest_.setAttribute('aria-expanded','false')
   button(more,'Show on the map',()=>show('Graph',{key:'item:'+id}))
