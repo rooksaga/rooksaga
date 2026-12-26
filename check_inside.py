@@ -2,6 +2,7 @@
 import json
 import os
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -51,7 +52,7 @@ def session(answers):
 
 
 rows = lambda:[dict(source="hosts",external=e,fields={}) for e in "123"]
-with patch.object(node64,"key_path",lambda:"/nowhere"), patch.object(node64,"origin",lambda:"https://node.invalid"):
+with patch.object(node64,"key_path",lambda:Path("/nowhere")), patch.object(node64,"origin",lambda:"https://node.invalid"):
     import httpx
     with patch.object(node64,"session",session({"1":told,"2":[],"3":ValueError()})):
         said = rows(); node64.checked(said)
