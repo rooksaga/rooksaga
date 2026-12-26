@@ -75,6 +75,8 @@ listed = lambda by:[r["id"] for r in call("GET","/incidents",by=by)["incidents"]
 # The form: the words name the service, by what it is for as well. Nothing else is asked, and a priority cannot even be sent.
 look = lambda by="Altair",**v:call("POST","/incidents/look",v,by=by)
 assert look(said="the night sky talk is silent")["service"] == radio and look(said="xyzzy")["service"] == "" and {s["name"] for s in look()["services"]} == {"Club radio","Telescope booking","Club news"}
+# A word of a name counts before what a service needs. Two names that fit equally well are left to the person.
+assert look(said="the booking has no stream")["service"] == booking and look(said="the club is dark")["service"] == "" and look(said="the club news are old")["service"] == news
 report("Silent",radio,code=422,priority="High"); report("Silent",power,code=422); report(" ",radio,code=422)
 report("Silent",radio,code=422,since=(datetime.now(timezone.utc)+timedelta(days=1)).isoformat())
 

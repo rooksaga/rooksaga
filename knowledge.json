@@ -59,7 +59,7 @@
     "title": "Choose a class and read a relationship both ways",
     "intro": "A class describes a kind of thing. A relationship connects two particular things. Use the Guide for definitions and examples for every built-in class and relationship.",
     "sections": [
-      ["Application or software instance?","Sky Album is the application the club chose. Sky Album rehearsal is one installation with its own version and host. Create both when you need to answer questions at both levels."],
+      ["Application or software instance?","Sky Album is the application the club chose. Sky Album rehearsal is one installation with its own version and host. One installed copy is enough for most programs: record only the software instance. Add the application if several copies share it, or if a provider runs it for you and you have no copy."],
       ["Outcome or component?","Sharing images is a business service. Image storage is a technical service. A particular storage appliance is a storage system. Replacing the appliance need not change the service."],
       ["Read the arrow","The gallery depends on storage. Read backwards, storage is required by the gallery. Use supports when a contribution is known but the impact of its loss is uncertain."],
       ["Keep location separate","A site can contain a room and a rack. A network group can span two sites. Only assign a physical location when the evidence supports it. A service has no location of its own: in a list and on the map you find it wherever something stands that it needs. Outside is a built-in location for what somebody else runs, such as an e-mail provider. Choose it yourself: Rooksaga cannot tell it from a location that was forgotten."]

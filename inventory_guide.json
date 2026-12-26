@@ -67,7 +67,7 @@
     ],
     "Application": [
       "A named software product or program considered across its deployments.",
-      "Choose it for features and documentation shared by all installations. Use Software instance for the copy that runs in one environment.",
+      "Choose it if several installed copies share it, or if a provider runs it for you and you have no copy. A program that is installed once needs only a Software instance.",
       "Sky Album is the photo application the club uses for both practice nights and public exhibitions."
     ],
     "Software component": [
