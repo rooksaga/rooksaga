@@ -277,9 +277,11 @@ def feed(db, tenant):
     def say(key, how, **fields):
         rows.append(dict(ref=f"app:{key}:{len(rows)}",item=key,how=how,source="application",external=key,name="",fields=fields))
     for (machine,software),r in found.items():
-        for key,version in (each := by_name(state,machine,r)).items():
-            say(key,versions.CONTAINER,software=software,**({"version":version} if version else {}))
-        if key := not each and have.get((machine,software.casefold())):
+        each = by_name(state,machine,r)
+        if len(each) > 1:
+            for key,version in each.items():
+                say(key,versions.CONTAINER,software=software,**({"version":version} if version else {}))
+        elif key := next(iter(each),None) or have.get((machine,software.casefold())):
             if len(r["versions"]) == 1:
                 say(key,r.get("told") or (versions.CONTAINER if not r["names"] else versions.TOLD),software=software,version=r["versions"][0].lstrip("vV"))
             if r["names"]:

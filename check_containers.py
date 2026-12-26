@@ -212,12 +212,18 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
 
     # Two installations of one product have names of their own, and a helper with another image stands beside one of them.
     with connect() as db:
-        db.execute("INSERT INTO container_reading(tenant,source,heard,heard_at,problem) VALUES (%s,'loki',%s,now(),'')",(tenant,containers.Jsonb({"hut":{"booth-01":["screen","3.2"],"booth-02":["screen","v3.3"],"booth-01-tunnel":["tunnel","9.9"]}})))
+        db.execute("INSERT INTO container_reading(tenant,source,heard,heard_at,problem) VALUES (%s,'loki',%s,now(),'')",(tenant,containers.Jsonb({"hut":{"booth-01":["screen","3.2"],"booth-02":["screen","v3.3"],"booth-01-tunnel":["tunnel","9.9"],"lantern":["lantern","1.0"]}})))
     assert found()["Screen","hut"]["containers"] == ["booth-01","booth-01-tunnel","booth-02"], set(found())
     booth = save(name="booth-01",category="Application instance",fields={"domains":"booth-01.example.org"}); save("relation",subject=booth,target=hut,name="runs on"); assert ("Screen","hut") in found(), "the other one has no CI yet"
     second = save(name="booth-02",category="Application instance",fields={"also_called":"Quiet corner"}); save("relation",subject=second,target=hut,name="runs on"); assert ("Screen","hut") not in found()
+    # One that is alone keeps what it says itself and the name under which it answers, even if its CI is called like its container.
+    lantern = save(name="Lantern",category="Application instance"); save("relation",subject=lantern,target=hut,name="runs on")
     import applications
     with connect() as db:
+        db.execute("INSERT INTO app_answer(tenant,name,software,version) VALUES (%s,'lamp.example.org','Lantern','1.0.2')",(tenant,))
+        db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,'domains',%s,'Gate','leads to the IP address','seen',%s)",(tenant,hut,containers.Jsonb("lamp.example.org"),db.execute("SELECT max(id) AS id FROM fact_reading WHERE tenant=%s",(tenant,)).fetchone()["id"]))
+    with connect() as db:
+        alone = {k:v for r in applications.feed(db,tenant)["app"].discover(None)[0] if r["item"] == lantern for k,v in r["fields"].items()}; assert alone == dict(software="Lantern",version="1.0.2",web_addresses="lamp.example.org"), alone
         told = {r["item"]:(r["fields"],r["how"]) for r in applications.feed(db,tenant)["app"].discover(None)[0] if r["item"] in (booth,second)}
         assert {k:v[0] for k,v in told.items()} == {booth:dict(software="Screen",version="3.2"),second:dict(software="Screen",version="3.3")}, told
         reading = db.execute("SELECT max(id) AS id FROM fact_reading WHERE tenant=%s",(tenant,)).fetchone()["id"]
