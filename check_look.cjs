@@ -915,11 +915,11 @@ async function joining(b){
   const box=await add({kind:'item',name:'Join box',category:'Host'}),one=await add({kind:'item',name:'Star diary on Join box',category:'Application instance',fields:{version:'2'}}),two=await add({kind:'item',name:'Star diary',category:'Application',fields:{version:'1',domains:'diary.example.org'}})
   for(const s of [one,two])await add({kind:'relation',subject:s,name:'runs on',target:box});await add({kind:'relation',subject:await add({kind:'item',name:'Night notes',category:'Business service'}),name:'depends on',target:one})})
  await p.evaluate(()=>show('Duplicates'));const card=p.locator('article:has(h3:has-text("Star diary"))'),text=()=>card.innerText();await card.waitFor()
- want(/Star diary on Join box · stays/.test(await text())&&/Domains diary\.example\.org/.test(await text()),'does not say what moves: '+(await text()).slice(0,300))
+ want(/Star diary on Join box · stays/.test(await text())&&/Web address diary\.example\.org/.test(await text()),'does not say what moves: '+(await text()).slice(0,300))
  for(const x of await p.evaluate(look))say('Written down twice',x);if(process.env.LOOK_SHOTS)await card.screenshot({path:process.env.LOOK_SHOTS+'/join-390.png'})
  await card.getByLabel('Which one stays?').selectOption({label:'Star diary'});want(/Star diary · stays/.test(await text())&&await card.getByRole('button',{name:'Join them, keep Star diary',exact:true}).count()===1,'cannot be turned round')
  await card.getByLabel('Which one stays?').selectOption('0');await card.getByLabel('Version').selectOption('version');await card.getByRole('button',{name:'Join them, keep Star diary on Join box'}).click();await p.getByText('Joined. “Star diary on Join box” stays').waitFor()
- const got=await p.evaluate(async()=>Object.values((await api('/inventory')).item).find(i=>i.name==='Star diary on Join box').fields);want(got.version==='1'&&got.domains==='diary.example.org','loses a value: '+JSON.stringify(got))
+ const got=await p.evaluate(async()=>Object.values((await api('/inventory')).item).find(i=>i.name==='Star diary on Join box').fields);want(got.version==='1'&&got.web_addresses==='diary.example.org'&&!got.domains,'loses a value: '+JSON.stringify(got))
  await p.context().close()
 }
 // The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
