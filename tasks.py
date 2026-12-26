@@ -35,6 +35,7 @@ import proposals
 import interview
 import questions
 import schedule
+import subscribed
 from auth import role
 from care import STATES
 from duties import Rights, finder_of
@@ -394,6 +395,10 @@ def found(db, tenant, user):
     for a in alerts.waiting(db,tenant,state):
         party, why = finder.facts(a["item"])
         task(a["key"],1,"alerts",a["name"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])),item=a["item"])
+
+    for m in subscribed.waiting(db,tenant,state):
+        party, why = (m["party"],finder.name(m["party"])+" is responsible for its contract") if members(entries,m["party"]) else finder.facts(m["item"]) if m["item"] else (None,"Nobody is recorded as responsible")
+        task(m["key"],m["version"],"mail",m["title"],m["ask"],clock.day_of(m["since"]),party,why,len(finder.affected(m["item"])) if m["item"] else 0,item=m["item"],record=m["contract"],source=m["source"])
 
     for i in incidents.waiting(db,tenant,finder):
         task(i["key"],i["version"],"incident",i["title"],i["ask"],clock.day_of(i["since"]),i["party"],i["why"],len(finder.affected(i["item"])) if i["item"] else 0,

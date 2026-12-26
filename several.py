@@ -121,6 +121,9 @@ def routes(store, identity, connect, app):
         if "signins.read" in app.manifest.get("capabilities",()):
             import signins
             signins.refresh(connect,user.tenant,force=True)
+        if "subscription.read" in app.manifest.get("capabilities",()):
+            import subscribed
+            subscribed.refresh(connect,user.tenant,force=True)
         return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review them under Settings, Tools, Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")

@@ -961,6 +961,32 @@ machine its web address answers. For one with a CI you are asked once whether it
 on the sign-in. Some applications have a sign-in of their own as well, so nothing is saved
 without your answer. An entry without a provider is only a link and is left out.
 
+## Zoho Mail
+
+Reads the subscription and the mail domains once a day. It never asks for people, mailboxes or
+messages. This connection is an extra: without it you enter licences and dates by hand.
+
+It was built from the documentation of Zoho and not tried with a real account yet. Zoho says that
+what it offers depends on the plan, so the connection check names each reading that does not work.
+
+1. **Organization ID.** In the Admin Console of Zoho Mail choose Organization. It is a number.
+2. **A client.** Open the API console of your data centre, such as `api-console.zoho.eu`, and
+   create a Self Client. Copy its client ID and client secret.
+3. **A code.** Choose Generate Code and enter both permissions in one line:
+   `ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ`.
+4. **Connect it** with the address of your mailbox. The data centre follows from it. The code is
+   valid for a few minutes and only once. Rooksaga exchanges it for a lasting access, which it
+   keeps encrypted, and forgets the code.
+5. **Choose the contract** that pays for it, under Inventory, Contracts.
+
+The page of the contract then shows plan, licences and the end date as Zoho says them, with the
+day of the reading. Zoho calls the date the expiry. Whether it renews then is not said, so it is
+called “Ends or renews”. A different date in the contract is pointed out and never overwritten.
+Zoho tells no price.
+
+The mail domains with MX, SPF and DKIM stand on the services that this contract pays for. If one
+of these was in order and no longer is, one task says so.
+
 ## UniFi Network
 
 Reads network devices, networks with their VLAN, and what is connected by cable

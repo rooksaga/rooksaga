@@ -265,6 +265,29 @@ async function ownedView(root,page,inventory,opened='',note=''){
    add(add(box,'p'),'small','Only what this application asked for. The bill of the provider can be higher.')
   }
  }
+ // What the provider itself says, beside what is recorded here. Nothing is taken over by itself.
+ function accountOf(box,c){
+  const said=alertIn(box),send=(a,on)=>api('/owned/contracts/'+c.record+'/account',{source:a.source,connection:a.connection,on})
+  for(const a of c.accounts.said){
+   const el=add(box,'div','','seats'),p=a.plan,m=a.domains;add(el,'h3','What '+a.provider+' says')
+   for(const l of p.plans||[])add(el,'p',l.paid+' × '+l.name+(l.used==null?'':' · '+l.used+' in use · '+(l.paid-l.used)+' free'))
+   if(p.ends)add(el,'p','Ends or renews · '+day(p.ends))
+   if(a.differs)add(el,'p',a.differs.own?'This contract says '+day(a.differs.own)+'. Check which one is right. Nothing was changed.':'This contract has no date for it yet.','tag')
+   if(p.on)add(el,'small','Last read · '+day(p.on))
+   if(p.problem)add(el,'p','Licences and end date · '+p.problem,'tag')
+   if(m.domains.length){add(el,'h3','Mail domains');for(const x of m.domains){
+    const state=[['MX',x.mx],['SPF',x.spf],['DKIM',x.dkim]],good=state.filter(([,v])=>v).map(([k])=>k),bad=state.filter(([k,v])=>v===false&&!x.lost[k]).map(([k])=>k)
+    add(el,'p',x.name+(x.verified?'':' · not confirmed there yet')+(good.length?' · '+good.join(', ')+' in order':'')+(bad.length?' · without '+bad.join(', '):''))
+    for(const [k,on] of Object.entries(x.lost))add(el,'p',k+' of '+x.name+' was in order once. Missing or wrong since '+day(on)+'.','tag')
+   }if(m.on)add(el,'small','Last read · '+day(m.on))}
+   if(m.problem)add(el,'p','Mail domains · '+m.problem,'tag')
+   button(add(el,'div','','tools'),'It does not belong to this contract',run(el,said,async()=>{await send(a,false);await again('Taken back. The contract itself did not change.',c.record)}),'quiet')
+  }
+  const offer=(at,a)=>button(at,'Show what '+a.title+' says',run(at,said,async()=>{await send(a,true);await again('This contract pays for '+a.title+' now, as recorded here.',c.record)}))
+  for(const a of c.accounts.free.filter(a=>a.fits))offer(add(box,'div','','tools'),a)
+  const other=c.accounts.free.filter(a=>!a.fits)
+  if(other.length){const more=add(box,'details');add(more,'summary','It pays for an account that is connected');for(const a of other)offer(more,a)}
+ }
  function contractCard(box,c){
   actions(box,[['Edit','Change '+c.name,b=>contractForm(b,c),'primary']])
   add(box,'p',(c.kind==='other'?'':d.contract_kinds[c.kind]+' · ')+c.provider+(c.holder?' · in the name of '+c.holder:''))
@@ -276,6 +299,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
   if(c.responsible)add(box,'p','Responsible · '+c.responsible)
   helpBox(box,c.helps)
   if(c.usage)usageOf(box,c)
+  if(c.accounts)accountOf(box,c)
   if(d.manager){
    const facts=[!c.helps&&c.number&&'Contract number '+c.number,!c.helps&&c.customer&&'Customer number '+c.customer,c.payment&&'paid with '+c.payment].filter(Boolean)
    if(facts.length)add(box,'p',facts.join(' · '))

@@ -32,6 +32,7 @@ function openTask(t,boss){
  if(boss&&t.discovery&&isAdmin())return show('Inventory','Discovery',t.discovery)
  if(t.kind==='lesson')return show('Knowledge',{library:'rooksaga',lesson:t.lesson})
  if(t.item)return show('Inventory','Items',t.item)
+ if(t.kind==='mail')return t.record?show('Inventory','Contracts',t.record):show('App Store',t.source)
  if(t.kind==='restore')return show('Inventory','Backups',t.record)
  if(t.kind==='owned'||t.kind==='lookup')return show('Inventory',t.page,t.record)
  if(t.key==='same:graph'||t.page==='Graph')return show('Duplicates')
@@ -52,7 +53,7 @@ async function tasksView(root,note='',choice={}){
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
  const day=t=>measure.day(t)
- const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',mail:'Mail domains',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))
@@ -178,11 +179,12 @@ async function tasksView(root,note='',choice={}){
   else if(t.kind==='owned'&&t.goes_on&&isAdmin()){
    button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
    button(row,'Open it',()=>openTask(t,d.manager))
-  }else if(can)button(row,t.kind==='incident'?'Open the incident':t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
+  }else if(can)button(row,t.kind==='incident'?'Open the incident':t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':t.kind==='mail'?t.record?'Open the contract':'Open the app':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only editors and administrators can open drafts.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
   if(t.kind==='alerts')button(row,'Leave it so',act('You are not asked about this again.',()=>api('/tasks/alerts',{key:t.key})))
+  if(t.kind==='mail')button(row,'This is intended',act('You are not asked about this again.',()=>api('/tasks/mail',{key:t.key,version:t.version})))
   if(t.kind==='review'&&!t.expired){
    if(t.keeps){
     const start=measure.dayIn(365)
