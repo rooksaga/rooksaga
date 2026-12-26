@@ -122,7 +122,7 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     assert found()["mini-map","south"]["beside"] == ["Chess board"]
     call("POST","/inventory/applications",dict(machine=south,software="mini-map",name="immich",purpose="x"),409)
     call("POST","/inventory/applications",dict(machine=north,software="Immich",name="Immich two",purpose="x"),409)
-    old = save(name="Board of radio",category="Software instance"); save("relation",subject=old,target=south,name="runs on")
+    old = save(name="Board of radio",category="Application instance"); save("relation",subject=old,target=south,name="runs on")
     r = found()["mini-map","south"]; assert [k["name"] for k in r["known"]] == ["Board of radio"] and not r["clear"], "a program without a known software may be this one"
 
     # What the automation says stands beside it, and an answer behind a proxy is the same application, not a second one.
@@ -188,7 +188,7 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
 
     # Somebody recorded it elsewhere, such as in a talk with an assistant. Only its machine is missing: one line with a tick, and no second CI.
     WROTE.update({("hut","star-log"):range(9),("hut","twin"):range(9),("north","twin"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
-    log_ = save(name="Star-Log",category="Software instance"); twin = save(name="Twin",category="Software instance"); had = count()
+    log_ = save(name="Star-Log",category="Application instance"); twin = save(name="Twin",category="Application instance"); had = count()
     r = found()["star-log","hut"]; assert (r["joins"],r["clear"],r["name"]) == (log_,True,"Star-Log"), r
     assert found()["Twin","hut"]["joins"] == found()["Twin","north"]["joins"] == "", "found on two machines: a person says which one"
     several([one(r)]); assert count() == had and ("Star-Log","runs-on","hut") in edges() and ("star-log","hut") not in found()
@@ -196,7 +196,7 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     # An assistant suggests such a program. What Rooksaga knows about its machine is on the suggestion, so one yes leaves no task.
     import proposals, together
     WROTE.update({("hut","tide-table"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True); assert ("tide-table","hut") in found()
-    kind = next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Software instance")
+    kind = next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Application instance")
     with connect() as db: me = db.execute("SELECT actor FROM inventory_revision WHERE tenant=%s ORDER BY revision LIMIT 1",(tenant,)).fetchone()["actor"]
     tell = lambda name:proposals.propose_together(connect,tenant,me,"helper","",0,together.NewCI(name=name,class_id=kind,purpose="Shows the tides"),None,[],None,"Asked for","Said in the talk")
     seen_ = lambda made:call("GET","/waiting/"+str(made["proposal"]))

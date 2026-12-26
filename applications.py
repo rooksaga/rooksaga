@@ -29,7 +29,7 @@ log = logging.getLogger("rooksaga.applications")
 APP, FRESH, SELDOM, AGAIN = "appversions", timedelta(hours=23), timedelta(days=7), timedelta(hours=3)
 # At most this many names in one step, so that nobody waits long for anything else.
 MOST = 40
-CLASS, FAMILY = "Software instance", "Software"
+CLASS, FAMILY = "Application instance", "Software"
 SERVICES = ("Business service","Technical service")
 # The first part of a name often says what a copy is for. It is only filled in, a person decides.
 HINT = {"dev":"development","development":"development","test":"test","staging":"test"}

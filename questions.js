@@ -1,3 +1,21 @@
+// One question for many services: a line for each, and one press is one answer.
+async function howLongList(root){
+ let d;try{d=await api('/questions/soon')}catch{return}
+ if(!root.isConnected||!d.services.length)return
+ const box=add(root,'details','','invbox'),head=add(box,'summary'),said={},open=()=>{const n=d.services.filter(s=>!said[s.item]).length;head.textContent=n?'How long can each be missing? · '+n+' open':'How long each can be missing · all answered'}
+ open();add(box,'p',d.changes);const list=add(box,'ul','','howlong')
+ for(const s of d.services){
+  const line=add(list,'li');add(line,'strong',s.name);const row=add(line,'div','','spans'),wrong=add(line,'small','','tag');row.setAttribute('role','group');row.setAttribute('aria-label','How long can '+s.name+' be missing?');wrong.setAttribute('role','alert');wrong.hidden=true
+  for(const [value,text] of Object.entries(d.choices)){
+   const b=button(row,text,async()=>{
+    for(const x of row.children)x.disabled=true
+    try{await api('/questions',{question:'',seen:0,item:s.item,revision:s.revision,key:d.key,said:'',facts:{[d.key]:value},action:'save'});said[s.item]=value;wrong.hidden=true;for(const x of row.children)x.setAttribute('aria-pressed',x===b);open()}
+    catch(e){wrong.hidden=false;wrong.textContent=e.message}
+    for(const x of row.children)x.disabled=false;b.focus()
+   });b.setAttribute('aria-pressed','false')
+  }
+ }
+}
 // A few plain questions. Asked only if the answer changes something, and never twice.
 async function questionsBox(root,after=()=>{}){
  let d

@@ -47,7 +47,7 @@ def stored(ref):
 dome, harbour, garden = (save(kind="place",name=n,parent="") for n in ("Dome","Harbour house","Garden"))
 club, other = item("Dome computer","Host",dome), item("Harbour computer","Host",harbour)
 # The machine was recorded with a copy of the location before anybody said what it runs on.
-guest, player = item("Star clock",place=harbour), item("Star player","Software instance")
+guest, player = item("Star clock",place=harbour), item("Star player","Application instance")
 link(guest,"runs on",club); link(player,"runs on",guest)
 assert at(guest) == (dome,club,harbour) and at(player) == (dome,guest,""), "through two steps, and an old copy says nothing"
 

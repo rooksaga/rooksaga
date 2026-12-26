@@ -223,7 +223,7 @@ A feeder can declare mappings in its manifest. Each rule has a source key,
 a readable label, allowed target classes (first is suggested), and notes on
 attributes and relationships. Administrators save a choice per source in
 the installation history. Skip excludes that source from the proposed mapping.
-Node64 suggests a software instance and its capabilities. Uptime is a reading.
+Node64 suggests an application instance and its capabilities. Uptime is a reading.
 A module is not proof of a separate host, service or support assignment.
 Mapping preferences do not initiate imports or create relationships.
 
@@ -1011,7 +1011,7 @@ Notices which applications answer behind a connected proxy, and in which version
 
 - **How it detects:** `apps/appversions/known.json` lists each application with the one page on which it tells its version to everybody, and what the answer has to look like. Only an answer that fits counts. A name that sounds like an application never does. A new application is a new entry in that file.
 - **What it asks:** only names that a connected tool reported, over an encrypted connection. It never follows to another address, and keeps the name of the software and its version. A name with an application is asked once a day, any other one once a week.
-- **What it suggests:** under My tasks, All suggestions, Applications. The application becomes a CI of the class Software instance. It runs on the machine that its name leads to. The services that depend on this machine are offered, a new service can be created in the same step, and so are the published articles that name the application. A person ticks what is right, and one yes saves all of it or nothing.
+- **What it suggests:** under My tasks, All suggestions, Applications. The application becomes a CI of the class Application instance. It runs on the machine that its name leads to. The services that depend on this machine are offered, a new service can be created in the same step, and so are the published articles that name the application. A person ticks what is right, and one yes saves all of it or nothing.
 - **Links to articles:** only the link is new. The text, its approval, its steward and its review date stay as they are.
 - **Rooksaga itself** is noticed under its own address without asking anybody, also when this app is off. Its CI shows the library that comes with Rooksaga, always in the version that runs.
 - **Used for** is filled in from the machine, or from a name that begins with dev, test or staging. A person confirms it.

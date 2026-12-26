@@ -31,7 +31,7 @@ function look(){
   const heights=new Set(all(':scope>button,:scope>input,:scope>select,:scope>label>input:not([type=checkbox]),:scope>label>select',row).filter(e=>!e.textContent||e.scrollHeight<48).map(e=>Math.round(e.getBoundingClientRect().height)))
   if(heights.size>1)found.push('different heights in a row: '+[...heights]+' '+name(row))
  }
- const first=[...(document.querySelector('main')?.children||[])].find(e=>seen(e)&&e.tagName!=='H1'&&!e.matches('.pages,.crumb'))
+ const first=[...(document.querySelector('main')?.children||[])].find(e=>seen(e)&&e.tagName!=='H1'&&!e.matches('.pages,.crumb,.whatfor'))
  if(first&&first.getBoundingClientRect().top>(innerWidth<350?240:220)+(document.querySelector('h1').getBoundingClientRect().height>50?34:0))found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
  return found
 }
@@ -51,7 +51,7 @@ async function firstDay(b){
  const p=await open(b,'desk');if(await p.evaluate(async()=>Object.keys((await api('/inventory')).item).length))return p.context().close()
  for(const at of await all(p)){
   await go(p,at);await p.waitForLoadState('networkidle');await p.waitForTimeout(150)
-  const text=await p.evaluate(()=>[...document.querySelector('main').children].filter(e=>!e.matches('h1,.pages,.sides,.about')).map(e=>e.innerText).join(' ').trim())
+  const text=await p.evaluate(()=>[...document.querySelector('main').children].filter(e=>!e.matches('h1,.whatfor,.pages,.sides,.about')).map(e=>e.innerText).join(' ').trim())
   if(text.length<12||/not valid JSON|undefined|NaN/.test(text))say('First day · '+at.filter(Boolean).join(' · '),'says nothing useful: '+text.slice(0,60))
   for(const t of await p.evaluate(look))say('First day · '+at.join(' · '),t)
  }
@@ -218,7 +218,7 @@ async function habits(b){
  let p=await open(b,'desk')
  const title=()=>p.textContent('main>h1'),want=async(text,what)=>{await p.waitForTimeout(400);const now=await title();if(text.test?!text.test(now):now!==text)say(what,'shows '+now+' instead of '+text)}
  await p.click('nav [data-area=Inventory]');await want('Configuration items','Menu')
- await p.click('nav [data-page=Services]');await want('Service catalogue','Page in the menu')
+ await p.click('nav [data-page=Services]');await want('Services','Page in the menu')
  await p.goBack();await want('Configuration items','Back')
  // Views of one page stand below its title. Settings open from the menu of the person.
  await p.click('nav [data-page=Planned]');await want('Planned outages','Calendar');await p.click('.sides [data-view="Ending soon"]');await want('Renewals and end of life','A view');if(await p.locator('nav [data-page=Planned][aria-current]').count()!==1)say('Menu','loses the page when the view changes')
@@ -242,8 +242,23 @@ async function habits(b){
  await p.evaluate(()=>show('Wall'));await p.waitForSelector('.wall h1');if(await p.locator('.wall button:visible').count())say('Wall','has something to press');await p.keyboard.press('Escape');await p.waitForTimeout(300);if(await p.evaluate(()=>document.body.classList.contains('wall')))say('Wall','Escape does not lead back')
  await p.setViewportSize({width:1280,height:860})
  // The same number in the title, in the menu and in the list.
+ // The question who repairs stands on Today until it was answered. How long a service can be missing is one press for each service.
+ let rules=null;await p.route('**/overview?view=*',async r=>{const j=await (await r.fetch()).json();r.fulfill({json:{...j,repairs:!rules,soon:1}})});await p.route('**/assign',r=>r.request().method()==='POST'?(rules=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.fulfill({json:{revision:0,first:null,lines:[],rest:{category:null,place:null,party:null},parties:[{id:'1',name:'Robin',kind:'user'}]}}))
+ await p.evaluate(()=>show('Overview'));const asks=p.locator('section:has(>h2:text-is("Who repairs when nobody was chosen?"))');await asks.locator('select').selectOption('nobody');await asks.locator('button:text-is("Save")').click();await p.locator('text=Saved. You find it under Settings, Rules.').waitFor()
+ if(rules?.rest?.party!==null||!Array.isArray(rules.lines))say('Who repairs','saves something else: '+JSON.stringify(rules));await p.unroute('**/assign');await p.unroute('**/overview?view=*')
+ // In real windows of each size.
+ for(const kind of ['desk','phone','small']){
+  const p=await open(b,kind),phone=kind!=='desk',width=p.viewportSize().width;let chosenAnswer=null
+  await p.route('**/questions/soon',r=>r.fulfill({json:{key:'missing',changes:'An incident about it gets its priority from this.',choices:{hour:'About an hour',day:'About a day',week:'About a week',longer:'Longer'},services:[{item:'x',name:'Club radio',revision:3}]}}));await p.route('**/questions',r=>r.request().method()==='POST'?(chosenAnswer=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.continue())
+  await p.evaluate(()=>show('Services'));const line=p.locator('details:has(.howlong)');await line.locator('summary').click();for(const t of await p.evaluate(look))say('How long · '+kind,t+' · '+await p.evaluate(()=>[document.querySelector('header'),...document.querySelector('main').children].filter(Boolean).map(e=>e.tagName+'.'+e.className+' '+Math.round(e.getBoundingClientRect().top)+'+'+Math.round(e.getBoundingClientRect().height)).join(', ')))
+  const box=await line.locator('button:text-is("Longer")').boundingBox();if(!box||box.x+box.width>width)say('How long · '+kind,'an answer is outside of the screen')
+  const mark=p.locator('main>.whatfor'),about=p.locator('main>.about');if(await mark.isVisible()!==phone||await about.isVisible()===phone)say('Explanation · '+kind,'stands in the wrong place')
+  if(phone){await mark.click();if(!await about.isVisible())say('Explanation · '+kind,'the question mark does not open it')}
+  await line.locator('button:text-is("About a week")').click();await p.locator('summary:has-text("all answered")').waitFor();if(chosenAnswer?.facts?.missing!=='week'||chosenAnswer.item!=='x')say('How long · '+kind,'saves '+JSON.stringify(chosenAnswer))
+  await p.context().close()
+ }
  await p.evaluate(()=>show('Overview'));await p.waitForTimeout(700);const number=await p.evaluate(async()=>({title:document.querySelector('main>h1').textContent,menu:document.querySelector('nav [data-area=Today]').dataset.count||'0',list:String((await api('/tasks')).tasks.filter(t=>t.mine&&!t.later).length)}))
- const words=['Nothing','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];if(number.menu!==number.list||!number.title.startsWith(words[number.list]||number.list))say('Overview','different numbers: '+JSON.stringify(number))
+ const words=['Nothing','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];if(number.menu!==number.list||!number.title.startsWith(words[number.list]||number.list)&&!(number.list==='0'&&number.title==='One question for you'))say('Overview','different numbers: '+JSON.stringify(number))
  // A state is chosen by a person. Nothing is chosen in advance, and a maintenance with a known end leads to a planned outage.
  await p.evaluate(async()=>{const d=await api('/inventory');await show('Inventory','Items',Object.entries(d.item).find(([,o])=>o.name==='Rack host lyra')[0])});await p.click('main button:text-is("Change")');await p.click('dialog[open] summary:has-text("Lifecycle")')
  const chosen=p.locator('dialog[open] label:has-text("New state") select');if(await chosen.inputValue())say('Lifecycle','a state is chosen in advance: '+await chosen.inputValue())
@@ -351,7 +366,7 @@ async function habits(b){
  await twist.locator('button:text-is("It is right like this")').click();await p.locator('text=You said these are right · 1').waitFor();if(calledRight?.answer!=='fine'||calledRight.mark!=='m1')say('Advice','does not remember that it is right')
  await p.unroute('**/inventory/advice')
  // One thing that was written down twice: what stays, what moves, and one button. What cannot be moved is named instead.
- const once=(item,name,kind,runs_on,connections,tools)=>({item,name,kind,purpose:'',runs_on,connections,tools}),album=once('a','Sky Album','Application',[],2,0),onBox=once('b','Sky Album on observatory/box','Software instance',['observatory/box'],3,1)
+ const once=(item,name,kind,runs_on,connections,tools)=>({item,name,kind,purpose:'',runs_on,connections,tools}),album=once('a','Sky Album','Application',[],2,0),onBox=once('b','Sky Album on observatory/box','Application instance',['observatory/box'],3,1)
  let joined=null;await p.route('**/inventory/doubles**',r=>{if(r.request().method()==='POST'){joined=r.request().postDataJSON();return r.fulfill({json:{stays:onBox.name,retired:album.name,moved:['x']}})}
   const way=(goes,stays,moves=[],left=[])=>({goes,stays,moves,along:[],differs:[],left}),lens=once('c','Lens','Host',[],0,0),big=once('d','lens','Host',[],1,2),plan=[{text:'It has a backup plan: machine',page:'Backups'}]
   return r.fulfill({json:{manager:true,pairs:joined?[]:[{...way(album,onBox,['Photos depends on Sky Album on observatory/box']),other:way(onBox,album),why:['the same name, without the machine in it']},{...way(lens,big,[],plan),other:way(big,lens,[],plan),why:[],hint:{by:'Star chat',reason:'Both are the big lens.'}}]}})})
@@ -808,7 +823,7 @@ async function answers(b){
  const made=await p.evaluate(async()=>{
   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
   const item=(name,category,reason,fields={})=>save({kind:'item',name,category,reason,fields}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
-  const dome=await item('Dome computer','Host','ok',{address:'192.0.2.9',processor:'Eight cores',serial:'DX-1'}),box=await item('Music box','Virtual machine','Plays music in the club room',{address:'192.0.2.8',memory_bytes:4294967296}),player=await item('Star player','Software instance','Plays the music',{version:'3.1',web_addresses:'music.example.org'}),music=await item('Club music','Business service','Members listen to music'),hub=await item('Hall switch','Network device','As reported by a tool',{model:'SW 8',address:'192.0.2.7'})
+  const dome=await item('Dome computer','Host','ok',{address:'192.0.2.9',processor:'Eight cores',serial:'DX-1'}),box=await item('Music box','Virtual machine','Plays music in the club room',{address:'192.0.2.8',memory_bytes:4294967296}),player=await item('Star player','Application instance','Plays the music',{version:'3.1',web_addresses:'music.example.org'}),music=await item('Club music','Business service','Members listen to music'),hub=await item('Hall switch','Network device','As reported by a tool',{model:'SW 8',address:'192.0.2.7'})
   await link(box,'runs-on',dome);await link(player,'runs-on',box);await link(music,'depends-on',player);return {dome,box,player,music,hub}
  })
  const order=()=>p.evaluate(()=>[...document.querySelectorAll('.answers h2')].filter(e=>e.checkVisibility()).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(e=>e.textContent.replace(/ · .*/,'')).join(', '))
@@ -887,7 +902,7 @@ async function comeBack(b){
 async function joining(b){
  const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Written down twice',text)}
  await p.evaluate(async()=>{const add=async v=>{const d=await api('/inventory');return (await api('/inventory',{reason:'Test',revision:d.revision,...v})).ref}
-  const box=await add({kind:'item',name:'Join box',category:'Host'}),one=await add({kind:'item',name:'Star diary on Join box',category:'Software instance',fields:{version:'2'}}),two=await add({kind:'item',name:'Star diary',category:'Application',fields:{version:'1',domains:'diary.example.org'}})
+  const box=await add({kind:'item',name:'Join box',category:'Host'}),one=await add({kind:'item',name:'Star diary on Join box',category:'Application instance',fields:{version:'2'}}),two=await add({kind:'item',name:'Star diary',category:'Application',fields:{version:'1',domains:'diary.example.org'}})
   for(const s of [one,two])await add({kind:'relation',subject:s,name:'runs on',target:box});await add({kind:'relation',subject:await add({kind:'item',name:'Night notes',category:'Business service'}),name:'depends on',target:one})})
  await p.evaluate(()=>show('Duplicates'));const card=p.locator('article:has(h3:has-text("Star diary"))'),text=()=>card.innerText();await card.waitFor()
  want(/Star diary on Join box · stays/.test(await text())&&/Domains diary\.example\.org/.test(await text()),'does not say what moves: '+(await text()).slice(0,300))
@@ -903,9 +918,9 @@ async function walk(b){
  const id=await p.evaluate(async()=>{
   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
   const item=(name,category)=>save({kind:'item',name,category}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
-  const dome=await item('Walk dome','Host'),box=await item('Walk box','Virtual machine'),app=await item('Walk album','Software instance'),club=await item('Walk pictures','Business service'),gate=await item('Walk gate','Network device'),spare=await item('Walk spare','Virtual machine'),net=await item('Walk net','Technical service')
+  const dome=await item('Walk dome','Host'),box=await item('Walk box','Virtual machine'),app=await item('Walk album','Application instance'),club=await item('Walk pictures','Business service'),gate=await item('Walk gate','Network device'),spare=await item('Walk spare','Virtual machine'),net=await item('Walk net','Technical service')
   await link(net,'routes-to',gate)
-  await link(box,'runs-on',dome);await link(spare,'runs-on',dome);await link(app,'runs-on',box);await link(club,'depends-on',app);await link(gate,'routes-to',app);await save({kind:'item',ref:app,name:'Walk album',category:'Software instance',fields:{web_addresses:'walk.example.org, xn--mne-ula.example.org, https://walk.example.net/a, b.walk.example.org, c.walk.example.org, d.walk.example.org, e.walk.example.org, javascript:alert(1)'}});const device=await api('/owned/assets',{name:'Walk computer 1',kind:'Computer',maker:'Walkmaker',model:'Model Seven Workstation'});await api('/owned/assets/'+device.record+'/use',{use:0,item:dome,since:new Date().toISOString().slice(0,10)});return {dome,box,app,club,gate,spare}
+  await link(box,'runs-on',dome);await link(spare,'runs-on',dome);await link(app,'runs-on',box);await link(club,'depends-on',app);await link(gate,'routes-to',app);await save({kind:'item',ref:app,name:'Walk album',category:'Application instance',fields:{web_addresses:'walk.example.org, xn--mne-ula.example.org, https://walk.example.net/a, b.walk.example.org, c.walk.example.org, d.walk.example.org, e.walk.example.org, javascript:alert(1)'}});const device=await api('/owned/assets',{name:'Walk computer 1',kind:'Computer',maker:'Walkmaker',model:'Model Seven Workstation'});await api('/owned/assets/'+device.record+'/use',{use:0,item:dome,since:new Date().toISOString().slice(0,10)});return {dome,box,app,club,gate,spare}
  })
  // One answer in large words. Nobody said when the pictures are used, so it is never a yes.
  await p.evaluate(x=>show('Inventory','Items',x),id.dome);await p.locator('main button:text-is("Can I restart it?")').click();await p.locator('.verdict .answer').waitFor()
@@ -916,7 +931,7 @@ async function walk(b){
  await p.evaluate(x=>show('Inventory','Items',x),id.club);await p.locator('main h1:text-is("Walk pictures")').waitFor();want(!await p.locator('main button:text-is("Can I restart it?")').count(),'offers to restart a service')
  // Pages that were double. Their addresses lead to the page that has the content now.
  const says=p.locator('.folds>details:has(>summary:has-text("What it promises"))');await says.locator('summary').first().click();await says.locator('text=Nobody wrote down yet').waitFor();want(await says.locator('summary:text-is("Write it down")').count()===1,'has no way to write down what a service promises')
- for(const [to,title] of [[['Portfolio'],'Service catalogue'],[['Map',{page:'Portfolio'}],'Service catalogue'],[['Interviews'],'Observations'],[['Knowledge',{page:'Dependencies'}],'Service map'],[['Knowledge',{item:id.box}],'Walk box'],[['Services'],'Service catalogue']]){await p.evaluate(x=>{show(...x)},to);await p.locator('main h1:text-is("'+title+'")').waitFor({timeout:4000}).catch(()=>say('Earlier address '+JSON.stringify(to),'does not lead to '+title))}
+ for(const [to,title] of [[['Portfolio'],'Services'],[['Map',{page:'Portfolio'}],'Services'],[['Interviews'],'Observations'],[['Knowledge',{page:'Dependencies'}],'Service map'],[['Knowledge',{item:id.box}],'Walk box'],[['Services'],'Services']]){await p.evaluate(x=>{show(...x)},to);await p.locator('main h1:text-is("'+title+'")').waitFor({timeout:4000}).catch(()=>say('Earlier address '+JSON.stringify(to),'does not lead to '+title))}
  let hold=null
  await p.route('**/live/states*',async r=>{read++;if(hold)await hold;await r.fulfill({json:{at:new Date().toISOString(),failed:[],tools:2,held:r.request().url().includes('slow')?[]:['Night watcher'],states:{[id.dome]:{state:'problem',says:'No answer',rests:false},[id.box]:{state:'working',says:'Running',rests:false},[id.spare]:{state:'off',says:'Off as planned',rests:true},[id.club]:{state:'problem',says:'Probably does not work',rests:false,sure:'inferred',parts:[id.dome]}}}})})
  p.on('request',r=>{if(r.method()==='POST')wrote++})
@@ -931,7 +946,7 @@ async function walk(b){
  await p.click('.walk .hop:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
  const seen=await p.evaluate(()=>{const menu=[...document.querySelectorAll('nav')].map(n=>n.getBoundingClientRect()).find(r=>r.bottom>=innerHeight-1&&r.width>300)?.top||innerHeight;return [...document.querySelectorAll('.walk .chain .hang')].map(e=>{const r=e.lastElementChild.getBoundingClientRect();return [e.querySelector('strong,button').textContent,r.top>0&&r.bottom<=menu]})});want(seen.length===4&&seen.slice(0,3).every(x=>x[1]),'does not show its neighbours at once: '+JSON.stringify(seen))
  want((await p.locator('.walk .fault').innerText()).includes('Walk dome'),'does not name the cause');want((await p.locator('.walk .otherlink').allInnerTexts()).join().includes('“Walk gate” routes to “Walk album”'),'does not say its other links')
- want(!/Software instance”/.test(await p.locator('.walk').innerText()),'still shows the class as a record');for(const x of await p.evaluate(look))say('Map · line',x);await shot('line-390')
+ want(!/Application instance”/.test(await p.locator('.walk').innerText()),'still shows the class as a record');for(const x of await p.evaluate(look))say('Map · line',x);await shot('line-390')
  for(const name of ['dome','gate','club']){await p.evaluate(k=>show('Map',{key:'item:'+k}),id[name]);await p.waitForFunction(k=>document.querySelector('.walk .hang.me [data-key],.walk .hang.me>div')?.dataset.item===k,id[name]);await p.waitForTimeout(150);for(const x of await p.evaluate(look))say('Map · '+name,x)}
  // The websites of an application stand with it, closed. An address leads to it as well.
  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.club);const sites=p.locator('.walk .opens');await sites.waitFor();want(await sites.locator('summary').innerText()==='7 web addresses','counts the web addresses wrongly');await sites.locator('summary').click();want((await sites.locator('a').allInnerTexts()).includes('måne.example.org')&&(await sites.locator('a').evaluateAll(x=>x.map(a=>a.protocol))).every(x=>x==='https:'),'writes the web addresses wrongly');for(const x of await p.evaluate(look))say('Map · websites',x);await shot('sites-390')
@@ -1089,7 +1104,7 @@ async function placed(b){
   const id=await p.evaluate(async T=>{
    let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
    const place=(name,parent='')=>save({kind:'place',name:T+name,parent}),item=(name,category,place='')=>save({kind:'item',name:T+name,category,place}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
-   const hill=await place('hill'),dome=await place('dome',hill),cellar=await place('cellar'),lens=await item('lens','Host',dome),tape=await item('tape','Host',cellar),post=await item('post','Technical service','outside'),lost=await item('lost','Host'),player=await item('player','Software instance'),show_=await item('show','Business service')
+   const hill=await place('hill'),dome=await place('dome',hill),cellar=await place('cellar'),lens=await item('lens','Host',dome),tape=await item('tape','Host',cellar),post=await item('post','Technical service','outside'),lost=await item('lost','Host'),player=await item('player','Application instance'),show_=await item('show','Business service')
    await link(player,'runs-on',lens);await link(player,'depends-on',tape);await link(player,'depends-on',post);await link(show_,'depends-on',player);return {hill,dome,cellar,lens,tape,post,lost,player,show:show_}
   },T)
   const box=n=>p.locator('.layers .box[data-key="item:'+id[n]+'"]'),pick=p.locator('.atplace select'),said=p.locator('.atplace [role=status]'),pale=n=>box(n).evaluate(b=>b.matches('.away'))
@@ -1118,7 +1133,7 @@ async function counted(b){
   const id=await p.evaluate(async T=>{
    let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref}
    const item=(name,category)=>save({kind:'item',name:T+name,category}),link=(subject,name,target)=>save({kind:'relation',subject,name,target}),on=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10)
-   const rack=await item('rack','Host'),sky=await item('sky','Virtual machine'),dome=await item('dome','Virtual machine'),album=await item('album','Software instance'),show_=await item('show','Business service'),shed=await item('shed','Host'),lamp=await item('lamp','Software instance')
+   const rack=await item('rack','Host'),sky=await item('sky','Virtual machine'),dome=await item('dome','Virtual machine'),album=await item('album','Application instance'),show_=await item('show','Business service'),shed=await item('shed','Host'),lamp=await item('lamp','Application instance')
    await link(sky,'runs-on',rack);await link(dome,'runs-on',rack);await link(album,'runs-on',sky);await link(show_,'depends-on',album);await link(lamp,'runs-on',shed)
    for(const [name,pays] of [['room',[rack]],['power',[rack]],['film',[show_]]])await api('/owned/contracts',{name:T+name,provider:'Pigeon Post',renews_on:on(90),renew_months:12,renewal:'by hand',amount:471100,currency:'EUR',period:12,pays_for:pays.map(ref=>({kind:'item',ref}))})
    const who=(await api('/directory',{kind:'user',name:T+'keeper'})).id;for(const [title,refs] of [['clean the rack',[rack]],['open the rack',[rack]],['move the rack',[rack]],['start the show',[show_]]])await api('/knowledge/articles',{revision:0,status:'published',title:T+title,markdown:'Open the dome first.',steward:who,links:refs.map(ref=>({kind:'item',ref})),review_on:on(30)})

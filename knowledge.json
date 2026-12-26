@@ -1,28 +1,12 @@
 [
   {
-    "topic": "Shared graph",
-    "id": "who-can-act-for-a-service",
-    "title": "Who can act for a service?",
-    "intro": "Open Map to connect people, teams, services, offerings and reviewable evidence. These records describe this signed-in organization. They do not create new login credentials.",
-    "sections": [
-      ["Organization and organizational unit","Create an Organization for a stargazing club and an Organizational unit for its outreach department. Use belongs to for the reporting hierarchy. An organization record remains within the current tenant."],
-      ["Person, user and user account","Create Person for a volunteer and User account for their login. Link the person with signs in as. A directory user can represent that person through represents and participate in groups. Create a group for the weekend guides."],
-      ["Role and assignment","A Role describes a duty such as observing coordinator. Assign a person or group to that role for a service until the end of a season. A duty never opens a login. It lets a person with the reviewer role decide about what they look after, as long as an administrator allows that."],
-      ["Service and offering","Create Telescope booking under Inventory → Services. Under People → Responsibilities, choose a steward and add a Weekend offering. Open the service and choose What it promises to document its outcome, support arrangements, criticality and commitments."],
-      ["Accountability and support","Use accountable for when a person accepts responsibility for the booking service. Use supports when a group provides assistance. Use consumes when a school club uses the Weekend offering. Record who confirmed each claim."],
-      ["Agent and service account","Register an Agent for a camera assistant and a Service account for its automation identity. Use uses account to document that link and supervises for the human reviewer. Only the configured identity binding controls agent access."],
-      ["Verify a connection","Select a connection in Explore and record its authoritative source, evidence, origin, dates and confidence. Confidence is a reviewer estimate. An inferred connection requires human review. Recheck a connection when the source has changed."],
-      ["Draft delegation","An active, bound agent can read published articles and the organization graph. Grant Propose draft for a specific article with an exclusive end date. A proposal becomes a draft. An editor or an administrator reviews and publishes it. Check Activity for changes and retire an assignment to end it early."]
-    ]
-  },
-  {
     "topic": "Start here",
     "id": "speak-the-same-language",
     "title": "Speak the same language",
     "intro": "Rooksaga uses the usual words of configuration and service management. You do not need to know them. Each one is explained where you meet it.",
     "sections": [
       ["Start with three words","A configuration item (CI) is anything you keep track of because something depends on it. A relationship says how two CIs are connected. A service is what people get out of it. The rest builds on these."],
-      ["Ask a word what it means","A question mark beside a heading opens the meaning with an example. Every page says under its title what it is for. All words are together under Knowledge, Glossary."],
+      ["Ask a word what it means","A question mark beside a heading opens the meaning with an example. Every page says what it is for: under its title, and on a phone behind the question mark beside it. All words are together under Knowledge, Glossary."],
       ["Bring your own words","Search the glossary for the name you know, such as property, outage or source of truth. It shows the word that is used here."],
       ["If you work with ITIL","Business and technical services, service offerings, a service catalogue, a portfolio and ownership are there under these names. Impact analysis follows the relationships between CIs. Incidents have a record of their own, without a queue or a status to keep up to date. Changes and problems are explained only."]
     ]
@@ -34,7 +18,7 @@
     "intro": "Begin with an outcome that matters to someone. A longer list of machines rarely answers that question on its own.",
     "sections": [
       ["Start with one service","Members of a fictional astronomy club want to reserve time at the telescope. Create a Business service called Telescope booking. For its purpose, write “Members reserve observing time without overlapping sessions.”"],
-      ["Follow one dependency","The club’s booking page checks an observing calendar before confirming a reservation. Add the calendar as a Software instance. Link Telescope booking → depends on → Observing calendar. Record how you verified the link."],
+      ["Follow one dependency","The club’s booking page checks an observing calendar before confirming a reservation. Add the calendar as an Application instance. Link Telescope booking → depends on → Observing calendar. Record how you verified the link."],
       ["Leave room for doubt","A volunteer fixed the calendar once. That tells us who helped that night. Ask who normally maintains the service before making an assignment."],
       ["Try it","Open the exchange example in Portability. Preview the two CIs and their dependency. You can inspect the whole example without saving anything."]
     ]
@@ -54,12 +38,28 @@
     ]
   },
   {
+    "topic": "Shared graph",
+    "id": "who-can-act-for-a-service",
+    "title": "Who can act for a service?",
+    "intro": "People, teams, services and offerings are connected by records with evidence. The map shows them. These records describe this signed-in organization. They do not create new login credentials.",
+    "sections": [
+      ["Organization and organizational unit","Create an Organization for a stargazing club and an Organizational unit for its outreach department. Use belongs to for the reporting hierarchy. An organization record remains within the current tenant."],
+      ["Person, user and user account","Create Person for a volunteer and User account for their login. Link the person with signs in as. A directory user can represent that person through represents and participate in groups. Create a group for the weekend guides."],
+      ["Role and assignment","A Role describes a duty such as observing coordinator. Assign a person or group to that role for a service until the end of a season. A duty never opens a login. It lets a person with the reviewer role decide about what they look after, as long as an administrator allows that."],
+      ["Service and offering","Create Telescope booking under Inventory → Services. Under People → Responsibilities, choose a steward and add a Weekend offering. Open the service and choose What it promises to document its outcome, support arrangements, criticality and commitments."],
+      ["Accountability and support","Use accountable for when a person accepts responsibility for the booking service. Use supports when a group provides assistance. Use consumes when a school club uses the Weekend offering. Record who confirmed each claim."],
+      ["Agent and service account","Register an Agent for a camera assistant and a Service account for its automation identity. Use uses account to document that link and supervises for the human reviewer. Only the configured identity binding controls agent access."],
+      ["Verify a connection","Select a connection in Explore and record its authoritative source, evidence, origin, dates and confidence. Confidence is a reviewer estimate. An inferred connection requires human review. Recheck a connection when the source has changed."],
+      ["Draft delegation","An active, bound agent can read published articles and the organization graph. Grant Propose draft for a specific article with an exclusive end date. A proposal becomes a draft. An editor or an administrator reviews and publishes it. Check Activity for changes and retire an assignment to end it early."]
+    ]
+  },
+  {
     "topic": "Modeling",
     "id": "choose-a-class-and-read-a-relationship-both-ways",
     "title": "Choose a class and read a relationship both ways",
     "intro": "A class describes a kind of thing. A relationship connects two particular things. Use the Guide for definitions and examples for every built-in class and relationship.",
     "sections": [
-      ["Application or software instance?","Sky Album is the application the club chose. Sky Album rehearsal is one installation with its own version and host. One installed copy is enough for most programs: record only the software instance. Add the application if several copies share it, or if a provider runs it for you and you have no copy."],
+      ["Application or application instance?","Sky Album is the application the club chose. Sky Album rehearsal is one installation with its own version and host. One installed copy is enough for most programs: record only the application instance. Add the application if several copies share it, or if a provider runs it for you and you have no copy."],
       ["Outcome or component?","Sharing images is a business service. Image storage is a technical service. A particular storage appliance is a storage system. Replacing the appliance need not change the service."],
       ["Read the arrow","The gallery depends on storage. Read backwards, storage is required by the gallery. Use supports when a contribution is known but the impact of its loss is uncertain."],
       ["Keep location separate","A site can contain a room and a rack. A network group can span two sites. Only assign a physical location when the evidence supports it. A service has no location of its own: in a list and on the map you find it wherever something stands that it needs. Outside is a built-in location for what somebody else runs, such as an e-mail provider. Choose it yourself: Rooksaga cannot tell it from a location that was forgotten."]

@@ -46,7 +46,7 @@ call("GET","/auth/me"); guide = next(k for k,e in call("GET","/knowledge/article
 box, shed, attic = (save(name=n,category="Host") for n in ("north/box","north/shed","attic01"))
 photos, site, films = (save(name=n,category="Business service") for n in ("Family photos","Club website","Films"))
 door = save(name="Sign-in",category="Technical service")
-album, player = (save(name=n,category="Software instance",fields=dict(software=s)) for n,s in (("Picture album","Immich"),("Film player","Jellyfin")))
+album, player = (save(name=n,category="Application instance",fields=dict(software=s)) for n,s in (("Picture album","Immich"),("Film player","Jellyfin")))
 names = {k:i["name"] for k,i in call("GET","/inventory")["item"].items()}
 tie(album,"runs on",box); tie(player,"runs on",box)
 
@@ -75,7 +75,7 @@ tie(shed,"depends on",attic); r, = before(attic,"depends on",door); assert "atti
 
 # Only what is really odd stands in the list. Advice never blocks: every one of them could be saved.
 assert show()["odd"] == []
-old, new = (save(name=n,category="Software instance") for n in ("WordPress on attic","WordPress on north/box")); names |= {old:"WordPress on attic",new:"WordPress on north/box"}
+old, new = (save(name=n,category="Application instance") for n in ("WordPress on attic","WordPress on north/box")); names |= {old:"WordPress on attic",new:"WordPress on north/box"}
 tie(old,"runs on",attic); tie(new,"runs on",box); tie(site,"depends on",new); tie(site,"depends on",old)
 assert show()["odd"] == [], "two that are both in use are nobody's mistake"
 call("POST","/inventory",dict(kind="item",action="life",ref=attic,life="dormant",until=str(date.today()+timedelta(days=60)),party=guide,reason="Moved",revision=call("GET","/inventory")["revision"]))
@@ -103,7 +103,7 @@ assert {k:r["ask"]["likely"] for k,r in gaps.items()} == {"Monitoring depends on
 press(gaps["Club wall depends on annex"],wall,"depends on",empty,code=422); assert ("Club wall","depends-on","annex") in edges()
 done = call("POST","/inventory/advice",dict(subject=dash,name="depends on",target=film,mark=gaps["Monitoring depends on grafana02"]["mark"],answer="better",application="Grafana")); assert done["saved"] == "Monitoring depends on Grafana, which runs on grafana02", done
 now = call("GET","/inventory"); made = next(k for k,i in now["item"].items() if i["name"] == "Grafana"); names[made] = "Grafana"
-assert now["item"][made]["category"] == "Software instance" and {("Monitoring","depends-on","Grafana"),("Grafana","runs-on","grafana02")} <= edges() and ("Monitoring","depends-on","grafana02") not in edges()
+assert now["item"][made]["category"] == "Application instance" and {("Monitoring","depends-on","Grafana"),("Grafana","runs-on","grafana02")} <= edges() and ("Monitoring","depends-on","grafana02") not in edges()
 press(gaps["Club wall depends on annex"],wall,"depends on",empty,"fine"); assert not [r for r in show()["odd"] if r["rule"] == "missing"]
 
 # Only people who may connect CIs decide. What an assistant suggests carries the same advice.

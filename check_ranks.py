@@ -125,4 +125,16 @@ own(north,"usual")
 # The first in the order says two different things itself: nothing is chosen, and it is an open question.
 said(north,names=(GATE,dict(address="192.0.2.150"))); order("Virtual machine",GATE,WATCH)
 v = value(north); assert v["value"] is None and v["conflict"] and not v["decided"], v
+# A class got another name. What was stored under the earlier one counts as before: the CI, its order of sources, and the class of a rule.
+from inventory import digest
+old = uuid4().hex
+with connect() as db:
+    user = SimpleNamespace(subject="guide",tenant=tenant)
+    write(db,user,"item",old,dict(name="Sky album",category="Software instance",place="",reason="Shows pictures",fields={}))
+    write(db,user,"policy",digest(["Software instance","version"]),dict(category="Software instance",name="version",target=GATE,order=[GATE,WATCH],out=[],reason=""))
+    db.commit()
+now = state(); assert now["item"][old]["category"] == "Application instance" and "Software instance" not in now["class"] and "Software instance" not in json.dumps(now)
+assert next(f for f in allof("Application instance")["fields"] if f["field"] == "version")["order"][:2] == [GATE,WATCH]
+order("Application instance",WATCH,GATE,field="version")
+assert next(f for f in allof("Application instance")["fields"] if f["field"] == "version")["order"][:2] == [WATCH,GATE], "the newer order counts"
 print("PASS ranks")

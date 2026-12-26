@@ -38,7 +38,7 @@ call("GET","/auth/me"); guide = next(k for k,e in call("GET","/knowledge/article
 north, old = save(name="north01",category="Virtual machine"), save(name="north",category="Virtual machine")
 site, door, help_ = (save(name=n,category=c) for n,c in (("Club website","Business service"),("Sign-in","Technical service"),("Star chat","Business service")))
 # The same application three times: without a machine, on the new one and on the old one.
-plain, here, there = save(name="Page Maker",category="Application",reason="Writes the pages"), save(name="Page Maker on north01",category="Software instance"), save(name="Page on north",category="Software instance")
+plain, here, there = save(name="Page Maker",category="Application",reason="Writes the pages"), save(name="Page Maker on north01",category="Application instance"), save(name="Page on north",category="Application instance")
 tie(here,"runs on",north); tie(there,"runs on",old)
 for a in (plain,here,there): tie(site,"depends on",a)
 tie(plain,"supports",site); tie(help_,"depends on",plain); tie(plain,"depends on",door)
@@ -72,7 +72,7 @@ own = call("GET",f"/owned/item/{here}"); assert links(article) == [here] and [d[
 assert show() == [] and call("POST","/inventory/doubles/join",pair(one),409) and call("GET",f"/inventory/dots/{here}")["twin"] is None
 
 # Two installations on two machines, a part with the same name, another family, and three of a kind are no mistake.
-south = save(name="south01",category="Host"); two = save(name="Page Maker on south01",category="Software instance"); tie(two,"runs on",south)
+south = save(name="south01",category="Host"); two = save(name="Page Maker on south01",category="Application instance"); tie(two,"runs on",south)
 save(name="Page Maker",category="Software component"); save(name="Page Maker",category="Network device")
 for n in ("lens 1","lens 2"): save(name=n,category="Host")
 for _ in range(3): save(name="Dome lamp",category="Connected device")
@@ -129,7 +129,7 @@ def point(a, b, why="Both show the pictures of the dome."):
     except HTTPException as no:
         return no.detail
 hints = lambda:[p for p in show() if p["hint"]]
-album, photos, wall = save(name="Picture album",category="Application"), save(name="Photo library",category="Software instance"), save(name="Picture wall",category="Business service")
+album, photos, wall = save(name="Picture album",category="Application"), save(name="Photo library",category="Application instance"), save(name="Picture wall",category="Business service")
 tie(photos,"runs on",south); tie(wall,"depends on",album); was = edges()
 assert point(album,photos)["status"] == "waiting" and point(photos,album)["status"] == "known" and edges() == was
 two, = hints(); assert (two["goes"]["name"],two["stays"]["name"]) == ("Picture album","Photo library") and two["hint"] == dict(by="Star chat",reason="Both show the pictures of the dome.") and two["why"] == [], two

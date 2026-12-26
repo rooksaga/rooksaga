@@ -13,7 +13,7 @@ async function overviewView(root,chosen){
  document.body.classList.add('wide')
  // The title says it: the same number as in the menu and in My tasks.
  const open=d.for_you.total,title=$('main>h1')
- if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?spelled(open)+(open===1?' thing needs you':' things need you'):'Nothing needs you'
+ if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?spelled(open)+(open===1?' thing needs you':' things need you'):d.repairs?'One question for you':'Nothing needs you'
  const day=t=>(t.length===10?measure.day(t):measure.date(t).split(',')[0])
  // Whose things the list shows. It is chosen where the list stands, and the page stays where it is.
  function whose(box){
@@ -48,6 +48,7 @@ async function overviewView(root,chosen){
  const at=(...places)=>stack[places[n-1]]
  // First what does not work. Who looks after nothing yet sees all of it.
  rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
+ if(d.repairs)whoRepairs(add(at(0,0,0,0),'section'))
  if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine')block('Waits for you',d.for_you,(box,b)=>{
   if(!b.total)add(box,'p',b.person?'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
   else{
@@ -74,8 +75,9 @@ async function overviewView(root,chosen){
   else more(box,b,view==='services'?'All services':'All CIs',()=>show('Inventory',view==='services'?'Services':'Items'))
  },at(0,0,1,1))
  block('Needs attention',d.attention,(box,b)=>{
-  if(!b.total)return add(box,'p','No gaps found.')
   const list=add(box,'div','','panel')
+  if(d.soon)row(list,d.soon+(d.soon===1?' service':' services'),'Nobody said how long '+(d.soon===1?'it':'they')+' can be missing',()=>show('Services'))
+  if(!b.total)return d.soon||add(box,'p','No gaps found.')
   const text=x=>x.what==='care'?x.text:x.what==='conflict'?'Sources disagree about '+x.fields.map(measure.label).join(', '):x.what==='nobody'?'Nobody is responsible':'No published article explains it'
   for(const x of b.rows)row(list,x.name,text(x),()=>x.article?show('Knowledge',{article:x.article}):x.what==='article'?show('Inventory','Items',x.item):x.what==='nobody'&&isAdmin()?show('Responsibilities'):show('Inventory','Items',x.item))
   if(b.total>b.rows.length)add(box,'small',(b.total-b.rows.length)+' more. They appear when these are done.')
@@ -100,6 +102,20 @@ async function overviewView(root,chosen){
   }
  },at(0,1,1,3))
  if(matchMedia(ROOMY).matches)button(add(root,'div','','tools'),'Show on the wall',()=>show('Wall'))
+}
+// Asked once, until the rules were saved for the first time. It can be changed under Assignment rules.
+async function whoRepairs(box){
+ let d;try{d=await api('/assign')}catch{return}
+ if(!box.isConnected||d.revision||d.rest.party)return
+ add(box,'h2','Who repairs when nobody was chosen?')
+ add(box,'p','An incident goes there. Somebody who was chosen for a service always comes first.')
+ const pick=add(add(box,'label','Who repairs'),'select'),wrong=add(box,'p','','tag');wrong.setAttribute('role','alert');wrong.hidden=true
+ for(const [v,t] of [['','Choose …'],...d.parties.map(p=>[p.id,p.name+(p.me?' · you':p.kind==='group'?' · group':'')]),['nobody','The administrators, as now']])add(pick,'option',t).value=v
+ const save=button(add(box,'div','','tools'),'Save',async()=>{
+  save.disabled=true
+  try{await api('/assign',{revision:d.revision,first:d.first,lines:d.lines,rest:{...d.rest,party:pick.value==='nobody'?null:pick.value}});box.replaceChildren();add(box,'p','Saved. You find it under Settings, Rules.','good').setAttribute('role','status')}
+  catch(e){wrong.hidden=false;wrong.textContent=e.message;save.disabled=false}
+ });save.disabled=true;pick.onchange=()=>save.disabled=!pick.value
 }
 // The latest thing a person said, in their words.
 async function newestWords(box){

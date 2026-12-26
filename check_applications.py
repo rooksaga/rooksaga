@@ -110,7 +110,7 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         call("POST","/tasks/undo",dict(answers=wrong["answers"])); inv = call("GET","/inventory"); assert not links() and inv["item"][wrong["item"]]["life"]["state"] == "retired"
         assert not any(e["active"] for e in inv["relation"].values() if wrong["item"] in (e["subject"],e["target"])) and any(r["software"] == "Sky Album" for r in show()["applications"])
         made = call("POST","/inventory/applications",pick(album,services=[photos],articles=[guide])); key = made["item"]; inv = call("GET","/inventory")
-        assert inv["class"][inv["item"][key]["category"]]["name"] == "Software instance" and {(e["subject"],e["name"],e["target"]) for e in inv["relation"].values() if key in (e["subject"],e["target"])} == {(key,"runs-on",box),(photos,"depends-on",key)}
+        assert inv["class"][inv["item"][key]["category"]]["name"] == "Application instance" and {(e["subject"],e["name"],e["target"]) for e in inv["relation"].values() if key in (e["subject"],e["target"])} == {(key,"runs-on",box),(photos,"depends-on",key)}
         # Only the link is new in the article. A person approved the text before, and has to look at it again on the same day as before.
         with connect() as db:
             one, two = db.execute("SELECT * FROM knowledge_revision WHERE tenant=%s AND article=%s ORDER BY revision",(tenant,guide)).fetchall()[-2:]
@@ -126,17 +126,17 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         PAGES["album.example.org","/version"]["release"] = "2.2.0"; asked.clear(); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0" and ("album.example.org","/api/v") not in asked, "asks first what answered the last time"
         down.add("album.example.org"); applications.refresh(connect,tenant,force=True); assert facts()["version"][0] == "2.2.0"; down.clear()
         # Something is there already: it gets the machine and the software, and keeps its name and purpose.
-        old = save(name="Our star map",category="Software instance"); r = next(r for r in show()["applications"]); assert r["known"] == [dict(item=old,name="Our star map")]
+        old = save(name="Our star map",category="Application instance"); r = next(r for r in show()["applications"]); assert r["known"] == [dict(item=old,name="Our star map")]
         call("POST","/inventory/applications",pick(stars,item=old,services=[maps,films])); inv = call("GET","/inventory"); assert (inv["item"][old]["name"],inv["item"][old]["reason"],inv["item"][old]["fields"]) == ("Our star map","Checked",dict(software="Star Map")) and not show()["applications"] and not jobs()
         # Not needed is remembered, and can be asked again.
         ROUTES.append((hut,"map2.example.org")); PAGES["map2.example.org","/api/v"] = dict(major=7,minor=1); dots.refresh(connect,tenant); applications.tick(connect); [r] = show()["applications"]; assert r["machine_name"] == "north/hut" and not r["services"]
         out = dict(machine=hut,software="Star Map"); call("POST","/inventory/applications/leave",out|dict(left_out=True)); assert not show()["applications"] and show()["left_out"] == [dict(out,machine_name="north/hut")]
         call("POST","/inventory/applications/leave",out|dict(left_out=True),409); call("POST","/inventory/applications/leave",out|dict(left_out=False)); assert len(show()["applications"]) == 1
         # An application that says nothing about itself gets the names of its machine, if it is the only one there. With two, nobody guesses.
-        cabin = save(name="north/cabin",category="Host"); mill = save(name="Paper mill",category="Software instance"); save("relation",name="runs-on",subject=mill,target=cabin)
+        cabin = save(name="north/cabin",category="Host"); mill = save(name="Paper mill",category="Application instance"); save("relation",name="runs-on",subject=mill,target=cabin)
         ROUTES.append((cabin,"paper.example.org")); again = lambda ref:(dots.refresh(connect,tenant),dots.refresh(connect,tenant),[(f["value"],f["how"]) for f in call("GET","/inventory/dots/"+ref)["facts"] if f["attribute"] == "web_addresses"])[2]
         assert again(mill) == [("paper.example.org","the only application on this machine")], again(mill)
-        press_ = save(name="Printing press",category="Software instance"); save("relation",name="runs-on",subject=press_,target=cabin); assert again(mill) == [] == again(press_)
+        press_ = save(name="Printing press",category="Application instance"); save("relation",name="runs-on",subject=press_,target=cabin); assert again(mill) == [] == again(press_)
         ROUTES.pop()
         # Rooksaga knows its own address and version. It asks nobody, and a new version shows with the next look.
         with patch.object(mcp_server,"origin",lambda:"https://dev.club.example.org"), patch.dict(os.environ,BUILD_VERSION="0.0.7"):

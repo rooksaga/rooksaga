@@ -6,6 +6,7 @@ the usual variable TZ. Every moment still arrives in UTC, so nothing else depend
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from functools import lru_cache
+import json
 import os
 from pathlib import Path
 from zoneinfo import ZoneInfo, available_timezones
@@ -13,6 +14,7 @@ from zoneinfo import ZoneInfo, available_timezones
 import psycopg
 from psycopg.adapt import Loader
 from psycopg.rows import dict_row
+from psycopg.types.json import set_json_loads
 
 HEADER = b"x-rooksaga-zone"
 _zone = ContextVar("zone",default=None)
@@ -64,9 +66,25 @@ def secret(name):
     return Path(path).read_text().strip() if path else os.getenv(name)
 
 
+@lru_cache(maxsize=1)
+def renames():
+    """Classes that had another name before. The model keeps the earlier name, so no table has to be rewritten."""
+    rows = json.loads(Path(__file__).with_name("model").joinpath("catalog.json").read_text(encoding="utf-8"))["classes"].values()
+    return [(json.dumps(old).encode(),json.dumps(row["label"]).encode()) for row in rows for old in row.get("earlier",())]
+
+
+def read_json(data):
+    """What was stored under an earlier name of a class arrives under the one of today, in every table alike."""
+    data = data.encode() if isinstance(data,str) else bytes(data)
+    for old,new in renames():
+        data = data.replace(old,new)
+    return json.loads(data)
+
+
 def connect():
     db = psycopg.connect(password=secret("PGPASSWORD"),row_factory=dict_row,connect_timeout=4,options="-c TimeZone="+offset())
     db.adapters.register_loader("timestamptz",Moment)
+    set_json_loads(read_json,db)
     return db
 
 

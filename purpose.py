@@ -22,7 +22,7 @@ from integrations import manager
 from talk import SEAL, ready
 from usage import Meter
 
-SOFTWARE, CAPABILITY = "Software instance", "Capability"
+SOFTWARE, CAPABILITY = "Application instance", "Capability"
 ENOUGH = 2                # Services that belong together, before a capability is worth a record.
 SAYS = ("automation_roles","software")
 YOU = "You"

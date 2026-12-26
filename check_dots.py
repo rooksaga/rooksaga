@@ -239,7 +239,7 @@ with patch.object(integrations,"REGISTRY",dict(garden=garden)), patch.object(int
     # A machine lives in the network whose range holds its address. The narrowest one counts, and the same range in two houses says nothing.
     lawn, pond, wide, twin1, twin2 = (save("item",name=n,category="Network segment",fields=dict(address_range=r)) for n,r in (("Lawn","198.51.100.0/25"),("Pond","198.51.100.128/25"),("All of the garden","198.51.100.0/24"),("House one","203.0.113.0/24"),("House two","203.0.113.0/24")))
     lamp, lost, server = (save("item",name=n,category="Host",fields=dict(address=a)) for n,a in (("Lawn lamp","198.51.100.7"),("Lost lamp","203.0.113.9"),("Name only","lamp.example.org")))
-    sign = save("item",name="Garden site",category="Software instance",fields=dict(address="198.51.100.8"))
+    sign = save("item",name="Garden site",category="Application instance",fields=dict(address="198.51.100.8"))
     assert set(asks()) == {(lamp,lawn)} and asks()[lamp,lawn]["why"] == "Address · 198.51.100.7", asks()
     answer((lamp,lawn),True); assert lamp in stops(lawn) and asks() == {}
     # Another address: the new network is suggested, and accepting it ends the old one. What else it needs stays.

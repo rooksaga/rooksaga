@@ -23,8 +23,8 @@ The look says what matters: what something is, how sure we are, and what to do n
 
    Use `sure(parent, kind, text)`. The map draws connections with the same patterns.
 8. **One question, one page.** There are five areas: Today, Inventory, Map, Knowledge and People. Settings open from the menu of the person. The pages of
-   the current area stand below it, and a page with more than one view shows them below its title. On small screens the five areas stay at the bottom, and
-   nothing is behind another button. A new page needs a question that no page answers yet. An address of a page that moved keeps working (`EARLIER`, `MOVED`).
+   the current area stand below it, and a page with more than one view shows them below its title. On small screens the explanation of the page waits behind the question mark beside the title, the five areas stay at the bottom, and
+   nothing else is behind another button. A new page needs a question that no page answers yet. An address of a page that moved keeps working (`EARLIER`, `MOVED`).
 9. **Works from 320 px to a wall screen**, by day and night, with the keyboard, and with reduced movement.
 10. **One bar for every long list** (`bar.js`). Search first, then filters, then group and sort, and always the number of what is found. A list offers only what
    makes sense for it, and a filter only values that occur. Up to twelve rows have the search only. What is in use shows as a chip that removes it, and one press

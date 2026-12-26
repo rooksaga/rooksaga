@@ -46,7 +46,7 @@ for wrong in (["address","nothing"],["address"]*2,["address","mac","serial","ver
 assert [ci_page.described(t) for t in ("ok","",None,"As reported by the gate","Plays music in the hall")] == [False,False,False,False,True]
 host = save(kind="item",name="Dome computer",category="Host",reason="ok",fields=dict(address="192.0.2.9",serial="DX-1",processor="Eight cores"))
 box = save(kind="item",name="Music box",category="Virtual machine",reason="Plays music in the hall")
-player = save(kind="item",name="Star player",category="Software instance",reason="As reported by a tool")
+player = save(kind="item",name="Star player",category="Application instance",reason="As reported by a tool")
 club = save(kind="item",name="Club music",category="Business service",reason="Members listen to music")
 for a,name,b in ((box,"runs-on",host),(player,"runs-on",box),(club,"depends-on",player)):
     save(kind="relation",subject=a,name=name,target=b)

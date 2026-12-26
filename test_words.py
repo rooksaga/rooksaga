@@ -11,7 +11,7 @@ WORDS = json.loads((HERE / "words.json").read_text())
 PAGE = (HERE / "dashboard.html").read_text()
 SCRIPTS = {p.name: p.read_text() for p in HERE.glob("*.js") if not p.name.endswith(".test.js")} | {"dashboard.html": PAGE}
 # Areas, and pages with more than one view. Each view has a title and an explanation of its own.
-NO_PAGE = {"Inventory", "Map", "Knowledge", "People", "Settings", "Configuration items", "Calendar", "Words and classes", "Tools", "Assistants", "Classes and sources", "Rules", "Backup and export"}
+NO_PAGE = {"Inventory", "Map", "Knowledge", "People", "Settings", "Configuration items", "Calendar", "Words and classes", "Apps and sources", "Assistants", "Classes and sources", "Rules", "Backup and export"}
 
 
 def names():

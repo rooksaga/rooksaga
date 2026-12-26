@@ -655,9 +655,6 @@ async function articleSpace(parent,page,focus){
   }
  }
  async function quality(){
-
-  add(content,'h2','Knowledge quality')
-  add(content,'p','Three questions: which articles need another look, what has no article yet, and where two tools say different things.')
   assess()
   const summary=panel(content,'Service coverage')
   summary.open=true
@@ -674,7 +671,7 @@ async function articleSpace(parent,page,focus){
   const metrics=add(content,'div','','stats')
   function group(label,values){
    const section=add(content,'section')
-   const heading=add(section,'h3',label)
+   const heading=add(section,'h2',label)
    const card=button(metrics,'',()=>heading.scrollIntoView({block:'center'}))
    add(card,'b',String(values.length));add(card,'span',label)
    if(!values.length)add(section,'p','Nothing here.')

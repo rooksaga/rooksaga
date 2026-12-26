@@ -44,7 +44,7 @@ def names(rows):
 
 host, machine = item("Rack host","Host"), item("Gallery machine","Virtual machine")
 album, booking = item("Star album","Technical service"), item("Booking","Technical service")
-watcher, proxy, helper = item("Watcher","Software instance"), item("Front door","Software instance"), item("Helper","Software instance")
+watcher, proxy, helper = item("Watcher","Application instance"), item("Front door","Application instance"), item("Helper","Application instance")
 segment, lonely, old = item("Dome network","Network segment"), item("Spare host","Host"), item("Old album","Technical service")
 link(machine,"runs on",host)
 link(album,"depends on",machine)
@@ -70,7 +70,7 @@ assert names(ask(album)["affected"]) == ["Booking"]
 def around(ref, way, code=200):
     r = client.get(f"/inventory/layers/{ref}?way={way}"); assert r.status_code == code, r.text
     return {l["name"]:[(x["name"],x["effect"]) for x in l["rows"]] for l in r.json()["layers"]} if code == 200 else None
-assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Programs":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")]}, around(booking,"needs")
+assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")]}, around(booking,"needs")
 # What is only part of a needed machine, or a group that a needed CI belongs to, is named and not drawn. On its own map it stands.
 aside = lambda ref,way="needs":[(x["name"],x["part"],x["whole"]) for x in client.get(f"/inventory/layers/{ref}?way={way}").json()["left"]]
 flat = lambda ref:{n for rows in around(ref,"needs").values() for n,_ in rows}
@@ -85,8 +85,8 @@ draw = link(poster,"depends on",card); assert "Drawing card" in flat(poster) and
 for x in (card,prints,first,second,poster,wall): save("item",action="life",ref=x,life="retired",anyway=True)
 assert aside(booking) == [("Dome network","Rack host","Dome network")], "what is retired is not named"
 
-assert ("Helper","no") in around(album,"needs")["Programs"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
-assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Programs":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
+assert ("Helper","no") in around(album,"needs")["Applications"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
+assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
 path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Rack host")["path"]
 assert [s["label"] for s in path] == ["depends on","depends on","runs on"]
 assert "not proof" in client.get(f"/inventory/layers/{lonely}?way=needs").json()["note"] and around(lonely,"needs") == {}
@@ -100,11 +100,11 @@ import dots
 opens = dots.opened(dict(item={"a":dict(fields=dict(web_addresses="b.example.org, xn--mne-ula.example.org")),"b":dict(fields={})}),
                     {"a":[dict(attribute="web_addresses",value=v,state=s) for v,s in (("b.example.org","seen"),("a.example.org","seen"),("old.example.org","unseen"))]+[dict(attribute="domains",value="c.example.org",state="seen")]})
 assert opens == {"a":["a.example.org","b.example.org","måne.example.org"]}, opens
-save("item",ref=proxy,name="Front door",category="Software instance",fields=dict(web_addresses="door.example.org"))
+save("item",ref=proxy,name="Front door",category="Application instance",fields=dict(web_addresses="door.example.org"))
 assert next(r for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"] if r["name"] == "Front door")["opens"] == ["door.example.org"]
 assert next(r for l in client.get(f"/inventory/layers/{album}?way=needs").json()["layers"] for r in l["rows"] if r["name"] == "Gallery machine")["opens"] == [] and client.get(f"/inventory/layers/{proxy}?way=needs").json()["opens"] == ["door.example.org"]
 # The way of the visitors goes to its beginning: the proxy in front of the machine, and the content network in front of that.
-net, edge = item("Outer net","Technical service"), item("Outer gate","Software instance")
+net, edge = item("Outer net","Technical service"), item("Outer gate","Application instance")
 link(net,"routes to",proxy); link(edge,"routes to",net)
 front = lambda ref:{n for rows in around(ref,"needs").values() for n,e in rows if e == "unclear"} & {"Front door","Outer net","Outer gate"}
 assert front(booking) == {"Front door","Outer net","Outer gate"} and front(proxy) == {"Outer net","Outer gate"} and front(net) == {"Front door","Outer gate"} and not front(host), (front(booking),front(proxy),front(net),front(host))
@@ -165,7 +165,7 @@ def shown(place):
     d = client.get("/inventory/landscape",params=dict(place=place)).json()
     return d, {r["name"]:r["away"] for l in d["layers"] for r in l["rows"]}
 lens, tape, post, forgotten = at("Lens box","Host",dome), at("Tape box","Host",cellar), at("Pigeon mail","Technical service","outside"), at("Lost box","Host")
-stars, letters, app_ = item("Star show","Business service"), item("Letters","Business service"), item("Star player","Software instance")
+stars, letters, app_ = item("Star show","Business service"), item("Letters","Business service"), item("Star player","Application instance")
 link(app_,"runs on",lens); link(app_,"depends on",tape); link(app_,"depends on",post); link(stars,"depends on",app_); link(letters,"depends on",post)
 state = client.get("/inventory").json(); where = {k:state["item"][k]["where"] for k in (app_,stars,letters,post,forgotten)}
 assert where == {app_:[dome],stars:[dome],letters:["outside"],post:["outside"],forgotten:[]}, where

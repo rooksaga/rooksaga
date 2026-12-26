@@ -242,7 +242,7 @@ from discovery import digest
 from inventory import write
 
 dome = save("item",name="Dome computer",category="Host",reason="Runs the club software")
-roster = save("item",name="Observer roster",category="Software instance",reason="Lists members")
+roster = save("item",name="Observer roster",category="Application instance",reason="Lists members")
 address = save("item",name="Dome address",category="IP address",reason="Reach the dome")
 link = dict(subject=roster,target=dome,reason="Club records")
 before = state()["revision"]
