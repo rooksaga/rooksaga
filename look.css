@@ -147,7 +147,7 @@ dialog::backdrop{background:var(--veil)}
 #user{position:relative;margin:0;border-top:1px solid var(--rule);padding-top:8px}
 #user>summary{padding:0 12px;border-radius:10px}#user>summary:hover{background:var(--pick);color:var(--ink)}
 #user>summary::before{content:none}#user>summary::first-letter{color:inherit}#user>summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid var(--soft);border-width:2px 2px 0 0;transform:translateY(3px) rotate(-45deg)}
-#user>div{position:absolute;left:0;bottom:calc(100% + 8px);width:min(320px,calc(100vw - 28px));padding:18px;border-radius:14px;background:var(--ground);box-shadow:var(--lift);border:1px solid var(--rule);overflow-wrap:anywhere}
+#user>div{position:absolute;z-index:10;left:0;bottom:calc(100% + 8px);width:min(320px,calc(100vw - 28px));padding:18px;border-radius:14px;background:var(--ground);box-shadow:var(--lift);border:1px solid var(--rule);overflow-wrap:anywhere}
 #user>div>*{display:block;margin:0 0 10px}#user>div>details{margin:0}#user section>*{display:block}#user>div>button{width:100%;margin:0 0 8px}#user>div>:last-child{margin-bottom:0}
 .pick{position:fixed;z-index:60;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--edge);border-radius:12px;background:var(--ground);box-shadow:var(--lift)}
 .pick input{font-size:var(--text);margin:0}.pick [role=listbox]{min-height:0;overflow-y:auto;overscroll-behavior:contain}

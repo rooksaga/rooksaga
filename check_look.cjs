@@ -44,6 +44,13 @@ async function open(b,kind){
  await p.goto(url,{waitUntil:'networkidle'})
  return p
 }
+// The menu behind the name lies over the page. Each button of it can be seen and pressed where it stands.
+async function inFront(p,where){
+ await p.click('#user summary');await p.waitForTimeout(120)
+ const under=await p.evaluate(()=>[...document.querySelectorAll('#user button')].filter(b=>b.checkVisibility()).filter(b=>{const r=b.getBoundingClientRect();return[.1,.5,.9].some(x=>document.elementFromPoint(r.left+r.width*x,r.top+r.height/2)?.closest('button')!==b)}).map(b=>b.textContent))
+ if(under.length||!await p.locator('#user button:visible').count())say('Menu of the person on a '+where,'lies under the page: '+under.join(', '))
+ await p.click('#user summary')
+}
 // The first day: nothing is recorded, and every page still says what belongs there. Runs only on an empty installation.
 const all=p=>p.evaluate(()=>AREAS.flatMap(a=>{const pages=groupsOf(a).flatMap(x=>x[1]);return pages.length?pages.map(s=>[a,s]):[[a,'']]}))
 const go=(p,at)=>p.evaluate(async([a,s])=>a&&s?openPage(a,s):show(a||s),at)
@@ -222,7 +229,7 @@ async function habits(b){
  await p.goBack();await want('Configuration items','Back')
  // Views of one page stand below its title. Settings open from the menu of the person.
  await p.click('nav [data-page=Planned]');await want('Planned outages','Calendar');await p.click('.sides [data-view="Ending soon"]');await want('Renewals and end of life','A view');if(await p.locator('nav [data-page=Planned][aria-current]').count()!==1)say('Menu','loses the page when the view changes')
- if(await p.locator('nav [data-area=Settings]:visible').count())say('Menu','shows the settings to everybody');await p.click('#user summary');await p.click('#user button:text-is("Settings")');await want('App Store','Settings');if(!await p.locator('nav [data-page=Agents]').isVisible())say('Settings','does not show its pages')
+ if(await p.locator('nav [data-area=Settings]:visible').count())say('Menu','shows the settings to everybody');await inFront(p,'desk');await p.click('#user summary');await p.click('#user button:text-is("Settings")');await want('App Store','Settings');if(!await p.locator('nav [data-page=Agents]').isVisible())say('Settings','does not show its pages')
  // Earlier addresses, from links, notes and the history of the browser.
  for(const [to,title] of [[['Overview'],''],[['Connections'],'All suggestions'],[['Map',{page:'Reconciliation'}],'All suggestions'],[['Graph',{page:'Organization'}],'Organization'],[['Graph',{page:'Agents'}],'Agents'],[['Evidence'],'Sources'],[['Inventory','Discovery'],'Discovery'],[['Inventory','Classes'],'CI classes'],[['Knowledge',{page:'Service ownership'}],'Responsibilities'],[['Knowledge',{page:'Portability'}],'Import and export'],[['Backups'],'Backups'],[['Tasks'],'Assignment rules']]){await p.evaluate(x=>{show(...x)},to);if(title)await want(title,'Earlier address '+JSON.stringify(to));else await p.locator('.sides [data-view=Today][aria-current]').waitFor()}
  await p.evaluate(()=>show('Graph'));await want(/^Around |^Service map$/,'An earlier name')
@@ -798,6 +805,7 @@ async function habits(b){
  if(await p.evaluate(()=>document.documentElement.dataset.look)!=='night')say('Night','was not kept')
  await p.evaluate(()=>{wear('');return profile?.person?.state==='linked'&&api('/me/preferences',{look:''})})
  await p.context().close();p=await open(b,'phone')
+ await inFront(p,'phone')
  if(await p.locator('nav [data-area]:visible').count()!==5)say('Menu','does not show five areas on a phone');await p.click('nav [data-area=People]');await want('Users and groups','Menu on a phone')
  if(await p.evaluate(()=>document.querySelector('nav').classList.contains('open')))say('More on a phone','stays open')
  // A person shows the fixed key of the account, and it can be copied. A local account has none.
