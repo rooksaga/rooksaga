@@ -16,7 +16,7 @@ from discovery import discover, DEFAULTS, digest, FEEDS
 from apps import ansible, openrouter, proxmox, unifi
 from apps.saved import Told
 from providers import APPS, LABELS, connections, feeders, leader
-from attributes import LIST, agreed, gate, renamed
+from attributes import LIST, agreed, gate, readable_as, renamed
 import care
 import editing
 import components
@@ -30,6 +30,8 @@ from model.validate import CATALOG
 
 CLASS_IDS = {row["label"]: key for key, row in CATALOG["classes"].items()}
 TREES = {row["label"] for row in CATALOG["classes"].values() if not row["parent"]}
+# What a class reads as another attribute, by the name of the class.
+READS = {row["label"]:row["reads"] for row in CATALOG["classes"].values() if row.get("reads")}
 SEEDS = {row["label"]: {"name":row["label"],
           "parent":CATALOG["classes"][row["parent"]]["label"] if row["parent"] else ""}
          for row in CATALOG["classes"].values()}
@@ -150,6 +152,9 @@ def snapshot(db, tenant):
     for row in (*state["item"].values(),*state["source"].values()):
         if row.get("fields"):
             row["fields"] = renamed(row["fields"])
+    for item in state["item"].values():
+        if item.get("fields") and (reads := {k:v for c in parents(state["class"],item["category"]) for k,v in READS.get(c,{}).items()}):
+            item["fields"] = readable_as(item["fields"],reads)
     state["relation"] = {k: read_relation(v) for k,v in state["relation"].items()}
     for edge in state["relation"].values():
         # A link to a retired item stays recorded but counts nowhere. Restoring the item brings it back.
@@ -644,13 +649,14 @@ def register_inventory(app, identity, connect):
                 state["source"][ref]["known_by"] = named.recognised(state["source"][ref],APPS[k].manifest["discovery"] if (k := OF_SOURCE.get(state["source"][ref]["source"])) else {})
         defaults = {k:settings.get(k, v) for k,v in ALL_DEFAULTS.items()}
         choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
+        from applications import products
         # What the tools report stands beside the recorded attributes and is searched with them. It is no part of the inventory.
         said_by_tools = {key:[[f["attribute"],dots.readable(f["value"]) if isinstance(f["value"],str) else f["value"]] for f in rows] for key,rows in facts.items()}
         import planned
         import ci_page
         for item in state["item"].values():
             item["described"] = ci_page.described(item["reason"])
-        return dict(state, lead={k:ci_page.lead(state["class"],k) for k in state["class"]}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
+        return dict(state, products=products(state,facts), lead={k:ci_page.lead(state["class"],k) for k in state["class"]}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
                     feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user), full=full(user))
 
     @app.get("/inventory/history/{kind}/{ref}")

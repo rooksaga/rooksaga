@@ -115,7 +115,8 @@
     "software": {
       "label": "Software",
       "parent": null,
-      "lead": ["version", "planned_version", "web_addresses", "signs_in_at", "software", "port"]
+      "lead": ["version", "planned_version", "web_addresses", "signs_in_at", "also_called", "documentation"],
+      "reads": {"domains": "web_addresses"}
     },
     "software-instance": {
       "label": "Application instance",
@@ -481,6 +482,26 @@
       "since": "0.2.0",
       "glance": 11,
       "list": true
+    },
+    "also_called": {
+      "label": "Also called",
+      "type": "string",
+      "meaning": "Other names that people use for it, with a comma between two. The search finds it by them",
+      "kind": "description",
+      "since": "0.2.0",
+      "aliases": ["alias", "also_known_as", "nickname"],
+      "example": "Quiet booth, Reading corner"
+    },
+    "documentation": {
+      "links": true,
+      "of_product": true,
+      "label": "Documentation",
+      "type": "string",
+      "meaning": "Web address where the maker explains the product. One instance is enough, the others of the same product show it too",
+      "kind": "description",
+      "since": "0.2.0",
+      "aliases": ["docs", "docs_url", "manual_url"],
+      "example": "https://docs.example.org"
     },
     "signs_in_at": {
       "label": "People sign in at",

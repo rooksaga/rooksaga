@@ -1473,7 +1473,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const heading=$('main>h1');if(heading){heading.textContent=o.name;heading.before(crumb);for(const x of document.querySelectorAll('main>.pages,main>.sides,main>.about'))x.remove()}
   const hosts=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.name==='runs-on'&&r.subject===id).map(r=>d.item[r.target].name)
   // What is as usual is not said. The class above, the missing place and the state “Active” stand further down.
-  add(head,'p',[d.class[o.category].name,hosts.length?'on '+hosts.join(', '):'',[life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
+  add(head,'p',[d.class[o.category].name+ofProduct(o.name,d.products?.[id]||''),hosts.length?'on '+hosts.join(', '):'',[life(o)==='active'?'':stateName(o),d.should?.[id]&&d.should[id].state!=='running'&&life(o)!=='retired'?measure.words(d.should[id].says):''].filter(Boolean).join(' · '),o.care?.use?d.care.uses[o.care.use].label:''].filter(Boolean).join(' · '))
   if(o.described)add(head,'p',o.reason,'lead')
   if(o.window)add(head,'p',o.window.why+' · '+(o.window.until?'It ends by itself.':'Somebody has to end it.'),'tag')
   if(o.life)add(head,'p',(life(o)==='active'?'Active again':stateName(o))+' · '+o.life.reason+(o.life.until?' · look again on '+day(o.life.until)+' · '+(who[o.life.party]?.name||'nobody'):''),'tag')
@@ -1497,7 +1497,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(life(o)!=='retired'){
    liveView(add(first,'section'),id,all=>{states.now=all;states.draw?.(all)})
    const hit=add(first,'section','','hit');const title=headed(hit,'Impact','impact','h2');button(title,'Show on the map',onMap,'aside');hangsOn(hit,id,o.name,states)
-   const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[],{name:path(d.place,o.place),through:o.through&&d.item[o.through].name,open:()=>show('Inventory','Items',o.through)})
+   const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[],{name:path(d.place,o.place),through:o.through&&d.item[o.through].name,open:()=>show('Inventory','Items',o.through)},k=>lentBy(d,id,k))
    const last=add(first,'section'),gaps=add(last,'div'),owner=add(last,'div');headed(owner,'Ownership','owner','h2');gaps.hidden=owner.hidden=true
    const edit=part=>()=>{panel.open();editing.box.open=true;editing[part].focus()}
    const ask=async()=>{
@@ -1513,6 +1513,12 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   toldBox(add(root,'section'),id)
   if(canReview()&&life(o)!=='retired')askAbout(asked,id,d)
   const name=k=>d.item[k].name,links=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&[r.subject,r.target].includes(id))
+  const kin=kindred(d,id)
+  if(kin.app||kin.instances.length){
+   const c=card(kin.app?'Instances':'Other instances of '+kin.product,'application-instance',kin.instances.length||'none')
+   if(!kin.instances.length)add(c,'p','No instance of your own is recorded. That is right if a provider runs it for you.')
+   for(const k of kin.instances){const x=d.item[k],on=entries(d.relation).map(([,r])=>r).filter(r=>r.active&&r.name==='runs-on'&&r.subject===k).map(r=>d.item[r.target].name),v=x.resolved?.version?.value||(d.reported?.[k]||[]).find(([f])=>f==='version')?.[1],b=button(c,'',()=>show('Inventory','Items',k),'item');add(b,'strong',x.name);add(b,'small',[v&&'Version '+v,on.length&&'on '+on.join(', '),x.care?.use&&d.care.uses[x.care.use].label].filter(Boolean).join(' · ')||'Nothing else is recorded')}
+  }
   const allFacts=card('All facts','attribute',(entries(o.resolved).length||'none')+' recorded');let box=card('Relationships','relationship',links.length||'none')
   // What a tool reports and nobody confirmed stands here too, so that it is not missing without a word.
   reportedLinks(add(box,'div'),id,admin,said=>go(page,said))

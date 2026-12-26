@@ -71,14 +71,17 @@ def by_image(groups, images, apart=()):
     result = {}
     for word,rows in groups.items():
         said = {n:w for n in rows if (w := built_as(images.get(n,("",""))[0]))}
-        # A helper beside it may come from somewhere else. What agrees with the name of the containers counts then.
+        # A helper beside it may come from somewhere else. What agrees with the name of the containers counts then,
+        # and after that what the containers say that have no second word, such as "booth-01" beside "booth-01-tunnel".
         first = {(words(word) or [word])[0]} & set(said.values())
-        only = set(said.values()) if len(set(said.values())) == 1 else first
-        row = result.setdefault(word if not only or first or only & set(apart) or word in apart else next(iter(only)),dict(rows=[],also=[],versions=set()))
+        plain = {w for n,w in said.items() if len(words(n)) == 1}
+        only = set(said.values()) if len(set(said.values())) == 1 else first or (plain if len(plain) == 1 else set())
+        row = result.setdefault(word if not only or first or only & set(apart) or word in apart else next(iter(only)),dict(rows=[],own=[],also=[],versions=set()))
+        row["own"] += [n for n in said if said[n] in only]
         row["rows"] += rows
         row["also"].append(word)
         row["versions"] |= {images[n][1] for n in said if said[n] in only and VERSION.fullmatch(images[n][1])}
-    return {w:dict(rows=sorted(r["rows"]),also=r["also"],versions=sorted(r["versions"])) for w,r in result.items()}
+    return {w:dict(rows=sorted(r["rows"]),own=sorted(r["own"]),also=r["also"],versions=sorted(r["versions"])) for w,r in result.items()}
 
 
 def spelled(word):
@@ -148,7 +151,7 @@ def running(db, tenant, state):
                 continue
             # Every name that the machine had counts, so that a new name does not make its programs new.
             known_for = len(set().union(*(days.get((h,n),()) for h,k in known.items() if k == item for n in rows)))
-            found[item,spelled(word)] = dict(names=[],brief=known_for < DAYS or now-at > GONE,versions=group["versions"],also=[spelled(w) for w in group["also"]],source=title,read_at=at,containers=rows,heard=at,quiet=now-at > QUIET,
+            found[item,spelled(word)] = dict(names=[],brief=known_for < DAYS or now-at > GONE,versions=group["versions"],also=[spelled(w) for w in group["also"]],source=title,read_at=at,containers=rows,own={n:names[n][2].lstrip("vV") if VERSION.fullmatch(names[n][2]) else "" for n in group["own"]},heard=at,quiet=now-at > QUIET,
                                              word=word,apart=next((w for w in mine if w in (words(rows[0])[:1] or [""])+[built_as(names[rows[0]][1])]),""))
     return found, sorted(set(hosts)-set(known))
 

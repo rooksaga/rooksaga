@@ -30,7 +30,7 @@ async function applicationsView(root,note='',answers=[]){
  function form(el,p){
   let drop=()=>{}
   sure(add(el,'p'),'observed',applicationSays(p))
-  add(el,'p','Saved as an application instance, one installed copy with its own version.'+(p.names.length?' '+p.source+' says that the name leads to '+p.machine_name+'.':''),'hint')
+  add(el,'p','Saved as an application instance, one installation with its own version.'+(p.names.length?' '+p.source+' says that the name leads to '+p.machine_name+'.':''),'hint')
   if(p.beside.length)add(el,'p','Also on this machine: '+p.beside.join(', ')+'. If this is the same under another name, press “Not needed”.')
   const field=(label,tag='input')=>add(add(el,'label',label),tag)
   let known

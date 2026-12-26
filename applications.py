@@ -67,10 +67,11 @@ def running(db, tenant, state):
         if retired(state,machine):
             continue
         # Its image can say another name than the containers did before. What somebody decided under that name still counts.
-        software = next((a for a in (software,*r["also"]) if (machine,a.casefold()) in have or (machine,a) in left_out),software)
+        # Not if each container has a CI of its own name: then the image says what they all are.
+        software = software if by_name(state,machine,r) else next((a for a in (software,*r["also"]) if (machine,a.casefold()) in have or (machine,a) in left_out),software)
         same = next((k for k in found if k[0] == machine and k[1].casefold() == software.casefold()),None)
         if same:
-            found[same].update({k:r[k] for k in ("containers","heard","quiet","word","apart","brief")})
+            found[same].update({k:r[k] for k in ("containers","own","heard","quiet","word","apart","brief")})
             if not found[same]["versions"]:
                 found[same].update(versions=r["versions"],told=versions.CONTAINER)
         else:
@@ -140,6 +141,27 @@ def recorded(state):
     return {(m,software_of(state,k)):k for k in programs(state) for s,m in on if s == k}
 
 
+def by_name(state, machine, r):
+    """CI to version, if every container of this product has a CI of its own name on this machine. Otherwise nothing."""
+    if not r.get("own"):
+        return {}
+    here = {s for s,m in edges(state,"runs-on") if m == machine}
+    on = {state["item"][k]["name"].casefold():k for k in programs(state) if k in here}
+    return {on[n.casefold()]:version for n,version in r["own"].items()} if all(n.casefold() in on for n in r["own"]) else {}
+
+
+def product(state, key, facts):
+    """Which software this is an instance of: what a person wrote, or what a tool sees now. Empty if nobody knows, or if it is none."""
+    item = state["item"][key]
+    if item["category"] not in state["class"] or CLASS not in parents(state["class"],item["category"]):
+        return ""
+    return str(item["fields"].get("software") or next((f["value"] for f in facts.get(key,[]) if f["attribute"] == "software" and f["state"] == "seen"),""))
+
+
+def products(state, facts):
+    return {k:said for k in programs(state) if (said := product(state,k,facts))}
+
+
 def machine_of(db, tenant, state, new):
     """(machine, software) of a program that somebody wants to record, if it was found on exactly one machine. Otherwise None."""
     if new["category"] not in state["class"] or FAMILY not in parents(state["class"],new["category"]):
@@ -199,7 +221,7 @@ def waiting(state, found, left_out=(), decided=None, facts=None):
     placed = {s for s,_ in on}
     result = []
     for (machine,software),r in found.items():
-        if (machine,software.casefold()) in have or (machine,software) in left_out or passing(r):
+        if (machine,software.casefold()) in have or (machine,software) in left_out or passing(r) or by_name(state,machine,r):
             continue
         # A service that already uses another application here may use this one too.
         here = {machine} | {k for k in programs(state) if (k,machine) in on}
@@ -255,7 +277,9 @@ def feed(db, tenant):
     def say(key, how, **fields):
         rows.append(dict(ref=f"app:{key}:{len(rows)}",item=key,how=how,source="application",external=key,name="",fields=fields))
     for (machine,software),r in found.items():
-        if key := have.get((machine,software.casefold())):
+        for key,version in (each := by_name(state,machine,r)).items():
+            say(key,versions.CONTAINER,software=software,**({"version":version} if version else {}))
+        if key := not each and have.get((machine,software.casefold())):
             if len(r["versions"]) == 1:
                 say(key,r.get("told") or (versions.CONTAINER if not r["names"] else versions.TOLD),software=software,version=r["versions"][0].lstrip("vV"))
             if r["names"]:

@@ -14,7 +14,7 @@ function signs(box,drawn,counted){
  if(counted)for(const c of Object.values(COUNTS)){const row=add(el,'p','','means');icon(row,'',TELLS[c.sign]);add(row,'span',c.explain)}
  add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
  add(el,'p','With one location chosen, a paler box with a dotted edge stands elsewhere and is needed here.','hint')
- add(el,'p','An application is a program as such, an application instance is one installed copy with its own version and machine. A program that is installed once needs only the instance.','hint')
+ add(el,'p','An application is a program as such, an application instance is one installation with its own version and machine. “Application instance of” names the product if the instance has another name.','hint')
  add(el,'p','CDN is a content network: servers of a provider that receive the visitors first and pass them on.','hint')
  add(el,'p',counted?'A contract has a line of its own from 30 days before somebody has to decide, and when its date has passed.':'A contract stands on the CI in the middle. On another CI it appears 30 days before somebody has to decide, or when its date has passed.','hint')
  if(drawn)add(el,'p','An arrow points to what is needed. A thin grey line, and a dashed box, mean that nobody knows yet whether a fault gets through there.','hint')
@@ -52,10 +52,14 @@ function openRecord(n,key){
 }
 function mapWalk(root,g,map,parts){
  const {nodes,edges,keys,name,label}=map,box=add(root,'section','','walk')
- const search=add(box,'input'),results=add(box,'div','','panel results'),notice=add(box,'p','','tag'),trail=add(box,'div','','trail'),only=add(box,'div','','atplace'),body=add(box,'div'),foot=add(box,'div','','asked')
+ const search=add(box,'input'),results=add(box,'div','','panel results'),notice=add(box,'p','','tag'),trail=add(box,'div','','trail'),only=add(box,'div','','atplace'),turn=add(box,'p','Turn the tablet sideways to see the map with boxes.','hint'),body=add(box,'div'),foot=add(box,'div','','asked')
  search.type='search';search.placeholder='Find a record';search.setAttribute('aria-label','Find a record');results.hidden=true;notice.setAttribute('role','status');trail.setAttribute('role','navigation');trail.setAttribute('aria-label','The way here')
  // Boxes, lines and the details beside them need a wide window. In less room names would be cut off or too small to read.
- const wide=()=>root.clientWidth>=860,spare=()=>root.clientWidth>=1060
+ // A tablet has a little less. Held sideways it shows the boxes, and upright the list, which is shorter. A phone held sideways is too low for boxes.
+ const wide=()=>root.clientWidth>=860||root.clientWidth>=690&&innerWidth>innerHeight&&innerHeight>=560,spare=()=>root.clientWidth>=1060
+ // Where the details would take the room of the boxes, they lie over them.
+ const beside=()=>'explore'+(root.clientWidth<900?' over':'')
+ const turnable=()=>!wide()&&innerWidth<innerHeight&&innerWidth>=600&&innerHeight>=1000&&matchMedia('(pointer:coarse)').matches
  let s,depth=0,now=null,drawer=null,roomy=wide(),rowsOf=new Map(),keep=()=>{}
  function store(push){
   mapState=s;if(push)depth++
@@ -147,7 +151,7 @@ function mapWalk(root,g,map,parts){
   if(said&&d.place)said.textContent=near+(near===1?' CI':' CIs')+(d.place==='missing'?' without a location. Open one and set it.':' here'+(far?', and '+far+' elsewhere that '+(near===1?'it needs':'they need')+', drawn paler':'')+'.')
   wait.remove();const layers=d.layers.map(l=>({...l,rows:l.rows.filter(r=>nodes['item:'+r.item])}))
   if(!d.place&&!layers.some(l=>l.group==='use')){add(left,'p','No service is recorded yet. A service is what people use, such as mail or music.');button(add(left,'div','','tools'),'Open services',()=>show('Inventory','Services'))}
-  if(wide()){body.className='explore';drawer=panelBeside()}
+  if(wide()){body.className=beside();drawer=panelBeside()}
   signs(left,false,wide());const order=layerBoxes(add(left,'div','','layers'),layers,{g,at:!d.place,most:wide()?12:4,press:k=>visit(k),count:wide()?count:null})
   rowsOf=new Map(layers.flatMap(l=>l.rows).map(r=>[r.item,r]));told=()=>{marks();if(now)order(rank)};told();if(s.selected?.type==='list')present()
  }
@@ -169,7 +173,7 @@ function mapWalk(root,g,map,parts){
   page()
  }
  async function centre(key){
-  const n=nodes[key],drawn=wide()&&n.kind==='item',left=add(body,'section'),right=drawn?left:add(body,'section');body.className=drawn?'explore':'answers'
+  const n=nodes[key],drawn=wide()&&n.kind==='item',left=add(body,'section'),right=drawn?left:add(body,'section');body.className=drawn?beside():'answers'
   if(drawn)drawer=panelBeside()
   const open=box=>button(box,'Open',()=>openRecord(n,key),'primary').setAttribute('aria-label','Open '+n.name)
   if(n.kind!=='item'){
@@ -182,7 +186,7 @@ function mapWalk(root,g,map,parts){
   namesThatLead(ways,key,n.name,()=>ways.isConnected&&s.centre===key)
   told=()=>{}
   const found=wide()?await chainInLayers(line,g,key,edges,{at:s.at,places:placeChoice,most:spare()?8:6,press:k=>visit(k),count,choose:e=>choose({type:'edge',id:edgeID(e)})}):await hangsOn(line,key.slice(5),n.name,states,{go:r=>visit('item:'+r.item),
-   head(me){const is=add(me,'small',typeName(g,n)+(shortStatus(n)?' · '+shortStatus(n):''));me.dataset.item=key.slice(5);return is},tail:open})
+   head(me,up){const is=add(me,'small',typeName(g,n)+ofProduct(n.name,up.product||'')+(shortStatus(n)?' · '+shortStatus(n):''));me.dataset.item=key.slice(5);return is},tail:open})
   if(!found||!line.isConnected)return
   rowsOf=found.rows;keep=found.keep||keep
   // The deepest thing below that does not work is the likely cause.
@@ -197,7 +201,7 @@ function mapWalk(root,g,map,parts){
   others(drawn?add(left,'section'):right,key,found.links)
  }
  function draw(){
-  body.replaceChildren();if(!(wide()&&nodes[s.centre]?.kind==='item')&&s.centre)only.replaceChildren();body.className='';drawer=null;rowsOf=new Map();keep=()=>{};document.body.classList.remove('sheet-open');states.draw=()=>{};told=()=>{};roomy=wide();heading()
+  body.replaceChildren();if(!(wide()&&nodes[s.centre]?.kind==='item')&&s.centre)only.replaceChildren();body.className='';drawer=null;rowsOf=new Map();keep=()=>{};document.body.classList.remove('sheet-open');states.draw=()=>{};told=()=>{};roomy=wide();turn.hidden=!s.centre||nodes[s.centre]?.kind!=='item'||!turnable();heading()
   if(s.centre)centre(s.centre);else start()
  }
  function restore(saved){
@@ -206,9 +210,9 @@ function mapWalk(root,g,map,parts){
   if(s.lost)notice.textContent='The record in this link is not available.'
   draw();if(saved?.top)scrollTo(0,saved.top)
  }
- // An address leads to the application behind it. The list is read when somebody starts to search.
+ // An address, another name or the product leads to the application behind it. The list is read when somebody starts to search.
  let addresses=null
- const known=()=>addresses||=api('/inventory/landscape').then(d=>new Map(d.layers.flatMap(l=>l.rows).map(r=>['item:'+r.item,webNames(r.opens)]))).then(all=>{addresses=all;if(search.value)search.oninput()},()=>{addresses=null})
+ const known=()=>addresses||=api('/inventory/landscape').then(d=>new Map(d.layers.flatMap(l=>l.rows).map(r=>['item:'+r.item,[...webNames(r.opens),r.called,r.product].filter(Boolean)]))).then(all=>{addresses=all;if(search.value)search.oninput()},()=>{addresses=null})
  search.onfocus=known
  search.oninput=()=>{
   const words=search.value.trim().toLowerCase();results.replaceChildren();results.hidden=!words
@@ -218,7 +222,7 @@ function mapWalk(root,g,map,parts){
   if(hits.length!==hits.slice(0,8).length||!hits.length)add(results,'div',hits.length?(hits.length-8)+' more. Keep typing to narrow the list.':'No matching records.','item')
  }
  // Another width shows the same place in the other form.
- const turned=()=>{if(!root.isConnected)removeEventListener('resize',turned);else if(wide()!==roomy)draw()}
+ const turned=()=>{if(!root.isConnected)removeEventListener('resize',turned);else if(wide()!==roomy)draw();else body.classList.toggle('over',body.className!=='answers'&&roomy&&root.clientWidth<900)}
  addEventListener('resize',turned)
  openSheet={alive:()=>box.isConnected&&!!drawer&&!!s.selected,close}
  mapLive={alive:()=>box.isConnected,restore(saved,n){depth=n||0;restore(saved||map.fromAddress())}}

@@ -210,6 +210,25 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     assert "north" not in show()["unknown"] and not found()["moon-map","northern"]["quiet"], (show()["unknown"],set(found()))
     item = call("GET","/inventory")["item"][north]; save(ref=north,name="north",category=item["category"],fields=item["fields"])
 
+    # Two installations of one product have names of their own, and a helper with another image stands beside one of them.
+    with connect() as db:
+        db.execute("INSERT INTO container_reading(tenant,source,heard,heard_at,problem) VALUES (%s,'loki',%s,now(),'')",(tenant,containers.Jsonb({"hut":{"booth-01":["screen","3.2"],"booth-02":["screen","v3.3"],"booth-01-tunnel":["tunnel","9.9"]}})))
+    assert found()["Screen","hut"]["containers"] == ["booth-01","booth-01-tunnel","booth-02"], set(found())
+    booth = save(name="booth-01",category="Application instance",fields={"domains":"booth-01.example.org"}); save("relation",subject=booth,target=hut,name="runs on"); assert ("Screen","hut") in found(), "the other one has no CI yet"
+    second = save(name="booth-02",category="Application instance",fields={"also_called":"Quiet corner"}); save("relation",subject=second,target=hut,name="runs on"); assert ("Screen","hut") not in found()
+    import applications
+    with connect() as db:
+        told = {r["item"]:(r["fields"],r["how"]) for r in applications.feed(db,tenant)["app"].discover(None)[0] if r["item"] in (booth,second)}
+        assert {k:v[0] for k,v in told.items()} == {booth:dict(software="Screen",version="3.2"),second:dict(software="Screen",version="3.3")}, told
+        reading = db.execute("SELECT max(id) AS id FROM fact_reading WHERE tenant=%s",(tenant,)).fetchone()["id"]
+        for k in (booth,second):
+            db.execute("INSERT INTO ci_fact(tenant,item,attribute,value,source,how,state,reading) VALUES (%s,%s,'software',%s,'Applications',%s,'seen',%s)",(tenant,k,containers.Jsonb("Screen"),told[k][1],reading))
+        assert db.execute("SELECT body FROM inventory_revision WHERE tenant=%s AND ref=%s ORDER BY revision DESC LIMIT 1",(tenant,booth)).fetchone()["body"]["fields"] == {"domains":"booth-01.example.org"}, "nothing stored is rewritten"
+    # The product stands beside the own name, the domains of an application are its address, and another name is found.
+    inv = call("GET","/inventory",by="reader"); assert inv["products"][booth] == inv["products"][second] == "Screen" and inv["item"][booth]["fields"] == {"web_addresses":"booth-01.example.org"}, inv["products"]
+    box = {r["item"]:r for l in call("GET","/inventory/landscape")["layers"] for r in l["rows"]}; assert (box[booth]["product"],box[booth]["opens"],box[second]["called"],box[hut]["product"]) == ("Screen",["booth-01.example.org"],"Quiet corner","")
+    hits = lambda text:{r["id"] for r in call("GET","/find?text="+text)["items"]["rows"]}; assert hits("quiet") == {second} and {booth,second} <= hits("screen")
+
     # What was only tried out is no question, and neither is what is gone. Both are named on the page, and no task speaks of them.
     WROTE.update({("hut","one-evening"):[0],("hut","old-lamp"):range(9),("hut","new-chart"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True)
     with connect() as db:

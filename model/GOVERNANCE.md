@@ -24,3 +24,5 @@ An application never names an attribute. It translates to the catalog, and a bui
 Report the exact draft version, test suite and supported profile. Distinguish reading, writing and reviewing. Passing the bundled examples demonstrates those cases only. Keep implementation-specific mappings outside the normative catalog. Third-party extensions should use scoped identifiers and provide their own licensing information.
 
 A class can get another label. Its key stays, and the old label moves to `earlier`, so that records stored under it are still read.
+
+A class can read one attribute as another with `reads`. The domains of a forwarding rule are names that it accepts, and the domains of an application are its web addresses. The stored record stays as it is.
