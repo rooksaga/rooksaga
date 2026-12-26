@@ -8,6 +8,15 @@ function toolForm(card,a,result,refresh,status){
  add(pick,'option','Add a new connection').value=''
  for(const c of saved)add(pick,'option',c.cluster+' · '+c.endpoint+(c.paused?' · paused':'')).value=c.cluster
  pick.parentElement.hidden=!saved.length
+ if(a.accounts&&saved.length&&isAdmin()){
+  // Off at first. The tool then needs a right of its own for it.
+  const row=add(card,'label',a.accounts.allow+' '),tick=add(row,'input');tick.type='checkbox';tick.checked=!!a.settings?.accounts;add(card,'p',a.accounts.about,'hint')
+  tick.onchange=async()=>{
+   tick.disabled=true;result.textContent=tick.checked?'Asking '+a.name+'…':'Saving…'
+   try{const said=await api('/apps/'+a.id+'/accounts',{on:tick.checked,revision:a.revision});await refresh();status.textContent=said.message}
+   catch(e){result.textContent=e.message;tick.checked=!tick.checked;tick.disabled=false}
+  }
+ }
  const at=entry('Address of '+a.name,'url');at.placeholder=a.connect.example
  const name=entry('Short name','text','It always stands for the same installation.');name.placeholder='Example: observatory';keepShort(name)
  const inputs=a.connect.fields.map(f=>[f,entry(f.label,f.secret?'password':'text',f.hint||'')])

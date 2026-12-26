@@ -51,13 +51,15 @@ def similar(name, entries):
 
 
 def links(db, tenant):
-    return {row["account"]:row for row in db.execute("""SELECT DISTINCT ON (account) id,account,name,state,person,recorded_at
-        FROM account_link WHERE tenant=%s ORDER BY account,id DESC""",(tenant,)).fetchall()}
+    """The latest row of each account. One that was chosen before the first sign-in and taken back is as if it never was."""
+    return {row["account"]:row for row in db.execute("""SELECT DISTINCT ON (account) id,account,name,state,person,recorded_at,chosen
+        FROM account_link WHERE tenant=%s ORDER BY account,id DESC""",(tenant,)).fetchall() if not (row["chosen"] and row["state"] == "unlinked")}
 
 
-def write(db, tenant, account, name, state, person, actor):
-    db.execute("""INSERT INTO account_link(tenant,account,name,state,person,actor) VALUES (%s,%s,%s,%s,%s,%s)""",
-               (tenant,account,name,state,person,actor))
+def write(db, tenant, account, name, state, person, actor, chosen=False):
+    """chosen: an administrator named this account, and nobody has signed in with it yet."""
+    db.execute("""INSERT INTO account_link(tenant,account,name,state,person,actor,chosen) VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+               (tenant,account,name,state,person,actor,chosen))
 
 
 def lock(db, tenant):
@@ -133,9 +135,12 @@ def arrive(connect, user, granted):
         return None
     with connect() as db:
         row = links(db,user.tenant).get(user.subject)
-        if not row:
+        if not row or row["chosen"]:
             lock(db,user.tenant)
             row = links(db,user.tenant).get(user.subject)
+            if row and row["chosen"]:
+                # The first sign-in of an account that was chosen before.
+                write(db,user.tenant,user.subject,shown(user.display_name),"linked",row["person"],user.subject)
         entries = directory(db,user.tenant)
         if not row:
             name = shown(user.display_name)
@@ -220,7 +225,7 @@ def register_people(app, identity, connect):
             if c.action == "unlink":
                 if row["state"] != "linked":
                     raise HTTPException(422,"This sign-in is not linked.")
-                write(db,user.tenant,c.account,row["name"],"unlinked",None,user.subject)
+                write(db,user.tenant,c.account,row["name"],"unlinked",None,user.subject,chosen=row["chosen"])
                 keep_fallback(db,user.tenant)
                 return {"state":"unlinked"}
             if row["state"] == "linked":

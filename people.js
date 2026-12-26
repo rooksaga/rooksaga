@@ -3,10 +3,11 @@ async function peopleView(root,note=''){
  const message=add(root,'p',note,'good')
  message.setAttribute('role','status')
  const body=add(root,'section')
- let data,docs,accounts=[],rights={purposes:{},settings:null,accounts:[]}
+ let data,docs,known=null,accounts=[],rights={purposes:{},settings:null,accounts:[]}
  try{
   ;[data,docs]=await Promise.all([api('/inventory'),api(docsURL)])
   if(isAdmin()||profile?.people)[accounts,rights]=await Promise.all([api('/people/accounts'),api('/people/access')])
+  if(isAdmin()&&profile?.mode==='oidc')known=await api('/people/known')
  }catch(e){failed(message,e);return}
  if(!root.isConnected)return
  const entries=Object.values(docs.directory).sort((a,b)=>a.name.localeCompare(b.name)),me=profile?.person
@@ -90,6 +91,30 @@ async function peopleView(root,note=''){
   }
   return list
  }
+ // Who is who at the access provider, chosen before the first sign-in. It never gives a role.
+ function accountForm(box,entry){
+  add(box,'h3','Account at the access provider')
+  add(box,'p','Choose it now, and '+entry.name+' is connected at the first sign-in. What '+entry.name+' may do still comes from the groups at the access provider.')
+  const said=status(box),connect=async(key,name)=>{
+   if(!key)throw Error('Choose an account, or enter its key.')
+   if(!await askFirst((name?'Is “'+name+'” the account of '+entry.name+'?':'Does this key belong to '+entry.name+'?')+' Whoever signs in with it sees what '+entry.name+' looks after.'))throw Error('Nothing changed.')
+   await api('/people/ahead',{person:entry.id,key});await loadNames()
+   return entry.name+' is connected to this account.'
+  }
+  const free=known.accounts.filter(a=>!a.person&&a.active)
+  if(free.length){
+   const pick=add(add(box,'label','Account'),'select'),count=new Map();for(const a of free)count.set(a.name,(count.get(a.name)||0)+1)
+   add(pick,'option','Choose').value=''
+   for(const a of free)add(pick,'option',a.name+(count.get(a.name)>1?' · key '+a.key.slice(0,8):'')).value=a.key
+   button(box,'Connect this account',run(said,()=>connect(pick.value,free.find(a=>a.key===pick.value)?.name)),'primary')
+  }else if(known.on)add(box,'p',known.problem?'The list of accounts could not be read. '+known.problem:known.fits?'Every account in the list belongs to somebody already.':known.at?'The keys in the list are not those of the sign-in, so none is offered. '+known.hint:'The list was not read yet.','tag')
+  const row=add(box,'div','','tools')
+  if(known.on)button(row,'Read the list again',run(said,async()=>{await api('/people/known',{});return 'The list of accounts was read again.'}),'quiet')
+  const more=add(box,'details');add(more,'summary','Enter the key instead')
+  add(more,'p','The fixed key of the account, which the access provider sends as “sub”. This works with every provider.'+(known.on?'':' An app for your access provider can offer a list to choose from.'),'hint')
+  const typed=add(add(more,'label','Fixed key'),'input');typed.autocomplete='off';typed.spellcheck=false;typed.maxLength=255
+  button(more,'Connect this key',run(said,()=>connect(typed.value.trim())))
+ }
  function purposeForm(box,entry){
   const chosen=new Set(entry.purposes||[]),checks={}
   add(box,'h3','What is this group for?')
@@ -138,9 +163,10 @@ async function peopleView(root,note=''){
    looksAfter(box,entry.id,'Nothing yet.')
    for(const a of accounts.filter(a=>a.person===entry.id)){
     const row=add(box,'div','','decision')
-    add(row,'p','Signs in as '+a.name+' · connected '+date(a.recorded_at)+(a.you?' · this is you':''))
+    add(row,'p',a.chosen?'Account chosen '+date(a.recorded_at)+' · has not signed in yet':'Signs in as '+a.name+' · connected '+date(a.recorded_at)+(a.you?' · this is you':''))
+    if(known?.accounts.some(x=>x.person===entry.id&&!x.active&&a.account.endsWith('#'+x.key)))add(row,'p','This account is switched off at the access provider. Nothing was removed here.','tag')
     // The sign-in recognizes the account by this key. A local account has none, there the name counts.
-    if(a.account.includes('#')){
+    if(isAdmin()&&a.account.includes('#')){
      const key=a.account.slice(a.account.lastIndexOf('#')+1),line=add(row,'p','Fixed key of the account: '),short=add(line,'code',key.length>16?key.slice(0,8)+'…'+key.slice(-4):key);short.title=key
      add(row,'p','It stays the same when the name changes. Rooksaga recognizes the person by it, never by a name or an email address.','hint')
      const copy=button(add(row,'div','','tools'),'Copy the key',async()=>{try{await navigator.clipboard.writeText(key);copy.textContent='Copied'}catch{short.textContent=key;getSelection().selectAllChildren(short);copy.textContent='Select the key and copy it'}},'quiet')
@@ -148,14 +174,14 @@ async function peopleView(root,note=''){
     const right=rights.accounts.find(r=>r.account===a.account)
     if(right)add(row,'p','Role at the latest sign-in: '+word(right.role)+', through '+([...right.groups.map(id=>docs.directory[id]).filter(g=>g?.role===right.role).map(g=>g.name),...(right.base===right.role?['the sign-in app']:[])].join(' and ')||'a group that changed since')+'.')
     const said=status(row)
-    if(!a.locked)button(row,'Undo this link',run(said,async()=>{
-     if(!await askFirst('Undo the link? The person keeps their role, but no longer counts as '+entry.name+'.'))throw Error('Nothing changed.')
+    if(!a.locked)button(row,a.chosen?'Take this choice back':'Undo this link',run(said,async()=>{
+     if(!await askFirst(a.chosen?'Take the choice back? The first sign-in then does not count as '+entry.name+' by itself.':'Undo the link? The person keeps their role, but no longer counts as '+entry.name+'.'))throw Error('Nothing changed.')
      await api('/people/accounts',{account:a.account,revision:a.id,action:'unlink'})
      await loadNames();if(a.you)showProfile(await api('/auth/me'))
-     return 'Link undone.'
+     return a.chosen?'Taken back.':'Link undone.'
     }))
    }
-   if(can&&!isGroup&&!accounts.some(a=>a.person===entry.id))add(box,'p','Has not signed in yet, or the sign-in is not connected.')
+   if(can&&!isGroup&&!accounts.some(a=>a.person===entry.id)){add(box,'p','Has not signed in yet, or the sign-in is not connected.');if(known?.provider&&entry.active)accountForm(add(box,'section'),entry)}
   }
   if(!can)return
   if(entry.id&&locked(entry))return void add(box,'p','Only an administrator changes this, because it gives a right.')

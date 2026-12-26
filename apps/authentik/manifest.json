@@ -7,9 +7,14 @@
   "version": "0.1.0",
   "category": "Infrastructure",
   "fresh": true,
-  "capabilities": ["signins.read"],
+  "capabilities": ["signins.read", "accounts.read"],
   "description": "Which applications people sign in to with Authentik, and which of them nobody has described yet.",
-  "access": "Reads the list of applications once a day, only their names and web addresses, and keeps them. People, groups, passwords and keys are never asked for.",
+  "access": "Reads the list of applications once a day, only their names and web addresses, and keeps them. If you switch it on, the list of people as well: the key, the name and whether the account is on. Authentik sends their email addresses with it, and Rooksaga drops them at once. Groups and passwords are never asked for.",
+  "accounts": {
+    "allow": "Let me choose the account of a person before the first sign-in",
+    "about": "Once a day Rooksaga reads who has an account in Authentik: the key, the name and whether it is on. The role in Authentik needs one more permission for it, “Can view User”. Authentik then sends the email addresses as well. Rooksaga drops them at once.",
+    "differs": "In Authentik open the provider that people sign in to Rooksaga with. Under Advanced protocol settings, Subject mode has to be “Based on the User's hashed ID”. Changing it later gives everybody a new key, so do not change it when people are connected already."
+  },
   "fields": [],
   "setup": "An extra: everything else works without it. Create an account in Authentik that may only view applications, as the steps on this page explain. Then enter the address, a short name and its token.",
   "connect": {
@@ -54,10 +59,15 @@
         "Enter the address that people see when they sign in, a short name of your choice, and the key as API token.",
         "Choose Connect. Rooksaga tests it at once and says how many applications it sees."
       ]],
+      ["Connect people before their first sign-in, if you want", [
+        "In Authentik open the role “Rooksaga view only”, then Permissions, Assign permission, and add “Can view User”.",
+        "Switch on “Let me choose the account of a person before the first sign-in” on this page.",
+        "Open a person under Users and groups and choose their account. At the first sign-in they are connected without a question."
+      ]],
       ["Decide", "Missing applications appear under My tasks, Applications. For the others you are asked whether they depend on the sign-in"]
     ],
     "connects": [],
     "examples": [],
-    "never": ["Changes anything in Authentik", "Reads people, groups, passwords or keys", "Has a part in signing in. With or without this app, that works the same", "Says that something depends on the sign-in without asking you"]
+    "never": ["Changes anything in Authentik", "Reads groups or passwords, or people if you did not switch it on", "Has a part in signing in. With or without this app, that works the same", "Says that something depends on the sign-in without asking you"]
   }
 }

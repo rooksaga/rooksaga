@@ -783,6 +783,23 @@ async function habits(b){
  await mine.getByRole('button',{name:'Copy the key'}).click();await mine.getByRole('button',{name:/^(Copied|Select the key and copy it)$/}).waitFor()
  if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('A person on a phone','is wider than the screen')
  if(process.env.LOOK_SHOTS)await mine.screenshot({path:process.env.LOOK_SHOTS+'/person-390.png'})
+ // An administrator chooses the account of somebody who has not signed in yet, from the list or by the key.
+ const made=await p.evaluate(async()=>api('/directory',{kind:'user',name:'Dome Newcomer'}));let chose=null,list={provider:true,on:true,fits:true,problem:'',hint:'',at:'2026-01-02T07:10:00Z',accounts:[{key:'a1'.repeat(32),name:'Dome Newcomer',active:true,person:null},{key:'b2'.repeat(32),name:'Sky',active:true,person:'x'},{key:'c3'.repeat(32),name:'Old hand',active:false,person:null}]}
+ await p.route('**/people/known',r=>r.fulfill({json:list}));await p.route('**/people/ahead',r=>{chose=r.request().postDataJSON();return r.fulfill({json:{state:'linked'}})});await p.evaluate(()=>{profile.mode='oidc'})
+ for(const width of [390,1280]){
+  await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Users and groups'))
+  const one=p.locator('details.invbox:has(> summary:text-is("Dome Newcomer"))');await one.locator('> summary').click();const field=one.locator('label:has-text("Account") select'),names=await field.locator('option').allTextContents()
+  if(names.join()!=='Choose,Dome Newcomer')say('Account before the first sign-in '+width,'offers accounts that are taken or off: '+names)
+  if(!(await one.innerText()).includes('still comes from the groups at the access provider'))say('Account before the first sign-in '+width,'does not say that it gives no role')
+  for(const x of await p.evaluate(look))say('Account before the first sign-in '+width,x)
+  if(process.env.LOOK_SHOTS)await one.screenshot({path:process.env.LOOK_SHOTS+'/ahead-'+width+'.png'})
+  await field.selectOption('a1'.repeat(32));await one.locator('button:text-is("Connect this account")').click();await p.locator('dialog[open] button:text-is("Continue")').click();await p.locator('[role=status]:has-text("Dome Newcomer is connected to this account.")').waitFor()
+  if(chose?.person!==made.id||chose.key!=='a1'.repeat(32))say('Account before the first sign-in '+width,'sends something else: '+JSON.stringify(chose));chose=null
+ }
+ list={...list,fits:false,accounts:[],hint:'Look at the subject mode.'};await p.evaluate(()=>show('Users and groups'));const other=p.locator('details.invbox:has(> summary:text-is("Dome Newcomer"))');await other.locator('> summary').click()
+ if(await other.locator('label:has-text("Account") select').count()||!(await other.innerText()).includes('Look at the subject mode.'))say('Account before the first sign-in','offers keys that do not fit the sign-in')
+ await other.locator('summary:text-is("Enter the key instead")').click();await other.getByLabel('Fixed key').fill('d4d4');await other.locator('button:text-is("Connect this key")').click();await p.locator('dialog[open] button:text-is("Continue")').click();await p.locator('[role=status]:has-text("is connected to this account.")').waitFor();if(chose?.key!=='d4d4')say('Account before the first sign-in','does not take a typed key')
+ await p.unroute('**/people/known');await p.unroute('**/people/ahead')
  await p.context().close()
 }
 // The page of a CI answers first, on a phone and on a desk, for a machine, a program, a service and a network device.

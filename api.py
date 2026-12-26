@@ -48,6 +48,7 @@ from told import register_told
 from said import register_said
 from lessons import register_lessons
 from mentions import register_mentions
+from known_accounts import register_accounts
 from people import register_people
 from reconcile import collisions
 from tasks import register_tasks
@@ -110,6 +111,7 @@ register_sessions(app, identity, connect)
 register_graph(app,identity,connect)
 # Before the App Store, whose general address would take the connection form of this app.
 register_logs(app, identity, connect)
+register_accounts(app, identity, connect)
 register(app, identity, connect)
 register_inventory(app, identity, connect)
 register_exchange(app, identity, connect)
