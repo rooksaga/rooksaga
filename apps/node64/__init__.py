@@ -273,8 +273,8 @@ def storage(_, want):
 
 
 def drives(services, old=False):
-    """The lines about disks and storage. Left out is what helps nobody: a virtual disk without a value of its own, and
-    tiny file systems that belong to the system."""
+    """The lines about disks and storage. Left out is what helps nobody: a virtual disk without a value of its own,
+    empty places where a pool hangs, and tiny file systems that belong to the system."""
     from storage import row
     rows, pools = [], {s["key"].partition(":")[2] for s in services if s.get("kind") == "zfs"}
     for s in services:
@@ -290,6 +290,9 @@ def drives(services, old=False):
         if s["kind"] == "disk" and not bad and not {"temp", "wear", "realloc", "media_err"} & set(now):
             continue
         if s["kind"] == "fs" and not bad and type(used) in (int, float) and type(free) in (int, float) and used < 100 and free / (1 - used / 100) < SMALL:
+            continue
+        # Where a pool hangs in the system, with nothing in it. The pool itself has a line.
+        if s["kind"] == "fs" and not bad and used == 0 and not key.startswith("/share/"):
             continue
         # The same pool, seen a second time by the virtualization.
         if s["kind"] == "store" and key in pools and not bad:

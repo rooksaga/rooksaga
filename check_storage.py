@@ -36,7 +36,7 @@ TOLD = [said("cpu","cpu","Processor",used=3), said("disk","disk:Disk 1","Disk Di
         said("disk","disk:sdb","sdb (STAR-5)","SMART ok",state="warn",cause="2 media errors",acknowledged=True,temp=56,media_err=2), said("disk","disk:sda","sda (VIRTUAL)",read=1,write=2,busy=3),
         said("disk","disk:old","old",vanished=True,temp=1), said("raid","raid:Volume 1","Storage pool Volume 1","Normal · 90 % used",used=89.54,free=411*10**9,trend_days=1000000),
         said("zfs","zfs:sky","ZFS sky","ONLINE",used=22.5,free=771*10**9,trend_days=160.4), said("store","store:sky","Storage sky",used=23,free=740*10**9), said("store","store:lamp","Storage lamp","not active",state="crit",cause="Storage lamp not active"),
-        said("fs","fs:/","Filesystem /","8 GB of 20 GB free",used=60,free=8*10**9), said("fs","fs:/tmp","Filesystem /tmp",used=1,free=262*10**6), said("fs","fs:/boot","Filesystem /boot",state="crit",cause="99 % used",used=99,free=10**6),
+        said("fs","fs:/","Filesystem /","8 GB of 20 GB free",used=60,free=8*10**9), said("fs","fs:/sky","Filesystem /sky",used=0,free=771*10**9), said("fs","fs:/tmp","Filesystem /tmp",used=1,free=262*10**6), said("fs","fs:/boot","Filesystem /boot",state="crit",cause="99 % used",used=99,free=10**6),
         said("fs","fs:/share/NFS/copies-of-the-dome","Filesystem /share/NFS/copies-of-the-dome",used=40,free=10**12), said("fs","fs:/share/ZFS18_DATA","Filesystem /share/ZFS18_DATA",used=5,free=10**12), said("hw","syno:system","System","fan OK")]
 rows = {r["name"]:r for r in node64.drives(TOLD)}
 assert set(rows) == {"Disk 1","sdb (STAR-5)","Volume 1","ZFS sky","lamp","/","/boot","/share/NFS/copies-of-the-dome","/share/ZFS18_DATA","System"}, set(rows)
