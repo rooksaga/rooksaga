@@ -301,7 +301,7 @@ main:has(.filling){overflow-anchor:none}
 /* The bar over a long list. On a phone its options stand behind one button. */
 .bar{margin:0 0 6px}.baroptions{display:flex;flex-wrap:wrap;gap:10px 12px}.baroptions label{margin:0;flex:1 1 130px;max-width:240px;min-width:0}.baroptions select{width:100%}.baropen{display:none}
 .barsaid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 14px;min-height:44px;margin:0 0 10px}.barsaid>p{margin:0;line-height:44px;color:var(--soft);font-size:var(--small)}.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.chips button{margin:0}.chip{border-radius:999px;background:var(--pick);border-color:transparent;overflow-wrap:anywhere;text-align:left}.chip::after{content:"×";margin-left:8px;font-weight:600}
+.chips button{margin:0}.chip{border-radius:999px;background:var(--pick);border-color:transparent;overflow-wrap:anywhere;text-align:left}.barsaid .chip::after{content:"×";margin-left:8px;font-weight:600}
 .items>h2{margin:26px 0 6px;font-size:var(--lead)}.items>h2:first-child{margin-top:8px}.reading .panel>h2{margin:18px 12px 4px;font-size:var(--text)}
 @media(max-width:900px){.baropen{display:block;width:100%}.baroptions{display:none;margin-top:12px}.baroptions.open{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}.baroptions label{max-width:none}}
 /* In little room a row is a name with one line below it, so the headings go. */

@@ -173,8 +173,9 @@ const measure=(()=>{
   return new Date(at).toISOString()
  }
  const typed=t=>{const w=wall(new Date(t));return w.day+'T'+w.time}
+ // The server writes UTC as Z in its sentences and as +00:00 in a field of its own. Both are the same moment.
  // Moments inside of a sentence, such as "starts 2026-12-23T16:00Z": at 17:00, tomorrow at 04:00, Sat at 04:00.
- const words=text=>String(text??'').replace(/(\S+ )?(\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z)/g,(all,before='',t)=>{
+ const words=text=>String(text??'').replace(/(\S+ )?(\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|\+00:00))/g,(all,before='',t)=>{
   const d=new Date(t),off=apartBy(wall(d).day,today()),name=off===0?'':off===1?'tomorrow ':off===-1?'yesterday ':Math.abs(off)<7?d.toLocaleDateString('en-GB',{timeZone:zone(),weekday:'short'})+' ':day(wall(d).day)+' '
   return before+(name||!/^(since|until|about|start|is) $/i.test(before)?name+'at ':'')+clock(d)
  })
