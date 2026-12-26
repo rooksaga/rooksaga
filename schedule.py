@@ -214,10 +214,15 @@ def worker(connect):
 
 
 def silent(db, tenant, state, provider, connection, run):
-    """Why a connected source tells nothing new: nobody read it yet, or its regular reading stopped. None if all is well or a person left it off."""
+    """Why a connected source tells nothing new: nobody read it yet, a person read it once and nothing goes on, or its regular reading
+    stopped. None if all is well or a person left it off."""
     plan = latest(db,tenant,provider,connection)
     if not run and not plan:
         return dict(why="new",mark="new",since=None,minutes=360)
+    if not plan:
+        # One reading is no decision about the next one. It is asked a day later, and a no is kept.
+        old = db.execute("SELECT now()-%s>%s AS old",(run["finished_at"],FRESH)).fetchone()["old"]
+        return dict(why="once",mark="once",since=run["finished_at"],minutes=360) if old else None
     if plan and (plan["state"] == "stopped" or plan["state"] == "on" and plan["basis"] != basis(state,current(db,tenant,provider))):
         return dict(why="stopped",mark=str(plan["id"]),since=plan["recorded_at"] if plan["state"] == "stopped" else None,minutes=plan["minutes"])
 
@@ -269,9 +274,11 @@ def register_schedule(app, identity, connect):
             if (plan["id"] if plan else 0) != c.revision:
                 raise HTTPException(409,"The schedule changed. Reload before deciding.")
             if c.action == "pause":
-                if not plan or plan["state"] not in ("on","stopped"):
+                if plan and plan["state"] not in ("on","stopped"):
                     raise HTTPException(409,"This schedule is not running.")
-                write(db,user.tenant,c.provider,connection,"paused",plan["minutes"],plan["basis"],plan["run_id"],user.subject)
+                # Without a plan it was never on. Then this keeps that a person left it off.
+                kept = plan or dict(minutes=c.minutes,basis=basis(snapshot(db,user.tenant),current(db,user.tenant,c.provider)),run_id=None)
+                write(db,user.tenant,c.provider,connection,"paused",kept["minutes"],kept["basis"],kept["run_id"],user.subject)
             else:
                 mark = basis(snapshot(db,user.tenant),current(db,user.tenant,c.provider))
                 run = simulated(db,user.tenant,c.provider,connection,mark)

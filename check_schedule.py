@@ -108,21 +108,27 @@ assert show()["state"] == "off" and not show()["ready"] and tick() is None and n
 turn("on",409)
 behave["note"] = " (partial)"
 scan()
-assert quiet() is None, "Read once and left off is a choice, not a task"
+assert quiet() is None, "Nobody is asked again right after a reading"
 turn("on",409)
+# A day later nobody knows what is new there. Then it is asked whether it goes on, and a no is kept.
+regular = lambda: client.get("/inventory/findings").json()["sources"][0]["regular"]
+past(20,trigger="person"); assert quiet() is None
+past(30,trigger="person"); t = quiet(); assert not t["source"]["new"] and "only read when somebody asks" in t["title"] and not regular()
+assert quiet("helper") is quiet("visitor") is None
+turn("pause"); assert quiet() is None and show()["state"] == "paused" and not regular() and tick() is None
 behave.clear()
 scan()
 assert show()["ready"]
 turn("on",422,minutes=5)
 turn("remove",422)
-turn("pause",409)
+turn("pause",409)  # It is off already.
 for name,code in (("helper",403),("visitor",403),("elsewhere",403)):
     client.auth = (name,token)
     assert client.get("/inventory/schedule").status_code == code
     post("/inventory/schedule",dict(provider="node64",action="on",minutes=60,revision=0),code)
 client.auth = ("guide",token)
 on = turn("on")
-assert (on["state"],on["actor"],on["minutes"]) == ("on","guide",60)
+assert (on["state"],on["actor"],on["minutes"]) == ("on","guide",60) and regular()
 turn("on",409,revision=0)
 count = len(reads)
 assert tick() == "not due" and len(reads) == count
