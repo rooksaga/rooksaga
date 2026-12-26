@@ -418,7 +418,7 @@ async def main():
             save("relation",subject=shedm,target=hall,name="runs on"); save("relation",subject=deep,target=shedm,name="runs on"); inv = lambda:call("GET","/inventory")
             # Which devices have none. Not what runs on another one, and no service. A location takes them off the list.
             lost = lambda:ask(mine,"list_gaps",kind="unplaced"); first = {g["item_id"]:g for g in (await lost())["gaps"]}
-            assert first[hall]["runs_on_it"] == 2 and not {shedm,deep} & set(first) and all(inv()["item"][k]["category"] not in ("Business service","Technical service","Software instance") for k in first), first
+            assert first[hall]["runs_on_it"] == 2 and not {shedm,deep} & set(first) and all(inv()["item"][k]["category"] not in ("Business service","Technical service","Application instance") for k in first), first
             spots = lambda **v:ask(mine,"propose_locations",**(dict(reason="Asked for",evidence="Said in the talk") | v))
             two = await spots(places=[dict(name="North hall",type="Site"),dict(name="Shelf",inside="North hall")],there=[dict(ci=hall,location="Shelf",with_what_runs_on_it=True),dict(ci=lens,location="north hall")]); assert isinstance(two,dict), two
             assert "runs on north/host, so it stands where that stands" in await spots(places=[dict(name="Attic")],there=[dict(ci=shedm,location="Attic")])

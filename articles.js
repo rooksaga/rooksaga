@@ -656,8 +656,6 @@ async function articleSpace(parent,page,focus){
  }
  async function quality(){
 
-  add(content,'h2','Knowledge quality')
-  add(content,'p','Three questions: which articles need another look, what has no article yet, and where two tools say different things.')
   assess()
   const summary=panel(content,'Service coverage')
   summary.open=true

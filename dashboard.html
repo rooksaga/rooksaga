@@ -339,9 +339,9 @@ function groupsOf(area){
  if(area==='Today')return [['Today',['Today','My tasks','Decisions']],['Incidents',['Incidents']]]
  if(area==='Inventory')return [['Services',['Services']],['Configuration items',['Items','Backups']],['Assets',['Assets']],['Contracts',['Contracts']],['Locations',['Locations']],['Calendar',['Planned','Ending soon']]]
  if(area==='Map')return [['Map',['Explore','Relationships']]]
- if(area==='Knowledge')return [['Articles',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
+ if(area==='Knowledge')return [['Library',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
  if(area==='People')return [['Users and groups',['Users and groups','Responsibilities','Organization']],['Feedback',['Feedback','From people',...(admin?[]:['Observations'])]]]
- if(area==='Settings'&&admin)return [['Tools',['App Store','Sources','Discovery','Observations']],['Assistants',['Agents','Usage']],['Classes and sources',['Classes','Field sources']],['Rules',['Tasks','History']],['Backup and export',['Backup','Import and export']],['Activity',['Activity']]]
+ if(area==='Settings'&&admin)return [['Apps and sources',['App Store','Sources','Discovery','Observations']],['Assistants',['Agents','Usage']],['Classes and sources',['Classes','Field sources']],['Rules',['Tasks','History']],['Backup and export',['Backup','Import and export']],['Activity',['Activity']]]
  return []
 }
 const EARLIER={Overview:'Today',Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates',Interviews:'Observations',Portfolio:'Services'}
@@ -377,8 +377,9 @@ function place(next,focus){
 function frame(){
  main.replaceChildren()
  add(main,'h1',pageTitle())
+ pageHelp()
  pageRow()
- add(main,'p','','about')
+ add(main,'p','','about').id='about'
  markPage(here)
  waiting()
 }
@@ -1436,6 +1437,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   button(head,'Add '+thing,()=>form.open(),'primary')
  }
  if(canReview()&&page==='Items')button(head,'Import',()=>dialog.showModal())
+ if(page==='Services')howLongList(add(root,'div'))
  if(admin&&page==='Services')starterList(add(root,'div'),n=>go('Services',n))
  const listed=entries(d.item).filter(([,o])=>page!=='Services'||root_(o.category)==='Service').map(([id,o])=>{
   const said=(d.reported?.[id]||[]),known=k=>o.resolved[k]?.value??said.find(([a])=>a===k)?.[1],class_=d.class[o.category].name,over=life(o)==='retired'

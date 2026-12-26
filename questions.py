@@ -85,6 +85,39 @@ def services(state):
             and care.STATES[care_state(i)]["label"] != "Planned" and not i.get("service")]
 
 
+def business(state, key):
+    return "Business service" in parents(state["class"],state["item"][key]["category"])
+
+
+def mine(db, user, state, finder, entries, items):
+    """Which of these items this person may answer for, and why."""
+    from integrations import manager
+    from tasks import deliver
+    import people
+    today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+    found = []
+    for item in dict.fromkeys(items):
+        party, why = finder.item(item)
+        found.append(dict(key="ask:"+item,version="1",item=item,party=party,why=why,since=None))
+    deliver(db,user.tenant,found,entries,today)
+    me, boss = people.person_of(db,user), manager(user)
+    return {t["item"]:t["why"] for t in found if me and str(me["id"]) in t["people"] or t["admins"] and boss}
+
+
+def unsaid(db, user, state, finder, entries):
+    """The business services for which nobody said how long they can be missing, as far as this person may answer for them."""
+    from integrations import manager
+    if role(user) in ("reader","guest"):
+        return []
+    rows = read(db,user.tenant)
+    done = set(told(rows)) | {(r["item"],k) for r in rows if r["state"] == "useless" for k in r["keys"]}
+    open_ = [k for k in services(state) if business(state,k) and (k,"missing") not in done]
+    if open_ and not manager(user):
+        own = mine(db,user,state,finder,entries,open_)
+        open_ = [k for k in open_ if k in own]
+    return sorted(open_,key=lambda k:state["item"][k]["name"].casefold())
+
+
 def care_state(item):
     from inventory import lifecycle
     return lifecycle(item)
@@ -105,7 +138,9 @@ def missing(state, rows, finder, now):
     useless = {(r["item"],k) for r in rows if r["state"] == "useless" for k in r["keys"]}
     result = []
     for item in services(state):
-        for n,(key,q) in enumerate(SET.items()):
+        # How long a business service can be missing decides about every incident, so it is asked before the others.
+        first = business(state,item)
+        for n,(key,q) in enumerate(sorted(SET.items(),key=lambda x:first and x[0] != "missing")):
             old = known.get((item,key))
             stale = old and old["value"] != UNKNOWN and now-old["at"] > timedelta(days=30.4*q["review_months"])
             if key in off or (item,key) in open_ or (item,key) in useless or old and not stale:
@@ -113,7 +148,7 @@ def missing(state, rows, finder, now):
             result.append(dict(item=item,name=state["item"][item]["name"],key=key,revision=state["item"][item]["revision"],
                                text=q["ask"].replace("{name}","“"+state["item"][item]["name"]+"”"),why=q["changes"],
                                before=dict(value=old["value"],shown=shown(key,old["value"]),at=old["at"]) if stale else None,
-                               order=(-len(finder.affected(item)),n,state["item"][item]["name"].casefold())))
+                               order=(not (first and key == "missing"),-len(finder.affected(item)),n,state["item"][item]["name"].casefold())))
             break
     return sorted(result,key=lambda r:r["order"])
 
@@ -258,19 +293,6 @@ class Answer(BaseModel):
 
 def register_questions(app, identity, connect):
     from integrations import manager
-    from tasks import deliver
-    import people
-
-    def mine(db, user, state, finder, entries, items):
-        """Which of these items this person may answer for, and why."""
-        today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
-        found = []
-        for item in dict.fromkeys(items):
-            party, why = finder.item(item)
-            found.append(dict(key="ask:"+item,version="1",item=item,party=party,why=why,since=None))
-        deliver(db,user.tenant,found,entries,today)
-        me, boss = people.person_of(db,user), manager(user)
-        return {t["item"]:t["why"] for t in found if me and str(me["id"]) in t["people"] or t["admins"] and boss}
 
     @app.get("/questions.js")
     def script(user=Depends(identity)):
@@ -295,6 +317,16 @@ def register_questions(app, identity, connect):
                                 changed=state["item"][r["item"]]["revision"] != r["item_revision"],text=r["text"],why=r["why"],by=r["asked_by"],state=r["state"],fields=fields(r["keys"]),
                                 said=next((e["said"] for e in reversed(r["events"]) if e["said"]),""),facts=r["events"][-1]["facts"] if r["state"] == "suggested" else {})
                            for r,_ in asked if r["item"] in own or manager(user)])
+
+    @app.get("/questions/soon")
+    def soon(user=Depends(identity)):
+        """One question for many services, so it is answered in one list."""
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            resolve(state)
+            open_ = unsaid(db,user,state,*finder_for(db,user.tenant,state))
+        return dict(key="missing",changes=SET["missing"]["changes"],choices=SET["missing"]["choices"],
+                    services=[dict(item=k,name=state["item"][k]["name"],revision=state["item"][k]["revision"]) for k in open_])
 
     @app.get("/questions/item/{ref}")
     def one(ref:str,user=Depends(identity)):

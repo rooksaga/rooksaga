@@ -19,7 +19,7 @@
       "source": "node",
       "label": "The Node64 server itself",
       "targets": [
-        "Software instance",
+        "Application instance",
         "Application",
         "Skip"
       ],

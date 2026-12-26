@@ -89,7 +89,7 @@ state = lambda name:next(a for a in call("GET","/apps")["apps"] if a["id"] == na
 with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRIVATE_DIR=private), patch.object(containers,"DAYS",1), patch.object(dots,"later",lambda *a:None), \
         patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransport(handle),**{x:v for x,v in k.items() if x != "verify"})):
     hut = save(name="hut",category="Host",fields=dict(address="192.0.2.10"))
-    program = lambda name,**fields:(k := save(name=name,category="Software instance",fields=fields),save("relation",subject=k,target=hut,name="runs on"))[0]
+    program = lambda name,**fields:(k := save(name=name,category="Application instance",fields=fields),save("relation",subject=k,target=hut,name="runs on"))[0]
     album, chess, go, shut = program("Album",software="Immich"), program("Chess",software="Chess"), program("Go",software="Go"), program("Closed",software="Closed")
     call("POST","/apps/ansible/install",dict(revision=state("ansible")["revision"]))
     call("POST","/apps/ansible/connect",dict(repository="https://forge.invalid/club/sky",branch="main",folder="",token="",provider="forgejo",revision=state("ansible")["revision"]))

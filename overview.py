@@ -132,7 +132,7 @@ class Page:
 
     def attention(self):
         """Gaps without a task: nobody is asked for these yet."""
-        rows, wrong = [], leaving.warnings(self.state,ends.noted(self.db,self.tenant,self.state),dots.having(dots.stored(self.db,self.tenant),"watched_as"))
+        rows, alone, wrong = [], [], leaving.warnings(self.state,ends.noted(self.db,self.tenant,self.state),dots.having(dots.stored(self.db,self.tenant),"watched_as"))
         for key in self.scope():
             item = self.items[key]
             said = next((w["text"] for w in wrong.get(key,[]) if w["level"] == "gap"),None)
@@ -143,9 +143,11 @@ class Page:
                 rows.append(dict(what="conflict",item=key,name=item["name"],fields=fields))
             if self.service(key) and lifecycle(item) not in RESTING:
                 if not self.who[key]:
-                    rows.append(dict(what="nobody",item=key,name=item["name"]))
+                    alone.append(dict(what="nobody",item=key,name=item["name"]))
                 if key not in self.covered:
                     rows.append(dict(what="article",item=key,name=item["name"]))
+        # One line for each of many services would hide everything else.
+        rows += alone if len(alone) <= 3 else [dict(what="nobody",count=len(alone),name=f"{len(alone)} services")]
         if self.view != "mine":
             rows += [dict(what="nobody",article=str(r["article"]),name=r["title"]) for r in self.articles
                      if r["status"] == "published" and not self.steward(r)
@@ -153,6 +155,17 @@ class Page:
         order = ("care","conflict","nobody","article")
         rows.sort(key=lambda r:(order.index(r["what"]),r["name"].casefold()))
         return cut(rows)
+
+    def to_ask(self):
+        """Two answers that decide where an incident goes: who repairs when nobody was chosen, and how many services lack “can be missing for”."""
+        import assign
+        import questions
+        if not self.items:
+            return dict(repairs=False,soon=0)
+        rules = assign.read(self.db,self.tenant,self.entries) if full(self.user) else None
+        # Rules that somebody saved once are an answer, also if they say “The administrators”.
+        return dict(repairs=bool(rules) and not rules["revision"] and not rules["rest"]["party"],
+                    soon=len(questions.unsaid(self.db,self.user,self.state,self.finder,self.entries)))
 
     def sources(self):
         """Everything records come from. Only for administrators, because only they can decide about it."""
@@ -215,7 +228,7 @@ def register_overview(app, identity, connect):
     def overview(view:Literal["mine","everything","services"]="mine",user=Depends(identity)):
         with connect() as db:
             page = Page(db,user,view)
-            result = dict(view=view,manager=page.boss,empty=not page.state["item"] and not page.articles)
+            result = dict(view=view,manager=page.boss,empty=not page.state["item"] and not page.articles,**page.to_ask())
             for name in ("for_you","look_after","attention","sources","changes"):
                 try:
                     # One failed block does not take the others with it.

@@ -39,7 +39,7 @@ dome, harbour = save("place",name="Dome",parent=""), save("place",name="Harbour 
 club, box, away = item("Club server","Host",dome), item("Storage box","Storage system",dome), item("Harbour copy","Storage system",harbour)
 controller, clock = item("Dome controller",place=dome), item("Star clock")
 server, share = item("Backup server",place=dome), item("Club share",place=dome)
-software = item("Dome software","Software instance")
+software = item("Dome software","Application instance")
 for guest in (controller,clock):
     link(guest,"runs on",club)
 link(software,"runs on",controller); link(server,"runs on",box); link(share,"runs on",box)

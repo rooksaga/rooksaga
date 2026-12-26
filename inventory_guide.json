@@ -42,7 +42,7 @@
     ],
     "Network device": [
       "Equipment that forwards traffic or provides network access.",
-      "Use it for a router, switch or access point whose configuration or failure matters. A reverse proxy is a program, so it is a software instance. A device that merely uses the network keeps its own class.",
+      "Use it for a router, switch or access point whose configuration or failure matters. A reverse proxy is a program, so it is an application instance. A device that merely uses the network keeps its own class.",
       "The dome switch connects three cameras to the processing computer."
     ],
     "Network segment": [
@@ -60,14 +60,14 @@
       "Use this parent to group software. Choose a child according to whether you mean a product, a running copy, a part or a function.",
       "The club groups its Sky Album application, its deployment and its thumbnail module under Software."
     ],
-    "Software instance": [
+    "Application instance": [
       "One specific installation or running copy of a program.",
       "Choose it when the version, configuration, environment or host can differ between deployments of the same application.",
       "Sky Album in the clubroom runs version 2.1 while a separate rehearsal instance runs version 2.2."
     ],
     "Application": [
       "A named software product or program considered across its deployments.",
-      "Choose it if several installed copies share it, or if a provider runs it for you and you have no copy. A program that is installed once needs only a Software instance.",
+      "Choose it if several installed copies share it, or if a provider runs it for you and you have no copy. A program that is installed once needs only an Application instance.",
       "Sky Album is the photo application the club uses for both practice nights and public exhibitions."
     ],
     "Software component": [

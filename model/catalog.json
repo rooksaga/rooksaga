@@ -118,7 +118,8 @@
       "lead": ["version", "planned_version", "web_addresses", "signs_in_at", "software", "port"]
     },
     "software-instance": {
-      "label": "Software instance",
+      "label": "Application instance",
+      "earlier": ["Software instance"],
       "parent": "software"
     },
     "application": {

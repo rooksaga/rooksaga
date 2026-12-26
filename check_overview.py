@@ -139,6 +139,16 @@ assert all(c["kind"] == "article" or c["name"] in ("Photo gallery","Star host") 
 save("item",ref=lonely,name="Weather page",category="Technical service")
 assert page("chair","everything")["changes"]["rows"][0]["verb"] == "changed"
 
+# Who repairs is asked until the rules were saved once, and only of those who can save them.
+assert page("chair")["repairs"] and not page("Robin")["repairs"]
+rules = call("chair","GET","/assign"); post("/assign",dict(revision=rules["revision"],first=None,lines=[],rest=dict(party=None)))
+assert not page("chair")["repairs"]
+# Many services without anybody are one line. The number of business services without “can be missing for” stands beside it.
+for n in ("Star chart","Night walk","Lens loan"):
+    item(n,"Business service")
+rows = page("chair","everything")["attention"]["rows"]; assert [(r["count"],r["name"]) for r in rows if r["what"] == "nobody"] == [(4,"4 services")], rows
+assert page("chair")["soon"] == 3 and page("Robin")["soon"] == page("Altair")["soon"] == 0
+
 # Two thousand items: still one quick answer.
 with connect() as db:
     db.execute("""INSERT INTO inventory_revision(tenant,kind,ref,body,actor)
@@ -151,5 +161,5 @@ for view in ("mine","everything","services"):
     took = time.monotonic()-began
     print("overview",view,round(took,2),"s")
     assert took < 3, took
-assert page("chair","everything")["look_after"]["total"] == 2005 and page("chair","everything")["changes"]["rows"][0]["count"] == 400
+assert page("chair","everything")["look_after"]["total"] == 2008 and page("chair","everything")["changes"]["rows"][0]["count"] == 400
 print("PASS the first page shows each person what is theirs")

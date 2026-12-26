@@ -115,7 +115,7 @@ with patch.dict(os.environ, NODE64_URL="https://observatory.invalid", NODE64_MCP
     node("install")
     node("enable")
     node("sample", 409)
-    mapping = {"node":"Software instance","modules":"Skip","hosts":"Host","routes":"Proxy route","records":"Skip"}
+    mapping = {"node":"Application instance","modules":"Skip","hosts":"Host","routes":"Proxy route","records":"Skip"}
     send("configure", 422, {"node":"Unknown"}, key="node64", revision=catalog()["node64"]["revision"])
     send("configure", settings=mapping, key="node64", revision=catalog()["node64"]["revision"])
     assert catalog()["node64"]["enabled"]

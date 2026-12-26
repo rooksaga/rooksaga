@@ -119,7 +119,7 @@ def scan():
 
 with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRIVATE_DIR=private), \
         patch("httpx.Client",side_effect=lambda **kw:real(transport=httpx.MockTransport(handle),**kw)):
-    office = save("item",name="Club groupware",category="Software instance",reason="Mail and calendar",place="")
+    office = save("item",name="Club groupware",category="Application instance",reason="Mail and calendar",place="")
     lists(code=409); assert call("GET","/components/item/"+office) == dict(sets=[],manager=True,connected=False)
     app_state = lambda: next(a for a in call("GET","/apps")["apps"] if a["id"] == "ansible")
     call("POST","/apps/ansible/install",dict(revision=app_state()["revision"]))
@@ -159,7 +159,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
     # An entry may say that it is off or shall go. That is no component that is there, and what only a run decides is not guessed.
     said_so = dict(names=["polls"],off=["letters"],leaving=["old chat"],unclear=["games"])
     choices = names("groupware_choices"); assert {k:choices[k] for k in said_so} == said_so
-    garden = save("item",name="Garden groupware",category="Software instance",reason="Second one",place="")
+    garden = save("item",name="Garden groupware",category="Application instance",reason="Second one",place="")
     assert call("POST","/components",dict(item=garden,role="groupware",list="groupware_choices",seen=choices["seen"]))["count"] == 1
     assert {k:of(garden)[0][k] for k in said_so} == said_so and not of(office)
 

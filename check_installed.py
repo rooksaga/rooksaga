@@ -62,12 +62,12 @@ assert call("GET","/inventory")["revision"] == before and offers() == [("caddy",
 assert next(r for r in see()["roles"] if r["role"] == "base")["software"] == ""
 
 # Software that is on the machine already is offered first. Something from another machine is not.
-known = save("item",name="Club Caddy",category="Software instance"); save("relation",subject=known,name="runs on",target=pier)
+known = save("item",name="Club Caddy",category="Application instance"); save("relation",subject=known,name="runs on",target=pier)
 row = next(o for o in see()["offers"] if o["name"] == "Pier pi"); assert [t["name"] for t in row["there"]] == ["Club Caddy"] and not see()["offers"][0]["there"]
 decide(("caddy",dome,"link",known),code=422); decide(("caddy",attic,"add"),code=409); decide(("caddy",dome,"add"),("caddy",dome,"not"),code=422)
 assert decide(("caddy",dome,"add"),("caddy",pier,"link",known),("star-map",dome,"not"))["added"] == 1 and offers() == [], "caddy-sites means the same software"
 now = call("GET","/inventory"); made = next(k for k,i in now["item"].items() if i["name"] == "Caddy on Dome pi")
-assert now["item"][made]["category"] == "Software instance" and any(e["active"] and (e["subject"],e["target"]) == (made,dome) for e in now["relation"].values())
+assert now["item"][made]["category"] == "Application instance" and any(e["active"] and (e["subject"],e["target"]) == (made,dome) for e in now["relation"].values())
 decide(("caddy",dome,"add"),code=409)
 
 # The next machine with this role gets the same suggestion. "Not here" stays.
@@ -85,7 +85,7 @@ save("item",action="life",life="retired",anyway=True,ref=made); assert ("caddy",
 # A program that is a CI on each machine with its role needs no question. One machine without it is enough to ask.
 asked = lambda:not next(r for r in see()["roles"] if r["role"] == "north-gallery")["recorded"]
 roles(attic,"base, north-gallery"); assert asked()
-shown = save("item",name="The north gallery",category="Software instance"); save("relation",subject=shown,name="runs on",target=attic); assert not asked()
+shown = save("item",name="The north gallery",category="Application instance"); save("relation",subject=shown,name="runs on",target=attic); assert not asked()
 roles(pier,"base, north-gallery"); assert asked()
 save("relation",subject=shown,name="runs on",target=pier); assert not asked(); save("item",action="life",life="retired",anyway=True,ref=shown); assert asked()
 print("PASS a role is explained once, machines get suggestions, and nothing disappears by itself")

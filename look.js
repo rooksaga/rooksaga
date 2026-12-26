@@ -182,13 +182,17 @@ function markPage(view){
  const title=$('main>h1'),about=$('main>.about');if(title)title.textContent=pageTitle()
  if(about)about.textContent=WORDS.pages[here||tab]?.says||''
 }
+// On a phone the explanation of a page would take the first third of it, so it opens with this mark. With the explanation it goes away.
+function pageHelp(){
+ const b=button(main,'?',()=>{const on=$('#about').classList.toggle('open');b.setAttribute('aria-expanded',on)},'why whatfor');b.setAttribute('aria-label','What is this page for?');b.setAttribute('aria-expanded','false')
+}
 const titleOf=page=>WORDS.pages[page]?.title||page
 const pageTitle=()=>titleOf(here||tab)
 
 // A page that needs longer says so. It is never just empty.
 let patience=0
 function waiting(){
- const filled=()=>[...main.children].some(e=>!e.matches('h1,.pages,.sides,.about,.loading')&&e.innerText.trim())
+ const filled=()=>[...main.children].some(e=>!e.matches('h1,.whatfor,.pages,.sides,.about,.loading')&&e.innerText.trim())
  clearTimeout(patience)
  patience=setTimeout(()=>{
   if(filled())return

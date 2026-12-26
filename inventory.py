@@ -145,6 +145,8 @@ def snapshot(db, tenant):
         state[row["kind"]][row["ref"]] = dict(row["body"], actor=row["actor"],
             observed=row["recorded_at"], revision=row["revision"])
         state["revision"] = max(state["revision"], row["revision"])
+    # A rule is found by its class and attribute. After a class got another name it is found by the new one.
+    state["policy"] = {digest([r["category"],r["name"]]):r for r in sorted(state["policy"].values(),key=lambda r:r["revision"])}
     for row in (*state["item"].values(),*state["source"].values()):
         if row.get("fields"):
             row["fields"] = renamed(row["fields"])

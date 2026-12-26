@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from integrations import manager
 from inventory import Change, change, parents, retired, snapshot
 
-SOURCE, CLASS = "ansible_hosts", "Software instance"
+SOURCE, CLASS = "ansible_hosts", "Application instance"
 CUT = re.compile(r" and \d+ more$")
 
 
