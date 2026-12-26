@@ -306,6 +306,15 @@ failure. A person says which contract pays for the account (`provider_contract`)
 end is shown beside it. The mail domains become facts of the CIs that the contract pays for, not CIs of their own. A
 record that was in order in one reading and is not in a later one is a task, worked out from the readings and stored nowhere.
 
+## Watched inside a machine
+
+`inside.py` says that an application is watched because a tool looks at its containers. The tool reports their names as the
+fact `watched_containers` of the machine. A container belongs to the application on that machine whose name it begins with,
+word by word, and to nobody if two fit equally well. How it is right now is read from the open problems of the machine, which
+`live.py` asks anyway. A problem that names the container is a problem of its application, one that names only containers of
+others is not, and one that names none stays what it is: a conclusion. The answer says that the containers run, never that
+people can use the application.
+
 ## Questions that take more than one answer
 
 `interview.py` lets one question cover several things, for example an old and a new camera. It uses the tables of every

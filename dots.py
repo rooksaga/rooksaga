@@ -66,11 +66,12 @@ def feeds(db, tenant):
             result += [dict(provider=provider,connection=n,title=LABELS.get(provider,app.manifest["name"])+(" · "+n if n else ""),app=app)
                        for n,saved in names.items() if not saved.get("paused")]
     from own_report import feed
+    from inside import feed as looked_into
     from applications import feed as running
     from signins import feed as signed_in
     from subscribed import feed as subscribed_to
     from versions import feed as planned_versions
-    return result+[f for f in (feed(db,tenant),running(db,tenant),signed_in(db,tenant),subscribed_to(db,tenant),planned_versions(db,tenant)) if f]
+    return result+[f for f in (feed(db,tenant),running(db,tenant),signed_in(db,tenant),subscribed_to(db,tenant),looked_into(db,tenant),planned_versions(db,tenant)) if f]
 
 
 def read(feed):

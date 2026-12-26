@@ -217,6 +217,17 @@ snapshots and database dumps exclude these keys. Removing the app forgets
 the current saved key. Revoke old keys on Node64 after changes to the admin,
 origin or tenant. A separately configured environment token is independent.
 
+### Watched containers
+
+Rooksaga shows an application as watched if Monitor64 looks at its containers. Two ways work. Give Monitor64 access to
+Docker, so that each container is a check of its own. Or write a local check for the Monitor64 agent with the name
+`Containers` that has one value for each container, with 0 for a container that is as it should be:
+
+    0 Containers gallery=0|gallery-db=0 2 checked, no problem
+
+If something is wrong, the text has to name the container, for example `gallery-db is stopped`. The names of the containers
+have to begin with the name of the application or of its software.
+
 ### Data feeder class mapping preview
 
 A feeder can declare mappings in its manifest. Each rule has a source key,

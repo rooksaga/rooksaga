@@ -128,9 +128,49 @@ def dots(_):
             row["fields"]["cdn_domains"] = row["behind"]
         if row.get("unread"):
             row["silent"] = ["cdn_domains"]
+    checked([row for row in rows if row["source"] == "hosts"])
     return rows
 
 
+def checked(rows):
+    """Which containers Monitor64 looks at on each machine: those of its Docker access, and those that a local check with
+    the name "Containers" lists as its values. A machine that is not told keeps what is known."""
+    import httpx
+    if not rows:
+        return
+    token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
+    try:
+        with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=8) as client:
+            ask = session(client, token)
+            for i, row in enumerate(rows, 2):
+                try:
+                    answer = ask("tools/call", {"name": "monitor64_host", "arguments": {"host": row["external"]}}, i)
+                    names = inside((answer.get("structuredContent") or json.loads(answer["content"][0]["text"])).get("services") or [])
+                    if names:
+                        row["fields"]["watched_containers"] = ", ".join(names)
+                except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                    row["silent"] = ["watched_containers"]
+    except (httpx.HTTPError, OSError, KeyError, TypeError, ValueError, AttributeError):
+        for row in rows:
+            if "watched_containers" not in row["fields"]:
+                row["silent"] = ["watched_containers"]
+
+
+def inside(services):
+    names = set()
+    for s in services:
+        called = str((s.get("untrusted") or {}).get("name") or "")
+        if s.get("vanished"):
+            continue
+        if s.get("kind") == "ctr":
+            names.add(called)
+        elif s.get("kind") == "local" and called.casefold() == "containers":
+            names |= {str(m["name"]) for m in s.get("metrics") or [] if m.get("name")}
+    return sorted(n for n in names if NAME.fullmatch(n))
+
+
+# How a container can be called. Anything else is no name.
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 ALERTS = True    # It calls somebody, so it has to know when something is meant to be off.
 HEALTH = {"ok":"working", "warn":"warning", "crit":"problem"}
 
