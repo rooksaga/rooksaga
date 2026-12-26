@@ -235,6 +235,79 @@ def silences(_, wanted, days):
     return said
 
 
+def overview(token):
+    """Every host and every open problem, in one answer. Asked once when several items are opened in a row."""
+    import hashlib
+    import httpx
+    from live import recent
+
+    def ask():
+        with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
+            return session(client, token)("tools/call", {"name": "monitor64_overview", "arguments": {}}, 2)
+    result = recent(("node64", origin(), hashlib.sha256(token.encode()).hexdigest()), ask)
+    return result.get("structuredContent") or json.loads(result["content"][0]["text"])
+
+
+# How a storage system calls its folders inside. Nobody has ever given one of them such a name.
+INTERNAL = re.compile(r"/share/ZFS[0-9]+_DATA")
+GROUP = {"disk": "disk", "raid": "space", "zfs": "space", "store": "space", "fs": "space", "hw": "part"}
+SMALL = 10**9
+
+
+def storage(_, want):
+    """The disks of one machine, how full its storage is, and its folders. None if Monitor64 does not watch it."""
+    import httpx
+    from live import pick
+    from reconcile import signals
+    token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
+    if not token or not ready():
+        raise ValueError()
+    hosts = {("hosts", str(h["id"])): h for h in overview(token)["hosts"] or []}
+    host, _ = pick(want, hosts, [(signals(str(h["name"]), {"address": h.get("address")}), h) for h in hosts.values()], ("hosts",))
+    if not host or host.get("paused"):
+        return None
+    with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
+        result = session(client, token)("tools/call", {"name": "monitor64_host", "arguments": {"host": str(host["id"])}}, 2)
+    data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+    return dict(old=bool(data.get("unreachable")), rows=drives(data.get("services") or [], bool(data.get("unreachable"))))
+
+
+def drives(services, old=False):
+    """The lines about disks and storage. Left out is what helps nobody: a virtual disk without a value of its own, and
+    tiny file systems that belong to the system."""
+    from storage import row
+    rows, pools = [], {s["key"].partition(":")[2] for s in services if s.get("kind") == "zfs"}
+    for s in services:
+        group, told = GROUP.get(s.get("kind")), s.get("untrusted") or {}
+        if not group or s.get("vanished"):
+            continue
+        key = s["key"].partition(":")[2]
+        now = {m["name"]: m.get("value") for m in s.get("metrics") or []}
+        # Without an answer an old warning is no news. The page says already that the machine is silent.
+        state = "unknown" if old else {"ok": "working", "warn": "warning", "crit": "problem"}.get(s.get("state"), "unknown")
+        bad = state in ("warning", "problem")
+        used, free = now.get("used"), now.get("free")
+        if s["kind"] == "disk" and not bad and not {"temp", "wear", "realloc", "media_err"} & set(now):
+            continue
+        if s["kind"] == "fs" and not bad and type(used) in (int, float) and type(free) in (int, float) and used < 100 and free / (1 - used / 100) < SMALL:
+            continue
+        # The same pool, seen a second time by the virtualization.
+        if s["kind"] == "store" and key in pools and not bad:
+            continue
+        name = str(told.get("name") or key)
+        for word in ("Disk ", "Filesystem ", "Storage pool ", "Storage "):
+            name = name.removeprefix(word) if name != word.strip() else name
+        if s["kind"] == "fs" and key.startswith("/share/"):
+            group = "folder"
+        # How full it is stands beside it as a number, and a cause often repeats the text.
+        cause = str(told.get("cause") or "") if bad else ""
+        text = [t for t in str(told.get("text") or "").split(" · ") if not t.endswith("% used") and t not in cause]
+        words = [cause, *text, "acknowledged there" if bad and s.get("acknowledged") else ""]
+        rows.append(row(group, name, state, " · ".join(str(w) for w in words if w), used, free, now.get("temp"), now.get("trend_days") if used else None,
+                        minor=bool(INTERNAL.fullmatch(key))))
+    return rows
+
+
 def live(_, wanted):
     """What Monitor64 says about each item, from one overview."""
     import httpx
@@ -245,11 +318,7 @@ def live(_, wanted):
     if not token or not ready():
         raise ValueError()
 
-    def overview():
-        with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
-            return session(client, token)("tools/call", {"name": "monitor64_overview", "arguments": {}}, 2)
-    result = recent(("node64", origin(), hashlib.sha256(token.encode()).hexdigest()), overview)
-    data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+    data = overview(token)
     hosts = {("hosts", str(h["id"])): h for h in data["hosts"] or []}
     rows = [(signals(str(h["name"]), {"address": h.get("address")}), h) for h in hosts.values()]
     said, picked = {}, {key: pick(want, hosts, rows, ("hosts",)) for key, want in wanted.items()}
