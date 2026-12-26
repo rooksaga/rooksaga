@@ -550,10 +550,18 @@
       "since": "0.2.0",
       "list": true
     },
+    "watched_containers": {
+      "label": "Containers that monitoring looks at",
+      "type": "string",
+      "meaning": "Names of the containers on this machine that a monitoring tool looks at one by one. An application that they belong to is watched",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "list": true
+    },
     "watched_as": {
       "label": "Watched by monitoring",
       "type": "string",
-      "meaning": "Names of the checks that ask this machine or one of its names. How it is right now is asked live",
+      "meaning": "Names of the checks that ask this machine or one of its names, or of the containers of this application that are checked. How it is right now is asked live",
       "kind": "configuration",
       "since": "0.2.0",
       "glance": 10,

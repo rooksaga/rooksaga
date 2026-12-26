@@ -191,6 +191,7 @@
 !ranks.py
 !signins.py
 !subscribed.py
+!inside.py
 !known_accounts.py
 !incidents.py
 !incidents.js
