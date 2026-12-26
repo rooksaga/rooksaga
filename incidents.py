@@ -187,7 +187,8 @@ class Desk:
     def priority(self, r):
         """Worked out, never asked for. The service that hurts soonest counts, also one that the cause stops as well."""
         from questions import SET
-        hit = [a["item"] for a in impact(self.state,r["cause"])["affected"] if self.is_service(a["item"])] if r["cause"] in self.state["item"] else []
+        # The question is asked for technical services too, so their answer counts as well.
+        hit = [k for k in [r["cause"],*(a["item"] for a in impact(self.state,r["cause"])["affected"])] if self.is_service(k) or k in self.soon] if r["cause"] in self.state["item"] else []
         services = list(dict.fromkeys([k for k in (r["service_is"] or r["guess"],) if k in self.state["item"]]+hit))
         key = min(services,key=lambda k:(list(PRIORITY).index(self.soon.get(k,"day")),k not in self.soon),default=None)
         value = PRIORITY[self.soon.get(key,"day")][r["partly"]]

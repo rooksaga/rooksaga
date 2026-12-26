@@ -98,6 +98,10 @@ step(first,"cause","Altair",403,item=power); step(first,"repaired","Altair",403)
 step(first,"tried","Robin",said="Restarted the stream program"); step(first,"cause","Robin",item=power); r = see(first,"Kim")
 assert r["has"]["name"] == "Kim" and "The club radio is silent" in tasks("Kim") and not tasks("Robin") and any(s["said"].startswith("Restarted") for s in r["steps"]) and r["service"]["id"] == radio
 assert r["priority"]["value"] == "High" and "Telescope booking" in r["priority"]["why"], r["priority"]
+# An answer about the part itself counts as well, also when nobody said it for the service on top.
+hurts = soon.pop((booking,"missing")); soon[power,"missing"] = dict(value="hour"); r = see(first)
+assert r["priority"]["value"] == "High" and "Shelf power supply can be missing" in r["priority"]["why"], r["priority"]
+del soon[power,"missing"]; soon[booking,"missing"] = hurts
 # A person changes it with a reason, and from then on nothing works it out again.
 step(first,"priority","Kim",422,value="Normal"); step(first,"priority","Kim",value="Normal",said="The booking is closed in winter"); soon[radio,"missing"] = dict(value="hour")
 p = see(first)["priority"]; assert (p["value"],p["would_be"]) == ("Normal","High") and p["why"] == "The booking is closed in winter"
