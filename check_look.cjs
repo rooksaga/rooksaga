@@ -799,7 +799,7 @@ async function habits(b){
  list={...list,fits:false,accounts:[],hint:'Look at the subject mode.'};await p.evaluate(()=>show('Users and groups'));const other=p.locator('details.invbox:has(> summary:text-is("Dome Newcomer"))');await other.locator('> summary').click()
  if(await other.locator('label:has-text("Account") select').count()||!(await other.innerText()).includes('Look at the subject mode.'))say('Account before the first sign-in','offers keys that do not fit the sign-in')
  await other.locator('summary:text-is("Enter the key instead")').click();await other.getByLabel('Fixed key').fill('d4d4');await other.locator('button:text-is("Connect this key")').click();await p.locator('dialog[open] button:text-is("Continue")').click();await p.locator('[role=status]:has-text("is connected to this account.")').waitFor();if(chose?.key!=='d4d4')say('Account before the first sign-in','does not take a typed key')
- await p.unroute('**/people/known');await p.unroute('**/people/ahead')
+ await p.unrouteAll({behavior:'wait'})
  await p.context().close()
 }
 // The page of a CI answers first, on a phone and on a desk, for a machine, a program, a service and a network device.

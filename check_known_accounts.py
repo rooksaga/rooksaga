@@ -57,7 +57,9 @@ store = lambda path,code=200,by="cox",**b:call("POST","/apps/authentik/"+path,di
 seen = lambda:call("GET","/people/known")
 person = lambda name:str(call("POST","/directory",dict(kind="user",name=name))["id"])
 ahead = lambda who,key,code=200,by="cox":call("POST","/people/ahead",dict(person=who,key=key),code,by)
-arrives = lambda name,role="reader":people.arrive(connect,Principal(tenant,HOME+"#"+uid(name),name,role),role)
+def arrives(name, role="reader", called=""):
+    r = people.arrive(connect,Principal(tenant,HOME+"#"+uid(name),called or name,role),role)
+    return dict(r,id=r["id"] and str(r["id"]))
 
 
 def rows(sql, *a):
@@ -98,7 +100,7 @@ ahead(str(uuid4()),uid("River Miller"),422); ahead(river,"two words",422); ahead
 assert people.arrive(connect,Principal(tenant,HOME+"#"+uid("Sky Miller"),"Sky Miller",None),None) is None
 row = next(a for a in call("GET","/people/accounts") if a["person"] == sky); assert row["chosen"] and row["state"] == "linked"
 # The first sign-in: connected at once, under a new name too, without a second record and without a task.
-assert people.arrive(connect,Principal(tenant,HOME+"#"+uid("Sky Miller"),"Sky Harbour","reader"),"reader") == dict(state="linked",id=sky,name="Sky Miller")
+assert arrives("Sky Miller",called="Sky Harbour") == dict(state="linked",id=sky,name="Sky Miller")
 with connect() as db: assert sky in signed_in(db,tenant) and len(directory(db,tenant)) == before
 assert not any(t["kind"] == "sign-in" for t in call("GET","/tasks")["tasks"])
 assert not next(a for a in call("GET","/people/accounts") if a["person"] == sky)["chosen"]
