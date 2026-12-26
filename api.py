@@ -48,6 +48,7 @@ from told import register_told
 from said import register_said
 from lessons import register_lessons
 from mentions import register_mentions
+from incidents import register_incidents
 from known_accounts import register_accounts
 from people import register_people
 from reconcile import collisions
@@ -168,6 +169,7 @@ register_follow(app, identity, connect)
 register_purpose(app, identity, connect)
 register_planned(app, identity, connect)
 register_restart(app, identity, connect)
+register_incidents(app, identity, connect)
 register_outages(app, identity, connect)
 register_alerts(app, identity, connect)
 register_door(app)

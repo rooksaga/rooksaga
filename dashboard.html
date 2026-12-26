@@ -90,6 +90,7 @@
 <script src="/purpose.js"></script>
 <script src="/planned.js"></script>
 <script src="/restart.js"></script>
+<script src="/incidents.js"></script>
 <script src="/outages.js"></script>
 <script>
 const $=s=>document.querySelector(s)
@@ -335,7 +336,7 @@ const AREAS=['Today','Inventory','Map','Knowledge','People','Settings']
 // [name of the page, its views]. The first view opens. A person sees what their role can use.
 function groupsOf(area){
  const admin=myRole==='administrator'
- if(area==='Today')return [['Today',['Today','My tasks','Decisions']]]
+ if(area==='Today')return [['Today',['Today','My tasks','Decisions']],['Incidents',['Incidents']]]
  if(area==='Inventory')return [['Services',['Services']],['Configuration items',['Items','Backups']],['Assets',['Assets']],['Contracts',['Contracts']],['Locations',['Locations']],['Calendar',['Planned','Ending soon']]]
  if(area==='Map')return [['Map',['Explore','Relationships']]]
  if(area==='Knowledge')return [['Articles',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
@@ -463,6 +464,7 @@ function show(next,focus,filter){
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
  if(tab==='Restart')return restartView(add(main,'div'),focus)
+ if(sub==='Incidents')return incidentsView(add(main,'div'),focus)
  if(sub==='My tasks')return tasksView(add(main,'div'),'',focus?.one?{one:true}:{})
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
  if(tab==='Map')return graphView(add(main,'div'),focus)
@@ -1481,6 +1483,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const panel=admin&&sidePanel(root,'Change '+o.name),change=panel.body
   if(admin)button(bar,'Change',()=>panel.open(),opens?'':'primary')
   else feedbackButton(bar,'item',id,o.revision,{text:'Ask for help',only:'question'})
+  if(life(o)!=='retired'&&reportable(d,o))button(bar,'It does not work',()=>show('Incidents',{report:id}))
   if(life(o)!=='retired'&&restartable(d,o))button(bar,'Can I restart it?',()=>show('Restart',id))
   // One main button. What is needed now and then stands behind the last one.
   const more=add(head,'div','','tools'),rest_=button(bar,'More',()=>{more.hidden=!more.hidden;rest_.setAttribute('aria-expanded',String(!more.hidden))});more.hidden=true;rest_.setAttribute('aria-expanded','false')

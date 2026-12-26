@@ -31,7 +31,7 @@ An observation is a distinct JSON snapshot. Reordered keys deduplicate. A return
 6. Start with a modular FastAPI application and PostgreSQL migrations. Keep the existing browser demo available until the new interface passes the same scenarios. Test the API without an LLM. Optional model adapters must validate structured responses and prohibit fallback outside approved data boundaries.
 7. Marketplace packages declare versions, permissions and supported observations. Start with local JSON fixtures. Later isolate collectors from the database, restrict network access and test compatibility before upgrades.
 
-Host provisioning is external. Keep credentials, deployment addresses and private inventory out of Git. No service desk integration. Native incident, problem, change and conversational intake remain later modules. Licensing is undecided.
+Host provisioning is external. Keep credentials, deployment addresses and private inventory out of Git. No service desk integration. An incident has a record of its own (see “What does not work”). Problem, change and conversational intake remain later modules. Licensing is undecided.
 
 ## Decisions to carry between sessions
 
@@ -283,6 +283,14 @@ takes them from its service, an empty one is answered by the next, and the close
 them: two are links in the graph, the steward is the knowledge assignment of the service, and a library has a steward in
 its own record. If nobody was chosen, `assign.py` reads one ordered list
 of rules by class and location. A rule says who is asked and never gives a right. A new process, such as incidents, asks `duties.py` who it is. It never adds a field to a CI. Only an administrator or the person who looks after an item can pass it on for longer.
+
+## What does not work
+
+`incidents.py` keeps one report per row and steps that are only added. There is no status field: `stand()` reads from the
+steps whether it works, whether it is repaired and what is waited for, and `Desk` works out who has it (`duties.py`, `assign.py`),
+the priority from how soon the service is missed, and the ways to repair it from articles, assets and contracts. None of that is
+stored. What the tools said at the start is kept once, in the step `seen`, as evidence of that moment. An assistant only has the
+kinds in `ASSISTANT`: it never confirms a service or a cause, and it never ends a record.
 
 ## What we pay for and what we use
 

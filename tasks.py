@@ -19,6 +19,7 @@ import clock
 import dots
 import feedback
 import findings
+import incidents
 import written
 from reconcile import WRITTEN
 import owned
@@ -394,6 +395,10 @@ def found(db, tenant, user):
         party, why = finder.facts(a["item"])
         task(a["key"],1,"alerts",a["name"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])),item=a["item"])
 
+    for i in incidents.waiting(db,tenant,finder):
+        task(i["key"],i["version"],"incident",i["title"],i["ask"],clock.day_of(i["since"]),i["party"],i["why"],len(finder.affected(i["item"])) if i["item"] else 0,
+             item=i["item"],record=i["record"],priority=i["priority"])
+
     asked = questions.read(db,tenant)
     for r,text in questions.tasks_of(asked,state):
         # Somebody put it aside until a day of their own.
@@ -503,7 +508,8 @@ def waiting(db, user):
                       ({} if full(user) or "cards" not in t else dict(cards=[c | dict(values=[v for v in c.get("values",[]) if v["attribute"] not in dots.PRIVATE]) for c in t["cards"]])) |
                       dict(mine=bool(own),keeps=keeps or t["kind"] in ("approve","review") and bool(rights.article(t["article"])),shared=shared,you_took=bool(mine) and str(t["taken"]) == mine,services=t["weight"],
                            later=until if until and until > today else None,offer=t["offer"] if asked else None,passed=given))
-    result.sort(key=lambda t:(not t["overdue"],-t.get("urgent",0),-t["services"],t["since"] or today,t["title"].casefold(),t["key"]))
+    # Something that does not work comes before everything that can wait.
+    result.sort(key=lambda t:(t.get("priority") not in ("High","Normal"),not t["overdue"],-t.get("urgent",0),-t["services"],t["since"] or today,t["title"].casefold(),t["key"]))
     return result, me
 
 

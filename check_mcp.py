@@ -106,7 +106,7 @@ async def main():
                 await session.initialize()
                 tools = (await session.list_tools()).tools
                 assert {p.name for p in (await session.list_prompts()).prompts} == {"find-cause"} and "Lamp <x>" in (await session.get_prompt("find-cause",{"what":"Lamp <x>"})).messages[0].content.text
-                assert {t.name for t in tools} == {k for k,v in mcp_server.TOOLS.items() if "consult" in v}-{"read_log"} == {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","send_feedback"}
+                assert {t.name for t in tools} == {k for k,v in mcp_server.TOOLS.items() if "consult" in v}-{"read_log"} == {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","send_feedback","list_incidents","add_to_incident"}
                 assert {t.name for t in tools if not t.annotations.readOnlyHint} == {"send_feedback"}
                 hello = json.loads((await session.call_tool("about",{})).content[0].text)
                 assert hello["you"] == "Codex · laptop" and hello["profile"] == "consult"

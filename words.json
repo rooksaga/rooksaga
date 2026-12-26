@@ -8,6 +8,10 @@
    "title": "Today",
    "says": "What does not work, what waits for you, and what changed."
   },
+  "Incidents": {
+   "title": "Incidents",
+   "says": "What does not work, and who has it now. One sentence is enough to report something."
+  },
   "Items": {
    "title": "Configuration items",
    "says": "A configuration item (CI) is anything you keep track of because something depends on it: a machine, a network, a program or a service."
