@@ -59,9 +59,9 @@ function layerBoxes(box,layers,o){
    const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??'';b.classList.toggle('away',!!r.away)
    // The ports in use stand on the upper edge, and each cable ends at its number.
    if(r.ports?.length){b.classList.add('switch');const all=add(b,'span','','ports');all.setAttribute('aria-hidden','true');for(const n of r.ports)add(all,'span',String(n)).dataset.port=n}
-   icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''));if(o.at&&r.at)add(b,'small',r.at,'standsat')
+   icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+ofProduct(r.name,r.product||'')+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''));if(r.called)add(b,'small','Also called '+r.called,'standsat');if(o.at&&r.at)add(b,'small',r.at,'standsat')
    if(counted)counts(b,r,key,o.count)
-   if(device||paid.length||r.stops&&!o.count||r.outages||names.length){const told=add(b,'span','','told');if(r.stops&&!o.count)tell(told,'stops',COUNTS.impact.words(r.stops));if(names.length)tell(told,'opens',addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
+   if(device||paid.length||r.stops&&!o.count||r.outages||names.length){const told=add(b,'span','','told');if(r.stops&&!o.count)tell(told,'stops',COUNTS.impact.words(r.stops));if(names.length)tell(told,'opens',names.length===1?names[0].replace(/^https?:\/\//i,''):addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
   }
   const show_=()=>{const rows=[...list.children].filter(b=>!b.matches('.turn'));rows.forEach((b,i)=>b.hidden=!whole&&i>=(l.most||o.most)&&!b.matches('.centre'));const n=rows.filter(b=>b.hidden).length;more.hidden=!n;more.textContent='Show '+n+' more'}
@@ -161,7 +161,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove();const said=o.places(up);if(said&&up.place)said.textContent='What stands elsewhere is drawn paler.'
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',at:up.at,stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
- rows.get(id).in=up.layer;Object.assign(rows.get(id),{opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,articles:up.articles,plugged:up.plugged})
+ rows.get(id).in=up.layer;Object.assign(rows.get(id),{product:up.product,called:up.called,opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,articles:up.articles,plugged:up.plugged})
  // Addresses that belong to an application of this chain. With several applications each one shows fewer.
  const open=[...rows.values()].filter(r=>webNames(r.opens||[]).length),SITES='Websites and access'
  for(const r of open)rows.set('sites:'+r.item,{item:'sites:'+r.item,name:r.name,effect:r.effect,in:SITES,of:r,most:open.length>1?2:6})

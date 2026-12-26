@@ -325,8 +325,8 @@
   },
   "application": {
    "name": "Application",
-   "says": "A program as such, wherever it runs. You need it only if several copies share it, or if a provider runs it for you. For a program that you installed once, the application instance is enough.",
-   "example": "The club uses the photo program Sky Album twice, once for everybody and once for rehearsals. Sky Album is the application. The mail of a provider is an application without a copy of your own.",
+   "says": "A program as such, wherever it runs. You need it only if several instances share it, or if a provider runs it for you. For a program that you installed once, the application instance is enough.",
+   "example": "The club uses the photo program Sky Album twice, once for everybody and once for rehearsals. Sky Album is the application. The mail of a provider is an application without an instance of your own.",
    "also": [
     "program",
     "software",
@@ -339,8 +339,8 @@
   },
   "application-instance": {
    "name": "Application instance",
-   "says": "One installed copy of a program, with its own version, settings and machine. Use it for everything that you run yourself: it is what fails and what gets updates.",
-   "example": "Sky Album for everybody runs version 2.1 on one machine, and the copy for rehearsals runs version 2.2 on another one. These are two instances.",
+   "says": "One installation of a program, with its own version, settings and machine. It can have a name of its own. Use it for everything that you run yourself: it is what fails and what gets updates.",
+   "example": "Sky Album for everybody runs version 2.1 on one machine, and the one for rehearsals runs version 2.2 on another one. These are two instances of Sky Album.",
    "also": [
     "software instance",
     "installed software",

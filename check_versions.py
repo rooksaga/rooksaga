@@ -157,6 +157,6 @@ said = lambda **names:{w:g["versions"] for w,g in containers.by_image(containers
 assert said(**{"photos-server-1":("photos server image","2.1"),"photos-postgresql-1":("","")}) == {"photos":["2.1"]}
 assert said(**{"gate":("gate","1.7.16"),"gate-socket-helper":("other-socket-helper","3.4")}) == {"gate":["1.7.16"]}
 assert said(**{"mini-map":("mini-map","v0.35.0")}) == {"mini-map":["v0.35.0"]} and said(club=("Tunes. Beyond music.","12.4")) == {"tunes":["12.4"]}
-assert said(**{"booth-01":("screen","3.2"),"booth-01-vpn":("tunnel","3.41")}) == {"booth":[]} and said(files=("Debian base image","12")) == {"files":[]}
+assert said(**{"booth-01":("screen","3.2"),"booth-01-vpn":("tunnel","3.41")}) == {"screen":["3.2"]} and said(files=("Debian base image","12")) == {"files":[]}
 assert versions.agree("3.4","3.4.1") and versions.agree("v3.4.1","3.4.1-slim") and not versions.agree("3.4.1","3.4.2") and not versions.agree("3.40","3.4")
 print("PASS what runs and what the automation asks for stand side by side, each with who says it")

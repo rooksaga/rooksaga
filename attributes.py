@@ -72,6 +72,15 @@ def similar(name):
     return sorted(key for key,row in LIST.items() if name.casefold() in row.get("aliases", []))
 
 
+def readable_as(fields, reads):
+    """Some classes read an attribute as another one: the domains of an application are the names under which people open it."""
+    result = dict(fields)
+    for was,now in reads.items():
+        if was in result and not result.get(now):
+            result[now] = result.pop(was)
+    return result
+
+
 def renamed(fields):
     """Values under the names used today. A replaced name is still read from old records. If both are there and
     differ, both stay, so that nothing is lost without a person seeing it."""

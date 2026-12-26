@@ -158,7 +158,12 @@ def plugged(state):
     return {k:sorted(v,key=lambda p:(p["name"].casefold(),p["item"])) for k,v in found.items()}
 
 
-def landscape(state, outages=None, opens=None, devices=None, contracts=None, articles=None, place=""):
+def said_of(state, key, product):
+    """The names beside the one of the CI: the product it is an instance of, and what people call it."""
+    return dict(product=(product or {}).get(key,""),called=str(state["item"][key]["fields"].get("also_called") or ""))
+
+
+def landscape(state, outages=None, opens=None, devices=None, contracts=None, articles=None, place="", product=None):
     """With a location: what is there, and what it needs from elsewhere, marked as away. Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is, which contracts pay for it and which articles explain it."""
     found, stops, where = {}, hanging(state), whereabouts(state)
     there = here(state,where,place) if place else None
@@ -166,7 +171,7 @@ def landscape(state, outages=None, opens=None, devices=None, contracts=None, art
     away = needed_by(state,{k for k in there if not retired(state,k)}) if place and place != NOWHERE else set()
     for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
         if not retired(state,key) and (there is None or key in there or key in away):
-            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[]),at=standing(state,where,key),away=key in away))
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[]),at=standing(state,where,key),away=key in away,**said_of(state,key,product)))
     for rows in found.values():
         rows.sort(key=lambda r:r["away"])
     return in_order(found)
@@ -253,7 +258,7 @@ def hanging(state):
     return count
 
 
-def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None, place=""):
+def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None, place="", product=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items, left = state["item"], {}
     if way == "affects":
@@ -275,7 +280,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
     order, stops, sockets, where = {"yes":0,"unclear":1,"no":2}, hanging(state), plugged(state), whereabouts(state)
     there = here(state,where,place) if place else None
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there)
+    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there,**said_of(state,k,product))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
@@ -294,6 +299,7 @@ def register_impact(app, identity, connect):
     def known(state, place):
         # A location that is gone chooses nothing, so that an old address still opens the map.
         return place if place == NOWHERE or place in state["place"] else ""
+    from applications import products
     from dots import opened, stored
     from outages import often
     from owned import behind, paid, records, today_of, uses
@@ -306,7 +312,7 @@ def register_impact(app, identity, connect):
             state = snapshot(db,user.tenant)
             things, used = records(db,user.tenant), uses(db,user.tenant)
             where, place = whereabouts(state), known(state,place)
-            return dict(place=place,places=spots(state,where,[k for k in state["item"] if not retired(state,k)]),layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state),place))
+            return dict(place=place,places=spots(state,where,[k for k in state["item"] if not retired(state,k)]),layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state),place,products(state,stored(db,user.tenant))))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -325,4 +331,4 @@ def register_impact(app, identity, connect):
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
         opens = opened(state,facts)
-        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place))
+        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place),products(state,facts))

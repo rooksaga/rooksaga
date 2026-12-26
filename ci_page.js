@@ -8,11 +8,25 @@ function opensAt(d,id,service){
  const all=webNames(at.flatMap(k=>[...Object.entries(d.item[k].resolved||{}).map(([f,v])=>[f,v.value]),...(d.reported?.[k]||[])]).filter(([f,v])=>v&&measure.row(f)?.opens).map(([,v])=>v))
  return all.length===1?all[0]:''
 }
+// Which software an instance is of. It is said only if its own name does not say it.
+const ofProduct=(name,product)=>product&&!name.toLowerCase().includes(product.toLowerCase())?' of '+product:''
+// The product of a CI, its instances without this one, and the applications that stand for the product itself.
+function kindred(d,id){
+ const same=(a,b)=>a.toLowerCase()===b.toLowerCase(),isApp=k=>d.item[k].category==='Application'&&d.item[k].life?.state!=='retired',called=k=>d.item[k].fields?.software||d.item[k].name,all=d.products||{},product=all[id]||(isApp(id)?called(id):'')
+ return {product,app:isApp(id),instances:product?Object.keys(all).filter(k=>k!==id&&same(all[k],product)).sort((a,b)=>d.item[a].name.localeCompare(d.item[b].name)):[],apps:product?Object.keys(d.item).filter(k=>k!==id&&isApp(k)&&same(called(k),product)):[]}
+}
+// What belongs to the product is written down once. The first CI of the same product that has it lends it to the others.
+function lentBy(d,id,k){
+ if(!measure.row(k)?.of_product)return null
+ const {instances,apps}=kindred(d,id),from=[...apps,...instances].find(x=>d.item[x].resolved?.[k]?.value)
+ return from?{value:d.item[from].resolved[k].value,name:d.item[from].name,id:from}:null
+}
 // cdn: those that a content network receives first. Nothing is said where no tool knows.
 const addressCount=(n,cdn=[])=>n+(n===1?' web address':' web addresses')+(!cdn.length?'':cdn.length<n?' · '+cdn.length+' through a CDN':' · through a CDN')
 // Where there is no room for a box, the addresses are closed until somebody wants them.
 function addressFold(parent,values,cdn=[]){
  const names=webNames(values||[]);if(!names.length)return
+ if(names.length===1){const row=add(parent,'div','','opens');webLink(row,names[0]);if(cdn.length)add(row,'small',' · CDN');return}
  const el=add(parent,'details','','opens');add(el,'summary',addressCount(names.length,cdn));for(const x of names){const row=add(el,'div');webLink(row,x);if(cdn.length&&cdn.length<names.length&&cdn.includes(x))add(row,'small',' · CDN')}
 }
 // One line from what stops with it, over the CI, down to what it needs.
@@ -27,7 +41,7 @@ async function hangsOn(box,id,name,states,o={}){
  const of=(x,effect)=>x.layers.flatMap(l=>l.rows.filter(r=>r.effect===effect)),stops=of(up,'yes'),go=o.go||(r=>show('Inventory','Items',r.item)),open=(into,r,look='quiet')=>button(into,r.name,()=>go(r),look)
  const how=(x,r,below)=>r.path.length===1?(below?name+' '+r.path[0].label+' it':r.path[0].subject===id?name+' '+r.path[0].label+' it':r.path[0].label+' this'):'through '+[...new Set(r.path.flatMap(p=>[p.subject,p.target]))].filter(k=>k!==id&&k!==r.item).map(k=>x.names[k]).join(', ')
  function step(look=''){const el=add(list,'div','','hang '+look);add(el,'i').setAttribute('aria-hidden','true');return add(el,'div')}
- function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.devices),how(x,r,below),...(r.plugged||[]).map(portOf)].filter(Boolean).join(' · '));for(const c of r.contracts||[])contractLink(add(el,'small','','waysin'),c);if(o.go)addressFold(el,r.opens,r.cdn)}
+ function single(x,r,below,look=''){const el=step(look);el.dataset.item=r.item;open(el,r);add(el,'small',[deviceOf(r.devices),ofProduct(r.name,r.product)&&'instance'+ofProduct(r.name,r.product),how(x,r,below),...(r.plugged||[]).map(portOf)].filter(Boolean).join(' · '));for(const c of r.contracts||[])contractLink(add(el,'small','','waysin'),c);if(o.go)addressFold(el,r.opens,r.cdn)}
  function layer(x,l,below,total){
   const rows=l.rows.filter(r=>r.effect==='yes')
   if(rows.length<2||rows.length<=3&&total<=5)return rows.forEach(r=>single(x,r,below))
@@ -36,7 +50,7 @@ async function hangsOn(box,id,name,states,o={}){
  }
  for(const l of up.layers)layer(up,l,false,stops.length)
  if(!o.go)for(const r of of(up,'unclear'))single(up,r,false,'open')
- const me=step('me');add(me,'strong',name);o.head?.(me);if(up.devices?.length)deviceLink(add(me,'small','','waysin'),up.devices);for(const c of up.contracts||[])if(o.go||c.due)contractLink(add(me,'small','','waysin'),c)
+ const me=step('me');add(me,'strong',name);o.head?.(me,up);if(up.devices?.length)deviceLink(add(me,'small','','waysin'),up.devices);for(const c of up.contracts||[])if(o.go||c.due)contractLink(add(me,'small','','waysin'),c)
  if(up.plugged?.length)add(me,'small',up.plugged.map(portOf).join(' · '))
  // The front of a switch: each port in use and what is plugged into it.
  const plugs=up.layers.flatMap(l=>l.rows).flatMap(r=>(r.plugged||[]).filter(p=>p.item===id).map(p=>[p.ports,r])).sort((a,b)=>a[0][0]-b[0][0])
@@ -61,7 +75,7 @@ async function hangsOn(box,id,name,states,o={}){
  const sure=[...stops,...needs];return {rows:new Map([[id,up],...[down,up].flatMap(x=>x.layers.flatMap(l=>l.rows)).map(r=>[r.item,r])]),left:down.left,links:new Set(sure.flatMap(r=>r.path.map(p=>p.link))),below:[...needs].sort((a,b)=>a.path.length-b.path.length)}
 }
 // The facts that the class leads with. The model has the list, and a fact without a value is left out.
-function keyFacts(card,id,o,lead,where){
+function keyFacts(card,id,o,lead,where,lent=()=>null){
  const list=add(card,'dl','','facts')
  function draw(told){
   list.replaceChildren()
@@ -71,10 +85,12 @@ function keyFacts(card,id,o,lead,where){
   }
   for(const k of lead){
    const v=o.resolved?.[k],rows=told.filter(f=>f.attribute===k),has=v&&v.value!==null&&v.value!==undefined,text=has?measure.apart(k,v.facts.map(f=>f.value))(v.value):[...new Set(factValues(rows))].join(', ')
-   if(!text&&!v?.conflict)continue
+   const from=!text&&!v?.conflict&&lent(k)
+   if(!text&&!v?.conflict&&!from)continue
    const one=add(list,'div');add(one,'dt',measure.label(k));const dd=add(one,'dd')
-   const names=measure.row(k)?.opens&&webNames(has?[v.value]:rows.map(f=>f.value))
-   if(names?.length){for(const x of names.slice(0,4))webLink(add(dd,'div'),x);if(names.length>4)add(dd,'small','and '+(names.length-4)+' more under All facts')}else dd.append(text||'Not decided')
+   const row=measure.row(k),names=(row?.opens||row?.links)&&webNames(from?[from.value]:has?[v.value]:rows.map(f=>f.value))
+   if(names?.length){for(const x of names.slice(0,4))webLink(add(dd,'div'),x);if(names.length>4)add(dd,'small','and '+(names.length-4)+' more under All facts')}else dd.append(from?String(from.value):text||'Not decided')
+   if(from){const by=add(dd,'small','recorded on ');button(by,from.name,()=>show('Inventory','Items',from.id),'quiet')}
    if(v?.conflict&&!v.decided)add(dd,'span','sources disagree','tag')
   }
   card.hidden=!list.children.length

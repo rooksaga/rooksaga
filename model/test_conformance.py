@@ -51,6 +51,13 @@ class Exchange(unittest.TestCase):
         labels = [row["label"].casefold() for row in CATALOG["attributes"].values()]
         self.assertEqual(len(labels), len(set(labels)))
 
+    def test_attributes_read_as_others(self):
+        for name, row in CATALOG["classes"].items():
+            for was, now in row.get("reads", {}).items():
+                one, two = (CATALOG["attributes"][k] for k in (was, now))
+                self.assertEqual(one["type"], two["type"], name)
+                self.assertNotIn(now, row["reads"], name)
+
     def test_states(self):
         for name in ("states", "uses"):
             rows = CATALOG[name]
