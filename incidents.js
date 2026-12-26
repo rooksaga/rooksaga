@@ -66,6 +66,8 @@ async function incidentView(root,id,note='',tries=0){
  if(!note)wait.remove()
  const again=(text='',n=0)=>{root.replaceChildren();return incidentView(root,id,text,n)}
  const heading=$('main>h1');heading.textContent=r.said.length>90?r.said.slice(0,88)+'…':r.said;$('main>.about')?.remove()
+ // The way back stands above the title, so the tabs would say it twice.
+ $('main>.pages')?.remove()
  if(!$('main>.crumb'))heading.before(button(main,'← Incidents',()=>show('Incidents'),'quiet crumb'))
  add(root,'p',[r.service?.name||'Nobody knows yet which service',r.you?'reported by you':'reported by '+personName(r.reporter,'somebody')+(r.reports>1?' and '+(r.reports-1)+' more':''),'since '+date(r.since)].join(' · '),'lead')
  const alert=add(root,'p');alert.setAttribute('role','alert')
