@@ -192,8 +192,8 @@ class Desk:
         key = min(services,key=lambda k:(list(PRIORITY).index(self.soon.get(k,"day")),k not in self.soon),default=None)
         value = PRIORITY[self.soon.get(key,"day")][r["partly"]]
         why = ("Nobody knows yet which service it is, so a day is assumed." if not key else
-               f"{self.named(key)} is missed: {SET['missing']['choices'][self.soon[key]].lower()}." if key in self.soon else
-               f"Nobody said how soon {self.named(key)} is missed, so a day is assumed.")+(" It still works in part." if r["partly"] else "")
+               f"{self.named(key)} can be missing for {'longer than a week' if self.soon[key] == 'longer' else SET['missing']['choices'][self.soon[key]].lower()}." if key in self.soon else
+               f"Nobody said how long {self.named(key)} can be missing, so a day is assumed.")+(" It still works in part." if r["partly"] else "")
         if r["works"] and not r["closed"]:
             value, why = ORDER[min(ORDER.index(value)+1,2)], why+" It works again, so it can wait longer."
         if r["wanted"]:

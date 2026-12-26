@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
-                  ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reader",Kim="reader",Vega="reviewer",Altair="reader",Mira="reader").items()}))
+                  ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Vega="reviewer",Altair="reader",Mira="reader").items()}))
 import incidents
 import live
 import mcp_server
@@ -87,7 +87,7 @@ assert r["seen"]["asked"] == ["Watcher"] and {c["name"] for c in r["seen"]["chan
 # Without first help it goes to who repairs the service. That is found by the usual rules.
 assert r["has"]["level"] == 2 and "Robin" == r["has"]["name"] and "The club radio is silent" in tasks("Robin") and not tasks("Kim") and not tasks("Altair")
 # The priority says where it comes from. It is worked out, so it follows the cause: the booking stops too, and that hurts sooner.
-assert r["priority"]["value"] == "Low" and "Club radio is missed: a week" in r["priority"]["why"], r["priority"]
+assert r["priority"]["value"] == "Low" and "Club radio can be missing for a week" in r["priority"]["why"], r["priority"]
 assert see(report("Paper is missing"))["priority"]["why"].startswith("Nobody knows yet which service")
 # Who reports it reads the record, without the ways and choices of those who repair. Nobody else who only reads sees it.
 mine = see(first,"Altair"); assert mine["you"] and not mine["helper"] and mine["ways"] == mine["choices"] == mine["likely"] == [] and mine["contact"] == "Robin"

@@ -5,7 +5,7 @@ const stepWords={joined:s=>'Reported it, too',service:s=>'Service: '+s.name,caus
  confirmed:()=>'Confirmed that it works again',still:()=>'It still does not work',priority:s=>'Set the priority to '+s.value.toLowerCase(),extent:s=>s.partly?'It still works in part':'It does not work at all',note:()=>'Added',closed:()=>'Closed it',merged:()=>'Joined it with another incident',learned:s=>'Suggested for “'+s.name+'”'}
 const incidentBy=s=>s.agent||personName(s.by,'Somebody')
 const reportable=(d,o)=>{let c=o.category;while(c){if(c==='Business service')return true;c=d.class[c]?.parent}return false}
-const hasIt=r=>r.closed?'Closed':r.has.waits?r.has.says:r.has.says.startsWith('Has it now')?r.has.name+' has it':r.has.name+' · '+r.has.says.toLowerCase()
+const hasIt=r=>r.has.waits?r.has.says:r.has.says.startsWith('Has it now')?r.has.name+' has it':r.has.name+' · '+r.has.says.toLowerCase()
 function incidentsView(root,focus){
  if(focus?.record)return incidentView(root,focus.record)
  if(focus?.report!==undefined)return reportView(root,focus.report)
@@ -19,8 +19,8 @@ async function incidentList(root){
  const open=d.incidents.filter(r=>!r.closed),done=d.incidents.filter(r=>r.closed)
  const list=(box,rows)=>{const all=add(box,'div','','panel');for(const r of rows){
   const b=button(all,'',()=>show('Incidents',{record:r.id}),'item');add(b,'strong',r.said)
-  if(!r.closed&&r.priority.value!=='Low')add(b,'span',r.priority.value,'tag')
-  add(b,'small',[r.service?.name||'Nobody knows which service',hasIt(r),(r.closed?'closed ':'since ')+date(r.closed?r.moved:r.since)].join(' · '))}}
+  if(!r.closed&&r.priority.value==='High')add(b,'span',r.priority.value,'tag')
+  add(b,'small',[r.service?.name||'Nobody knows which service',r.closed?'closed '+date(r.moved):hasIt(r)+' · since '+date(r.since)].join(' · '))}}
  const now=add(root,'section');add(now,'h2',open.length?'Open · '+open.length:'Nothing is reported');if(open.length)list(now,open);else add(now,'p','When something does not work, one sentence is enough.')
  if(done.length){const past=add(root,'section');add(past,'h2','Closed in the last 30 days');list(past,done)}
 }
@@ -72,7 +72,7 @@ async function incidentView(root,id,note='',tries=0){
  const step=async(kind,more={},text='Saved.')=>{alert.textContent='';try{await api('/incidents/'+r.id+'/step',{seen:r.step,kind,...more});await countTasks();await again(text)}catch(e){alert.textContent=e.message;alert.scrollIntoView({block:'nearest'})}}
  // Who has it now.
  const at=add(root,'ol','','levels');for(const l of r.levels){
-  const now=r.has.level===l.level,li=add(at,'li','',now?'now':'');if(now)li.setAttribute('aria-current','step')
+  const now=r.has.level===l.level,li=add(at,'li','',now?'here':'');if(now)li.setAttribute('aria-current','step')
   add(li,'small','Level '+l.level+' · '+LEVEL[l.level]);add(li,'strong',l.name||(l.level===1?'Nobody is set':'None recorded'));add(li,'span',now?r.has.says:l.level===1&&r.handed?'Handed over':'')}
  if(r.has.waits||r.closed)add(root,'p',r.closed||(r.has.says+'.'),'tag')
  // A sentence, asked in the same place.
@@ -109,7 +109,7 @@ async function incidentView(root,id,note='',tries=0){
   else if(!r.handed&&r.has.level===2)button(add(root,'div','','tools'),'I take it',()=>step('took',{},'You have it now.'))
   if(r.has.name&&r.has.level===3){const bar=add(next(r.has.name+' has it now','You keep it until they answer.'),'div','','tools');button(bar,'They answered',()=>step('returned'),lead())}
   // What is needed now and then.
-  const box=next('More'),bar=add(box,'div','','tools'),place=add(box,'div')
+  const box=add(root,'details','','next');add(box,'summary','Ask, change or close it');const bar=add(box,'div','','tools'),place=add(box,'div')
   opens(bar,'Ask who reported it',place,b=>write(b,'Your question','Ask',said=>step('asked',{said},'Asked. You get it back with the answer.')))
   opens(bar,'Tell who reported it',place,b=>write(b,'How it goes','Send',said=>step('said',{said})))
   opens(bar,'Change the priority',place,b=>{const s=add(add(b,'label','Priority'),'select');for(const v of ['High','Normal','Low'])add(s,'option',v).value=v;s.value=r.priority.value;write(b,'Why','Save',said=>step('priority',{value:s.value,said}))})
@@ -138,18 +138,18 @@ async function incidentView(root,id,note='',tries=0){
  function repairedToo(box,what){
   box.querySelector('.write')?.remove();for(const b of box.querySelectorAll('.tools'))b.remove()
   const q=add(box,'div','','write');add(q,'strong','Is it repaired, too?');const bar=add(q,'div','','tools');button(bar,'Yes, it is repaired',()=>step('tried',{...what,helped:true,repaired:true},'Good.'));button(bar,'No, it only works again',()=>step('tried',{...what,helped:true},'Good. The repair stays open.'));bar.firstChild.focus()}
- const cols=add(root,'div','','answers'),known=add(cols,'section');add(known,'h2','What is known')
+ const cols=add(root,'div','','answers'),known=add(cols,'section','','known');add(known,'h2','What is known')
  const dl=add(known,'dl'),fact=(k,v,go)=>{add(dl,'dt',k);const dd=add(dl,'dd');if(go)button(dd,v,go,'quiet');else dd.textContent=v;return dd}
  if(r.service)fact('Service',r.service.name,()=>show('Inventory','Services',r.service.id));else fact('Service','Nobody knows it yet')
  if(r.cause)fact('Cause',r.cause.name,()=>show('Inventory','Items',r.cause.id));else fact('Cause','Not known yet')
  add(fact('Priority',r.priority.value),'small',(r.priority.by?personName(r.priority.by,'Somebody')+' set it: ':'')+r.priority.why,'block')
  add(fact('Since',date(r.since)),'small','as reported','block')
- for(const x of r.seen?.rows||[])if(x.since&&['problem','off'].includes(x.state)&&!x.planned)add(fact(x.name,'silent or in trouble since '+date(x.since)),'small','from '+x.tool,'block')
- add(known,'h3','When it was reported')
- if(!r.seen){add(known,'p','Rooksaga is asking the connected tools.','wait');if(tries<15)setTimeout(()=>{if(root.isConnected&&!alert.textContent&&![...root.querySelectorAll('textarea')].some(t=>t.value)&&!root.contains(document.activeElement))again('',tries+1)},2500)}
+ add(known,'h3','What the tools said then')
+ if(!r.seen&&Date.now()-Date.parse(r.recorded_at)>18e4)add(known,'p','The tools were not asked at that moment.')
+ else if(!r.seen){add(known,'p','Rooksaga is asking the connected tools.','wait');if(tries<15)setTimeout(()=>{if(root.isConnected&&!alert.textContent&&![...root.querySelectorAll('textarea')].some(t=>t.value)&&!root.contains(document.activeElement))again('',tries+1)},2500)}
  else{
   const bad=r.seen.rows.filter(x=>x.state!=='working'),good=r.seen.rows.length-bad.length
-  for(const x of bad)add(known,'p',x.name+' · '+x.says+(x.planned?' · as planned':'')+' · '+x.tool)
+  for(const x of bad)add(add(known,'p',x.name+' · '+x.says+(x.since?' · since '+date(x.since):'')+(x.planned?' · as planned':'')),'small','from '+x.tool,'block')
   if(good)add(known,'p',good+(good===1?' part answered':' parts answered')+' as it should.');if(!r.seen.rows.length)add(known,'p',r.seen.asked.length?'The tools said nothing about it.':'No connected tool could be asked.')
   if(r.seen.failed.length)add(known,'p','Did not answer: '+r.seen.failed.join(', ')+'.','tag')
   add(known,'h3','Changed in the seven days before');if(!r.seen.changed.length)add(known,'p','Nothing that is recorded.')

@@ -92,7 +92,7 @@ async def main():
 
         # A reading agent neither sees nor reaches the tools.
         names = {t["name"]:t["annotations"]["readOnlyHint"] for t in (await rpc(client,key,"tools/list")).json()["result"]["tools"]}
-        assert {n for n,read in names.items() if not read} == {"propose_change","propose_article","propose_article_change","add_evidence","send_feedback","answer_feedback","ask_question","suggest_fields","withdraw_question","answer_lookup"}
+        assert {n for n,read in names.items() if not read} == {"propose_change","propose_article","propose_article_change","add_evidence","send_feedback","answer_feedback","ask_question","suggest_fields","withdraw_question","answer_lookup","add_to_incident"}
         assert not {"propose_change","get_proposal","list_choices"} & {t["name"] for t in (await rpc(client,small,"tools/list")).json()["result"]["tools"]}
         retire = dict(action="retire_item",item=host,revision=item(host)["revision"],reason="Not used",evidence="Switched off since May")
         assert "does not include" in await ask(client,small,"propose_change",**retire)
