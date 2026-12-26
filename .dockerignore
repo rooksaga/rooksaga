@@ -115,6 +115,7 @@
 !067.sql
 !068.sql
 !069.sql
+!070.sql
 !rules.py
 !emergency.py
 !rescue.js
@@ -187,6 +188,7 @@
 !written.py
 !ranks.py
 !signins.py
+!known_accounts.py
 !ranks.js
 !together.js
 !pick.js

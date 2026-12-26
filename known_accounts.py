@@ -1,0 +1,168 @@
+"""The accounts that the access provider lists, so that a person is connected before the first sign-in.
+
+An administrator switches this on in the app of the provider. Only the key, the display name and whether the account is
+on are kept, and only the last answer. A chosen key says who somebody is. What they may do still comes from the sign-in."""
+from datetime import datetime, timedelta, timezone
+import logging
+import os
+from uuid import UUID
+
+import httpx
+from fastapi import Depends, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+import people
+from apps.saved import Told
+from integrations import REGISTRY, current, full
+from signins import door
+
+log = logging.getLogger("rooksaga.accounts")
+FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
+# When each connection was asked last. After a restart it is asked again.
+ASKED = {}
+
+
+def sources():
+    """Apps that can name accounts. Each says so in its manifest."""
+    return {k:a for k,a in REGISTRY.items() if "accounts.read" in a.manifest.get("capabilities",())}
+
+
+def wanted(db, tenant):
+    """App and connection to its settings, where an administrator allowed it."""
+    return [(k,a,n,c) for k,a in sources().items() if (now := current(db,tenant,k))["enabled"] and now["settings"].get("accounts")
+            for n,c in a.connections().items() if not c.get("paused")]
+
+
+def keep(db, tenant, source, connection, at, found, problem):
+    """A failure keeps the answer before it, unless that came from another address."""
+    db.execute("""INSERT INTO known_account AS k (tenant,source,connection,door,people,problem) VALUES (%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (tenant,source,connection) DO UPDATE SET problem=excluded.problem,door=excluded.door,
+            people=CASE WHEN excluded.problem='' OR k.door<>excluded.door THEN excluded.people ELSE k.people END,
+            recorded_at=CASE WHEN excluded.problem='' THEN now() ELSE k.recorded_at END""",(tenant,source,connection,at,Jsonb(found),problem))
+
+
+def refresh(connect, tenant, force=False):
+    with connect() as db:
+        due = wanted(db,tenant)
+    now = datetime.now(timezone.utc)
+    for key,app,name,settings in due:
+        at, failed = ASKED.get((tenant,key,name,settings["endpoint"]),(None,False))
+        if at and not force and now-at < (AGAIN if failed else FRESH):
+            continue
+        found, problem = [], ""
+        try:
+            # An address is not kept, not even if somebody uses it as the name.
+            found = sorted((dict(key=a["key"],name=people.shown(a["name"]),active=a["active"]) for a in app.accounts(settings)),key=lambda a:(a["name"].casefold(),a["key"]))
+        except Told as exc:
+            problem = str(exc)
+        except (httpx.HTTPError,OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError) as exc:
+            # Only the kind of failure. A message can repeat an address.
+            log.warning("Accounts not read: %s",type(exc).__name__)
+            problem = "It did not answer."
+        ASKED[tenant,key,name,settings["endpoint"]] = now, bool(problem)
+        with connect() as db:
+            keep(db,tenant,key,name,door(settings),found,problem)
+
+
+def tick(connect):
+    if tenant := os.getenv("APP_STORE_TENANT"):
+        refresh(connect,tenant)
+
+
+def home():
+    from agents import connected_provider
+    return connected_provider()
+
+
+def known(db, tenant):
+    """What the page needs: the accounts, and whether they are those that sign in here."""
+    on, rows = wanted(db,tenant), {}
+    result = dict(provider=bool(home()),on=bool(on),problem="",hint="",at=None,fits=False,accounts=[])
+    if not on or not home():
+        return result
+    for key,app,name,settings in on:
+        row = db.execute("SELECT door,people,problem,recorded_at FROM known_account WHERE tenant=%s AND source=%s AND connection=%s",(tenant,key,name)).fetchone()
+        if row and row["door"] == door(settings):
+            result.update(problem=result["problem"] or row["problem"],at=row["recorded_at"],hint=app.manifest.get("accounts",{}).get("differs",""))
+            rows |= {a["key"]:a for a in row["people"]}
+    linked = {r["account"][len(home())+1:]:r for r in people.links(db,tenant).values() if r["account"].startswith(home()+"#")}
+    # A provider can name people by another key in the sign-in than in its list. Then every choice would be wrong.
+    result["fits"] = any(k in rows and not r["chosen"] for k,r in linked.items())
+    if result["fits"]:
+        result["accounts"] = [dict(a,person=str(r["person"]) if (r := linked.get(k)) and r["state"] == "linked" else None) for k,a in rows.items()]
+    return result
+
+
+class Switch(BaseModel):
+    model_config = ConfigDict(extra="forbid",strict=True)
+    on: bool
+    revision: int = Field(ge=0)
+
+
+class Ahead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    person: UUID
+    key: str = Field(min_length=1,max_length=255,pattern=r"^[\x21-\x7e]+$")
+
+
+def register_accounts(app, identity, connect):
+    from articles import directory
+
+    def administrator(user=Depends(identity)):
+        if not full(user):
+            raise HTTPException(403,"Administrator required")
+        return user
+
+    def said(user):
+        with connect() as db:
+            return known(db,user.tenant)
+
+    @app.get("/people/known")
+    def show(user=Depends(administrator)):
+        return said(user)
+
+    @app.post("/people/known")
+    def again(user=Depends(administrator)):
+        refresh(connect,user.tenant,force=True)
+        return said(user)
+
+    @app.post("/people/ahead")
+    def ahead(c: Ahead, user=Depends(administrator)):
+        """Connects a person to an account that may never have signed in."""
+        from agents import accounts
+        if not home():
+            raise HTTPException(422,"No access provider is connected. People sign in with a local account.")
+        account = home()+"#"+c.key
+        with connect() as db:
+            people.lock(db,user.tenant)
+            entries, row = directory(db,user.tenant), people.links(db,user.tenant).get(account)
+            person = entries.get(str(c.person))
+            if not person or person["kind"] != "user" or not person["active"]:
+                raise HTTPException(422,"Choose an active user.")
+            if row and row["state"] == "linked":
+                raise HTTPException(409,f"This key already belongs to {entries[str(row['person'])]['name']}.")
+            if accounts(db,user.tenant).get(account,{}).get("agent"):
+                raise HTTPException(422,"This is the account of an assistant.")
+            people.write(db,user.tenant,account,row["name"] if row else person["name"],"linked",person["id"],user.subject,chosen=not row)
+        return {"state":"linked","person":person["id"]}
+
+    for key in sources():
+        def switch(c: Switch, key=key, user=Depends(administrator)):
+            with connect() as db:
+                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,key))
+                state = current(db,user.tenant,key)
+                if not state["installed"] or not sources()[key].ready() or state["revision"] != c.revision:
+                    raise HTTPException(409,"Connect it first, or refresh the App Store.")
+                db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
+                    VALUES (%s,%s,%s,'accounts',true,%s,%s)""",(user.tenant,key,user.subject,state["enabled"],Jsonb(state["settings"] | dict(accounts=c.on))))
+                if not c.on:
+                    db.execute("DELETE FROM known_account WHERE tenant=%s AND source=%s",(user.tenant,key))
+            if not c.on:
+                return {"message":"Saved. The list of accounts is deleted here. Everybody who is connected stays connected."}
+            refresh(connect,user.tenant,force=True)
+            now = said(user)
+            if now["problem"]:
+                return {"message":"Saved, but the list could not be read. "+now["problem"]}
+            return {"message":f"Saved. {len(now['accounts'])} accounts can be chosen under Users and groups." if now["fits"] else "Saved. Open a person under Users and groups to see what is still missing."}
+        app.post(f"/apps/{key}/accounts",name=f"accounts_{key}")(switch)

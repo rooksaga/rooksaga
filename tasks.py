@@ -57,7 +57,7 @@ def members(entries, party):
 
 
 def signed_in(db, tenant):
-    return {str(r["person"]) for r in people.links(db,tenant).values() if r["state"] == "linked"}
+    return {str(r["person"]) for r in people.links(db,tenant).values() if r["state"] == "linked" and not r["chosen"]}
 
 
 def fallback(db, tenant):

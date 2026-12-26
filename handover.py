@@ -43,7 +43,7 @@ def able(db, tenant):
     from groups import latest_roles
     roles, found = latest_roles(db,tenant), set()
     for account,r in people.links(db,tenant).items():
-        if r["state"] == "linked" and (account not in roles or roles[account]["role"] != "reader"):
+        if r["state"] == "linked" and not r["chosen"] and (account not in roles or roles[account]["role"] != "reader"):
             found.add(str(r["person"]))
     return found
 

@@ -11,9 +11,13 @@ manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
 LABEL, THING = manifest["name"], "Authentik"
 WRONG = "Check the address, the short name and the token."
 REMOVED = "Delete its token and the user for Rooksaga in Authentik too. Signing in is not affected."
+MAY = "This account may not see people. In Authentik give its role the permission “Can view User”."
 LIST, PAGE = "/api/v3/core/applications/", 100
 
-web = Web(manifest,r"/api/v3/core/applications/(?:@accessible/)?\?page=[0-9]{1,2}&page_size=(?:100|1)")
+PEOPLE, KIND = "/api/v3/core/users/", ("internal","external")
+
+# The list of people is asked for only if an administrator allowed it, and never with their groups or roles.
+web = Web(manifest,r"/api/v3/core/applications/(?:@accessible/)?\?page=[0-9]{1,2}&page_size=(?:100|1)|/api/v3/core/users/\?page=[0-9]{1,2}&page_size=100&include_groups=false&include_roles=false")
 key_path, ready, connections, config = web.key_path, web.ready, web.connections, web.config
 conflict, save_key, pause, forget = web.conflict, web.save_key, web.pause, web.forget
 
@@ -44,6 +48,25 @@ def signins(settings):
             raise Told("This needs Authentik 2026.11 or newer. An older one shows an account that may only view just its own applications.") from None
     if not count:
         raise Told("This account sees no application. In Authentik give it a role with the permission “Can view Application”.")
+    return found
+
+
+def accounts(settings):
+    """Everybody who can have an account here: key, name and whether it is on. The rest of the answer is dropped at once."""
+    found = []
+    with web.opened(settings,headers={"Authorization":"Bearer "+settings["secret"]}) as ask:
+        for page in range(1,51):
+            said = ask(f"{PEOPLE}?page={page}&page_size={PAGE}&include_groups=false&include_roles=false",hidden=True)
+            if said is None:
+                raise Told(MAY)
+            rows = said.get("results") if isinstance(said,dict) else None
+            if not isinstance(rows,list) or not all(isinstance(r,dict) and isinstance(r.get("uid"),str) and type(r.get("is_active")) is bool for r in rows):
+                raise Told("Something answers there, but not as Authentik does. Check the address and the version.")
+            found += [dict(key=r["uid"],name=text(r.get("name") or r.get("username"),120),active=r["is_active"]) for r in rows if r.get("type") in KIND]
+            if not isinstance(more := said.get("pagination"),dict) or not more.get("next"):
+                break
+    if not found:
+        raise Told(MAY)
     return found
 
 

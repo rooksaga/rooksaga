@@ -948,6 +948,14 @@ entries:
 It needs Authentik 2026.11 or newer. An older one shows such an account only its own
 applications, and Rooksaga says so. A full administrator token is never needed.
 
+**Connecting people before their first sign-in** is a choice of its own and off at first.
+Add the permission “Can view User” to the role (`authentik_core.view_user` in a file) and
+switch it on in the app. Once a day Rooksaga then reads who has an account. Authentik sends
+the whole record, and Rooksaga keeps three things of it: the key, the name and whether the
+account is on. The provider that people sign in to Rooksaga with needs the Subject mode
+“Based on the User's hashed ID”, which is the default. Otherwise the keys differ, and
+Rooksaga says so and offers nothing. A chosen account never gives a role.
+
 An application without a CI appears under My tasks, Applications, if a tool says on which
 machine its web address answers. For one with a CI you are asked once whether it depends
 on the sign-in. Some applications have a sign-in of their own as well, so nothing is saved
