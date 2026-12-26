@@ -1,4 +1,29 @@
 // What connected tools see right now. Asked when somebody looks, and never stored.
+// Disks, storage and folders of a machine. Returns the short words for the closed card, or nothing if no tool knows them.
+async function drivesOf(box,id){
+ const {groups,tools}=await api('/inventory/storage/'+encodeURIComponent(id));if(!box.isConnected||!tools.length)return ''
+ // Disks are sold in steps of a thousand, and the words of the tools count like that as well.
+ const decimal=n=>{let i=0;while(n>=999.5&&i<4){n/=1000;i++}return new Intl.NumberFormat(undefined,{maximumFractionDigits:n<10&&i?1:0}).format(n)+' '+['B','kB','MB','GB','TB'][i]}
+ const line=(into,r)=>{
+  const el=add(into,'li'),name=add(el,'span'),said=[r.used!=null&&r.group!=='disk'&&measure.shown('memory_percent',Math.round(r.used))+' full',r.says,r.degrees!=null&&!r.says.includes('°C')&&Math.round(r.degrees)+' °C',r.free!=null&&!r.says.includes(' free')&&decimal(r.free)+' free',r.full_in!=null&&'full in about '+r.full_in+(r.full_in===1?' day':' days')].filter(Boolean)
+  if(r.state==='problem'||r.state==='warning'){el.className=r.state;name.append(DOT[r.state]+' ')}
+  add(name,'strong',r.name);add(el,'small',said.join(' · ')||'No value')
+  if(r.used!=null&&r.group!=='disk'){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 4');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');for(const [w,c] of [[100,'all'],[r.used,'used']]){const b=document.createElementNS('http://www.w3.org/2000/svg','rect');b.setAttribute('width',w);b.setAttribute('height',4);b.setAttribute('class',c);svg.append(b)}el.append(svg)}
+ }
+ for(const t of tools){
+  if(t.error){add(box,'p',t.error,'tag');continue}
+  if(t.old)add(box,'p','The machine does not answer now. These are the last values that '+t.title+' knows.','tag')
+  for(const [g,title] of Object.entries(groups)){
+   const rows=t.rows.filter(r=>r.group===g);if(!rows.length)continue
+   const seen=rows.filter(r=>!r.minor),rest=rows.filter(r=>r.minor)
+   add(box,'h4',title);if(seen.length){const list=add(box,'ul','','drives');for(const r of seen)line(list,r)}
+   if(rest.length){const more=add(box,'details');add(more,'summary',rest.length+(rest.length===1?' folder':' folders')+' with an internal name');const list=add(more,'ul','','drives');for(const r of rest)line(list,r)}
+  }
+  add(box,'small',t.title+' · read '+date(t.at))
+ }
+ const rows=tools.flatMap(t=>t.rows),bad=rows.filter(r=>r.state==='problem'||r.state==='warning').length,disks=rows.filter(r=>r.group==='disk').length,most=Math.max(...rows.filter(r=>r.group==='space'&&r.used!=null).map(r=>r.used))
+ return [bad?bad+(bad===1?' needs a look':' need a look'):'',disks?disks+(disks===1?' disk':' disks'):'',most>=0?'up to '+measure.shown('memory_percent',Math.round(most))+' full':'',tools.some(t=>t.old)?'last known':'',rows.length?'':'no answer'].filter(Boolean).join(' · ')
+}
 const DOT={working:'●',warning:'▲',problem:'■',off:'○',noted:'≡',unknown:'?'}
 // What tools reported and what stays the same for a while. It comes from the database, so it is there at once.
 // The tools are read again in the background if that was long ago, and then it is drawn once more.

@@ -17,6 +17,7 @@ from apps.saved import Told
 import dots
 import hours
 import inside
+import storage
 from providers import APPS as SOURCES, LABELS as NAMES
 from reconcile import signals
 
@@ -332,7 +333,7 @@ def for_agent(connect, tenant, who, ref):
     answers = ask_all(tenant,state,ref,asked,dots.more(facts))
     probably = concluded(state,ref,answers,inside.known(state,facts))
     told = [dict(r,item=marked(r["item"]),around=[marked(n) for n in r["around"]]) for r in answers]
-    return dict(id=ref,name=state["item"][ref]["name"],asked=told,**(dict(concluded=dict(marked(dict(messages=[])|probably),note="A conclusion from what it needs. Nobody looked at the CI itself, so say it that way." if probably["sure"] == "inferred" else "A tool looks at its containers. Whether people can use it is not checked.")) if probably else {}),facts=[dict(f,label=dots.LIST[f["attribute"]]["label"]) for f in dots.summary(state,dots.open_to(facts,False),ref)] if machine(state,ref) else [],note="Seen just now and not stored. "+(
+    return dict(id=ref,name=state["item"][ref]["name"],asked=told,**(dict(concluded=dict(marked(dict(messages=[])|probably),note="A conclusion from what it needs. Nobody looked at the CI itself, so say it that way." if probably["sure"] == "inferred" else "A tool looks at its containers. Whether people can use it is not checked.")) if probably else {}),facts=[dict(f,label=dots.LIST[f["attribute"]]["label"]) for f in dots.summary(state,dots.open_to(facts,False),ref)] if machine(state,ref) else [],**(dict(disks_and_storage=drives) if (drives := storage.for_agent(storage.look(tenant,state,ref,asked,dots.more(facts)))) else {}),note="Seen just now and not stored. "+(
         "A tool without an answer about the CI does not know it, which is not the same as healthy." if told else
         "No connected tool can answer for this CI. Nothing is known about how it is right now."))
 
@@ -351,6 +352,12 @@ def register_live(app, identity, connect):
     @app.get("/inventory/live/{ref}")
     def who_knows(ref:str,user=Depends(identity)):
         return {"sources":found(user,ref)[1],"seconds":KEEP}
+
+    # Asked on its own, so that it never holds up how the CI is.
+    @app.get("/inventory/storage/{ref}")
+    def disks(ref:str,user=Depends(identity)):
+        state, able, facts = found(user,ref)
+        return dict(groups=storage.GROUPS,tools=storage.look(user.tenant,state,ref,able,dots.more(facts)))
 
     # Asked after the tools have answered. Their answers are kept for a moment, so nothing is asked twice.
     @app.get("/inventory/concluded/{ref}")

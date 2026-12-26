@@ -315,6 +315,14 @@ word by word, and to nobody if two fit equally well. How it is right now is read
 others is not, and one that names none stays what it is: a conclusion. The answer says that the containers run, never that
 people can use the application.
 
+## Disks and storage
+
+`storage.py` shows the disks of a machine, how full its storage is and which folders it has. It asks when somebody opens the
+page and stores nothing. An app that can tell offers `storage(settings, want)` and makes each line with `storage.row`, which
+checks the values. If the machine does not answer, the last known values are shown and called that. Folder names are shown as
+the tool says them, because they often tell what a storage system keeps, such as the copies of another machine. Nothing is
+concluded from such a name.
+
 ## Questions that take more than one answer
 
 `interview.py` lets one question cover several things, for example an old and a new camera. It uses the tables of every
