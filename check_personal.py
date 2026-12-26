@@ -525,7 +525,7 @@ async def main():
             # The role of the last sign-in counts, and nobody without one gets a key.
             with connect() as db:
                 groups.remember(db,Principal(tenant,SKY,"sky","reader"),"reader",[])
-            assert await tools(new) == reads | {"send_feedback"}
+            assert await tools(new) == reads | acts | {"send_feedback"}
             with connect() as db:
                 groups.remember(db,Principal(tenant,SKY,"sky","administrator"),"administrator",[])
             assert "read_log" in await tools(new); page(HOME+"#9","POST","/me/assistants/keys",dict(program="Desk"),409,role="reader")

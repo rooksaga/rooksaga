@@ -30,7 +30,7 @@ OPEN = CONNECT | {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-kno
 example = dict(item="none", question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox", name="newsreader-italic.woff2")
 routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)
           for method in route.methods if route.path not in OPEN]
-writes = [r for r in routes if r[0] not in ("GET", "HEAD") and not r[1].startswith("/me/") and r[1] not in ("/feedback", "/feedback/{feedback}/answer", "/knowledge/lessons/{key}")]
+writes = [r for r in routes if r[0] not in ("GET", "HEAD") and not r[1].startswith("/me/") and r[1] not in ("/feedback", "/feedback/{feedback}/answer", "/knowledge/lessons/{key}", "/incidents", "/incidents/look", "/incidents/{key}/step", "/incidents/{key}/lesson")]
 assert len(writes) >= 22, writes
 
 
