@@ -51,7 +51,7 @@ def rules(rest, first=None):
 radio, booking, news = item("Club radio",why="Members hear the night sky talk"), item("Telescope booking"), item("Club news")
 stream, power, page = item("Stream program","Application"), item("Shelf power supply","Host"), item("News page","Application")
 needs(radio,stream); needs(stream,power,"runs on"); needs(booking,power); needs(news,page)
-helps(person["Robin"],"Robin",stream); helps(person["Kim"],"Kim",power); rules(person["Vega"])
+helps(person["Robin"],"Robin",radio,stream); helps(person["Kim"],"Kim",power); rules(person["Vega"])
 
 SAID = [dict(title="Watcher",error="",item=None,around=[dict(item=power,name="Shelf power supply",needed=True,state="off",says="No answer",since="2026-01-02T18:40:00+00:00"),dict(item=stream,name="Stream program",needed=True,state="problem",says="Stopped",since="2026-01-02T18:41:00+00:00")])]
 soon = {(radio,"missing"):dict(value="week"),(booking,"missing"):dict(value="hour")}

@@ -126,7 +126,7 @@ async function incidentView(root,id,note='',tries=0){
   const box=next(r.works?'Ways to repair it':'Get it working again')
   if(r.cause&&restartWay())button(add(box,'div','','tools'),'Can I restart it?',()=>show('Restart',r.cause.id))
   if(!r.ways.length)add(box,'p','No article, spare device or contract is recorded for it.')
-  const list=add(box,'ol','','ways');if(!r.ways.length)list.remove()
+  const list=add(box,'ol','','fixes');if(!r.ways.length)list.remove()
   for(const w of r.ways){const li=add(list,'li'),text=add(li,'div');add(text,'strong',w.says);if(w.note)add(text,'small',w.note)
    button(text,w.name,()=>w.kind==='article'?show('Knowledge',{article:w.ref}):show('Inventory',w.kind==='asset'?'Assets':'Contracts',w.ref),'quiet')
    if(w.tried)add(li,'span',w.helped?'It helped':'Tried, did not help',w.helped?'good':'')
