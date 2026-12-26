@@ -1356,6 +1356,35 @@ async function writtenFind(b){
  await p.unrouteAll({behavior:'ignoreErrors'});await p.context().close()
 }
 // The rules who helps: one answer for first help, and an ordered list for who repairs.
+// Something does not work: one sentence is enough, and the record says who has it, on a phone, on a small phone and on a desk.
+async function brokenThings(b){
+ for(const kind of ['desk','phonenight','small']){
+  const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Incidents · '+kind,text)}
+  const id=await p.evaluate(async()=>{
+   const d=await api('/inventory');const save=async body=>(await api('/inventory',{revision:(await api('/inventory')).revision,reason:'Members hear the sky talk',...body})).ref
+   return Object.entries(d.item).find(([,o])=>o.name==='Sky radio')?.[0]||await save({kind:'item',name:'Sky radio',category:'Business service'})
+  })
+  await p.evaluate(()=>show('Incidents',{report:''}));const said=p.getByLabel('Say it in your own words');await said.waitFor()
+  for(const x of await p.evaluate(look))say('Incidents · '+kind,x)
+  want(!/priority|urgen/i.test(await p.innerText('main')),'asks for a priority')
+  await p.locator('button:text-is("Send")').click();want((await p.innerText('main')).includes('Please fill this in'),'sends an empty report')
+  await said.fill('The sky radio is silent');await p.waitForFunction(id=>[...document.querySelectorAll('main select')].some(s=>s.value===id),id,{timeout:8000}).catch(()=>want(false,'does not suggest the service from the words'))
+  const add_=await p.locator('main').innerText();want(add_.includes('Suggested from your words')||add_.includes('Is it one of these?'),'does not say that the service is only suggested')
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/report-'+kind+'.png',fullPage:true})
+  await p.locator('button:text-is("Send")').click();await p.locator('main .levels').waitFor();await p.waitForFunction(()=>!document.querySelector('main .answers .wait'),null,{timeout:20000}).catch(()=>want(false,'never says what the tools reported'))
+  for(const x of await p.evaluate(look))say('One incident · '+kind,x)
+  const text=await p.innerText('main');want(['Level 1','Level 2','What is known','How it went','assumed'].every(t=>text.toLowerCase().includes(t.toLowerCase())),'leaves something out: '+text.slice(0,200))
+  want(await p.locator('main .levels [aria-current]').count()===1,'does not say who has it now')
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/incident-'+kind+'.png',fullPage:true})
+  // With the keyboard only: what helped, and whether it is repaired.
+  await p.locator('button:text-is("Something else helped")').focus();await p.keyboard.press('Enter');await p.keyboard.type('Turned the aerial');await p.locator('button:text-is("Next")').focus();await p.keyboard.press('Enter')
+  want(await p.evaluate(()=>document.activeElement.textContent)==='Yes, it is repaired','does not ask whether it is repaired');await p.keyboard.press('Enter')
+  await p.locator('text=What should the next person know?').waitFor().catch(()=>want(false,'does not close when who repaired it also reported it'))
+  for(const x of await p.evaluate(look))say('A closed incident · '+kind,x);want(await p.locator('button:text-is("Something else helped")').count()===0,'a closed record can still be changed')
+  await p.evaluate(()=>show('Incidents'));await p.locator('main .item:has-text("The sky radio is silent")').first().waitFor();for(const x of await p.evaluate(look))say('Incidents, the list · '+kind,x)
+  await p.context().close()
+ }
+}
 async function helpRules(b){
  for(const kind of ['desk','night','phone','small']){
   const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Assignment rules '+kind,text)},T='Rule '+kind+' '
@@ -1385,7 +1414,7 @@ async function helpRules(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

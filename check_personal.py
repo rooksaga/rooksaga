@@ -128,10 +128,11 @@ async def main():
             page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
-            reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","my_tasks"}
+            reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","my_tasks","list_incidents"}
             mine, small = person(), person("8","reader","vega")
-            assert await tools(mine) == reads | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
-            assert await tools(small) == reads | {"send_feedback"} and await tools(person("8","reviewer","vega")) == reads | {"send_feedback","my_questions","write_down","put_aside","tell"}
+            acts = {"report_incident","add_to_incident"}
+            assert await tools(mine) == reads | acts | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(small) == reads | acts | {"send_feedback"} and await tools(person("8","reviewer","vega")) == reads | acts | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","key") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
             # No tool publishes, gives a right or answers in the place of a person. The one that decides does not exist until the person wants it.
@@ -361,7 +362,7 @@ async def main():
             for wrong in ({k:v for k,v in hosting.items() if k != "renewal"},hosting|dict(renews_on=None),hosting|dict(currency=""),hosting|dict(price="about 100"),hosting|dict(also_pays_for=["nothing"]),hosting|dict(start="2030-01-01",end="2029-01-01"),hosting|dict(contact="K-1"),hosting|dict(website="http://x.invalid")):
                 assert isinstance(await deal(contract=wrong),str), wrong
             # An assistant that looks for the tool by its name finds one. The introduction says it as well, and names no tool that somebody does not have.
-            can_ = (await ask(mine,"about"))["to_suggest"]; assert can_["a contract: something they pay for regularly"] == "propose_contract" and set(can_.values()) <= await tools(mine) and "to_suggest" not in await ask(small,"about")
+            can_ = (await ask(mine,"about"))["to_suggest"]; assert can_["a contract: something they pay for regularly"] == "propose_contract" and set(can_.values()) <= await tools(mine) and set((await ask(small,"about"))["to_suggest"].values()) == {"report_incident"}
             alone_ = await ask(mine,"propose_contract",contract=hosting|dict(name="Star mail",provider="Letter house",includes=[dict(name="Mail account",quantity=9)]),reason="We pay for it",evidence="Invoice in the talk"); assert alone_["what"] == "New contract: Star mail" and alone_["card"] is True and ["Includes","9 × Mail account"] in alone_["rows"] and "Star mail" not in deals()
             assert (await press(alone_))["outcome"] == "accepted" and deals()["Star mail"]["amount"] == 11988 and deals()["Star mail"]["lines"] == [dict(name="Mail account",quantity=9,sku="")]
             # What is saved can be found and changed. The card says the old and the new value, and all other fields stay.
@@ -524,7 +525,7 @@ async def main():
             # The role of the last sign-in counts, and nobody without one gets a key.
             with connect() as db:
                 groups.remember(db,Principal(tenant,SKY,"sky","reader"),"reader",[])
-            assert await tools(new) == reads | {"send_feedback"}
+            assert await tools(new) == reads | acts | {"send_feedback"}
             with connect() as db:
                 groups.remember(db,Principal(tenant,SKY,"sky","administrator"),"administrator",[])
             assert "read_log" in await tools(new); page(HOME+"#9","POST","/me/assistants/keys",dict(program="Desk"),409,role="reader")

@@ -24,7 +24,7 @@
       ["Start with three words","A configuration item (CI) is anything you keep track of because something depends on it. A relationship says how two CIs are connected. A service is what people get out of it. The rest builds on these."],
       ["Ask a word what it means","A question mark beside a heading opens the meaning with an example. Every page says under its title what it is for. All words are together under Knowledge, Glossary."],
       ["Bring your own words","Search the glossary for the name you know, such as property, outage or source of truth. It shows the word that is used here."],
-      ["If you work with ITIL","Business and technical services, service offerings, a service catalogue, a portfolio and ownership are there under these names. Impact analysis follows the relationships between CIs. Changes, incidents and problems are explained, but Rooksaga has no tickets for them."]
+      ["If you work with ITIL","Business and technical services, service offerings, a service catalogue, a portfolio and ownership are there under these names. Impact analysis follows the relationships between CIs. Incidents have a record of their own, without a queue or a status to keep up to date. Changes and problems are explained only."]
     ]
   },
   {

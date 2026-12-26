@@ -71,9 +71,10 @@ def alias(user):
 
 
 # Everything under /me/ belongs to the person who is signed in: how they see things, their sessions and their assistants.
-# Everyone may also give feedback. None of it touches a record.
+# Everyone may also give feedback and say what does not work. None of it touches a CI or an article, and an incident checks each step itself.
 MINE="/me/"
-OWN=("/feedback","/feedback/{feedback}/answer","/knowledge/lessons/{key}")
+OWN=("/feedback","/feedback/{feedback}/answer","/knowledge/lessons/{key}",
+     "/incidents","/incidents/look","/incidents/{key}/step","/incidents/{key}/lesson")
 
 # Who only reads can be in the group that keeps the list of people. These two check that themselves, before anything else.
 KEEPERS=("/directory","/people/accounts")

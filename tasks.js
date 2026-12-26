@@ -27,6 +27,7 @@ async function tasksAgain(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)freshTasks.left=Date.now();else if(Date.now()-freshTasks.left>3000)tasksAgain()})
 setInterval(()=>{if(freshTasks.root?.isConnected)tasksAgain()},60000)
 function openTask(t,boss){
+ if(t.kind==='incident')return show('Incidents',{record:t.record})
  if(t.article)return show('Knowledge',{article:t.article,latest:t.kind==='approve'})
  if(boss&&t.discovery&&isAdmin())return show('Inventory','Discovery',t.discovery)
  if(t.kind==='lesson')return show('Knowledge',{library:'rooksaga',lesson:t.lesson})
@@ -51,7 +52,7 @@ async function tasksView(root,note='',choice={}){
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
  const day=t=>measure.day(t)
- const names={source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))
@@ -171,13 +172,13 @@ async function tasksView(root,note='',choice={}){
    if(t.mine&&d.person)handoverAnswer(add(el,'div','','tools'),t.care,t.yes,again,said)
    return
   }
-  const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||t.keeps||['feedback','owned','restore'].includes(t.kind)
+  const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||t.keeps||['feedback','owned','restore','incident'].includes(t.kind)
   if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
   else if(t.kind==='source')readSource(row,t,said)
   else if(t.kind==='owned'&&t.goes_on&&isAdmin()){
    button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
    button(row,'Open it',()=>openTask(t,d.manager))
-  }else if(can)button(row,t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
+  }else if(can)button(row,t.kind==='incident'?'Open the incident':t.kind==='feedback'?'Open the feedback':['owned','restore'].includes(t.kind)?'Open it':t.kind==='approve'?'Read the draft':t.kind==='review'?'Read the article':t.item&&!(d.manager&&t.discovery)?'Open the CI':'Decide',()=>openTask(t,d.manager),'primary')
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only editors and administrators can open drafts.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return

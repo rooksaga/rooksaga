@@ -62,6 +62,13 @@ A sign beside a name has a colour for how it is and a line for how sure that is:
 - **What somebody has begun is never redrawn.** Then one line offers the new list.
 - **Never ask for what is recorded already.** If only a part is missing, the task asks for this part, with a tick and not with a form.
 
+## A page about something that does not work
+
+- **Who has it now stands first, as three levels.** No status has to be chosen or kept up to date.
+- **A way to repair says where it comes from.** It opens its article, asset or contract. Without a source there is no way, and “Something else helped” is always there.
+- **“It works again” and “It is repaired” are two buttons,** because they are two things.
+- **Who reports something sees one question at most.** Levels, causes and priorities are for those who repair it.
+
 ## The map
 
 - **It has layers.** What people use stands on top, then programs, machines and the network. This is the order that architects know. `impact.py` decides which layer a CI is in, the browser only draws it. A layer has the colour of its group and always its name.
