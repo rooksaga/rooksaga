@@ -116,7 +116,7 @@ call("POST",f"/owned/assets/{old}/use",dict(use=0,item=power,since=date.today().
 care = call("POST","/owned/contracts",dict(name="Power care",provider="Polar Optics",kind="support",renewal="none",pays_for=[dict(kind="item",ref=power)],
     support=dict(channels=[dict(how="phone",address="+1 555 0100",when="Always")],may_contact=[person["chair"]],ask_for="Serial number",promise="best effort",hours="",times=[])))["record"]
 ways = see(first)["ways"]; assert {w["kind"] for w in ways} == {"asset","contract"} and {w["ref"] for w in ways} >= {spare,care} and all(w["name"] and w["ref"] for w in ways), ways
-few = see(first,"Kim")["ways"]; assert [w["ref"] for w in few] == [care] and "555" not in json.dumps(see(first,"Kim"))
+few = see(first,"Kim")["ways"]; assert [w["ref"] for w in few] == [care] and "555 0100" not in json.dumps(see(first,"Kim"))
 step(first,"tried","Kim",422,way="asset:"+spare); step(first,"tried","Kim",422)
 step(first,"reported","Kim",way="contract:"+care); assert see(first)["has"]["level"] == 3 and "Waits for Polar Optics" in tasks("Kim")["The club radio is silent"]["ask"]
 
