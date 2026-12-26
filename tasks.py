@@ -257,9 +257,10 @@ def found(db, tenant, user):
         quiet = schedule.silent(db,tenant,state,s["provider"],s["connection"],s["run"])
         if quiet:
             new = quiet["why"] == "new"
-            task("source:"+s["provider"]+":"+s["connection"],quiet["mark"],"source",name+(" was not read yet" if new else " is not read by itself any more"),
-                 "It is connected, and nothing of it is here yet. Reading changes nothing. You decide about each find afterwards." if new else
-                 "Its connection or a mapping changed, so the regular reading stopped. Read it once, and it goes on. Reading changes nothing.",
+            title, ask = {"new":(" was not read yet","It is connected, and nothing of it is here yet. Reading changes nothing. You decide about each find afterwards."),
+                          "once":(" is only read when somebody asks for it","What changed there since the last reading is not known here. Should Rooksaga look by itself from now on? Reading changes nothing."),
+                          "stopped":(" is not read by itself any more","Its connection or a mapping changed, so the regular reading stopped. Read it once, and it goes on. Reading changes nothing.")}[quiet["why"]]
+            task("source:"+s["provider"]+":"+s["connection"],quiet["mark"],"source",name+title,ask,
                  clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,
                  source=dict(at,name=name,new=new,minutes=quiet["minutes"]))
         made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"],[m["ref"] for m in s["missing"]]) if s["findings"] else {}

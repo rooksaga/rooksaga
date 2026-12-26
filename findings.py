@@ -114,14 +114,15 @@ def called(f):
 
 
 def sources(db, user, state):
-    """What each connected source reported and nobody has decided yet."""
+    """What each connected source reported and nobody has decided yet, and whether it is read by itself."""
+    from schedule import latest
     result = []
     for provider in APPS:
         if not current(db,user.tenant,provider)["enabled"]:
             continue
         for connection in connections(provider):
-            past = runs.history(db,user.tenant,provider,connection,1)
-            result.append(dict(provider=provider,connection=connection,run=past[0] if past else None,
+            past, plan = runs.history(db,user.tenant,provider,connection,1), latest(db,user.tenant,provider,connection)
+            result.append(dict(provider=provider,connection=connection,run=past[0] if past else None,regular=bool(plan and plan["state"] == "on"),
                                 findings=waiting(db,user.tenant,state,provider,connection),
                                 missing=[dict(row,item_name=state["item"][row["item"]]["name"])
                                          for row in runs.absent(db,user.tenant,state,provider,connection)]))

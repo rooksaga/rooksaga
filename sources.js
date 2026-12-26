@@ -25,6 +25,7 @@ function sourceLine(list,s){
  const name=add(words,'strong');withAppIcon(name,s.provider,title);add(name,'span',title)
  add(words,'p',s.run?'Read '+date(s.run.finished_at)+(s.run.trigger==='schedule'?' by itself':'')+(s.run.outcome==='complete'?'':' · not everything could be read'):'Not read yet.')
  if(s.run?.problem)add(words,'p',s.run.problem,'tag')
+ if(s.run&&!s.regular){const how=add(words,'p','It is not read by itself. ');button(how,'Read it regularly',()=>{settings.open=true;settings.querySelector('summary').focus()},'quiet')}
  if(open)button(line,open+(open===1?' decision':' decisions')+' in My tasks',()=>show('My tasks'));else add(line,'span',s.run?'Nothing to do':'','hint')
  // What it said, as it was said. The settings of this source are here too, so they are one click away and not in the way.
  if(open){
