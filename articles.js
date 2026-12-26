@@ -103,7 +103,7 @@ function markdownView(box,html){
  return view
 }
 async function articleSpace(parent,page,focus){
- const root=add(parent,'section')
+ const root=add(parent,'section','','artspace'),phone=()=>matchMedia('(max-width:900px)').matches
  let data,docs
  const message=add(root,'p','','good')
  message.setAttribute('role','status')
@@ -138,28 +138,36 @@ async function articleSpace(parent,page,focus){
   if(initial)s.value=initial
   return s
  }
- function printArticle(box,a,asked=false){
-  add(box,'small',a.status+' · v'+a.revision+' · '+date(a.recorded_at)+' · '+personName(a.author),'good')
+ // Title, one line, text. Only what a reader must know first stands before the text, and everything about the article below it.
+ function printArticle(box,a,{asked=false,tools}={}){
   add(box,'h2',a.title)
-  if(a.status==='published'){
-   const row=add(box,'div','','tools')
-   button(row,'Explore connections',()=>show('Graph',{key:'article:'+a.article}))
-   feedbackButton(row,'article',a.article,a.revision)
-  }
+  add(box,'p',a.status==='published'?'Changed '+date(a.recorded_at):a.status[0].toUpperCase()+a.status.slice(1)+' · version '+a.revision+' · '+date(a.recorded_at),'when')
   if(a.type==='rules')add(box,'p','Rules for assistants. Every assistant that may suggest something here gets this text first. Guests never see it.','hint')
-  if(a.expired)add(box,'strong','Expired · verify before use','tag')
-  const source=docs.scopes[a.scope]
-  if(!asked)add(box,'p','Knowledge steward · '+steward(owner(a))+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):' · direct'))
-  if(a.approved_by)add(box,'small','Approved by '+personName(a.approved_by)+' · looked after by '+steward(a.steward))
-  if(a.expires)add(box,'p','Valid until '+measure.day(a.expires))
-  if(a.review_on)add(box,'p',(a.overdue?'Review overdue · ':'Review by ')+a.review_on,a.overdue?'tag':'')
-  for(const link of a.links)add(box,'small',contextLabel(data,link.kind,link.ref)+(link.inherit?' · includes descendants':'')+'  ','context-chip')
-  if(a.decision_id)add(box,'p','Reviewed interview #'+a.decision_id)
+  if(a.expired)add(box,'p','Expired'+(a.expires?' on '+measure.day(a.expires):'')+' · verify before use','tag')
+  if(a.overdue)add(box,'p','Review overdue since '+measure.day(a.review_on),'tag')
   const others=(docs.translations?.[a.article]?.others||[]).filter(o=>[...docs.published,...docs.latest].some(x=>x.article===o.article))
   if(others.length){const row=add(box,'p','Also in ');for(const o of others)button(row,languageName(o.language),()=>show('Knowledge',{article:o.article,latest:!docs.published.some(x=>x.article===o.article)}))}
   markdownView(box,a.html)
+  const row=add(box,'div','','tools')
+  if(a.status==='published'){
+   feedbackButton(row,'article',a.article,a.revision)
+   button(row,'Show on the map',()=>show('Graph',{key:'article:'+a.article}))
+  }
+  tools?.(row)
+  const about=add(box,'section','','aboutit'),source=docs.scopes[a.scope],keeps=steward(owner(a)),then=a.approved_by&&steward(a.steward)
+  add(about,'h3','About this article')
+  if(!asked)add(about,'p','Knowledge steward · '+keeps+(source?' · follows '+scopeName(source)+(source.offering&&!source.steward?' (service default)':''):''))
+  add(about,'p','Version '+a.revision+' · written by '+personName(a.author)+(a.approved_by?' · approved by '+personName(a.approved_by)+(then===keeps?'':' · looked after by '+then+' then'):''))
+  if(a.review_on&&!a.overdue)add(about,'p','Review by '+measure.day(a.review_on))
+  if(a.expires&&!a.expired)add(about,'p','Valid until '+measure.day(a.expires))
+  if(a.decision_id)add(about,'p','Reviewed interview #'+a.decision_id)
+  const items=a.links.filter(l=>l.kind==='item'&&data.item[l.ref]),wider=a.links.filter(l=>l.kind!=='item')
+  if(items.length){add(about,'p','It is about');const list=add(about,'div','','tools');for(const l of items)button(list,data.item[l.ref].name,()=>show('Inventory','Items',l.ref))}
+  for(const l of wider)add(about,'small',contextLabel(data,l.kind,l.ref)+(l.inherit?' · includes descendants':''),'context-chip')
  }
  function library(id){
+  // On a phone an opened article has the page for itself, and without one the list has it.
+  root.classList.toggle('alone',!!id)
   const controls=add(content,'div','','tools')
   const views=[['published','Published']]
   const edits=data.manager||!!docs.keeps?.length||docs.writes
@@ -203,26 +211,27 @@ async function articleSpace(parent,page,focus){
   async function open(current){
    const index=++turn
    const a=await api(version(current))
+   const head=docs.latest.find(row=>row.article===a.article),waits=!!head&&(head.type!=='rules'||isAdmin())&&head.status==='draft'&&head.revision===a.revision
+   const shelf=waits?await api('/knowledge/libraries').catch(()=>null):null
    if(turn!==index)return
    reader.replaceChildren()
    for(const b of list.children)b.classList.toggle('selected',b.dataset.id===a.article)
-   const head=docs.latest.find(row=>row.article===a.article),waits=!!head&&(head.type!=='rules'||isAdmin())&&head.status==='draft'&&head.revision===a.revision
-   if(head&&(head.type!=='rules'||isAdmin())){
-    if(waits)publishBar(add(reader,'div','','row publish'),a,await api('/knowledge/libraries').catch(()=>null))
-    if(turn!==index)return
-    fresh?.classList.toggle('primary',!waits)
-    const tools=add(reader,'div','','row')
-    button(tools,head.status==='archived'?'Restore as draft':head.revision>a.revision?'Edit latest draft':'Edit Markdown',
-      run(async()=>editor(await api(version(head)),head)))
-    if(head.status!=='archived')button(tools,'Archive',run(async()=>{
+   const top=add(reader,'div','','row artbar');button(top,'← All articles',()=>backToList('articles'),'quiet crumb')
+   const edits=head&&(head.type!=='rules'||isAdmin())
+   if(edits)button(top,head.status==='archived'?'Restore as draft':head.revision>a.revision?'Edit latest draft':'Edit',
+     run(async()=>editor(await api(version(head)),head)))
+   if(waits)publishBar(add(reader,'div','','row publish'),a,shelf)
+   if(edits)fresh?.classList.toggle('primary',!waits)
+   printArticle(reader,a,{asked:waits,tools:row=>{
+    if(!edits||head.status==='archived')return
+    button(row,'Archive',run(async()=>{
      if(!await askFirst('Archive this article and withdraw its published version?'))return
      const item=await api(version(head))
      await api(docsURL,{...payload(item),status:'archived',note:'Archived'})
      const words='Archived “'+a.title+'”. Earlier versions are kept.'
-     if(waits)await onward(a,words);else await refresh(null,words)
+     if(waits)await onward(a,words);else{await refresh(null,words);message.scrollIntoView({block:'nearest'})}
     }))
-   }
-   printArticle(reader,a,waits)
+   }})
    if(head){
     libraryOf(add(reader,'div'),a.article)
     const history=panel(reader,'Version history')
@@ -247,12 +256,14 @@ async function articleSpace(parent,page,focus){
   const listed=view=>(view==='published'?docs.published:docs.latest).filter(a=>view==='latest'||a.status===view).map(a=>({id:a.article,name:a.title,a,where:where(a),changed:a.recorded_at,next:a.review_on||'9999',
    lacks:[['Nothing is linked',!a.links.length],['No review date',!a.review_on],['Review is overdue',a.overdue]].filter(([,x])=>x).map(([t])=>t),
    text:[a.title,...a.links.map(l=>contextLabel(data,l.kind,l.ref))].join(' ').toLowerCase()}))
+  // How the list was left stays, so that the way back from an article finds its search and filters.
+  const left=id&&listLeft.articles
   listBar(controls,top,{name:'articles',words:['article','articles'],rows:listed,list,search:focus?.search,view:edits?{label:'Show',options:views,value:first}:{options:[['published','']],value:'published',only:true},
    facets:[spot,{key:'missing',label:'Something missing',all:'Any',gap:true,of:r=>r.lacks,name:v=>v}],
    groups:[{key:'none',label:'Nothing'},{key:'place',label:'Location',of:r=>r.where.length>1?'several':r.where[0]||NOWHERE,name:v=>v==='several'?'Several locations':v===NOWHERE?'No location':spot.name(v)}],
    sorts:[{key:'changed',label:'Last changed',order:lately},{key:'name',label:'Name'},{key:'next',label:'Next review',order:(a,b)=>a.next.localeCompare(b.next)}],
    row(box,{a},sort){
-    const b=button(box,'',run(async()=>{await open(a);if(innerWidth<760)reader.scrollIntoView()}),'item')
+    const b=button(box,'',run(()=>phone()?show('Knowledge',{article:a.article,...(a.status==='published'?{}:{latest:true})}):open(a)),'item')
     b.dataset.id=a.article
     add(b,'small',(a.type==='rules'?'rules · ':'')+a.status+' · v'+a.revision+(a.overdue?' · Review due':sort==='next'&&a.review_on?' · Review by '+measure.day(a.review_on):''))
     add(b,'strong',a.title)
@@ -262,13 +273,15 @@ async function articleSpace(parent,page,focus){
     const named=shown.find(a=>a.article===id)
     // Never show another article instead of the one that was asked for.
     if(id&&!named&&begins){add(reader,'h2','This article cannot be shown');add(reader,'p',data.manager?'It no longer exists.':'It is a draft or was withdrawn. Whoever keeps it, editors and administrators can open drafts.')}
-    else if(shown.length)open(named||shown[0]).catch(fail)
+    else if(shown.length&&(id||!phone()))open(named||shown[0]).catch(fail)
+    else if(shown.length)add(reader,'p','Choose an article.')
     else{
      if(!list.children.length)add(list,'p','No matches','item')
      add(reader,'h2','No articles in this view')
      add(reader,'p',data.manager?'Create a Markdown article or select another status. Only editors and administrators see drafts.':'Published guidance for your organization will appear here.')
     }
    }})
+  if(left)listLeft.articles=left
  }
  function payload(a){
   const {article,revision,title,markdown,links,review_on,decision_id,scope,steward,cadence,expires}=a

@@ -1203,6 +1203,37 @@ async function gone(b){
  }
  await p.context().close()
 }
+// An opened article begins with its text. On a phone it has the page for itself, and both ways back lead to where the person came from.
+async function textFirst(b){
+ for(const kind of ['desk','night','phone','small']){
+  const p=await open(b,kind),small=['phone','small'].includes(kind),want=(ok,text)=>{if(!ok)say('Opened article · '+kind,text)},T='Star chart '+kind
+  const id=await p.evaluate(async T=>{const d=await api('/inventory'),item=Object.keys(d.item)[0],me=(await api('/auth/me')).person.id,save=(title,more)=>api(docsURL,{revision:0,title,markdown:'Look at the dome first.\n\n## Steps\n\nThen close it.',links:[{kind:'item',ref:item,inherit:false}],note:'',steward:me,status:'published',...more})
+   return {item,name:d.item[item].name,one:(await save(T,{review_on:'2099-01-01'})).article,late:(await save(T+' late',{review_on:'2099-01-01'})).article}},T)
+  // Time passes: the server never publishes with a day that is over.
+  await p.route('**/knowledge/articles/'+id.late+'?*',async r=>{const a=await r.fetch();await r.fulfill({response:a,json:{...await a.json(),overdue:true,review_on:'2020-01-02'}})})
+  const text=p.locator('.reading>article .markdown'),h1=()=>p.locator('main>h1').innerText(),top=()=>text.evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),listed=p.locator('.reading>.panel')
+  await p.evaluate(i=>show('Inventory','Items',i),id.item);await p.locator('.itemhead').waitFor();await p.evaluate(i=>show('Knowledge',{article:i}),id.one);await text.waitFor()
+  if(small){want(await top()<=320,'the text begins at '+await top());want(!await listed.isVisible()&&!await p.locator('main input[type=search]').isVisible(),'the list stands above the article')}
+  else want(await listed.isVisible(),'the list is not beside the article')
+  want(await text.evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('.aboutit'))&4)),'the details stand before the text')
+  for(const x of await p.evaluate(look))want(false,x);await p.addScriptTag({content:axe});for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,v)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/opened-'+kind+'.png',fullPage:true})
+  await p.goBack();await p.locator('.itemhead').waitFor().catch(()=>want(false,'Back does not lead to the CI it was opened from'))
+  await p.evaluate(i=>show('Knowledge',{article:i}),id.late);await text.waitFor();want(await p.locator('.reading>article .tag:has-text("Review overdue")').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('.reading>article .markdown'))&4)).catch(()=>false),'an overdue review is not named above the text')
+  await p.locator('.aboutit button:text-is("'+id.name+'")').click();await p.locator('main>h1:text-is("'+id.name+'")').waitFor().catch(()=>want(false,'a linked CI does not open'))
+  if(small){
+   await p.evaluate(()=>show('Knowledge',{page:'Articles'}));const find=p.locator('main input[type=search]').first();await find.fill(T);await p.locator('.reading .item').nth(1).waitFor();await p.waitForTimeout(300)
+   want(!await p.locator('.reading>article').isVisible(),'an article stands below the list although none was opened');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/opened-list-'+kind+'.png'})
+   for(const x of await p.evaluate(look))want(false,x)
+   for(const how of ['link','browser']){
+    await p.locator('.reading .item').first().click();await text.waitFor();want(!await listed.isVisible(),'a press in the list does not give the article the page')
+    how==='link'?await p.locator('button:text-is("← All articles")').click():await p.goBack()
+    await listed.waitFor();await p.waitForTimeout(200);want(await p.locator('main input[type=search]').first().inputValue()===T,'the way back ('+how+') loses the search')
+   }
+  }
+  await p.unrouteAll({behavior:'ignoreErrors'});await p.evaluate(async ids=>{for(const id of ids){const a=await api(docsURL+'/'+id);await api(docsURL,{article:a.article,revision:a.revision,title:a.title,markdown:a.markdown,links:a.links,status:'archived',note:'Archived',steward:a.steward})}},[id.one,id.late]);await p.context().close()
+ }
+}
 // A draft is published where it is read: whoever keeps it stands on top, and the next draft follows. Without a steward nothing is published.
 async function publishing(b){
  const p=await open(b,'desk'),save=(title,steward='')=>p.evaluate(x=>api(docsURL,{revision:0,title:x[0],markdown:'## Steps\n\nLook at the dome.',links:[],status:'draft',note:'',steward:x[1]}),[title,steward])
@@ -1335,7 +1366,7 @@ async function helpRules(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await gone(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
