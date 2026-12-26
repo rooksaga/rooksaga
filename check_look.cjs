@@ -892,6 +892,8 @@ async function walk(b){
  })
  // One answer in large words. Nobody said when the pictures are used, so it is never a yes.
  await p.evaluate(x=>show('Inventory','Items',x),id.dome);await p.locator('main button:text-is("Can I restart it?")').click();await p.locator('.verdict .answer').waitFor()
+ // A time is written for a person in both forms in which the server sends it, and only the filter in use carries the sign for taking it away.
+ want(await p.evaluate(()=>{const [z,plus]=['Z','+00:00'].map(e=>measure.words('2030-03-03T05:00:00'+e));return z===plus&&!/T05/.test(z)}),'writes a raw time');want(await p.locator('.when .chip').evaluateAll(all=>all.length>1&&all.every(b=>getComputedStyle(b,'::after').content==='none')),'has a sign for taking a time away')
  want(await p.locator('.verdict .answer').innerText()==='Ask first'&&(await p.locator('.verdict').innerText()).includes('Walk pictures'),'says yes although nobody said when it is used');want(await p.locator('main h1').innerText()==='Can I restart Walk dome?','has the wrong title on the restart page')
  want(!await p.locator('.verdict button.primary').count(),'offers to plan before a time is chosen');for(const x of await p.evaluate(look))say('Restart',x)
  await p.evaluate(x=>show('Inventory','Items',x),id.club);await p.locator('main h1:text-is("Walk pictures")').waitFor();want(!await p.locator('main button:text-is("Can I restart it?")').count(),'offers to restart a service')
