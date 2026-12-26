@@ -546,6 +546,7 @@ def in_place(everything, used, item):
 def register_owned(app, identity, connect):
     from articles import directory
     from people import person_of
+    from subscribed import Shown
     from used import Usage
 
     def me_of(db, user):
@@ -580,6 +581,8 @@ def register_owned(app, identity, connect):
             models = catalogue.questions(db,user.tenant,[r for r in everything.values() if r["type"] == "asset" and r["state"] not in GONE]) if boss else []
             more = {r["maker"] for r in catalogue.listed(db,user.tenant).values()} if boss else set()
             compared = {k:usage.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss else {}
+            told = Shown(db,user.tenant,today) if boss else None
+            accounts = {k:told.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss and told.known else {}
             may = prices(db,user.tenant,state,everything,used,entries,me,boss)
         rows = {"asset":[],"contract":[]}
         for key,r in everything.items():
@@ -604,7 +607,7 @@ def register_owned(app, identity, connect):
                 help_ = contracts.shown(r,entries,me,boss)
                 shown.update(helps=help_,**({k:r[k] for k in contracts.NUMBERS} if help_ and help_["may"] else {}))
                 if boss:
-                    shown.update(usage=compared[key])
+                    shown.update(usage=compared[key],accounts=accounts.get(key))
                 if paid:
                     shown.update(cost=cost(r))
             rows[r["type"]].append(shown)

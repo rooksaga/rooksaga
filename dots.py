@@ -68,8 +68,9 @@ def feeds(db, tenant):
     from own_report import feed
     from applications import feed as running
     from signins import feed as signed_in
+    from subscribed import feed as subscribed_to
     from versions import feed as planned_versions
-    return result+[f for f in (feed(db,tenant),running(db,tenant),signed_in(db,tenant),planned_versions(db,tenant)) if f]
+    return result+[f for f in (feed(db,tenant),running(db,tenant),signed_in(db,tenant),subscribed_to(db,tenant),planned_versions(db,tenant)) if f]
 
 
 def read(feed):

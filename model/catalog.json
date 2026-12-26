@@ -517,6 +517,39 @@
         "ask": "Accept it if people get in only with this sign-in. An emergency account that they do not know about does not count. If they can also use a sign-in of the application itself, it does not depend on this one."
       }
     },
+    "mail_domains": {
+      "label": "Mail domains",
+      "type": "string",
+      "meaning": "Domains whose mail this service handles",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "glance": 13,
+      "list": true
+    },
+    "mail_arriving": {
+      "label": "Mail arrives (MX)",
+      "type": "string",
+      "meaning": "Those of the mail domains whose MX records lead mail to this service",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "list": true
+    },
+    "mail_senders": {
+      "label": "Allowed senders (SPF)",
+      "type": "string",
+      "meaning": "Those of the mail domains that say in the DNS which servers may send their mail",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "list": true
+    },
+    "mail_signed": {
+      "label": "Signed mail (DKIM)",
+      "type": "string",
+      "meaning": "Those of the mail domains whose mail is signed, so that others can check in the DNS who sent it",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "list": true
+    },
     "watched_as": {
       "label": "Watched by monitoring",
       "type": "string",

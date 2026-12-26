@@ -185,6 +185,7 @@ def worker(connect):
             import outages
             import public_names
             import signins
+            import subscribed
             import used
             import vault
             cleaned = None
@@ -201,6 +202,7 @@ def worker(connect):
                     public_names.tick(connect)
                     containers.tick(connect)
                     signins.tick(connect)
+                    subscribed.tick(connect)
                     known_accounts.tick(connect)
                     applications.tick(connect)
                     catalogue.tick(connect)

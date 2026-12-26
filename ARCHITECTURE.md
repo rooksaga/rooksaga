@@ -299,6 +299,13 @@ whichever is newer. Without either, the answer is "unknown", never "unused". Who
 visible to administrators only. The spending on AI comes from the same function as the Usage page. A forecast needs at
 least seven days and is always called an estimate. Nothing is bought, blocked or cancelled from here.
 
+`subscribed.py` holds what a provider itself says about an account: licences, the end date and the mail domains. An app
+with the capability `subscription.read` has `subscription(settings)`, which answers each reading on its own with a body or
+one sentence why there is none. `provider_reading` gets a row only when an answer changed, and the last good one stays after a
+failure. A person says which contract pays for the account (`provider_contract`). The contract is never changed: a different
+end is shown beside it. The mail domains become facts of the CIs that the contract pays for, not CIs of their own. A
+record that was in order in one reading and is not in a later one is a task, worked out from the readings and stored nowhere.
+
 ## Questions that take more than one answer
 
 `interview.py` lets one question cover several things, for example an old and a new camera. It uses the tables of every

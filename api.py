@@ -50,6 +50,7 @@ from lessons import register_lessons
 from mentions import register_mentions
 from incidents import register_incidents
 from known_accounts import register_accounts
+from subscribed import register_subscribed
 from people import register_people
 from reconcile import collisions
 from tasks import register_tasks
@@ -180,6 +181,7 @@ register_quality(app, identity, connect)
 register_proposals(app, identity, connect)
 register_feedback(app, identity, connect)
 register_owned(app, identity, connect)
+register_subscribed(app, identity, connect)
 register_libraries(app, identity, connect)
 register_components(app, identity, connect)
 register_installed(app, identity, connect)

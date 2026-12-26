@@ -1,0 +1,61 @@
+{
+  "id": "zohomail",
+  "name": "Zoho Mail",
+  "icon": "M2.500 5.500h15v9.500h-15zM2.500 6l7.500 5.500l7.500-5.500",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Providers",
+  "fresh": "documented",
+  "capabilities": ["subscription.read"],
+  "description": "Licences and end date of your mailboxes, and whether each mail domain is still set up as it should be.",
+  "access": "Reads two things once a day: the subscription (plan, licences, end date) and the mail domains with their MX, SPF and DKIM. Zoho does not tell the price. Names of people, mailboxes and messages are never asked for.",
+  "fields": [],
+  "setup": "An extra: everything else works without it. Create a Self Client at Zoho, as the steps on this page explain. Then enter the address of your mailbox, a short name and what Zoho shows you.",
+  "connect": {
+    "example": "https://mail.zoho.eu",
+    "fields": [
+      {"key": "organization", "label": "Organization ID", "hint": "A number. Zoho shows it in the Admin Console of Zoho Mail, under Organization."},
+      {"key": "client", "label": "Client ID", "hint": "From the page Client Secret of your Self Client. It begins with 1000."},
+      {"key": "secret", "label": "Client secret", "secret": true, "hint": "It stands below the client ID."},
+      {"key": "code", "label": "Code", "secret": true, "hint": "From the page Generate Code. Fill in everything else first, because it is valid for a few minutes and only once."}
+    ]
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Shows how many mailboxes you pay for, and tells you when a mail domain is no longer set up as it should be.",
+    "answers": ["How many mailboxes do we pay for, and how many are free?", "When does the subscription end or renew?", "Which domains does our mail use, and is one of them broken?"],
+    "steps": [
+      ["Find your organization ID", [
+        "Sign in to the Admin Console of Zoho Mail as an administrator.",
+        "Choose Organization on the left. The organization ID is a number there.",
+        "Copy it into the form on this page."
+      ]],
+      ["Create a client at Zoho", [
+        "Open the API console of your data centre. If your mailbox is at mail.zoho.eu, it is api-console.zoho.eu.",
+        "Choose Self Client, then Create Now, and confirm.",
+        "Open Client Secret and copy the client ID and the client secret into the form."
+      ]],
+      ["Generate the code", [
+        "At Zoho open Generate Code.",
+        "Enter this as the scope, in one line: ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ",
+        "Choose 10 minutes and write “Rooksaga” as the description. Then choose Create.",
+        "If Zoho asks for a portal or an organization, choose the one with your mailboxes."
+      ]],
+      ["Connect it here", [
+        "Enter the address of your mailbox, such as https://mail.zoho.eu, and a short name of your choice.",
+        "Copy the code into the form and choose Connect at once. The code works only once.",
+        "Rooksaga tries both readings and says for each one whether it works."
+      ]],
+      ["Say which contract pays for it", [
+        "Open Inventory, Contracts and choose the contract of your mailboxes.",
+        "Choose “Show what Zoho Mail says”. Licences and end date then stand on its page.",
+        "The mail domains stand on every service that this contract pays for."
+      ]],
+      ["Decide", "If MX, SPF or DKIM of a domain was in order and no longer is, it appears under My tasks"]
+    ],
+    "connects": [],
+    "examples": [],
+    "never": ["Changes anything at Zoho", "Asks for people, mailboxes or messages", "Changes a contract. It only says where the two differ", "Shows a price. Zoho does not tell it, so you enter it yourself"]
+  }
+}
