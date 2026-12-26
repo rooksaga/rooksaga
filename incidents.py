@@ -474,12 +474,18 @@ class Lesson(BaseModel):
 
 
 def suggested(desk, said):
-    """The business service that the sentence is about, by its name, its purpose and what it needs. None if nothing fits."""
+    """The business service that the sentence is about. A word of its own name counts before its purpose and what it needs.
+    None if nothing fits, or if two names fit equally well: then a person chooses."""
     import hours
-    from reading import search
+    from reading import EMPTY, close, search, words
     if not said.strip():
         return None
     rows = {k:dict(title=i["name"],markdown=" ".join([i["reason"],*(f"\n# {desk.named(n)}\n" for n in hours.needed(desk.state,k)[1:])])) for k,i in desk.state["item"].items() if desk.is_service(k) and not retired(desk.state,k)}
+    asked = [w for w in words(said) if w not in EMPTY]
+    named = {k:len({w for w in asked if any(close(w,s) for s in words(r["title"]) if s not in EMPTY)}) for k,r in rows.items()}
+    if most := max(named.values(),default=0):
+        best = [k for k,n in named.items() if n == most]
+        return best[0] if len(best) == 1 else None
     keys = list(rows)
     found = search({n:dict(rows[k],found=k) for n,k in enumerate(keys)},said)
     return found[0]["found"] if found else None

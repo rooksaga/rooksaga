@@ -14,6 +14,7 @@ function signs(box,drawn,counted){
  if(counted)for(const c of Object.values(COUNTS)){const row=add(el,'p','','means');icon(row,'',TELLS[c.sign]);add(row,'span',c.explain)}
  add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
  add(el,'p','With one location chosen, a paler box with a dotted edge stands elsewhere and is needed here.','hint')
+ add(el,'p','Programs: a software instance is one installed copy, with its own version and machine. An application is the program itself. It is needed only if several copies share it, or if a provider runs it for you.','hint')
  add(el,'p','CDN is a content network: servers of a provider that receive the visitors first and pass them on.','hint')
  add(el,'p',counted?'A contract has a line of its own from 30 days before somebody has to decide, and when its date has passed.':'A contract stands on the CI in the middle. On another CI it appears 30 days before somebody has to decide, or when its date has passed.','hint')
  if(drawn)add(el,'p','An arrow points to what is needed. A thin grey line, and a dashed box, mean that nobody knows yet whether a fault gets through there.','hint')

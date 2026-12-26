@@ -70,7 +70,7 @@ assert names(ask(album)["affected"]) == ["Booking"]
 def around(ref, way, code=200):
     r = client.get(f"/inventory/layers/{ref}?way={way}"); assert r.status_code == code, r.text
     return {l["name"]:[(x["name"],x["effect"]) for x in l["rows"]] for l in r.json()["layers"]} if code == 200 else None
-assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")]}, around(booking,"needs")
+assert around(booking,"needs") == {"Technical services":[("Star album","yes")],"Programs":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Machines":[("Rack host","yes")]}, around(booking,"needs")
 # What is only part of a needed machine, or a group that a needed CI belongs to, is named and not drawn. On its own map it stands.
 aside = lambda ref,way="needs":[(x["name"],x["part"],x["whole"]) for x in client.get(f"/inventory/layers/{ref}?way={way}").json()["left"]]
 flat = lambda ref:{n for rows in around(ref,"needs").values() for n,_ in rows}
@@ -85,8 +85,8 @@ draw = link(poster,"depends on",card); assert "Drawing card" in flat(poster) and
 for x in (card,prints,first,second,poster,wall): save("item",action="life",ref=x,life="retired",anyway=True)
 assert aside(booking) == [("Dome network","Rack host","Dome network")], "what is retired is not named"
 
-assert ("Helper","no") in around(album,"needs")["Applications"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
-assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Applications":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
+assert ("Helper","no") in around(album,"needs")["Programs"] and around(helper,"affects") == {"Technical services":[("Star album","no")]}
+assert around(host,"affects") == {"Technical services":[("Star album","yes"),("Booking","yes")],"Programs":[("Front door","unclear")],"Virtual machines":[("Gallery machine","yes")],"Network":[("Dome network","unclear")]}
 path = next(x for l in client.get(f"/inventory/layers/{booking}?way=needs").json()["layers"] for x in l["rows"] if x["name"] == "Rack host")["path"]
 assert [s["label"] for s in path] == ["depends on","depends on","runs on"]
 assert "not proof" in client.get(f"/inventory/layers/{lonely}?way=needs").json()["note"] and around(lonely,"needs") == {}
