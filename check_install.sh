@@ -35,10 +35,11 @@ for part in app db; do [ "$(docker inspect "$(dc ps -q $part)" --format '{{.Host
 # A new start and an update keep everything, and the setup stays closed.
 was=$(password); dc down >/dev/null 2>&1; up; [ "$(password)" = "$was" ] || fail "the password changed"
 curl -fsS -b "$work/cookies" "$at/auth/me" | grep -q '"name":"Sky"' || fail "the account is gone after a new start"
+cp "$work/cookies" "$work/kept"
 [ "$(status "$at/setup")" = 404 ] && [ "$(setup "$code")" = 404 ] || fail "the setup is open again"
 dc logs --no-log-prefix --since 1m app | grep -q "enter this code" && fail "it shows a code although there is an account"
 # A backup comes back into an empty installation, with restore.sh and the same file. The account with a password is in no backup.
-ask() { curl --max-time 30 -fsS -b "$work/cookies" -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' "$@"; }
+ask() { curl --max-time 30 -fsS -b "$work/kept" -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' "$@"; }
 ask -d '{"way":"open"}' "$at/settings/backup/way" >/dev/null && ask "$at/settings/backup/file" > "$work/open.tar.gz" || fail "it makes no backup"
 places() { dc exec -T db psql -U postgres -Atc "SELECT count(*) FROM schema_versions" -c "SELECT string_agg(DISTINCT action,',') FROM rescue_event WHERE action='way'"; dc exec -T db pg_dump -U postgres --data-only -t inventory_revision postgres | grep -c "Garden club"; }
 had=$(places); dc down -v >/dev/null 2>&1
