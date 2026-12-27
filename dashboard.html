@@ -37,6 +37,7 @@
 <script src="/together.js"></script>
 <script src="/appstore.js"></script>
 <script src="/connect.js"></script>
+<script src="/reach.js"></script>
 <script src="/starter.js"></script>
 <script src="/autopilot.js"></script>
 <script src="/offers.js"></script>
@@ -973,6 +974,7 @@ async function appStore(open=''){
     input.maxLength=160
     fields[f.name]=input
    }
+   reachPart(card,a)
    const actions=add(card,'div','','row')
    if(a.fields.length)button(actions,a.enabled?'Save and disable':'Save configuration',()=>{
     run('configure',Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])))

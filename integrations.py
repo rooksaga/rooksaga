@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps import official_registry
 from auth import auth_apps, role
 from usage import Meter
+from reach import places, register_reach
 from several import register_several
 import vault
 
@@ -104,6 +105,8 @@ def keys(registry):
 
 def register(store, identity, connect):
     register_several(store,identity,connect)
+    # Before the general actions of an app, because the first route that fits answers.
+    register_reach(store,identity)
 
     @store.get("/apps")
     def catalog(user=Depends(identity)):
@@ -123,6 +126,7 @@ def register(store, identity, connect):
                     if key=="ansible" and app.ready():
                         cfg=app.config()
                         state.update({k:cfg[k] for k in ("provider","repository","branch","folder")})
+                    state["reach"] = [dict(connection=name,endpoint=at) for name,at,_ in places(app)]
                     state["backups"] = backups(db, user.tenant, key)
                     from providers import APPS as SOURCES
                     if key in SOURCES:

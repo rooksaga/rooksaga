@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from apps.saved import Told
+import reach
 
 
 OPEN = "This address has no encryption. Everybody in the network between here and there could read the key."
@@ -103,12 +104,12 @@ def routes(store, identity, connect, app):
                             (user.tenant,key,user.subject,Jsonb(state["settings"]),settings["cluster"]))
                 app.save_key(settings)
         except Told as exc:
-            raise HTTPException(502,str(exc)) from None
+            raise HTTPException(502,reach.why(app,settings,str(exc))) from None
         except httpx.HTTPStatusError as exc:
             raise HTTPException(502,f"{app.LABEL} HTTP {exc.response.status_code}. Check token permissions and address.") from None
         except httpx.ConnectError as exc:
             if "CERTIFICATE_VERIFY_FAILED" not in str(exc):
-                raise HTTPException(502,f"Cannot reach {app.LABEL}. Check DNS, port and network access.") from None
+                raise HTTPException(502,reach.why(app,settings,f"Cannot reach {app.LABEL}. Check DNS, port and network access.")) from None
             if hasattr(app,"certificate") and not seen:
                 try:
                     shown = app.fingerprint(app.certificate(settings["endpoint"]))
@@ -117,7 +118,7 @@ def routes(store, identity, connect, app):
                 raise HTTPException(409,f"This {app.THING} uses its own certificate. SHA-256 fingerprint: {shown}") from None
             raise HTTPException(502,"TLS certificate verification failed. Check the hostname and add the trusted public CA certificate if privately issued.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
-            raise HTTPException(502,"Could not verify access. Check network, TLS trust and visible resources.") from None
+            raise HTTPException(502,reach.why(app,settings,"Could not verify access. Check network, TLS trust and visible resources.")) from None
         if "signins.read" in app.manifest.get("capabilities",()):
             import signins
             signins.refresh(connect,user.tenant,force=True)

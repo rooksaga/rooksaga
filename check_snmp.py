@@ -158,7 +158,7 @@ assert "single device" in add("archive","224.0.0.1","reader",archive_password,co
 # Each thing that can go wrong has its own sentence, and nothing is saved.
 for user,password,second in (("reader",secret(),archive_second),("reader",archive_password,secret()),("somebody",archive_password,archive_second)):
     assert "refused the sign-in" in add("archive",archive.at,user,password,second,code=502), (user,)
-assert "does not answer" in add("archive",f"127.0.0.1:{free()}","reader",archive_password,code=502)
+assert "address of the server" in add("archive",f"127.0.0.1:{free()}","reader",archive_password,code=502)
 assert "wrong password looks the same" in add("switch",switch.at,password=secret(),version="2",code=502)
 assert not store().get("connections") and not store()["enabled"]
 
