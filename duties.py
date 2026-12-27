@@ -3,6 +3,7 @@
 One answer per service is enough: a CI takes it from its service, and what nobody said is answered by the next duty. What is recorded closer counts more.
 Nothing is stored here. The owner and the support team are links in the graph, the steward of a service is its knowledge
 assignment, and the one of a library stands in the library."""
+from collections import Counter
 import os
 
 from fastapi import Depends, HTTPException
@@ -101,6 +102,17 @@ def holders(db, tenant):
     from libraries import libraries
     found = {p for d in LINKS for parties in recorded(db,tenant,d).values() for p in parties}
     return found | {str(s["steward"]) for s in scopes(db,tenant).values() if s["steward"]} | {l["steward"] for l in libraries(db,tenant).values() if l["steward"]}
+
+
+def held(db, tenant):
+    """How much each person or group looks after in its own name: CIs, articles, services, libraries, assets and contracts."""
+    from articles import scopes
+    from libraries import libraries
+    from owned import records
+    found = [p for d in LINKS for parties in recorded(db,tenant,d).values() for p in parties]
+    found += [s["steward"] for s in scopes(db,tenant).values()]+[l["steward"] for l in libraries(db,tenant).values() if l["active"]]+[r["party"] for r in records(db,tenant).values()]
+    found += [r["steward"] for r in db.execute("SELECT DISTINCT ON (article) steward,status FROM knowledge_revision WHERE tenant=%s ORDER BY article,revision DESC",(tenant,)) if r["status"] != "archived"]
+    return Counter(str(p) for p in found if p)
 
 
 def looks_after(db, user):

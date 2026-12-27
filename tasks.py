@@ -38,7 +38,7 @@ import schedule
 import subscribed
 from auth import role
 from care import STATES
-from duties import Rights, finder_of
+from duties import Rights, finder_of, held
 from impact import impact
 from integrations import current, full, manager
 from inventory import parents, resolve, retired, snapshot
@@ -444,6 +444,14 @@ def found(db, tenant, user):
              f"{n} {'person has' if n == 1 else 'people have'} signed in and must be connected to a user record.",
              clock.day_of(min(r["recorded_at"] for r in open_accounts)),None,"Only an administrator can connect a sign-in",
              count=n,page="People",administrators=True)
+    from known_accounts import away
+    for person,how in away(db,tenant).items():
+        if entries.get(person,{}).get("active"):
+            n = held(db,tenant)[person]
+            task("away:"+person,how,"sign-in",entries[person]["name"],
+                 f"The account at the access provider {'is switched off' if how == 'off' else 'is not there any more'}. Nothing was changed here. "+
+                 (f"{'One thing' if n == 1 else f'{n} things'} here still {'has' if n == 1 else 'have'} this person as responsible. Choose somebody else first, then make the user inactive." if n else "If this person has left, make the user inactive here too."),
+                 None,None,"Only an administrator decides about users",n,page="People",administrators=True)
     return result, entries, today
 
 

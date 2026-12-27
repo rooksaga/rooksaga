@@ -967,6 +967,10 @@ account is on. The provider that people sign in to Rooksaga with needs the Subje
 “Based on the User's hashed ID”, which is the default. Otherwise the keys differ, and
 Rooksaga says so and offers nothing. A chosen account never gives a role.
 
+With this list Rooksaga also notices an account that was switched off or deleted there. An
+administrator gets one task that says how much this person still looks after here. Nothing is
+changed by itself.
+
 **Showing who may use a service** is a choice of its own as well and off at first. Add the
 permission “Can view Policy Binding” to the role (`authentik_policies.view_policybinding` in a
 file) and switch on “Read which groups may open an application” in the app. Once a day Rooksaga

@@ -138,6 +138,7 @@ async function peopleView(root,note=''){
   for(const r of [...ranks].reverse().filter(r=>r!=='guest'))add(role,'option',word(r)).value=r
   role.value=entry.role&&entry.role!=='guest'?entry.role:'reader'
   const outside=add(add(access,'label','Group at the access provider'),'input');outside.maxLength=200;outside.value=entry.external||''
+  if(rights.outside?.length){const names=add(access,'datalist');names.id='outside-'+(entry.id||'new');for(const n of rights.outside)add(names,'option').value=n;outside.setAttribute('list',names.id)}
   add(access,'small','Its ID or name, exactly as the provider sends it. Prefer the ID: a name stops matching when it is changed there.')
   if(!rights.settings)add(access,'p','No access provider is connected yet, so this group cannot be saved.','tag')
   const known=entry.id?rights.accounts.filter(a=>a.groups.includes(entry.id)):[]

@@ -120,6 +120,26 @@ with patch("agents.accounts",lambda *_:{HOME+"#robot":dict(agent="x")}): ahead(r
 # Switched off there: it is marked, and nothing is removed. A failure keeps the list before it.
 now["rows"] = [dict(ROWERS[0],is_active=False),*ROWERS[1:]]; call("POST","/people/known",{})
 assert next(a for a in seen()["accounts"] if a["person"] == sky)["active"] is False and arrives("Sky Miller")["id"] == sky
+# An administrator learns about it, once and with what is left to do. Nobody else sees it, and it never changes anything.
+def left(by="cox"): return {t["title"]:t["ask"] for t in call("GET","/tasks",by=by)["tasks"] if t["key"].startswith("away:")}
+assert list(left()) == ["Sky Miller"] and "switched off" in left()["Sky Miller"] and "If this person has left" in left()["Sky Miller"], left()
+assert not left("writer") and not left("visitor")
+call("POST","/knowledge/articles",dict(revision=0,status="published",title="How to rig a boat",markdown="Oars last.",steward=sky,cadence=90,links=[]))
+assert "One thing here still has" in left()["Sky Miller"], left()
+assert next(e for e in directory(connect(),tenant).values() if str(e["id"]) == sky)["active"]
+# A new name there changes nothing. Deleted there is told apart, and an account that was only chosen is never called missing.
+now["rows"] = [dict(ROWERS[0],name="Sky Harbour"),*ROWERS[1:]]; call("POST","/people/known",{}); assert not left() and arrives("Sky Miller")["id"] == sky
+elm = person("Elm"); ahead(elm,"a-mistyped-key"); now["rows"] = ROWERS[1:]; call("POST","/people/known",{})
+assert list(left()) == ["Sky Miller"] and "is not there any more" in left()["Sky Miller"], left()
+# While the list cannot be read, nobody is reported by an old one.
+now["status"] = 500; call("POST","/people/known",{}); assert not left(); now["status"] = 200
+# Two people with one name stay two, until somebody decides.
+now["rows"] = [*ROWERS,dict(one("Sky Miller"),uid=uid("Another Sky"))]; call("POST","/people/known",{})
+twins = [a for a in seen()["accounts"] if a["name"] == "Sky Miller"]; assert len(twins) == 2 and [a["person"] for a in twins].count(None) == 1, twins
+now["rows"] = [dict(ROWERS[0],is_active=False),*ROWERS[1:]]; call("POST","/people/known",{}); assert left()
+# Inactive here as well: done.
+me = next(e for e in directory(connect(),tenant).values() if str(e["id"]) == sky); call("POST","/directory",dict(id=sky,revision=me["revision"],kind="user",name=me["name"],active=False)); assert not left()
+me = next(e for e in directory(connect(),tenant).values() if str(e["id"]) == sky); call("POST","/directory",dict(id=sky,revision=me["revision"],kind="user",name=me["name"],active=True))
 now["status"] = 500; call("POST","/people/known",{}); said = seen(); assert said["problem"] and len(said["accounts"]) == 4 and token not in said["problem"]; now["status"] = 200
 assert len(rows("SELECT 1 FROM known_account WHERE tenant=%s",tenant)) == 1, "only the last answer is kept"
 # Off again: the list is gone, and everybody stays connected.

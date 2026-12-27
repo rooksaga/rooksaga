@@ -78,6 +78,13 @@ def readings(db, tenant):
     return found
 
 
+def named(db, tenant):
+    """The groups that the provider of the sign-in here named, so that nobody has to type one."""
+    from known_accounts import home
+    here = home() and door(dict(endpoint=home()))
+    return sorted({g for r in readings(db,tenant) if here and r["door"] == here for a in r["apps"] for g in a["groups"]},key=str.casefold)
+
+
 def written(db, tenant):
     """What people wrote down, by service. The connections of a group from before there was a place for it count until somebody does."""
     from shared_graph import latest, live, today
