@@ -4,7 +4,7 @@ An empty list is easily read as "safe to switch off". So every answer says how m
 from typing import Literal
 
 from care import state_of
-from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired
+from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired, unused
 
 # yes: if the second item fails, the first one is affected. no: it is not. unclear: it depends, a person must check.
 SPREAD = GUIDE["failure"]["relationships"]
@@ -18,14 +18,40 @@ NOTES = {
     "none recorded": "No confirmed link says that something depends on it. That is not proof that it can be switched off.",
     "not modelled": "The inventory does not describe what relies on this kind of CI. The list can be incomplete.",
     "retired": "This CI is retired. Its connections no longer count.",
+    "planned": "This CI is planned and not in use yet, so nothing stops with it today.",
 }
 
 
-def impact(state, ref):
+def named(names, most=5):
+    names = list(names)
+    return ", ".join(names[:most])+(f" and {len(names)-most} more" if len(names) > most else "")
+
+
+def impact(state, ref, later=False):
+    """What stops with it today. What is planned is not in use yet: it is named under "later" and counts for nothing.
+
+    later: as if everything planned were in use. Who answers for a planned CI follows from that, and never what stops."""
+    if later or not any(unused(state,k) for k in state["item"]):
+        return follow(state,ref,True)
+    today, then = follow(state,ref,False), follow(state,ref,True)
+    known = {r["item"] for part in ("affected","unclear") for r in today[part]}
+    rows = [r for r in then["affected"] if r["item"] not in known]
+    if unused(state,ref):
+        note = f"Once it is in use, it is needed by {named(r['name'] for r in rows)}." if rows else ""
+        return today | dict(later=rows,later_note=note) | ({} if today["status"] == "retired" else dict(status="planned",note=NOTES["planned"]))
+    return today | dict(later=rows,later_note=waits(r["name"] for r in rows if unused(state,r["item"])))
+
+
+def waits(names):
+    names = sorted(set(names),key=str.casefold)
+    return f"Planned, not in use yet: {named(names)}." if names else ""
+
+
+def follow(state, ref, planned):
     items = state["item"]
     incoming, uncertain = {}, {}
     for key,edge in state["relation"].items():
-        if not edge["active"]:
+        if not edge["active"] or not planned and (unused(state,edge["subject"]) or unused(state,edge["target"])):
             continue
         # A name from outside the catalog says nothing about failure, so a person must check it.
         effect = SPREAD.get(edge["name"],"unclear")
@@ -64,7 +90,7 @@ def impact(state, ref):
     else:
         status = "affected" if affected else "none recorded"
     return dict(item=ref,name=item["name"],status=status,note=NOTES[status],revision=state["revision"],
-                affected=affected,unclear=[result(key,path) for key,path in unclear.items()])
+                affected=affected,unclear=[result(key,path) for key,path in unclear.items()],later=[],later_note="")
 
 
 # From what people want down to what it stands on: the order in which architects draw, too. The group gives a layer its colour.
@@ -86,7 +112,7 @@ def whereabouts(state):
     something from outside, so that counts only if nothing needed stands at a place of one's own."""
     below, found = {}, {}
     for edge in state["relation"].values():
-        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["target"]):
+        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["target"]) and not unused(state,edge["target"]):
             below.setdefault(edge["subject"],set()).add(edge["target"])
     for ref,item in state["item"].items():
         if item["place"] or list(parents(state["class"],item["category"]))[-1] != "Service":
@@ -186,13 +212,16 @@ def beside(state, edge, current, ref):
     return current == edge["subject"] or GROUPS.get(layer_of(state,state["item"][current]["category"])) in ("machine","network")
 
 
-def needs(state, ref):
-    """The other way round: what this item cannot do without, with the shortest path. The last answer is what stands beside it."""
+def needs(state, ref, planned=True):
+    """The other way round: what this item cannot do without, with the shortest path. The last answer is what stands beside it.
+    planned: also what is needed only once something planned is in use."""
     items, onward, uncertain, helped, left = state["item"], {}, {}, [], {}
     for key,edge in state["relation"].items():
         if not edge["active"]:
             continue
         effect = SPREAD.get(edge["name"],"unclear")
+        if effect == "yes" and not planned and unused(state,edge["target"]):
+            continue
         if effect == "yes":
             onward.setdefault(edge["subject"],[]).append((key,edge))
         elif effect == "unclear":
@@ -247,7 +276,7 @@ def hanging(state):
     """How many CIs stop with each one, directly or through others."""
     above, count = {}, {}
     for edge in state["relation"].values():
-        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["subject"]):
+        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["subject"]) and not unused(state,edge["subject"]) and not unused(state,edge["target"]):
             above.setdefault(edge["target"],set()).add(edge["subject"])
     for ref in above:
         found, queue = {ref}, [ref]
@@ -263,22 +292,24 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     items, left = state["item"], {}
     if way == "affects":
         told = impact(state,ref)
-        rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"])) for r in part]
+        rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"]),("later",told["later"])) for r in part]
         rows += [dict(item=e["target"],name=items[e["target"]]["name"],category=items[e["target"]]["category"],state=state_of(items[e["target"]]),effect="no",
                       path=[dict(link=k,subject=ref,label=e["label"],target=e["target"])])
                  for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and SPREAD.get(e["name"]) == "no" and e["target"] not in {r["item"] for r in rows}]
-        note = told["note"]
+        note, later = told["note"], told["later_note"]
     else:
-        yes, unclear, helped, left = needs(state,ref)
+        yes, unclear, helped, left = needs(state,ref,False)
+        soon = {k:p for k,p in needs(state,ref)[0].items() if k not in yes and k not in unclear}
         unclear |= way_in(state,{ref:[]}|yes,unclear,alone)
         rows = [dict(item=k,name=items[k]["name"],category=items[k]["category"],state=state_of(items[k]),effect=e,
                      path=[dict(link=key,subject=x["subject"],label=x["label"],target=x["target"]) for key,x in path])
-                for e,part in zip(("yes","unclear","no"),(yes,unclear,{k:p for k,p in helped.items() if k not in unclear})) for k,path in part.items()]
+                for e,part in zip(("yes","unclear","later","no"),(yes,unclear,soon,{k:p for k,p in helped.items() if k not in unclear and k not in soon})) for k,path in part.items()]
+        later = waits(items[k]["name"] for k in soon if unused(state,k))
         note = "What it needs, as far as confirmed links say so." if any(r["effect"] == "yes" for r in rows) else "No confirmed link says what it needs. That is not proof that it needs nothing."
     found = {}
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
-    order, stops, sockets, where = {"yes":0,"unclear":1,"no":2}, hanging(state), plugged(state), whereabouts(state)
+    order, stops, sockets, where = {"yes":0,"unclear":1,"later":2,"no":3}, hanging(state), plugged(state), whereabouts(state)
     there = here(state,where,place) if place else None
     told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there,**said_of(state,k,product))
     for r in rows:
@@ -286,7 +317,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
     # Named and not drawn, so that nobody misses it and nobody takes it for something that is needed.
     beside_it = sorted((dict(item=k,name=items[k]["name"],part=items[p[-1][1]["subject"]]["name"],whole=items[p[-1][1]["target"]]["name"]) for k,p in left.items() if k not in {r["item"] for r in rows}),key=lambda x:(x["name"].casefold(),x["item"]))
-    return dict(item=ref,places=spots(state,where,[k for k in items if not retired(state,k)]),place=place,name=items[ref]["name"],way=way,note=note,left=beside_it,revision=state["revision"],names=names,
+    return dict(item=ref,places=spots(state,where,[k for k in items if not retired(state,k)]),place=place,name=items[ref]["name"],way=way,note=note,later=later,left=beside_it,revision=state["revision"],names=names,
                 layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref),
                 layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 

@@ -137,6 +137,9 @@ a target design is complete.
   outage is a record of its own (`outage_window`), only added to, with an ID that a
   change can refer to later. If its end is not known, it runs until somebody ends
   it, and on a chosen day it becomes a task.
+- **Planned is not in use yet.** The connections of a planned CI can be recorded early. `impact.py` and
+  `hours.beneath` leave them out of every answer about today and name the CI under `later`. Who decides about a
+  planned CI still follows from the services that will need it.
 - **Meant to run, may be interrupted, is interrupted.** Three times that are never
   mixed: operating times, maintenance window, planned outage. The first two are
   facts of a CI, the third is an event. Operating times come from below: what needs

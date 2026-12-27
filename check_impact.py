@@ -66,6 +66,37 @@ assert all(step["revision"] and step["link"] for row in answer["affected"] for s
 assert names(answer["unclear"]) == ["Dome network","Front door"] or names(answer["unclear"]) == ["Front door","Dome network"]
 assert ask(host) == answer
 assert names(ask(album)["affected"]) == ["Booking"]
+# Planned and not in use yet: it is named, and it changes no answer about today. Its connections are recorded already.
+box, notes = item("Cellar box","Host"), item("Star notes","Technical service")
+before = {k:ask(k) for k in (host,album,booking,machine)}; dots_ = {r["item"]:r["stops"] for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"]}
+for ref in (box,notes): save("item",action="life",ref=ref,life="planned")
+link(album,"depends on",box); link(notes,"depends on",machine)
+same = lambda a,b:all(a[k] == b[k] for k in ("status","note","affected","unclear"))
+assert all(same(ask(k),v) for k,v in before.items() if k not in (host,machine)) and names(ask(machine)["affected"]) == names(before[machine]["affected"]), ask(machine)
+assert ask(machine)["later_note"] == ask(host)["later_note"] == "Planned, not in use yet: Star notes." and not ask(album)["later_note"]
+said = ask(box); assert said["status"] == "planned" and said["affected"] == [] and "nothing stops with it today" in said["note"] and names(said["later"]) == ["Star album","Booking"], said
+assert said["later_note"] == "Once it is in use, it is needed by Star album, Booking."
+def rows(ref, way): return {x["name"]:x["effect"] for l in client.get(f"/inventory/layers/{ref}?way={way}").json()["layers"] for x in l["rows"]}
+assert rows(album,"needs")["Cellar box"] == "later" and rows(album,"needs")["Rack host"] == "yes" and rows(machine,"affects")["Star notes"] == "later" and rows(notes,"needs")["Rack host"] == "yes"
+assert client.get(f"/inventory/layers/{album}?way=needs").json()["later"] == "Planned, not in use yet: Cellar box."
+now = {r["item"]:r["stops"] for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"]}; assert {k:now[k] for k in dots_} == dots_ and now[box] == 0
+# The restart page, a planned outage and an assistant say the same.
+r = client.get("/restart/"+box).json(); assert r["services"] == [] and r["now"]["verdict"] == "yes" and "planned and not in use yet" in r["later"] and "Star album" in r["later"], r
+r = client.get("/restart/"+host).json(); assert {s["name"] for s in r["services"]} == {"Star album","Booking"} and r["later"] == "Planned, not in use yet: Star notes.", r
+import hours, planned
+from entitled import Who
+from datetime import datetime, timedelta, timezone
+with connect() as db:
+    state = inventory.snapshot(db,tenant); inventory.resolve(state); who = Who(db,tenant,state)
+start = datetime.now(timezone.utc); touched = planned.effect(state,[box],start,start+timedelta(hours=1),who)
+assert touched["services"] == [] and touched["later"] == "Planned, not in use yet: Cellar box." and box not in hours.needed(state,album) and machine in hours.needed(state,notes), touched
+from agent_read import item as read
+with connect() as db: found = read(db,tenant,box)["if_it_fails"]
+assert found["affected"] == [] and "Star album" in found["planned"], found
+# In use now: from this moment it counts like everything else.
+save("item",action="life",ref=box,life="active"); assert names(ask(box)["affected"]) == ["Star album","Booking"] and not ask(box)["later"] and rows(album,"needs")["Cellar box"] == "yes"
+for ref in (box,notes): save("item",action="life",ref=ref,life="retired",anyway=True)
+
 # The same links in layers, in both directions. Every record appears once, and help is not mistaken for a need.
 def around(ref, way, code=200):
     r = client.get(f"/inventory/layers/{ref}?way={way}"); assert r.status_code == code, r.text
@@ -155,7 +186,7 @@ link(watcher,"x-reads-from",lonely)
 assert names(ask(lonely)["unclear"]) == ["Watcher"]
 planned = save("item",name="New album",category="Technical service",life="planned")
 link(planned,"depends on",lonely)
-assert ask(lonely)["affected"][0]["state"] == "planned"
+assert not ask(lonely)["affected"] and ask(lonely)["later"][0]["state"] == "planned" and ask(lonely)["later_note"] == "Planned, not in use yet: New album."
 
 # One location of the map: what is there, and what it needs from elsewhere. A service is where the things are that it needs.
 hill = save("place",name="Hill"); dome = save("place",name="Dome",parent=hill); cellar = save("place",name="Cellar")

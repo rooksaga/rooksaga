@@ -90,7 +90,7 @@ def look(state, ref, at=None, now=None):
     return dict(item=ref,name=state["item"][ref]["name"],now=first,better=None if first["verdict"] == "yes" else better(state,ref,stops,now,span),
                 chosen=answer(state,ref,stops,at,span) if at else None,minutes=round(span.total_seconds()/60) or 1,known=takes is not None,
                 services=[row(k) for k in stops],others=[dict(item=a["item"],name=a["name"]) for a in hit["affected"] if not is_service(a["item"])],
-                unclear=[dict(item=a["item"],name=a["name"]) for a in hit["unclear"]][:SHOWN])
+                unclear=[dict(item=a["item"],name=a["name"]) for a in hit["unclear"]][:SHOWN],later=" ".join(x for x in (hit["note"] if hit["status"] == "planned" else "",hit["later_note"]) if x))
 
 
 def everything(db, tenant, ref, at=None):

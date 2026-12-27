@@ -62,6 +62,7 @@ function windowEffect(el,w,use){
  if(w.rests)add(el,'p','Nobody notices it: everything rests at that time anyway.','good')
  else if(w.services.length)add(el,'p','Not available then · '+w.services.join(', '),'tag')
  else add(el,'p','No service depends on it, as far as recorded.')
+ if(w.later)add(el,'small',w.later)
  if(!w.rests)affected(el,w.may_use)
  if(w.others.length)add(el,'small','Also touched · '+w.others.slice(0,8).join(', ')+(w.others.length>8?' and '+(w.others.length-8)+' more':''))
 }
