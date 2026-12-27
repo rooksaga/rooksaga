@@ -220,6 +220,9 @@ a target design is complete.
   the decision was made at the sign-in, so there is no task and no suggestion. Where no sign-in says it, a person
   writes it down (`may_use`, rows are only added). From a business service it follows confirmed relationships to its applications and
   stops there: what stands behind a technical service or another application serves that one. A name or an address of a person is never kept, and nothing says that somebody used something.
+- **Which of these groups somebody is in** is taken from the sign-in (`entitled.belongs`), after it was decided and in a
+  transaction of its own. Kept are only groups that open an application here, only the latest answer, and 30 days at most.
+  It puts services first in the form for an incident, only that person sees it, and no right may ever be read from it.
 - **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
   lies in a volume of its own. The database, exports and logs never hold a key or a private
   file. Whoever prints the settings of a connection sees "hidden" instead of the key. APP_STORE.md, "Encrypted keys", has the states and the way back.

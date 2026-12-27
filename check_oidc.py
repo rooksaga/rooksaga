@@ -188,6 +188,26 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     for groups in (None, "board", {"board":True}, ["board",7], [], ["Board"], ["other"]):
         assert sign_in(groups=groups).status_code == 403, groups
         assert client.get("/auth/me").status_code == 401
+    # Of the groups in the sign-in only those are kept that open an application here. They give no right, and an error keeps nobody out.
+    def kept(sub="123"):
+        with connect() as db:
+            row = db.execute("SELECT groups FROM signin_member WHERE account=%s", (issuer+"#"+sub,)).fetchone()
+            return row and row["groups"]
+    assert sign_in(groups=["visitors","Album friends","Choir"]).status_code == 303 and kept() is None, "nothing is read, so nothing is kept"
+    with patch("entitled.named", lambda *_: ["Album friends","board","Night crew"]):
+        assert sign_in(groups=["visitors","album friends","Choir"]).status_code == 303 and kept() == ["Album friends"]
+        assert client.get("/auth/me").json()["role"] == "reader" and client.get("/me").json()["opens"] == ["Album friends"]
+        assert "Choir" not in client.get("/me").text
+        # The latest answer counts. Whoever does not get in, or signs in as an assistant, leaves nothing.
+        assert sign_in(groups=["visitors","Night crew"]).status_code == 303 and kept() == ["Night crew"]
+        assert sign_in(groups=["visitors"]).status_code == 303 and kept() is None and client.get("/me").json()["opens"] == []
+        for groups, code in ((["Night crew"], 403), (["board","robots"], 303)):
+            assert sign_in(groups=["visitors","Night crew"]).status_code == 303 and kept()
+            assert sign_in(groups=groups).status_code == code and kept() is None, groups
+        assert sign_in(groups=["visitors","Night crew"]).status_code == 303
+    assert client.get("/me").json()["opens"] == [], "what is not read any more does not count"
+    with patch("entitled.named", side_effect=RuntimeError("broken")):
+        assert sign_in(groups=["visitors"]).status_code == 303 and client.get("/auth/me").json()["role"] == "reader"
     # A session ends with the ID token or after 15 minutes, whichever is first. Then the groups count again.
     for lifetime, seconds in ((300, 301), (3600, 901)):
         now = int(time.time())
