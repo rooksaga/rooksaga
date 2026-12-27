@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build
-      - run: npm install --no-save --no-audit --no-fund --prefix /tmp/look playwright-core@1.58.2 axe-core@4.11.4
+      - run: npm install --no-save --no-audit --no-fund --prefix /tmp/look playwright-core@1.58.2 axe-core@4.11.4 mermaid@11.17.2
       - run: curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/ready && node check_look.cjs /tmp/look/pictures
         env:
           NODE_PATH: /tmp/look/node_modules

@@ -272,6 +272,7 @@
 !map.js
 !walk.js
 !layers.js
+!takeaway.js
 !bar.js
 !reconcile.py
 !apps/proxmox/__init__.py

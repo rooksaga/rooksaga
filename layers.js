@@ -151,14 +151,10 @@ function notDrawn(box,name,left,go){
  add(el,'p','Nothing recorded says that '+name+' needs '+(left.length===1?'this CI. If it does':'these CIs. If it does')+', connect them with “depends on”.')
  const all=add(el,'ul','','plain');for(const r of left){const row=add(all,'li');button(row,r.name,()=>go(r),'quiet');add(row,'small','“'+r.part+'” is part of “'+r.whole+'”')}
 }
-// The whole chain of one CI: what stops with it above, what it needs below, and a line for each link between two boxes that stand there.
-// o.choose: a press on a line. Returns what the page needs to know: which links are drawn, and what lies below.
-async function chainInLayers(box,g,key,edges,o){
- const wait=add(box,'p','Loading…');wait.setAttribute('role','status')
- const id=key.slice(5);let up,down
- try{[up,down]=await Promise.all(['affects','needs'].map(way=>api('/inventory/layers/'+encodeURIComponent(id)+'?way='+way+(o.at?'&place='+encodeURIComponent(o.at):''))))}catch(e){failed(wait,e);return}
- if(!box.isConnected)return
- wait.remove();const said=o.places(up);if(said&&up.place)said.textContent='What stands elsewhere is drawn paler.'
+// The whole chain of one CI: what stops with it above, what it needs below. The drawing and the text to take along are made from this.
+// found: the CIs of each layer in their order. drawn: the links between two of them. unsure: nobody knows whether a fault gets through a link.
+async function chainOf(g,key,edges,at=''){
+ const id=key.slice(5),[up,down]=await Promise.all(['affects','needs'].map(way=>api('/inventory/layers/'+encodeURIComponent(id)+'?way='+way+(at?'&place='+encodeURIComponent(at):''))))
  const found=new Map(),group={},rows=new Map([[id,{item:id,name:up.name,effect:'me',at:up.at,stops:up.stops,outages:up.outages}]])
  for(const way of [down,up])for(const l of way.layers){group[l.name]=l.group;for(const r of l.rows)if(r.effect!=='no'&&!(rows.get(r.item)?.effect==='yes')&&r.item!==id)rows.set(r.item,{...r,in:l.name})}
  rows.get(id).in=up.layer;Object.assign(rows.get(id),{product:up.product,called:up.called,opens:up.opens,devices:up.devices,cdn:up.cdn,contracts:up.contracts,articles:up.articles,plugged:up.plugged})
@@ -188,6 +184,17 @@ async function chainInLayers(box,g,key,edges,o){
   }
   found.set(name,order)
  }
+ const unsure=e=>[e.source,e.target].some(k=>rows.get(k.slice(5)).effect==='unclear')
+ return {id,up,down,rows,group,found,order:up.order,drawn,leads,portsAt,unsure}
+}
+// The chain as boxes, with a line for each link between two boxes that stand there.
+// o.choose: a press on a line. Returns what the page needs to know: which links are drawn, and what lies below.
+async function chainInLayers(box,g,key,edges,o){
+ const wait=add(box,'p','Loading…');wait.setAttribute('role','status')
+ let chain;try{chain=await chainOf(g,key,edges,o.at)}catch(e){failed(wait,e);return}
+ if(!box.isConnected)return
+ const {id,up,down,rows,group,found,drawn,leads,portsAt,unsure}=chain
+ wait.remove();const said=o.places(up);if(said&&up.place)said.textContent='What stands elsewhere is drawn paler.'
  const stops=up.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').length
  add(box,'p',stops?'If '+up.name+' stops, '+stops+(stops===1?' CI stops':' CIs stop')+' with it.':up.note)
  const map=add(box,'div','','layers wired'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
@@ -206,13 +213,13 @@ async function chainInLayers(box,g,key,edges,o){
   const at=(key,b)=>{const r=b.getBoundingClientRect();return {key,x:r.left-base.left+r.width/2,left:r.left-base.left,right:r.right-base.left,top:r.top-base.top,bottom:r.bottom-base.top,signs:[...b.querySelectorAll('[data-port]')].map(p=>{const q=p.getBoundingClientRect();return [q.left-base.left,q.right-base.left]})}},twice={},stand=[]
   for(const [key,b] of boxes)if(!b.hidden){const r=at(key,b),row=stand.find(x=>Math.abs(x.top-r.top)<2);if(row){row.boxes.push(r);row.bottom=Math.max(row.bottom,r.bottom)}else stand.push({top:r.top,bottom:r.bottom,boxes:[r]})}
   stand.sort((a,b)=>a.top-b.top)
-  const clearOf=e=>rows.get(e.source.slice(5)).effect!=='unclear'&&rows.get(e.target.slice(5)).effect!=='unclear',shown=[...drawn,...leads].filter(e=>!boxes.get(e.source).hidden&&!boxes.get(e.target).hidden)
-  const ways=cables(stand,shown.map(e=>{const pair=[e.source,e.target].sort().join(),n=twice[pair]=(twice[pair]??-1)+1,port=portsAt(e)[0],plug=port!=null&&boxes.get(e.target).querySelector('[data-port="'+port+'"]')?.getBoundingClientRect();return {from:e.source,to:e.target,...(plug?{at:plug.left-base.left+plug.width/2,rise:boxes.get(e.target).getBoundingClientRect().top-plug.top}:{}),kind:[e.relation==='opens'?'opens':edgeSure(e)+clearOf(e),n].join()}}),base.width)
+  const shown=[...drawn,...leads].filter(e=>!boxes.get(e.source).hidden&&!boxes.get(e.target).hidden)
+  const ways=cables(stand,shown.map(e=>{const pair=[e.source,e.target].sort().join(),n=twice[pair]=(twice[pair]??-1)+1,port=portsAt(e)[0],plug=port!=null&&boxes.get(e.target).querySelector('[data-port="'+port+'"]')?.getBoundingClientRect();return {from:e.source,to:e.target,...(plug?{at:plug.left-base.left+plug.width/2,rise:boxes.get(e.target).getBoundingClientRect().top-plug.top}:{}),kind:[e.relation==='opens'?'opens':edgeSure(e)+!unsure(e),n].join()}}),base.width)
   for(const [i,e] of shown.entries()){
    const d=wayOf(ways[i])
    // The line of an address box is no link between two CIs, so there is nothing to press.
    if(e.relation==='opens'){svg(svg(paths,'g',{'aria-hidden':'true','data-from':e.source,'data-to':e.target,class:'link sites'}),'path',{d,class:'line','marker-start':'url(#arrow-open)'});continue}
-   const clear=clearOf(e),g_=svg(paths,'g',{role:'button',tabindex:0,'aria-label':told_(e),'data-edge':edgeID(e),'data-from':e.source,'data-to':e.target,class:'link '+(edgeSure(e)||'plain')+(clear?'':' open')})
+   const clear=!unsure(e),g_=svg(paths,'g',{role:'button',tabindex:0,'aria-label':told_(e),'data-edge':edgeID(e),'data-from':e.source,'data-to':e.target,class:'link '+(edgeSure(e)||'plain')+(clear?'':' open')})
    svg(g_,'title',{}).textContent=told_(e);svg(g_,'path',{d,class:'line','marker-start':'url(#arrow'+(clear?'':'-open')+')'});svg(g_,'path',{d,class:'hit'})
    g_.onclick=()=>o.choose(e);g_.onkeydown=x=>{if(x.key==='Enter'||x.key===' '){x.preventDefault();o.choose(e)}}
    if(held===edgeID(e))g_.focus({preventScroll:true})
