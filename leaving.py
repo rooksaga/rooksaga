@@ -12,7 +12,7 @@ from providers import WATCHED, NAMES, WEBSITES
 RUNNING = ("active","phasing-out")
 RESTS = {"dormant":"is switched off on purpose","archived":"exists only as a copy"}
 # What a source says about an item that is still there. The rest of the sentence is its name there.
-STILL = {**dict.fromkeys(WATCHED,"Monitoring still watches it as"),**dict.fromkeys(WEBSITES,"The proxy still has the address"),**dict.fromkeys(NAMES,"The name server still has the name"),
+STILL = {**dict.fromkeys(WATCHED,"Monitoring still has it in its list as"),**dict.fromkeys(WEBSITES,"The proxy still has the address"),**dict.fromkeys(NAMES,"The name server still has the name"),
          "pve_qemu":"The machine still exists in Proxmox as","pve_lxc":"The container still exists in Proxmox as","pve_nodes":"The cluster still has the node",
          "pve_storage":"Proxmox still has the storage","unifi_devices":"The network still has the device","snmp_storage":"The device still answers as","snmp_network":"The device still answers as","snmp_devices":"The device still answers as","ansible_hosts":"The automation still has the host"}
 
