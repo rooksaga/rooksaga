@@ -8,7 +8,7 @@ const reportable=(d,o)=>{let c=o.category;while(c){if(c==='Business service')ret
 const hasIt=r=>r.has.waits?r.has.says:r.has.says.startsWith('Has it now')?r.has.name+' has it':r.has.name+' · '+r.has.says.toLowerCase()
 function incidentsView(root,focus){
  if(focus?.record)return incidentView(root,focus.record)
- if(focus?.report!==undefined)return reportView(root,focus.report)
+ if(focus?.report!==undefined)return reportView(root,focus.report,focus.said)
  return incidentList(root)
 }
 async function incidentList(root){
@@ -25,10 +25,10 @@ async function incidentList(root){
  if(done.length){const past=add(root,'section');add(past,'h2','Closed in the last 30 days');list(past,done)}
 }
 // Three fields, and two of them are filled in already.
-async function reportView(root,service){
+async function reportView(root,service,words=''){
  $('main>h1').textContent='What does not work?';$('main>.about')?.remove()
  const form=add(root,'form','','report'),label=(text,tag)=>add(add(form,'label',text),tag)
- const said=label('Say it in your own words','textarea');said.rows=3;said.maxLength=1000
+ const said=label('Say it in your own words','textarea');said.rows=3;said.maxLength=1000;said.value=words
  const which=label('What is it about','select'),why=add(which.parentElement,'small');add(which,'option','I do not know').value='';why.setAttribute('role','status')
  const same=add(form,'div');same.setAttribute('role','status')
  const when=add(form,'fieldset');add(when,'legend','Since when');const chips=add(when,'div','','chips');let since=null,touched=!!service,turn=0

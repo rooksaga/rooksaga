@@ -11,9 +11,9 @@ async function overviewView(root,chosen){
  if(!root.isConnected)return
  status.remove()
  document.body.classList.add('wide')
- // The title says it: the same number as in the menu and in My tasks.
- const open=d.for_you.total,title=$('main>h1')
- if(view==='mine'&&title&&d.for_you.person&&!d.empty)title.textContent=open?spelled(open)+(open===1?' thing needs you':' things need you'):d.repairs?'One question for you':'Nothing needs you'
+ // The title is the question of the box. How much waits stands in the menu and in the part below.
+ const admin=isAdmin(),title=$('main>h1')
+ if(title&&!d.empty){title.textContent='What do you need?';needBox(root)}
  const day=t=>(t.length===10?measure.day(t):measure.date(t).split(',')[0])
  // Whose things the list shows. It is chosen where the list stands, and the page stays where it is.
  function whose(box){
@@ -46,10 +46,12 @@ async function overviewView(root,chosen){
  // One column on a phone, up to four on a large screen. The order of importance stays.
  const n=innerWidth>=2100?4:innerWidth>=1500?3:innerWidth>750?2:1,grid=add(root,'div','','board n'+n),stack=Array.from({length:n},()=>add(grid,'div'))
  const at=(...places)=>stack[places[n-1]]
- // First what does not work. Who looks after nothing yet sees all of it.
- rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
+ // Who only uses things sees whether they work. A part without content is left out for them.
+ if(!admin)whatYouUse(add(at(0,0,0,0),'section'))
+ // First what does not work. An administrator who looks after nothing yet sees all of it.
+ if(admin||d.look_after.total)rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
  if(d.repairs)whoRepairs(add(at(0,0,0,0),'section'))
- if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine')block('Waits for you',d.for_you,(box,b)=>{
+ if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine'&&admin)block('Waits for you',d.for_you,(box,b)=>{
   if(!b.total)add(box,'p',b.person?'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
   else{
    const list=add(box,'div','','panel')
@@ -57,9 +59,10 @@ async function overviewView(root,chosen){
    const row_=add(box,'div','','tools');button(row_,'One after another',()=>show('My tasks',{one:true}),'primary');button(row_,b.total>3?'All my tasks · '+b.total:'Open My tasks',()=>show('My tasks'))
   }
   if(b.others)add(box,'small',b.others+(b.others===1?' task is':' tasks are')+' with other people.')
- },at(0,0,0,0))
- newestWords(add(at(0,1,1,1),'section'))
- block({mine:'What you look after',everything:'Everything in use',services:'Services'}[view],d.look_after,(box,b)=>{
+ },admin?at(0,0,0,0):at(0,1,1,1))
+ if(d.manager)newestWords(add(at(0,1,1,1),'section'))
+ const idle=b=>!admin&&view==='mine'&&!b.failed&&!b.total
+ if(!idle(d.look_after))block({mine:'What you look after',everything:'Everything in use',services:'Services'}[view],d.look_after,(box,b)=>{
   whose(box)
   if(!b.total){
    add(box,'p',view!=='mine'?'Nothing yet.':d.for_you.person===false?'This fills when your sign-in is connected to a user record.':'Nothing is assigned to you yet.')
@@ -74,7 +77,7 @@ async function overviewView(root,chosen){
   if(view==='mine'){if(b.total>b.rows.length)button(box,'All I look after · '+b.total,()=>show('People'))}
   else more(box,b,view==='services'?'All services':'All CIs',()=>show('Inventory',view==='services'?'Services':'Items'))
  },at(0,0,1,1))
- block('Needs attention',d.attention,(box,b)=>{
+ if(!idle(d.attention)||d.soon)block('Needs attention',d.attention,(box,b)=>{
   const list=add(box,'div','','panel')
   if(d.soon)row(list,d.soon+(d.soon===1?' service':' services'),'Nobody said how long '+(d.soon===1?'it':'they')+' can be missing',()=>show('Services'))
   if(!b.total)return d.soon||add(box,'p','No gaps found.')
@@ -93,7 +96,7 @@ async function overviewView(root,chosen){
    else row(list,'Entered by hand',s.records+(s.records===1?' CI':' CIs')+' without a source · latest '+date(s.at),()=>show('Inventory','Items'))
   }
  },at(0,0,2,3))
- block('Recent changes',d.changes,(box,b)=>{
+ if(!idle(d.changes))block('Recent changes',d.changes,(box,b)=>{
   if(!b.total)return add(box,'p','No changes yet.')
   const list=add(box,'div','','panel'),many={item:'items',relation:'connections',article:'articles'}
   for(const c of b.rows){
