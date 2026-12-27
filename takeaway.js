@@ -1,7 +1,9 @@
 // A piece of the map to take along, as text. The format is Mermaid: many wikis draw it as a picture.
 // Names are text of others. Everything that could mean something in Mermaid becomes its number, so a name can never add a line, a link or a box.
 const MERMAID={
- text:s=>String(s).replace(/\s+/g,' ').trim().replace(/[^\p{L}\p{M}\p{N} .,()/-]/gu,c=>'#'+c.codePointAt(0)+';')
+ text:s=>String(s).replace(/\s+/g,' ').trim()
+  // An icon code and a formula are read after the numbers, so an invisible sign keeps their parts apart.
+  .replace(/:(?=fa-)|\$(?=\$)/g,c=>c+'\u2060').replace(/[^\p{L}\p{M}\p{N} .,()/-]/gu,c=>'#'+c.codePointAt(0)+';')
   // At the beginning a number with a dot or a line would start a list, and www. would start a link.
   .replace(/^(\d+)([.)])/,(_,n,c)=>n+'#'+c.charCodeAt(0)+';').replace(/^-/,'#45;').replace(/\bwww\./gi,x=>x.slice(0,3)+'#46;'),
  // layers: from the top, each with its rows: key, name, kind. links: from, to, says and open (nobody knows whether a fault gets through). middle: the key of the CI it is about.
