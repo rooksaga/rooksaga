@@ -94,7 +94,7 @@ assert "does not accept this sign-in" in store("connect",502,**dict(entry,secret
 STORES[:], keep = [], list(STORES); assert "role Audit" in store("connect",502,**entry)["detail"]; STORES[:] = keep
 made("vm",100,"gallery",range(14,-1,-1),{6:"ok"}); made("vm",100,"star-map",range(14,-1,-1),where=("vault","north")); made("vm",101,"archive",range(14,-1,-1),where=("attic",""))
 made("vm",900,"old-hall",[40,41,42]); made("host","south","",[0,7,14,21]); made("vm",102,"moon-room",range(9,-1,-1))
-assert "copies of 6 machines" in store("connect",**entry)["message"] and secret not in json.dumps(call("GET","/apps"))
+assert "copies of 6 machines" in store("connect",**dict(entry,token='"reader@pbs!inventory',secret=f' "{secret}"'))["message"] and secret not in json.dumps(call("GET","/apps"))
 
 # Nobody said which CI the server is, because it is reached by an address that none has.
 d = call("GET","/backups"); assert [(s["title"],s["item"],s["count"]) for s in d["servers"]] == [("Proxmox Backup Server · dome",None,6)] and d["suggested"] == [], d["servers"]
