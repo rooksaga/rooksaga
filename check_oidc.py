@@ -98,7 +98,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     assert me == dict(mode="oidc", name="Sky", subject=issuer+"#123", role="reviewer", people=False)
     catalog = client.get("/apps").json()
     providers = {a["id"]: a["enabled"] for a in catalog["apps"] if a.get("managed")}
-    assert providers == {"basic": False, "oidc": True}
+    assert providers == {"local": False, "basic": False, "oidc": True}
     assert not catalog["manager"]
     headers = {"X-Rooksaga":"1"}
     assert client.post("/collections", headers=headers, json=dict(

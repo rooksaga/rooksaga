@@ -1,0 +1,127 @@
+# Install Rooksaga
+
+> **Not for everybody yet.** The image is still private, so step 2 works only for people who have access. This page is ready for the day when it is public.
+
+You need a computer that stays on, with [Docker Engine](https://docs.docker.com/engine/install/) and Docker Compose 2.24 or newer. Rooksaga itself needs about 200 MB of memory.
+
+There are three ways. All use the same file, [compose.yaml](compose.yaml).
+
+## 1. In the browser
+
+1. Save `compose.yaml` in an empty folder.
+2. Start it there:
+
+       docker compose up -d
+
+3. Open `http://<address of your server>:8080`. The page asks for a code. This shows it:
+
+       docker compose logs app
+
+4. Enter the code, a name for this place, your name and a password. You are the administrator now, and this page is gone for good.
+5. Open the App Store and connect the first tool. Rooksaga then suggests what it finds.
+
+This way is meant for trying Rooksaga out. One password protects everything it knows, and there is no second step at the sign-in. For every day use way 2, where your access provider can ask for a passkey or a second factor.
+
+You did not have to invent any password for the database. Rooksaga made them at the first start.
+
+## 2. With an access provider that you have already
+
+This is the way for every day. If you run an access provider that speaks OpenID Connect and sends the names of groups, people can sign in there from the first minute. There is no setup page then.
+
+The names differ from provider to provider. In Authentik it goes like this:
+
+1. Create an **OAuth2/OpenID provider** with a confidential client, a signing key and this redirect address: `https://rooksaga.example.org/auth/callback`. Use your own address, and keep it the same in all places below.
+2. Create an **application** with the slug `rooksaga` for this provider.
+3. Create a **group** for the people who administer Rooksaga, for example `rooksaga-admins`, and add yourself.
+
+Then put a file named `.env` beside `compose.yaml` before the first start:
+
+    AUTH_PLUGIN=oidc
+    OIDC_ORIGIN=https://rooksaga.example.org
+    OIDC_ISSUER=https://login.example.org/application/o/rooksaga/
+    OIDC_CLIENT_ID=the client ID from your provider
+    OIDC_CLIENT_SECRET=the client secret from your provider
+    OIDC_ADMIN_GROUP=rooksaga-admins
+    # Optional: people who only read, and people who keep the records.
+    OIDC_READER_GROUP=
+    OIDC_EDITOR_GROUP=
+
+Only you should be able to read this file:
+
+    chmod 600 .env
+    docker compose up -d
+
+The address in `OIDC_ORIGIN` needs https, so a reverse proxy has to stand in front. [SSO.md](../SSO.md) explains every value and the roles.
+
+## 3. Without a browser, for example with Ansible
+
+Everything can be written down before the first start.
+
+- **With an access provider:** let your program write the `.env` from way 2, and start.
+- **Without one:** start, and then hand over the first account on standard input. The name comes after the command.
+
+      printf '%s\n' "$PASSWORD" | docker compose exec -T app python local_accounts.py "Your name"
+
+As tasks for Ansible, with the password or the client secret from your vault:
+
+```yaml
+- name: Folder for Rooksaga
+  ansible.builtin.file:
+    path: /opt/rooksaga
+    state: directory
+    mode: "0750"
+
+- name: The installation file
+  ansible.builtin.copy:
+    src: compose.yaml
+    dest: /opt/rooksaga/compose.yaml
+    mode: "0640"
+
+- name: The sign-in
+  ansible.builtin.copy:
+    dest: /opt/rooksaga/.env
+    mode: "0600"
+    content: |
+      TZ=Europe/Berlin
+      AUTH_PLUGIN=oidc
+      OIDC_ORIGIN=https://rooksaga.example.org
+      OIDC_ISSUER=https://login.example.org/application/o/rooksaga/
+      OIDC_CLIENT_ID={{ rooksaga_client_id }}
+      OIDC_CLIENT_SECRET={{ rooksaga_client_secret }}
+      OIDC_ADMIN_GROUP=rooksaga-admins
+  no_log: true
+
+- name: Start it
+  community.docker.docker_compose_v2:
+    project_src: /opt/rooksaga
+```
+
+## Settings
+
+All of them are optional and stand in `.env`.
+
+| Setting | Without it |
+|---|---|
+| `ROOKSAGA_PORT` | `8080`. Write `127.0.0.1:8080` if only a proxy on the same server should reach it. |
+| `TZ` | `UTC`. The time zone for everything that happens at night, such as `Europe/Berlin`. |
+
+## Addresses
+
+Rooksaga runs in a container with a small network of its own. It reaches your other machines through the server, and they see the address of the server.
+
+- For a tool on the same server, enter the address of the server and not `localhost`. Inside the container `localhost` is the container itself.
+- Names that end in `.local` do not work in a container. Use the address, or a name from your DNS server.
+- If a firewall is in between, allow the address of the server.
+- If your network at home uses the same addresses as the one Docker chose, add this at the end of `compose.yaml` with a range that you do not use:
+
+      networks:
+        default:
+          ipam:
+            config:
+              - subnet: 10.213.0.0/24
+
+## Good to know
+
+- **Forgot the password?** `docker compose exec app python local_accounts.py` sets a new one.
+- **https:** without it others in your network could read your password. Put a reverse proxy such as Caddy in front before you use Rooksaga every day.
+- **Stop:** `docker compose down` keeps everything. `docker compose down -v` deletes everything Rooksaga knows.

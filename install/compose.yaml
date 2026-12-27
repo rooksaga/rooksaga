@@ -1,0 +1,103 @@
+# Rooksaga for your own server. Save this file in an empty folder and run there: docker compose up -d
+# Then open http://<address of your server>:8080 and enter the code that this shows: docker compose logs app
+#
+# Nothing has to be filled in. To change something, put a file named .env beside this one, for example with the line
+# ROOKSAGA_PORT=9000. Everything Rooksaga knows lies in the volumes below. Never use "docker compose down -v": it deletes them.
+name: rooksaga
+
+x-small: &small
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # Makes the passwords of the database at the first start and leaves them alone afterwards.
+  keys:
+    <<: *small
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    command: ["python", "own_keys.py"]
+    read_only: true
+    network_mode: none
+    volumes:
+      - start_db:/var/lib/rooksaga-start/db
+      - start_app:/var/lib/rooksaga-start/app
+  db:
+    <<: *small
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/start/db_password
+    # At the start it takes over its folder and then changes to its own user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    volumes:
+      - records:/var/lib/postgresql/data
+      - start_db:/run/start:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+  # Brings the database to the version of the application.
+  migrate:
+    <<: *small
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    command: ["python", "migrate.py"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - start_db:/run/start/db:ro
+      - start_app:/run/start/app:ro
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD_FILE: /run/start/db/db_password
+      APP_DB_PASSWORD_FILE: /run/start/app/app_password
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    <<: *small
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    ports: ["${ROOKSAGA_PORT:-8080}:8080"]
+    volumes:
+      - app_private:/var/lib/muninn-private
+      # The main key, apart from what it encrypts. A backup must not hold both.
+      - app_key:/var/lib/rooksaga-key
+      - start_app:/run/start:ro
+    environment:
+      PGHOST: db
+      PGUSER: muninn_runtime
+      PGDATABASE: postgres
+      PGPASSWORD_FILE: /run/start/app_password
+      # Your time zone, such as Europe/Berlin. A person can choose another one in the application.
+      TZ: ${TZ:-UTC}
+      APP_STORE_TENANT: ${APP_STORE_TENANT:-home}
+      APP_STORE_ADMIN: ${APP_STORE_ADMIN:-local:owner}
+      # "local" is one account that is made in the browser. With "oidc" and the values below people sign in at an access
+      # provider, and there is no setup page. So a program such as Ansible can install everything without a browser.
+      AUTH_PLUGIN: ${AUTH_PLUGIN:-local}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_ORIGIN: ${OIDC_ORIGIN:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_TENANT: ${APP_STORE_TENANT:-home}
+      OIDC_READER_GROUP: ${OIDC_READER_GROUP:-}
+      OIDC_REVIEWER_GROUP: ${OIDC_REVIEWER_GROUP:-}
+      OIDC_EDITOR_GROUP: ${OIDC_EDITOR_GROUP:-}
+      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
+      OIDC_AGENT_GROUP: ${OIDC_AGENT_GROUP:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  records:
+  app_private:
+  app_key:
+  start_db:
+  start_app:

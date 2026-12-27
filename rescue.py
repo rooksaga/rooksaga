@@ -36,8 +36,9 @@ import vault
 FORMAT, PART = 1, 4*1024*1024
 # What an administrator can choose, and how the file ends then.
 WAYS = {"encrypted":".tar.age","open":"-not-encrypted.tar.gz","open-with-passwords":"-not-encrypted-with-passwords.tar.gz"}
-# Who is signed in at this moment is no knowledge. Everybody signs in again after a restore.
-LEFT_OUT = {"schema_versions","login_session"}
+# Who is signed in at this moment is no knowledge. Everybody signs in again after a restore. No password is in a backup either,
+# not even as a checksum: a restored installation with a local account shows the setup page once more, and the account is the same.
+LEFT_OUT = {"schema_versions","login_session","local_account"}
 SETTINGS = ("APP_STORE_TENANT","APP_STORE_ADMIN","KNOWLEDGE_AGENT","GRAPH_AGENTS","OPENROUTER_API_KEY","NODE64_URL","NODE64_MCP_TOKEN","AUTH_PLUGIN","ACCOUNTS","TZ",
             *("OIDC_"+n for n in ("ISSUER","ORIGIN","CLIENT_ID","CLIENT_SECRET","GROUP","READER_GROUP","REVIEWER_GROUP","EDITOR_GROUP","ADMIN_GROUP","AGENT_GROUP","TENANT")))
 HIDDEN = {"ACCOUNTS","OPENROUTER_API_KEY","NODE64_MCP_TOKEN","OIDC_CLIENT_SECRET"}

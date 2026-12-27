@@ -211,6 +211,11 @@ a target design is complete.
 - **What a page may run.** `policy.py` tells the browser: files of this application and the few lines
   that stand in the pages themselves, named by their checksum. So a script that got into a text does not
   run. Nothing in a page may carry a script or a style in a tag. Every page in `check_look.cjs` is opened under this rule.
+- **The first start.** `install/compose.yaml` is the one file for a new installation, and nothing in it has to be filled in.
+  `own_keys.py` makes the passwords of the database once, each in a volume that only the containers have that need it.
+  With `AUTH_PLUGIN=local` there is one account in the database, with a slow checksum of its password (`local_accounts.py`). The page
+  `/setup` makes it. It exists only as long as there is no account and asks for a code that only the log of the container shows.
+  No backup holds the account. With `oidc` in `.env` none of these addresses exists, so a program can install everything without a browser.
 - **Refused sign-ins.** `refused.py` writes down the first, the 10th, the 100th try of each kind within ten
   minutes, for administrators. It never keeps what was entered. Ten or more are shown on every page for a day.
 - **Who may use a service.** `entitled.py` answers it for every page and every assistant, and also who may be affected

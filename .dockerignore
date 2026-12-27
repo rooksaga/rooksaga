@@ -201,6 +201,9 @@
 !entitled.js
 !073.sql
 !074.sql
+!075.sql
+!local_accounts.py
+!own_keys.py
 !incidents.py
 !incidents.js
 !ranks.js

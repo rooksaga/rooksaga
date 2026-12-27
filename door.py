@@ -2,6 +2,7 @@
 
 Nobody is signed in here, so the page carries its few styles itself and loads nothing."""
 import re
+from html import escape
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -39,6 +40,18 @@ def door(status):
     for name, value in dict(title=title,text=text,again=again,logo=LOGO).items():
         page = page.replace(f"@{name}@",value)
     return page
+
+
+def sheet(title, text, action, fields, press, status=200, below=""):
+    """A page with a form, for somebody who is not signed in. A field is its name, label, kind, value and what the browser may fill in."""
+    rows = "".join(f'<p><label>{escape(label)}<br><input name="{name}" type="{kind}" value="{escape(value,True)}" autocomplete="{fill}" maxlength="200" required></label></p>'
+                   for name,label,kind,value,fill in fields)
+    form = f'<form method="post" action="{action}">{rows}<button>{escape(press)}</button></form>'
+    page = PAGE.replace('<a href="/auth/login">@again@</a>',form+(f"<p><br>{escape(below)}</p>" if below else ""))
+    # What a person typed comes last, so it can never stand for one of the marks.
+    head, rest = page.split("@logo@")
+    head, rest = head.replace("@title@",escape(title)), rest.replace("<h1>@title@</h1><p>@text@</p>",f"<h1>{escape(title)}</h1><p>{escape(text)}</p>",1)
+    return HTMLResponse(head+LOGO+rest,status,headers={"Cache-Control":"no-store"})
 
 
 def register_door(app):

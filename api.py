@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 import vault
 from auth import install_auth, role
 from emergency import PAGE as EMERGENCY
+from local_accounts import LOGIN, SETUP
 from sessions import register_sessions
 from refused import register_refused
 from policy import POLICY
@@ -204,7 +205,7 @@ def budget_exhausted(request, exc):
 @app.middleware("http")
 async def restrict(request, call_next):
     # Agents send a token in a header instead, which no foreign web page can do.
-    if request.method == "POST" and request.url.path not in (MCP,EMERGENCY,EMERGENCY+"/end") and request.url.path not in OPEN and request.headers.get("x-rooksaga") != "1":
+    if request.method == "POST" and request.url.path not in (MCP,EMERGENCY,EMERGENCY+"/end",SETUP,LOGIN) and request.url.path not in OPEN and request.headers.get("x-rooksaga") != "1":
         return Response(status_code=403)
     result = await call_next(request)
     result.headers["Referrer-Policy"] = "no-referrer"

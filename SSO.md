@@ -1,6 +1,6 @@
 # Optional OpenID Connect plugin
 
-Basic is the default for existing private installations. Selecting oidc disables local sign-in entirely. The existing proxy gate can remain enabled. This plugin authenticates the user through the provider independently and never accepts forwarded identity headers. No provider-specific SDK or account password is required.
+A new installation from [install/](install/README.md) starts with one local account, or with OpenID Connect from the first minute. Basic is the default for existing private installations. Selecting oidc disables local sign-in entirely. The existing proxy gate can remain enabled. This plugin authenticates the user through the provider independently and never accepts forwarded identity headers. No provider-specific SDK or account password is required.
 
 ## Check the setup before switching
 
