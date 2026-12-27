@@ -5,7 +5,9 @@ umask 077
 cd "$(dirname "$0")"
 file=${1:?Name the backup, rooksaga-….tar.age or .tar.gz}
 test -s "$file" || { echo "There is no such file: $file" >&2; exit 1; }
-export COMPOSE_FILE=${COMPOSE_FILE:-compose.release.yaml}
+# compose.yaml is the one file from install/. compose.release.yaml belongs to an installation that update-dev.sh looks after.
+if [ -z "${COMPOSE_FILE:-}" ]; then COMPOSE_FILE=compose.release.yaml; [ -e "$COMPOSE_FILE" ] || COMPOSE_FILE=compose.yaml; fi
+export COMPOSE_FILE
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 # The program in the container has a user of its own. The folder around it can be opened by you only.

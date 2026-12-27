@@ -2,6 +2,8 @@
 services:
   db:
     image: postgres:17-alpine
+    # After a power cut both start again by themselves. A stop by hand stays a stop.
+    restart: unless-stopped
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     secrets: [db_password]
@@ -52,6 +54,7 @@ services:
       PGPASSWORD_FILE: /run/secrets/db_password
       APP_DB_PASSWORD_FILE: /run/secrets/app_password
   app:
+    restart: unless-stopped
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]
     cap_drop: [ALL]
