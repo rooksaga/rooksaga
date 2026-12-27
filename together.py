@@ -21,7 +21,7 @@ class Strict(BaseModel):
 
 
 class NewCI(Strict):
-    name: str = Field(min_length=1,max_length=255,description="What your person calls it, such as nas03. Ask if you do not know. Not the product: maker, model, serial number and purchase belong to the asset")
+    name: str = Field(min_length=1,max_length=255,description="What your person calls it, such as attic-nas. Ask if you do not know. Not the product: maker, model, serial number and purchase belong to the asset")
     class_id: str = Field(description="From list_choices")
     purpose: str = Field(min_length=1,max_length=1000,description="What it is there for, in one sentence")
     place_id: str = Field(default="",description="From list_choices")

@@ -53,13 +53,13 @@ loose = dict(g=dict(name="Guest service"),a=dict(name="Application monitoring"),
 assert starter.there(dict(x=dict(name="Domains of the club")),{},"domains") == "x"
 assert offered() == {}
 call("GET","/starter",code=403,by="visitor"); call("POST","/starter",dict(revision=0,choices=[]),403,by="visitor")
-cloud = item("nextcloud01"); pictures = item("Attic box",automation_roles="immich, base"); paper = item("Paper shelf",category="Host",hostname="archive.club.example")
+cloud = item("nextcloud77"); pictures = item("Attic box",automation_roles="immich, base"); paper = item("Paper shelf",category="Host",hostname="archive.club.example")
 for n in range(5):
     item(f"Machine {n}",automation_roles="base, prometheus_agent")
 
 now = offered()
 assert set(now) == {"collaboration","photos","documents"}, set(now)
-assert now["collaboration"]["sure"] and now["collaboration"]["because"] == [dict(id=cloud,name="nextcloud01",what="Virtual machine",sign="nextcloud",strong=True)]
+assert now["collaboration"]["sure"] and now["collaboration"]["because"] == [dict(id=cloud,name="nextcloud77",what="Virtual machine",sign="nextcloud",strong=True)]
 assert now["photos"]["because"][0]["sign"] == "immich" and not now["documents"]["sure"] and now["documents"]["because"][0]["sign"] == "archive"
 # An agent on every machine is not the monitoring. The machine that carries its name is.
 item("prometheus"); assert offered()["monitoring"]["sure"] and len(offered()["monitoring"]["because"]) == 1
