@@ -105,7 +105,9 @@ def register_emergency(app, connect):
 
 
 def command(what):
+    import settings
     from clock import connect
+    settings.fill()
     if not tenant():
         sys.exit("APP_STORE_TENANT is missing in .env. It names the organization that this installation belongs to.")
     if what == "end":

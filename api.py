@@ -2,6 +2,9 @@
 import json
 import os
 from fastapi.responses import JSONResponse
+import settings
+# Before anything else reads one of them.
+settings.fill()
 import vault
 from auth import install_auth, role
 from emergency import PAGE as EMERGENCY

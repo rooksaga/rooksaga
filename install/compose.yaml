@@ -76,6 +76,28 @@ services:
       PGUSER: postgres
       PGPASSWORD_FILE: /run/start/db/db_password
       APP_DB_PASSWORD_FILE: /run/start/app/app_password
+  # Restores a backup that somebody chooses on the first page. It ends for good as soon as the installation is in use.
+  helper:
+    <<: *small
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    command: ["python", "bring_back.py"]
+    restart: on-failure
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - app_private:/var/lib/muninn-private
+      - app_key:/var/lib/rooksaga-key
+      - start_db:/run/start/db:ro
+      - start_app:/run/start/app:ro
+      - handover:/var/lib/rooksaga-handover
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD_FILE: /run/start/db/db_password
+      APP_DB_PASSWORD_FILE: /run/start/app/app_password
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
   app:
     <<: *small
     image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
@@ -88,23 +110,29 @@ services:
       # The main key, apart from what it encrypts. A backup must not hold both.
       - app_key:/var/lib/rooksaga-key
       - start_app:/run/start:ro
+      - handover:/var/lib/rooksaga-handover
     environment:
       PGHOST: db
       PGUSER: muninn_runtime
       PGDATABASE: postgres
       PGPASSWORD_FILE: /run/start/app_password
       # Your time zone, such as Europe/Berlin. A person can choose another one in the application.
-      TZ: ${TZ:-UTC}
-      APP_STORE_TENANT: ${APP_STORE_TENANT:-home}
-      APP_STORE_ADMIN: ${APP_STORE_ADMIN:-local:owner}
+      TZ: ${TZ:-}
+      # What nobody fills in comes from a restored backup, or it is what a new installation begins with. See settings.py.
+      ROOKSAGA_SETTINGS: kept
+      APP_STORE_TENANT: ${APP_STORE_TENANT:-}
+      APP_STORE_ADMIN: ${APP_STORE_ADMIN:-}
       # "local" is one account that is made in the browser. With "oidc" and the values below people sign in at an access
       # provider, and there is no setup page. So a program such as Ansible can install everything without a browser.
-      AUTH_PLUGIN: ${AUTH_PLUGIN:-local}
+      # Without a value it is "local".
+      AUTH_PLUGIN: ${AUTH_PLUGIN:-}
+      ACCOUNTS: ${ACCOUNTS:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_ORIGIN: ${OIDC_ORIGIN:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      OIDC_TENANT: ${APP_STORE_TENANT:-home}
+      OIDC_TENANT: ${APP_STORE_TENANT:-}
+      OIDC_GROUP: ${OIDC_GROUP:-}
       OIDC_READER_GROUP: ${OIDC_READER_GROUP:-}
       OIDC_REVIEWER_GROUP: ${OIDC_REVIEWER_GROUP:-}
       OIDC_EDITOR_GROUP: ${OIDC_EDITOR_GROUP:-}
@@ -126,3 +154,4 @@ volumes:
   app_key:
   start_db:
   start_app:
+  handover:

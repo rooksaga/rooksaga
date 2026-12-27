@@ -216,6 +216,12 @@ a target design is complete.
   With `AUTH_PLUGIN=local` there is one account in the database, with a slow checksum of its password (`local_accounts.py`). The page
   `/setup` makes it. It exists only as long as there is no account and asks for a code that only the log of the container shows.
   No backup holds the account. With `oidc` in `.env` none of these addresses exists, so a program can install everything without a browser.
+- **A backup on the first page.** The application may not write a whole database, so the service `helper` of the one file does it
+  (`bring_back.py`). Only the helper has the password of the owner. It starts with the installation, waits as long as the
+  installation is empty, and ends for good afterwards. It listens on no network: the two meet at a socket in a volume of their
+  own. The file waits there as it came, and the recovery key goes through the memory of both only. The rows, the files and the
+  new tables come in one step, by the same `rescue.restore`. The settings of the backup lie encrypted in the private folder
+  (`settings.py`), and what stands in `.env` goes first. Then the application ends, and Docker starts it with them.
 - **Refused sign-ins.** `refused.py` writes down the first, the 10th, the 100th try of each kind within ten
   minutes, for administrators. It never keeps what was entered. Ten or more are shown on every page for a day.
 - **Who may use a service.** `entitled.py` answers it for every page and every assistant, and also who may be affected

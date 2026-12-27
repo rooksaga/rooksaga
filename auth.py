@@ -78,8 +78,8 @@ def missing(mode):
 
 def nobody(app):
     def say(request: Request = None):
-        raise HTTPException(503, "Nobody can sign in, because this installation has no sign-in yet. The person who runs the server "
-                            "can open emergency access with the command: bash emergency.sh. RESTORE.md has the steps.")
+        from door import NOBODY
+        raise HTTPException(503, NOBODY)
     app.get("/auth/login")(say)
     return say
 

@@ -18,13 +18,16 @@ up() {
 status() { curl --max-time 8 -s -o "$work/page" -w '%{http_code}' "$@"; }
 cp "$here/install/compose.yaml" "$here/restore.sh" "$work/"
 up
-[ "$(status -L "$at/")" = 200 ] && grep -q "Set up Rooksaga" "$work/page" || fail "the first page is not the setup"
+[ "$(status -L "$at/")" = 200 ] && grep -q "Start fresh" "$work/page" && grep -q "Restore a backup" "$work/page" || fail "the first page does not offer both ways"
+helper() { dc ps -a --format '{{.State}} {{.ExitCode}}' helper; }
+[ "$(helper)" = "running 0" ] || fail "the helper does not wait in an empty installation"
 code=$(dc logs --no-log-prefix app | sed -n 's/.*enter this code: //p' | tail -1); [ ${#code} = 14 ] || fail "the log shows no code"
 word=$(openssl rand -hex 12)
 setup() { status -c "$work/cookies" -d "code=$1&place=Garden+club&name=Sky" --data-urlencode "password=$word" --data-urlencode "again=$word" "$at/setup"; }
 [ "$(setup AAAA-AAAA-AAAA)" = 403 ] || fail "a wrong code is not refused"
 [ "$(setup "$code")" = 303 ] || fail "the right code does not work"
 curl -fsS -b "$work/cookies" "$at/auth/me" | grep -q '"role":"administrator"' || fail "the first account is no administrator"
+for _ in $(seq 20); do [ "$(helper)" = "exited 0" ] && break; sleep 1; done; [ "$(helper)" = "exited 0" ] || fail "the helper is still there although somebody uses the installation"
 # Nothing secret in the logs, the settings of the containers or the folder.
 password() { dc exec -T app cat /run/start/app_password; }
 for s in "$word" "$(password)"; do if dc logs 2>&1 | grep -qF "$s"; then fail "a password stands in the log"; fi; done
@@ -45,7 +48,60 @@ places() { dc exec -T db psql -U postgres -Atc "SELECT count(*) FROM schema_vers
 had=$(places); dc down -v >/dev/null 2>&1
 (cd "$work" && COMPOSE_PROJECT_NAME=rooksaga-install bash restore.sh "$work/open.tar.gz" </dev/null) >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "the backup does not come back"; }
 up; [ "$(places)" = "$had" ] || fail "something is missing after the restore"
-[ "$(status "$at/setup")" = 200 ] || fail "nobody can make a new account after the restore"
+[ "$(status -L "$at/setup")" = 200 ] && grep -q "Create my account" "$work/page" || fail "nobody can make a new account after the restore"
+ended() { for _ in $(seq 20); do [ "$(helper)" = "exited 0" ] && return; sleep 1; done; fail "the helper is still there although $1"; }
+ended "a backup came back"
+# The same in the browser, with an encrypted backup of an installation that has other settings. Nothing is filled in here.
+rm -f "$work/.env"; dc down -v >/dev/null 2>&1; up
+# What the first page sends: the code, then one line and the file.
+json() { python3 -c 'import json,sys; print(json.dumps(dict(zip(sys.argv[1::2],sys.argv[2::2]))))' "$@"; }
+sends() { status -H 'X-Rooksaga: 1' "$@"; }
+opens() { sends -H 'Content-Type: application/json' -d "$(json code "$1")" "$at/setup/backup/open"; }
+says() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2],""))' "$work/page" "$1"; }
+brings() { # FILE KEY
+  [ "$(opens "$code")" = 200 ] || fail "the right code does not open the restore"
+  ticket=$(says ticket); { json ticket "$ticket" key "$2"; cat "$1"; } > "$work/body"
+  [ "$(sends --data-binary "@$work/body" "$at/setup/backup")" = 200 ] || fail "the file is not taken"
+  for _ in $(seq 60); do sends -H 'Content-Type: application/json' -d "$(json ticket "$ticket")" "$at/setup/backup/state" >/dev/null; [ "$(says state)" = works ] || return 0; sleep 1; done
+  fail "the restore does not end"
+}
+code=$(dc logs --no-log-prefix app | sed -n 's/.*enter this code: //p' | tail -1)
+[ "$(status "$at/setup/backup")" = 200 ] && grep -q "Recovery key" "$work/page" || fail "there is no page to restore a backup"
+[ "$(status -H "Host: rooksaga.example.org" "$at/setup/backup")" = 200 ] && ! grep -q "<form" "$work/page" || fail "it asks for the key on an address that is not encrypted"
+[ "$(opens AAAA-AAAA-AAAA)" = 403 ] || fail "a wrong code opens the restore"
+[ "$(sends --data-binary '{"ticket":"no","key":""}' "$at/setup/backup")" = 422 ] || fail "it takes something that is no backup"
+dc run --rm --no-deps -T app python -c 'import rescue; print(*rescue.new_key())' > "$work/keys"
+read -r key public < "$work/keys"; wrong=$(dc run --rm --no-deps -T app python -c 'import rescue; print(rescue.new_key()[0])')
+# The backup from before, with the settings of an access provider, encrypted for this key.
+python3 - "$work/open.tar.gz" "$work/with.tar" <<'P'
+import io, json, sys, tarfile
+was = tarfile.open(sys.argv[1])
+with tarfile.open(sys.argv[2],"w") as out:
+    for m in was:
+        raw = was.extractfile(m).read()
+        if m.name == "settings.json":
+            raw = json.dumps(json.loads(raw)|dict(AUTH_PLUGIN="oidc",APP_STORE_ADMIN="oidc:nobody",OIDC_ORIGIN="https://club.example.org",OIDC_ISSUER="https://login.example.org/application/o/club/",OIDC_CLIENT_ID="club",OIDC_CLIENT_SECRET="invented-and-never-used",OIDC_ADMIN_GROUP="board")).encode()
+            m.size = len(raw)
+        out.addfile(m,io.BytesIO(raw))
+P
+docker run --rm -i --entrypoint age "$ROOKSAGA_IMAGE" -r "$public" < "$work/with.tar" > "$work/new.tar.age"
+head -c 3000 "$work/new.tar.age" > "$work/half.tar.age"
+key_files() { dc exec -T app sh -c 'cat /var/lib/rooksaga-key/* 2>/dev/null | sha256sum; ls -A /var/lib/muninn-private /var/lib/rooksaga-handover'; }
+before=$(key_files)
+brings "$work/new.tar.age" "$wrong"; [ "$(says state)" = failed ] && says text | grep -q "does not open" || fail "a wrong key has no message of its own"
+brings "$work/half.tar.age" "$key"; [ "$(says state)" = failed ] || fail "half a file came back"
+[ "$(key_files)" = "$before" ] && [ "$(status "$at/setup/new")" = 200 ] && [ "$(helper)" = "running 0" ] || fail "a restore that failed left something behind"
+brings "$work/new.tar.age" "$key"; [ "$(says state)" = done ] || { cat "$work/page"; fail "the backup does not come back in the browser"; }
+for _ in $(seq 60); do sleep 1; [ "$(status "$at/setup")" = 404 ] && break; done
+[ "$(places)" = "$had" ] || fail "something is missing after the restore in the browser"
+signs() { [ "$(status "$at/setup")" = 404 ] && [ "$(status "$at/setup/backup")" = 404 ] && [ "$(status "$at/")" = 303 ] || fail "the sign-in of the backup does not count $1"; }
+signs "after the restore"; ended "a backup came back"
+for s in "$key" invented-and-never-used; do
+  if dc logs 2>&1 | grep -qF "$s"; then fail "a secret of the restore stands in the log"; fi
+  if dc exec -T app sh -c 'cat /var/lib/rooksaga-key/* /var/lib/muninn-private/* /tmp/* 2>/dev/null' | grep -qaF "$s"; then fail "a secret of the restore lies on the disk"; fi
+done
+[ -z "$(dc exec -T app ls -A /var/lib/rooksaga-handover)" ] || fail "the file of the restore is still there"
+dc down >/dev/null 2>&1; up; signs "after a new start"; ended "it is in use"
 rm -f "$work/.env"; dc down -v >/dev/null 2>&1
 # With an access provider in .env there is no setup page at all.
 cat > "$work/.env" <<'S'

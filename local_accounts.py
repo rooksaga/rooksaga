@@ -6,6 +6,7 @@ An access provider replaces all of this: with AUTH_PLUGIN=oidc none of these add
 import getpass
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import sys
@@ -15,11 +16,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from fastapi import HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 SETUP, LOGIN = "/setup", "/auth/login"
+FRESH, BACK = SETUP+"/new", SETUP+"/backup"
 # The one account that the settings of the server name, see compose.yaml of the installation.
 OWNER = "owner"
 # Browsers refuse a protected cookie on an address without encryption, and at home many start with one.
@@ -108,9 +110,24 @@ def encrypted(request):
 
 
 def note(request):
-    if encrypted(request) or request.url.hostname in ("localhost","127.0.0.1","::1"):
+    if protected(request):
         return ""
     return " This address is not encrypted, so others in this network could read your password. Use https for every day."
+
+
+def protected(request):
+    """Whether nobody on the way can read what the browser sends."""
+    return encrypted(request) or request.url.hostname in ("localhost","127.0.0.1","::1")
+
+
+class Opening(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(max_length=100)
+
+
+class Ticket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ticket: str = Field(max_length=100)
 
 
 class NewPassword(BaseModel):
@@ -123,10 +140,11 @@ def local_plugin(app, connect):
     import refused
     import sessions
     from auth import Principal
-    from door import sheet
+    from bring_back import BY_HAND, Job, file, waits
+    from door import choice, paper, sheet
     if not tenant() or os.getenv("APP_STORE_ADMIN") != "local:"+OWNER:
         raise RuntimeError(f"A local account needs APP_STORE_TENANT and APP_STORE_ADMIN=local:{OWNER}")
-    code, codes, tries = Code(), Tries(), Tries()
+    code, codes, tries, job = Code(), Tries(), Tries(), Job()
 
     def account():
         with connect() as db:
@@ -164,10 +182,24 @@ def local_plugin(app, connect):
         return sheet("Sign in to Rooksaga",text+note(request),LOGIN,[("name","Your name","text",name,"username"),("password","Password","password","","current-password")],"Sign in",status,
                      f"Forgot the password? Whoever runs the server can set a new one there: {COMMAND}")
 
-    @app.get(SETUP)
-    def show_setup(request: Request):
+    def closed():
+        """With the first account all of this is gone for good."""
         if account():
             raise HTTPException(404)
+
+    @app.get(SETUP)
+    def show_ways():
+        closed()
+        if places():
+            # Something is here already, as after a restore. Only the account is missing.
+            return RedirectResponse(FRESH,303)
+        return choice("Set up Rooksaga","This installation is empty. How do you want to begin?",(
+            (FRESH,"Start fresh","Make your account and connect the first tool."),
+            (BACK,"Restore a backup","Bring back everything from the file of a backup, with your recovery key.")))
+
+    @app.get(FRESH)
+    def show_setup(request: Request):
+        closed()
         code.show()
         return setup(request,"The log of the container shows a code: docker compose logs app. It proves that this server is yours. An account with a password is meant for trying Rooksaga out. For every day connect an access provider.")
 
@@ -202,6 +234,92 @@ def local_plugin(app, connect):
         state = snapshot(db,tenant())
         if place and not any(k != OUTSIDE for k in state["place"]):
             change(db,Principal(tenant(),OWNER,name),state,Change(revision=state["revision"],kind="place",name=place),None)
+
+    @app.get(BACK)
+    def show_back(request: Request):
+        closed()
+        title = "Restore a backup"
+        if not protected(request):
+            return paper(title,f"This address is not encrypted, so others in this network could read your recovery key. Open Rooksaga by https, or on the server itself as localhost. {BY_HAND}",f'<a class="quiet" href="{SETUP}">Go back</a>')
+        if not waits():
+            return paper(title,f"The helper that restores a backup is not there. Start it on the server with: docker compose up -d. Then load this page again. {BY_HAND}",f'<a class="quiet" href="{SETUP}">Go back</a>')
+        code.show()
+        return paper(title,"The log of the container shows a code: docker compose logs app. It proves that this server is yours. The recovery key opens the file and is not kept.",
+            f"""<form id="restore"><p><label>Code from the log<br><input name="code" autocomplete="off" maxlength="100" required></label></p>
+<p><label>The file, rooksaga-….tar.age or .tar.gz<br><input name="file" type="file" accept=".age,.gz" required></label></p>
+<p><label>Recovery key, if the file is encrypted<br><input name="key" type="password" autocomplete="off" maxlength="2000"></label></p>
+<button>Restore</button></form><p id="said" role="status"></p><p><a class="quiet" href="{SETUP}">Go back</a></p><script src="/setup.js"></script>""")
+
+    @app.get("/setup.js")
+    def script():
+        return FileResponse("setup.js",media_type="text/javascript")
+
+    @app.post(BACK+"/open")
+    def open_back(c: Opening, request: Request):
+        """The code first. Nothing of a file is taken before it is right."""
+        closed()
+        if not protected(request):
+            raise HTTPException(422,"This address is not encrypted.")
+        if codes.wait():
+            raise HTTPException(429,"Too many wrong codes. Wait a minute, then try again.")
+        if not code.fits(c.code):
+            codes.missed()
+            refused.note(connect,"setup")
+            raise HTTPException(403,"This code is not right. The log of the container shows it: docker compose logs app")
+        with job.lock:
+            if job.runs():
+                raise HTTPException(409,"A restore is running already.")
+            job.ticket, job.state = secrets.token_urlsafe(24), {"state":"open"}
+            return {"ticket":job.ticket}
+
+    def holds(ticket):
+        if not job.ticket or not hmac.compare_digest(ticket.encode(),job.ticket.encode()):
+            raise HTTPException(403,"Enter the code again.")
+
+    @app.post(BACK)
+    async def take(request: Request):
+        """One line with the ticket and the key, then the file as it is. So the key never stands in an address or a header."""
+        await run_in_threadpool(closed)
+        head, began, out = b"", False, None
+        try:
+            async for piece in request.stream():
+                if not began:
+                    head += piece
+                    line, found, piece = head.partition(b"\n")
+                    if not found:
+                        if len(head) > 5000:
+                            raise HTTPException(422,"This is not what the page sends.")
+                        continue
+                    said = json.loads(line)
+                    holds(str(said.get("ticket","")))
+                    with job.lock:
+                        if job.runs():
+                            raise HTTPException(409,"A restore is running already.")
+                        job.state = {"state":"comes"}
+                    began = True
+                    out = await run_in_threadpool(open,file(),"wb")
+                await run_in_threadpool(out.write,piece)
+            if not began:
+                raise HTTPException(422,"This is not what the page sends.")
+            await run_in_threadpool(out.close)
+        except BaseException as e:
+            if out:
+                out.close()
+            if began:
+                file().unlink(missing_ok=True)
+                job.state = {"state":"open"}
+            if isinstance(e,OSError):
+                raise HTTPException(507,"There is not enough space for the file on the server.") from None
+            if isinstance(e,(ValueError,AttributeError)):
+                raise HTTPException(422,"This is not what the page sends.") from None
+            raise
+        job.start(str(said.get("key","")))
+        return {"state":"works"}
+
+    @app.post(BACK+"/state")
+    def state(c: Ticket):
+        holds(c.ticket)
+        return job.state
 
     @app.get(LOGIN)
     def show_login(request: Request):
@@ -267,7 +385,9 @@ def local_plugin(app, connect):
 
 def command(name):
     """On the server: a new password, or the first account without the page. Whoever can run this controls the application already."""
+    import settings
     from clock import connect
+    settings.fill()
     if os.getenv("AUTH_PLUGIN") != "local":
         sys.exit("This installation does not use local accounts.")
     with connect() as db:

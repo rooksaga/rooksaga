@@ -17,7 +17,9 @@ There are three ways. All use the same file, [compose.yaml](compose.yaml).
 
        docker compose logs app
 
-4. Enter the code, a name for this place, your name and a password. You are the administrator now, and this page is gone for good.
+4. Choose **Start fresh** and enter the code, a name for this place, your name and a password. You are the administrator now, and this page is gone for good.
+
+   Or choose **Restore a backup**: the code, the file and your recovery key bring back everything from another installation. This needs https, or a browser on the server itself, because the recovery key opens everything.
 5. Open the App Store and connect the first tool. Rooksaga then suggests what it finds.
 
 This way is meant for trying Rooksaga out. One password protects everything it knows, and there is no second step at the sign-in. For every day use way 2, where your access provider can ask for a passkey or a second factor.
@@ -124,5 +126,5 @@ Rooksaga runs in a container with a small network of its own. It reaches your ot
 
 - **Forgot the password?** `docker compose exec app python local_accounts.py` sets a new one.
 - **https:** without it others in your network could read your password. Put a reverse proxy such as Caddy in front before you use Rooksaga every day.
-- **Backup:** Settings, Backup in Rooksaga. [RESTORE.md](../RESTORE.md) says how it comes back on another server.
+- **Backup:** Settings, Backup in Rooksaga. A new installation can bring it back on its first page, see [RESTORE.md](../RESTORE.md).
 - **Stop:** `docker compose down` keeps everything. `docker compose down -v` deletes everything Rooksaga knows.
