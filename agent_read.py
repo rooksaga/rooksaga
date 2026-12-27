@@ -184,7 +184,7 @@ def item(db, tenant, key):
                 support=helpers,facts=facts,connections=links[:100],connections_total=len(links),articles=docs[:MOST],articles_total=len(docs),
                 **(dict(comes_with_it=[dict(title=l["title"],about=l["intro"]) for l in own]) if own else {}),
                 **(dict(may_use=entitled.for_agent(who,key)) if who.is_service(key) else {}),
-                if_it_fails=dict(status=reach["status"],may_be_affected=who.stops(key),note=reach["note"],affected_total=len(reach["affected"]),
+                if_it_fails=dict(status=reach["status"],may_be_affected=who.stops(key),note=reach["note"],**({"planned":reach["later_note"]} if reach["later_note"] else {}),affected_total=len(reach["affected"]),
                                  affected=[dict(id=a["item"],name=a["name"]) for a in reach["affected"][:MOST]],
                                  unclear=[dict(id=a["item"],name=a["name"]) for a in reach["unclear"][:MOST]]),
                 unknown=unknown)

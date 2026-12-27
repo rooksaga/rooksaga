@@ -212,6 +212,11 @@ def retired(state, key):
     return lifecycle(state["item"].get(key, {})) == "retired"
 
 
+def unused(state, key):
+    """Planned and not in use yet. Its connections are recorded already and say nothing about today."""
+    return lifecycle(state["item"].get(key, {})) == "planned"
+
+
 def write(db, user, kind, ref, body):
     db.execute("""INSERT INTO inventory_revision(tenant,kind,ref,body,actor)
                   VALUES (%s,%s,%s,%s,%s)""", (user.tenant, kind, ref, Jsonb(body), user.subject))

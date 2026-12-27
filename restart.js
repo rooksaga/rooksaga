@@ -34,6 +34,7 @@ async function restartView(root,id){
  for(const s of d.services)line(hit,s.name,s.times?'Used '+measure.shown('operating_times',s.times).replace(/^Daily/,'daily'):'Nobody said when it is used',()=>show('Inventory','Services',s.item))
  if(d.others.length){const more=add(hit,'details');add(more,'summary','Also stops · '+d.others.length);for(const o of d.others)line(more,o.name,'',()=>show('Inventory','Items',o.item))}
  if(d.unclear.length)add(hit,'p','Not sure whether these stop, too: '+d.unclear.map(u=>u.name).join(', ')+'.','tag')
+ if(d.later)add(hit,'p',d.later,'hint')
  affected(hit,d.may_use)
  const right=add(cols,'section','','hit'),how=add(right,'div');add(how,'h2','How to do it');const list=add(how,'div')
  add(list,'p','Loading…','wait')

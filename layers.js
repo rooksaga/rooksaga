@@ -197,6 +197,7 @@ async function chainInLayers(box,g,key,edges,o){
  wait.remove();const said=o.places(up);if(said&&up.place)said.textContent='What stands elsewhere is drawn paler.'
  const stops=up.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').length
  add(box,'p',stops?'If '+up.name+' stops, '+stops+(stops===1?' CI stops':' CIs stop')+' with it.':up.note)
+ for(const x of [up,down])if(x.later)add(box,'p',x.later,'hint')
  const map=add(box,'div','','layers wired'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
  const lines=svg(map,'svg',{class:'lines'}),defs=svg(lines,'defs',{}),paths=svg(lines,'g',{});for(const id of ['arrow','arrow-open'])svg(svg(defs,'marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'}),'path',{d:'M0 0L10 5L0 10z'})
  const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,at:!up.place,opens:true,most:o.most,press:o.press,count:o.count,moved:()=>draw(),

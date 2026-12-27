@@ -69,10 +69,11 @@ def should(state, now=None):
     """What each CI should be right now, from everything that was said: running, resting, on demand or in maintenance, and until when.
     Only for those that something was said about, or about something they need."""
     from impact import SPREAD
+    from inventory import unused
     now = now or datetime.now(timezone.utc)
     over, found = {}, {}
     for e in state["relation"].values():
-        if e["active"] and SPREAD.get(e["name"]) == "yes":
+        if e["active"] and SPREAD.get(e["name"]) == "yes" and not unused(state,e["target"]):
             over.setdefault(e["target"],[]).append(e["subject"])
     queue = [k for k,i in state["item"].items() if hours.plan_of(i) or i.get("window")]
     reached = set(queue)
@@ -117,17 +118,19 @@ def allowed(state, items, starts, ends, now=None):
 
 def effect(state, items, starts, ends, who):
     """Whom it touches, and whether anybody would notice: outside of all operating times nobody does."""
-    from impact import impact
-    from inventory import parents
-    found = {}
+    from impact import impact, waits
+    from inventory import parents, unused
+    found, later = {}, []
     for key in items:
-        for a in impact(state,key)["affected"]:
+        hit = impact(state,key)
+        later += [r["name"] for r in hit["later"] if unused(state,r["item"])]
+        for a in hit["affected"]:
             if a["item"] not in items:
                 found[a["item"]] = a["name"]
     service = lambda k:"Service" in parents(state["class"],state["item"][k]["category"])
-    services = sorted((n for k,n in found.items() if service(k)),key=str.casefold)+sorted(state["item"][k]["name"] for k in items if service(k))
+    services = sorted((n for k,n in found.items() if service(k)),key=str.casefold)+sorted(state["item"][k]["name"] for k in items if service(k) and not unused(state,k))
     spans = [hours.spans(state,k,starts,ends) for k in items]
-    return dict(services=services,others=sorted((n for k,n in found.items() if not service(k)),key=str.casefold),
+    return dict(services=services,later=waits([*later,*(state["item"][k]["name"] for k in items if unused(state,k))]),others=sorted((n for k,n in found.items() if not service(k)),key=str.casefold),
                 rests=all(s is not None and not s for s in spans),may_use=who.stops(*items),allowed=allowed(state,items,starts,ends))
 
 

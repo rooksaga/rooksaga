@@ -133,7 +133,8 @@ def deciding(finder, duty, key):
         return next((frozenset(p) for d in NEXT[duty] if (p := finder.at(d,k))),None) if k else None
     if found := at(key) or at(items[key].get("service")):
         return found
-    reach = impact(finder.state,key)
+    # Who decides about something planned follows from what will need it.
+    reach = impact(finder.state,key,later=True)
     need = {frozenset(at(a["item"]) or at(items[a["item"]].get("service")) or ()) for a in [*reach["affected"],*reach["unclear"]] if "Service" in parents(finder.state["class"],a["category"])}
     return need.pop() if len(need) == 1 else frozenset()
 

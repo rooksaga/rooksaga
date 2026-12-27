@@ -109,18 +109,19 @@ class Finder:
         """Who owns it: its own owner, or else the one of its service, or else those of the nearest services that need it. Never a steward."""
         own = lambda k:self.at("owner",k)
         found = own(key) or own(self.state["item"][key].get("service"))
-        for a in [] if found else sorted(self.affected(key),key=lambda a:len(a["path"])):
+        for a in [] if found else sorted(self.affected(key,later=True),key=lambda a:len(a["path"])):
             if found and len(a["path"]) > near:
                 break
             if more := own(a["item"]):
                 found, near = found | more, len(a["path"])
         return found
 
-    def affected(self, key):
-        if key not in self.cache:
-            self.cache[key] = [a for a in impact(self.state,key)["affected"]
-                               if "Service" in parents(self.state["class"],a["category"])]
-        return self.cache[key]
+    def affected(self, key, later=False):
+        """The services that stop with it. later: with those that will need it, which says who answers for something planned."""
+        if (key,later) not in self.cache:
+            self.cache[key,later] = [a for a in impact(self.state,key,later)["affected"]
+                                     if "Service" in parents(self.state["class"],a["category"])]
+        return self.cache[key,later]
 
     def duty(self, duty, key):
         """Who has this duty for the item, or stands in for it. A rule only says who helps, never who owns it or keeps its articles."""
@@ -163,7 +164,7 @@ class Finder:
             party = found.pop()
             return party, f"{self.name(party)} {does(at)} "+items[at]["name"]+("" if at == key else ", which "+items[key]["name"]+" belongs to")
         near = {}
-        for a in self.affected(key):
+        for a in self.affected(key,later=True):
             service = a["item"]
             who, by = here(service), service
             if not who and items[service].get("service"):

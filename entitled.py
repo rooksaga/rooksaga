@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import people
 from impact import SPREAD, impact
 from integrations import REGISTRY, current, full, manager
-from inventory import parents, retired, snapshot
+from inventory import parents, retired, snapshot, unused
 from known_accounts import Switch, ask, chosen
 from signins import door
 from websites import host
@@ -124,7 +124,7 @@ class Who:
         for key in queue:
             for e in self.state["relation"].values():
                 to = e["target"]
-                if e["active"] and e["subject"] == key and SPREAD.get(e["name"]) == "yes" and to not in seen and not retired(self.state,to):
+                if e["active"] and e["subject"] == key and SPREAD.get(e["name"]) == "yes" and to not in seen and not retired(self.state,to) and not unused(self.state,to):
                     seen.add(to)
                     if to in self.read:
                         found.append(to)
@@ -162,7 +162,7 @@ class Who:
 
     def stops(self, *refs):
         """The same for whatever stops with these CIs."""
-        return self.reach({k for ref in refs if ref in self.state["item"] for k in (ref,*(a["item"] for a in impact(self.state,ref)["affected"]))})
+        return self.reach({k for ref in refs if ref in self.state["item"] and not unused(self.state,ref) for k in (ref,*(a["item"] for a in impact(self.state,ref)["affected"]))})
 
     def mine(self, db, user):
         """The services that this person may use, as far as their groups are recorded here. It only puts them first and never hides the others."""

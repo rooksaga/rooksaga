@@ -56,6 +56,7 @@ async function hangsOn(box,id,name,states,o={}){
  const plugs=up.layers.flatMap(l=>l.rows).flatMap(r=>(r.plugged||[]).filter(p=>p.item===id).map(p=>[p.ports,r])).sort((a,b)=>a[0][0]-b[0][0])
  if(plugs.length){const all=plugs.length>8?add(me,'details'):me;if(all!==me)add(all,'summary','Ports in use · '+plugs.length);const face=add(all,'ul','','face');for(const [n,r] of plugs){const row=add(face,'li');add(row,'span',n.join(', '),'port').setAttribute('aria-label',portWords(n));open(row,r)}}
  add(me,'small',stops.length?'If it stops, '+stops.length+(stops.length===1?' CI stops':' CIs stop')+' with it.':up.note)
+ for(const x of [up,down])if(x.later)add(me,'small',x.later)
  const needs=of(down,'yes');for(const l of [...down.layers])layer(down,l,true,needs.length)
  if(!needs.length)add(me,'small','What it needs itself is not recorded.','block')
  if(o.go){

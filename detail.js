@@ -83,7 +83,7 @@ function dataTable(into,groups){
 // What an item needs and what a failure of it reaches. The server decides, the page only draws.
 function layersView(into,ref,pick,later){
  const bar=add(into,'div','','tools'),body=add(into,'div'),ways=[['needs','What it needs'],['affects','What a failure affects']]
- const EFFECT={needs:{yes:'',unclear:'Not clear if needed',no:'Helps, works without it'},affects:{yes:'',unclear:'Not clear if affected',no:'Not affected, works on'}}
+ const EFFECT={needs:{yes:'',unclear:'Not clear if needed',later:'Planned, not in use yet',no:'Helps, works without it'},affects:{yes:'',unclear:'Not clear if affected',later:'Planned, not in use yet',no:'Not affected, works on'}}
  const go=way=>{
   for(const b of bar.children){const on=b.dataset.way===way;b.setAttribute('aria-pressed',on)}
   body.replaceChildren()
