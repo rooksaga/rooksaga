@@ -218,6 +218,10 @@ a target design is complete.
   No backup holds the account. With another `AUTH_PLUGIN` in `.env` no code is needed (`first_page.py`): an administrator who
   signed in chooses how it begins, and everybody else is told to wait. Until then a sign-in writes no person down, so the
   installation counts as empty. So a program can install everything, and a person only chooses.
+- **An update that converts.** `migrate.py` takes all missing steps in one transaction. Before the first one `copies.py` lets PostgreSQL
+  copy the database into a second one beside it, which the application may not open. The last three stay, and a copy goes back by
+  exchanging the names. The comment of the database says which version it had last and which step was the last one that did more than
+  add. So an older version knows by itself whether it can still read everything. `check_copies.sh` tries all of this in every build.
 - **A backup on the first page.** The application may not write a whole database, so the service `helper` of the one file does it
   (`bring_back.py`). Only the helper has the password of the owner. It starts with the installation, waits as long as the
   installation is empty, and ends for good afterwards. It listens on no network: the two meet at a socket in a volume of their

@@ -204,6 +204,7 @@
 !075.sql
 !local_accounts.py
 !own_keys.py
+!copies.py
 !incidents.py
 !incidents.js
 !ranks.js

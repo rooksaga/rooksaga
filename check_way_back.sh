@@ -36,7 +36,7 @@ path=/settings/backup/file ask 8086 > "$work/open.tar.gz"
 mkdir -m 777 "$work/carry"; cp "$work/rooksaga.tar.age" "$work/carry/to-smb"; cp "$work/open.tar.gz" "$work/carry/to-nfs"; chmod 644 "$work"/carry/*
 (cd "$here" && CARRY="$work/carry" bash check_targets.sh) || fail "a target does not work"
 cp "$work/carry/from-smb" "$work/rooksaga.tar.age"; cp "$work/carry/from-nfs" "$work/open.tar.gz"
-if from logs app 2>&1 | grep -q "AGE-SECRET"; then fail "the recovery key stands in the log"; fi
+if from logs app 2>&1 | grep "AGE-SECRET" >/dev/null; then fail "the recovery key stands in the log"; fi
 (cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash restore.sh "$work/rooksaga.tar.age" "$work/key" </dev/null) >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "the restore stops"; }
 count=$(sed -n 's/^Restored: .*, \([0-9]*\) rows in .*/\1/p' "$work/log")
 [ "${count:-0}" -gt 0 ] || fail "it does not say what came back"
@@ -67,7 +67,7 @@ key=$(curl -s --max-time 10 -D - -o /dev/null --data-urlencode "code=$code" http
 [ -n "$key" ] && [ "$(at -H "Cookie: $key" http://127.0.0.1:8087/settings/backup)" = 200 ] || fail "emergency access does not open"
 (cd "$work/to" && COMPOSE_PROJECT_NAME=rooksaga-to bash emergency.sh end >/dev/null)
 [ "$(at -H "Cookie: $key" http://127.0.0.1:8087/settings/backup)" = 503 ] || fail "emergency access does not end"
-if to logs app 2>&1 | grep -q "$code"; then fail "the code stands in the log"; fi
+if to logs app 2>&1 | grep "$code" >/dev/null; then fail "the code stands in the log"; fi
 # An invented major change: two later versions, of which the first is kept as a bridge. The old backup goes through it.
 last=$(ls "$here"/[0-9][0-9][0-9].sql | tail -1); last=$(basename "$last" .sql); one=$(printf %03d $((10#$last+1))); two=$(printf %03d $((10#$last+2)))
 mkdir "$work/one" "$work/two"
