@@ -93,6 +93,9 @@ assert admin.get("/").status_code == 200, "without a restore nobody is asked"
 with connect() as db:
     db.execute("INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings) VALUES (%s,'setup','restore','change',true,true,%s)",(tenant,Jsonb(dict(what=bring_back.OWN_SIGN_IN))))
 assert admin.get("/").headers["location"] == "/setup/person" and "location" not in editor.get("/").headers and editor.get("/setup/person").status_code == 404
+import known_accounts
+with patch.object(known_accounts,"recognised",lambda db,t,account:ids["Sky Miller"]):
+    assert "location" not in admin.get("/").headers and admin.get("/setup/person").status_code == 404, "whoever the provider knows is not asked"
 page = admin.get("/setup/person").text
 assert re.search(r"selected>Sky Miller<",page), "the same number at the provider is the best hint"
 assert "Rain &lt;b&gt;" in page and "<b>" not in page and "Nobody in this list" in page

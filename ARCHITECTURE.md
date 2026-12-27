@@ -225,7 +225,8 @@ a target design is complete.
   new tables come in one step, by the same `rescue.restore`. The settings of the backup lie encrypted in the private folder
   (`settings.py`), and what stands in `.env` goes first.
   If `.env` brings a sign-in, the one of the backup is left out, also what was saved for it in the App Store. The accounts are
-  new then, so an administrator says once which person they are. Then the application ends, and Docker starts it with them.
+  new then. If the provider is the same and lists its accounts to Rooksaga, the key of a person leads to the same person
+  (`recognised` in `known_accounts.py`). Otherwise an administrator says once which person they are. Then the application ends, and Docker starts it with them.
 - **Refused sign-ins.** `refused.py` writes down the first, the 10th, the 100th try of each kind within ten
   minutes, for administrators. It never keeps what was entered. Ten or more are shown on every page for a day.
 - **Who may use a service.** `entitled.py` answers it for every page and every assistant, and also who may be affected

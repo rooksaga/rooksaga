@@ -4,7 +4,8 @@ Without an access provider whoever has the code from the log may choose (local_a
 signed in, and no code is needed. Until somebody has chosen, a sign-in leaves no person behind, so the installation stays empty.
 
 After a restore the sign-in of the new installation counts, not the one of the backup. The accounts are new then, so an
-administrator says once which of the people that came back they are."""
+administrator says once which of the people that came back they are. If the app of the access provider reads its accounts and the
+provider is the same, Rooksaga knows it by itself (known_accounts.py)."""
 import hmac
 import json
 import secrets
@@ -180,8 +181,11 @@ first = First()
 
 def to_name(db, user):
     """Whether this administrator still has to say which person they are, after a restore with another sign-in."""
+    from known_accounts import recognised
     from people import links
     row = links(db,user.tenant).get(user.subject)
+    if not row and recognised(db,user.tenant,user.subject):
+        return False
     return (not row or row["state"] == "waiting") and bool(db.execute("SELECT 1 FROM integration_event WHERE tenant=%s AND app_id='setup' AND settings->>'what'=%s LIMIT 1",(user.tenant,bring_back.OWN_SIGN_IN)).fetchone())
 
 
@@ -251,8 +255,8 @@ def register_first_page(app, identity, connect):
             known = links(db,user.tenant)
         people = {k:e["name"] for k,e in entries.items() if e["kind"] == "user" and e["active"]}
         # The same number at the same provider is the best hint, then a name that fits.
-        number = user.subject.rpartition("#")[2]
-        same = [str(r["person"]) for a,r in known.items() if r["state"] == "linked" and "#" in a and a.rpartition("#")[2] == number]
+        number = user.subject.partition("#")[2]
+        same = [str(r["person"]) for a,r in known.items() if number and r["state"] == "linked" and a.partition("#")[2] == number]
         likely = next((k for k in same+similar(user.display_name,entries) if k in people),None)
         rows = "".join(f'<option value="{escape(k,True)}"{" selected" if k == likely else ""}>{escape(name)}</option>' for k,name in sorted(people.items(),key=lambda p:p[1].casefold()))
         empty = "" if likely else '<option value="" selected disabled>Choose</option>'
