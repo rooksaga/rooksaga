@@ -2,6 +2,14 @@
 
 You need three things: the file `rooksaga-VERSION-DATE.tar.age`, your recovery key, and a machine with Docker Compose.
 
+## In the browser
+
+With the one file from [install/](install/README.md) you need no command. Start the new installation, open it by https and choose **Restore a backup** on its first page. It asks for the code from the log, the file and the recovery key. Rooksaga brings everything back, starts again and opens. If something is wrong, it says what, and nothing is changed.
+
+What stands in the backup about the sign-in counts then, unless `.env` says something else. If the address of Rooksaga changed, write the new one as `OIDC_ORIGIN` into `.env`, start again with `docker compose up -d`, and change it at your access provider too.
+
+The page is there only as long as the installation is empty. It refuses a backup that is older than a major change. For those, and for an installation with `compose.release.yaml`, take the steps below.
+
 ## 1. Choose the version
 
 The name of the file says which version made it. Install this version or a newer one. An older backup is converted while it is restored. A newer backup is refused by an older Rooksaga, and the message names the version.

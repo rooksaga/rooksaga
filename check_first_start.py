@@ -47,8 +47,27 @@ one = browser(HOME)
 # Without an account every way leads to the setup. Nothing else answers.
 assert one.get("/").headers["location"] == "/auth/login" and one.get("/auth/login").headers["location"] == "/setup"
 assert one.get("/inventory").status_code == one.get("/auth/me").status_code == 401
-page = one.get("/setup"); assert page.status_code == 200 and code not in page.text and "What do you call this place?" in page.text and "<script" not in page.text
-assert "is not encrypted" in page.text and "is not encrypted" not in browser().get("/setup").text+browser("http://localhost:8080").get("/setup").text
+ways = one.get("/setup").text; assert "Start fresh" in ways and "Restore a backup" in ways and 'href="/setup/new"' in ways and 'href="/setup/backup"' in ways and "<form" not in ways
+page = one.get("/setup/new"); assert page.status_code == 200 and code not in page.text and "What do you call this place?" in page.text and "<script" not in page.text
+assert "is not encrypted" in page.text and "is not encrypted" not in browser().get("/setup/new").text+browser("http://localhost:8080").get("/setup/new").text
+# A backup: no form without encryption, and none if the helper is not there. check_install.sh restores one for real.
+import bring_back
+H = {"X-Rooksaga":"1"}
+assert "<form" not in one.get("/setup/backup").text and "read your recovery key" in one.get("/setup/backup").text
+with patch.object(bring_back,"FOLDER",Path(tempfile.mkdtemp())):
+    assert "<form" not in browser().get("/setup/backup").text and "docker compose up -d" in browser().get("/setup/backup").text
+    # Without the header of the page, by an open address, with a wrong ticket: nothing is kept.
+    assert browser().post("/setup/backup/open",json=dict(code=code)).status_code == 403 and one.post("/setup/backup/open",json=dict(code=code),headers=H).status_code == 422
+    b = browser(); ticket = b.post("/setup/backup/open",json=dict(code=code),headers=H).json()["ticket"]
+    for body, status in ((json.dumps(dict(ticket="other",key="")).encode()+b"\nfile",403),(b"[]\nfile",422),(b"no line at all",422),(b"x"*6000,422)):
+        assert b.post("/setup/backup",content=body,headers=H).status_code == status and not bring_back.file().exists(), body[:20]
+    # The helper is gone. The person hears it, and the file does not stay.
+    assert b.post("/setup/backup",content=json.dumps(dict(ticket=ticket,key="")).encode()+b"\nfile",headers=H).status_code == 200
+    for _ in range(50):
+        if (now := b.post("/setup/backup/state",json=dict(ticket=ticket),headers=H).json())["state"] != "works": break
+        __import__("time").sleep(.1)
+    assert now["state"] == "failed" and "restore.sh" in now["text"] and not bring_back.file().exists()
+    assert b.post("/setup/backup/state",json=dict(ticket="other"),headers=H).status_code == 403
 # What is wrong is said, and nothing is made. A password never comes back.
 for change, status, says in ((dict(again="something else 1"),422,"not the same"),(dict(password="short",again="short"),422,"12 to 200"),(dict(name=" "),422,"your name"),(dict(code=""),403,"not right")):
     r = form(one,"/setup",**full|change); assert r.status_code == status and says in r.text and SECRET not in r.text and "<b>" not in r.text, (change,r.status_code)
@@ -67,6 +86,7 @@ assert one.get("/apps").json()["manager"] and next(a for a in one.get("/apps").j
 again = FastAPI(); said = io.StringIO()
 with redirect_stdout(said): install_auth(again,connect)
 for at in (app,again):
+    assert browser(of=at).get("/setup/new").status_code == browser(of=at).get("/setup/backup").status_code == browser(of=at).post("/setup/backup/open",json=dict(code=code),headers=H).status_code == 404
     assert browser(of=at).get("/setup").status_code == form(browser(of=at),"/setup",**full).status_code == 404 and browser(of=at).get("/auth/login").status_code == 200
 assert not said.getvalue() and SECRET not in log.getvalue() and len(rows("SELECT 1 FROM local_account WHERE tenant=%s",tenant)) == 1
 kept = rows("SELECT password FROM local_account WHERE tenant=%s",tenant)[0]["password"]; assert kept.startswith("scrypt$") and SECRET not in kept

@@ -11,7 +11,6 @@ import secrets
 import sys
 import threading
 import time
-from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from fastapi import HTTPException, Request
@@ -19,7 +18,9 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-SETUP, LOGIN = "/setup", "/auth/login"
+from first_page import FRESH, SETUP, encrypted, form, name_place, protected, restoring, ways
+
+LOGIN = "/auth/login"
 # The one account that the settings of the server name, see compose.yaml of the installation.
 OWNER = "owner"
 # Browsers refuse a protected cookie on an address without encryption, and at home many start with one.
@@ -102,13 +103,8 @@ class Code:
         return bool(self.value) and hmac.compare_digest(plain(said).encode(),plain(self.value).encode())
 
 
-def encrypted(request):
-    """Whether the browser came by https, also if a proxy stands in between."""
-    return "https" in (urlsplit(request.headers.get("origin","")).scheme,request.headers.get("x-forwarded-proto","").split(",")[0].strip(),request.url.scheme)
-
-
 def note(request):
-    if encrypted(request) or request.url.hostname in ("localhost","127.0.0.1","::1"):
+    if protected(request):
         return ""
     return " This address is not encrypted, so others in this network could read your password. Use https for every day."
 
@@ -138,13 +134,6 @@ def local_plugin(app, connect):
         with connect() as db:
             return any(k != OUTSIDE for k in snapshot(db,tenant())["place"])
 
-    async def sent(request):
-        # A form of another website cannot sign somebody in here.
-        if request.headers.get("sec-fetch-site") == "cross-site":
-            raise HTTPException(403)
-        raw = (await request.body())[:4000].decode(errors="replace")
-        return {k:v[0] for k,v in parse_qs(raw,keep_blank_values=True).items()}
-
     def signed_in(request, name):
         """An answer that opens Rooksaga in this browser."""
         user = Principal(tenant(),OWNER,name,None,time.time()+LASTS)
@@ -164,16 +153,28 @@ def local_plugin(app, connect):
         return sheet("Sign in to Rooksaga",text+note(request),LOGIN,[("name","Your name","text",name,"username"),("password","Password","password","","current-password")],"Sign in",status,
                      f"Forgot the password? Whoever runs the server can set a new one there: {COMMAND}")
 
-    @app.get(SETUP)
-    def show_setup(request: Request):
+    def closed():
+        """With the first account all of this is gone for good."""
         if account():
             raise HTTPException(404)
+
+    @app.get(SETUP)
+    def show_ways():
+        closed()
+        if places():
+            # Something is here already, as after a restore. Only the account is missing.
+            return RedirectResponse(FRESH,303)
+        return ways("Make your account and connect the first tool.")
+
+    @app.get(FRESH)
+    def show_setup(request: Request):
+        closed()
         code.show()
         return setup(request,"The log of the container shows a code: docker compose logs app. It proves that this server is yours. An account with a password is meant for trying Rooksaga out. For every day connect an access provider.")
 
     @app.post(SETUP)
     async def make(request: Request):
-        return await run_in_threadpool(create,request,await sent(request))
+        return await run_in_threadpool(create,request,await form(request))
 
     def create(request, f):
         if account():
@@ -192,16 +193,20 @@ def local_plugin(app, connect):
                               (tenant(),OWNER,name,checksum(f["password"]))).rowcount
             if not made:
                 raise HTTPException(404)
-            first(db,name,place)
+            name_place(db,Principal(tenant(),OWNER,name),place)
         code.value = None
         return signed_in(request,name)
 
-    def first(db, name, place):
-        """The name of the place becomes the first location. It can be changed like every other."""
-        from inventory import Change, OUTSIDE, change, snapshot
-        state = snapshot(db,tenant())
-        if place and not any(k != OUTSIDE for k in state["place"]):
-            change(db,Principal(tenant(),OWNER,name),state,Change(revision=state["revision"],kind="place",name=place),None)
+    def opens(said):
+        """Who asks for the code, and how often, is the same for both ways."""
+        if codes.wait():
+            raise HTTPException(429,"Too many wrong codes. Wait a minute, then try again.")
+        if not code.fits(said):
+            codes.missed()
+            refused.note(connect,"setup")
+            raise HTTPException(403,"This code is not right. The log of the container shows it: docker compose logs app")
+
+    restoring(app,closed,opens,code.show)
 
     @app.get(LOGIN)
     def show_login(request: Request):
@@ -209,7 +214,7 @@ def local_plugin(app, connect):
 
     @app.post(LOGIN)
     async def enter(request: Request):
-        return await run_in_threadpool(check,request,await sent(request))
+        return await run_in_threadpool(check,request,await form(request))
 
     def check(request, f):
         name, row = f.get("name","").strip(), account()
@@ -267,7 +272,9 @@ def local_plugin(app, connect):
 
 def command(name):
     """On the server: a new password, or the first account without the page. Whoever can run this controls the application already."""
+    import settings
     from clock import connect
+    settings.fill()
     if os.getenv("AUTH_PLUGIN") != "local":
         sys.exit("This installation does not use local accounts.")
     with connect() as db:

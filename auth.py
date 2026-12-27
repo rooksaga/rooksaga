@@ -78,8 +78,8 @@ def missing(mode):
 
 def nobody(app):
     def say(request: Request = None):
-        raise HTTPException(503, "Nobody can sign in, because this installation has no sign-in yet. The person who runs the server "
-                            "can open emergency access with the command: bash emergency.sh. RESTORE.md has the steps.")
+        from door import NOBODY
+        raise HTTPException(503, NOBODY)
     app.get("/auth/login")(say)
     return say
 
@@ -99,13 +99,14 @@ def install_auth(app, connect):
 
     @app.get("/auth/me")
     def me(user=Depends(authenticate)):
+        from first_page import first
         from people import arrive
         granted = role(user)
         if user.subject == emergency.WHO and granted == "administrator":
             # Nobody under People, and no preferences.
             return {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted, "until": user.until, "person": None, "emergency": {"until": user.until}}
         result = {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted,
-                "until": user.until, "person": arrive(connect, user, granted)}
+                "until": user.until, "person": None if first.waits() else arrive(connect, user, granted)}
         if result["person"]:
             from people import keeper
             with connect() as db:

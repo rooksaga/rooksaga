@@ -112,6 +112,44 @@ try:
     says = lambda name:connect(name).execute("SELECT body FROM rescue_event WHERE action='target' ORDER BY id DESC LIMIT 1").fetchone()[0]
     assert says("rk_new")["on"] and says("rk_two") == says("rk_new") | dict(on=False,restored=True)
 
+    # On the first page: the new installation has a sign-in of its own, so the one of the backup stays out. Everything else comes back.
+    import bring_back
+    import oidc_plugin
+    import vault
+    fresh("rk_sso"); sso = folders("rk_sso")
+    dirs = lambda w:os.environ.update(NODE64_PRIVATE_DIR=str(w["private"]),ROOKSAGA_KEY_DIR=str(w["key"]))
+    dirs(sso)
+    more = dict(AUTH_PLUGIN="oidc",APP_STORE_TENANT="observatory",APP_STORE_ADMIN="oidc:first",OIDC_ORIGIN="https://old.example.org",OIDC_CLIENT_SECRET="old and made up",TZ="Europe/Berlin")
+    with connect("rk_sso") as db:
+        migrate.migrate(db)
+        db.execute("INSERT INTO inventory_revision(tenant,kind,ref,body,actor) VALUES ('observatory','item',%s,'{}','guide')",("a"*32,))
+    with patch.dict(os.environ,more):
+        oidc_plugin.save({"ORIGIN":"https://old.example.org"}); vault.write(vault.folder()/"dome","key of an app")
+        moved = save("rk_sso",sso)
+    for name, own, tenant, word in (("rk_own",True,None,None),("rk_its",False,None,None),("rk_else",True,"kitchen","APP_STORE_TENANT"),("rk_used",True,None,"in use already")):
+        fresh(name); there = folders(name); dirs(there)
+        with connect(name) as db:
+            migrate.migrate(db)
+            if name == "rk_used":
+                db.execute("INSERT INTO inventory_revision(tenant,kind,ref,body,actor) VALUES ('kitchen','item',%s,'{}','guide')",("b"*32,))
+        # The application made a main key at its start.
+        vault.create("main"); first = (there["key"]/"main").read_bytes(); shutil.copy(moved,work/"backup")
+        with patch.object(bring_back,"FOLDER",work), patch.object(migrate,"provision",lambda db:None):
+            try:
+                did = bring_back.bring(secret,lambda:connect(name),own,tenant); assert word is None
+            except rescue.Refused as e:
+                assert word and word in str(e), e
+        with connect(name) as db:
+            items = [r[0] for r in db.execute("SELECT DISTINCT tenant FROM inventory_revision").fetchall()]
+            marks = db.execute("SELECT count(*) FROM integration_event WHERE app_id='setup'").fetchone()[0]
+        if word:
+            assert items == (["kitchen"] if name == "rk_used" else []) and (there["key"]/"main").read_bytes() == first and not vault.files(there["private"])
+            continue
+        kept = json.loads(vault.read(there["private"]/"settings"))
+        assert items == ["observatory"] and marks == own and vault.read(there["private"]/"dome") == "key of an app"
+        assert oidc_plugin.store_path("observatory").exists() != own and kept["APP_STORE_ADMIN"] == "oidc:first" and kept["TZ"] == "Europe/Berlin"
+        assert ("OIDC_ORIGIN" in kept) == ("AUTH_PLUGIN" in kept) == ("OIDC_CLIENT_SECRET" in kept) == (not own)
+
     # What must not happen.
     refused(file,"rk_no1","does not open",rescue.new_key()[0])
     half = work/"half.age"; half.write_bytes(file.read_bytes()[:-1000]); refused(half,"rk_no2","damaged")

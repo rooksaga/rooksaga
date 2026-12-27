@@ -26,7 +26,9 @@ client = TestClient(app)
 CONNECT = {"/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/mcp", "/assistants/authorize", "/assistants/register", "/assistants/token"}
 OPEN = CONNECT | {"/health", "/ready", "/auth/me", "/auth/callback", "/.well-known/oauth-protected-resource/mcp", "/report", "/report/computer.sh", "/open/{what}",
                   # The way in when nobody can sign in. It takes only a code that a command on the server made (check_emergency.py).
-                  "/emergency", "/emergency/end"}
+                  "/emergency", "/emergency/end",
+                  # How far a restore is. It ends every session, so only the ticket of whoever began it counts (check_first_page.py).
+                  "/setup/backup/state"}
 example = dict(item="none", question=uuid4(), record=uuid4(), proposal=uuid4(), feedback=uuid4(), article=uuid4(), image=uuid4(), target=1, token=1, ref="none", kind="item", key="openrouter", action="test", provider="proxmox", name="newsreader-italic.woff2")
 routes = [(method, route.path) for route in app.routes if isinstance(route, APIRoute)
           for method in route.methods if route.path not in OPEN]
