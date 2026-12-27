@@ -2,6 +2,7 @@
 
 A new account gets its own user record. If a similar name already exists, nothing is linked until an
 administrator confirms: anyone can choose a display name, and the link decides whose tasks they see.
+An exception is an account that the access provider itself knows from before a move, see known_accounts.py.
 A link never gives a role. Roles come from the sign-in, see groups.py. Two purposes of a group do give its members a
 small right, so only an administrator connects a sign-in to such a person."""
 import json
@@ -130,6 +131,7 @@ def may_change(db, user, entry):
 def arrive(connect, user, granted):
     """Called when a person opens the application. Records the account once."""
     from articles import Entry, directory, edit_entry
+    from known_accounts import recognised
     from shared_graph import alias
     if granted in (None,"agent") or alias(user):
         return None
@@ -144,7 +146,9 @@ def arrive(connect, user, granted):
         entries = directory(db,user.tenant)
         if not row:
             name = shown(user.display_name)
-            if similar(name,entries):
+            if (person := recognised(db,user.tenant,user.subject)) in entries:
+                write(db,user.tenant,user.subject,name,"linked",person,user.subject)
+            elif similar(name,entries):
                 write(db,user.tenant,user.subject,name,"waiting",None,user.subject)
             else:
                 made = edit_entry(db,user,Entry(kind="user",name=name))

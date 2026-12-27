@@ -142,6 +142,23 @@ me = next(e for e in directory(connect(),tenant).values() if str(e["id"]) == sky
 me = next(e for e in directory(connect(),tenant).values() if str(e["id"]) == sky); call("POST","/directory",dict(id=sky,revision=me["revision"],kind="user",name=me["name"],active=True))
 now["status"] = 500; call("POST","/people/known",{}); said = seen(); assert said["problem"] and len(said["accounts"]) == 4 and token not in said["problem"]; now["status"] = 200
 assert len(rows("SELECT 1 FROM known_account WHERE tenant=%s",tenant)) == 1, "only the last answer is kept"
+# After a move the sign-in has a new address at the same provider. Whoever the provider lists is recognised by the key, under any name.
+call("POST","/people/known",{}); n = len(directory(connect(),tenant)); MOVED = "https://login.example.org/application/o/boathouse/"
+def comes(name, at=MOVED, called=""):
+    with patch.object(known_accounts,"home",lambda:at):
+        r = people.arrive(connect,Principal(tenant,at+"#"+uid(name),called or name,"reader"),"reader")
+    return r["state"], r["id"] and str(r["id"])
+with patch.object(known_accounts,"home",lambda:MOVED):
+    said = seen(); assert said["fits"] and {a["person"] for a in said["accounts"]} >= {sky,river}, "nobody has to choose them again"
+assert comes("River Miller",called="Captain") == ("linked",river) and len(directory(connect(),tenant)) == n
+# The same key at another provider can be somebody else, and one that is switched off or not listed is no proof. Then a person decides, as before.
+for name,at in (("River Miller","https://other.example.org/application/o/club/"),("River Miller","http://login.example.org/application/o/club/"),("Sky Miller",MOVED)):
+    assert comes(name,at)[0] == "waiting", (name,at)
+now["status"] = 500; call("POST","/people/known",{}); assert comes("Cox",MOVED)[0] == "waiting"; now["status"] = 200; call("POST","/people/known",{})
+# One key that led to two people before leads to nobody.
+NEXT = MOVED.replace("boathouse","pier")
+with connect() as db: people.write(db,tenant,MOVED+"#"+uid("Cox"),"Cox","linked",river,"cox")
+assert comes("Cox",NEXT)[0] == "waiting"
 # Off again: the list is gone, and everybody stays connected.
 store("accounts",on=False); assert rows("SELECT 1 FROM known_account WHERE tenant=%s",tenant) == [] and not seen()["on"] and arrives("Sky Miller")["id"] == sky
 home.stop(); server.shutdown(); print("PASS known accounts")

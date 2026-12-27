@@ -55,7 +55,7 @@ Only you should be able to read this file:
 
 Open the address and sign in. A member of the administrator group sees two choices: **Start fresh** or **Restore a backup**. No code from the log is needed. Everybody else reads that Rooksaga is not set up yet.
 
-If you restore a backup of another installation, the address and the sign-in from `.env` stay, and everything else comes from the backup. Leave `APP_STORE_TENANT` and `APP_STORE_ADMIN` out of `.env` then. After the restore Rooksaga asks you once which of the people you are. An administrator connects the accounts of the others in People.
+If you restore a backup of another installation, the address and the sign-in from `.env` stay, and everything else comes from the backup. Leave `APP_STORE_TENANT` and `APP_STORE_ADMIN` out of `.env` then. If it is still the same access provider, and the backup comes from an installation that read its accounts, everybody is recognised by themselves. Otherwise Rooksaga asks you once which of the people you are, and you connect the accounts of the others in People.
 
 The address in `OIDC_ORIGIN` needs https, so a reverse proxy has to stand in front. [SSO.md](../SSO.md) explains every value and the roles.
 

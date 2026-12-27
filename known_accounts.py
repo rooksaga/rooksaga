@@ -5,6 +5,7 @@ on are kept, and only the last answer. A chosen key says who somebody is. What t
 from datetime import datetime, timedelta, timezone
 import logging
 import os
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -82,6 +83,28 @@ def home():
     return connected_provider()
 
 
+def earlier(db, tenant, issuer):
+    """Key to the people who signed in with it before, at another address of the same access provider. Such an address belongs to
+    one installation, so it is a new one after a move, while the key of a person stays."""
+    found = {}
+    for account,r in people.links(db,tenant).items():
+        at, _, key = account.partition("#")
+        if key and at != issuer and urlsplit(at)[:2] == urlsplit(issuer)[:2] and r["state"] == "linked":
+            found.setdefault(key,set()).add(str(r["person"]))
+    return found
+
+
+def recognised(db, tenant, account):
+    """The person of an account that is new here, or None. The provider itself has to list the key, and it may lead to one person only."""
+    issuer, _, key = account.partition("#")
+    who = earlier(db,tenant,issuer).get(key,()) if home() and issuer == home() else ()
+    if len(who) != 1:
+        return None
+    said = known(db,tenant)
+    on = not said["problem"] and any(a["key"] == key and a["active"] for a in said["accounts"])
+    return next(iter(who)) if on else None
+
+
 def known(db, tenant):
     """What the page needs: the accounts, and whether they are those that sign in here."""
     on, rows = wanted(db,tenant), {}
@@ -95,9 +118,10 @@ def known(db, tenant):
             rows |= {a["key"]:a for a in row["people"]}
     linked = {r["account"][len(home())+1:]:r for r in people.links(db,tenant).values() if r["account"].startswith(home()+"#")}
     # A provider can name people by another key in the sign-in than in its list. Then every choice would be wrong.
-    result["fits"] = any(k in rows and not r["chosen"] for k,r in linked.items())
+    before = {k:next(iter(who)) for k,who in earlier(db,tenant,home()).items() if len(who) == 1 and k not in linked}
+    result["fits"] = any(k in rows and not r["chosen"] for k,r in linked.items()) or any(k in rows for k in before)
     if result["fits"]:
-        result["accounts"] = [dict(a,person=str(r["person"]) if (r := linked.get(k)) and r["state"] == "linked" else None) for k,a in rows.items()]
+        result["accounts"] = [dict(a,person=str(r["person"]) if (r := linked.get(k)) and r["state"] == "linked" else before.get(k)) for k,a in rows.items()]
     return result
 
 
