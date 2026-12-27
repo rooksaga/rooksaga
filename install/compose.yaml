@@ -13,7 +13,7 @@ services:
   # Makes the passwords of the database at the first start and leaves them alone afterwards.
   keys:
     <<: *small
-    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:latest}
     command: ["python", "own_keys.py"]
     read_only: true
     network_mode: none
@@ -42,7 +42,7 @@ services:
   # Brings the database to the version of the application.
   migrate:
     <<: *small
-    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:latest}
     command: ["python", "migrate.py"]
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]
@@ -61,7 +61,7 @@ services:
   restore:
     <<: *small
     profiles: [restore]
-    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:latest}
     command: ["python", "rescue.py"]
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]
@@ -79,7 +79,7 @@ services:
   # Restores a backup that somebody chooses on the first page. It ends for good as soon as the installation is in use.
   helper:
     <<: *small
-    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:latest}
     command: ["python", "bring_back.py"]
     restart: on-failure
     read_only: true
@@ -100,7 +100,7 @@ services:
         condition: service_completed_successfully
   app:
     <<: *small
-    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:latest}
     restart: unless-stopped
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]

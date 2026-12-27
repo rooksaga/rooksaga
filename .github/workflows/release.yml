@@ -1,0 +1,85 @@
+name: Release
+# A finished version for everybody, for amd64 and arm64. It starts with a tag such as v0.4.0 on develop and publishes only what
+# passed the same tests on both. A pull request that changes how the image is made runs all of it, and publishes nothing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [Dockerfile, requirements.txt, "install/**", .github/workflows/release.yml]
+permissions:
+  contents: read
+jobs:
+  arm64:
+    uses: ./.github/workflows/test.yml
+    # The test file also holds the job that publishes develop. It asks for this right, and it does not run from here.
+    permissions:
+      contents: read
+      packages: write
+    with:
+      runner: ubuntu-24.04-arm
+  amd64:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/test.yml
+    # The test file also holds the job that publishes develop. It asks for this right, and it does not run from here.
+    permissions:
+      contents: read
+      packages: write
+    with:
+      runner: ubuntu-latest
+  image:
+    strategy:
+      matrix:
+        include:
+          - {kind: amd64, runner: ubuntu-latest}
+          - {kind: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build
+        run: |
+          set -eu
+          version=$(bash version.sh)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$version" || { echo "This commit is version $version, and the tag says $GITHUB_REF_NAME."; exit 1; }
+            git fetch -q origin develop && git merge-base --is-ancestor HEAD origin/develop || { echo "The tag is not on develop."; exit 1; }
+          fi
+          docker build --build-arg "VERSION=$version" --build-arg "REVISION=$GITHUB_SHA" --build-arg BRANCH=release -t "ghcr.io/rooksaga/rooksaga:$version-${{ matrix.kind }}" .
+          test "$(docker image inspect "ghcr.io/rooksaga/rooksaga:$version-${{ matrix.kind }}" --format '{{.Architecture}}')" = "${{ matrix.kind }}"
+          docker save -o /tmp/image.tar "ghcr.io/rooksaga/rooksaga:$version-${{ matrix.kind }}"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: image-${{ matrix.kind }}
+          path: /tmp/image.tar
+          retention-days: 7
+  publish:
+    needs: [arm64, amd64, image]
+    if: vars.ENABLE_GHCR == 'true' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: publish-release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+      - name: Publish the version, and let "latest" point to it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=ghcr.io/rooksaga/rooksaga
+          version=${GITHUB_REF_NAME#v}
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for kind in amd64 arm64; do
+            docker load -i "image-$kind/image.tar"
+            docker push "$repo:$version-$kind"
+          done
+          # A version is never written a second time.
+          if docker buildx imagetools inspect "$repo:$version" >/dev/null 2>&1; then echo "$version is published already."; exit 1; fi
+          docker buildx imagetools create -t "$repo:$version" -t "$repo:${version%.*}" -t "$repo:latest" "$repo:$version-amd64" "$repo:$version-arm64"

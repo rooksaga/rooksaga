@@ -2,7 +2,7 @@
 
 > **Not for everybody yet.** The image is still private, so step 2 works only for people who have access. This page is ready for the day when it is public.
 
-You need a computer that stays on, with [Docker Engine](https://docs.docker.com/engine/install/) and Docker Compose 2.24 or newer. Rooksaga itself needs about 200 MB of memory.
+You need a computer that stays on, with [Docker Engine](https://docs.docker.com/engine/install/) and Docker Compose 2.24 or newer. Rooksaga itself needs about 200 MB of memory. It runs on common servers and mini PCs (amd64) and on small computers such as a Raspberry Pi with a 64-bit system (arm64).
 
 There are three ways. All use the same file, [compose.yaml](compose.yaml).
 
@@ -25,6 +25,19 @@ There are three ways. All use the same file, [compose.yaml](compose.yaml).
 This way is meant for trying Rooksaga out. One password protects everything it knows, and there is no second step at the sign-in. For every day use way 2, where your access provider can ask for a passkey or a second factor.
 
 You did not have to invent any password for the database. Rooksaga made them at the first start.
+
+### Open it with https
+
+Without https others in your network could read your password. If you have a reverse proxy already, let it lead a name to port 8080 of this server, and write `ROOKSAGA_PORT=127.0.0.1:8080` into `.env` if it runs on the same server.
+
+If you have none, save [compose.https.yaml](compose.https.yaml) beside `compose.yaml` and put a file named `.env` there:
+
+    COMPOSE_FILE=compose.yaml:compose.https.yaml
+    ROOKSAGA_DOMAIN=rooksaga.example.org
+
+Then `docker compose up -d`. Caddy stands in front now, gets the certificate by itself and renews it. The name has to lead to your server, and the ports 80 and 443 have to be open from the internet, because that is how the certificate is given. Port 8080 is closed then.
+
+**Another name later:** the address stands in two places. Change `ROOKSAGA_DOMAIN`, or the name in your own proxy. With an access provider also change `OIDC_ORIGIN` and the redirect address there. Nothing that Rooksaga knows depends on the name.
 
 ## 2. With an access provider that you have already
 
@@ -57,7 +70,7 @@ Open the address and sign in. A member of the administrator group sees two choic
 
 If you restore a backup of another installation, the address and the sign-in from `.env` stay, and everything else comes from the backup. Leave `APP_STORE_TENANT` and `APP_STORE_ADMIN` out of `.env` then. If it is still the same access provider, and the backup comes from an installation that read its accounts, everybody is recognised by themselves. Otherwise Rooksaga asks you once which of the people you are, and you connect the accounts of the others in People.
 
-The address in `OIDC_ORIGIN` needs https, so a reverse proxy has to stand in front. [SSO.md](../SSO.md) explains every value and the roles.
+The address in `OIDC_ORIGIN` needs https, so a reverse proxy has to stand in front, your own or [the one from way 1](#open-it-with-https). [SSO.md](../SSO.md) explains every value and the roles.
 
 ## 3. Without a browser, for example with Ansible
 
@@ -137,7 +150,8 @@ All of them are optional and stand in `.env`.
 | Setting | Without it |
 |---|---|
 | `ROOKSAGA_PORT` | `8080`. Write `127.0.0.1:8080` if only a proxy on the same server should reach it. |
-| `ROOKSAGA_IMAGE` | The newest version. Write a certain one here if you want to stay with it. |
+| `ROOKSAGA_IMAGE` | The newest version. Write a certain one here if you want to stay with it, for example `ghcr.io/rooksaga/rooksaga:0.4.0`. `0.4` stays with that line and still gets its corrections. |
+| `ROOKSAGA_DOMAIN` | Only with `compose.https.yaml`: the name under which people open Rooksaga. |
 | `TZ` | `UTC`. The time zone for everything that happens at night, such as `Europe/Berlin`. |
 
 ## Addresses
@@ -160,6 +174,14 @@ If a tool does not answer, open it in the App Store and press the button under *
 ## Good to know
 
 - **Forgot the password?** `docker compose exec app python local_accounts.py` sets a new one.
-- **https:** without it others in your network could read your password. Put a reverse proxy such as Caddy in front before you use Rooksaga every day.
 - **Backup:** Settings, Backup in Rooksaga. A new installation can bring it back on its first page, see [RESTORE.md](../RESTORE.md).
 - **Stop:** `docker compose down` keeps everything. `docker compose down -v` deletes everything Rooksaga knows.
+
+## Remove Rooksaga
+
+1. Make a backup first if you may want it back: Settings, Backup.
+2. `docker compose down -v` stops Rooksaga and deletes everything it knows, the certificates of Caddy too.
+3. Delete the folder with `compose.yaml` and `.env`.
+4. Take away what you gave Rooksaga elsewhere: the keys and users in your tools, and the application in your access provider.
+
+Nothing else was changed on your server.

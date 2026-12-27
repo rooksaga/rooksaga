@@ -4,6 +4,12 @@ on:
   push:
     branches: [develop]
   pull_request:
+  # release.yml runs the same tests on the other kind of processor.
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
 permissions:
   contents: read
 env:
@@ -14,7 +20,7 @@ env:
   ACCOUNTS: '{"guide":{"tenant":"a","token":"guideguideguideguideguideguide","role":"reviewer"},"guest":{"tenant":"b","token":"guestguestguestguestguestguest","role":"reviewer"}}'
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +94,7 @@ jobs:
           bash check_sync.sh
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_rights.sh
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_install.sh
+          ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_https.sh
           docker compose run --rm --no-deps -T -v "$PWD/samples:/samples:ro" migrate python - < check_restore.py
           ROOKSAGA_IMAGE=$(docker compose images -q app) bash check_way_back.sh
           curl -fsS -u guide:guideguideguideguideguideguide http://127.0.0.1:8080/about | jq -e --arg rev "$GITHUB_SHA" --arg version "$BUILD_VERSION" '.revision == $rev and .version == $version and (.version | test("^[0-9]+[.][0-9]+[.][0-9]+$"))'
@@ -106,7 +113,7 @@ jobs:
         run: docker compose logs --tail 60
   # The parts of the application, in groups at the same time, each with a database of its own.
   features:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -133,6 +140,8 @@ jobs:
         run: docker compose logs --tail 60
   # Every page in a real browser, by day and night, on a phone and on a desk.
   look:
+    # The pages are the same on every processor.
+    if: ${{ !inputs.runner }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -159,7 +168,7 @@ jobs:
       - if: failure()
         run: docker compose logs --tail 60
   way_back:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -171,7 +180,7 @@ jobs:
   # One name for all of them. GitHub lets nothing into develop without it, also if the groups above change.
   passed:
     needs: [verify, features, look, way_back]
-    if: always()
+    if: ${{ always() && !inputs.runner }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
