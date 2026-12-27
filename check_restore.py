@@ -171,6 +171,8 @@ try:
         assert file.name.startswith(f"rooksaga-{about['version']}-") and did["rows"] == sum(v["rows"] for v in end["tables"].values()) > 500, file.name
         with connect(name) as db:
             now = {t:db.execute(f'SELECT count(*) FROM "{t}"').fetchone()[0] for t in end["tables"]}
+            # A copy does not write into the backups of the installation it came from: one row turns that off.
+            now["rescue_event"] -= db.execute("SELECT count(*) FROM rescue_event WHERE actor='restore' AND body->>'on'='false'").fetchone()[0]
         assert now == {t:v["rows"] for t,v in end["tables"].items()}, file.name
     print(f"{len(samples)} samples of earlier versions come back")
     print("Backups come back")
