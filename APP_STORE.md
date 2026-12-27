@@ -845,6 +845,32 @@ the box "Right now" shows the result with source and reason. An app that knows
 more than its discovery list can offer `dots(settings)`, which returns the same
 kind of records. A build fails if a mapping does not fit the model.
 
+## Proxmox Backup Server
+
+Shows on each machine when it was backed up last and whether that copy was checked, and
+gives you one task when a backup did not happen.
+
+1. In Proxmox Backup Server open Configuration, Access Control. Add a user, and a token
+   for it. The secret is shown once.
+2. Under Permissions give the role Audit for the path `/datastore`, once to the user and
+   once to the token.
+3. In the App Store open Proxmox Backup Server. Enter the address with the port 8007, a
+   short name, the token ID and the secret.
+4. Open Inventory, Backups. Say which CI the server is if Rooksaga cannot tell, and look
+   at the suggested plans. A plan says how often a copy should be made.
+
+- **Reads only lists:** the datastores, their namespaces and the copies in them, once an
+  hour. Any other address is refused inside of the app, before a request leaves. It never
+  starts, deletes, opens or restores a copy.
+- **Which machine a copy belongs to:** number and name have to fit exactly one CI. The name
+  comes from the note of the copy, which Proxmox writes by itself. Otherwise the page asks.
+- **Late** is a copy that is older than the plan allows, with some hours to spare. The age
+  counts up to the last answer of the server, so a server that rests at night is no problem.
+  After two days without an answer you get a task.
+- **A machine with an old backup still works.** So this never changes how a machine is shown
+  on the map or under "Right now".
+- **A checked copy** can be read. Whether a restore works is only known after somebody tried it.
+
 ## Uptime Kuma
 
 Shows on each CI whether Uptime Kuma can reach it, and which machines nobody

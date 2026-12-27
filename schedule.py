@@ -179,6 +179,7 @@ def worker(connect):
             import catalogue
             import clock
             import containers
+            import copied
             import ends
             import entitled
             import known_accounts
@@ -202,6 +203,7 @@ def worker(connect):
                     outages.tick(connect)
                     public_names.tick(connect)
                     containers.tick(connect)
+                    copied.tick(connect)
                     signins.tick(connect)
                     subscribed.tick(connect)
                     known_accounts.tick(connect)

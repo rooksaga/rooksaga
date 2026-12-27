@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import care
 import clock
+from copied import Seen, span
 from auth import role
 from inventory import parents, resolve, retired, snapshot
 
@@ -74,6 +75,14 @@ class Rule(Strict):
     seen: list[UUID] = Field(default_factory=list,max_length=1000)
 
 
+class Belongs(Strict):
+    source: str = Field(max_length=64)
+    connection: str = Field(max_length=63)
+    # Without a copy it is about the server itself. Without a CI it is none of ours.
+    copy_: str = Field(default="",max_length=600,alias="copy")
+    item: str = Field(default="",max_length=64)
+
+
 class Proof(Strict):
     record: UUID
     item: str = Field(min_length=1,max_length=64)
@@ -111,9 +120,9 @@ def proofs(db, tenant):
 
 
 class Copies:
-    """Everything about copies for one state of the inventory. Nothing here asks a tool."""
-    def __init__(self, state, plans):
-        self.state, self.plans, self.up, self.on = state, plans, {}, {}
+    """Everything about copies for one state of the inventory. Nothing here asks a tool. seen: what backup servers said last."""
+    def __init__(self, state, plans, seen=None):
+        self.state, self.plans, self.seen, self.up, self.on = state, plans, seen, {}, {}
         for e in state["relation"].values():
             if e["active"] and e["name"] in CARRIES:
                 self.up.setdefault(e["subject"],set()).add(e["target"])
@@ -184,14 +193,19 @@ class Copies:
     def judge(self, key, proven, today, lasting=()):
         """What a person should know, the worst first. gap: something is missing. note: good to know."""
         copies, circle = self.of(key)
+        real = self.seen.last(key) if self.seen else None
+        stands = [("gap",text) for _,text,_ in self.seen.about(key,self.direct.get(key,()))] if self.seen else []
         need, why = self.needs(key,lasting)
         said = []
         if need == "no" and why:
             said.append(("note","No backup, on purpose: "+why))
+        if not copies and real:
+            said += [*stands,("note","No plan says how often it should be copied.")]
+            return dict(status="weak" if stands else "found",need=need,copies=[],said=sorted(said,key=lambda s:s[0] != "gap"),independent=0,real=real)
         if not copies:
             if need == "yes":
                 said.append(("gap","Nothing copies this, and it should have a backup."))
-            return dict(status="gap" if need == "yes" else "on purpose" if need == "no" and why else "not needed",need=need,copies=[],said=said,independent=0)
+            return dict(status="gap" if need == "yes" else "on purpose" if need == "no" and why else "not needed",need=need,copies=[],said=said,independent=0,real=None)
         base, stores = self.falls_with(key), [self.falls_with(c["store"]) for c in copies]
         common = base & set.intersection(*stores)
         if common:
@@ -227,15 +241,10 @@ class Copies:
             said.append(("note","Planned, not confirmed: nobody has tried to bring it back yet."))
         elif not last["worked"]:
             said.append(("gap",f"The last try to bring it back failed, on {last['tested_on']}."))
-        said = list(dict.fromkeys(said))
+        said = list(dict.fromkeys(stands+said))
         weak = any(level == "gap" for level,_ in said)
-        return dict(status="weak" if weak else "proven" if last else "planned",need=need,copies=copies,said=sorted(said,key=lambda s:s[0] != "gap"),independent=len(apart),
+        return dict(status="weak" if weak else "proven" if last else "planned",need=need,copies=copies,said=sorted(said,key=lambda s:s[0] != "gap"),independent=len(apart),real=real,
                     last=last and dict(on=last["tested_on"],worked=last["worked"],minutes=last["minutes"],note=last["note"],same=last["item"] == key,item=self.name(last["item"])))
-
-
-def span(hours):
-    n, word = (hours//24,"day") if hours >= 48 or hours == 24 else (hours,"hour")
-    return f"{n} {word}{'' if n == 1 else 's'}"
 
 
 def lasting(db, tenant):
@@ -260,11 +269,12 @@ def title(copies, p):
 
 def for_agent(db, tenant, state, key):
     today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
-    c = Copies(state,plans(db,tenant))
+    c = Copies(state,plans(db,tenant),Seen(db,tenant,state))
     j = c.judge(key,proofs(db,tenant),today,lasting(db,tenant))
     return dict(status=j["status"],should_have_one=j["need"] == "yes",warnings=[t for _,t in j["said"]],
                 copies=[dict(what=WHAT[x["what"]],helps=HELPS[x["what"]],stored_in=dict(id=x["store"],name=x["name"]),at_most_old=span(x["hours"]),article=x["article"] or None) for x in j["copies"]],
-                note="A plan, not a promise. Whether the last copy worked is known to the tool that makes it.")
+                last_copy=j["real"] and dict(made=j["real"]["at"],on=j["real"]["server"],known_since=j["real"]["read_at"],checked_and_readable=(j["real"]["checked"] or {}).get("worked")),
+                note="A plan, not a promise. last_copy is what a backup server really holds. Without it nobody knows whether a copy was made.")
 
 
 def register_backups(app, identity, connect):
@@ -273,7 +283,7 @@ def register_backups(app, identity, connect):
     def look(db, user):
         state = snapshot(db,user.tenant)
         resolve(state)
-        return state, Copies(state,plans(db,user.tenant)), proofs(db,user.tenant), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"], lasting(db,user.tenant)
+        return state, Copies(state,plans(db,user.tenant),Seen(db,user.tenant,state)), proofs(db,user.tenant), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"], lasting(db,user.tenant)
 
     @app.get("/backups.js")
     def script(user=Depends(identity)):
@@ -295,7 +305,13 @@ def register_backups(app, identity, connect):
             rows.append(dict(item=key,name=item["name"],status=j["status"],independent=j["independent"],said=[t for level,t in j["said"] if level == "gap"][:1],host=host))
             if j["status"] == "gap":
                 hosts.setdefault(host,[]).append(key)
-        return dict(manager=manager(user),can_test=role(user) in ("administrator","editor","reviewer"),items=sorted(rows,key=lambda r:(r["name"].casefold(),r["item"])),
+        seen, boss = copies.seen, manager(user)
+        return dict(servers=[{k:s[k] for k in ("source","connection","title","item","read_at","problem","paused","count")} for s in seen.servers],
+                    # Names of machines that the inventory does not have, and what could be written down, are for those who can do it.
+                    unknown=[dict(source=c["server"]["source"],connection=c["server"]["connection"],server=c["server"]["title"],copy=c["copy"],name=c["name"],number=c["number"],store=c["store"],last=c["last"],maybe=c["maybe"])
+                             for c in sorted(seen.open,key=lambda c:c["last"],reverse=True)] if boss else [],
+                    suggested=[dict(p,title=title(copies,p)) for p in seen.suggested(copies)] if boss else [],
+                    manager=boss,can_test=role(user) in ("administrator","editor","reviewer"),items=sorted(rows,key=lambda r:(r["name"].casefold(),r["item"])),
                     without=[dict(host=h,name=copies.name(h) if h else "",items=v) for h,v in sorted(hosts.items(),key=lambda x:(-len(x[1]),x[0]))],
                     articles=read,rules=[dict(r,every=span(r["hours"]),plans=[dict(record=p["record"],title=title(copies,p)) for p in copies.plans.values() if p.get("rule") == r["record"]])
                                          for r in sorted(rules,key=lambda r:r["name"].casefold())],
@@ -369,6 +385,21 @@ def register_backups(app, identity, connect):
             db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor) VALUES (%s,%s,%s,%s,%s,%s)",
                        (user.tenant,key,s.revision+1,Jsonb(s.model_dump(mode="json",exclude={"record","revision","reason","seen"})),s.reason,user.subject))
         return {"record":key}
+
+    @app.post("/backups/belongs")
+    def belongs(b:Belongs,user=Depends(identity)):
+        """A person says which CI a copy belongs to, or which CI the server is."""
+        if not manager(user):
+            refuse(403,"Administrator required")
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            if (b.item or not b.copy_) and (b.item not in state["item"] or retired(state,b.item)):
+                refuse(422,"Choose a CI that is in use.")
+            told = db.execute("SELECT copies FROM copy_seen WHERE tenant=%s AND source=%s AND connection=%s",(user.tenant,b.source,b.connection)).fetchone()
+            if not told or b.copy_ and b.copy_ not in {c["copy"] for c in told["copies"]}:
+                refuse(409,"The server does not name this copy any more. Reload the page.")
+            db.execute("INSERT INTO copy_choice(tenant,source,connection,copy,item,actor) VALUES (%s,%s,%s,%s,%s,%s)",(user.tenant,b.source,b.connection,b.copy_,b.item,user.subject))
+        return {"message":"Saved."}
 
     @app.post("/backups/tested")
     def tested(p:Proof,user=Depends(identity)):

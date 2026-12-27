@@ -83,7 +83,7 @@ It is a configuration management database (CMDB) that also keeps the reasons, th
 
 ## What it reads
 
-Proxmox, UniFi, Node64, Ansible, Loki, SNMP, Authentik, Traefik, Nginx Proxy Manager, Pi-hole, AdGuard Home and Uptime Kuma. Some of them were only tried in a test so far. It reads them and has no function to change them.
+Proxmox, Proxmox Backup Server, UniFi, Node64, Ansible, Loki, SNMP, Authentik, Traefik, Nginx Proxy Manager, Pi-hole, AdGuard Home and Uptime Kuma. Some of them were only tried in a test so far. It reads them and has no function to change them.
 
 The names belong to their owners. None of them is a partner of this project.
 

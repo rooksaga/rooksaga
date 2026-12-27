@@ -125,6 +125,9 @@ def routes(store, identity, connect, app):
         if "groups.read" in app.manifest.get("capabilities",()):
             import entitled
             entitled.refresh(connect,user.tenant,force=True)
+        if "copies.read" in app.manifest.get("capabilities",()):
+            import copied
+            copied.refresh(connect,user.tenant,force=True)
         if "subscription.read" in app.manifest.get("capabilities",()):
             import subscribed
             subscribed.refresh(connect,user.tenant,force=True)
