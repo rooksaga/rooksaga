@@ -204,13 +204,15 @@ def register_people(app, identity, connect):
     @app.get("/people/access")
     def access(user=Depends(administrator)):
         """Which role each account got at its latest sign-in, and why."""
+        from entitled import named
         from groups import PURPOSES, RIGHTS, USED, latest_roles, sign_in_groups
         with connect() as db:
             rows = sorted(latest_roles(db,user.tenant).values(),key=lambda r:(r["name"].casefold(),r["id"]))
             kept = sorted(protected(db,user.tenant))
+            outside = named(db,user.tenant) if manager(user) else []
         if not manager(user):
             return dict(purposes={k:dict(p,used=k in USED) for k,p in PURPOSES.items() if k not in RIGHTS},settings=None,accounts=[],locked=kept,rights=sorted(RIGHTS))
-        return dict(locked=[],rights=[],purposes={k:dict(p,used=k in USED) for k,p in PURPOSES.items()},settings=sign_in_groups(),
+        return dict(locked=[],rights=[],outside=outside,purposes={k:dict(p,used=k in USED) for k,p in PURPOSES.items()},settings=sign_in_groups(),
                     accounts=[dict(r,you=r["account"]==user.subject) for r in rows])
 
     @app.post("/people/accounts")

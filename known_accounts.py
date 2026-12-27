@@ -101,6 +101,20 @@ def known(db, tenant):
     return result
 
 
+def away(db, tenant):
+    """People none of whose accounts at the provider can sign in any more, each with whether it is only switched off. It says nothing while the list is in doubt."""
+    said = known(db,tenant)
+    if said["problem"] or not said["fits"]:
+        return {}
+    on, found = {a["key"]:a["active"] for a in said["accounts"]}, {}
+    for account,r in people.links(db,tenant).items():
+        key = account.removeprefix(home()+"#")
+        # An account that was only chosen can be missing for another reason, such as a mistyped key.
+        if key != account and r["state"] == "linked" and not (r["chosen"] and key not in on):
+            found.setdefault(str(r["person"]),[]).append(on.get(key))
+    return {p:"off" if False in all_ else "gone" for p,all_ in found.items() if not any(all_)}
+
+
 class Switch(BaseModel):
     model_config = ConfigDict(extra="forbid",strict=True)
     on: bool

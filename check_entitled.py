@@ -107,6 +107,12 @@ assert "Handbook" not in kept, "a link without a sign-in lets nobody in"
 now["ties"] = [tie(ALBUM,"Guides"),tie(CHAT,policy="only at home")]; again()
 assert told(evening) == [("Sky Album rehearsal",False,["Guides"],False,0),("Star Chat",False,[],True,0)] and tasks() == before
 now["ties"] = []; again(); assert told(photos) == [("Sky Album rehearsal",True,[],False,0)] and use(photos)["groups"] == [dict(name="Everyone who can sign in",services=["Photos"])]
+# Its groups can be chosen for a group for access, but only if people sign in here with the same provider.
+from unittest.mock import patch
+outside = lambda by="sky":call("GET","/people/access",by=by)["outside"]
+now["ties"] = [tie(ALBUM,"Observers"),tie(CHAT,"Volunteers")]; again(); assert outside() == []
+for address, names in (("http://127.0.0.1/application/o/club/",["Observers","Volunteers"]),("https://login.example.org/",[])):
+    with patch("known_accounts.home",lambda:address): assert outside() == names, (address,outside())
 # A failure keeps the last answer and says so.
 now["ties"] = [tie(ALBUM,"Observers"),tie(CHAT,"Volunteers")]; again(); now["status"] = 500; again()
 assert told(photos)[0][2] == ["Observers"] and use(photos)["problem"] and token not in use(photos)["problem"]; now["status"] = 200; again(); assert not use(photos)["problem"]
