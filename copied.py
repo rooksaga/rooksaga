@@ -110,7 +110,9 @@ class Seen:
         self.numbers, self.guests, self.names = {}, {}, {}
         linked = {}
         for ref,link in self.state["link"].items():
-            linked.setdefault(link["target"],[]).append(self.state["source"][ref])
+            # What nobody needed has an answer, but no CI and sometimes no record either.
+            if link.get("target") and ref in self.state["source"]:
+                linked.setdefault(link["target"],[]).append(self.state["source"][ref])
         for key,item in self.state["item"].items():
             own = [(item["name"],item["fields"]),*((s["name"],s["fields"]) for s in linked.get(key,()))]
             called = {n.casefold() for n in (item["name"],*item.get("known_as",()),*(s["name"] for s in linked.get(key,())),*(f.get("guest_name") for _,f in own)) if n}

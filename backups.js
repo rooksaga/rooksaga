@@ -1,6 +1,6 @@
 // Which copies exist, where they end up and whether anybody tried to bring one back.
 const COPIED={machine:'Whole machine',export:'Its own export',database:'Database',files:'Files'},OFTEN=[[24,'Every day'],[168,'Every week'],[12,'Twice a day'],[1,'Every hour'],[720,'Every 30 days']]
-const COPYSAYS={proven:['Has a tested copy','good'],planned:['Has a copy, never tried','tag'],found:['Is copied, but no plan says how often','tag'],weak:['Has a copy with a weakness','bad'],gap:['No copy','bad'],'on purpose':['No copy, on purpose',''],'not needed':['Needs none','']}
+const COPYSAYS={proven:['Has a tested copy','good'],planned:['Has a copy, never tried','tag'],found:['Is copied, but no plan says how often','tag'],weak:['Has a copy with a weakness','bad'],gap:['No copy known','bad'],'on purpose':['No copy, on purpose',''],'not needed':['Needs none','']}
 async function backupsView(root,inventory,opened='',note=''){
  const message=add(root,'p',note,'good'),body=add(root,'section');message.setAttribute('role','status')
  let d;try{d=await api('/backups')}catch(e){failed(message,e);return}
@@ -32,6 +32,7 @@ async function backupsView(root,inventory,opened='',note=''){
  }
  // `p` is a saved plan, or what is known already about a new one.
  function form(box,p){
+  if(!p.record)add(box,'p','A plan makes no copy. It says what your backup tool should do, so that Rooksaga can tell you when a copy is missing.')
   const kind=choose(box,'What is copied',[['one','One CI'],['all','Everything that runs on a host']],p.group?'all':'one')
   const target=choose(box,'Which one',[['','Choose …'],...items],p.target||''),what=choose(box,'Kind of copy',Object.entries(COPIED),p.what||'machine')
   const help=add(box,'small')
@@ -86,10 +87,16 @@ async function backupsView(root,inventory,opened='',note=''){
   }),'primary')
  }
  const count=(...s)=>d.items.filter(i=>s.includes(i.status)).length,known=count('proven','planned','weak','gap','found')
- add(body,'p',known?count('proven')+' tried and fine · '+count('planned')+' with a copy, never tried · '+(count('found')?count('found')+' copied without a plan · ':'')+''+count('weak')+' with a weakness · '+count('gap')+' without a copy':'Nothing here needs a copy yet.',count('gap','weak')?'tag':'good')
+ add(body,'p',known?count('proven')+' tried and fine · '+count('planned')+' with a copy, never tried · '+(count('found')?count('found')+' copied without a plan · ':'')+''+count('weak')+' with a weakness · '+count('gap')+(d.servers.length?' without a copy':' where nothing is known'):'Nothing here needs a copy yet.',count('gap','weak')?'tag':'good')
  let open
  function start(p,make=form,title=p.record?'Change a plan':'New plan'){sidePanel(body,title,box=>make(box,p)).open()}
- if(d.manager)button(add(body,'div','','tools'),'Add a plan',()=>start({}),d.without.length||d.suggested.length?'':'primary')
+ // Nobody should type in what a server can tell.
+ for(const o of d.offers||[]){
+  const el=add(body,'article');add(el,'strong','Do you use '+o.name+'?')
+  add(el,'p','Connect it once. Then Rooksaga asks it every hour which machine was copied and when, fills in the plans for you to confirm, and gives you a task when a copy is missing.')
+  button(add(el,'div','','tools'),'Connect it',()=>show('App Store',o.id),'primary')
+ }
+ if(d.manager)button(add(body,'div','','tools'),d.servers.length?'Add a plan':'Write a plan by hand',()=>start({}),d.without.length||d.suggested.length||d.offers?.length?'':'primary')
  // What the backup servers say. The plans below say what should be.
  const belongs=(row,said,send,text)=>run(row,said,async()=>{await api('/backups/belongs',send());await again(text)})
  if(d.servers.length)add(body,'h2','What really happened')
@@ -118,11 +125,12 @@ async function backupsView(root,inventory,opened='',note=''){
  const weak=d.items.filter(i=>i.status==='weak')
  if(weak.length){add(body,'h2','With a weakness');for(const i of weak){const b=button(body,'',()=>show('Inventory','Items',i.item),'item');add(b,'strong',i.name);add(b,'small',i.said[0])}}
  if(d.without.length){
-  add(body,'h2','Without a copy')
+  add(body,'h2',d.servers.length?'Without a copy':'Nothing known yet')
+  add(body,'p',d.servers.length?'No connected server has a copy of these, and no plan names them. Programs are saved together with their machine, so they are not listed.':'Maybe these are copied already. Rooksaga only does not know it, because no backup server is connected and nobody wrote a plan.')
   for(const g of d.without){
    const el=add(body,'article');add(el,'strong',g.host?g.items.length+(g.items.length===1?' machine':' machines')+' on '+g.name:g.items.length+(g.items.length===1?' CI':' CIs'))
    add(el,'p',g.items.slice(0,8).map(i=>inventory.item[i]?.name).join(', ')+(g.items.length>8?' and '+(g.items.length-8)+' more':''))
-   if(d.manager)button(add(el,'div','','tools'),g.host?'One plan for all of them':'Add a plan',()=>start(g.host?{target:g.host,group:true}:{target:g.items[0]}))
+   if(d.manager)button(add(el,'div','','tools'),g.host&&g.items.length>1?'One plan for all of them':'Add a plan',()=>start(g.host&&g.items.length>1?{target:g.host,group:true}:{target:g.items[0]}))
    if(d.manager)button(el.lastChild,'It does not need one',()=>start(g,spare,'It does not need a copy'))
   }
  }

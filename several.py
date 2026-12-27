@@ -131,7 +131,7 @@ def routes(store, identity, connect, app):
         if "subscription.read" in app.manifest.get("capabilities",()):
             import subscribed
             subscribed.refresh(connect,user.tenant,force=True)
-        return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review them under Settings, Tools, Discovery."}
+        return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review them under Settings, App Store, Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")
     def change(body:Connection,user=Depends(identity)):

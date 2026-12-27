@@ -38,7 +38,7 @@
   },
   "Backups": {
    "title": "Backups",
-   "says": "Which copies should exist, where they are, and what a single failure would take. Rooksaga copies nothing itself."
+   "says": "Which machines are copied, where to, and when it last happened. Rooksaga makes no copies itself. It reads them from your backup server and tells you when one is missing."
   },
   "Locations": {
    "title": "Locations",

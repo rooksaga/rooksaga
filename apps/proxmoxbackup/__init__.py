@@ -23,7 +23,8 @@ conflict, save_key, pause, forget = web.conflict, web.save_key, web.pause, web.f
 
 
 def validate(values):
-    settings = web.validate(values)
+    # Copied from the server, both often come with the quotes around them. Neither can hold one.
+    settings = web.validate(dict(values,**{k:values[k].strip().strip("\"'“”‘’") for k in ("token","secret")}))
     if not re.fullmatch(r"[^\s@!:]+@[A-Za-z0-9._-]+![A-Za-z0-9._-]+",settings["token"]) or ":" in settings["secret"]:
         raise ValueError()
     return settings
