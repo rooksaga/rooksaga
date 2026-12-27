@@ -87,6 +87,10 @@ diary, sky = (save("item",name=n,category="Application instance") for n in ("dia
 d = call("GET","/backups"); listed = {i for g in d["without"] for i in g["items"]}; assert notes in listed and gallery in listed and not {diary,sky} & {*listed,*(i["item"] for i in d["items"])}
 assert d["offers"] == [dict(id="proxmoxbackup",name="Proxmox Backup Server")] and call("GET","/backups",by="visitor")["offers"] == [] and texts(diary) == ["It is saved together with notes, and no copy of notes is known."]
 
+# Somebody once said "I do not need it" about a device. Such an answer has no CI and no record, and must not stop a page.
+with connect() as db:
+    db.execute("INSERT INTO inventory_revision(tenant,kind,ref,body,actor) VALUES (%s,'link',%s,%s,'guide')",(tenant,uuid4().hex,json.dumps(dict(target="",action="skip",reason="Not ours"))))
+
 # The connection: only the administrator, only the right token, and no key comes back.
 store("install"); entry = dict(endpoint=address,cluster="dome",token="reader@pbs!inventory",secret=secret,open=True)
 store("connect",403,"visitor",**entry); store("connect",422,**dict(entry,token="reader")); store("connect",422,**dict(entry,token="reader@pbs!inventory:x"))
