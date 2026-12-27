@@ -1625,7 +1625,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const kept=life(o)
    const next=select(state,'New state',[['','Choose …'],...(d.care?Object.keys(d.care.states):['planned','active','retired']).filter(k=>k!==kept||dated(k)).map(k=>[k,(d.care?.states[k]?.label||word(k))+(k===kept?' · new date':'')])])
    add(state,'small','Does somebody only work on it? Then it stays as it is, and you plan an outage.');button(add(state,'div','','tools'),'Plan an outage',()=>{panel.box.close();windowForm(root,d,{items:[{item:id,name:o.name}]},n=>go(page,n))},'quiet')
-   const affected=add(state,'div'),again=add(state,'div');let anyway=null,leaving=null
+   const affected=add(state,'div'),again=add(state,'div');let shown=false,leaving=null
    const until=input(again,'Look again on');until.type='date'
    const party=select(again,'Who looks again',[['','Choose'],...Object.values(who).filter(x=>x.active).map(x=>[x.id,x.name])])
    if(o.life?.party&&who[o.life.party]?.active)party.value=o.life.party
@@ -1634,7 +1634,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     again.hidden=!dated(next.value);if(!next.value)return
     if(d.care)add(affected,'p',d.care.states[next.value].meaning)
     if(!again.hidden)until.value=measure.dayIn({archived:365}[next.value]||90)
-    anyway=null
+    shown=false
     const coming=next.value==='active'&&['dormant','archived','retired'].includes(kept)
     if(!coming&&next.value!=='retired')return
     const other=!coming&&d.called?.[id]
@@ -1649,10 +1649,9 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
      place.replaceChildren()
      if(coming){for(const t of r.back)add(place,'p',t,'tag');return}
      if(r.points.length){
-      add(place,'strong','Finish this first')
+      shown=true;add(place,'strong','Still open. It is retired anyway:')
       for(const p of r.points){const row=add(place,'p',p.text+' ');if(p.item)button(row,'Open',()=>show('Inventory','Items',p.item));else if(p.page)button(row,'Open',()=>show('Inventory',p.page,p.record))}
-      add(place,'small','Each point disappears by itself when it is done and the source was read again.')
-      const line=add(place,'label','','tick');anyway=add(line,'input');anyway.type='checkbox';add(line,'span','They stay on purpose. My reason below says why.')
+      add(place,'small','It stays written on the page of the CI, so that nobody forgets it.')
      }else add(place,'p','Nothing that is known here stands against it.','good')
      const later=add(place,'details');add(later,'summary','Afterwards');for(const t of r.after)add(later,'p',t)
     }).catch(e=>{leaving=null;if(place.isConnected){place.replaceChildren();add(place,'p',e.message)}})
@@ -1660,7 +1659,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const why=input(state,'Reason for the change')
    state.ontoggle=()=>{if(state.open&&!affected.children.length)next.onchange()}
    again.hidden=!dated(next.value)
-   save(state,'Change state',()=>missing([next,why])?null:({kind:'item',action:'life',ref:id,life:next.value,reason:why.value,...(anyway?.checked?{anyway:true}:{}),...(dated(next.value)?{until:until.value,party:party.value}:{})}))
+   save(state,'Change state',()=>missing([next,why])?null:({kind:'item',action:'life',ref:id,life:next.value,reason:why.value,...(next.value==='retired'&&shown?{anyway:true}:{}),...(dated(next.value)?{until:until.value,party:party.value}:{})}))
   }
   if(admin&&o.plan&&life(o)!=='retired'){
    const care=fold(box,'Use and care')
