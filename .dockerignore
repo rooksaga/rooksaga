@@ -10,6 +10,9 @@
 !oidc_plugin.py
 !sign_in_check.py
 !sessions.py
+!refused.py
+!policy.py
+!requirements.txt
 
 !003.sql
 !integrations.py

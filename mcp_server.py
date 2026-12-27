@@ -38,6 +38,7 @@ import noted
 import operate
 import questions
 import reading
+import refused
 import live
 import lookup
 import personal
@@ -46,7 +47,7 @@ import locations
 import together
 import ways
 import words
-from agents import PROFILES, resolve, switched_on
+from agents import PROFILES, over, resolve, switched_on
 from auth import Principal
 from inventory import snapshot
 
@@ -674,6 +675,9 @@ class Endpoint:
         kind, _, token = headers.get("authorization","").partition(" ")
         caller = await run_in_threadpool(resolve,self.connect,token.strip(),settings) if kind.lower() == "bearer" else None
         if caller is None:
+            # Without a key a program only asks where to sign in, and one that ran out is renewed. Neither is worth a line.
+            if token.strip() and not await run_in_threadpool(over,self.connect,token.strip()):
+                await run_in_threadpool(refused.note,self.connect,"assistant")
             where = f' resource_metadata="{origin()}{METADATA}"' if origin() and (settings.get("issuer") or personal.direct(settings)) else ""
             return await say(401,"Access refused",**{"WWW-Authenticate":"Bearer"+where})
         scope["rooksaga.caller"] = caller

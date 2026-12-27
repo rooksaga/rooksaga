@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 import connecting
+import refused
 import sessions
 from groups import decide, remember
 from personal import end_keys
@@ -256,11 +257,13 @@ def oidc_plugin(app, connect):
             sub, name, until = account(claims, cfg)
         except Exception:
             request.session.clear()
+            await run_in_threadpool(refused.note, connect, "provider", cfg.tenant)
             raise HTTPException(401, "Sign-in failed. Restart at /auth/login") from None
         # The provider has answered for this browser, so its earlier session ends in any case.
         await run_in_threadpool(leave, request)
         user = await run_in_threadpool(admit, sub, name, until, claims.get("groups"))
         if user.role is None and not recovery(user):
+            await run_in_threadpool(refused.note, connect, "group", cfg.tenant, name)
             raise HTTPException(403, "Required group missing")
         key = await run_in_threadpool(sessions.create, connect, user, settings)
         # Back to the assistant only for the person who allowed it, and only to the address that was checked then.

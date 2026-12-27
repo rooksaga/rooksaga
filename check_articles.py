@@ -15,6 +15,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:editor",APP_STORE_T
                                           "role":"agent" if n=="helper" else "reviewer"}
                                       for n in ("editor","guest","reader","helper")}))
 from api import app
+from articles import render
 client=TestClient(app)
 url="/knowledge/articles"
 headers={"X-Rooksaga":"1"}
@@ -60,6 +61,8 @@ steps=where("1. Open it\n2. Wait\n   a bit\n\n   more\n\n| a |\n|---|\n| b |\n")
 assert steps == [dict(start=0,end=5,indent=0,points=[dict(start=0,end=1,indent=3),dict(start=1,end=5,indent=3)]),dict(start=6,end=9,indent=0,points=[])], steps
 assert len(where("```\n\nno place in here\n\n```\n\n> said\n\n---\n## End")) == 4
 assert "<script>" not in html and "<table>" in html and "<strong>" in html
+# A column on the right says so without a style of its own, which a browser would refuse (policy.py).
+assert "style=" not in (sided:=render("| Part | Count |\n|---|---:|\n| Lens | 2 |")[0]) and sided.count('data-side="right"')==2
 save()
 path=url+"/"+draft["article"]
 assert not published() and client.get(path).status_code==404

@@ -43,6 +43,9 @@ def render(markdown):
     tokens = MD.parse(markdown)
     images = set()
     for block in tokens:
+        # A page takes no styles from a text (policy.py), so a column says its side in words that look.css knows.
+        if side := re.fullmatch(r"text-align:(left|center|right)",str(block.attrs.pop("style",""))):
+            block.attrSet("data-side",side[1])
         for token in block.children or []:
             if token.type == "image":
                 src = token.attrGet("src") or ""

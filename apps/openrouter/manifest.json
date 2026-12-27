@@ -7,8 +7,8 @@
   "capabilities": [
     "text.generate"
   ],
-  "description": "Try a language model with a fictional astronomy club question.",
-  "access": "Contacts openrouter.ai. Only the sample and model are sent for generation. If an administrator asks for it on a contract, the balance of the account is read once a day.",
+  "description": "A language model that suggests questions, links and drafts, and explains log messages.",
+  "access": "Contacts openrouter.ai. A text is sent only when somebody asks for it, and it holds what this one step needs: an article, an answer, names of CIs and applications, or filtered log messages. Before an article or log messages are sent, you see the exact text. What stands in an article goes with it, also a name or an address. The model that you choose may belong to another company, with rules of its own about what it keeps. If an administrator asks for it on a contract, the balance of the account is read once a day.",
   "fields": [
     {
       "name": "model",

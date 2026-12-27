@@ -73,6 +73,8 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         me = client.get("/auth/me")
         found = me.json()
         assert found.pop("person")["name"] == "guide"
+        # The wrong passwords below are many at once, and an administrator is told (check_refused.py).
+        found.pop("refused",None)
         assert found == dict(mode="basic", name="guide", subject="guide", role="administrator", until=None, people=True)
         assert client.get("/auth/me", auth=("guide", "wrong")).status_code == 401
         assert client.get("/auth/login").status_code == 404

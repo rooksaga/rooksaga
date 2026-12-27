@@ -6,6 +6,8 @@ import vault
 from auth import install_auth, role
 from emergency import PAGE as EMERGENCY
 from sessions import register_sessions
+from refused import register_refused
+from policy import POLICY
 from sign_in_check import register_check
 from integrations import register
 from inventory import register_inventory
@@ -110,6 +112,7 @@ def locked(request, why):
 
 register_check(app, identity, connect)
 register_sessions(app, identity, connect)
+register_refused(app, identity, connect)
 register_graph(app,identity,connect)
 # Before the App Store, whose general address would take the connection form of this app.
 register_logs(app, identity, connect)
@@ -205,6 +208,8 @@ async def restrict(request, call_next):
     result.headers["Referrer-Policy"] = "no-referrer"
     result.headers["Cache-Control"] = "no-store"
     result.headers["X-Frame-Options"] = "DENY"
+    result.headers["X-Content-Type-Options"] = "nosniff"
+    result.headers["Content-Security-Policy"] = POLICY
     # An open page notices an update by this and loads the new version.
     result.headers["X-Rooksaga-Revision"] = os.getenv("BUILD_REVISION", "local")
     return result

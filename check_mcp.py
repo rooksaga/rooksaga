@@ -118,6 +118,9 @@ async def main():
             assert (await rpc(client,bad,"tools/list")).status_code == 401
         refused = await client.post("/mcp",auth=basic,json={})
         assert refused.status_code == 401 and refused.headers["www-authenticate"] == "Bearer"
+        # An administrator can see that somebody tried (refused.py).
+        with connect() as db:
+            assert db.execute("SELECT 1 FROM integration_event WHERE tenant=%s AND app_id='refused' AND settings->>'way'='assistant'",(tenant,)).fetchone()
         assert (await client.get("/mcp",headers={"Authorization":"Bearer "+one["token"]})).status_code == 405
         assert (await rpc(client,one["token"],"tools/list",headers={"Origin":"https://evil.example.org"})).status_code == 403
         # The token opens no page and no other address, and those still need their own header.

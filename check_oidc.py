@@ -83,6 +83,11 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     assert page.status_code == 401 and "Signing in did not work" in page.text and "<script" not in page.text and "/look.css" not in page.text
     assert client.get("/auth/callback?code=missing&state=unknown").json()["detail"].startswith("Sign-in failed")
     assert sign_in(groups=[]).status_code == 403
+    # Who has no group is written down with the name that the provider confirmed. A wrong answer has no name.
+    from api import connect
+    with connect() as db:
+        noted = {r["settings"]["way"]:r["settings"]["who"] for r in db.execute("SELECT settings FROM integration_event WHERE app_id='refused' AND tenant=%s",(os.environ["OIDC_TENANT"],))}
+    assert (noted["provider"],noted["group"]) == ("","Sky"), noted
     assert sign_in(aud="other").status_code == 401
     assert sign_in(nonce="other").status_code == 401
     assert sign_in().status_code == 303
