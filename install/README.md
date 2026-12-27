@@ -144,6 +144,8 @@ All of them are optional and stand in `.env`.
 
 Rooksaga runs in a container with a small network of its own. It reaches your other machines through the server, and they see the address of the server.
 
+If a tool does not answer, open it in the App Store and press the button under **Can Rooksaga reach it?**. It tries the name, the port and the answer, one after the other, and says which one does not work and what to do.
+
 - For a tool on the same server, enter the address of the server and not `localhost`. Inside the container `localhost` is the container itself.
 - Names that end in `.local` do not work in a container. Use the address, or a name from your DNS server.
 - If a firewall is in between, allow the address of the server.

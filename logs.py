@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from apps import loki, openrouter
 from integrations import current, manager
+import reach
 from usage import Meter
 import veil
 
@@ -161,11 +162,13 @@ def register_logs(app, identity, connect):
             raw.extend(part)
             if len(raw) > 4000:
                 raise HTTPException(413,"Connection form too large.")
+        values = None
         try:
             values = json.loads(raw)
             settings, revision = loki.validate(values), int(values["revision"])
         except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
-            raise HTTPException(422,loki.WRONG) from None
+            here = re.fullmatch(r"\s*https?://(?:"+reach.HERE.pattern+r")(?::[0-9]+)?/?\s*",str(values.get("endpoint")),re.I) if isinstance(values,dict) else None
+            raise HTTPException(422,reach.LOCAL if here else loki.WRONG) from None
         return await run_in_threadpool(save,user,revision,settings)
 
     class Containers(BaseModel):
@@ -211,7 +214,7 @@ def register_logs(app, identity, connect):
         except httpx.HTTPStatusError as exc:
             raise HTTPException(502,f"The log server answered with HTTP {exc.response.status_code}. Nothing was saved.") from None
         except (httpx.HTTPError,OSError):
-            raise HTTPException(502,"The log server did not answer. Check the address and the firewall. Nothing was saved.") from None
+            raise HTTPException(502,reach.why(loki,settings,"The log server did not answer. Check the address and the firewall.")+" Nothing was saved.") from None
         except (ValueError,TypeError,KeyError,RecursionError):
             raise HTTPException(502,"This address does not answer like a Loki log server. Nothing was saved.") from None
         with connect() as db:

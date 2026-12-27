@@ -42,6 +42,8 @@ NUMBERS = {WHO,SINCE,NAME,PLACE,LAYERS,STARTED,BRIDGE,KIND,CARD,STATE,*(n for ro
 TABLES = (KIND,CARD,STATE)
 ETHERNET, UP, SWITCHES, MOST, CARDS = 6, 1, 2, 2000, 8
 
+# Asked over UDP, where a closed way looks like silence.
+UDP = 161
 SILENT = ("The device does not answer. Check the address, that SNMP is switched on in the device, and that a firewall lets UDP port 161 through.")
 SILENT_2 = SILENT+" With version 2 a wrong password looks the same."
 REFUSED = ("The device refused the sign-in. Check the user name and both passwords, and that the device uses SHA and AES for this user. "
