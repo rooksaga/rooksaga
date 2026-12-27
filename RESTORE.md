@@ -8,7 +8,9 @@ The name of the file says which version made it. Install this version or a newer
 
 ## 2. Prepare an empty installation
 
-Copy `compose.release.yaml`, `restore.sh` and `emergency.sh` into an empty folder. Make new passwords for the database. The old ones are not needed.
+**With the one file from [install/](install/README.md):** put `compose.yaml`, `restore.sh` and `emergency.sh` into an empty folder. There is nothing else to prepare, so go on with step 3. An account with a password is in no backup: after the start, the setup page asks for a new one.
+
+**With `compose.release.yaml`:** copy it, `restore.sh` and `emergency.sh` into an empty folder. Make new passwords for the database. The old ones are not needed.
 
     mkdir -m 700 secrets
     openssl rand -hex 32 | tr -d '\n' > secrets/db_password
@@ -28,7 +30,7 @@ It asks for the recovery key, puts everything back and compares the rows with wh
 
     docker compose -f compose.release.yaml up -d --no-build
 
-Sign in, open an article with a picture, and check one connected app under Settings, App Store. If the address of Rooksaga changed, change `OIDC_ORIGIN` in `.env` and the address at your access provider.
+With the one file it is `docker compose up -d`. Sign in, open an article with a picture, and check one connected app under Settings, App Store. If the address of Rooksaga changed, change `OIDC_ORIGIN` in `.env` and the address at your access provider.
 
 ## A backup without encryption
 

@@ -57,6 +57,25 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  # Only to bring a backup back into a new installation. restore.sh starts it, and it never runs beside the application.
+  restore:
+    <<: *small
+    profiles: [restore]
+    image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
+    command: ["python", "rescue.py"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - app_private:/var/lib/muninn-private
+      - app_key:/var/lib/rooksaga-key
+      - start_db:/run/start/db:ro
+      - start_app:/run/start/app:ro
+      - ${ROOKSAGA_RESTORE:-./restore}:/restore
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD_FILE: /run/start/db/db_password
+      APP_DB_PASSWORD_FILE: /run/start/app/app_password
   app:
     <<: *small
     image: ${ROOKSAGA_IMAGE:-ghcr.io/rooksaga/rooksaga:develop}
@@ -91,6 +110,12 @@ services:
       OIDC_EDITOR_GROUP: ${OIDC_EDITOR_GROUP:-}
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
       OIDC_AGENT_GROUP: ${OIDC_AGENT_GROUP:-}
+      # Only for the apps that say so on their page in the App Store.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      NODE64_URL: ${NODE64_URL:-}
+      NODE64_MCP_TOKEN: ${NODE64_MCP_TOKEN:-}
+      KNOWLEDGE_AGENT: ${KNOWLEDGE_AGENT:-}
+      GRAPH_AGENTS: ${GRAPH_AGENTS:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -124,4 +124,5 @@ Rooksaga runs in a container with a small network of its own. It reaches your ot
 
 - **Forgot the password?** `docker compose exec app python local_accounts.py` sets a new one.
 - **https:** without it others in your network could read your password. Put a reverse proxy such as Caddy in front before you use Rooksaga every day.
+- **Backup:** Settings, Backup in Rooksaga. [RESTORE.md](../RESTORE.md) says how it comes back on another server.
 - **Stop:** `docker compose down` keeps everything. `docker compose down -v` deletes everything Rooksaga knows.

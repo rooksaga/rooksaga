@@ -16,7 +16,7 @@ up() {
   dc logs --tail 30; fail "it is not ready"
 }
 status() { curl --max-time 8 -s -o "$work/page" -w '%{http_code}' "$@"; }
-cp "$here/install/compose.yaml" "$work/"
+cp "$here/install/compose.yaml" "$here/restore.sh" "$work/"
 up
 [ "$(status -L "$at/")" = 200 ] && grep -q "Set up Rooksaga" "$work/page" || fail "the first page is not the setup"
 code=$(dc logs --no-log-prefix app | sed -n 's/.*enter this code: //p' | tail -1); [ ${#code} = 14 ] || fail "the log shows no code"
@@ -37,7 +37,15 @@ was=$(password); dc down >/dev/null 2>&1; up; [ "$(password)" = "$was" ] || fail
 curl -fsS -b "$work/cookies" "$at/auth/me" | grep -q '"name":"Sky"' || fail "the account is gone after a new start"
 [ "$(status "$at/setup")" = 404 ] && [ "$(setup "$code")" = 404 ] || fail "the setup is open again"
 dc logs --no-log-prefix --since 1m app | grep -q "enter this code" && fail "it shows a code although there is an account"
-dc down -v >/dev/null 2>&1
+# A backup comes back into an empty installation, with restore.sh and the same file. The account with a password is in no backup.
+ask() { curl --max-time 30 -fsS -b "$work/cookies" -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' "$@"; }
+ask -d '{"way":"open"}' "$at/settings/backup/way" >/dev/null && ask "$at/settings/backup/file" > "$work/open.tar.gz" || fail "it makes no backup"
+places() { dc exec -T db psql -U postgres -Atc "SELECT count(*) FROM schema_versions" -c "SELECT string_agg(DISTINCT action,',') FROM rescue_event WHERE action='way'"; dc exec -T db pg_dump -U postgres --data-only -t inventory_revision postgres | grep -c "Garden club"; }
+had=$(places); dc down -v >/dev/null 2>&1
+(cd "$work" && COMPOSE_PROJECT_NAME=rooksaga-install bash restore.sh "$work/open.tar.gz" </dev/null) >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "the backup does not come back"; }
+up; [ "$(places)" = "$had" ] || fail "something is missing after the restore"
+[ "$(status "$at/setup")" = 200 ] || fail "nobody can make a new account after the restore"
+rm -f "$work/.env"; dc down -v >/dev/null 2>&1
 # With an access provider in .env there is no setup page at all.
 cat > "$work/.env" <<'S'
 AUTH_PLUGIN=oidc
