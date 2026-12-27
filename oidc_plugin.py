@@ -221,7 +221,10 @@ def oidc_plugin(app, connect):
             elif not recovery(user):
                 # Whoever does not get in any more has no assistants here either.
                 end_keys(db, cfg.tenant, user.subject, user.subject)
-            return user
+        # It is decided. This only says which services somebody sees first.
+        from entitled import belongs
+        belongs(connect, cfg.tenant, user.subject, claim if role not in (None, "agent") else None)
+        return user
 
     async def still(renewal, subject):
         """Asks the provider whether this person may still come in, and with which groups. Gives the next renewal,

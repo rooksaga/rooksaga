@@ -17,7 +17,7 @@
   },
   "entitled": {
     "allow": "Read which groups may open an application",
-    "about": "Once a day Rooksaga reads which groups an application lets in, and shows them on the business service that needs it. Nobody has to approve them. The role in Authentik needs one more permission for it, “Can view Policy Binding”. If an application lets in single people, Authentik sends their names as well. Rooksaga drops them at once and keeps only how many they are."
+    "about": "Once a day Rooksaga reads which groups an application lets in, and shows them on the business service that needs it. Nobody has to approve them. The role in Authentik needs one more permission for it, “Can view Policy Binding”. If an application lets in single people, Authentik sends their names as well. Rooksaga drops them at once and keeps only how many they are. It also remembers in which of these groups somebody is who signs in, only to put their services first."
   },
   "fields": [],
   "setup": "An extra: everything else works without it. Create an account in Authentik that may only view applications, as the steps on this page explain. Then enter the address, a short name and its token.",

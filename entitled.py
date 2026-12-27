@@ -5,6 +5,7 @@ that on. The decision was made there, so it counts here at once and nobody is as
 writes it down on the page of the service.
 
 Who may use something does not always use it, so nothing here says that somebody did. People from a sign-in are only counted."""
+import logging
 import os
 import re
 from uuid import UUID
@@ -22,8 +23,11 @@ from known_accounts import Switch, ask, chosen
 from signins import door
 from websites import host
 
+log = logging.getLogger("rooksaga.entitled")
 ASKED = {}
 MOST = 20
+# Whoever did not sign in for so long is forgotten here.
+KEPT_DAYS = 30
 SERVICES = {"Business service","service-offering"}
 # On the way from a service to its applications. What stands behind a technical service or another application serves that one, and not the people.
 ONWARD = SERVICES | {"Delivery"}
@@ -66,6 +70,31 @@ def refresh(connect, tenant, force=False):
 def tick(connect):
     if tenant := os.getenv("APP_STORE_TENANT"):
         refresh(connect,tenant)
+        with connect() as db:
+            db.execute("DELETE FROM signin_member WHERE tenant=%s AND recorded_at<now()-make_interval(days=>%s)",(tenant,KEPT_DAYS))
+
+
+def belongs(connect, tenant, account, claim):
+    """Called after the sign-in was decided. Of the groups that the provider sends, only those are kept that open an application here,
+    and only the latest answer. It gives no right, and an error here never keeps anybody out."""
+    try:
+        with connect() as db:
+            sent = {people.shown(g).casefold() for g in claim if isinstance(g,str)} if isinstance(claim,list) else set()
+            kept = [g for g in named(db,tenant) if g.casefold() in sent] if sent else []
+            if kept:
+                db.execute("""INSERT INTO signin_member(tenant,account,groups) VALUES (%s,%s,%s)
+                    ON CONFLICT (tenant,account) DO UPDATE SET groups=excluded.groups,recorded_at=now()""",(tenant,account,kept))
+            else:
+                db.execute("DELETE FROM signin_member WHERE tenant=%s AND account=%s",(tenant,account))
+    except Exception as exc:
+        log.warning("The groups of a sign-in were not kept: %s",type(exc).__name__)
+
+
+def own_groups(db, tenant, account):
+    """For this person alone. What is not read any more does not count any more either."""
+    row = db.execute("SELECT groups FROM signin_member WHERE tenant=%s AND account=%s",(tenant,account)).fetchone()
+    known = set(named(db,tenant)) if row else set()
+    return [g for g in row["groups"] if g in known] if row else []
 
 
 def readings(db, tenant):
@@ -165,12 +194,13 @@ class Who:
         return self.reach({k for ref in refs if ref in self.state["item"] and not unused(self.state,ref) for k in (ref,*(a["item"] for a in impact(self.state,ref)["affected"]))})
 
     def mine(self, db, user):
-        """The services that this person may use, as far as their groups are recorded here. It only puts them first and never hides the others."""
+        """The services that this person may use, as far as their groups are known here. It only puts them first and never hides the others."""
         from groups import latest_roles
         person = people.person_of(db,user)
         ids = {k for k,e in self.entries.items() if e["kind"] == "group" and e["active"] and person and str(person["id"]) in map(str,e["members"])}
         ids |= {str(g) for g in (latest_roles(db,user.tenant).get(user.subject) or {"groups":()})["groups"]}
         outside = {people.shown(e["external"]).casefold() for k,e in self.entries.items() if k in ids and e["external"]}
+        outside |= {g.casefold() for g in own_groups(db,user.tenant,user.subject)}
         def fits(own):
             said = own["said"]
             return any(r["everyone"] or outside & {g.casefold() for g in r["groups"]} for r in own["read"]) or bool(said) and (said["everyone"] or any(g["id"] in ids for g in said["groups"]))
@@ -239,6 +269,7 @@ def register_entitled(app, identity, connect):
                 chosen(db,user,key,"entitled",c)
                 if not c.on:
                     db.execute("DELETE FROM signin_group WHERE tenant=%s AND source=%s",(user.tenant,key))
+                    db.execute("DELETE FROM signin_member WHERE tenant=%s",(user.tenant,))
             if not c.on:
                 return {"message":"Saved. The groups that were read are deleted here. What people wrote down stays."}
             refresh(connect,user.tenant,force=True)

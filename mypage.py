@@ -61,6 +61,7 @@ def register_mypage(app, identity, connect):
     @app.get("/me")
     def show(request:Request,user=Depends(identity)):
         from articles import directory
+        from entitled import own_groups
         from groups import latest_roles
         from tasks import members
         provider = os.getenv("AUTH_PLUGIN","basic") == "oidc"
@@ -69,6 +70,7 @@ def register_mypage(app, identity, connect):
             link = people.links(db,user.tenant).get(user.subject)
             mine = [e for e in entries.values() if me and e["kind"] == "group" and str(me["id"]) in members(entries,str(e["id"]))]
             role = latest_roles(db,user.tenant).get(user.subject)
+            opens = own_groups(db,user.tenant,user.subject) if provider else []
             own = sessions.of_person(db,user,request.cookies.get(sessions.COOKIE)) if provider else []
         host = None
         if provider:
@@ -78,7 +80,7 @@ def register_mypage(app, identity, connect):
                     person=me and dict(id=me["id"],name=me["name"]),
                     groups=sorted((dict(name=e["name"],purposes=e["purposes"]) for e in mine),key=lambda g:g["name"].casefold()),
                     access=[entries[str(g)]["name"] for g in role["groups"] if str(g) in entries] if role else [],
-                    from_sign_in=bool(role and role["base"]),sessions=own)
+                    from_sign_in=bool(role and role["base"]),opens=opens,sessions=own)
 
     @app.post("/me/preferences")
     def save(c:Choices,user=Depends(identity)):

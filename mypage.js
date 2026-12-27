@@ -23,6 +23,7 @@ async function myPage(root,note=''){
  if(d.provider){
   add(sign,'p','Connected account: '+d.account+' at '+d.provider+(d.since?', known here since '+time(d.since):'')+'.')
   if(profile?.until)add(sign,'p','Signed in until '+clock(profile.until)+'. After that '+d.provider+' is asked again, and your groups there count again.')
+  if(d.opens.length)add(sign,'p','Your groups at '+d.provider+' that open something here: '+d.opens.join(', ')+'. They only put your services first when you report that something does not work.')
   const others=d.sessions.filter(s=>!s.you)
   add(sign,'p',others.length?'Also signed in in '+others.length+' other '+(others.length===1?'browser':'browsers')+', latest since '+time(others[0].since)+'.':'You are signed in only here.')
   const row=add(sign,'div','','tools')

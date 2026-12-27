@@ -143,6 +143,20 @@ with connect() as db:
 with connect() as db: db.execute("INSERT INTO account_link(tenant,account,name,state,person,actor) VALUES (%s,'visitor','Visitor','linked',%s,'sky')",(tenant,person))
 seen = call("POST","/incidents/look",dict(said=""),by="visitor")["services"]; assert {s["name"]:s["mine"] for s in seen} == {"Photos":False,"Friday evening":False,"Club room screen":True}, seen
 
+# With the groups from the sign-in, the services behind them come first as well. Nobody else gets anything by it.
+from entitled import belongs
+order = lambda by:{s["name"] for s in call("POST","/incidents/look",dict(said=""),by=by)["services"] if s["mine"]}
+with patch("known_accounts.home",lambda:"http://127.0.0.1/application/o/club/"):
+    before = [call("GET","/auth/me",by=b)["role"] for b in ("visitor","sky")]; belongs(connect,tenant,"visitor",["observers","Choir"])
+    assert order("visitor") >= {"Photos","Friday evening","Club room screen"} and "Photos" not in order("sky") and [call("GET","/auth/me",by=b)["role"] for b in ("visitor","sky")] == before, order("visitor")
+    with connect() as db:
+        assert db.execute("SELECT groups FROM signin_member WHERE tenant=%s",(tenant,)).fetchone()["groups"] == ["Observers"]
+        db.execute("UPDATE signin_member SET recorded_at=now()-interval '31 days' WHERE tenant=%s",(tenant,))
+    from entitled import tick
+    tick(connect); assert order("visitor") == {"Club room screen"}, "after 30 days without a sign-in it is forgotten"
+    for odd in (None,"Observers",[7,None],[]): belongs(connect,tenant,"visitor",odd); assert order("visitor") == {"Club room screen"}, odd
+    belongs(connect,tenant,"visitor",["Observers"])
+
 # A connection from before there was a place for it counts, until somebody writes it down there.
 def old(target, party):
     with connect() as db: db.execute("INSERT INTO graph_revision(tenant,id,revision,body,actor) VALUES (%s,%s,1,%s,'river')",(tenant,uuid4(),Jsonb(dict(type="relationship",name="consumes",kind="",source="directory:"+party,target="item:"+target,role="",binding="",
@@ -160,5 +174,5 @@ assert use(photos)["offers"] == [offer], (use(photos)["offers"],offer)
 
 # Off again: what was read is gone, and what a person wrote stays.
 assert "deleted" in store("entitled",on=False)["message"]; assert told(photos) == [] and use(wifi)["own"]["said"]
-with connect() as db: assert not db.execute("SELECT 1 FROM signin_group WHERE tenant=%s",(tenant,)).fetchone()
+with connect() as db: assert not db.execute("SELECT 1 FROM signin_group WHERE tenant=%s UNION ALL SELECT 1 FROM signin_member WHERE tenant=%s",(tenant,tenant)).fetchone()
 server.shutdown(); print("PASS entitled")

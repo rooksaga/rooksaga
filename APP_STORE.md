@@ -977,7 +977,9 @@ file) and switch on “Read which groups may open an application” in the app. 
 then reads what Authentik calls bindings: which groups, people and rules an application lets in.
 It keeps the names of the groups, the number of single people, and whether other rules count.
 The names of people come with the answer, and Rooksaga drops them at once. The groups stand on
-the business service that needs the application, and nobody has to approve them. An application
+the business service that needs the application, and nobody has to approve them. When somebody
+signs in, Rooksaga also remembers which of these groups they are in. It only puts their services
+first when they report that something does not work. Other groups are not kept. An application
 without a binding is open to everybody who can sign in, and the page says so. The list
 “Application entitlements” in Authentik is something else: it means rights inside of one
 application, and Rooksaga does not read it.
