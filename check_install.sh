@@ -30,9 +30,9 @@ curl -fsS -b "$work/cookies" "$at/auth/me" | grep -q '"role":"administrator"' ||
 for _ in $(seq 20); do [ "$(helper)" = "exited 0" ] && break; sleep 1; done; [ "$(helper)" = "exited 0" ] || fail "the helper is still there although somebody uses the installation"
 # Nothing secret in the logs, the settings of the containers or the folder.
 password() { dc exec -T app cat /run/start/app_password; }
-for s in "$word" "$(password)"; do if dc logs 2>&1 | grep -qF "$s"; then fail "a password stands in the log"; fi; done
-for id in $(dc ps -aq); do if docker inspect "$id" | grep -qF "$(password)"; then fail "a password stands in the settings of a container"; fi; done
-if dc exec -T app sh -c 'ls /run/start' | grep -q db_password; then fail "the application holds the password of the database owner"; fi
+for s in "$word" "$(password)"; do if dc logs 2>&1 | grep -F "$s" >/dev/null; then fail "a password stands in the log"; fi; done
+for id in $(dc ps -aq); do if docker inspect "$id" | grep -F "$(password)" >/dev/null; then fail "a password stands in the settings of a container"; fi; done
+if dc exec -T app sh -c 'ls /run/start' | grep db_password >/dev/null; then fail "the application holds the password of the database owner"; fi
 dc exec -T app sh -ec '[ "$(id -u)" != 0 ] && grep -q "^CapEff:.0*$" /proc/1/status && grep -q "^NoNewPrivs:.1$" /proc/1/status' || fail "it has a special right"
 for part in app db; do [ "$(docker inspect "$(dc ps -q $part)" --format '{{.HostConfig.Privileged}} {{.HostConfig.NetworkMode}}')" = "false rooksaga-install_default" ] || fail "$part uses the network of the server"; done
 # A new start and an update keep everything, and the setup stays closed.
@@ -40,7 +40,7 @@ was=$(password); dc down >/dev/null 2>&1; up; [ "$(password)" = "$was" ] || fail
 curl -fsS -b "$work/cookies" "$at/auth/me" | grep -q '"name":"Sky"' || fail "the account is gone after a new start"
 cp "$work/cookies" "$work/kept"
 [ "$(status "$at/setup")" = 404 ] && [ "$(setup "$code")" = 404 ] || fail "the setup is open again"
-dc logs --no-log-prefix --since 1m app | grep -q "enter this code" && fail "it shows a code although there is an account"
+dc logs --no-log-prefix --since 1m app | grep "enter this code" >/dev/null && fail "it shows a code although there is an account"
 # A backup comes back into an empty installation, with restore.sh and the same file. The account with a password is in no backup.
 ask() { curl --max-time 30 -fsS -b "$work/kept" -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' "$@"; }
 ask -d '{"way":"open"}' "$at/settings/backup/way" >/dev/null && ask "$at/settings/backup/file" > "$work/open.tar.gz" || fail "it makes no backup"
@@ -88,7 +88,7 @@ docker run --rm -i --entrypoint age "$ROOKSAGA_IMAGE" -r "$public" < "$work/with
 head -c 3000 "$work/new.tar.age" > "$work/half.tar.age"
 key_files() { dc exec -T app sh -c 'cat /var/lib/rooksaga-key/* 2>/dev/null | sha256sum; ls -A /var/lib/muninn-private /var/lib/rooksaga-handover'; }
 before=$(key_files)
-brings "$work/new.tar.age" "$wrong"; [ "$(says state)" = failed ] && says text | grep -q "does not open" || fail "a wrong key has no message of its own"
+brings "$work/new.tar.age" "$wrong"; [ "$(says state)" = failed ] && says text | grep "does not open" >/dev/null || fail "a wrong key has no message of its own"
 brings "$work/half.tar.age" "$key"; [ "$(says state)" = failed ] || fail "half a file came back"
 [ "$(key_files)" = "$before" ] && [ "$(status "$at/setup/new")" = 200 ] && [ "$(helper)" = "running 0" ] || fail "a restore that failed left something behind"
 brings "$work/new.tar.age" "$key"; [ "$(says state)" = done ] || { cat "$work/page"; fail "the backup does not come back in the browser"; }
@@ -97,8 +97,8 @@ for _ in $(seq 60); do sleep 1; [ "$(status "$at/setup")" = 401 ] && break; done
 signs() { [ "$(status "$at/setup")" = 401 ] && [ "$(status "$at/setup/backup")" = 401 ] && [ "$(status "$at/")" = 303 ] || fail "the sign-in of the backup does not count $1"; }
 signs "after the restore"; ended "a backup came back"
 for s in "$key" invented-and-never-used; do
-  if dc logs 2>&1 | grep -qF "$s"; then fail "a secret of the restore stands in the log"; fi
-  if dc exec -T app sh -c 'cat /var/lib/rooksaga-key/* /var/lib/muninn-private/* /tmp/* 2>/dev/null' | grep -qaF "$s"; then fail "a secret of the restore lies on the disk"; fi
+  if dc logs 2>&1 | grep -F "$s" >/dev/null; then fail "a secret of the restore stands in the log"; fi
+  if dc exec -T app sh -c 'cat /var/lib/rooksaga-key/* /var/lib/muninn-private/* /tmp/* 2>/dev/null' | grep -aF "$s" >/dev/null; then fail "a secret of the restore lies on the disk"; fi
 done
 [ -z "$(dc exec -T app ls -A /var/lib/rooksaga-handover)" ] || fail "the file of the restore is still there"
 dc down >/dev/null 2>&1; up; signs "after a new start"; ended "it is in use"
@@ -128,5 +128,5 @@ OIDC_CLIENT_SECRET=invented-and-never-used
 OIDC_ADMIN_GROUP=board
 S
 up; [ "$(status "$at/setup")" = 401 ] && [ "$(status "$at/setup/new")" = 401 ] && [ "$(status "$at/")" = 303 ] || fail "the setup is open beside an access provider"
-if dc logs app | grep -q "enter this code"; then fail "it shows a code beside an access provider"; fi
+if dc logs app | grep "enter this code" >/dev/null; then fail "it shows a code beside an access provider"; fi
 echo "One file is enough"

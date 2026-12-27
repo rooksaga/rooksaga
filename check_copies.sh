@@ -2,6 +2,7 @@
 # An update of the one-file installation: the last release is filled, updated and converted, and every way that can go wrong is tried.
 # The steps that convert something are made up here. ROOKSAGA_IMAGE names this version.
 set -Eeuo pipefail
+# A pipe never ends in grep -q here: it stops reading early, and that looks like an error of the command before it.
 trap 'echo "FAIL line $LINENO: $BASH_COMMAND"' ERR
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
@@ -28,10 +29,10 @@ printf -- '-- development-additive\nINSERT INTO invented VALUES (1);\nSELECT 1/0
 printf -- '-- It changes what was there\nALTER TABLE invented RENAME TO invented_anew;\n' > "$two"; later changes 99.0.0 "$one $two"
 ready() { for _ in $(seq 40); do curl --max-time 3 -fsS "$at/ready" >/dev/null 2>&1 && return; sleep 1; done; fail "$1 is not ready"; }
 run() { ROOKSAGA_IMAGE=$1 dc up -d >log 2>&1 || { cat log; fail "$1 does not start"; }; ready "$1"; }
-stops() { if ROOKSAGA_IMAGE=$1 dc up -d >log 2>&1; then fail "$1 starts although it must not"; fi; dc logs --no-log-prefix migrate | grep -q "$2" || fail "$1 does not say: $2"; }
+stops() { if ROOKSAGA_IMAGE=$1 dc up -d >log 2>&1; then fail "$1 starts although it must not"; fi; dc logs --no-log-prefix migrate | grep "$2" >/dev/null || fail "$1 does not say: $2"; }
 copies() { ROOKSAGA_IMAGE=$1 dc run --rm --no-deps -T migrate python copies.py "${@:2}" 2>/dev/null; }
 count() { copies "$new" | grep -c '^  copy_' || true; }
-newest() { copies "$new" | sed -n 's/^  \(copy_[0-9_]*\) .*/\1/p' | head -1; }
+newest() { copies "$new" | awk -v like="${1:-.}" '$1 ~ /^copy_/ && $0 ~ like && !n++ {print $1}'; }
 sql() { dc exec -T db psql -v ON_ERROR_STOP=1 -U postgres -Atqc "$1"; }
 data() { dc exec -T db pg_dump -U postgres postgres | grep -v 'restrict ' | sha256sum; }
 ask() { path=$1; shift; curl --max-time 30 -fsS -b cookies -H 'X-Rooksaga: 1' -H 'Content-Type: application/json' "$@" "$at$path"; }
@@ -70,7 +71,7 @@ run rooksaga-copies:changes; item well; holds "dome gate pond well" "the change 
 stops rooksaga-copies:adds "Version 99.0.0 converted this database"
 [ "$(sql "SELECT to_regclass('invented_anew') IS NOT NULL")" = t ] || fail "a version that refuses changed something"
 if copies "$new" "postgres" >log || copies "$new" "copy_20000101_000000" >log; then fail "it takes a name that is no copy"; fi
-copy=$(newest); copies "$new" | grep -q "$copy  version 97.0.0, from" || fail "the list does not say the version"
+copy=$(newest); copies "$new" | grep "$copy  version 97.0.0, from" >/dev/null || fail "the list does not say the version"
 dc stop app >/dev/null 2>&1; copies "$new" "$copy" >log || fail "it does not go back"
 grep -q "image of version 97.0.0" log || { cat log; fail "it does not say what comes next"; }
 aside=$(sed -n 's/.*is kept as \(copy_[0-9_]*\)\./\1/p' log)
@@ -79,8 +80,8 @@ run rooksaga-copies:adds; holds "dome gate pond" "the copy is not what was there
 dc stop app >/dev/null 2>&1; copies "$new" "$aside" >log || fail "what was put aside does not come back"
 run rooksaga-copies:changes; holds "dome gate pond well" "what was put aside is not there"
 # The last three stay.
-for _ in 1 2 3; do sleep 1; copies "$new" "$(copies "$new" | sed -n 's/^  \(copy_[0-9_]*\)  version 97.*/\1/p' | head -1)" >log; ROOKSAGA_IMAGE=rooksaga-copies:changes dc up -d >log 2>&1 || fail "it does not convert again"; done
+for _ in 1 2 3; do sleep 1; copies "$new" "$(newest "version 97")" >log; ROOKSAGA_IMAGE=rooksaga-copies:changes dc up -d >log 2>&1 || fail "it does not convert again"; done
 [ "$(count)" = 3 ] || { copies "$new"; fail "not three copies"; }
 ready "the last one"; holds "dome gate pond" "the last conversion lost something"
-if dc logs 2>&1 | grep -qF "$(dc exec -T app cat /run/start/app_password)"; then fail "a password stands in the log"; fi
+if dc logs 2>&1 | grep -F "$(dc exec -T app cat /run/start/app_password)" >/dev/null; then fail "a password stands in the log"; fi
 echo "An update makes a copy first, and there is a way back"

@@ -101,7 +101,7 @@ def remember(conn):
 def update():
     """Every start runs this. Only if there is something to convert, it makes a copy first."""
     mine, copy = os.getenv("BUILD_VERSION","local"), None
-    with copies.opened("template1",autocommit=True) as beside:
+    with copies.beside() as other:
         with copies.opened() as conn:
             try:
                 scripts, done = state(conn)
@@ -110,10 +110,9 @@ def update():
                          "Start that version again, or go back to a copy: docker compose run --rm migrate python copies.py")
         if 0 < done < len(scripts):
             try:
-                copy = copies.make(beside)
+                copy = copies.make(other)
             except psycopg.errors.DiskFull:
                 sys.exit("There is no space for a copy of the database, so the update did not begin. Nothing was changed. Make some space and start again.")
-            print("Copy of the database before the update:",copy)
         try:
             with copies.opened() as conn:
                 migrate(conn)
@@ -122,13 +121,13 @@ def update():
         except Exception as e:
             # All steps are one transaction, so the database is still what it was, and a copy of it is of no use.
             if copy:
-                copies.drop(beside,copy)
+                copies.drop(other,copy)
             if not isinstance(e,Stopped):
                 raise
             sys.exit(f"The update stopped at the step {e}. Nothing was changed. Write the image of the version from before into .env as ROOKSAGA_IMAGE, and start again.")
         if copy:
-            print("Converted with",", ".join(p.name for p in scripts[done:]))
-            copies.tidy(beside)
+            print(f"The database was converted with {', '.join(p.name for p in scripts[done:])}. The copy from before is {copy}.")
+            copies.tidy(other)
 
 
 if __name__ == "__main__":

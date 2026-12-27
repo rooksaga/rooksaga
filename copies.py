@@ -23,8 +23,13 @@ LIVE, KEPT = "postgres", 3
 NAME = re.compile(r"copy_[0-9]{8}_[0-9]{6}")
 
 
-def opened(name=LIVE, **more):
-    return psycopg.connect(dbname=name,password=clock.secret("PGPASSWORD"),connect_timeout=5,**more)
+def opened():
+    return clock.plain(dbname=LIVE)
+
+
+def beside():
+    """To copy or rename the database, nobody may be connected to it, also not the one who does it."""
+    return clock.plain(dbname="template1",autocommit=True)
 
 
 def note(conn, name=LIVE):
@@ -98,7 +103,7 @@ def back(conn, name):
 
 
 def main(wanted):
-    with opened("template1",autocommit=True) as conn:
+    with beside() as conn:
         there = listed(conn)
         if not wanted:
             print("\n".join(["Copies of the database:",*("  "+said(conn,n) for n in there)]) if there else "There is no copy yet. An update makes one before it converts the database.")

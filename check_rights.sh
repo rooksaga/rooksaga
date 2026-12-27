@@ -23,10 +23,10 @@ dc exec -T app sh -ec 'for d in /tmp /var/lib/muninn-private /var/lib/rooksaga-k
 dc exec -T app sh -ec '[ "$(id -u)" != 0 ] && grep -q "^CapEff:.0*$" /proc/1/status && grep -q "^CapBnd:.0*$" /proc/1/status && grep -q "^NoNewPrivs:.1$" /proc/1/status' || fail "it has a special right"
 for part in app db; do
   for name in db_password app_password; do
-    if docker inspect "$(dc ps -q $part)" --format '{{json .Config.Env}}' | grep -qF "$(cat "$work/secrets/$name")"; then fail "a password stands in the environment of $part"; fi
+    if docker inspect "$(dc ps -q $part)" --format '{{json .Config.Env}}' | grep -F "$(cat "$work/secrets/$name")" >/dev/null; then fail "a password stands in the environment of $part"; fi
   done
 done
-if dc exec -T app sh -c 'ls /run/secrets' | grep -q db_password; then fail "the application holds the password of the database owner"; fi
+if dc exec -T app sh -c 'ls /run/secrets' | grep db_password >/dev/null; then fail "the application holds the password of the database owner"; fi
 # Later starts find their data, also with the smaller rights.
 dc up -d --force-recreate >"$work/log" 2>&1 || { cat "$work/log"; fail "it does not start again"; }
 for i in $(seq 40); do curl --max-time 3 -fsS "http://127.0.0.1:$ROOKSAGA_PORT/ready" >/dev/null 2>&1 && echo "Rights are small" && exit 0; sleep 1; done

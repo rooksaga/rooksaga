@@ -88,9 +88,9 @@ def connect():
     return db
 
 
-def plain():
-    """For a backup: rows as they are, and every moment written in UTC, whoever asks."""
-    return psycopg.connect(password=secret("PGPASSWORD"),connect_timeout=5,options="-c TimeZone=UTC")
+def plain(**more):
+    """For a backup and for an update: rows as they are, and every moment written in UTC, whoever asks."""
+    return psycopg.connect(password=secret("PGPASSWORD"),connect_timeout=5,options="-c TimeZone=UTC",**more)
 
 
 class Zone:
