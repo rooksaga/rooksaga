@@ -152,6 +152,18 @@ class Copies:
                     queue.append(above)
         return found
 
+    def inside(self, key):
+        """The machine that a program runs on. Whoever copies the machine copies the program too, so nobody has to plan for it."""
+        kinds = self.state["class"], self.state["item"]
+        seen = set()
+        while key not in seen and "Software" in parents(kinds[0],kinds[1][key]["category"]):
+            seen.add(key)
+            on = [t for t in sorted(self.up.get(key,())) if key in self.on.get(t,()) and self.usable(t)]
+            if len(on) != 1:
+                return None
+            key = on[0]
+        return key if seen and key not in seen else None
+
     def name(self, key):
         return self.state["item"][key]["name"] if key in self.state["item"] else "A CI that is not there any more"
 
@@ -193,18 +205,20 @@ class Copies:
     def judge(self, key, proven, today, lasting=()):
         """What a person should know, the worst first. gap: something is missing. note: good to know."""
         copies, circle = self.of(key)
-        real = self.seen.last(key) if self.seen else None
+        around = self.inside(key)
+        own = self.seen.last(key) if self.seen else None
+        real = own or (self.seen.last(around) if self.seen and around else None)
         stands = [("gap",text) for _,text,_ in self.seen.about(key,self.direct.get(key,()))] if self.seen else []
         need, why = self.needs(key,lasting)
         said = []
         if need == "no" and why:
             said.append(("note","No backup, on purpose: "+why))
         if not copies and real:
-            said += [*stands,("note","No plan says how often it should be copied.")]
+            said += [*stands,("note",f"It is inside the copy of {self.name(around)}." if not own else "No plan says how often it should be copied.")]
             return dict(status="weak" if stands else "found",need=need,copies=[],said=sorted(said,key=lambda s:s[0] != "gap"),independent=0,real=real)
         if not copies:
             if need == "yes":
-                said.append(("gap","Nothing copies this, and it should have a backup."))
+                said.append(("gap",f"It is saved together with {self.name(around)}, and no copy of {self.name(around)} is known." if around else "No copy of this is known, and it should have a backup."))
             return dict(status="gap" if need == "yes" else "on purpose" if need == "no" and why else "not needed",need=need,copies=[],said=said,independent=0,real=None)
         base, stores = self.falls_with(key), [self.falls_with(c["store"]) for c in copies]
         common = base & set.intersection(*stores)
@@ -302,11 +316,16 @@ def register_backups(app, identity, connect):
                 continue
             j = copies.judge(key,proven,today,keep)
             host = next((e["target"] for e in state["relation"].values() if e["active"] and e["name"] == "runs-on" and e["subject"] == key),"")
+            # A program is no line of its own while the machine under it stands in the same list.
+            around = copies.inside(key) if j["status"] == "gap" else None
+            if around and copies.judge(around,proven,today,keep)["status"] == "gap":
+                continue
             rows.append(dict(item=key,name=item["name"],status=j["status"],independent=j["independent"],said=[t for level,t in j["said"] if level == "gap"][:1],host=host))
             if j["status"] == "gap":
                 hosts.setdefault(host,[]).append(key)
         seen, boss = copies.seen, manager(user)
-        return dict(servers=[{k:s[k] for k in ("source","connection","title","item","read_at","problem","paused","count")} for s in seen.servers],
+        import copied
+        return dict(offers=[dict(id=k,name=a.manifest["name"]) for k,a in copied.sources().items()] if boss and not seen.servers else [],servers=[{k:s[k] for k in ("source","connection","title","item","read_at","problem","paused","count")} for s in seen.servers],
                     # Names of machines that the inventory does not have, and what could be written down, are for those who can do it.
                     unknown=[dict(source=c["server"]["source"],connection=c["server"]["connection"],server=c["server"]["title"],copy=c["copy"],name=c["name"],number=c["number"],store=c["store"],last=c["last"],maybe=c["maybe"])
                              for c in sorted(seen.open,key=lambda c:c["last"],reverse=True)] if boss else [],

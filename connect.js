@@ -52,6 +52,6 @@ function toolForm(card,a,result,refresh,status){
 }
 // A new app says so, and where to tell what is missing.
 function freshNote(parent,how){
- const p=add(parent,'p',how==='documented'?'New. It was built from the documentation of the provider and not tried with a real account yet. ':'New. It was tested with the real program, but few people have used it yet. ','fresh'),link=add(p,'a','Tell us what is missing')
+ const p=add(parent,'p',how==='documented'?'New. It was built from the documentation and not tried with a real server or account yet. ':'New. It was tested with the real program, but few people have used it yet. ','fresh'),link=add(p,'a','Tell us what is missing')
  link.href='https://github.com/rooksaga/rooksaga/issues/new';link.target='_blank';link.rel='noopener noreferrer'
 }

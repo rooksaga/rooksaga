@@ -6,7 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
-  "fresh": true,
+  "fresh": "documented",
   "capabilities": ["copies.read"],
   "description": "When each machine was backed up last, and whether that copy was checked.",
   "access": "Reads the list of copies from your Proxmox Backup Server once an hour: machine, time, and whether a copy was checked. It never opens a copy. Nothing is sent to anyone else.",
