@@ -1,16 +1,41 @@
 """One-shot migrator for a dedicated Rooksaga PostgreSQL database."""
 from hashlib import sha256
+import os
 from pathlib import Path
 import re
+import sys
 
 import psycopg
 from psycopg import sql
 
 import clock
+import copies
 
 
 class Stopped(RuntimeError):
     """A step of the database that did not work. It says the name of the file and nothing from the data."""
+
+
+class Newer(RuntimeError):
+    """The database was converted by a later version, in a way that this one cannot read."""
+
+
+def adds(path):
+    return path.read_text().partition("\n")[0] == "-- development-additive"
+
+
+def state(conn):
+    """The steps that this build knows, and how many of them the database has. All of them, if a later version only added something."""
+    scripts = sorted(Path(__file__).parent.glob("[0-9][0-9][0-9].sql"))
+    if not scripts or any(int(p.stem) != n for n,p in enumerate(scripts,1)):
+        raise RuntimeError("Migrations are missing, or their numbers are not consecutive")
+    installed = conn.execute("SELECT version,digest FROM schema_versions ORDER BY version").fetchall() if conn.execute("SELECT to_regclass('public.schema_versions')").fetchone()[0] else []
+    for number, (path,was) in enumerate(zip(scripts,installed),1):
+        if tuple(was) != (number,sha256(path.read_bytes()).hexdigest()):
+            raise RuntimeError(f"Applied migration changed: {path.name}")
+    if len(installed) > len(scripts) and copies.note(conn).get("since",len(installed)) > len(scripts):
+        raise Newer()
+    return scripts, min(len(installed),len(scripts))
 
 
 def migrate(conn, until=None):
@@ -23,24 +48,14 @@ def migrate(conn, until=None):
             applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )
     """)
-    installed = conn.execute("SELECT version,digest FROM schema_versions ORDER BY version").fetchall()
-    scripts = sorted(Path(__file__).parent.glob("[0-9][0-9][0-9].sql"))
-    if len(installed) > len(scripts) or not scripts:
-        raise RuntimeError("Missing migrations or database is newer than this build")
-    for number, path in enumerate(scripts[:until], 1):
-        if int(path.stem) != number:
-            raise RuntimeError("Migration numbering must be consecutive")
+    scripts, done = state(conn)
+    for number, path in list(enumerate(scripts,1))[done:until]:
         script = path.read_bytes()
-        digest = sha256(script).hexdigest()
-        if number <= len(installed):
-            if installed[number - 1] != (number, digest):
-                raise RuntimeError(f"Applied migration changed: {path.name}")
-            continue
         try:
             conn.execute(script.decode())
         except psycopg.Error as e:
             raise Stopped(path.name) from e
-        conn.execute("INSERT INTO schema_versions(version,digest) VALUES (%s,%s)", (number, digest))
+        conn.execute("INSERT INTO schema_versions(version,digest) VALUES (%s,%s)", (number, sha256(script).hexdigest()))
 
 
 def provision(conn):
@@ -75,7 +90,46 @@ def provision(conn):
     """)
 
 
+def remember(conn):
+    """For the next update and for an older version. What a later version wrote about its own steps stays."""
+    scripts, _ = state(conn)
+    known = conn.execute("SELECT count(*) FROM schema_versions").fetchone()[0] <= len(scripts)
+    since = max((n for n,p in enumerate(scripts,1) if not adds(p)),default=0) if known else copies.note(conn)["since"]
+    copies.write(conn,copies.LIVE,dict(version=os.getenv("BUILD_VERSION","local"),since=since))
+
+
+def update():
+    """Every start runs this. Only if there is something to convert, it makes a copy first."""
+    mine, copy = os.getenv("BUILD_VERSION","local"), None
+    with copies.opened("template1",autocommit=True) as beside:
+        with copies.opened() as conn:
+            try:
+                scripts, done = state(conn)
+            except Newer:
+                sys.exit(f"Version {copies.note(conn).get('version')} converted this database, and version {mine} cannot read it any more. Nothing was changed. "
+                         "Start that version again, or go back to a copy: docker compose run --rm migrate python copies.py")
+        if 0 < done < len(scripts):
+            try:
+                copy = copies.make(beside)
+            except psycopg.errors.DiskFull:
+                sys.exit("There is no space for a copy of the database, so the update did not begin. Nothing was changed. Make some space and start again.")
+            print("Copy of the database before the update:",copy)
+        try:
+            with copies.opened() as conn:
+                migrate(conn)
+                provision(conn)
+                remember(conn)
+        except Exception as e:
+            # All steps are one transaction, so the database is still what it was, and a copy of it is of no use.
+            if copy:
+                copies.drop(beside,copy)
+            if not isinstance(e,Stopped):
+                raise
+            sys.exit(f"The update stopped at the step {e}. Nothing was changed. Write the image of the version from before into .env as ROOKSAGA_IMAGE, and start again.")
+        if copy:
+            print("Converted with",", ".join(p.name for p in scripts[done:]))
+            copies.tidy(beside)
+
+
 if __name__ == "__main__":
-    with psycopg.connect(password=clock.secret("PGPASSWORD"),connect_timeout=5) as conn:
-        migrate(conn)
-        provision(conn)
+    update()

@@ -102,6 +102,34 @@ As tasks for Ansible, with the password or the client secret from your vault:
     project_src: /opt/rooksaga
 ```
 
+## Update
+
+    docker compose pull
+    docker compose up -d
+
+If the new version has to convert the database, it makes a copy of it first. This is a second database beside the first one, so there has to be space for it. The last three copies stay. If there is no space, or if a step does not work, nothing is changed. `docker compose logs migrate` then says what happened.
+
+A copy is no backup: it lies on the same disk. Rooksaga makes backups under Settings, Backup.
+
+### Go back to the version before
+
+1. Write the image of the version before into `.env`, for example `ROOKSAGA_IMAGE=ghcr.io/rooksaga/rooksaga:0.3.0`.
+2. Run `docker compose up -d`.
+
+Most new versions only add something to the database. Then the version before runs again, and everything is there, also what you wrote after the update. This works from version 0.3.2 on.
+
+If a version changed what was there before, the older one does not start, and `docker compose logs migrate` says so. Then go back to the copy from before the update. **What you wrote after the update is not in it.**
+
+    docker compose stop app
+    docker compose run --rm migrate python copies.py
+
+This lists the copies and changes nothing. Take the one that you want:
+
+    docker compose run --rm migrate python copies.py copy_20270104_201500
+    docker compose up -d
+
+Nothing is deleted on the way back. What was the database until then is a copy now, and the same command brings it back.
+
 ## Settings
 
 All of them are optional and stand in `.env`.
@@ -109,6 +137,7 @@ All of them are optional and stand in `.env`.
 | Setting | Without it |
 |---|---|
 | `ROOKSAGA_PORT` | `8080`. Write `127.0.0.1:8080` if only a proxy on the same server should reach it. |
+| `ROOKSAGA_IMAGE` | The newest version. Write a certain one here if you want to stay with it. |
 | `TZ` | `UTC`. The time zone for everything that happens at night, such as `Europe/Berlin`. |
 
 ## Addresses

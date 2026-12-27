@@ -160,13 +160,14 @@ jobs:
         run: docker compose logs --tail 60
   way_back:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - run: docker build -q -t rooksaga-step:new .
       - run: ROOKSAGA_IMAGE=rooksaga-step:new bash check_step_back.sh
+      - run: ROOKSAGA_IMAGE=rooksaga-step:new bash check_copies.sh
   # One name for all of them. GitHub lets nothing into develop without it, also if the groups above change.
   passed:
     needs: [verify, features, look, way_back]
