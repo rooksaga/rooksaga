@@ -6,6 +6,7 @@ allows, and it ends when the sign-in settings change.
 """
 import hashlib
 import json
+import os
 import secrets
 
 from fastapi import Depends, HTTPException
@@ -16,6 +17,12 @@ from auth import Principal
 from integrations import manager
 
 COOKIE = "__Host-rooksaga-session"
+
+
+def key_of(request):
+    """The key in the cookie of this browser. Without encryption a local account uses a cookie of another name."""
+    from local_accounts import OPEN_COOKIE
+    return request.cookies.get(COOKIE) or (request.cookies.get(OPEN_COOKIE) if os.getenv("AUTH_PLUGIN") == "local" else None)
 
 
 def digest(key):

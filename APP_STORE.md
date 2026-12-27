@@ -3,7 +3,7 @@
 Open **Settings → App Store** in the dashboard, as an administrator. Search by name, category or capability,
 or filter installed and available apps. Basic and OpenID Connect come with
 the server. They use the actual authentication registry. See SSO.md to switch
-providers safely. **Set up and check** on the Authentik sign-in card tests the settings while
+providers safely. **Set up and check** on the card of the access provider tests the settings while
 the current sign-in stays active. No store command can disable sign-in.
 
 Apps are grouped: sources find what you have, assistants answer and suggest, and

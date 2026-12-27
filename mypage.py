@@ -64,19 +64,20 @@ def register_mypage(app, identity, connect):
         from entitled import own_groups
         from groups import latest_roles
         from tasks import members
-        provider = os.getenv("AUTH_PLUGIN","basic") == "oidc"
+        mode = os.getenv("AUTH_PLUGIN","basic")
+        provider = mode == "oidc"
         with connect() as db:
             entries, me = directory(db,user.tenant), people.person_of(db,user)
             link = people.links(db,user.tenant).get(user.subject)
             mine = [e for e in entries.values() if me and e["kind"] == "group" and str(me["id"]) in members(entries,str(e["id"]))]
             role = latest_roles(db,user.tenant).get(user.subject)
             opens = own_groups(db,user.tenant,user.subject) if provider else []
-            own = sessions.of_person(db,user,request.cookies.get(sessions.COOKIE)) if provider else []
+            own = sessions.of_person(db,user,sessions.key_of(request)) if provider or mode == "local" else []
         host = None
         if provider:
             from oidc_plugin import current
             host = urlsplit(current()["ISSUER"]).hostname
-        return dict(provider=host,account=user.display_name,since=link and link["recorded_at"],
+        return dict(provider=host,local=mode == "local",account=user.display_name,since=link and link["recorded_at"],
                     person=me and dict(id=me["id"],name=me["name"]),
                     groups=sorted((dict(name=e["name"],purposes=e["purposes"]) for e in mine),key=lambda g:g["name"].casefold()),
                     access=[entries[str(g)]["name"] for g in role["groups"] if str(g) in entries] if role else [],
@@ -100,4 +101,4 @@ def register_mypage(app, identity, connect):
     def end(request:Request,user=Depends(identity)):
         """Ends the own sessions in other browsers. This one stays."""
         with connect() as db:
-            return {"ended":sessions.end_others(db,user,request.cookies.get(sessions.COOKIE))}
+            return {"ended":sessions.end_others(db,user,sessions.key_of(request))}

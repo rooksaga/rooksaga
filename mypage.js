@@ -29,7 +29,8 @@ async function myPage(root,note=''){
   const row=add(sign,'div','','tools')
   if(others.length)button(row,'Sign out the others',async()=>{try{await api('/me/sessions/end',{});await again('The other browsers are signed out here. If they are still signed in at '+d.provider+', they can come back without a password.')}catch(e){message.textContent=e.message}})
   button(row,'Sign out',signOut)
- }else add(sign,'p','You use the local account '+d.account+'. No access provider is connected. Close the browser to sign out.')
+ }else if(d.local)ownAccount(sign,d)
+ else add(sign,'p','You use the local account '+d.account+'. No access provider is connected. Close the browser to sign out.')
 
  const access=part('Personal access')
  add(access,'p','Assistants such as Claude or ChatGPT can ask for you. They see what you see, never more. Look at which ones do, limit them or disconnect them.')
@@ -54,6 +55,20 @@ async function myPage(root,note=''){
    await again(kept||d.person?'Saved.':'Used until you close this page. This browser does not keep it.')
   }catch(e){said.textContent=e.message}
  },'primary')
+}
+// The account that lives here. Its password is changed here or by the command on the server.
+function ownAccount(box,d){
+ const others=d.sessions.filter(s=>!s.you).length
+ add(box,'p','You use the account '+d.account+', which lives in Rooksaga. '+(others?'It is also signed in in '+others+' other '+(others===1?'browser':'browsers')+'.':'You are signed in only here.'))
+ const row=add(box,'div','','tools'),form=add(box,'div'),said=add(box,'p');said.setAttribute('role','alert');form.hidden=true
+ button(row,'Change the password',()=>{form.hidden=!form.hidden;if(!form.hidden)now.focus()})
+ button(row,'Sign out',signOut)
+ const field=(label,fill)=>{const i=add(add(form,'label',label),'input');i.type='password';i.autocomplete=fill;i.maxLength=200;return i}
+ const now=field('Password of today','current-password'),next=field('New password, at least 12 characters','new-password'),again=field('The new password again','new-password')
+ button(form,'Save the new password',async()=>{
+  if(next.value!==again.value){said.textContent='The two new passwords are not the same.';return}
+  try{await api('/me/password',{now:now.value,new:next.value});location.assign('/auth/login')}catch(e){said.textContent=e.message}
+ })
 }
 const startPage=()=>{try{return localStorage.getItem('start:'+profile?.subject)||''}catch{return ''}}
 // Puts choices to use in this browser. True if the browser keeps them.

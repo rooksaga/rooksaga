@@ -19,6 +19,7 @@ WAYS = {
     "provider": "The way through the sign-in service did not end well. Once in a while that is a sign-in page that stood open too long.",
     "group": "The sign-in worked, but this account is in no group that may open Rooksaga.",
     "assistant": "An assistant showed a key that is wrong, ended or was removed.",
+    "setup": "The code of the setup page was wrong. The page is gone as soon as there is an account.",
     "emergency": "The code for emergency access was wrong, too old or used already.",
 }
 SPAN, MANY, SHOWN = 10*60, 10, 30

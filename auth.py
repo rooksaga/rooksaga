@@ -55,10 +55,12 @@ def basic_plugin(app, connect=None):
 
 
 def auth_apps():
+    from local_accounts import local_plugin
     from oidc_plugin import oidc_plugin
     return {
+        "local": ("Local account", "Sign in with an account that lives in Rooksaga. It is made in the browser at the first start.", local_plugin),
         "basic": ("Basic", "Sign in with a local account and token.", basic_plugin),
-        "oidc": ("Authentik sign-in (OpenID Connect)", "Sign in through Authentik or another provider that supports OpenID Connect.", oidc_plugin),
+        "oidc": ("Access provider (OpenID Connect)", "Sign in through Authentik or another provider that supports OpenID Connect.", oidc_plugin),
     }
 
 
@@ -66,6 +68,9 @@ def missing(mode):
     """Whether there is no sign-in at all, as after a restore without passwords. A wrong one still stops the start."""
     if mode == "basic":
         return not os.getenv("ACCOUNTS")
+    if mode == "local":
+        # The setup page is the way in.
+        return False
     import vault
     from oidc_plugin import current, store_path
     return not (os.getenv("APP_STORE_TENANT") and vault.closed(store_path())) and not current()["CLIENT_SECRET"]

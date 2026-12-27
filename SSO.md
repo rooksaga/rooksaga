@@ -1,10 +1,10 @@
 # Optional OpenID Connect plugin
 
-Basic is the default for existing private installations. Selecting oidc disables local sign-in entirely. The existing proxy gate can remain enabled. This plugin authenticates the user through the provider independently and never accepts forwarded identity headers. No provider-specific SDK or account password is required.
+A new installation from [install/](install/README.md) starts with one local account, or with OpenID Connect from the first minute. Basic is the default for existing private installations. Selecting oidc disables local sign-in entirely. The existing proxy gate can remain enabled. This plugin authenticates the user through the provider independently and never accepts forwarded identity headers. No provider-specific SDK or account password is required.
 
 ## Check the setup before switching
 
-Your current sign-in stays active during all of this. Open the App Store as administrator, find **Authentik sign-in (OpenID Connect)** and choose **Set up and check**. Enter the address, issuer, client ID, client secret and groups there and choose **Save and check**.
+Your current sign-in stays active during all of this. Open the App Store as administrator, find **Access provider (OpenID Connect)** and choose **Set up and check**. Enter the address, issuer, client ID, client secret and groups there and choose **Save and check**.
 
 - The settings are data of this installation. They are kept encrypted in the private app volume, readable by the application's account only, and never belong in the code or its repository. The secret is not shown again. An empty secret field keeps the saved one, unless the issuer or client ID changes.
 - The history records who saved or forgot the settings, without any value. **Forget** removes them.
