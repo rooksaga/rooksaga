@@ -204,9 +204,10 @@ def along(db, user, state, goes, stays):
     """What moves to the one that stays, next to the connections."""
     only, _ = own_words(state,goes,stays)
     purpose, place = better(state,goes,stays)
-    own = owned.for_item(db,user.tenant,state,goes,False)
+    own, twice = owned.for_item(db,user.tenant,state,goes,False), owned.written_twice(db,user.tenant,goes,stays)
+    device = lambda a:f"What is written about the device “{a['name']}”. It is one device, so only the record “{twice['stays']['name']}” stays" if twice and twice["goes"]["record"] == a["record"] else f"The device {a['name']}"
     return [*(readable(k,v) for k,v in only.items()),*([f"The purpose “{purpose}”"] if purpose else []),*([f"The location {state['place'][place]['name']}"] if place else []),
-            *(f"The article “{r['title']}”" for r in about(db,user.tenant,goes)),*(f"The device {a['name']}" for a in own["devices"]),*(f"The contract {c['name']}" for c in own["contracts"]),
+            *(f"The article “{r['title']}”" for r in about(db,user.tenant,goes)),*(device(a) for a in own["devices"]),*(f"The contract {c['name']}" for c in own["contracts"]),
             *(f"What {state['source'][ref]['feed']} reports as “{state['source'][ref]['name']}”" for ref,link in state["link"].items() if link.get("target") == goes and ref in state["source"])]
 
 
@@ -215,9 +216,9 @@ def keeps(db, user, state, goes, stays):
     from shared_graph import latest, live, today
     free = dict(state,relation={k:e for k,e in state["relation"].items() if goes not in (e["subject"],e["target"])},link={k:l for k,l in state["link"].items() if l.get("target") != goes})
     left = [dict(text=p["text"],page=p.get("page","")) for p in leaving.points(db,user.tenant,free,goes)]
-    one, two = (owned.for_item(db,user.tenant,state,k,False)["devices"] for k in (goes,stays))
-    if one and two:
-        left.append(dict(text=f"Each has a device: {one[0]['name']} and {two[0]['name']}. End the use of one of them.",page="Assets"))
+    twice = owned.written_twice(db,user.tenant,goes,stays)
+    if twice and not twice["one"]:
+        left.append(dict(text=f"Each has a device of its own, {twice['goes']['name']} and {twice['stays']['name']}, and what is written about them does not fit one device. End the use of one of them.",page="Assets"))
     day, me = today(db), "item:"+goes
     if any(live(r,day) and me in (r.get("source"),r.get("target")) for r in latest(db,user.tenant).values()):
         left.append(dict(text="Somebody is responsible for it, or it is linked on the page Organization.",page="Organization"))
@@ -254,6 +255,7 @@ def join(db, user, state, goes, stays, take=()):
     new, (purpose, place) = only | {k:both[k][0] for k in take}, better(state,goes,stays)
     for r in about(db,user.tenant,goes):
         mentions.swap(db,user,r["article"],goes,stays,note)
+    owned.merge(db,user,goes,stays)
     owned.move(db,user,state,goes,stays)
     for ref,link in state["link"].items():
         if link.get("target") == goes:
