@@ -1,6 +1,8 @@
 services:
   db:
     image: postgres:17-alpine
+    # After a power cut both start again by themselves. A stop by hand stays a stop.
+    restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     volumes:
@@ -22,6 +24,7 @@ services:
       db:
         condition: service_healthy
   app:
+    restart: unless-stopped
     volumes:
       - app_private:/var/lib/muninn-private
       # The main key, apart from what it encrypts. A backup must not hold both.
