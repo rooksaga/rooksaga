@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import care
 import clock
+import copy_jobs
 from copied import Seen, span
 from auth import role
 from inventory import parents, resolve, retired, snapshot
@@ -105,6 +106,7 @@ def saved(db, tenant):
         rule = found[1].get(p.get("rule",""))
         if rule:
             p.update({k:rule[k] for k in FROM_RULE},rule_name=rule["name"])
+    copy_jobs.fill(db,tenant,found[0].values())
     return found
 
 
@@ -128,15 +130,26 @@ class Copies:
                 self.up.setdefault(e["subject"],set()).add(e["target"])
                 if e["name"] == "runs-on":
                     self.on.setdefault(e["target"],set()).add(e["subject"])
-        self.direct = {}
+        self.direct, self.left = {}, {}
         for p in plans.values():
             for item in self.members(p):
                 self.direct.setdefault(item,[]).append(p)
+        for p in plans.values():
+            for item in copy_jobs.belong(state,p["left"]) if p.get("job") else ():
+                if item not in self.direct and self.usable(item):
+                    self.left[item] = p["job"]["title"]+" leaves it out."
 
     def usable(self, key):
         return key in self.state["item"] and not retired(self.state,key)
 
+    def without(self, key):
+        """Somebody decided that it goes without a copy."""
+        need, why = self.needs(key)
+        return key not in self.direct and need == "no" and bool(why)
+
     def members(self, p):
+        if p.get("job"):
+            return {i for i in copy_jobs.belong(self.state,p["taken"]) if self.usable(i)}
         if not p["group"]:
             return {p["target"]} if self.usable(p["target"]) else set()
         left_out = {x["item"] for x in p["exceptions"]}
@@ -194,6 +207,8 @@ class Copies:
 
     def needs(self, key, lasting=()):
         """yes, optional or no by the care plan, and a reason if somebody decided otherwise."""
+        if key in self.left:
+            return "no", self.left[key]
         return next((p["value"],p["reason"]) for p in care.plan(self.state["item"][key],key in lasting,care.holds(parents(self.state["class"],self.state["item"][key]["category"]))) if p["part"] == "backup")
 
     def places(self, keys):
@@ -213,6 +228,8 @@ class Copies:
         said = []
         if need == "no" and why:
             said.append(("note","No backup, on purpose: "+why))
+        if not copies and self.without(key):
+            return dict(status="on purpose",need=need,copies=[],said=said,independent=0,real=real)
         if not copies and real:
             said += [*stands,("note",f"It is inside the copy of {self.name(around)}." if not own else "No plan says how often it should be copied.")]
             return dict(status="weak" if stands else "found",need=need,copies=[],said=sorted(said,key=lambda s:s[0] != "gap"),independent=0,real=real)
@@ -278,6 +295,8 @@ def due(copies, proven, today):
 
 
 def title(copies, p):
+    if p.get("job"):
+        return p["job"]["title"]+" → "+copies.name(p["store"])
     return WHAT[p["what"]]+" · "+("everything on " if p["group"] else "")+copies.name(p["target"])+" → "+copies.name(p["store"])
 
 
@@ -307,6 +326,7 @@ def register_backups(app, identity, connect):
     def show(user=Depends(identity)):
         with connect() as db:
             state, copies, proven, today, keep = look(db,user)
+            jobs = copy_jobs.Jobs(db,user.tenant,state,copies.seen,copies.plans)
             rules = [r for r in saved(db,user.tenant)[1].values() if r["active"]]
             from articles import PUBLIC
             read = [[str(a["article"]),a["title"]] for a in db.execute(f"SELECT article,title FROM ({PUBLIC}) a WHERE status='published' ORDER BY title",(user.tenant,))]
@@ -329,12 +349,13 @@ def register_backups(app, identity, connect):
                     # Names of machines that the inventory does not have, and what could be written down, are for those who can do it.
                     unknown=[dict(source=c["server"]["source"],connection=c["server"]["connection"],server=c["server"]["title"],copy=c["copy"],name=c["name"],number=c["number"],store=c["store"],last=c["last"],maybe=c["maybe"])
                              for c in sorted(seen.open,key=lambda c:c["last"],reverse=True)] if boss else [],
-                    suggested=[dict(p,title=title(copies,p)) for p in seen.suggested(copies)] if boss else [],
+                    suggested=[dict(p,title=title(copies,p)) for p in seen.suggested(copies,jobs.busy)] if boss else [],
+                    jobs=jobs.show(copies) if boss else [],closed=jobs.closed if boss else [],
                     manager=boss,can_test=role(user) in ("administrator","editor","reviewer"),items=sorted(rows,key=lambda r:(r["name"].casefold(),r["item"])),
                     without=[dict(host=h,name=copies.name(h) if h else "",items=v) for h,v in sorted(hosts.items(),key=lambda x:(-len(x[1]),x[0]))],
                     articles=read,rules=[dict(r,every=span(r["hours"]),plans=[dict(record=p["record"],title=title(copies,p)) for p in copies.plans.values() if p.get("rule") == r["record"]])
                                          for r in sorted(rules,key=lambda r:r["name"].casefold())],
-                    plans=[dict(p,title=title(copies,p),members=len(copies.members(p)),every=span(p["hours"]),tests=[dict(on=t["tested_on"],worked=t["worked"],minutes=t["minutes"],item=copies.name(t["item"]),note=t["note"],by=t["actor"])
+                    plans=[dict({k:v for k,v in p.items() if k not in ("job","taken","left")},job=copy_jobs.brief(p),title=title(copies,p),members=len(copies.members(p)),items=sorted(copies.members(p),key=copies.name),every=span(p["hours"]),tests=[dict(on=t["tested_on"],worked=t["worked"],minutes=t["minutes"],item=copies.name(t["item"]),note=t["note"],by=t["actor"])
                                 for t in reversed(proven.get(p["record"],[]))][:5]) for p in sorted(copies.plans.values(),key=lambda p:title(copies,p).casefold())])
 
     @app.get("/backups/item/{ref}")
@@ -358,11 +379,16 @@ def register_backups(app, identity, connect):
             if bool(s.record) != bool(old) or s.revision != (old["revision"] if old else 0):
                 refuse(409,"This plan changed. Reload before saving.")
             body = s.model_dump(mode="json",exclude={"record","revision","reason"})
+            job = (old or {}).get("job")
+            if job:
+                # What the job says is changed in the job. Here a person adds only what the job does not know.
+                body.update({k:old[k] for k in ("target","group","what","store","hours")},rule="",exceptions=[],job=job)
+                s = Save(**{k:v for k,v in body.items() if k != "job"},record=s.record,revision=s.revision,reason=s.reason)
             if s.active:
                 c = Copies(state,{})
                 if not c.usable(s.target) or not c.usable(s.store):
                     refuse(422,"Choose what is copied, and where to. Both must be CIs in use.")
-                if s.target == s.store and not s.group:
+                if s.target == s.store and not s.group and not job:
                     refuse(422,"A copy on the CI itself is lost together with it. Choose another place.")
                 if s.exceptions and not s.group or len({x.item for x in s.exceptions}) != len(s.exceptions) or not {x.item for x in s.exceptions} <= c.on.get(s.target,set()):
                     refuse(422,"Exceptions are single machines that run on this host.")
@@ -376,12 +402,14 @@ def register_backups(app, identity, connect):
                         found = None
                     if not found:
                         refuse(422,"Choose a published article.")
-                same = next((p for k,p in known.items() if p["active"] and k != str(s.record) and all(p[f] == body[f] for f in ("target","group","what","store"))),None)
+                same = None if job else next((p for k,p in known.items() if p["active"] and not p.get("job") and k != str(s.record) and all(p[f] == body[f] for f in ("target","group","what","store"))),None)
                 if same:
                     refuse(409,"There is a plan for this already. Change that one.")
             key = s.record or uuid4()
             db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor) VALUES (%s,%s,%s,%s,%s,%s)",(user.tenant,key,s.revision+1,Jsonb(body),s.reason,user.subject))
         return {"record":key}
+
+    copy_jobs.register(app,identity,connect)
 
     @app.post("/backups/rules")
     def save_rule(s:Rule,user=Depends(identity)):

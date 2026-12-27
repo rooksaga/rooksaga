@@ -11,6 +11,10 @@ class Told(ValueError):
     """A sentence for a person, written in the app. It holds no address, no name and no answer of the source."""
 
 
+class Closed(Told):
+    """The source answers, but it may not show this part. Everything else goes on."""
+
+
 class Saved:
     def __init__(self, app, folder):
         self.app, self.folder = app, folder

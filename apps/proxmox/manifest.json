@@ -7,10 +7,11 @@
   "version": "0.1.0",
   "category": "Infrastructure",
   "capabilities": [
-    "inventory.read"
+    "inventory.read",
+    "jobs.read"
   ],
   "description": "Review nodes, virtual machines, LXC containers and storage before linking them to inventory.",
-  "access": "Reads the resources of the cluster, and from the settings of nodes and machines the network, the hardware ID, and the slots and ports that a machine takes for itself, over verified HTTPS. No guest commands or changes to Proxmox.",
+  "access": "Reads the resources of the cluster, and from the settings of nodes and machines the network, the hardware ID, and the slots and ports that a machine takes for itself. With one more right it reads the backup jobs. Everything over verified HTTPS. No guest commands or changes to Proxmox.",
   "fields": [],
   "setup": "Enter the server address, cluster alias, token ID and token secret.",
   "mappings": [
@@ -139,7 +140,7 @@
       ]
     }
   },
-  "cli": "(\n  set -e\n  pveum user add rooksaga@pve -comment 'Rooksaga inventory reader'\n  pveum role add RooksagaNodes -privs 'Sys.Audit'\n  pveum role add RooksagaGuests -privs 'VM.Audit'\n  pveum acl modify /nodes -user rooksaga@pve -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -user rooksaga@pve -role RooksagaGuests -propagate 1\n  pveum user token add rooksaga@pve inventory -privsep 1\n  pveum acl modify /nodes -token 'rooksaga@pve!inventory' -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -token 'rooksaga@pve!inventory' -role RooksagaGuests -propagate 1\n  pveum user token permissions rooksaga@pve inventory\n)\n",
+  "cli": "(\n  set -e\n  pveum user add rooksaga@pve -comment 'Rooksaga inventory reader'\n  pveum role add RooksagaNodes -privs 'Sys.Audit'\n  pveum role add RooksagaGuests -privs 'VM.Audit'\n  pveum acl modify /nodes -user rooksaga@pve -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -user rooksaga@pve -role RooksagaGuests -propagate 1\n  pveum user token add rooksaga@pve inventory -privsep 1\n  pveum acl modify /nodes -token 'rooksaga@pve!inventory' -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -token 'rooksaga@pve!inventory' -role RooksagaGuests -propagate 1\n  pveum acl modify / -user rooksaga@pve -role PVEAuditor -propagate 0\n  pveum acl modify / -token 'rooksaga@pve!inventory' -role PVEAuditor -propagate 0\n  pveum user token permissions rooksaga@pve inventory\n)\n",
   "storage_cli": "(\n  set -e\n  pveum role add RooksagaStorage -privs 'Datastore.Audit'\n  pveum acl modify /storage -user rooksaga@pve -role RooksagaStorage -propagate 1\n  pveum acl modify /storage -token 'rooksaga@pve!inventory' -role RooksagaStorage -propagate 1\n  pveum user token permissions rooksaga@pve inventory\n)\n",
   "about": {
     "group": "sources",
@@ -147,7 +148,8 @@
     "answers": [
       "What runs on this server?",
       "Which machines go down with it?",
-      "Is it running right now?"
+      "Is it running right now?",
+      "Which machines does a backup job take, and which not?"
     ],
     "connects": [
       {
@@ -183,6 +185,7 @@
     "never": [
       "Starts, stops or changes a machine",
       "Runs a command inside a machine",
+      "Makes, starts or changes a backup job",
       "Creates an item for a template"
     ]
   }

@@ -809,7 +809,7 @@ async function appStore(open=''){
     const guide=add(card,'details')
     add(guide,'summary','Permissions and copyable Proxmox setup')
     add(guide,'p','Run once in a private administrator shell on one Proxmox VE node. Uses a new user and privilege-separated token. Both need the relevant ACL. Stop if any names already exist.')
-    add(guide,'p','Sys.Audit on /nodes reads node status and capacity. VM.Audit on /vms reads VM and LXC inventory. Permissions propagate to all nodes and guests. These audit privileges may expose more configuration than this app reads. No power, console or configuration privileges are required.')
+    add(guide,'p','Sys.Audit on /nodes reads node status and capacity. VM.Audit on /vms reads VM and LXC inventory. PVEAuditor on / alone, without the paths below it, reads the backup jobs. Permissions propagate to all nodes and guests. These audit privileges may expose more configuration than this app reads. No power, console or configuration privileges are required.')
     add(guide,'strong','The first block prints a token secret once. Save it privately and enter it only in the password field.')
     function example(title,code){
      add(guide,'h4',title)

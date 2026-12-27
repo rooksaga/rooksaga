@@ -653,7 +653,10 @@ shown once. Both the user and token need matching grants. Adjust the ACL paths
 if you only want a subset of resources. Sys.Audit on /nodes covers nodes,
 VM.Audit on /vms covers guests, and optional Datastore.Audit on /storage
 covers storage. Audit privileges can expose additional configuration.
-The adapter only issues GET /api2/json/cluster/resources. See the
+PVEAuditor on / without propagation gives Sys.Audit there, which the cluster
+asks for before it shows its backup jobs. It opens nothing below.
+The adapter only issues GET requests: /cluster/resources, the network settings
+of nodes and guests, /cluster/backup and /storage. See the
 [Proxmox administration guide](https://pve.proxmox.com/pve-docs/pve-admin-guide.pdf)
 and [resource visibility checks](https://github.com/proxmox/pve-manager/blob/master/PVE/API2/Cluster.pm).
 
@@ -675,6 +678,16 @@ alias exist at a new address, the app asks whether it is the same cluster. Disco
 a time, so an unreachable cluster does not hold up the others. Class mappings
 apply to all connections. An older build cannot read the new connection file,
 so remove the app and connect again after going back.
+
+Once an hour the app reads the backup jobs. Inventory, Backups shows each one
+as a sentence: when it runs, where to, how many machines it takes and which it
+leaves out. A person confirms it, and that is the plan, so nothing is typed
+twice. From then on the copies that a backup server holds are compared with the
+job. A job that takes everything covers new machines too. If the job is changed,
+switched off or deleted, one task names the difference, and the old agreement
+counts until somebody confirms again. Machines that a confirmed job leaves out
+count as "no copy, on purpose". A connection from before needs the two commands
+that the page shows. No job is made, started or changed from here.
 
 Under Settings → Tools, Discovery, preview each Proxmox connection. Check counts for partial ACLs.
 No scheduled sync, automatic creation, deletion or credential discovery runs.

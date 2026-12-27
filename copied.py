@@ -36,45 +36,54 @@ def old(server, copy):
     return span(max(1,int((server["read_at"]-copy["last"]).total_seconds()//3600)))
 
 
-def sources():
-    """Apps that can name copies. Each says so in its manifest."""
+def read_copies(app, settings, before):
+    rows, closed = app.copies(settings)
+    # A place that is closed for a while keeps what it said before. Its copies are not gone.
+    return rows+[r for r in before if r["store"].split("/")[0] in closed]
+
+
+# What an app can be asked every hour: its capability, the table and the column for the last answer, and how it is asked.
+COPIES = "copies.read", "copy_seen", "copies", read_copies
+JOBS = "jobs.read", "copy_job_seen", "jobs", lambda app,settings,before:app.jobs(settings)
+
+
+def sources(what=COPIES):
+    """Apps that can name copies or jobs. Each says so in its manifest."""
     from integrations import REGISTRY
-    return {k:a for k,a in REGISTRY.items() if "copies.read" in a.manifest.get("capabilities",())}
+    return {k:a for k,a in REGISTRY.items() if what[0] in a.manifest.get("capabilities",())}
 
 
-def servers(db, tenant):
-    return [dict(source=k,app=a,connection=n,settings=c,title=a.manifest["name"]+" · "+n) for k,a in sources().items() if current(db,tenant,k)["enabled"] for n,c in a.connections().items()]
+def servers(db, tenant, what=COPIES):
+    return [dict(source=k,app=a,connection=n,settings=c,title=a.manifest["name"]+" · "+n) for k,a in sources(what).items() if current(db,tenant,k)["enabled"] for n,c in a.connections().items()]
 
 
-def refresh(connect, tenant, force=False):
+def refresh(connect, tenant, force=False, what=COPIES):
     """Once an hour. No transaction is open while a server is asked."""
+    _, table, column, read = what
     now, asked = datetime.now(timezone.utc), 0
     with connect() as db:
-        known = {(r["source"],r["connection"]):r for r in db.execute("SELECT * FROM copy_seen WHERE tenant=%s",(tenant,)).fetchall()}
-        due = [s for s in servers(db,tenant) if not s["settings"].get("paused") and (force or not (r := known.get((s["source"],s["connection"]))) or now-r["asked_at"] >= AGAIN)]
+        known = {(r["source"],r["connection"]):r for r in db.execute(f"SELECT * FROM {table} WHERE tenant=%s",(tenant,)).fetchall()}
+        due = [s for s in servers(db,tenant,what) if not s["settings"].get("paused") and (force or not (r := known.get((s["source"],s["connection"]))) or now-r["asked_at"] >= AGAIN)]
     for s in due:
-        before = known.get((s["source"],s["connection"]))
+        before = known.get((s["source"],s["connection"])) or {column:[],"read_at":None}
         try:
-            rows, closed = s["app"].copies(s["settings"])
-            # A place that is closed for a while keeps what it said before. Its copies are not gone.
-            rows += [r for r in (before or {}).get("copies",[]) if r["store"].split("/")[0] in closed]
-            said, problem = dict(copies=rows,read_at=now), ""
+            rows, read_at, problem = read(s["app"],s["settings"],before[column]), now, ""
         except Exception as exc:
             from apps.saved import Told
             # Only the kind of failure, or a sentence that the app wrote for a person. Anything else can repeat an address.
-            log.warning("Copies not read: %s",type(exc).__name__)
-            said, problem = before or dict(copies=[],read_at=None), str(exc) if isinstance(exc,Told) else SILENT
+            log.warning("%s not read: %s",column.capitalize(),type(exc).__name__)
+            rows, read_at, problem = before[column], before["read_at"], str(exc) if isinstance(exc,Told) else SILENT
         asked += 1
         with connect() as db:
-            db.execute("""INSERT INTO copy_seen(tenant,source,connection,copies,read_at,asked_at,problem) VALUES (%s,%s,%s,%s,%s,%s,%s)
-                ON CONFLICT (tenant,source,connection) DO UPDATE SET copies=EXCLUDED.copies,read_at=EXCLUDED.read_at,asked_at=EXCLUDED.asked_at,problem=EXCLUDED.problem""",
-                (tenant,s["source"],s["connection"],Jsonb(said["copies"]),said["read_at"],now,problem))
+            db.execute(f"""INSERT INTO {table}(tenant,source,connection,{column},read_at,asked_at,problem) VALUES (%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (tenant,source,connection) DO UPDATE SET {column}=EXCLUDED.{column},read_at=EXCLUDED.read_at,asked_at=EXCLUDED.asked_at,problem=EXCLUDED.problem""",
+                (tenant,s["source"],s["connection"],Jsonb(rows),read_at,now,problem))
     return asked
 
 
 def tick(connect):
     tenant = os.getenv("APP_STORE_TENANT")
-    return refresh(connect,tenant) if tenant else 0
+    return sum(refresh(connect,tenant,what=w) for w in (COPIES,JOBS)) if tenant else 0
 
 
 def words(value):
@@ -89,8 +98,7 @@ class Seen:
         said = {(r["source"],r["connection"],r["copy"]):r["item"] for r in db.execute("""SELECT DISTINCT ON (source,connection,copy) * FROM copy_choice
             WHERE tenant=%s ORDER BY source,connection,copy,id DESC""",(tenant,)).fetchall()}
         rows = [(s,told[s["source"],s["connection"]]) for s in servers(db,tenant) if (s["source"],s["connection"]) in told]
-        if rows:
-            self.read_names()
+        self.read_names()
         for s,r in rows:
             at = s["source"], s["connection"]
             host = urlsplit(s["settings"]["endpoint"]).hostname or ""
@@ -171,19 +179,19 @@ class Seen:
         c = self.newest(key)
         return c and dict(at=c["last"],count=c["count"],checked=c["checked"] and dict(c["checked"],newest=datetime.fromisoformat(c["checked"]["copy"]) == c["last"]),server=c["server"]["title"],item=c["server"]["item"],read_at=c["server"]["read_at"],problem=c["server"]["problem"])
 
-    def suggested(self, copies):
-        """Plans that nobody wrote down yet, from the copies that are made: one for a whole host if several of its machines are copied."""
+    def suggested(self, copies, busy=()):
+        """busy: machines that a backup job covers or leaves out, so the job is confirmed instead. Plans that nobody wrote down yet, from the copies that are made: one for a whole host if several of its machines are copied."""
         result = []
         for s in self.servers:
             groups = {}
             for key,rows in self.by.items():
                 mine = [c for c in rows if c["server"] is s and c["number"] and c["every"]]
-                if mine and s["item"] and copies.usable(key) and s["item"] != key and not any(p["store"] == s["item"] for p in copies.direct.get(key,())):
+                if mine and key not in busy and s["item"] and copies.usable(key) and s["item"] != key and not any(p["store"] == s["item"] for p in copies.direct.get(key,())):
                     host = next((h for h,on in copies.on.items() if key in on),"")
                     groups.setdefault(host,{})[key] = max(mine,key=lambda c:c["last"])["every"]
             for host,found in groups.items():
                 hours = Counter(min((1,12,24,168,720),key=lambda h:abs(h-n)) for n in found.values()).most_common(1)[0][0]
-                whole = bool(host) and len(found) > 1 and not any(p["group"] and p["target"] == host and p["store"] == s["item"] for p in copies.plans.values())
+                whole = bool(host) and len(found) > 1 and not copies.on[host] & set(busy) and not any(p["group"] and p["target"] == host and p["store"] == s["item"] for p in copies.plans.values())
                 more = dict(what="machine",store=s["item"],hours=hours,every=span(hours),server=s["title"])
                 if whole:
                     rest = [k for k in copies.on[host] if copies.usable(k) and k not in found]
@@ -197,7 +205,8 @@ def tasks(seen, copies):
     """One task for each server, however many machines it is about: (key, version, title, ask, since, server)."""
     found = {}
     for key in {*copies.direct,*seen.by}:
-        if copies.usable(key):
+        # Whoever decided that it goes without needs no word about an old copy.
+        if copies.usable(key) and not copies.without(key):
             for what,_,s in seen.about(key,copies.direct.get(key,())):
                 found.setdefault((s["source"],s["connection"]),(s,{}))[1].setdefault(what,set()).add(key)
     for (source,connection),(s,rows) in found.items():
