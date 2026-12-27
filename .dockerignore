@@ -137,6 +137,7 @@
 !060.sql
 !containers.py
 !copied.py
+!copy_jobs.py
 !public_names.js
 !catalogue.py
 !catalogue.js
@@ -204,6 +205,7 @@
 !074.sql
 !075.sql
 !076.sql
+!077.sql
 !local_accounts.py
 !own_keys.py
 !copies.py

@@ -5,7 +5,7 @@ import re
 import ssl
 import time
 
-from apps.saved import Saved
+from apps.saved import Closed,Saved
 
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
@@ -266,3 +266,110 @@ def dots(settings):
 
 def test_connection(settings):
     return saved.test(discover)
+
+
+DAYS=("mon","tue","wed","thu","fri","sat","sun")
+DAY_NAMES=("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday")
+SHORT={"hourly":"*:00","daily":"00:00","weekly":"mon 00:00","monthly":"*-*-1 00:00"}
+
+
+def spread(text,top):
+    """The numbers that one part of a calendar event means: 5 or 1,2 or 8..17 or */2 or 1/6."""
+    found=set()
+    for part in text.split(","):
+        part,_,step=part.partition("/")
+        first,_,last=part.partition("..")
+        low=0 if first=="*" else int(first)
+        high=int(last) if last else top-1 if first=="*" or step else low
+        if not 0<=low<=high<top:
+            raise ValueError()
+        found|=set(range(low,high+1,int(step) if step else 1))
+    return found
+
+
+def rhythm(event):
+    """When a job runs, for a person, and the longest pause between two runs in hours. A pause that cannot be told is None."""
+    event=" ".join(event.split())
+    days,times,monthly=set(range(7)),None,False
+    try:
+        for part in SHORT.get(event.lower(),event.lower()).split():
+            if re.fullmatch(r"[a-z.,]+",part):
+                days=set()
+                for one in part.split(","):
+                    first,_,last=one.partition("..")
+                    a,b=DAYS.index(first[:3]),DAYS.index((last or first)[:3])
+                    days|={d%7 for d in range(a,(b if b>=a else b+7)+1)}
+            elif "-" in part:
+                if part not in ("*-*-*","*-*"):
+                    if not re.fullmatch(r"(?:\*-)?\*-\d{1,2}",part):
+                        return event,None
+                    monthly=int(part.rsplit("-",1)[1])
+            else:
+                hours,_,minutes=part.rpartition(":") if part.count(":")<2 else part.rsplit(":",1)[0].partition(":")
+                times=sorted(h*60+m for h in spread(hours or "*",24) for m in spread(minutes,60))
+    except (ValueError,IndexError):
+        return event,None
+    times=[0] if times is None else times
+    runs=sorted(d*1440+t for d in days for t in times)
+    pauses=[b-a for a,b in zip(runs,[*runs[1:],runs[0]+7*1440])]
+    if len(times)<=3:
+        at="at "+" and ".join(f"{t//60:02}:{t%60:02}" for t in times)
+    elif len(days)==7 and len(set(pauses))==1:
+        n,word=(pauses[0]//60,"hour") if pauses[0]%60==0 else (pauses[0],"minute")
+        at=f"every {n} {word}s" if n>1 else f"every {word}"
+    else:
+        at=f"{len(times)} times a day"
+    if monthly and len(days)<7:
+        return event,None
+    if monthly:
+        return f"On day {monthly} of every month {at}",31*24
+    row=sorted(days)
+    day="Every day" if len(row)==7 else f"{DAY_NAMES[row[0]]} to {DAY_NAMES[row[-1]]}" if len(row)>2 and row==list(range(row[0],row[-1]+1)) else ", ".join(DAY_NAMES[d] for d in row)
+    return (at[0].upper()+at[1:] if len(row)==7 and not at.startswith("at") else day+" "+at),-(-max(pauses)//60)
+
+
+def permit(settings):
+    """What a person runs once on a node, so that the jobs can be read. It opens nothing else and changes no job."""
+    token=settings["token_id"]
+    return "\n".join(f"pveum acl modify / -{kind} '{who}' -role PVEAuditor -propagate 0" for kind,who in (("user",token.split("!")[0]),("token",token)))+"\n"
+
+
+def jobs(settings):
+    """The backup jobs of the cluster in the words of the core: when, where to, which machines and which not."""
+    from discovery import digest
+    guests=[]
+    for obj in resources(settings):
+        if obj["type"] in ("qemu","lxc"):
+            number=str(int(obj["vmid"]))
+            guests.append(dict(ref=digest(["Proxmox",settings["cluster"],"pve_"+obj["type"],number]),number=number,name=str(obj.get("name") or number)[:255],node=obj.get("node"),pool=obj.get("pool")))
+    with opened(settings,10) as client:
+        def ask(path):
+            response=client.get(settings["endpoint"]+"/api2/json"+path)
+            if response.status_code==403:
+                raise Closed("The token may not read the backup jobs yet.")
+            response.raise_for_status()
+            return response.json()["data"]
+        told=ask("/cluster/backup")
+        # Without the right for storage the answer is empty, and the name of the place has to do.
+        stores={s["storage"]:s for s in ask("/storage")}
+    found=[]
+    for j in told:
+        if j.get("type","vzdump")!="vzdump":
+            continue
+        on,out,note=[g for g in guests if not j.get("node") or g["node"]==j["node"]],set(re.split(r"[,;\s]+",str(j.get("exclude") or ""))),""
+        listed=[n for n in re.split(r"[,;\s]+",str(j.get("vmid") or "")) if n]
+        everything=bool(int(j.get("all") or 0)) or bool(j.get("pool"))
+        if j.get("pool"):
+            on=[g for g in on if g["pool"]==j["pool"]]
+            note="" if on else "It takes a pool, but the token may not see which machines are in it. Give it the role PVEAuditor for the path /pool."
+        elif not everything:
+            known={g["number"]:g for g in on}
+            on=[known.get(n) or dict(ref=digest(["Proxmox",settings["cluster"],"pve_qemu",n]),number=n,name=n) for n in listed]
+        rows=lambda some:[dict(ref=g["ref"],number=g["number"],name=g["name"]) for g in some]
+        when=j.get("schedule") or " ".join(str(j[k]) for k in ("dow","starttime") if j.get(k))
+        said,hours=rhythm(str(when)[:200])
+        store=stores.get(j.get("storage"),{})
+        found.append(dict(id=str(j["id"])[:200],title=" ".join(str(j.get("comment") or "").split())[:120],on=str(j.get("enabled",1)) not in ("0","False"),when=said,hours=hours,everything=everything,note=note,
+                          has=rows(g for g in on if g["number"] not in out),without=rows(g for g in on if g["number"] in out) if everything else [],
+                          place=dict(name=str(j.get("storage") or "")[:120],host=str(store.get("server") or "")[:255])))
+    return found

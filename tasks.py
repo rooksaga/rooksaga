@@ -17,6 +17,7 @@ import assign
 import cards
 import clock
 import copied
+import copy_jobs
 import dots
 import feedback
 import findings
@@ -394,6 +395,9 @@ def found(db, tenant, user):
     for key,version,title,ask,since,server in copied.tasks(copies.seen,copies):
         party, why = finder.facts(server["item"]) if server["item"] else (None,"Nobody said which CI this server is")
         task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
+    for key,version,title,ask,since,item in copy_jobs.Jobs(db,tenant,state,copies.seen,copies.plans).tasks():
+        party, why = finder.facts(item)
+        task(key,version,"copied",title,ask,clock.day_of(since),party,why,page="Backups")
     for p,on,last in backups.due(copies,backups.proofs(db,tenant),today):
         party, why = finder.facts(p["target"])
         task("restore:"+p["record"],p["revision"],"restore",backups.title(copies,p),

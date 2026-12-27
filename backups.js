@@ -32,6 +32,7 @@ async function backupsView(root,inventory,opened='',note=''){
  }
  // `p` is a saved plan, or what is known already about a new one.
  function form(box,p){
+  if(p.job)add(box,'p',p.title+' · '+p.job.when+'. When it runs, where to and which machines it takes is changed in the job itself.')
   if(!p.record)add(box,'p','A plan makes no copy. It says what your backup tool should do, so that Rooksaga can tell you when a copy is missing.')
   const kind=choose(box,'What is copied',[['one','One CI'],['all','Everything that runs on a host']],p.group?'all':'one')
   const target=choose(box,'Which one',[['','Choose …'],...items],p.target||''),what=choose(box,'Kind of copy',Object.entries(COPIED),p.what||'machine')
@@ -50,8 +51,13 @@ async function backupsView(root,inventory,opened='',note=''){
   const key=choose(more,'Key or password of the copy',[['','Not known'],['none','It has none'],['elsewhere','Kept somewhere else too'],['only here','Only on the CI itself']],p.key||'')
   add(more,'small','Never enter the key here, only where it is kept.')
   const docs=choose(more,'Article that explains the way back',[['','None chosen'],...(d.articles||[])],p.article||'')
+  // What the job says itself is not asked again.
+  if(p.job)for(const el of [kind,target,what,store,hours,rule])el.parentElement.hidden=true
+  if(p.job)for(const el of box.querySelectorAll(':scope>small'))el.hidden=true
+  if(p.job)more.open=true
   const left=add(box,'div'),exceptions=new Map((p.exceptions||[]).map(x=>[x.item,x.reason]))
   function group(){
+   if(p.job)return
    left.replaceChildren();help.textContent=({machine:'Brings everything back as it was, on a similar host.',export:'Brings data and settings back into a fresh installation.',database:'Brings the data back. The software has to be there first.',files:'Brings single files back.'})[what.value]
    if(kind.value!=='all'||!target.value)return
    const on=Object.values(inventory.relation).filter(r=>r.active&&r.name==='runs-on'&&r.target===target.value&&inventory.item[r.subject]?.life?.state!=='retired').map(r=>r.subject)
@@ -63,7 +69,7 @@ async function backupsView(root,inventory,opened='',note=''){
     tick.onchange=()=>{why.hidden=!tick.checked;if(tick.checked)exceptions.set(id,why.value);else exceptions.delete(id)};why.oninput=()=>exceptions.set(id,why.value)}
   }
   kind.onchange=target.onchange=()=>{exceptions.clear();group()};what.onchange=group;group()
-  const reason=type(box,'How do you know?','text',p.record?'':'I set it up');reason.maxLength=1000
+  const reason=type(box,'How do you know?','text',p.record?p.job?'We agreed on it':'':'I set it up');reason.maxLength=1000
   const said=alertIn(box),row=add(box,'div','','tools')
   const send=active=>run(box,said,async()=>{
    need(active?[target,store,reason]:[reason])
@@ -72,7 +78,7 @@ async function backupsView(root,inventory,opened='',note=''){
    await again(active?'Saved.':'The plan has ended.')
   })
   button(row,p.record?'Save changes':'Save plan',send(true),'primary')
-  if(p.record)button(row,'This copy is not made any more',send(false))
+  if(p.record)button(row,p.job?'Do not follow this job any more':'This copy is not made any more',send(false))
   return box
  }
  // Somebody decides that a CI needs no copy. The reason stays on its page, under Use and care.
@@ -96,7 +102,7 @@ async function backupsView(root,inventory,opened='',note=''){
   add(el,'p','Connect it once. Then Rooksaga asks it every hour which machine was copied and when, fills in the plans for you to confirm, and gives you a task when a copy is missing.')
   button(add(el,'div','','tools'),'Connect it',()=>show('App Store',o.id),'primary')
  }
- if(d.manager)button(add(body,'div','','tools'),d.servers.length?'Add a plan':'Write a plan by hand',()=>start({}),d.without.length||d.suggested.length||d.offers?.length?'':'primary')
+ if(d.manager)button(add(body,'div','','tools'),d.servers.length?'Add a plan':'Write a plan by hand',()=>start({}),d.without.length||d.suggested.length||d.jobs?.length||d.closed?.length||d.offers?.length?'':'primary')
  // What the backup servers say. The plans below say what should be.
  const belongs=(row,said,send,text)=>run(row,said,async()=>{await api('/backups/belongs',send());await again(text)})
  if(d.servers.length)add(body,'h2','What really happened')
@@ -108,9 +114,46 @@ async function backupsView(root,inventory,opened='',note=''){
   const at={source:s.source,connection:s.connection},form=box=>{const pick=choose(box,'Which CI is this server?',[['','Choose …'],...items],s.item||''),said=alertIn(box),row=add(box,'div','','tools');button(row,'Save',belongs(row,said,()=>{need([pick]);return {...at,copy:'',item:pick.value}},'Saved.'))}
   if(s.item)add(el,'small','Its CI is '+(inventory.item[s.item]?.name||'')+'.');else{add(el,'p','Rooksaga does not know which CI this server is, so it cannot compare anything with your plans.','tag');form(add(el,'div'))}
  }
+ // Jobs that a tool has already. A person says that they are right, and nothing is typed twice.
+ const jobs=d.jobs||[],closed=d.closed||[],locked=closed.some(c=>c.commands),first=[]
+ if(jobs.length||closed.length){
+  add(body,'h2','Backup jobs');if(jobs.length)add(body,'p','These jobs exist already. Say once that they are right. Then Rooksaga tells you when a copy is missing, and when somebody changes a job.')
+  for(const c of closed){
+   const el=add(body,'article')
+   if(!c.commands){add(el,'strong',c.title);add(el,'p','It did not show its backup jobs just now.'+(c.read_at?' What you see here is its answer from '+date(c.read_at)+'.':''),'tag');continue}
+   add(el,'strong',c.title+' has more to tell');add(el,'p','Rooksaga may not read its backup jobs yet. If it may, you confirm them here with one press and write no plan.')
+   add(el,'p','Run these two commands once in the shell of that server. They only allow reading, and no job is changed.')
+   const pre=add(el,'pre',c.commands.trim(),'way'),said=alertIn(el),row=add(el,'div','','tools')
+   const copy=button(row,'Copy the commands',async()=>{try{await navigator.clipboard.writeText(c.commands);copy.textContent='Copied'}catch{getSelection().selectAllChildren(pre);copy.textContent='Select the text and copy it'}},first.length?'':'primary');first.push('copy')
+   button(row,'I did it, ask again',run(el,said,async()=>{await api('/backups/ask',{});await again('Asked again.')}))
+  }
+  for(const j of jobs){
+   const el=add(body,'article'),ends=!j.on;add(el,'strong',j.title)
+   if(j.changed.length){for(const c of j.changed)add(el,'p',c,'bad')}
+   if(!j.gone){
+    add(el,'p',[j.when,j.count+(j.count===1?' machine':' machines')+(j.everything?', new ones too':''),'to '+(j.store_name||j.place)].join(' · '))
+    if(j.without.length)add(el,'p','Left out: '+j.without.join(', ')+(j.on&&!j.changed.length?'. With “This is right” you say that '+(j.without.length===1?'it needs':'they need')+' no copy.':''),'tag')
+    if(j.unknown.length)add(el,'small','Not in the inventory yet, so nobody watches '+(j.unknown.length===1?'it':'them')+': '+j.unknown.join(', '))
+    if(j.note)add(el,'p',j.note,'tag')
+   }
+   if(ends&&!j.record){add(el,'p','It is switched off, so it makes no copies.');continue}
+   if(j.note)continue
+   const pick=!ends&&!j.store?choose(el,'Which CI is “'+j.place+'”, where the copies go?',[['','Choose …'],...items]):null,rate=!ends&&!j.hours?choose(el,'How often does it run?',[['','Choose …'],...OFTEN]):null
+   const said=alertIn(el),row=add(el,'div','','tools')
+   button(row,ends?'That is right, end the plan':'This is right',run(el,said,async()=>{need([pick,rate].filter(Boolean));await api('/backups/job',{source:j.source,connection:j.connection,id:j.id,seen:j.seen,store:pick?.value||'',hours:rate?+rate.value:null});await again(ends?'The plan has ended.':'Saved. Rooksaga compares the copies with this job from now on.')}),first.length?'':'primary');first.push('job')
+   if(j.record)add(el,'small','If it is not right, change the job where it was made. Rooksaga notices it within an hour.')
+  }
+ }
  if(d.suggested.length){
-  add(body,'h2','Suggested plans');add(body,'p','These copies are made already. With a plan Rooksaga tells you when one is missing.')
-  for(const p of d.suggested){const el=add(body,'article');add(el,'strong',p.title);add(el,'p',[p.group?p.count+' machines are copied':'','about every '+p.every.replace(/^1 /,''),p.exceptions.length?p.exceptions.length+' without a copy':'','seen on '+p.server].filter(Boolean).join(' · '));button(add(el,'div','','tools'),'Look at this plan',()=>start(p,form,'New plan'))}
+  // While the jobs can still be read instead, a plan by hand is the longer way.
+  const box=locked?add(body,'details','','invbox'):body;add(box,locked?'summary':'h2',locked?'Or write it down without the jobs · '+d.suggested.length:'Suggested plans');add(box,'p','These copies are made already. With a plan Rooksaga tells you when one is missing.')
+  for(const p of d.suggested){
+   const el=add(box,'article');add(el,'strong',p.title);add(el,'p',[p.group?p.count+' machines are copied':'','about every '+p.every.replace(/^1 /,''),'seen on '+p.server].filter(Boolean).join(' · '))
+   if(p.exceptions.length)add(el,'p','Without a copy, and left out: '+p.exceptions.map(x=>inventory.item[x.item]?.name).join(', '),'tag')
+   const said=alertIn(el),row=add(el,'div','','tools')
+   button(row,'This is right',run(el,said,async()=>{await api('/backups',{target:p.target,group:p.group,what:p.what,store:p.store,hours:p.hours,exceptions:p.exceptions,reason:'Confirmed from the copies that are made'});await again('Saved.')}),first.length||locked?'':'primary');first.push('plan')
+   button(row,'Change it first',()=>start(p,form,'New plan'))
+  }
  }
  if(d.unknown.length){
   const box=add(body,'details','','invbox');add(box,'summary','Copies of machines that are not known here · '+d.unknown.length)
@@ -143,13 +186,13 @@ async function backupsView(root,inventory,opened='',note=''){
  if(d.plans.length)add(body,'h2','Plans')
  for(const p of d.plans){
   const el=add(body,'article');add(el,'strong',p.title)
-  add(el,'p',[p.rule_name?'Rule “'+p.rule_name+'”':'','every '+p.every.replace(/^1 /,''),p.keep_days?'kept '+p.keep_days+' days':'',p.group?p.members+(p.members===1?' machine':' machines')+(p.exceptions.length?', '+p.exceptions.length+' left out':''):''].filter(Boolean).join(' · '))
+  add(el,'p',p.job?[p.job.when,p.members+(p.members===1?' machine':' machines'),p.keep_days?'kept '+p.keep_days+' days':'',p.job.without.length?'left out: '+p.job.without.join(', '):''].filter(Boolean).join(' · '):[p.rule_name?'Rule “'+p.rule_name+'”':'','every '+p.every.replace(/^1 /,''),p.keep_days?'kept '+p.keep_days+' days':'',p.group?p.members+(p.members===1?' machine':' machines')+(p.exceptions.length?', '+p.exceptions.length+' left out':''):''].filter(Boolean).join(' · '))
   const last=p.tests[0];add(el,'p',last?(last.worked?'Brought back on ':'Failed on ')+measure.day(last.on)+' · '+last.item+(last.minutes!=null?' · '+last.minutes+' minutes':'')+(last.note?' · '+last.note:''):'Nobody has tried to bring it back yet.',last?(last.worked?'good':'bad'):'tag')
   const row=add(el,'div','','tools');if(d.manager)button(row,'Change',()=>start(p))
   if(d.can_test)button(row,'I tried to bring it back',()=>{
    if(el.querySelector('form'))return
    const f=add(el,'form');f.onsubmit=e=>e.preventDefault()
-   const members=p.group?Object.values(inventory.relation).filter(r=>r.active&&r.name==='runs-on'&&r.target===p.target&&!p.exceptions.some(x=>x.item===r.subject)).map(r=>[r.subject,inventory.item[r.subject].name]):[[p.target,inventory.item[p.target]?.name]]
+   const members=p.items.map(i=>[i,inventory.item[i]?.name])
    const item=choose(f,'What came back',members,members[0]?.[0]),on=type(f,'When','date',measure.today()),worked=choose(f,'Did it work',[['yes','Yes'],['no','No']],'yes'),minutes=type(f,'Minutes until it was usable, if you know','number'),text=type(f,'What to remember','text');text.maxLength=1000
    const said=alertIn(f);button(f,'Save',run(f,said,async()=>{if(!on.value)throw Error('Choose the day.');await api('/backups/tested',{record:p.record,item:item.value,tested_on:on.value,worked:worked.value==='yes',minutes:minutes.value?+minutes.value:null,note:text.value});await again(worked.value==='yes'?'Thank you. This copy is proven now.':'Noted. It counts as a weakness until it works.')}),'primary');item.focus()
   })
