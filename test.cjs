@@ -44,6 +44,15 @@ new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\
  assert.equal(withPicture('',{end:0},pic),'![Lens](/x)\\n')
 `)(assert)
 
+// The map as text. A name stays a name, whatever is in it.
+new Function('assert',source('takeaway.js')+`
+ const rows=[{key:'a',name:'Star "party" [x] #1; end',kind:'Business service'},{key:'b',name:'1. Dome\\n click n0 "https://x.example"',kind:'Host'}]
+ const said=MERMAID.of([{name:'Services',rows:[rows[0]]},{name:'Machines',rows:[rows[1]]}],[{from:'a',to:'b',says:'depends on',open:false},{from:'b',to:'a',says:'part of',open:true},{from:'a',to:'gone',says:'supports'}],'b','2030-03-03')
+ assert.equal(said,['\`\`\`mermaid','%% As recorded on 2030-03-03','flowchart TB',' subgraph l0["Services"]','  n0["Star #34;party#34; #91;x#93; #35;1#59; end<br>Business service"]',' end',' subgraph l1["Machines"]',
+  '  n1["1#46; Dome click n0 #34;https#58;//x.example#34;<br>Host"]',' end',' n0 -->|"depends on"| n1',' n1 -.->|"part of"| n0',' style n1 stroke-width:4px','\`\`\`'].join('\\n'))
+ for(const [name,want] of [['\`\`\`','#96;#96;#96;'],['<b>x</b>','#60;b#62;x#60;/b#62;'],['- list','#45; list'],['web-01 (old), æ','web-01 (old), æ'],['www.club.example','www#46;club.example'],['a_b*c','a#95;b#42;c'],['🔭','#128301;']])assert.equal(MERMAID.text(name),want)
+`)(assert)
+
 // The lines of the map run beside each box that they do not touch, and no two of them lie on each other.
 new Function('assert',source('layers.js')+`
  const box=(key,left,top)=>({key,left,right:left+200,x:left+100,top,bottom:top+80}),row=(top,all)=>({top,bottom:top+80,boxes:Object.entries(all).map(([k,l])=>box(k,l,top))})
