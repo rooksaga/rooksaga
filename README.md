@@ -89,7 +89,7 @@ The names belong to their owners. None of them is a partner of this project.
 
 ## For developers
 
-One Python application (FastAPI), PostgreSQL, and pages in plain JavaScript without a build step.
+Rooksaga is one application in Python. It uses FastAPI, a toolkit for web applications, and keeps its data in a PostgreSQL database. The pages are plain JavaScript, so nothing has to be built before they run.
 
 | | |
 |---|---|
