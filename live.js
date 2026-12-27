@@ -1,9 +1,9 @@
 // What connected tools see right now. Asked when somebody looks, and never stored.
+// Disks are sold in steps of a thousand, and the words of the tools count like that as well.
+const decimal=n=>{let i=0;while(n>=999.5&&i<4){n/=1000;i++}return new Intl.NumberFormat(undefined,{maximumFractionDigits:n<10&&i?1:0}).format(n)+' '+['B','kB','MB','GB','TB'][i]}
 // Disks, storage and folders of a machine. Returns the short words for the closed card, or nothing if no tool knows them.
 async function drivesOf(box,id){
  const {groups,tools}=await api('/inventory/storage/'+encodeURIComponent(id));if(!box.isConnected||!tools.length)return ''
- // Disks are sold in steps of a thousand, and the words of the tools count like that as well.
- const decimal=n=>{let i=0;while(n>=999.5&&i<4){n/=1000;i++}return new Intl.NumberFormat(undefined,{maximumFractionDigits:n<10&&i?1:0}).format(n)+' '+['B','kB','MB','GB','TB'][i]}
  const line=(into,r)=>{
   const el=add(into,'li'),name=add(el,'span'),said=[r.used!=null&&r.group!=='disk'&&measure.shown('memory_percent',Math.round(r.used))+' full',r.says,r.degrees!=null&&!r.says.includes('°C')&&Math.round(r.degrees)+' °C',r.free!=null&&!r.says.includes(' free')&&decimal(r.free)+' free',r.full_in!=null&&'full in about '+r.full_in+(r.full_in===1?' day':' days')].filter(Boolean)
   if(r.state==='problem'||r.state==='warning'){el.className=r.state;name.append(DOT[r.state]+' ')}

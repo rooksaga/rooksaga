@@ -38,7 +38,7 @@
   },
   "Backups": {
    "title": "Backups",
-   "says": "Which machines are copied, where to, and when it last happened. Rooksaga makes no copies itself. It reads the backup jobs and the copies from your tools and tells you when one is missing."
+   "says": "Three questions, answered from what your tools report. Rooksaga makes no backups itself. It says what is missing and why a backup failed."
   },
   "Locations": {
    "title": "Locations",

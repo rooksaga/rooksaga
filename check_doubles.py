@@ -57,10 +57,10 @@ device = call("POST","/owned/assets",dict(name="Page box",kind="Computer",state=
 call("POST",f"/owned/assets/{device}/use",dict(item=plain,use=0,since=str(__import__("datetime").date.today())))
 deal = call("POST","/owned/contracts",dict(name="Page care",provider="Club shop",renewal="none",pays_for=[dict(kind="item",ref=plain)]))["record"]
 p, = show(); assert p["left"] == [] and p["along"] == ["The purpose “Writes the pages”","The article “Write a page”","The device Page box","The contract Page care"], p
-store = save(name="Page store",category="Storage system"); plan = dict(what="machine",hours=24,reason="Every night",target=plain,store=store)
-record = call("POST","/backups",plan)["record"]; p, = show(); assert [x["page"] for x in p["left"]] == ["Backups"], p["left"]
-before = edges(); assert "backup plan" in call("POST","/inventory/doubles/join",pair(one),422)["detail"] and edges() == before
-rev = next(x for x in call("GET","/backups")["plans"] if x["record"] == record)["revision"]; call("POST","/backups",dict(plan,target=here,record=record,revision=rev))
+store = save(name="Page store",category="Storage system"); plan = dict(hours=24,target=plain,store=store)
+record = call("POST","/backups/copy",plan)["record"]; p, = show(); assert [x["page"] for x in p["left"]] == ["Backups"], p["left"]
+before = edges(); assert "still uses it" in call("POST","/inventory/doubles/join",pair(one),422)["detail"] and edges() == before
+rev = next(x for x in call("GET","/backups")["noted"] if x["record"] == record)["revision"]; call("POST","/backups/copy",dict(plan,target=here,record=record,revision=rev))
 
 # One yes: the connections move, nothing is said twice, and the other one is retired with its history.
 done = call("POST","/inventory/doubles/join",pair(one)); assert done["retired"] == "Page Maker" and sorted(done["moved"]) == sorted(one["moves"]), done

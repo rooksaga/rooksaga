@@ -8,10 +8,11 @@
   "category": "Infrastructure",
   "capabilities": [
     "inventory.read",
-    "jobs.read"
+    "jobs.read",
+    "runs.read"
   ],
   "description": "Review nodes, virtual machines, LXC containers and storage before linking them to inventory.",
-  "access": "Reads the resources of the cluster, and from the settings of nodes and machines the network, the hardware ID, and the slots and ports that a machine takes for itself. With one more right it reads the backup jobs. Everything over verified HTTPS. No guest commands or changes to Proxmox.",
+  "access": "Reads the resources of the cluster, and from the settings of nodes and machines the network, the hardware ID, and the slots and ports that a machine takes for itself. It reads the backup runs with their log, and with one more right the backup jobs. Everything over verified HTTPS. No guest commands or changes to Proxmox.",
   "fields": [],
   "setup": "Enter the server address, cluster alias, token ID and token secret.",
   "mappings": [
@@ -149,7 +150,7 @@
       "What runs on this server?",
       "Which machines go down with it?",
       "Is it running right now?",
-      "Which machines does a backup job take, and which not?"
+      "Did the last backup work, and why not?"
     ],
     "connects": [
       {

@@ -20,7 +20,7 @@ ROUTES = {
         "/inventory/applications", "/inventory/applications/typical", "/inventory/applications/several", "/inventory/applications/split", "/inventory/applications/leave",
         "/inventory/doubles/join", "/inventory/doubles/apart", "/inventory/installed", "/inventory/installed/roles", "/inventory/names/right", "/inventory/names/refresh",
         "/inventory/parts", "/inventory/parts/leave", "/inventory/successors", "/starter", "/purpose/{ref}", "/purpose/{ref}/accept", "/purpose/{ref}/unknown",
-        "/planned", "/planned/look", "/planned/{record}/stop", "/backups", "/backups/rules",
+        "/planned", "/planned/look", "/planned/{record}/stop",
         "/tasks", "/tasks/answer", "/tasks/undo", "/tasks/still-correct", "/proposals/{proposal}", "/waiting/{key}",
         "/knowledge/articles", "/knowledge/articles/{article}/library", "/knowledge/preview", "/knowledge/analysis", "/knowledge/proposal",
         "/knowledge/links/named", "/knowledge/links/ask", "/knowledge/told",

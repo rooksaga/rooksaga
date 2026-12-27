@@ -66,13 +66,6 @@ def store(path, code=200, by="guide", **body):
     return call("POST","/apps/proxmoxbackup/"+path,dict(revision=revision,**body),code,by)
 
 
-def plan(target, group=False, hours=24, ago=30, **more):
-    key = call("POST","/backups",dict(target=target,group=group,what="machine",store=keeper,hours=hours,reason="Agreed",**more))["record"]
-    with connect() as db:
-        db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor,recorded_at) SELECT tenant,record,2,body,reason,actor,now()-%s FROM backup_revision WHERE tenant=%s AND record=%s",(timedelta(days=ago),tenant,key))
-    return key
-
-
 look = lambda:(copied.refresh(connect,tenant,force=True),call("GET","/backups"))[1]
 page = lambda ref,by="guide":call("GET","/backups/item/"+ref,by=by)
 texts = lambda ref:[s["text"] for s in page(ref)["said"]]
@@ -84,8 +77,8 @@ notes = guest("notes",103,north,"lxc")
 
 # A program is saved with its machine. It is no line of its own, and the page offers to connect a server before anybody types.
 diary, sky = (save("item",name=n,category="Application instance") for n in ("diary","sky pictures")); save("relation",subject=diary,name="runs-on",target=notes); save("relation",subject=sky,name="runs-on",target=gallery)
-d = call("GET","/backups"); listed = {i for g in d["without"] for i in g["items"]}; assert notes in listed and gallery in listed and not {diary,sky} & {*listed,*(i["item"] for i in d["items"])}
-assert d["offers"] == [dict(id="proxmoxbackup",name="Proxmox Backup Server")] and call("GET","/backups",by="visitor")["offers"] == [] and texts(diary) == ["It is saved together with notes, and no copy of notes is known."]
+d = call("GET","/backups"); listed = {i["item"] for i in d["items"] if i["status"] == "gap"}; assert {notes,gallery} <= listed and not {diary,sky} & {i["item"] for i in d["items"]}
+assert dict(id="proxmoxbackup",name="Proxmox Backup Server") in d["offers"] and call("GET","/backups",by="visitor")["offers"] == [] and texts(diary) == ["It is saved together with notes, and no backup of notes is known."]
 
 # Somebody once said "I do not need it" about a device. Such an answer has no CI and no record, and must not stop a page.
 with connect() as db:
@@ -101,16 +94,16 @@ made("vm",900,"old-hall",[40,41,42]); made("host","south","",[0,7,14,21]); made(
 assert "copies of 6 machines" in store("connect",**dict(entry,token='"reader@pbs!inventory',secret=f' "{secret}"'))["message"] and secret not in json.dumps(call("GET","/apps"))
 
 # Nobody said which CI the server is, because it is reached by an address that none has.
-d = call("GET","/backups"); assert [(s["title"],s["item"],s["count"]) for s in d["servers"]] == [("Proxmox Backup Server · dome",None,6)] and d["suggested"] == [], d["servers"]
+d = call("GET","/backups"); assert [(s["title"],s["item"],s["count"]) for s in d["servers"]] == [("Proxmox Backup Server · dome",None,6)], d["servers"]
 where = dict(source="proxmoxbackup",connection="dome"); call("POST","/backups/belongs",dict(where,item=keeper),403,"visitor"); call("POST","/backups/belongs",dict(where,item="nothing"),422)
 call("POST","/backups/belongs",dict(where,item=keeper)); assert call("GET","/backups")["servers"][0]["item"] == keeper
 
 # Two machines have the number 100. Each gets its own copy, and the last check is named.
 a, b = page(gallery), page(twin); assert (a["real"]["count"],b["real"]["count"]) == (15,15) and a["real"]["checked"]["worked"] and not a["real"]["checked"]["newest"] and b["real"]["checked"] is None, (a,b)
-assert a["status"] == "found" and a["real"]["server"] == "Proxmox Backup Server · dome" and page(gallery,"visitor")["real"]["at"] == a["real"]["at"]
-assert page(south)["real"]["count"] == 4 and status(notes) == "gap" and texts(notes) == ["No copy of this is known, and it should have a backup."]
+assert a["status"] == "ok" and a["real"]["server"] == "Proxmox Backup Server · dome" and page(gallery,"visitor")["real"]["at"] == a["real"]["at"]
+assert page(south)["real"]["count"] == 4 and status(notes) == "gap" and texts(notes) == ["No backup of this is known, and it should have one."]
 # The program is inside the copy of its machine, and says so.
-assert status(sky) == "found" and page(sky)["real"]["at"] == a["real"]["at"] and texts(sky) == ["It is inside the copy of gallery."] and status(diary) == "gap" and call("GET","/backups")["offers"] == []
+assert status(sky) == "ok" and page(sky)["real"]["at"] == a["real"]["at"] and texts(sky) == ["It is saved together with gallery."] and status(diary) == "gap" and call("GET","/backups")["offers"] == []
 lines = {i["item"] for i in call("GET","/backups")["items"]}; assert {gallery,notes} <= lines and not {sky,diary} & lines
 # The same number under another name is a question, never an answer.
 d = call("GET","/backups"); found = {u["name"]:u for u in d["unknown"]}; assert set(found) == {"old-hall","moon-room"} and found["moon-room"]["maybe"] == other and found["old-hall"]["maybe"] is None and page(other)["real"] is None
@@ -118,29 +111,21 @@ assert call("GET","/backups",by="visitor")["unknown"] == []
 call("POST","/backups/belongs",dict(where,copy="invented",item=other),409); call("POST","/backups/belongs",dict(where,copy=found["moon-room"]["copy"],item=other)); call("POST","/backups/belongs",dict(where,copy=found["old-hall"]["copy"]))
 assert call("GET","/backups")["unknown"] == [] and page(other)["real"]["count"] == 10
 
-# A plan is suggested, and it is one only after a person saved it.
-rows = {(s["target"],s["group"]):s for s in call("GET","/backups")["suggested"]}; assert set(rows) == {(north,True),(south,True)} and call("GET","/backups")["plans"] == [], rows
-s = rows[north,True]; assert (s["hours"],s["store"],s["count"],[x["item"] for x in s["exceptions"]]) == (24,keeper,2,[notes])
-plan(north,True,exceptions=s["exceptions"]); second = plan(south,True); d = call("GET","/backups"); assert d["suggested"] == [] and status(gallery) == "planned" and status(notes) == "gap" and mine() == []
-
-# A copy is late, one is damaged, one was never made. There is one task for the server, not one for each machine.
-COPIES["attic",""][:] = [c for c in COPIES["attic",""] if c["backup-time"] <= night(5)]; COPIES["vault","north"][-1]["verification"] = dict(state="failed",upid="UPID:x"); new = guest("telescope",104,south)
-look(); assert status(archive) == "weak" and "The plan says every day." in texts(archive)[0] and "damaged" in texts(twin)[0] and "holds no copy" in texts(new)[0], (texts(archive),texts(twin),texts(new))
-t, = mine(); assert t["title"] == "Backups that did not happen" and "no copy of telescope and only an old copy of archive and a damaged copy of star-map" in t["ask"] and t["page"] == "Backups", t
-assert status(gallery) == "planned"
+# A copy is late by its own rhythm, and one is damaged. There is one task, not one for each machine.
+assert mine() == []; COPIES["attic",""][:] = [c for c in COPIES["attic",""] if c["backup-time"] <= night(5)]; COPIES["vault","north"][-1]["verification"] = dict(state="failed",upid="UPID:x"); new = guest("telescope",104,south)
+look(); assert status(archive) == "late" and "It should be made every day." in texts(archive)[0] and status(twin) == "weak" and "damaged" in texts(twin)[0] and status(new) == "gap", (texts(archive),texts(twin),texts(new))
+t, = mine(); assert t["title"] == "Backups need a look" and "is too old for archive" in t["ask"] and "is damaged for star-map" in t["ask"] and t["page"] == "Backups", t
 # A machine that keeps running with an old backup is not broken, so nothing here says so.
 assert call("GET","/live/now")["sources"] == []
 # A place on the server is closed for a while. Its copies are not gone.
 STORES[1]["maintenance"] = "type=offline"; before = page(archive)["real"]["at"]; look(); assert page(archive)["real"]["at"] == before; del STORES[1]["maintenance"]
-# A new plan gets the time to make its first copy.
-call("POST","/backups",dict(target=notes,group=False,what="machine",store=keeper,hours=24,reason="Agreed")); assert status(notes) == "planned"
 
 # The server rests. Its last answer stays with its time, and nothing becomes late because of that.
 COPIES["attic",""][:] = []; made("vm",101,"archive",[0,1,2,3],where=("attic","")); COPIES["vault","north"][-1]["verification"]["state"] = "ok"; made("vm",104,"telescope",[0]); look(); assert mine() == []
-up["status"] = 503; at = page(gallery)["real"]["read_at"]; d = look(); assert d["servers"][0]["problem"] and page(gallery)["real"]["read_at"] == at and page(gallery)["real"]["problem"] and mine() == [] and status(gallery) == "planned"
+up["status"] = 503; at = page(gallery)["real"]["read_at"]; d = look(); assert d["servers"][0]["problem"] and page(gallery)["real"]["read_at"] == at and page(gallery)["real"]["problem"] and mine() == [] and status(gallery) == "ok"
 with connect() as db:
     db.execute("UPDATE copy_seen SET read_at=now()-interval '3 days' WHERE tenant=%s",(tenant,))
-t, = mine(); assert t["title"] == "Nobody knows about new backups" and "did not answer since" in t["ask"] and status(gallery) == "planned", t
+t, = mine(); assert t["title"] == "Nobody knows about new backups" and "did not answer since" in t["ask"] and status(gallery) == "ok", t
 up["status"] = 200; look(); assert mine() == []
 
 # It asks once an hour, and only while the connection is not paused.

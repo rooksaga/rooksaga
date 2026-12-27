@@ -82,7 +82,7 @@ item("Star clock 2",ref=guest)
 # A backup beside the original is noticed, although neither of the two machines has a location of its own.
 box = item("Storage box","Storage system",dome); store, vault = item("Backup server"), item("Second server")
 link(store,"runs on",box); link(vault,"runs on",other)
-plan = lambda target:call("POST","/backups",dict(what="machine",hours=24,reason="Set up by the club",target=guest,store=target))["record"]
+plan = lambda target:call("POST","/backups/copy",dict(hours=24,target=guest,store=target))["record"]
 said = lambda:" ".join(s["text"] for s in call("GET","/backups/item/"+guest)["said"])
 plan(store); assert "same place" in said(), said()
 plan(vault); assert "same place" not in said(), said()

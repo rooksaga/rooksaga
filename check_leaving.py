@@ -72,15 +72,14 @@ assert any("will end" in w for w in warned(booking)) and list(call("GET","/inven
 # It cannot be retired while something still uses or watches it. Each point goes by itself.
 assert open_points(old) == ["Booking still depends on it.","Booking address still routes to it.","Booking check still monitors it."]
 life(old,"retired",422); before = seen(old)["revision"]
-copy = call("POST","/backups",dict(target=old,store=store,what="machine",hours=24,reason="Set up"))["record"]; assert any("backup plan" in t for t in open_points(old))
+copy = call("POST","/backups/copy",dict(target=old,store=store,hours=24))["record"]; assert any("somebody wrote down" in t for t in open_points(old))
 for subject,name in ((booking,"depends on"),(route,"routes to")):
     link(subject,name,old,action="undo")
 assert open_points(old)[0] == "Booking check still monitors it." and len(open_points(old)) == 2 and seen(old)["revision"] == before
 
-# Archived needs a copy somewhere else that somebody brought back, and that stays long enough.
-life(old,"archived",422); call("POST","/backups/tested",dict(record=copy,item=old,tested_on=str(date.today()),worked=True)); life(old,"archived")
+# Archived needs a copy somewhere else that somebody brought back.
+life(old,"archived",422); call("POST","/backups/tested",dict(item=old,tested_on=str(date.today()),worked=True)); life(old,"archived")
 assert {p["part"]:p["value"] for p in seen(old)["plan"]}["backup"] == "yes"
-call("POST","/backups",dict(record=copy,revision=1,target=old,store=store,what="machine",hours=24,keep_days=30,reason="Shorter")); life(old,"archived",422,reason="Longer")
 # On purpose is accepted, and what was open stays readable.
 life(old,"retired",anyway=True,reason="The check is reused"); left = seen(old)["life"]["left"]; assert len(left) == 2 and "Booking check still monitors it." in left
 assert leaving(old)["points"] == [] and open_points(trial) == []; life(trial,"retired"); assert "left" not in seen(trial)["life"]; life(trial,"active")

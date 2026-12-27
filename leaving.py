@@ -1,7 +1,6 @@
 """What is left to do before something is gone, what to check before it comes back, and what does not fit together.
 
 All of it is worked out from what is known. Nobody ticks a list: a point closes itself when the thing behind it is gone."""
-from datetime import date
 
 import backups
 import care
@@ -42,11 +41,9 @@ def points(db, tenant, state, key):
         source = state["source"].get(ref)
         if link.get("target") == key and source and ref not in away:
             found.append(dict(text=f"{STILL.get(source['source'],source['provider']+' still reports')} “{source['name']}”.",item=""))
-    plans = backups.plans(db,tenant)
-    copies = backups.Copies(state,plans)
-    for p in plans.values():
-        if p["target"] == key or p["store"] == key:
-            found.append(dict(text="A backup plan still uses it: "+backups.title(copies,p)+".",item="",page="Backups",record=p["record"]))
+    for h in backups.noted(db,tenant).values():
+        if key in (h["target"],h["store"]):
+            found.append(dict(text=f"A copy that somebody wrote down still uses it: {name(state,h['target'])} → {name(state,h['store'])}.",item="",page="Backups",record=h["record"]))
     return found
 
 
@@ -87,19 +84,14 @@ def back(db, tenant, state, key):
     return said
 
 
-def proof(db, tenant, state, key, until):
-    """Archived means that only a copy is left. Then the copy has to be known, tried and kept long enough."""
-    copies = backups.Copies(state,backups.plans(db,tenant))
-    base, tried = copies.falls_with(key), backups.proofs(db,tenant)
-    apart = [c for c in copies.of(key)[0] if not copies.falls_with(c["store"]) & base]
-    if not apart:
+def proof(db, tenant, state, key):
+    """Archived means that only a copy is left. Then the copy has to be known and tried."""
+    known = backups.Backups(db,tenant,state)
+    j, base = known.judge(key), known.falls_with(key)
+    if not any(c["store"] and not known.falls_with(c["store"]) & base for c in j["copies"]):
         return "Archived means that only a copy is left. Say under Backups first where the copy is. It has to be somewhere else."
-    worked = [c for c in apart if any(t["worked"] and t["item"] == key for t in tried.get(c["record"],[])[-1:])]
-    if not worked:
+    if not (j["tried"] or {}).get("worked"):
         return "Try to bring the copy back once and note it under Backups. After that nothing else is left to compare it with."
-    today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
-    if all(c["keep_days"] and (date.fromisoformat(until)-today).days > c["keep_days"] for c in worked):
-        return "The copy is deleted before you want to look again. Choose an earlier day, or keep the copy without an end."
     return ""
 
 

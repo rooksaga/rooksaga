@@ -432,7 +432,7 @@ def change(db, user, state, c, proposal, ports=None):
             raise HTTPException(422, str(error)) from None
         if c.life == "archived":
             import leaving
-            missing = leaving.proof(db,user.tenant,state,ref,more["until"])
+            missing = leaving.proof(db,user.tenant,state,ref)
             require(not missing, missing)
         if c.life == "retired":
             import leaving
