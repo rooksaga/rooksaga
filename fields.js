@@ -37,7 +37,7 @@ function rowsForm(box,f,rows,parties){
 }
 function partyForm(box,f,ids,parties){
  const name=new Map(parties),chosen=new Set(ids),list=add(box,'div'),pick=add(box,'select');pick.setAttribute('aria-label',f.label)
- add(pick,'option','Add a person or group …').value='';for(const [v,t] of parties)add(pick,'option',t).value=v
+ add(pick,'option',f.ask||'Add a person or group …').value='';for(const [v,t] of parties)add(pick,'option',t).value=v
  const draw=()=>{list.replaceChildren();for(const id of chosen){const n=name.get(id)||'Not active any more';button(list,n+' ×',()=>{chosen.delete(id);draw();pick.focus()}).setAttribute('aria-label','Remove '+n)}}
  pick.onchange=()=>{if(pick.value){chosen.add(pick.value);pick.value='';draw()}};draw()
  return()=>[...chosen]

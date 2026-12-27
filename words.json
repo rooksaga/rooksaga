@@ -363,6 +363,19 @@
     "portfolio"
    ]
   },
+  "entitlement": {
+   "name": "Entitlement",
+   "says": "The right to use a service. It says who may use it, and not who really does.",
+   "example": "Observers may open the picture gallery. Whether somebody looks at pictures today is another question.",
+   "also": [
+    "who may use it",
+    "access right"
+   ],
+   "see": [
+    "businessservice",
+    "impact"
+   ]
+  },
   "catalogue": {
    "name": "Service catalogue",
    "says": "The list of services that are available, and what each is for.",

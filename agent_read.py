@@ -156,10 +156,11 @@ def item(db, tenant, key):
     import dots
     import planned
     import ends
+    import entitled
     import leaving
     import outages
     import questions
-    told = questions.about(db,tenant,key,state)
+    told, who = questions.about(db,tenant,key,state), entitled.Who(db,tenant,state)
     return dict(note=NOTE,id=key,revision=row["revision"],recorded=row["observed"],name=row["name"],earlier_names=row.get("earlier",[]),kind=lineage(state,row["category"]),
                 place=[state["place"][p]["name"] for p in parents(state["place"],row["place"])],place_known_from=state["item"][row["through"]]["name"] if row["through"] else None,purpose=row["reason"],
                 meant_now=planned.should(state).get(key,{}).get("says"),
@@ -182,7 +183,8 @@ def item(db, tenant, key):
                 responsibilities=who_decides(db,tenant,finder,key),
                 support=helpers,facts=facts,connections=links[:100],connections_total=len(links),articles=docs[:MOST],articles_total=len(docs),
                 **(dict(comes_with_it=[dict(title=l["title"],about=l["intro"]) for l in own]) if own else {}),
-                if_it_fails=dict(status=reach["status"],note=reach["note"],affected_total=len(reach["affected"]),
+                **(dict(may_use=entitled.for_agent(who,key)) if who.is_service(key) else {}),
+                if_it_fails=dict(status=reach["status"],may_be_affected=who.stops(key),note=reach["note"],affected_total=len(reach["affected"]),
                                  affected=[dict(id=a["item"],name=a["name"]) for a in reach["affected"][:MOST]],
                                  unclear=[dict(id=a["item"],name=a["name"]) for a in reach["unclear"][:MOST]]),
                 unknown=unknown)

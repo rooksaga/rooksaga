@@ -59,6 +59,9 @@ window.addEventListener('beforeunload',event=>{
  if(articleEditor?.dirty&&!articleEditor.keep()){event.preventDefault();event.returnValue=''}
 })
 const docsURL='/knowledge/articles'
+// What an article starts with. The last one says what people get from a service, and the service shows it. entitled.py looks for its first heading.
+const OUTLINES={Procedure:['Purpose','Prerequisites','Steps','Verification','Escalation'],Architecture:['Service outcome','Components','Dependencies','Data flow','Failure impact'],Recovery:['Trigger','Safety checks','Recovery steps','Validation','Rollback','Escalation'],Offer:['What you get','How you get it','Limits']}
+const outline=k=>OUTLINES[k].map(h=>'## '+h+'\n').join('\n')
 function contextLabel(data,kind,ref){
  const tree=data[kind],names=[]
  while(tree[ref]){
@@ -368,7 +371,7 @@ async function articleSpace(parent,page,focus){
     if(!source)add(view,'small','Your formatted article will appear here.')
    }catch(e){if(index===sequence)preview.textContent=e.message}
   }
-  function changed(){dirty();typed();clearTimeout(timer);timer=setTimeout(render,300)}
+  function changed(){dirty();typed();offers();clearTimeout(timer);timer=setTimeout(render,300)}
   text.oninput=changed
   rulesPart()
   // at: the place that was pressed. Without one the picture stands after the paragraph or the point with the cursor, never inside it.
@@ -431,12 +434,12 @@ async function articleSpace(parent,page,focus){
    selected:()=>text.value.slice(text.selectionStart,text.selectionEnd).trim()})
   const info=add(content,'div','','invpair')
   const controls=add(content,'div','','invpair')
-  const template=select(controls,'Start from a template',[['','Choose a template'],['Procedure','Operating procedure'],['Architecture','Architecture'],['Recovery','Recovery instructions']])
+  const template=select(controls,'Start from a template',[['','Choose a template'],['Procedure','Operating procedure'],['Architecture','Architecture'],['Recovery','Recovery instructions'],['Offer','What people get from a service']])
   forPeople(template.closest('label')||template)
-  const outlines={Procedure:['Purpose','Prerequisites','Steps','Verification','Escalation'],Architecture:['Service outcome','Components','Dependencies','Data flow','Failure impact'],Recovery:['Trigger','Safety checks','Recovery steps','Validation','Rollback','Escalation']}
+  const offered=add(text.parentElement,'small','Do not name the groups that may use it. They stand on the service, and there they stay correct.','hint'),offers=()=>{offered.hidden=!text.value.includes('## '+OUTLINES.Offer[0])};offers()
   template.onchange=()=>{
    if(!template.value)return
-   text.value+=(text.value?'\n\n':'')+outlines[template.value].map(h=>'## '+h+'\n').join('\n')
+   text.value+=(text.value?'\n\n':'')+outline(template.value)
    template.value='';changed()
   }
   const assignment=select(controls,'Review responsibility',[['','Assign directly'],...Object.values(docs.scopes).map(s=>[s.id,'Follow '+scopeName(s)])],a.scope)

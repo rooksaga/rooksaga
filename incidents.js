@@ -48,7 +48,11 @@ async function reportView(root,service){
  async function look(){
   const mine=++turn;let d;try{d=await api('/incidents/look',{said:said.value,service:touched?which.value:''})}catch(e){if(which.options.length<2)wrong.textContent=e.message;return}
   if(mine!==turn||!root.isConnected)return
-  if(which.options.length<2)for(const s of d.services)add(which,'option',s.name).value=s.id
+  // What the person may use comes first. The rest stays, because nobody may have written it down, or getting in is what does not work.
+  if(which.options.length<2){
+   const mine=d.services.filter(s=>s.mine),rest=d.services.filter(s=>!s.mine)
+   for(const [title,rows] of mine.length&&rest.length?[['Services you may use',mine],['Other services',rest]]:[['',d.services]]){const to=title?add(which,'optgroup'):which;if(title)to.label=title;for(const s of rows)add(to,'option',s.name).value=s.id}
+  }
   if(!touched||which.value===''&&service){which.value=d.service||'';why.textContent=!touched&&d.service?'Suggested from your words. Change it if it is wrong.':''}
   same.replaceChildren();if(!d.open.length||!which.value)return
   const box=add(same,'div','','guidance');add(box,'strong','Is it one of these?')
@@ -89,7 +93,7 @@ async function incidentView(root,id,note='',tries=0){
   else if(!r.helper){const box=next(r.works?'It works again':r.asked?'Or does it work again?':'You have nothing to do',r.works?'The repair is still open.':'Your contact is '+r.contact+'.'),bar=add(box,'div','','tools'),place=add(box,'div')
    if(!r.works)button(bar,'It works again',()=>step('confirmed',{},'Thank you.'));opens(bar,'Say more',place,b=>write(b,'What else did you see','Send',said=>step('note',{said})))}
  }
- if(r.helper&&!r.closed)helperPart()
+ if(r.helper&&!r.closed){helperPart();if(!r.works&&r.may_use&&(r.may_use.groups.length||r.may_use.unknown.length))affected(add(root,'section'),r.may_use,'h2')}
  if(r.helper&&r.works&&!r.steps.some(s=>s.kind==='learned')&&r.closed&&!r.into){
   const box=next('What should the next person know?','One sentence goes as a suggestion to who keeps the article. Leave it out if this happens only once.')
   const tried=r.steps.filter(s=>s.kind==='tried'&&s.helped).at(-1);write(box,'What was it, and what helped','Suggest it',async said=>{alert.textContent='';try{const x=await api('/incidents/'+r.id+'/lesson',{said});await countTasks();await again('Suggested for “'+x.name+'”.')}catch(e){alert.textContent=e.message}},{value:tried&&(r.cause?.name||r.service?.name)?(r.cause||r.service).name+': '+(tried.said||tried.name)+'.':''})}

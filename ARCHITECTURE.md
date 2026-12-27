@@ -210,6 +210,13 @@ a target design is complete.
   run. Nothing in a page may carry a script or a style in a tag. Every page in `check_look.cjs` is opened under this rule.
 - **Refused sign-ins.** `refused.py` writes down the first, the 10th, the 100th try of each kind within ten
   minutes, for administrators. It never keeps what was entered. Ten or more are shown on every page for a day.
+- **Who may use a service.** `entitled.py` answers it for every page and every assistant, and also who may be affected
+  when something stops. It has two sources. An app with the capability `groups.read` has `entitled(settings)` and lists for
+  each application whether everybody may open it, which groups may, whether other rules count, and how many single people may. The app maps to these
+  five, the core knows no product. An administrator switches it on (`entitled` in the manifest), and only the last answer is kept. It counts at once:
+  the decision was made at the sign-in, so there is no task and no suggestion. Where no sign-in says it, a person
+  writes it down (`may_use`, rows are only added). From a business service it follows confirmed relationships to its applications and
+  stops there: what stands behind a technical service or another application serves that one. A name or an address of a person is never kept, and nothing says that somebody used something.
 - **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
   lies in a volume of its own. The database, exports and logs never hold a key or a private
   file. Whoever prints the settings of a connection sees "hidden" instead of the key. APP_STORE.md, "Encrypted keys", has the states and the way back.

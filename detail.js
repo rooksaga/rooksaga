@@ -6,7 +6,7 @@ const PHRASES={'member of':'is a member of','child of':'sits under','classified 
 const MEANINGS={'member of':'Membership of a group. It never grants access here.','child of':'A place in a hierarchy of classes or locations.',
  'classified as':'The class says what kind of thing this is.','located in':'Where the thing is.','documents':'The article describes this record.',
  'knowledge steward':'Who keeps the knowledge up to date.','accountable for':'Who answers for the outcome.','supports':'Who helps when something is wrong.',
- 'consumes':'Who uses it.','offering of':'A defined variant of a service.','evidence for':'What a source reported about this CI.',
+ 'may use':'Who may use it. That does not say that they do.','offering of':'A defined variant of a service.','evidence for':'What a source reported about this CI.',
  'same identity':'Two records that were reviewed as one thing. Both are kept.','belongs to':'Part of an organization or unit.',
  'follows':'The article takes its knowledge steward from this assignment.','default for':'Applies to offerings without their own steward.'}
 function sentence(g,e){

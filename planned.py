@@ -115,7 +115,7 @@ def allowed(state, items, starts, ends, now=None):
     return dict(inside=inside,next=after,by=[dict(item=k,name=state["item"][k]["name"],times=t) for k,t in said][:8])
 
 
-def effect(state, items, starts, ends):
+def effect(state, items, starts, ends, who):
     """Whom it touches, and whether anybody would notice: outside of all operating times nobody does."""
     from impact import impact
     from inventory import parents
@@ -128,13 +128,13 @@ def effect(state, items, starts, ends):
     services = sorted((n for k,n in found.items() if service(k)),key=str.casefold)+sorted(state["item"][k]["name"] for k in items if service(k))
     spans = [hours.spans(state,k,starts,ends) for k in items]
     return dict(services=services,others=sorted((n for k,n in found.items() if not service(k)),key=str.casefold),
-                rests=all(s is not None and not s for s in spans),allowed=allowed(state,items,starts,ends))
+                rests=all(s is not None and not s for s in spans),may_use=who.stops(*items),allowed=allowed(state,items,starts,ends))
 
 
-def shown(state, w, now, entries):
+def shown(state, w, now, who):
     named = [dict(item=k,name=state["item"][k]["name"]) for k in w["items"] if k in state["item"]]
     return dict(record=w["record"],revision=w["revision"],starts=w["starts"],ends=w["ends"],look=w["look"],open=w["open"],why=w["why"],state=state_of(w,now),items=named,party=w["party"],
-                who=entries.get(w["party"],{}).get("name"),by=w["actor"],**effect(state,[i["item"] for i in named],w["starts"],min(w["ends"],w["starts"]+LONGEST)))
+                who=who.entries.get(w["party"],{}).get("name"),by=w["actor"],**effect(state,[i["item"] for i in named],w["starts"],min(w["ends"],w["starts"]+LONGEST),who))
 
 
 class Window(BaseModel):
@@ -164,6 +164,7 @@ class Stop(BaseModel):
 
 def register_planned(app, identity, connect):
     from articles import directory
+    from entitled import Who
     from integrations import manager
     from inventory import resolve, retired, snapshot
 
@@ -201,10 +202,11 @@ def register_planned(app, identity, connect):
             refuse(422,"Ask for at most a month at once.")
         now = datetime.now(timezone.utc)
         with connect() as db:
-            state, entries = snapshot(db,user.tenant), directory(db,user.tenant)
+            state = snapshot(db,user.tenant)
+            who = Who(db,user.tenant,state)
         resolve(state)
         windows = [w for w in state["windows"] if not w["off"]]
-        coming = [shown(state,w,now,entries) for w in windows if state_of(w,now) in ("planned","running") and w["starts"] < now+timedelta(days=31)]
+        coming = [shown(state,w,now,who) for w in windows if state_of(w,now) in ("planned","running") and w["starts"] < now+timedelta(days=31)]
         inside = [w for w in windows if w["starts"] < end and w["ends"] > start]
         own = {k for k,i in state["item"].items() if hours.plan_of(i) and hours.parse(hours.plan_of(i)) and not retired(state,k)}
         lanes = []
@@ -219,22 +221,24 @@ def register_planned(app, identity, connect):
         """Every window of one CI, the past ones too."""
         now = datetime.now(timezone.utc)
         with connect() as db:
-            state, entries = snapshot(db,user.tenant), directory(db,user.tenant)
+            state = snapshot(db,user.tenant)
             if ref not in state["item"]:
                 refuse(404,"Unknown CI")
             rows = [w for w in read(db,user.tenant,datetime(2000,1,1,tzinfo=timezone.utc)) if ref in w["items"]]
+            who = Who(db,user.tenant,state)
         resolve(state)
-        return dict(windows=[shown(state,w,now,entries) for w in reversed(rows)][:50])
+        return dict(windows=[shown(state,w,now,who) for w in reversed(rows)][:50])
 
     @app.post("/planned/look")
     def look(l: Look, user=Depends(administrator)):
         """Before saving: whom it touches. Nothing is stored."""
         with connect() as db:
             state = snapshot(db,user.tenant)
+            who = Who(db,user.tenant,state)
         resolve(state)
         if not l.starts < l.ends <= l.starts+LONGEST:
             refuse(422,"The end comes after the start, and at most a month later.")
-        return effect(state,in_use(state,l.items),l.starts,l.ends)
+        return effect(state,in_use(state,l.items),l.starts,l.ends,who)
 
     @app.post("/planned")
     def save(w: Window, user=Depends(administrator)):

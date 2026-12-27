@@ -51,6 +51,7 @@ from said import register_said
 from lessons import register_lessons
 from mentions import register_mentions
 from incidents import register_incidents
+from entitled import register_entitled
 from known_accounts import register_accounts
 from subscribed import register_subscribed
 from people import register_people
@@ -117,6 +118,7 @@ register_graph(app,identity,connect)
 # Before the App Store, whose general address would take the connection form of this app.
 register_logs(app, identity, connect)
 register_accounts(app, identity, connect)
+register_entitled(app, identity, connect)
 register(app, identity, connect)
 register_inventory(app, identity, connect)
 register_exchange(app, identity, connect)

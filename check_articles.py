@@ -176,7 +176,7 @@ verify=govern(type="verification",source=offering,target="item:"+service,name="o
 post(route,verify,409)
 basis=next(e["basis"] for e in graph["edges"] if e["source"]==offering and e["relation"]=="offering of")
 post(route,dict(verify,basis=basis))
-post(route,govern(type="relationship",source=unit,name="consumes",target="item:missing"),422)
+post(route,govern(type="relationship",source=unit,name="may use",target="item:missing"),422)
 data=client.get("/graph").json()
 assert data["nodes"][offering]["portfolio"]["criticality"]=="Moderate"
 assert any(e.get("review",{}).get("confidence")==90 for e in data["edges"])

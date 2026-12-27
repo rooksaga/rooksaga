@@ -197,6 +197,9 @@
 !inside.py
 !storage.py
 !known_accounts.py
+!entitled.py
+!entitled.js
+!073.sql
 !incidents.py
 !incidents.js
 !ranks.js

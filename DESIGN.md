@@ -42,6 +42,8 @@ People come with a question, so the answers stand first and always in this order
 2. **Impact**: a chain. Above the CI stands what stops with it, below what it needs. More than a few of a kind are one line with a number.
    It is a piece of the map, so the way to the whole map stands beside the word, never behind another button.
    A connection that a tool reports and nobody confirmed is not drawn. The page and the map name it and ask, so that an empty picture explains itself.
+   On a machine or a program it also names the groups that may be affected.
+   On a business service **Who may use it** stands next, each name with where it comes from. A page says "may use", never "uses", because nobody knows that here.
 3. **Key facts**: the location, with the CI from which it is known, and the ones its class leads with. The model has the list (`lead` in `model/catalog.json`), never the page.
 4. **Still missing**: what only a person can say, with one button for each line. A list of work, not a warning.
 5. **Everything else** is folded, and each fold says what is inside.

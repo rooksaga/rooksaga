@@ -42,27 +42,34 @@ def keep(db, tenant, source, connection, at, found, problem):
             recorded_at=CASE WHEN excluded.problem='' THEN now() ELSE k.recorded_at END""",(tenant,source,connection,at,Jsonb(found),problem))
 
 
+def ask(asked, place, settings, read, force=False):
+    """What an app answers, and the reason if it does not. None if it is too early to ask again. asked: when each connection was asked last."""
+    now, place = datetime.now(timezone.utc), (*place,settings["endpoint"])
+    at, failed = asked.get(place,(None,False))
+    if at and not force and now-at < (AGAIN if failed else FRESH):
+        return None
+    found, problem = [], ""
+    try:
+        found = read(settings)
+    except Told as exc:
+        problem = str(exc)
+    except (httpx.HTTPError,OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError) as exc:
+        # Only the kind of failure. A message can repeat an address.
+        log.warning("%s not read: %s",place[1],type(exc).__name__)
+        problem = "It did not answer."
+    asked[place] = now, bool(problem)
+    return found, problem
+
+
 def refresh(connect, tenant, force=False):
     with connect() as db:
         due = wanted(db,tenant)
-    now = datetime.now(timezone.utc)
     for key,app,name,settings in due:
-        at, failed = ASKED.get((tenant,key,name,settings["endpoint"]),(None,False))
-        if at and not force and now-at < (AGAIN if failed else FRESH):
-            continue
-        found, problem = [], ""
-        try:
-            # An address is not kept, not even if somebody uses it as the name.
-            found = sorted((dict(key=a["key"],name=people.shown(a["name"]),active=a["active"]) for a in app.accounts(settings)),key=lambda a:(a["name"].casefold(),a["key"]))
-        except Told as exc:
-            problem = str(exc)
-        except (httpx.HTTPError,OSError,ValueError,KeyError,TypeError,AttributeError,RecursionError) as exc:
-            # Only the kind of failure. A message can repeat an address.
-            log.warning("Accounts not read: %s",type(exc).__name__)
-            problem = "It did not answer."
-        ASKED[tenant,key,name,settings["endpoint"]] = now, bool(problem)
-        with connect() as db:
-            keep(db,tenant,key,name,door(settings),found,problem)
+        # An address is not kept, not even if somebody uses it as the name.
+        read = lambda s:sorted((dict(key=a["key"],name=people.shown(a["name"]),active=a["active"]) for a in app.accounts(s)),key=lambda a:(a["name"].casefold(),a["key"]))
+        if answer := ask(ASKED,(tenant,key,name),settings,read,force):
+            with connect() as db:
+                keep(db,tenant,key,name,door(settings),*answer)
 
 
 def tick(connect):
@@ -98,6 +105,16 @@ class Switch(BaseModel):
     model_config = ConfigDict(extra="forbid",strict=True)
     on: bool
     revision: int = Field(ge=0)
+
+
+def chosen(db, user, key, what, c):
+    """An administrator allows an app to read one thing more, or takes it back. what: the name of this choice in the manifest."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,key))
+    state = current(db,user.tenant,key)
+    if not state["installed"] or not REGISTRY[key].ready() or state["revision"] != c.revision:
+        raise HTTPException(409,"Connect it first, or refresh the App Store.")
+    db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
+        VALUES (%s,%s,%s,%s,true,%s,%s)""",(user.tenant,key,user.subject,what,state["enabled"],Jsonb(state["settings"] | {what:c.on})))
 
 
 class Ahead(BaseModel):
@@ -150,12 +167,7 @@ def register_accounts(app, identity, connect):
     for key in sources():
         def switch(c: Switch, key=key, user=Depends(administrator)):
             with connect() as db:
-                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,key))
-                state = current(db,user.tenant,key)
-                if not state["installed"] or not sources()[key].ready() or state["revision"] != c.revision:
-                    raise HTTPException(409,"Connect it first, or refresh the App Store.")
-                db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                    VALUES (%s,%s,%s,'accounts',true,%s,%s)""",(user.tenant,key,user.subject,state["enabled"],Jsonb(state["settings"] | dict(accounts=c.on))))
+                chosen(db,user,key,"accounts",c)
                 if not c.on:
                     db.execute("DELETE FROM known_account WHERE tenant=%s AND source=%s",(user.tenant,key))
             if not c.on:

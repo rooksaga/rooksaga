@@ -97,12 +97,13 @@ def everything(db, tenant, ref, at=None):
     """The answer, whom to tell, and who helps if it does not come back."""
     from agent_read import documents
     from duties import finder_of, on_failure
+    from entitled import Who
     finder = finder_of(db,tenant)
     if ref not in finder.state["item"]:
         raise HTTPException(404,"Unknown CI")
     found = look(finder.state,ref,at)
     helps = on_failure(db,tenant,finder,ref)
-    return found | dict(tell=helps["inform"],helps=helps["steps"],guides=[d for d in documents(db,tenant,finder.state,ref) if d["about"] == "this CI"])
+    return found | dict(may_use=Who(db,tenant,finder.state).reach(s["item"] for s in found["services"]),tell=helps["inform"],helps=helps["steps"],guides=[d for d in documents(db,tenant,finder.state,ref) if d["about"] == "this CI"])
 
 
 def register_restart(app, identity, connect):
