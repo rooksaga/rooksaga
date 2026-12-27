@@ -526,16 +526,62 @@ def save_contract(db, user, c):
     return write(db,user,c.record or uuid4(),"contract",c.revision+1,body | dict(support=contracts.settled(directory(db,user.tenant),body,before)))
 
 
+# What belongs together is taken together, so that no amount stands without its currency.
+TOGETHER = (("maker","model"),("serial",),("bought_on",),("supplier",),("amount","currency"),("warranty_until","warranty_from"),("replace_on",),
+            ("updates","updates_until","updates_from","updates_checked"),("place",),("party",),("part_of",),("receipt",))
+
+
+def written_twice(db, tenant, goes, stays):
+    """The devices behind two CIs that are one thing: both records, and whether they can be one too. Empty if not both have one."""
+    everything, used = records(db,tenant), uses(db,tenant)
+    mine = [[everything[k] for k,steps in used.items() if steps[-1]["item"] == item and everything.get(k,{}).get("kind","Part") != "Part"] for item in (goes,stays)]
+    if not all(mine):
+        return {}
+    a, b = mine[0][0], mine[1][0]
+    model = lambda r:(r["called"] or r["model"]).casefold()
+    other = a["serial"] and b["serial"] and a["serial"].casefold() != b["serial"].casefold() or model(a) and model(b) and model(a) != model(b)
+    return dict(goes=a,stays=b,one=len(mine[0]) == len(mine[1]) == 1 and not other)
+
+
+def merge(db, user, goes, stays):
+    """Two records of one device. The one that stays gets what only the other one knows. The other one is closed and says why."""
+    lock(db,user.tenant)
+    pair = written_twice(db,user.tenant,goes,stays)
+    if not pair:
+        return
+    old, new = pair["goes"], pair["stays"]
+    if not pair["one"]:
+        refuse(409,"These are two devices. End the use of one of them first.")
+    news = {k:old[k] for group in TOGETHER if not any(new[k] for k in group) for k in group if old[k] and old[k] != new["record"]}
+    if old["note"] and not new["note"]:
+        news["note"] = old["note"]
+    new_use(db,user,old["record"],None,today_of(db),uses(db,user.tenant)[old["record"]])
+    write(db,user,old["record"],"asset",old["revision"]+1,kept(old)|dict(state="retired",part_of=None,note=(old["note"]+f"\nWritten down twice. It is the same device as “{new['name']}”.").strip()[-1000:]))
+    if news:
+        write(db,user,new["record"],"asset",new["revision"]+1,kept(new)|news)
+    for key,r in records(db,user.tenant).items():
+        if r["type"] == "asset" and r["part_of"] == old["record"] and key != new["record"]:
+            write(db,user,key,"asset",r["revision"]+1,kept(r)|dict(part_of=new["record"]))
+        elif r["type"] == "asset" and key == new["record"] and r["part_of"] == old["record"]:
+            write(db,user,key,"asset",r["revision"]+1,kept(r)|dict(part_of=None))
+    paying(db,user,("asset",old["record"]),new["record"])
+
+
+def paying(db, user, was, new):
+    """Contracts that paid for the one pay for the other from now on."""
+    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (record) * FROM owned_revision WHERE tenant=%s AND kind='contract' ORDER BY record,revision DESC) c
+            WHERE body->'pays_for' @> jsonb_build_array(jsonb_build_object('kind',%s::text,'ref',%s::text))""",(user.tenant,*was)).fetchall():
+        paid = [dict(p,ref=new) if (p["kind"],p["ref"]) == was else p for p in r["body"]["pays_for"]]
+        write(db,user,r["record"],"contract",r["revision"]+1,r["body"]|dict(pays_for=[p for n,p in enumerate(paid) if p not in paid[:n]]))
+
+
 def move(db, user, state, old, new):
     """The CI is recorded under another one now: its device and the contracts that pay for it go there."""
     lock(db,user.tenant)
     own, used, today = for_item(db,user.tenant,state,old,False), uses(db,user.tenant), today_of(db)
     for d in own["devices"]:
         new_use(db,user,d["record"],new,today,used[str(d["record"])])
-    for r in db.execute("""SELECT * FROM (SELECT DISTINCT ON (record) * FROM owned_revision WHERE tenant=%s AND kind='contract' ORDER BY record,revision DESC) c
-            WHERE body->'pays_for' @> jsonb_build_array(jsonb_build_object('kind','item','ref',%s::text))""",(user.tenant,old)).fetchall():
-        paid = [dict(p,ref=new) if (p["kind"],p["ref"]) == ("item",old) else p for p in r["body"]["pays_for"]]
-        write(db,user,r["record"],"contract",r["revision"]+1,r["body"]|dict(pays_for=[p for n,p in enumerate(paid) if p not in paid[:n]]))
+    paying(db,user,("item",old),new)
 
 
 def in_place(everything, used, item):

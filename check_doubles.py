@@ -115,6 +115,24 @@ call("POST","/inventory/doubles/join",dict(pair(p),take=["serial"]),409); assert
 call("POST","/inventory/doubles/join",dict(pair(turned),take=["model"])); now = call("GET","/inventory")["item"]
 assert now[x]["fields"] == dict(model="RG-2",firmware="4") and now[y]["life"]["state"] == "retired" and ("Rain gauge","depends-on","north01") in edges(), now[x]
 
+# The device was written down twice as well. One record stays, gets what only the other one knows, and nothing is lost.
+box_, big = save(name="Star store",category="Storage system"), save(name="star-store",category="Host"); day_ = str(__import__("datetime").date.today())
+own_ = lambda ref:[d["name"] for d in call("GET",f"/owned/item/{ref}")["devices"]]; asset = lambda key:next(a for a in call("GET","/owned")["assets"] if a["record"] == key)
+def bought(ref, name, **more):
+    key = call("POST","/owned/assets",dict(name=name,kind="Storage",state="in stock",**more))["record"]; call("POST",f"/owned/assets/{key}/use",dict(item=ref,use=0,since=day_)); return key
+first, second = bought(box_,"Star store box",serial="ST-1",amount=39900,currency="EUR",supplier="Club shop"), bought(big,"star-store box",supplier="Star shop")
+disk = call("POST","/owned/assets",dict(name="Star disk",kind="Part",state="in use",part_of=first))["record"]
+care_ = call("POST","/owned/contracts",dict(name="Store care",provider="Club shop",renewal="none",pays_for=[dict(kind="asset",ref=first)]))["record"]
+p, = show(); way = p if p["goes"]["item"] == box_ else p["other"]; assert way["left"] == [] and any("one device, so only the record “star-store box” stays" in x for x in way["along"]), way
+# Two serial numbers are two devices. Then a person has to look, and nothing is joined.
+rev = asset(second)["revision"]; body_ = dict(name="star-store box",kind="Storage",state="in use",supplier="Star shop",record=second)
+call("POST","/owned/assets",dict(body_,serial="ST-2",revision=rev)); p, = show(); assert [x["page"] for x in p["left"]] == ["Assets"] and "does not fit one device" in p["left"][0]["text"], p["left"]
+call("POST","/inventory/doubles/join",pair(p),422); assert own_(box_) == ["Star store box"]; call("POST","/owned/assets",dict(body_,revision=rev+1))
+call("POST","/inventory/doubles/join",pair(way)); left, stays = asset(first), asset(second)
+assert own_(big) == ["star-store box"] and own_(box_) == [] and (stays["serial"],stays["amount"],stays["currency"],stays["supplier"],stays["state"]) == ("ST-1",39900,"EUR","Star shop","in use"), stays
+assert left["state"] == "retired" and "It is the same device as “star-store box”." in left["note"] and left["amount"] == 39900 and asset(disk)["part_of"] == second
+assert next(c for c in call("GET","/owned")["contracts"] if c["record"] == care_)["pays_for"] == [dict(kind="asset",ref=second)] and show() == []
+
 # The copy on a machine that is switched off is found by its words, although nobody knows this product.
 from datetime import date, timedelta
 call("POST","/inventory",dict(kind="item",action="life",ref=old,life="dormant",until=str(date.today()+timedelta(days=60)),party=guide,reason="Moved",revision=call("GET","/inventory")["revision"]))
