@@ -316,9 +316,9 @@ def register_backups(app, identity, connect):
                 continue
             j = copies.judge(key,proven,today,keep)
             host = next((e["target"] for e in state["relation"].values() if e["active"] and e["name"] == "runs-on" and e["subject"] == key),"")
-            # A program is no line of its own while the machine under it stands in the same list.
-            around = copies.inside(key) if j["status"] == "gap" else None
-            if around and copies.judge(around,proven,today,keep)["status"] == "gap":
+            # A program is saved with the machine under it, so the machine is the line. Unless it has a plan or a copy of its own, or the machine goes without on purpose.
+            around = None if key in copies.direct or copies.seen.last(key) else copies.inside(key)
+            if around and not retired(state,around) and copies.judge(around,proven,today,keep)["status"] not in ("on purpose","not needed"):
                 continue
             rows.append(dict(item=key,name=item["name"],status=j["status"],independent=j["independent"],said=[t for level,t in j["said"] if level == "gap"][:1],host=host))
             if j["status"] == "gap":
