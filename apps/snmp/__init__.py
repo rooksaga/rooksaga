@@ -290,7 +290,7 @@ def welcome(rows):
     is_ = " ".join(got[k] for k in ("maker","model") if got.get(k))
     lacks = [w for k,w in (("maker","maker"),("model","model"),("serial","serial number")) if not got.get(k)]
     return (f"{row['instance']} connected. The device calls itself {row['name']}."+(f" It is: {is_}." if is_ else "")
-            +(f" Not reported: {', '.join(lacks)}. You can enter that by hand." if lacks else "")+" Review it under Settings, Tools, Discovery.")
+            +(f" Not reported: {', '.join(lacks)}. You can enter that by hand." if lacks else "")+" Review it under Settings, App Store, Discovery.")
 
 
 async def now(device):

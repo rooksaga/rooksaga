@@ -158,7 +158,7 @@ async function tasksView(root,note='',choice={}){
   const read=async()=>{const r=await api('/inventory/discover?provider='+encodeURIComponent(s.provider)+(s.connection?'&connection='+encodeURIComponent(s.connection):''),{});if(r.outcome!=='complete')throw Error('Not everything could be read. '+r.problem);return s.name+' was read. What needs a decision stands here.'}
   const plan=async(action)=>{const now=await api(where+'?provider='+encodeURIComponent(s.provider)+(s.connection?'&connection='+encodeURIComponent(s.connection):''));await api(where,{provider:s.provider,connection:s.connection,action,minutes:s.minutes,revision:now.revision})}
   go('Read it now and '+every,async()=>{const text=await read();await plan('on');return text+' It is read '+every+' from now on.'},'primary')
-  if(s.new)go('Only now',read);else go('Leave it off',async()=>{await plan('pause');return s.name+' stays off. You can turn it on again under Settings, Sources.'})
+  if(s.new)go('Only now',read);else go('Leave it off',async()=>{await plan('pause');return s.name+' stays off. You can turn it on again under Settings, App Store, Sources.'})
  }
  // What every task can: take it over, pass it on, put it off.
  function rest(el,t,said,row){
