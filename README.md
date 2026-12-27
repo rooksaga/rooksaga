@@ -1,21 +1,109 @@
-# Rooksaga
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/logo-night.svg">
+    <img src=".github/pictures/logo.svg" width="96" alt="">
+  </picture>
+</p>
 
-**Know why it runs.** Rooksaga remembers what runs, who depends on it and why, and it says where every fact came from. It runs on your own server and is still in development.
+<h1 align="center">Rooksaga</h1>
 
-Website: [rooksaga.com](https://rooksaga.com)
+<p align="center"><b>Know why it runs.</b><br>
+Rooksaga remembers what runs on your servers, who depends on it and why.<br>
+And it says where every fact came from.</p>
 
-Read the [product vision](VISION.md) and [foundation decisions](ARCHITECTURE.md).
+<p align="center"><a href="https://rooksaga.com">Website</a> · <a href="https://rooksaga.com/posts">Updates</a> · <a href="VISION.md">Vision</a> · <a href="CHANGES.md">What is new</a></p>
 
-## Standalone 0.1 demo
-Open Rooksaga.html directly in a modern browser. Run node test.cjs for logic smoke tests. No dependencies or network. Use synthetic data only. Browser storage on file URLs varies. Export is a JSON snapshot for inspection, not a backup restore format.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/restart-night.webp">
+    <img src=".github/pictures/restart.webp" width="640" alt="The page “Can I restart lyra-02?” answers “Not now”. The picture gallery is in use until 23:00, and the next time that fits is tomorrow at 05:00. Below are the 4 services that stop with it, the article that says how to do it, and Mira, who should know.">
+  </picture>
+</p>
 
-The sample joins catalogue, deployment and support notes. A volunteer previously intervened. That does not establish support responsibility. Answer in ordinary English, check the suggested label and confirm. Revise to retain earlier evidence. Import a JSON array with source and service_id plus name, host, dependency or documentation. Values must be strings. Only use IDs shared across trusted sources. Exact JSON retries are deduplicated.
+<p align="center"><i>A page of the real app. The observatory in all pictures is invented.</i></p>
 
-For the separate development application, see [development](DEVELOPMENT.md) and the [App Store](APP_STORE.md).
+> **In development.** Rooksaga runs in our own test installation. There is no ready package and no guide for others yet. To hear when there is, follow the [updates](https://rooksaga.com/posts), or choose Watch, Custom, Releases at the top of this page.
 
-## Knowledge and portability
+## Why another list?
 
-Open Knowledge for the guided astronomy example, class definitions, reference register and migration review. The [draft specification kit](model/README.md) runs independently of the application. See the [file review guide](adapters/README.md) for CSV, JSON and an optional table export profile.
+Your tools know that a server is running. They do not know that it has to stay on until dawn, because the cameras send their pictures at night. One person knows that, and everybody calls them.
+
+Lists of servers usually fail in the same few ways. Rooksaga is built against them:
+
+| What goes wrong | What Rooksaga does |
+|---|---|
+| The list is old the day after. | It reads your tools again and shows each difference as a question, with now and after beside each other. |
+| One wrong entry, and nobody trusts it. | Every fact says where it comes from and how sure it is. A guess never looks like a fact. |
+| It belongs to nobody. | A gap goes to the person who looks after that thing, as one small question. |
+
+## Look inside
+
+<table>
+<tr>
+<td width="62%" valign="top">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/proof-night.webp">
+    <img src=".github/pictures/proof.webp" alt="A question: Update gallery-01 with 1 change? Memory is 8 GB now and 16 GB after you accept, says Proxmox. The buttons are Accept, Change, and No, leave it as it is.">
+  </picture>
+  <p><b>A report is not a fact yet.</b> A tool says that a machine has more memory. You see what is recorded now, what it would be afterwards and who says so. It becomes knowledge when you accept it.</p>
+  <p><b>Each fact says how sure it is:</b></p>
+  <ul>
+    <li><b>Confirmed:</b> a person checked it and said yes.</li>
+    <li><b>Observed:</b> a system reported it.</li>
+    <li><b>Reported:</b> somebody told us.</li>
+    <li><b>Inferred:</b> concluded, and still to be checked.</li>
+    <li><b>Unknown:</b> a gap that stays visible until somebody can fill it.</li>
+  </ul>
+</td>
+<td width="38%" valign="top">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/pictures/live-night.webp">
+    <img src=".github/pictures/live.webp" alt="The page of the storage server on a phone. Right now it works, has been running for 41 days and uses 7 % of its processor. Below is what depends on it.">
+  </picture>
+  <p><b>How is it right now?</b> Rooksaga asks your tools at that moment. The answer is shown and never stored.</p>
+</td>
+</tr>
+</table>
+
+There are more pictures on [rooksaga.com](https://rooksaga.com), with the map of how everything depends on each other.
+
+## What works today
+
+- **Impact.** What stops if you switch something off, who uses it, and when a restart fits.
+- **A map in layers,** from what people do down to the network cable. It works on a phone too.
+- **Several sources, one record.** If two tools disagree, both stay visible until somebody decides.
+- **Articles** beside the things they describe, in libraries with their own readers.
+- **Who does what.** Who decides about a service, who repairs it, and small tasks for what is missing.
+- **Incidents and planned outages.** What failed and what helped, and what is meant to be off.
+- **Devices and contracts.** Where a device is, how long it gets updates, what a contract costs and when it ends.
+- **AI, if you want it.** Connect Claude or ChatGPT through MCP. An assistant sees what its person may see, and it suggests. A person decides. Everything important works without AI.
+- **Backups** as a file or every night to a share, encrypted if you want.
+
+It is a configuration management database (CMDB) that also keeps the reasons, the people and the proof.
+
+## What it reads
+
+Proxmox, UniFi, Node64, Ansible, Loki, SNMP, Authentik, Traefik, Nginx Proxy Manager, Pi-hole, AdGuard Home and Uptime Kuma. Some of them were only tried in a test so far. It reads them and has no function to change them.
+
+The names belong to their owners. None of them is a partner of this project.
+
+## For developers
+
+Rooksaga is one application in Python. It uses FastAPI, a toolkit for web applications, and keeps its data in a PostgreSQL database. The pages are plain JavaScript, so nothing has to be built before they run.
+
+| | |
+|---|---|
+| [Architecture](ARCHITECTURE.md) | How it is built, and what was decided |
+| [Development](DEVELOPMENT.md) | Start the preview on your own computer, with invented data only |
+| [App Store](APP_STORE.md) | How a connection to another tool is built |
+| [Sign-in](SSO.md) | How to use an access provider with OpenID Connect |
+| [Exchange format](model/README.md) | The open draft format for services and knowledge, which works without Rooksaga |
+
+## Help us
+
+Tell us what you miss or what does not work in an [issue](https://github.com/rooksaga/rooksaga/issues), with invented examples only, because everybody can read it. Code from others has to wait until there is an agreement for contributors. [How to contribute](CONTRIBUTING.md) says more.
+
+Did you find a security problem? Please [report it in private](SECURITY.md).
 
 ## Licence
 
@@ -31,5 +119,3 @@ Copyright 2026 the Rooksaga contributors. Each part says what you may do with it
 In short, and without replacing the licence: you may use, change and share Rooksaga, also in a company. If you pass on a changed version, or let others use it over a network, you have to give them its source code under the same licence. There is no warranty.
 
 The licences cover the code and the texts, not the name Rooksaga or its logo.
-
-Would you like to help? Read [how to contribute](CONTRIBUTING.md) first.
