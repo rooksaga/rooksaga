@@ -9,7 +9,7 @@ Thank you for your interest in Rooksaga. It is still in development.
 
 Use invented examples only. Never put passwords, keys, addresses of your systems, names of people or real log lines into an issue. Everybody can read it.
 
-Did you find a way to get in, or to see what you should not? Please do not describe it in an issue. Open one that says only that you found something, and we give you a private way to tell us.
+Did you find a way to get in, or to see what you should not? Please do not describe it in an issue. [SECURITY.md](SECURITY.md) says how to tell us in private.
 
 ## Code and texts from others
 

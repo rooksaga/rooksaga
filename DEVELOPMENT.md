@@ -38,3 +38,8 @@ The runtime has SELECT and INSERT on evidence tables only. Tenant checks remain 
 ## App Store
 
 See [App Store setup](APP_STORE.md) for administrator binding and the optional OpenRouter provider.
+
+## Standalone 0.1 demo
+Rooksaga.html is the first sketch from the beginning of the project. It is not the application. Open it directly in a modern browser. Run `node test.cjs` for logic smoke tests. No dependencies or network. Use synthetic data only. Browser storage on file URLs varies. Export is a JSON snapshot for inspection, not a backup restore format.
+
+The sample joins catalogue, deployment and support notes. A volunteer previously intervened. That does not establish support responsibility. Answer in ordinary English, check the suggested label and confirm. Revise to retain earlier evidence. Import a JSON array with source and service_id plus name, host, dependency or documentation. Values must be strings. Only use IDs shared across trusted sources. Exact JSON retries are deduplicated.
