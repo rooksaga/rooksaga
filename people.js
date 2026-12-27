@@ -48,6 +48,11 @@ async function peopleView(root,note=''){
   add(box,'summary','Who is signed in now')
   box.ontoggle=()=>{if(box.open)showSessions(list).catch(e=>{list.textContent=e.message})}
  }
+ if(isAdmin()){
+  const box=add(body,'details','','invbox'),list=add(box,'section')
+  add(box,'summary','Refused sign-ins')
+  box.ontoggle=()=>{if(box.open)showRefused(list).catch(e=>{list.textContent=e.message})}
+ }
  const open=accounts.filter(a=>a.state!=='linked'&&!a.locked)
  if(open.length){
   add(body,'h2','Sign-ins without a person · '+open.length)

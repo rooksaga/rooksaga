@@ -284,6 +284,21 @@ def resolve(connect, token, settings):
         return None
 
 
+def over(connect, token):
+    """Whether this is an access that was good and just ran out, as every one does after an hour. Its program gets a new one."""
+    import connecting
+    if token.startswith(connecting.ACCESS):
+        with connect() as db:
+            return bool(db.execute("SELECT 1 FROM personal_token WHERE token_hash=%s AND kind='access' AND expires_at<=now()",(digest(token),)).fetchone())
+    if token.startswith((PREFIX,personal.PREFIX)):
+        return False
+    import jwt
+    try:
+        return jwt.decode(token,options={"verify_signature":False})["exp"] <= time.time()
+    except Exception:
+        return False
+
+
 class NewToken(BaseModel):
     model_config = ConfigDict(extra="forbid")
     agent: UUID

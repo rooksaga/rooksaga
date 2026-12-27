@@ -13,7 +13,7 @@
 <details id="user" hidden><summary></summary><div></div></details>
 </header>
 <div class="page">
-<div id="fresh" class="guidance" role="status" hidden><p>A new version of Rooksaga is installed. This page still shows the old one. <button onclick="location.reload()">Load the new version</button></p></div>
+<div id="fresh" class="guidance" role="status" hidden><p>A new version of Rooksaga is installed. This page still shows the old one. <button>Load the new version</button></p></div>
 <div id="expired" class="guidance" role="alert" hidden><p>Your session has ended. What you typed is still here.</p><p><a href="/auth/login" target="_blank" rel="noopener">Sign in again in a new tab</a>, then return to this one.</p></div>
 <div id="msg" role="status"></div>
 <main>Loading observations…</main>
@@ -94,6 +94,7 @@
 <script src="/outages.js"></script>
 <script>
 const $=s=>document.querySelector(s)
+$('#fresh button').onclick=()=>location.reload()
 const main=$('main'), dialog=$('dialog'), drafts=new Map()
 let rows=[], tab='Today', sub='', busy=false
 function add(parent,tag,text='',cls=''){
@@ -1933,6 +1934,13 @@ function emergencyNote(e){
  add(box,'strong','Emergency access until '+new Date(e.until*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.');add(box,'span',' Repair the sign-in under Settings, App Store. Then end it here. ')
  button(box,'End emergency access',async()=>{await fetch('/emergency/end',{method:'POST',redirect:'manual'});location.href='/'})
 }
+// Many refused sign-ins within ten minutes: an assistant that is set up wrong, or somebody who tries.
+function refusedNote(at){
+ const old=$('#refused');if(old)old.remove();if(!at)return
+ const box=add($('#msg').parentElement,'aside','','problem');box.id='refused';$('#msg').before(box)
+ add(box,'strong','Many sign-ins were refused, the last time '+date(at)+'. ')
+ const list=add(box,'div'),open=button(box,'Show which ones',()=>showRefused(list).then(()=>open.remove()).catch(e=>{list.textContent=e.message}))
+}
 function showProfile(user){
  // Another person signed in from this browser. Never send the first person's text in their name.
  if(profile&&profile.subject!==user.subject){if(articleEditor)articleEditor.dirty=false;return location.reload()}
@@ -1941,6 +1949,7 @@ function showProfile(user){
  myRole=user.role
  $('#expired').hidden=true
  emergencyNote(user.emergency)
+ refusedNote(user.refused)
  const menu=$('#user'), box=$('#user>div'), named=myRole?myRole[0].toUpperCase()+myRole.slice(1):'No role'
  menu.hidden=false;menu.dataset.letter=(user.person?.name||user.name||'?').trim()[0].toUpperCase()
  const called=user.person?.state==='linked'&&user.person.name||user.name
@@ -1970,6 +1979,17 @@ async function showSessions(list){
    if(!await askFirst('Sign out '+personName(p.subject,p.name)+' everywhere in Rooksaga? To keep someone out, also remove their group at the identity provider.'))return
    try{await api('/auth/sessions/end',{subject:p.subject});await showSessions(list)}catch(e){list.textContent=e.message}
   })
+ }
+}
+async function showRefused(list){
+ const found=await api('/auth/refused')
+ list.replaceChildren()
+ if(!found.refused.length)return add(list,'p','None in the last '+found.days+' days.')
+ add(list,'p','The last '+found.days+' days. One now and then is normal. Many at once are an assistant that is set up wrong, or somebody who tries. Rooksaga does not keep what was entered.')
+ for(const r of found.refused){
+  add(list,'strong',r.who||{account:'Local account',provider:'Sign-in service',group:'An account',assistant:'An assistant',emergency:'Emergency access'}[r.way]||'A sign-in')
+  add(list,'small',date(r.at)+(r.tries>1?' · '+r.tries+' or more tries within ten minutes':''))
+  add(list,'p',r.says)
  }
 }
 async function signOut(){

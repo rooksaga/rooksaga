@@ -71,6 +71,11 @@ class Design(unittest.TestCase):
                 if ".style" in line and not re.search(r"\.style\.transform|Object\.assign\((?:box|menu)\.style", line):
                     self.fail(f"{path.name}: {line.strip()[:80]}")
 
+    def test_no_scripts_in_tags(self):
+        """A browser refuses them, because only whole files and the named lines of a page may run (policy.py)."""
+        for path in PAGES + SCRIPTS:
+            self.assertNotRegex(path.read_text(), r"<[a-z][^>\n]*\son[a-z]+=")
+
     def test_questions_are_part_of_the_page(self):
         """A browser may suppress its own questions. Then a button seems to do nothing. askFirst() in look.js asks inside the page."""
         for path in PAGES + SCRIPTS:

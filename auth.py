@@ -45,6 +45,9 @@ def basic_plugin(app, connect=None):
     def authenticate(auth=Depends(HTTPBasic(auto_error=False))):
         account = accounts.get(auth.username) if auth else None
         if not account or not secrets.compare_digest(auth.password, account["token"]):
+            if auth:
+                import refused
+                refused.note(connect, "account", account and account["tenant"], auth.username if account else "")
             raise HTTPException(401, "Login required", headers={"WWW-Authenticate": "Basic"})
         return Principal(account["tenant"], auth.username, auth.username, account.get("role"))
 
@@ -106,6 +109,9 @@ def install_auth(app, connect):
             with connect() as db:
                 if at := emergency.lately(db):
                     result["emergency"] = {"used": at}
+                import refused
+                if at := refused.many(db, user.tenant):
+                    result["refused"] = at
         if mode == "oidc" and user.role not in (None, "agent"):
             from groups import through
             with connect() as db:

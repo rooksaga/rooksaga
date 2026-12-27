@@ -88,6 +88,8 @@ def register_emergency(app, connect):
         code = parse_qs(raw).get("code",[""])[0]
         key = await run_in_threadpool(used,connect,code) if tenant() and 20 <= len(code.strip()) <= 200 else None
         if not key:
+            import refused
+            await run_in_threadpool(refused.note,connect,"emergency")
             return page("This code does not work. It may be used already or too old. Run the command on the server again for a new one.",True,403)
         answer = RedirectResponse("/",303)
         answer.set_cookie(COOKIE,key,max_age=LASTS,path="/",secure=True,httponly=True,samesite="lax")

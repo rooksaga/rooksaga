@@ -35,9 +35,11 @@ function look(){
  if(first&&first.getBoundingClientRect().top>(innerWidth<350?240:220)+(document.querySelector('h1').getBoundingClientRect().height>50?34:0))found.push('content starts at '+Math.round(first.getBoundingClientRect().top))
  return found
 }
-async function open(b,kind){
+// Whoever checks reading aids brings a script along, so only there the browser may run it. Everywhere else the rules of policy.py count.
+const rules=(p,where)=>p.on('console',m=>{if(/Content Security Policy/.test(m.text()))say(typeof where==='function'?where():where,'the browser refuses a part of the page: '+m.text().slice(0,160))})
+async function open(b,kind,bypassCSP=false){
  const [width,height,colorScheme]=WINDOWS[kind]
- const c=await b.newContext({viewport:{width,height},colorScheme,bypassCSP:true,httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000)
+ const c=await b.newContext({viewport:{width,height},colorScheme,bypassCSP,httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000);rules(p,kind)
  p.on('dialog',d=>{say('Questions','the browser asks “'+d.message()+'”, and it may suppress that');d.accept()})
  p.on('pageerror',e=>say(kind,String(e).slice(0,200)))
  p.on('request',r=>{if(!/^(data|blob):/.test(r.url())&&!r.url().startsWith(url))say(kind,'asks another server: '+r.url())})
@@ -67,7 +69,7 @@ async function firstDay(b){
 // Somebody who may only read sees no control for changing anything.
 async function reader(b){
  if(!process.env.LOOK_READER)return
- const [username,password]=process.env.LOOK_READER.split(':'),c=await b.newContext({viewport:{width:1280,height:860},httpCredentials:{username,password}}),p=await c.newPage();p.on('pageerror',e=>say('reader',String(e).slice(0,200)))
+ const [username,password]=process.env.LOOK_READER.split(':'),c=await b.newContext({viewport:{width:1280,height:860},httpCredentials:{username,password}}),p=await c.newPage();rules(p,'reader');p.on('pageerror',e=>say('reader',String(e).slice(0,200)))
  await p.goto(process.env.LOOK_READER_URL||url,{waitUntil:'networkidle'})
  for(const at of [...await all(p),['','one item']]){
   if(at[1]==='one item')await p.evaluate(async()=>{const d=await api('/inventory');show('Inventory','Items',Object.keys(d.item)[0])});else await go(p,at)
@@ -78,11 +80,20 @@ async function reader(b){
  }
  await c.close()
 }
+// A script that got into a page does not run, and the page for emergencies still has its look.
+async function strangers(b){
+ const p=await open(b,'desk'),door=await p.context().newPage();rules(door,'Emergency page');await door.goto(url+'/emergency')
+ if(await door.evaluate(()=>getComputedStyle(document.querySelector('main')).maxWidth)!=='480px')say('Emergency page','has no look')
+ const c=await b.newContext({httpCredentials:{username,password}}),q=await c.newPage();await q.goto(url,{waitUntil:'networkidle'})
+ const ran=await q.evaluate(async()=>{const s=document.createElement('script');s.textContent='window.stranger=1';document.body.append(s);const i=document.createElement('div');i.innerHTML='<img src="/nothing" onerror="window.stranger=2">';document.body.append(i);await new Promise(go=>setTimeout(go,800));return window.stranger})
+ if(ran)say('Scripts','a script that was put into the page ran')
+ await c.close();await p.context().close()
+}
 // An editor keeps the records. No page asks for something that the server then refuses, and nothing leads to a page for administrators.
 async function editor(b){
  if(!process.env.LOOK_EDITOR)return
  const [username,password]=process.env.LOOK_EDITOR.split(':'),c=await b.newContext({viewport:{width:1280,height:860},httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000)
- let at='start';p.on('pageerror',e=>say('Editor · '+at,String(e).slice(0,200)));p.on('response',r=>{if(r.status()===403)say('Editor · '+at,'is refused: '+r.request().method()+' '+new URL(r.url()).pathname)})
+ let at='start';rules(p,()=>'Editor · '+at);p.on('pageerror',e=>say('Editor · '+at,String(e).slice(0,200)));p.on('response',r=>{if(r.status()===403)say('Editor · '+at,'is refused: '+r.request().method()+' '+new URL(r.url()).pathname)})
  await p.goto(url,{waitUntil:'networkidle'})
  const settled=async()=>{await p.waitForLoadState('networkidle');await p.waitForTimeout(200)}
  const wrongWay=()=>[...document.querySelectorAll('main button')].filter(e=>e.checkVisibility()&&/App Store|Discovery|Undo link|Add class|Add an? (asset|contract|user|group|person)/i.test(e.textContent)).map(e=>e.textContent.slice(0,40))
@@ -103,7 +114,7 @@ async function editor(b){
  await c.close()
 }
 async function pages(b,kind){
- const p=await open(b,kind)
+ const p=await open(b,kind,true)
  const list=await p.evaluate(()=>AREAS.flatMap(a=>{const pages=groupsOf(a).flatMap(x=>x[1]);return pages.length?pages.map(s=>[a,s]):[[a,'']]}))
  list.push(['Inventory','one item'],['','You'],['','Personal access'],['guest',''])
  for(const [area,page] of list){
@@ -1268,7 +1279,7 @@ async function textFirst(b){
   if(small){want(await top()<=320,'the text begins at '+await top());want(!await listed.isVisible()&&!await p.locator('main input[type=search]').isVisible(),'the list stands above the article')}
   else want(await listed.isVisible(),'the list is not beside the article')
   want(await text.evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('.aboutit'))&4)),'the details stand before the text')
-  for(const x of await p.evaluate(look))want(false,x);await p.addScriptTag({content:axe});for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,v)
+  for(const x of await p.evaluate(look))want(false,x);await p.evaluate(axe);for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,v)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/opened-'+kind+'.png',fullPage:true})
   await p.goBack();await p.locator('.itemhead').waitFor().catch(()=>want(false,'Back does not lead to the CI it was opened from'))
   await p.evaluate(i=>show('Knowledge',{article:i}),id.late);await text.waitFor();want(await p.locator('.reading>article .tag:has-text("Review overdue")').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('.reading>article .markdown'))&4)).catch(()=>false),'an overdue review is not named above the text')
@@ -1434,7 +1445,7 @@ async function helpRules(b){
   await main.locator('button:text-is("Add a line")').click();await field(row(1),'Class').selectOption('Host');await field(row(1),'Who repairs').selectOption(id.me);await row(1).locator('.covers:has-text("Covers")').waitFor()
   await row(1).locator('button:text-is("↑")').focus();await p.keyboard.press('Enter');await row(1).locator('.covers:has-text("Covers no CI")').waitFor().catch(()=>want(false,'a line below a wider one still covers something'));want(await field(row(0),'Class').inputValue()==='Host','does not move up with the keyboard')
   want(await p.evaluate(()=>document.activeElement.closest('.assign li')===document.querySelector('.assign>li')),'the keyboard loses the moved line');await row(0).locator('button:text-is("Remove")').click();await row(0).locator('.covers:has-text("Covers 1 CI")').waitFor()
-  for(const t of await p.evaluate(look))want(false,t);await p.addScriptTag({content:axe});for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,v)
+  for(const t of await p.evaluate(look))want(false,t);await p.evaluate(axe);for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,v)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/rules-'+kind+'.png',fullPage:true})
   await main.locator('button:text-is("Save the rules")').click();await main.locator('[role=status]:text-is("Saved.")').waitFor();want(await p.locator('.assign>li').count()===2&&await field(main,'Who gives first help').inputValue()==='agent '+id.agent,'does not keep what was saved')
   await p.evaluate(k=>show('Inventory','Items',k),id.mast);const fold=p.locator('main h2:text-is("Ownership")').locator('xpath=../..');const said=fold.locator('text=/Level 1, gives first help/');await said.waitFor().catch(()=>want(false,'the page of a CI does not name first help'));const text=await fold.innerText();want(text.includes(T+'helper · agent')&&text.includes('Level 2, helps through the rule “'+T+'hill”'),'the page of a CI does not say which rule it is: '+text.slice(0,300))
@@ -1447,7 +1458,7 @@ async function helpRules(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
