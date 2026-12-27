@@ -8,7 +8,14 @@ import os
 import sys
 
 NAME = "settings"
+# What .env brought along. It is known only before the rest is filled in.
+GIVEN = set()
 FIRST = dict(APP_STORE_TENANT="home",APP_STORE_ADMIN="local:owner",AUTH_PLUGIN="local",TZ="UTC")
+
+
+def kept():
+    """Whether this is an installation from the one file."""
+    return os.getenv("ROOKSAGA_SETTINGS") == "kept"
 
 
 def keep(settings):
@@ -18,7 +25,7 @@ def keep(settings):
 
 
 def fill():
-    if os.getenv("ROOKSAGA_SETTINGS") != "kept":
+    if not kept():
         return
     import vault
     from rescue import SETTINGS
@@ -27,9 +34,10 @@ def fill():
     if raw is None and path.exists() and not all(os.getenv(n) for n in ("APP_STORE_TENANT","APP_STORE_ADMIN","AUTH_PLUGIN")):
         # With the values of a new installation it would look empty, although everything is there.
         sys.exit("The settings that came with the backup cannot be opened, because the main key does not fit. Write APP_STORE_TENANT, APP_STORE_ADMIN and AUTH_PLUGIN into .env. RESTORE.md says more.")
-    kept = json.loads(raw or "{}")
+    GIVEN.update(n for n in SETTINGS if os.getenv(n))
+    before = json.loads(raw or "{}")
     for name in SETTINGS:
-        if not os.getenv(name) and (value := kept.get(name) or FIRST.get(name)):
+        if not os.getenv(name) and (value := before.get(name) or FIRST.get(name)):
             os.environ[name] = value
     if not os.getenv("OIDC_TENANT"):
         os.environ["OIDC_TENANT"] = os.environ["APP_STORE_TENANT"]

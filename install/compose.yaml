@@ -123,7 +123,7 @@ services:
       APP_STORE_TENANT: ${APP_STORE_TENANT:-}
       APP_STORE_ADMIN: ${APP_STORE_ADMIN:-}
       # "local" is one account that is made in the browser. With "oidc" and the values below people sign in at an access
-      # provider, and there is no setup page. So a program such as Ansible can install everything without a browser.
+      # provider, and an administrator chooses there how it begins. So a program such as Ansible can install everything.
       # Without a value it is "local".
       AUTH_PLUGIN: ${AUTH_PLUGIN:-}
       ACCOUNTS: ${ACCOUNTS:-}

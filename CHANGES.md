@@ -1,5 +1,10 @@
 # What is new
 
+## 0.3.0 · 27 December 2026
+
+- **Start fresh or restore a backup.** The first page of an empty installation offers both. A backup needs its file and your recovery key, and no command.
+- **With an access provider from the start** an administrator signs in and chooses, without a code from the log. After a restore the address and the sign-in of the new server stay, and Rooksaga asks once which of the people you are.
+
 ## 0.2.0 · 27 December 2026
 
 - **Installation.** One file starts everything, and the first account is made in the browser. With an access provider it needs no browser at all. A backup comes back with the same file. The image is not public yet.

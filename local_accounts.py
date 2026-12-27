@@ -6,22 +6,21 @@ An access provider replaces all of this: with AUTH_PLUGIN=oidc none of these add
 import getpass
 import hashlib
 import hmac
-import json
 import os
 import secrets
 import sys
 import threading
 import time
-from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-SETUP, LOGIN = "/setup", "/auth/login"
-FRESH, BACK = SETUP+"/new", SETUP+"/backup"
+from first_page import FRESH, SETUP, encrypted, form, name_place, protected, restoring, ways
+
+LOGIN = "/auth/login"
 # The one account that the settings of the server name, see compose.yaml of the installation.
 OWNER = "owner"
 # Browsers refuse a protected cookie on an address without encryption, and at home many start with one.
@@ -104,30 +103,10 @@ class Code:
         return bool(self.value) and hmac.compare_digest(plain(said).encode(),plain(self.value).encode())
 
 
-def encrypted(request):
-    """Whether the browser came by https, also if a proxy stands in between."""
-    return "https" in (urlsplit(request.headers.get("origin","")).scheme,request.headers.get("x-forwarded-proto","").split(",")[0].strip(),request.url.scheme)
-
-
 def note(request):
     if protected(request):
         return ""
     return " This address is not encrypted, so others in this network could read your password. Use https for every day."
-
-
-def protected(request):
-    """Whether nobody on the way can read what the browser sends."""
-    return encrypted(request) or request.url.hostname in ("localhost","127.0.0.1","::1")
-
-
-class Opening(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    code: str = Field(max_length=100)
-
-
-class Ticket(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    ticket: str = Field(max_length=100)
 
 
 class NewPassword(BaseModel):
@@ -140,11 +119,10 @@ def local_plugin(app, connect):
     import refused
     import sessions
     from auth import Principal
-    from bring_back import BY_HAND, Job, file, waits
-    from door import choice, paper, sheet
+    from door import sheet
     if not tenant() or os.getenv("APP_STORE_ADMIN") != "local:"+OWNER:
         raise RuntimeError(f"A local account needs APP_STORE_TENANT and APP_STORE_ADMIN=local:{OWNER}")
-    code, codes, tries, job = Code(), Tries(), Tries(), Job()
+    code, codes, tries = Code(), Tries(), Tries()
 
     def account():
         with connect() as db:
@@ -155,13 +133,6 @@ def local_plugin(app, connect):
         from inventory import OUTSIDE, snapshot
         with connect() as db:
             return any(k != OUTSIDE for k in snapshot(db,tenant())["place"])
-
-    async def sent(request):
-        # A form of another website cannot sign somebody in here.
-        if request.headers.get("sec-fetch-site") == "cross-site":
-            raise HTTPException(403)
-        raw = (await request.body())[:4000].decode(errors="replace")
-        return {k:v[0] for k,v in parse_qs(raw,keep_blank_values=True).items()}
 
     def signed_in(request, name):
         """An answer that opens Rooksaga in this browser."""
@@ -193,9 +164,7 @@ def local_plugin(app, connect):
         if places():
             # Something is here already, as after a restore. Only the account is missing.
             return RedirectResponse(FRESH,303)
-        return choice("Set up Rooksaga","This installation is empty. How do you want to begin?",(
-            (FRESH,"Start fresh","Make your account and connect the first tool."),
-            (BACK,"Restore a backup","Bring back everything from the file of a backup, with your recovery key.")))
+        return ways("Make your account and connect the first tool.")
 
     @app.get(FRESH)
     def show_setup(request: Request):
@@ -205,7 +174,7 @@ def local_plugin(app, connect):
 
     @app.post(SETUP)
     async def make(request: Request):
-        return await run_in_threadpool(create,request,await sent(request))
+        return await run_in_threadpool(create,request,await form(request))
 
     def create(request, f):
         if account():
@@ -224,102 +193,20 @@ def local_plugin(app, connect):
                               (tenant(),OWNER,name,checksum(f["password"]))).rowcount
             if not made:
                 raise HTTPException(404)
-            first(db,name,place)
+            name_place(db,Principal(tenant(),OWNER,name),place)
         code.value = None
         return signed_in(request,name)
 
-    def first(db, name, place):
-        """The name of the place becomes the first location. It can be changed like every other."""
-        from inventory import Change, OUTSIDE, change, snapshot
-        state = snapshot(db,tenant())
-        if place and not any(k != OUTSIDE for k in state["place"]):
-            change(db,Principal(tenant(),OWNER,name),state,Change(revision=state["revision"],kind="place",name=place),None)
-
-    @app.get(BACK)
-    def show_back(request: Request):
-        closed()
-        title = "Restore a backup"
-        if not protected(request):
-            return paper(title,f"This address is not encrypted, so others in this network could read your recovery key. Open Rooksaga by https, or on the server itself as localhost. {BY_HAND}",f'<a class="quiet" href="{SETUP}">Go back</a>')
-        if not waits():
-            return paper(title,f"The helper that restores a backup is not there. Start it on the server with: docker compose up -d. Then load this page again. {BY_HAND}",f'<a class="quiet" href="{SETUP}">Go back</a>')
-        code.show()
-        return paper(title,"The log of the container shows a code: docker compose logs app. It proves that this server is yours. The recovery key opens the file and is not kept.",
-            f"""<form id="restore"><p><label>Code from the log<br><input name="code" autocomplete="off" maxlength="100" required></label></p>
-<p><label>The file, rooksaga-….tar.age or .tar.gz<br><input name="file" type="file" accept=".age,.gz" required></label></p>
-<p><label>Recovery key, if the file is encrypted<br><input name="key" type="password" autocomplete="off" maxlength="2000"></label></p>
-<button>Restore</button></form><p id="said" role="status"></p><p><a class="quiet" href="{SETUP}">Go back</a></p><script src="/setup.js"></script>""")
-
-    @app.get("/setup.js")
-    def script():
-        return FileResponse("setup.js",media_type="text/javascript")
-
-    @app.post(BACK+"/open")
-    def open_back(c: Opening, request: Request):
-        """The code first. Nothing of a file is taken before it is right."""
-        closed()
-        if not protected(request):
-            raise HTTPException(422,"This address is not encrypted.")
+    def opens(said):
+        """Who asks for the code, and how often, is the same for both ways."""
         if codes.wait():
             raise HTTPException(429,"Too many wrong codes. Wait a minute, then try again.")
-        if not code.fits(c.code):
+        if not code.fits(said):
             codes.missed()
             refused.note(connect,"setup")
             raise HTTPException(403,"This code is not right. The log of the container shows it: docker compose logs app")
-        with job.lock:
-            if job.runs():
-                raise HTTPException(409,"A restore is running already.")
-            job.ticket, job.state = secrets.token_urlsafe(24), {"state":"open"}
-            return {"ticket":job.ticket}
 
-    def holds(ticket):
-        if not job.ticket or not hmac.compare_digest(ticket.encode(),job.ticket.encode()):
-            raise HTTPException(403,"Enter the code again.")
-
-    @app.post(BACK)
-    async def take(request: Request):
-        """One line with the ticket and the key, then the file as it is. So the key never stands in an address or a header."""
-        await run_in_threadpool(closed)
-        head, began, out = b"", False, None
-        try:
-            async for piece in request.stream():
-                if not began:
-                    head += piece
-                    line, found, piece = head.partition(b"\n")
-                    if not found:
-                        if len(head) > 5000:
-                            raise HTTPException(422,"This is not what the page sends.")
-                        continue
-                    said = json.loads(line)
-                    holds(str(said.get("ticket","")))
-                    with job.lock:
-                        if job.runs():
-                            raise HTTPException(409,"A restore is running already.")
-                        job.state = {"state":"comes"}
-                    began = True
-                    out = await run_in_threadpool(open,file(),"wb")
-                await run_in_threadpool(out.write,piece)
-            if not began:
-                raise HTTPException(422,"This is not what the page sends.")
-            await run_in_threadpool(out.close)
-        except BaseException as e:
-            if out:
-                out.close()
-            if began:
-                file().unlink(missing_ok=True)
-                job.state = {"state":"open"}
-            if isinstance(e,OSError):
-                raise HTTPException(507,"There is not enough space for the file on the server.") from None
-            if isinstance(e,(ValueError,AttributeError)):
-                raise HTTPException(422,"This is not what the page sends.") from None
-            raise
-        job.start(str(said.get("key","")))
-        return {"state":"works"}
-
-    @app.post(BACK+"/state")
-    def state(c: Ticket):
-        holds(c.ticket)
-        return job.state
+    restoring(app,closed,opens,code.show)
 
     @app.get(LOGIN)
     def show_login(request: Request):
@@ -327,7 +214,7 @@ def local_plugin(app, connect):
 
     @app.post(LOGIN)
     async def enter(request: Request):
-        return await run_in_threadpool(check,request,await sent(request))
+        return await run_in_threadpool(check,request,await form(request))
 
     def check(request, f):
         name, row = f.get("name","").strip(), account()

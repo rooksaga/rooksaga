@@ -31,9 +31,9 @@ FIELDS = ("ORIGIN", "ISSUER", "CLIENT_ID", "CLIENT_SECRET", "READER_GROUP", "REV
           "EDITOR_GROUP", "ADMIN_GROUP", "AGENT_GROUP")
 
 
-def store_path():
+def store_path(tenant=None):
     """Bound to the organization only, so changing the administrator keeps the sign-in."""
-    name = hashlib.sha256(json.dumps(["oidc", os.getenv("APP_STORE_TENANT")]).encode()).hexdigest()
+    name = hashlib.sha256(json.dumps(["oidc", tenant or os.getenv("APP_STORE_TENANT")]).encode()).hexdigest()
     return Path(os.getenv("NODE64_PRIVATE_DIR", "/var/lib/muninn-private")) / name
 
 

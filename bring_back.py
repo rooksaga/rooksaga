@@ -19,8 +19,11 @@ import vault
 
 FOLDER = Path("/var/lib/rooksaga-handover")
 LOOKS, STAYS = 3, 5
-# Tables that a new installation fills by itself. A row anywhere else means that somebody uses it.
-OWN = {"schema_versions","integration_event"}
+# Tables that a new installation fills by itself, also when people only sign in. A row anywhere else means that somebody uses it.
+OWN = {"schema_versions","integration_event","login_session","account_role","known_account","signin_group","signin_member","signin_reading"}
+# What says who may come in. If the new installation has a sign-in of its own, all of this stays out of the backup.
+SIGN_IN = ("AUTH_PLUGIN","ACCOUNTS","OIDC_")
+OWN_SIGN_IN = "restored with its own sign-in"
 BY_HAND = "Use the command on the server instead: bash restore.sh. RESTORE.md has the steps."
 
 
@@ -36,9 +39,9 @@ def file():
 
 
 def in_use(db):
-    """Whether anything is here that a restore would replace. `db` returns plain rows and belongs to the owner."""
+    """Whether anything is here that a restore would replace. `db` returns plain rows. The application sees fewer tables than the owner."""
     from psycopg import sql
-    names = [r[0] for r in db.execute("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r'").fetchall()]
+    names = [r[0] for r in db.execute("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND has_table_privilege(c.oid,'SELECT')").fetchall()]
     return any(db.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(n))).fetchone() for n in sorted(names) if n not in OWN) or bool(vault.files(vault.folder()))
 
 
@@ -49,8 +52,19 @@ def emptied(db):
     db.execute("GRANT USAGE ON SCHEMA public TO PUBLIC")
 
 
-def bring(secret, connect):
-    """Everything back or nothing changed."""
+def without_sign_in(db, did):
+    """The new installation has a sign-in of its own, and the one of the backup leads to another address. The rest stays, also the
+    name of the first administrator: the keys of some apps are kept under it."""
+    from psycopg.types.json import Jsonb
+    from oidc_plugin import store_path
+    tenant = did["settings"].get("APP_STORE_TENANT")
+    store_path(tenant).unlink(missing_ok=True)
+    db.execute("INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings) VALUES (%s,'setup','restore','change',true,true,%s)",(tenant,Jsonb(dict(what=OWN_SIGN_IN))))
+    did["settings"] = {k:v for k,v in did["settings"].items() if not k.startswith(SIGN_IN)}
+
+
+def bring(secret, connect, own=False, tenant=None):
+    """Everything back or nothing changed. `own` says that this installation has a sign-in already, `tenant` what .env calls it."""
     import migrate
     found = rescue.SECRET.search((secret or "").upper())
     folders = dict(private=vault.folder(),key=vault.place())
@@ -64,6 +78,10 @@ def bring(secret, connect):
             for path in before:
                 path.unlink()
             did = rescue.restore(file(),found and found.group(),db,migrate.provision,migrate.migrate,folders)
+            if tenant and tenant != did["settings"].get("APP_STORE_TENANT"):
+                raise rescue.Refused("APP_STORE_TENANT in .env is not the one of the backup, so everything would be there and nobody could see it. Take the line out of .env, start again with docker compose up -d, and restore once more.")
+            if own:
+                without_sign_in(db,did)
             settings.keep(did["settings"])
         return did
     except BaseException:
@@ -76,10 +94,12 @@ def bring(secret, connect):
         raise
 
 
-def told(did):
+def told(did, own=False):
     """For the person in front of the page."""
     text = f"Version {did['version']} from {did['made'][:10]} is back, with {did['rows']} rows and {did['files']} private files."
-    if not did["whole"]:
+    if own and not did["whole"]:
+        text += " This backup holds no passwords, so connect the apps again."
+    elif not did["whole"]:
         text += " This backup holds no passwords. Open emergency access on the server with: bash emergency.sh. Then set up the sign-in and connect the apps again."
     return text
 
@@ -88,9 +108,10 @@ def answered(said, connect):
     if not said.get("restore"):
         return {"ready":True}
     try:
-        did = bring(said.get("key"),connect)
+        own = bool(said.get("own"))
+        did = bring(said.get("key"),connect,own,said.get("tenant"))
         # Without passwords only the emergency access opens the door.
-        return {"done":told(did),"next":"/" if did["whole"] else "/emergency"}
+        return {"done":told(did,own),"next":"/" if own or did["whole"] else "/emergency"}
     except rescue.Refused as e:
         return {"failed":str(e)}
     except rescue.Older as e:
@@ -180,7 +201,7 @@ class Job:
         threading.Thread(target=self.work,args=(key,),daemon=True).start()
 
     def work(self, key):
-        said = ask({"restore":True,"key":key},None) or {"failed":f"The helper that restores a backup stopped. {BY_HAND}"}
+        said = ask({"restore":True,"key":key,"own":"AUTH_PLUGIN" in settings.GIVEN,"tenant":os.environ["APP_STORE_TENANT"] if "APP_STORE_TENANT" in settings.GIVEN else None},None) or {"failed":f"The helper that restores a backup stopped. {BY_HAND}"}
         if "done" in said:
             self.state = {"state":"done","text":said["done"],"next":said["next"]}
             leave()

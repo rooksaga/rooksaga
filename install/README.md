@@ -28,7 +28,7 @@ You did not have to invent any password for the database. Rooksaga made them at 
 
 ## 2. With an access provider that you have already
 
-This is the way for every day. If you run an access provider that speaks OpenID Connect and sends the names of groups, people can sign in there from the first minute. There is no setup page then.
+This is the way for every day. If you run an access provider that speaks OpenID Connect and sends the names of groups, people can sign in there from the first minute.
 
 The names differ from provider to provider. In Authentik it goes like this:
 
@@ -52,6 +52,10 @@ Only you should be able to read this file:
 
     chmod 600 .env
     docker compose up -d
+
+Open the address and sign in. A member of the administrator group sees two choices: **Start fresh** or **Restore a backup**. No code from the log is needed. Everybody else reads that Rooksaga is not set up yet.
+
+If you restore a backup of another installation, the address and the sign-in from `.env` stay, and everything else comes from the backup. Leave `APP_STORE_TENANT` and `APP_STORE_ADMIN` out of `.env` then. After the restore Rooksaga asks you once which of the people you are. An administrator connects the accounts of the others in People.
 
 The address in `OIDC_ORIGIN` needs https, so a reverse proxy has to stand in front. [SSO.md](../SSO.md) explains every value and the roles.
 

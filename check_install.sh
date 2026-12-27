@@ -92,9 +92,9 @@ brings "$work/new.tar.age" "$wrong"; [ "$(says state)" = failed ] && says text |
 brings "$work/half.tar.age" "$key"; [ "$(says state)" = failed ] || fail "half a file came back"
 [ "$(key_files)" = "$before" ] && [ "$(status "$at/setup/new")" = 200 ] && [ "$(helper)" = "running 0" ] || fail "a restore that failed left something behind"
 brings "$work/new.tar.age" "$key"; [ "$(says state)" = done ] || { cat "$work/page"; fail "the backup does not come back in the browser"; }
-for _ in $(seq 60); do sleep 1; [ "$(status "$at/setup")" = 404 ] && break; done
+for _ in $(seq 60); do sleep 1; [ "$(status "$at/setup")" = 401 ] && break; done
 [ "$(places)" = "$had" ] || fail "something is missing after the restore in the browser"
-signs() { [ "$(status "$at/setup")" = 404 ] && [ "$(status "$at/setup/backup")" = 404 ] && [ "$(status "$at/")" = 303 ] || fail "the sign-in of the backup does not count $1"; }
+signs() { [ "$(status "$at/setup")" = 401 ] && [ "$(status "$at/setup/backup")" = 401 ] && [ "$(status "$at/")" = 303 ] || fail "the sign-in of the backup does not count $1"; }
 signs "after the restore"; ended "a backup came back"
 for s in "$key" invented-and-never-used; do
   if dc logs 2>&1 | grep -qF "$s"; then fail "a secret of the restore stands in the log"; fi
@@ -102,8 +102,23 @@ for s in "$key" invented-and-never-used; do
 done
 [ -z "$(dc exec -T app ls -A /var/lib/rooksaga-handover)" ] || fail "the file of the restore is still there"
 dc down >/dev/null 2>&1; up; signs "after a new start"; ended "it is in use"
+# As a program such as Ansible installs it: the sign-in stands in .env, and an administrator chooses the backup in the browser.
+# The sign-in of the new installation stays, although the backup brings another one.
+dc down -v >/dev/null 2>&1
+printf "AUTH_PLUGIN=basic\nACCOUNTS='%s'\n" '{"sky":{"tenant":"home","token":"skyskyskyskyskyskyskyskysky","role":"administrator"},"rain":{"tenant":"home","token":"rainrainrainrainrainrainrain","role":"reader"}}' > "$work/.env"
+up; sky=(-u sky:skyskyskyskyskyskyskyskysky); rain=(-u rain:rainrainrainrainrainrainrain)
+[ "$(status "${rain[@]}" "$at/")" = 200 ] && grep -q "not set up yet" "$work/page" || fail "a reader does not hear that nothing is set up"
+[ "$(status "${rain[@]}" "$at/setup/backup")" = 403 ] && [ "$(status "$at/setup/backup")" = 401 ] || fail "somebody else than an administrator may restore"
+[ "$(status "${sky[@]}" "$at/")" = 200 ] && grep -q "Restore a backup" "$work/page" || fail "the administrator does not get the choice"
+status "${sky[@]}" "$at/auth/me" >/dev/null; [ "$(helper)" = "running 0" ] || fail "a sign-in alone counts as use"
+sends() { status "${sky[@]}" -H 'X-Rooksaga: 1' "$@"; }; code=
+brings "$work/new.tar.age" "$key"; [ "$(says state)" = done ] || { cat "$work/page"; fail "the backup does not come back beside a sign-in of its own"; }
+for _ in $(seq 60); do sleep 1; [ "$(status "${sky[@]}" "$at/setup")" = 404 ] && break; done
+[ "$(places)" = "$had" ] && [ "$(status "${sky[@]}" "$at/inventory")" = 200 ] && grep -q "Garden club" "$work/page" || fail "the administrator does not see what came back"
+[ "$(status "${rain[@]}" "$at/inventory")" = 200 ] || fail "the sign-in of the new installation does not count any more"
+ended "a backup came back"
 rm -f "$work/.env"; dc down -v >/dev/null 2>&1
-# With an access provider in .env there is no setup page at all.
+# With an access provider in .env nobody gets to the setup without signing in there.
 cat > "$work/.env" <<'S'
 AUTH_PLUGIN=oidc
 OIDC_ORIGIN=https://club.example.org
@@ -112,6 +127,6 @@ OIDC_CLIENT_ID=club
 OIDC_CLIENT_SECRET=invented-and-never-used
 OIDC_ADMIN_GROUP=board
 S
-up; [ "$(status "$at/setup")" = 404 ] && [ "$(status "$at/")" = 303 ] || fail "the setup page is there beside an access provider"
+up; [ "$(status "$at/setup")" = 401 ] && [ "$(status "$at/setup/new")" = 401 ] && [ "$(status "$at/")" = 303 ] || fail "the setup is open beside an access provider"
 if dc logs app | grep -q "enter this code"; then fail "it shows a code beside an access provider"; fi
 echo "One file is enough"

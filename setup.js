@@ -23,8 +23,8 @@
     press.disabled = true;
     try {
       const file = form.elements.file.files[0];
-      said.textContent = "Checking the code …";
-      const {ticket} = await send("/setup/backup/open", JSON.stringify({code: form.elements.code.value}));
+      said.textContent = "One moment …";
+      const {ticket} = await send("/setup/backup/open", JSON.stringify({code: form.elements.code?.value || ""}));
       said.textContent = "Sending the file …";
       await send("/setup/backup", new Blob([JSON.stringify({ticket, key: form.elements.key.value}) + "\n", file]));
       said.textContent = "Bringing everything back. This can take some minutes. Leave this page open.";
