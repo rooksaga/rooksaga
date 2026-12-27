@@ -1,0 +1,36 @@
+{
+  "id": "proxmoxbackup",
+  "name": "Proxmox Backup Server",
+  "icon": "M3 5.500l7-3 7 3v9l-7 3-7-3zM3 5.500l7 3 7-3M10 8.500v9M6 11.500l1.500 1.500",
+  "publisher": "Rooksaga",
+  "api_version": 1,
+  "version": "0.1.0",
+  "category": "Infrastructure",
+  "fresh": true,
+  "capabilities": ["copies.read"],
+  "description": "When each machine was backed up last, and whether that copy was checked.",
+  "access": "Reads the list of copies from your Proxmox Backup Server once an hour: machine, time, and whether a copy was checked. It never opens a copy. Nothing is sent to anyone else.",
+  "fields": [],
+  "setup": "Create a user and a token that may only read, then enter the address, a short name, the token ID and the secret.",
+  "connect": {
+    "example": "https://backup.example.org:8007",
+    "fields": [
+      {"key": "token", "label": "Token ID", "secret": false, "hint": "It looks like reader@pbs!inventory."},
+      {"key": "secret", "label": "Secret of the token", "secret": true, "hint": "Shown only once, when you create the token."}
+    ]
+  },
+  "about": {
+    "group": "sources",
+    "headline": "Shows on each machine when it was backed up last, and tells you when a copy is missing.",
+    "answers": ["When was the last copy made?", "Was a copy checked, and was it readable?", "Which machine has no copy, or an old one?"],
+    "steps": [
+      ["Create a user that may only read", "In Proxmox Backup Server open Configuration, Access Control, and add a user. Under API Token add a token for it. Copy the secret, it is shown once"],
+      ["Let both see the copies", "Under Permissions add the role Audit for the path /datastore, once for the user and once for the token"],
+      ["Connect it here", "Enter the address with the port 8007, a short name, the token ID and the secret. If the server made its own certificate, compare the fingerprint"],
+      ["Say how often a copy should be made", "Open Inventory, Backups. Rooksaga suggests a plan from what it sees. From then on it tells you when a copy is late"]
+    ],
+    "connects": [],
+    "examples": [],
+    "never": ["Starts, deletes or restores a copy", "Changes a job", "Opens a copy or reads a file in it", "Calls a machine safe because a copy was checked. Only a restore that somebody tried proves it"]
+  }
+}

@@ -53,7 +53,7 @@ async function tasksView(root,note='',choice={}){
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
  const day=t=>measure.day(t)
- const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',alerts:'Alerts that are expected',mail:'Mail domains',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',restore:'Try a copy',copied:'Backups',alerts:'Alerts that are expected',mail:'Mail domains',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))

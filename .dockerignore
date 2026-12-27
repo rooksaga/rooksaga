@@ -136,6 +136,7 @@
 !059.sql
 !060.sql
 !containers.py
+!copied.py
 !public_names.js
 !catalogue.py
 !catalogue.js
@@ -202,6 +203,7 @@
 !073.sql
 !074.sql
 !075.sql
+!076.sql
 !local_accounts.py
 !own_keys.py
 !copies.py
@@ -309,6 +311,8 @@
 !apps/zohomail/manifest.json
 !apps/pihole/__init__.py
 !apps/pihole/manifest.json
+!apps/proxmoxbackup/__init__.py
+!apps/proxmoxbackup/manifest.json
 !apps/uptimekuma/__init__.py
 !apps/uptimekuma/manifest.json
 !apps/snmp/__init__.py
