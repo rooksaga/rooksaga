@@ -195,7 +195,7 @@ async function habits(b){
    await p.evaluate(()=>{document.cookie='rooksaga_connect='+btoa('a=1&b=2').replaceAll('=','')+'; Path=/'});await p.goto(url,{waitUntil:'networkidle'});await p.locator('h2:text-is("Pen wants to connect")').waitFor()
    const text=await p.locator('main').innerText();if(!/The access goes to\s+assistant\.example/.test(text)||!/Did you just start this yourself/.test(text)||!/takes the place of your connection/.test(text))say('Connect','does not say who gets the access')
    if(process.env.LOOK_SHOTS&&to==='yes')await p.screenshot({path:process.env.LOOK_SHOTS+'/allow.png',fullPage:true})
-   await p.click('button:text-is("'+press+'")');await p.waitForURL('**/health?'+to);if(to==='yes'?sent?.query!=='a=1&b=2'||sent.program!=='Pen'||sent.state!=='suggest':sent)say('Connect',press+' sends something else');sent=null
+   await p.click('button:text-is('+JSON.stringify(press)+')');await p.waitForURL('**/health?'+to);if(to==='yes'?sent?.query!=='a=1&b=2'||sent.program!=='Pen'||sent.state!=='suggest':sent)say('Connect',press+' sends something else');sent=null
   }
   await p.goto(url,{waitUntil:'networkidle'});if(await p.locator('h2:text-is("Pen wants to connect")').count())say('Connect','asks again after the answer')
   // The link of an assistant opens exactly one suggestion, also after the page was loaded anew, and says when nothing waits there.
@@ -285,20 +285,20 @@ async function habits(b){
  await p.click('dialog[open] button:text-is("Close")')
  // A device is added as in use for a CI in one form, and its line begins with “Edit”. The same on a phone.
  const lens='Spare lens '+Date.now();await p.evaluate(()=>show('Inventory','Assets'));if((await p.evaluate(()=>api('/owned/suggested'))).assets.length)await p.locator('main summary:has-text("Devices without an asset")').waitFor().catch(()=>say('Assets','does not show the devices without an asset'));else say('Assets','has no device without an asset to show, so nothing is tested');await p.click('main button:has-text("Add asset"):visible');const form=p.locator('dialog[open]');await form.locator('input').first().fill(lens);if(await form.locator('label:has-text("State") select').inputValue()!=='in use')say('Assets','a new device cannot be in use')
- await form.locator('label:has-text("Used for") select').selectOption({label:'Rack host lyra · Host'});await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is("'+lens+'")')
+ await form.locator('label:has-text("Used for") select').selectOption({label:'Rack host lyra · Host'});await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is('+JSON.stringify(lens)+')')
  const firstButton=await p.evaluate(()=>document.querySelector('main section .tools button')?.textContent);if(firstButton!=='Edit')say('Assets','an opened device does not begin with Edit but '+firstButton)
  // Another device of the same model shares maker and model, and nothing that belongs to one device only.
  if(!(await p.innerText('main')).includes('Rack host lyra')||await p.locator('main h2:has-text("Not recorded yet")').count()!==1)say('Assets','the page of a device says too little about it')
  if(await p.locator('main button:text-is("Add another of this model")').count())say('Assets','offers another of a model that nobody recorded')
- const field=(label,kind='input')=>form.locator('label:has-text("'+label+'") '+kind).first()
+ const field=(label,kind='input')=>form.locator('label:has-text('+JSON.stringify(label)+') '+kind).first()
  const roof='Roof radio '+Date.now(),yard='Yard radio '+Date.now(),every=async()=>{await p.click('main>.crumb');await p.waitForSelector('main>h1:text-is("Assets")');await p.locator('main button:has-text("Add asset"):visible').first().waitFor()};await every();await p.click('main button:has-text("Add asset"):visible');await field('Name').fill(roof);await field('Kind','select').selectOption('Network device')
  await form.locator('summary:has-text("Maker, purchase")').click();await field('Maker').fill('Skylink');await field('Model').fill('Radio Pro');await field('Serial number').fill('SN '+roof);await field('Bought on').fill('2024-05-06');await field('Price').fill('90.00');await field('Currency').fill('EUR');await form.locator('.primary').click()
- await p.waitForSelector('main>h1:text-is("'+roof+'")');const known=await p.innerText('main .answers');if(!['Skylink','Radio Pro','SN '+roof,'90','Warranty, Updates'].every(x=>known.includes(x)))say('Assets','the page of a device leaves out what is known: '+known);await p.click('main button:text-is("Add another of this model")')
+ await p.waitForSelector('main>h1:text-is('+JSON.stringify(roof)+')');const known=await p.innerText('main .answers');if(!['Skylink','Radio Pro','SN '+roof,'90','Warranty, Updates'].every(x=>known.includes(x)))say('Assets','the page of a device leaves out what is known: '+known);await p.click('main button:text-is("Add another of this model")')
  const copied=[];for(const l of ['Name','Maker','Model','Serial number','How many equal ones','Bought on','Price'])copied.push(await field(l).inputValue());copied.push(await field('Kind','select').inputValue())
  if(copied.join('|')!=='|Skylink|Radio Pro||1|||Network device')say('Assets','another of the same model starts with '+copied.join('|'))
  if(!await form.locator('text=Keep 1 for a device with its own serial number').isVisible())say('Assets','does not say when to use a number')
- await field('Name').fill(yard);await field('Serial number').fill('SN '+yard);await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is("'+yard+'")');await every();const devices=p.getByLabel('Search assets',{exact:true});await devices.fill('sn '+roof);await devices.press('Enter');if(await p.locator('main .item:visible').count()!==1)say('Assets','the search does not find a serial number');await devices.fill('');await devices.press('Enter')
- if(await p.locator('main .item:has-text("'+roof+'")').count()!==1)say('Assets','the first device of the model is gone')
+ await field('Name').fill(yard);await field('Serial number').fill('SN '+yard);await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is('+JSON.stringify(yard)+')');await every();const devices=p.getByLabel('Search assets',{exact:true});await devices.fill('sn '+roof);await devices.press('Enter');if(await p.locator('main .item:visible').count()!==1)say('Assets','the search does not find a serial number');await devices.fill('');await devices.press('Enter')
+ if(await p.locator('main .item:has-text('+JSON.stringify(roof)+')').count()!==1)say('Assets','the first device of the model is gone')
  // While typing the model, one tap fills in maker and model. Nothing is filled in before.
  await p.route('**/owned/models?*',r=>r.fulfill({json:{on:true,rows:[{maker:'Skylink',model:'Sky-Radio-5',source:'list'},{maker:'Skylink',model:'Sky-Radio-5-Max',source:'list'}]}}))
  await p.click('main button:has-text("Add asset"):visible');await form.locator('summary:has-text("Maker, purchase")').click();await field('Model').pressSequentially('radio 5');const offer=form.locator('button:text-is("Skylink Sky-Radio-5")');await offer.waitFor()
@@ -321,12 +321,12 @@ async function habits(b){
  }
  await p.unroute('**/me/assistants/keys');await p.click('button:text-is("Read how it works")');await p.locator('h2:text-is("Connect your assistant"),h1:text-is("Connect your assistant")').first().waitFor();await p.evaluate(()=>show('Inventory','Assets'));await p.waitForLoadState('networkidle')
  // A device without a CI gets one from its own line, with the name and a fitting class filled in.
- const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is("'+card+'")')
+ const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is('+JSON.stringify(card)+')')
  await p.click('main button:text-is("Create its CI")');if(await form.locator('input').first().inputValue()!==card||await form.locator('label:has-text("Class") select').inputValue()!=='Hardware component')say('Assets','the CI of a part does not start with its name and class')
  await form.locator('label:has-text("Purpose") input').fill('Draws the sky');await form.locator('.primary').click();await p.waitForSelector('main .itemhead');if(!(await p.innerText('main')).includes(card)||await p.locator('main button:text-is("Create its CI")').count())say('Assets','the new CI did not open')
  // A contract starts with its type. A support contract asks how to reach them, and shows only what its promise needs.
  {
-  const sizeNow=p.viewportSize(),care='Mount care '+Date.now(),choose=label=>form.locator('label:has-text("'+label+'") > select'),rowIn=(legend,n)=>form.locator('fieldset').filter({has:p.locator('legend:text-is("'+legend+' · '+n+'")')})
+  const sizeNow=p.viewportSize(),care='Mount care '+Date.now(),choose=label=>form.locator('label:has-text('+JSON.stringify(label)+') > select'),rowIn=(legend,n)=>form.locator('fieldset').filter({has:p.locator('legend:text-is('+JSON.stringify(legend+' · '+n)+')')})
   await p.evaluate(()=>show('Inventory','Contracts'));await p.click('main button:has-text("Add contract"):visible');await choose('Type').waitFor()
   if(await form.locator('h3:text-is("How to contact")').isVisible())say('Contracts','asks a plain contract how support is reached')
   await choose('Type').selectOption('support');await form.getByLabel('Title',{exact:true}).fill(care);await form.getByLabel('Provider',{exact:true}).fill('Polar Optics');await choose('How it goes on').selectOption('none')
@@ -338,7 +338,7 @@ async function habits(b){
   await choose('What is promised').selectOption('sla');await form.getByRole('button',{name:'Add one: Agreed times'}).click();await rowIn('Agreed times',1).locator('label:has-text("Time to answer") input').fill('4 hours')
   await form.getByText('What was bought').click();await form.getByRole('button',{name:'Add one: Lines'}).click();await rowIn('Lines',1).locator('input').first().fill('Gold support');await rowIn('Lines',1).locator('label:has-text("SKU") input').fill('GS-24')
   for(const [width,height] of [[1280,900],[390,844]]){await p.setViewportSize({width,height});if(await form.evaluate(d=>d.scrollWidth>d.clientWidth+1))say('Contracts','the form is wider than '+width);if(process.env.LOOK_SHOTS)await form.locator('h3:text-is("How to contact")').evaluate(h=>h.scrollIntoView());if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/contract-form-'+width+'.png'})}
-  await form.locator('.primary').click();await p.locator('main>h1:text-is("'+care+'")').waitFor();const open=p.locator('main');const says=await open.innerText()
+  await form.locator('.primary').click();await p.locator('main>h1:text-is('+JSON.stringify(care)+')').waitFor();const open=p.locator('main');const says=await open.innerText()
   for(const word of ['Support · Polar Optics','+1 555 0100','Only if the dome cannot close','SLA','answer within 4 hours','1 × Gold support · SKU GS-24'])if(!says.includes(word))say('Contracts','does not show '+word)
   if(await open.locator('a[href="tel:+15550100"]').count()!==1)say('Contracts','a phone number cannot be pressed')
   if(process.env.LOOK_SHOTS)for(const [width,height] of [[1280,900],[390,844]]){await p.setViewportSize({width,height});await open.screenshot({path:process.env.LOOK_SHOTS+'/contract-'+width+'.png'})}
@@ -347,7 +347,7 @@ async function habits(b){
   await p.keyboard.press('Escape')
   // An owner is no administrator: the price is there, and nothing that only an administrator may see or do.
   await p.route('**/owned',async r=>{const d=await(await r.fetch()).json();d.manager=false;d.contracts=d.contracts.filter(c=>c.name===care).map(({usage,support,...c})=>({...c,amount:1200,currency:'EUR',period:12,cost:{year:1200,month:100,currency:'EUR'}}));d.assets=[];await r.fulfill({json:d})})
-  await p.evaluate(()=>show('Inventory','Contracts'));await p.click('main .item:has-text("'+care+'")');await p.locator('main p:has-text("per year")').waitFor()
+  await p.evaluate(()=>show('Inventory','Contracts'));await p.click('main .item:has-text('+JSON.stringify(care)+')');await p.locator('main p:has-text("per year")').waitFor()
   if(await p.locator('main button:text-is("Edit"):visible,main button:has-text("Add contract"):visible').count())say('Contracts','offers changes to an owner')
   await p.unroute('**/owned')
  }
@@ -490,7 +490,7 @@ async function habits(b){
  // The advice above arrives late, and must not push away what is said about the decision.
  const late='**/inventory/advice';await p.route(late,async r=>{await new Promise(x=>setTimeout(x,1500));await r.continue().catch(()=>{})})
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{show('Decisions')})
- const turn=n=>p.locator('details[open]:has(> summary:text-is("'+n+'"))'),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
+ const turn=n=>p.locator('details[open]:has(> summary:text-is('+JSON.stringify(n)+'))'),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Save application'}).waitFor();if(await p.getByRole('button',{name:'Save application'}).count()!==1||await wide())say('Applications','does not open exactly the first of many')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/turn-390.png',fullPage:true})
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Not needed'}).click();await turn('Old Clock runs on observatory/b2').getByRole('button',{name:'Not needed'}).waitFor()
@@ -506,7 +506,7 @@ async function habits(b){
  apps.ai={model:'club/owl',question:'What is this?\n- …'};apps.applications=[{...ask('b1','Sky Office'),typical:usual},{...ask('b2','Star Office'),typical:{...usual,item:'s2',here:'Photos'}},{...ask('b3','Moon Diary'),typical:null,private:false}]
  let asked;await p.route('**/inventory/applications/typical',async r=>{asked=r.request().postDataJSON();return r.fulfill({json:{typical:{...usual,key:'',name:'Diary',purpose:'Members write',near:[]},cost:'Less than a cent.'}})})
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{show('Decisions')})
- const box=n=>p.locator('.decide article:has(h3:text-is("'+n+'"))'),office=box('Sky Office runs on observatory/b1'),its=(b,l)=>b.getByLabel(l,{exact:true}).inputValue();await office.waitFor()
+ const box=n=>p.locator('.decide article:has(h3:text-is('+JSON.stringify(n)+'))'),office=box('Sky Office runs on observatory/b1'),its=(b,l)=>b.getByLabel(l,{exact:true}).inputValue();await office.waitFor()
  if(await its(office,'Name of the service')!=='Collaboration'||await its(office,'What is it there for?')!=='People share files'||!(await office.innerText()).includes('You do not have it yet'))say('Applications','does not fill in the usual service')
  if(await wide())say('Applications','the proposal is wider than a phone');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/usual-390.png',fullPage:true})
  await office.getByRole('button',{name:'Use Club evenings'}).click();if(!await office.getByLabel('Club evenings depends on it').isChecked()||await office.getByLabel('Name of the service').evaluate(e=>e.value))say('Applications','keeps the new service beside the one that was chosen')
@@ -626,7 +626,7 @@ async function habits(b){
   // One after another: the next one comes by itself, a skipped one waits, and the last answer can be taken back.
   pile=[errand('one','Update “Archive” with 3 changes?',[{...archive,version:'v-c'}]),errand('many','Update 3 CIs with what Rack says now?',['north','south','west'].map(n=>deck('m'+n,'details','Update “'+n+'” with 1 new detail?',{item:n,values:[{attribute:'mac',before:null,after:'02:00:00:00:00:01'}]})))]
   await p.route('**/tasks/answer',r=>{const {replies:[a]}=r.request().postDataJSON();pile=pile.map(t=>({...t,cards:t.cards.filter(c=>c.id!==a.card)})).filter(t=>t.cards.length);return r.fulfill({json:{said:'“'+a.card+'” is saved.',answers:[8]}})})
-  await p.evaluate(()=>show('My tasks',{one:true}));const at=async(title,text)=>{await p.locator('main h1:text-is("'+title+'")').waitFor({timeout:4000}).catch(()=>say('One after another','does not say '+title));if(text&&!(await p.locator('main').innerText()).includes(text))say('One after another','does not show '+text)}
+  await p.evaluate(()=>show('My tasks',{one:true}));const at=async(title,text)=>{await p.locator('main h1:text-is('+JSON.stringify(title)+')').waitFor({timeout:4000}).catch(()=>say('One after another','does not say '+title));if(text&&!(await p.locator('main').innerText()).includes(text))say('One after another','does not show '+text)}
   await at('4 to go','Archive');if(await p.locator('main article').count()!==1)say('One after another','shows more than one');for(const x of await p.evaluate(look))say('One after another',x);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one-'+width+'.png'})
   await p.click('main button:text-is("Accept")');await at('3 to go','“a” is saved.');if(!(await p.locator('main').innerText()).includes('Update “north”'))say('One after another','does not go on by itself');if(!await p.locator('.saved button:text-is("Undo")').count())say('One after another','has no way back');for(const x of await p.evaluate(look))say('One after another · 2',x)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/one-next-'+width+'.png'})
@@ -665,7 +665,7 @@ async function habits(b){
  // A tool that is asked over the web has one form. Without encryption a person is asked first, and nothing was sent until then.
  for(const [width,height] of [[1280,800],[390,844]]){
   await p.setViewportSize({width,height});const sent=[];await p.route('**/apps/uptimekuma/connect',r=>{const body=r.request().postDataJSON();sent.push(body);return body.open?r.fulfill({json:{message:'Connected. Uptime Kuma watches 5 addresses.'}}):r.fulfill({status:409,json:{detail:'This address has no encryption. Everybody in the network between here and there could read the key.'}})})
-  await p.evaluate(()=>show('App Store','uptimekuma'));const install=p.locator('main button:text-is("Install")'),field=t=>p.locator('main label:has-text("'+t+'") input:visible');await install.or(field('Short name')).first().waitFor();if(await install.count())await install.click();await field('Short name').waitFor();const main=await p.locator('main').innerText()
+  await p.evaluate(()=>show('App Store','uptimekuma'));const install=p.locator('main button:text-is("Install")'),field=t=>p.locator('main label:has-text('+JSON.stringify(t)+') input:visible');await install.or(field('Short name')).first().waitFor();if(await install.count())await install.click();await field('Short name').waitFor();const main=await p.locator('main').innerText()
   if(!main.includes('Tell us what is missing')||!/reads?/i.test(main))say('Uptime Kuma','does not say that it is new, and what it reads')
   await p.click('main button:text-is("Connect")');if(!(await p.locator('main').innerText()).includes('Still missing: the address, a short name, the API key'))say('Uptime Kuma','does not name what is missing')
   const told=await p.locator('main [role=status]:has-text("Still missing")').boundingBox(),press=await p.locator('main button:text-is("Connect")').boundingBox();if(!told||press.y-told.y-told.height>40||press.y<told.y)say('Uptime Kuma','says what is missing far away from the button')
@@ -708,7 +708,7 @@ async function habits(b){
   }
   await kind('encrypted').click();await p.waitForSelector('main >> text=New backups are encrypted.')
   // The automatic backup. Nothing is saved for a server that does not answer, and a wrong password is never shown again.
-  const auto=p.locator('main section.card:has(h2:text-is("Automatic backup"))'),into=(n,v)=>auto.locator('label:has-text("'+n+'") input').first().fill(v)
+  const auto=p.locator('main section.card:has(h2:text-is("Automatic backup"))'),into=(n,v)=>auto.locator('label:has-text('+JSON.stringify(n)+') input').first().fill(v)
   await auto.locator('summary, button').filter({hasText:'Set up the automatic backup'}).click();await into('Server','127.0.0.1');await into('Share','keep');await into('Account','club');await into('Password','made-up-word');await into('Every day at','05:00')
   await wide('the target');await shot('target');await auto.locator('button:text-is("Test access")').click()
   await p.waitForFunction(()=>[...document.querySelectorAll('main section [role=status]')].some(x=>/answer|reach/.test(x.textContent))).catch(()=>say('Backup','does not say that the server gives no answer'))
@@ -884,14 +884,14 @@ async function answers(b){
   await p.route('**/inventory/live/'+made.music,r=>r.fulfill({json:{sources:[{provider:'proxmox',connection:'',title:'Club machines',slow:0}],seconds:30}}))
   await p.route('**/inventory/live/'+made.music+'/proxmox*',r=>r.fulfill({json:{provider:'proxmox',connection:'',title:'Club machines',at:new Date().toISOString(),error:'',item:null,hint:'',around:rows}}))
   await p.route('**/inventory/concluded/'+made.music,r=>r.fulfill({json:{state,says,why:'What it stands on: Music box.',parts:[{item:made.box,name:'Music box'}],sure:'inferred'}}))
-  await visit(made.music);await p.locator('.answers .big.inferred:text-is("'+says+'")').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
+  await visit(made.music);await p.locator('.answers .big.inferred:text-is('+JSON.stringify(says)+')').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
   const now=await p.locator('.answers .live').first().innerText().catch(()=>p.locator('.answers').innerText());want(now.includes('Concluded')&&now.includes('Music box')&&!/\bWorks\b/.test(now),'does not mark a conclusion: '+now.slice(0,160))
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/answers-'+state+'.png',fullPage:true})
   await p.unrouteAll()
  }
  await visit(made.hub)
  // Nothing is lost: what stood on the page is one press away.
- for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text("'+title+'"))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
+ for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text('+JSON.stringify(title)+'))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
  await p.click('.itemhead button:text-is("More")');want(await p.locator('.itemhead button:text-is("Ideas or thanks")').isVisible(),'Ideas or thanks is missing behind More');want(await p.locator('button:text-is("Show on the map")').count()===1,'has not one way to the map')
  // The map opens at this CI with one press, and Back returns to it.
  await p.click('.hit .headed button:text-is("Show on the map")');await p.locator('.walk [data-item="'+made.hub+'"],.layers .box.centre').first().waitFor();want((await p.evaluate(()=>location.hash)).startsWith('#map=item:'+made.hub),'the map does not open at this CI');await p.goBack();await p.locator('.hit').waitFor()
@@ -963,13 +963,13 @@ async function walk(b){
  const sheet=p.locator('dialog.sheet[open]');for(const x of await p.evaluate(look))if(!/main buttons/.test(x))say('Who may use it · form',x);await sheet.locator('select').first().selectOption('everyone');await sheet.locator('button:text-is("Save")').click();await use.locator('strong:text-is("Everyone here")').waitFor();want(/entered by/.test(await use.innerText()),'does not say who wrote down who may use it')
  await p.route('**/may-use/'+id.club,async r=>{const x=await r.fetch(),m=await x.json(),one={item:id.app,through:'Walk album rehearsal',people:0,more:false,everyone:false,groups:[],source:'Club sign-in',at:'2030-01-02T07:10:00Z'};m.own.read=[{...one,groups:['Observers of the northern hemisphere and their guests'],people:1},{...one,through:'Walk chat',more:true},{...one,through:'Walk lamp',everyone:true}];return r.fulfill({response:x,json:m})})
  await p.evaluate(x=>{show('Today');show('Inventory','Items',x)},id.club);await use.locator('text=through Walk album rehearsal, read from the sign-in').first().waitFor()
- for(const t of ['1 person directly','More rules apply at the sign-in','Everyone who can sign in','Everyone here'])want(await use.locator('strong:text-is("'+t+'")').count()===1,'does not say: '+t);want(!/\buses\b/.test(await use.innerText()),'claims that somebody uses it');for(const x of await p.evaluate(look))say('Who may use it',x);await p.unroute('**/may-use/'+id.club)
+ for(const t of ['1 person directly','More rules apply at the sign-in','Everyone who can sign in','Everyone here'])want(await use.locator('strong:text-is('+JSON.stringify(t)+')').count()===1,'does not say: '+t);want(!/\buses\b/.test(await use.innerText()),'claims that somebody uses it');for(const x of await p.evaluate(look))say('Who may use it',x);await p.unroute('**/may-use/'+id.club)
  await p.evaluate(x=>show('Restart',x),id.dome);await p.locator('.answers h3:text-is("Who may be affected")').waitFor();want(await p.locator('.answers strong:text-is("Everyone here")').count()===1,'does not say before a restart who may be affected');for(const x of await p.evaluate(look))say('Restart · who may be affected',x)
  // The template for what people get, with its hint, and nothing is published by it.
  await p.evaluate(x=>show('Inventory','Items',x),id.club);await use.locator('button:text-is("Write what people get")').click();await p.locator('text=Do not name the groups that may use it.').waitFor();want(await p.evaluate(()=>[...document.querySelectorAll('main textarea')].some(t=>/## What you get[^]*## How you get it[^]*## Limits/.test(t.value))),'does not start the article with its three headings');want(await p.locator('main button:text-is("Remove link")').count()===1,'does not connect the article with the service');await p.evaluate(x=>show('Inventory','Items',x),id.club);await p.locator('main h1:text-is("Walk pictures")').waitFor()
  // Pages that were double. Their addresses lead to the page that has the content now.
  const says=p.locator('.folds>details:has(>summary:has-text("What it promises"))');await says.locator('summary').first().click();await says.locator('text=Nobody wrote down yet').waitFor();want(await says.locator('summary:text-is("Write it down")').count()===1,'has no way to write down what a service promises')
- for(const [to,title] of [[['Portfolio'],'Services'],[['Map',{page:'Portfolio'}],'Services'],[['Interviews'],'Observations'],[['Knowledge',{page:'Dependencies'}],'Service map'],[['Knowledge',{item:id.box}],'Walk box'],[['Services'],'Services']]){await p.evaluate(x=>{show(...x)},to);await p.locator('main h1:text-is("'+title+'")').waitFor({timeout:4000}).catch(()=>say('Earlier address '+JSON.stringify(to),'does not lead to '+title))}
+ for(const [to,title] of [[['Portfolio'],'Services'],[['Map',{page:'Portfolio'}],'Services'],[['Interviews'],'Observations'],[['Knowledge',{page:'Dependencies'}],'Service map'],[['Knowledge',{item:id.box}],'Walk box'],[['Services'],'Services']]){await p.evaluate(x=>{show(...x)},to);await p.locator('main h1:text-is('+JSON.stringify(title)+')').waitFor({timeout:4000}).catch(()=>say('Earlier address '+JSON.stringify(to),'does not lead to '+title))}
  let hold=null
  await p.route('**/live/states*',async r=>{read++;if(hold)await hold;await r.fulfill({json:{at:new Date().toISOString(),failed:[],tools:2,held:r.request().url().includes('slow')?[]:['Night watcher'],states:{[id.dome]:{state:'problem',says:'No answer',rests:false},[id.box]:{state:'working',says:'Running',rests:false},[id.spare]:{state:'off',says:'Off as planned',rests:true},[id.club]:{state:'problem',says:'Probably does not work',rests:false,sure:'inferred',parts:[id.dome]}}}})})
  p.on('request',r=>{if(r.method()==='POST')wrote++})
@@ -1138,7 +1138,7 @@ async function lists(b){
   await open_('Items');want(await search.inputValue()===''&&await rows.count()===every,'the menu does not begin anew');await open_('Services');want(await rows.count()<=12||(await p.locator('.items>h2').allInnerTexts()).some(t=>/^Business service · /.test(t)),'does not group the services')
   // Contracts stand in columns, with the next date and what a year costs. What has passed is marked.
   await p.evaluate(async T=>{const on=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);for(const [name,provider,days,item] of [['room','Pigeon Post',90,'rack'],['bus','Anthill Tours',12,'tour']])await api('/owned/contracts',{name:T+name,provider,renews_on:on(days),renew_months:12,renewal:'by hand',amount:4700,currency:'EUR',period:1,pays_for:[{kind:'item',ref:Object.entries((await api('/inventory')).item).find(([,o])=>o.name===T+item)[0]}]})},T)
-  await p.evaluate(()=>show('Inventory','Contracts'));const deal=n=>p.locator('main .items .item:has(strong:text-is("'+T+n+'"))');await deal('room').waitFor();want((await p.locator('.colhead>:not(.headmenu)').allInnerTexts()).join()==='Contract,Provider,Pays for,Next date,Per year','has other columns for contracts');const cells=(await deal('room').locator('small').allTextContents()).join('|');want(/^Provider: Pigeon Post\|Pays for: .* rack\|Next date: Must be renewed .*\|Per year: 564.00 EUR/.test(cells),'says other things about a contract: '+cells)
+  await p.evaluate(()=>show('Inventory','Contracts'));const deal=n=>p.locator('main .items .item:has(strong:text-is('+JSON.stringify(T+n)+'))');await deal('room').waitFor();want((await p.locator('.colhead>:not(.headmenu)').allInnerTexts()).join()==='Contract,Provider,Pays for,Next date,Per year','has other columns for contracts');const cells=(await deal('room').locator('small').allTextContents()).join('|');want(/^Provider: Pigeon Post\|Pays for: .* rack\|Next date: Must be renewed .*\|Per year: 564.00 EUR/.test(cells),'says other things about a contract: '+cells)
   want(await deal('bus').locator('.late').count()===1&&!await deal('room').locator('.late').count(),'does not mark the date that is near');await p.locator('.colhead button:text-is("Provider")').click();const order=await p.locator('main .items>.item strong').allInnerTexts();want(order.indexOf(T+'bus')<order.indexOf(T+'room'),'does not sort by provider');for(const x of await p.evaluate(look))say('List '+kind+' · contracts',x);await shot('contracts')
   await p.setViewportSize({width:1000,height:800});for(const x of await p.evaluate(look))say('List '+kind+' · contracts 1000',x);await p.setViewportSize({width:390,height:800});for(const x of await p.evaluate(look))say('List '+kind+' · contracts 390',x);want(!await p.locator('.colhead').isVisible()&&/per year/.test(await deal('room').innerText()),'does not say on a phone what the price is for');await shot('contracts-phone');await p.setViewportSize({width:1280,height:860})
   for(const page of ['Assets','Contracts']){await p.evaluate(page=>show('Inventory',page),page);await p.waitForLoadState('networkidle');const n=await p.locator('main .items .item').count();want(n>12||!n||!await p.locator('.baroptions select').count(),page+' has options for '+n+' rows')}
@@ -1218,7 +1218,7 @@ async function counted(b){
   await number('shed','assets').click();await p.locator('main>h1:text-is("'+T+'shed box")').waitFor({timeout:6000}).catch(()=>want(false,'one asset does not open at once'));await p.goBack();await box('rack').waitFor({state:'attached'});for(const more=p.locator('.layer>.quiet:visible');await more.count();)await more.first().click()
   // Contracts and articles, without a price and with the overdue one first.
   await number('rack','contracts').click();await p.waitForFunction(n=>document.querySelectorAll('.detail.open .counted .item').length===n,2).catch(()=>want(false,'lists other contracts than the number says'));const deals=await p.locator('.detail.open').innerText();want(deals.includes('Pigeon Post')&&/must be renewed/.test(deals)&&!/4.?711|EUR|€/.test(deals),'says too little or too much about contracts: '+deals);want(!await dim('shed'),'lets the map step back for contracts');await p.evaluate(axe);for(const v of await p.evaluate(async()=>(await axe.run()).violations.map(v=>v.id+' '+v.nodes.length+' × '+v.nodes[0].target)))say('Counts '+kind,v);await shot('contracts')
-  await list.first().click();await p.locator('main>h1:has-text("'+T+'")').waitFor();await p.goBack();await list.nth(1).waitFor({timeout:6000}).catch(()=>want(false,'Back does not return from a contract to the list'))
+  await list.first().click();await p.locator('main>h1:has-text('+JSON.stringify(T)+')').waitFor();await p.goBack();await list.nth(1).waitFor({timeout:6000}).catch(()=>want(false,'Back does not return from a contract to the list'))
   await number('rack','articles').click();await p.waitForFunction(n=>document.querySelectorAll('.detail.open .counted .item').length===n,3).catch(()=>want(false,'lists other articles than the number says'));const texts=await list.allInnerTexts();want(texts[0].includes(T+'move the rack')&&/Review was due/.test(texts[0])&&/Review on/.test(texts[1]),'does not put the overdue article first: '+texts.join(' | '));for(const x of await p.evaluate(look))say('Counts '+kind+' · articles',x);await shot('articles')
   // One entry needs no list.
   await start();await number('show','contracts').click();await p.locator('main>h1:has-text("'+T+'film")').waitFor({timeout:6000}).catch(()=>want(false,'one contract does not open at once'));await start();await number('show','articles').click();await p.locator('text="Open the dome first."').first().waitFor({timeout:6000}).catch(()=>want(false,'one article does not open at once'));await start();await number('album','impact').click();await around('show').catch(()=>want(false,'one CI does not open at once'))
@@ -1295,7 +1295,7 @@ async function gone(b){
 async function textFirst(b){
  for(const kind of ['desk','night','phone','small']){
   const p=await open(b,kind),small=['phone','small'].includes(kind),want=(ok,text)=>{if(!ok)say('Opened article · '+kind,text)},T='Star chart '+kind
-  const id=await p.evaluate(async T=>{const d=await api('/inventory'),item=Object.keys(d.item)[0],me=(await api('/auth/me')).person.id,save=(title,more)=>api(docsURL,{revision:0,title,markdown:'Look at the dome first.\n\n## Steps\n\nThen close it.',links:[{kind:'item',ref:item,inherit:false}],note:'',steward:me,status:'published',...more})
+  const id=await p.evaluate(async T=>{const d=await api('/inventory'),item=Object.keys(d.item).find(i=>d.item[i].name.includes('"'))||Object.keys(d.item)[0],me=(await api('/auth/me')).person.id,save=(title,more)=>api(docsURL,{revision:0,title,markdown:'Look at the dome first.\n\n## Steps\n\nThen close it.',links:[{kind:'item',ref:item,inherit:false}],note:'',steward:me,status:'published',...more})
    return {item,name:d.item[item].name,one:(await save(T,{review_on:'2099-01-01'})).article,late:(await save(T+' late',{review_on:'2099-01-01'})).article}},T)
   // Time passes: the server never publishes with a day that is over.
   await p.route('**/knowledge/articles/'+id.late+'?*',async r=>{const a=await r.fetch();await r.fulfill({response:a,json:{...await a.json(),overdue:true,review_on:'2020-01-02'}})})
@@ -1308,7 +1308,7 @@ async function textFirst(b){
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/opened-'+kind+'.png',fullPage:true})
   await p.goBack();await p.locator('.itemhead').waitFor().catch(()=>want(false,'Back does not lead to the CI it was opened from'))
   await p.evaluate(i=>show('Knowledge',{article:i}),id.late);await text.waitFor();want(await p.locator('.reading>article .tag:has-text("Review overdue")').evaluate(e=>!!(e.compareDocumentPosition(document.querySelector('.reading>article .markdown'))&4)).catch(()=>false),'an overdue review is not named above the text')
-  await p.locator('.aboutit button:text-is("'+id.name+'")').click();await p.locator('main>h1:text-is("'+id.name+'")').waitFor().catch(()=>want(false,'a linked CI does not open'))
+  await p.locator('.aboutit button:text-is('+JSON.stringify(id.name)+')').click();await p.locator('main>h1:text-is('+JSON.stringify(id.name)+')').waitFor().catch(()=>want(false,'a linked CI does not open'))
   if(small){
    await p.evaluate(()=>show('Knowledge',{page:'Articles'}));const find=p.locator('main input[type=search]').first();await find.fill(T);await p.locator('.reading .item').nth(1).waitFor();await p.waitForTimeout(300)
    want(!await p.locator('.reading>article').isVisible(),'an article stands below the list although none was opened');if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/opened-list-'+kind+'.png'})
@@ -1349,7 +1349,7 @@ async function goesOn(b){
   const name='Dome news '+width,save=(name,v)=>p.evaluate(async x=>api('/owned/contracts',{name:x[0],provider:'Pigeon Post',renewal:'automatic',party:(await api(docsURL)).me||null,...x[1]}),[name,v])
   made.push(name,'Dome line '+width);await save(name,{renews_on:on(10),renew_months:12});await save('Dome line '+width,{renews_on:on(3),renew_months:1})
   await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
-  const card=p.locator('main article:has(h2:text-is("'+name+'"))'),keep=card.locator('button:text-is("Keep it for another year")');await keep.waitFor().catch(()=>say('Contract task '+width,'has no button that answers it'))
+  const card=p.locator('main article:has(h2:text-is('+JSON.stringify(name)+'))'),keep=card.locator('button:text-is("Keep it for another year")');await keep.waitFor().catch(()=>say('Contract task '+width,'has no button that answers it'))
   if(!/cancel it with Pigeon Post/.test(await card.innerText()))say('Contract task '+width,'does not say how it ends')
   // On its own page too: one press, then the button is gone.
   const other='Dome news page '+width;made.push(other);await save(other,{renews_on:on(10),renew_months:12});await p.evaluate(async n=>show('Inventory','Contracts',(await api('/owned')).contracts.find(c=>c.name===n).record),other)
@@ -1394,7 +1394,7 @@ async function sameNames(b){
  for(const width of [1280,390]){
   const name='Dome guest '+width;await p.evaluate(async n=>{await api('/directory',{kind:'user',name:n,active:true,members:[]});await api('/graph/records',{type:'entity',kind:'Person',name:n,evidence:'Club list',authority:'Club'})},name)
   await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('Duplicates'))
-  const box=p.locator('main article:has(h3:text-is("'+name+'"))'),two=box.locator('button:text-is("Two different ones")');await two.waitFor().catch(()=>say('Same names '+width,'is not asked with two buttons'))
+  const box=p.locator('main article:has(h3:text-is('+JSON.stringify(name)+'))'),two=box.locator('button:text-is("Two different ones")');await two.waitFor().catch(()=>say('Same names '+width,'is not asked with two buttons'))
   if(await box.locator('input').count())say('Same names '+width,'asks for more than an answer')
   for(const x of await p.evaluate(look))say('Same names '+width,x);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/names-'+width+'.png',fullPage:true})
   await two.click();await p.locator('[role=status]:has-text("You are not asked about these two again.")').waitFor().catch(()=>say('Same names '+width,'does not confirm the answer'));if(await box.count())say('Same names '+width,'asks again')
@@ -1411,7 +1411,7 @@ async function writtenFind(b){
  await p.route('**/owned/suggested',r=>{if(r.request().method()==='POST'){asset++;return r.fulfill({json:{added:1}})}return r.fulfill({json:{assets:[{item:'comet',name:'Comet Go',kind:'Household device',maker:'',model:'',place:''}]}})})
  for(const width of [1280,390]){
   sent=[];asset=0;await p.setViewportSize({width,height:844});await p.evaluate(()=>show('Today'));await p.evaluate(()=>show('My tasks'))
-  const box=p.locator('main article:has(h2:text-is("'+card.question+'"))'),tick=box.locator('label:has-text("Link the article “Charging at the dome”") input');await tick.waitFor()
+  const box=p.locator('main article:has(h2:text-is('+JSON.stringify(card.question)+'))'),tick=box.locator('label:has-text("Link the article “Charging at the dome”") input');await tick.waitFor()
   if(!await tick.isChecked())say('Written find '+width,'does not offer to link the article')
   for(const x of await p.evaluate(look))say('Written find '+width,x)
   if(process.env.LOOK_SHOTS)await box.screenshot({path:process.env.LOOK_SHOTS+'/find-'+width+'.png'})
@@ -1462,7 +1462,7 @@ async function helpRules(b){
    const hill=await save({kind:'place',name:T+'hill',parent:''}),mast=await save({kind:'item',name:T+'mast',category:'Host',place:hill}),me=(await api('/auth/me')).person.id,d=await api('/assign')
    const crew=(await api('/agents/access')).groups[0],agent=(await api('/agents/new',{name:T+'helper',party:me,group:crew.group||crew.id||'00000000-0000-4000-8000-000000000001'})).agent
    await api('/assign',{revision:d.revision,first:null,lines:[],rest:{party:null}});return {hill,mast,me,agent}},T)
-  await p.evaluate(()=>show('Tasks'));const row=n=>p.locator('.assign>li').nth(n),field=(at,l)=>at.locator('label:has-text("'+l+'") select'),main=p.locator('main')
+  await p.evaluate(()=>show('Tasks'));const row=n=>p.locator('.assign>li').nth(n),field=(at,l)=>at.locator('label:has-text('+JSON.stringify(l)+') select'),main=p.locator('main')
   await row(0).locator('.covers:has-text("Covers")').waitFor();want(await p.locator('.assign>li').count()===1&&/Everything else/.test(await row(0).innerText()),'does not begin with one line for everything else');want(!await main.locator('.primary:visible').count(),'offers to save before anything is changed')
   await field(main,'Who gives first help').selectOption({label:T+'helper · agent'});want(!(await field(row(0),'Who repairs').innerText()).includes(T+'helper'),'offers an agent for repairs')
   await main.locator('button:text-is("Add a line")').press('Enter');want(await p.evaluate(()=>document.activeElement===document.querySelector('.assign>li select')),'the keyboard does not go to the new line');want(/Choose what is missing/.test(await row(0).innerText()),'does not say that the line is not finished')
