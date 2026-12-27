@@ -253,6 +253,7 @@ def found(db, tenant, user):
             task("outage:"+w["record"],w["revision"],"state",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
                  f"In maintenance: {w['why']}. Is it done, or when do you look again?",clock.day_of(w["look"]),w["party"],"chosen to look again",overdue=True,page="Planned")
 
+    still = cards.refused(db,tenant)
     for s in sources(db,user,state):
         feed = LABELS[s["provider"]]
         name = feed+(" · "+s["connection"] if s["connection"] else "")
@@ -312,12 +313,14 @@ def found(db, tenant, user):
         # A card asks already whether this one only has a new name.
         moved = {c["target"] for _,c in fresh if c["what"] == "moved"}
         for m in s["missing"]:
-            if m["item"] in moved:
+            # Or a person said already that this one is still there.
+            if m["item"] in moved or ("gone:"+m["ref"],m["last_seen"].isoformat()) in still:
                 continue
+            card = cards.of_gone(db,tenant,state,m["item"],m["ref"],name,m["missed"],m["last_seen"],len(s["missing"])-1)
             party, why = finder.item(m["item"])
-            task("missing:"+m["ref"],m["missed"],"missing",m["item_name"],
-                 name+" no longer returns it. Is it gone?",clock.day_of(m["last_seen"]),party,why,
-                 len(finder.affected(m["item"])),item=m["item"])
+            task("missing:"+m["ref"],m["missed"],"missing",card["question"],
+                 name+" no longer returns it.",clock.day_of(m["last_seen"]),party,why,
+                 len(finder.affected(m["item"])),item=m["item"],cards=[card])
 
     for o in owned.waiting(db,tenant,today):
         task("owned:"+o["record"],o["revision"],"owned",o["name"],o["what"]+" · "+o["on"].isoformat()+". "+o["todo"],o["on"] if o["on"] <= today else today,

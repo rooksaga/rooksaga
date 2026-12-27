@@ -157,6 +157,28 @@ def wanted(state, c):
     return dict(values=rows,lines=[[k,a or None,b or None] for k,a,b in lines if (a or "") != (b or "") and not (k == "Purpose" and old)])
 
 
+def of_gone(db, tenant, state, key, ref="", by="", missed=0, seen=None, others=0):
+    """Is it gone? With the tool that no longer returns it, or without one if a person says so on the page of the CI."""
+    import leaving
+    mark = seen.isoformat() if seen else "by hand"
+    points = [p["text"] for p in leaving.points(db,tenant,state,key)]
+    return dict(id="gone:"+(ref or key),version=digest([mark,points])[:24],mark=mark,what="gone",item=key,question=f"Is “{state['item'][key]['name']}” gone?",
+                says="If you retire it, its history and its connections stay, and you can restore it.",by=by,on=seen,
+                how=f"Missing in {counted(missed,'reading')} since" if by else "",points=points,values=[],sure=False,
+                doubt=f"{others} others are missing from {by} too. Look first whether its connection may still read everything." if others > 1 else "")
+
+
+def settle_gone(db, user, state, card, yes):
+    """Retires the CI, or notes that it is still there. Whoever pressed saw the open points, so they do not stop it."""
+    from inventory import Change, change
+    name = state["item"][card["item"]]["name"]
+    if not yes:
+        return f"Noted. “{name}” is still there. You are asked again only if it comes back and disappears once more."
+    change(db,user,state,Change(revision=state["revision"],kind="item",ref=card["item"],action="life",life="retired",anyway=True,
+                                reason=f"{card['by']} no longer returns it" if card["by"] else "Somebody said that it is gone"),None)
+    return f"“{name}” is retired. Its history stays."
+
+
 def refused(db, tenant, undone=False):
     """What a person said no to, exactly as it was reported then. With undone also what was accepted and taken back."""
     return {(r["card"],r["mark"]) for r in db.execute("""SELECT a.card,a.mark FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id
@@ -341,6 +363,9 @@ def register_cards(app, identity, connect):
                                 tied.append([article,key])
                         if tied:
                             text += f" {counted(len(tied),'article')} linked."
+                elif card["what"] == "gone":
+                    require(r.target is None and not r.values,"Change only what the card shows.")
+                    text = settle_gone(db,user,before,card,r.answer == "accept")
                 else:
                     e = card["ends"]
                     pair = open_.get((e["subject"],e["name"],e["target"]))
@@ -350,7 +375,7 @@ def register_cards(app, identity, connect):
                     dots.settle(db,user,before,pair,r.answer == "accept",other)
                     end = before["item"][other]["name"] if other else e["target_name"]
                     text = f"“{e['subject_name']}” {e['label']} “{end}”." if r.answer == "accept" else f"Noted. “{e['subject_name']}” {e['label']} “{end}” is not suggested again."
-                ids.append(keep(db,user,r.card,r.version,r.answer,text,start,card.get("at"),tied))
+                ids.append(keep(db,user,r.card,card.get("mark",r.version),r.answer,text,start,card.get("at"),tied))
                 said.append(text)
         return dict(said=said[0] if len(said) == 1 else f"{len(said)} decisions are saved.",answers=ids,made=made)
 
