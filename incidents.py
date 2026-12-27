@@ -274,9 +274,11 @@ def told(desk, r, rows=(), full=False):
     third = [w["provider"] for w in ways if w["kind"] == "contract"]
     levels = [dict(level=1,name=first["name"] if first else "",does="First help"),dict(level=2,name=desk.finder.name(party) if party else "The administrators",does="Repairs it",why=why),
               dict(level=3,name=r["provider"] or ", ".join(dict.fromkeys(third)),does="Provider")]
+    from entitled import Who
     seen = r["seen"] and dict(r["seen"],rows=[x for x in r["seen"]["rows"] if x["item"] in desk.state["item"]])
     return result | dict(levels=levels,asked=r["asked"],partly=r["partly"],repaired=r["repaired"],confirmed=r["confirmed"],handed=r["handed"],seen=seen,maybe=desk.item(r["maybe"]),
         likely=[desk.item(k) for k in desk.likely(r)] if helper else [],ways=ways,restart=desk.restartable(r["cause"]),provider=r["provider"],choices=[desk.item(k) for k in desk.needed(r)] if helper else [],
+        may_use=Who(desk.db,desk.tenant,desk.state).stops(name,r["cause"]) if helper else None,
         same=[dict(id=str(o["id"]),said=o["said"],since=o["since"]) for o in desk.same(rows,r) if desk.sees(o)] if helper else [],
         steps=[dict(id=s["id"],kind=s["kind"],said=s["said"],by=s["actor"],agent=desk.agents.get(s["actor"][6:],{}).get("name","An agent") if s["actor"].startswith("agent:") else "",via=s["via"],at=s["recorded_at"],name=desk.named(s["more"].get("item","")) or s["more"].get("name",""),helped=s["more"].get("helped"),value=s["more"].get("value"),partly=s["more"].get("partly"),record=s["more"].get("record"))
                for s in r["steps"] if s["kind"] != "seen"])
@@ -524,11 +526,13 @@ def register_incidents(app, identity, connect):
     @app.post("/incidents/look")
     def ask(a:Ask,user=Depends(member)):
         """For the form: the services, the one that the words are about, and what is reported already."""
+        from entitled import Who
         with connect() as db:
             desk = Desk(db,user.tenant,user)
             service = a.service or suggested(desk,a.said) or ""
             open_ = desk.same(read(db,user.tenant),service=service) if service else []
-            return dict(services=sorted((desk.item(k) for k in desk.state["item"] if desk.is_service(k) and not retired(desk.state,k)),key=lambda s:s["name"].casefold()),service=service,
+            mine = Who(db,user.tenant,desk.state).mine(db,user)
+            return dict(services=sorted((dict(desk.item(k),mine=k in mine) for k in desk.state["item"] if desk.is_service(k) and not retired(desk.state,k)),key=lambda s:s["name"].casefold()),service=service,
                         # Who only reads does not get the words of somebody else.
                         open=[dict(id=str(r["id"]),since=r["since"],said=r["said"] if desk.sees(r) else "",cause=desk.named(r["cause"])) for r in open_])
 

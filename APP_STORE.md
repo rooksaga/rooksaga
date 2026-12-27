@@ -967,6 +967,17 @@ account is on. The provider that people sign in to Rooksaga with needs the Subje
 “Based on the User's hashed ID”, which is the default. Otherwise the keys differ, and
 Rooksaga says so and offers nothing. A chosen account never gives a role.
 
+**Showing who may use a service** is a choice of its own as well and off at first. Add the
+permission “Can view Policy Binding” to the role (`authentik_policies.view_policybinding` in a
+file) and switch on “Read which groups may open an application” in the app. Once a day Rooksaga
+then reads what Authentik calls bindings: which groups, people and rules an application lets in.
+It keeps the names of the groups, the number of single people, and whether other rules count.
+The names of people come with the answer, and Rooksaga drops them at once. The groups stand on
+the business service that needs the application, and nobody has to approve them. An application
+without a binding is open to everybody who can sign in, and the page says so. The list
+“Application entitlements” in Authentik is something else: it means rights inside of one
+application, and Rooksaga does not read it.
+
 An application without a CI appears under My tasks, Applications, if a tool says on which
 machine its web address answers. For one with a CI you are asked once whether it depends
 on the sign-in. Some applications have a sign-in of their own as well, so nothing is saved

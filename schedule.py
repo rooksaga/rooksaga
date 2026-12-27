@@ -180,6 +180,7 @@ def worker(connect):
             import clock
             import containers
             import ends
+            import entitled
             import known_accounts
             import nightly
             import outages
@@ -204,6 +205,7 @@ def worker(connect):
                     signins.tick(connect)
                     subscribed.tick(connect)
                     known_accounts.tick(connect)
+                    entitled.tick(connect)
                     applications.tick(connect)
                     catalogue.tick(connect)
                     vault.tick()

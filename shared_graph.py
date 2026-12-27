@@ -24,7 +24,8 @@ LINKS={
     "uses account":(["Agent"],["Service account"]),
     "supervises":(["Person","group","user"],["Agent"]),
     "accountable for":(["Person","user","group"],["item"]),
-    "consumes":(["Organization","Organizational unit","Person","user","group"],["item"]),
+    # For a group it is written down on the page of the service, see entitled.py.
+    "may use":(["Organization","Organizational unit","Person"],["item"]),
     "supports":(["user","group","Organizational unit"],["item"]),
 }
 LATEST="""SELECT DISTINCT ON (id) id,revision,body,actor,recorded_at
@@ -107,9 +108,13 @@ def protected(auth):
     return identity
 
 
+# Connections that have a better name now. What was saved under the old one is read as the new one.
+RENAMED={"consumes":"may use"}
+
+
 def latest(db,tenant):
-    return {str(r["id"]):dict(**r["body"],id=str(r["id"]),revision=r["revision"],
-            actor=r["actor"],verified=r["recorded_at"]) for r in db.execute(LATEST,(tenant,))}
+    return {str(r["id"]):dict(r["body"],name=RENAMED.get(r["body"]["name"],r["body"]["name"]) if r["body"]["type"]=="relationship" else r["body"]["name"],
+            id=str(r["id"]),revision=r["revision"],actor=r["actor"],verified=r["recorded_at"]) for r in db.execute(LATEST,(tenant,))}
 
 
 def live(row,today):
@@ -305,8 +310,19 @@ def project(db,tenant,review=False):
                         observed=original["observed"])
         edge.setdefault("origin","derived" if edge.get("inherited") else "recorded")
         edge["basis"]=[source.get("revision"),nodes[edge["target"]].get("revision"),edge.get("revision")]
+    from entitled import written
+    may=written(db,tenant)
+    for ref,row in may.items():
+        for party in row["parties"] if row["id"] else ():
+            source=nodes.get("directory:"+party)
+            if source and source["active"] and nodes.get("item:"+ref,{}).get("active"):
+                edges.append(dict(source="directory:"+party,target="item:"+ref,relation="may use",origin="declared",actor=row["actor"],observed=row["recorded_at"],
+                                  evidence="Written down on the page of the service.",basis=[source["revision"],nodes["item:"+ref]["revision"],None]))
     for key,r in records.items():
         if not live(r,day) or r["type"]=="entity":
+            continue
+        # What somebody wrote down on the page of the service took the place of this one.
+        if r["name"]=="may use" and r["source"].startswith("directory:") and may.get(r["target"].removeprefix("item:"),{}).get("id"):
             continue
         target=nodes.get(r["target"])
         if not target or not target.get("active",True):

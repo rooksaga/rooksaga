@@ -58,7 +58,7 @@ def rows():
 store = save("item",name="Picture store",category="Storage system"); vault = save("item",name="Copy vault",category="Virtual machine"); album = save("item",name="Album",category="Business service"); lamp = save("item",name="Lamp",category="Host")
 save("relation",subject=vault,name="runs on",target=store); save("relation",subject=album,name="depends on",target=vault)
 # Before saving: whom it touches. Only administrators plan, and only what makes sense.
-look = call("POST","/planned/look",dict(starts=at(2),ends=at(4),items=[store])); assert look == dict(services=["Album"],others=["Copy vault"],rests=False,allowed=None)
+look = call("POST","/planned/look",dict(starts=at(2),ends=at(4),items=[store])); assert look == dict(services=["Album"],others=["Copy vault"],rests=False,allowed=None,may_use=dict(groups=[],unknown=["Album"]))
 for bad in (dict(ends=at(1)),dict(starts=at(-9),ends=at(-8)),dict(ends=at(24*40)),dict(items=["nothing"]),dict(items=[]),dict(why=" "),dict(starts="2027-01-01T10:00"),dict(party="nobody")):
     plan(2,4,[store],422,**bad)
 plan(2,4,[store],403,"visitor"); before = rows()

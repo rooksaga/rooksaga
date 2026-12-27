@@ -51,6 +51,7 @@
 <script src="/detail.js"></script>
 <script src="/layers.js"></script>
 <script src="/takeaway.js"></script>
+<script src="/entitled.js"></script>
 <script src="/bar.js"></script>
 <script src="/walk.js"></script>
 <script src="/map.js"></script>
@@ -1499,6 +1500,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(life(o)!=='retired'){
    liveView(add(first,'section'),id,all=>{states.now=all;states.draw?.(all)})
    const hit=add(first,'section','','hit');const title=headed(hit,'Impact','impact','h2');button(title,'Show on the map',onMap,'aside');hangsOn(hit,id,o.name,states)
+   if(reportable(d,o)){const use=add(first,'section');headed(use,'Who may use it','entitlement','h2');mayUse(add(use,'div'),id,o.name,docs)}
+   else noticing(add(hit,'div'),id)
    const key=add(first,'section');add(key,'h2','Key facts');key.hidden=true;keyFacts(key,id,o,d.lead[o.category]||[],{name:path(d.place,o.place),through:o.through&&d.item[o.through].name,open:()=>show('Inventory','Items',o.through)},k=>lentBy(d,id,k))
    const last=add(first,'section'),gaps=add(last,'div'),owner=add(last,'div');headed(owner,'Ownership','owner','h2');gaps.hidden=owner.hidden=true
    const edit=part=>()=>{panel.open();editing.box.open=true;editing[part].focus()}

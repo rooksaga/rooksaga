@@ -1,4 +1,5 @@
-"""Applications from Authentik: what people sign in to, and under which address. An account that may only view is enough."""
+"""Applications from Authentik: what people sign in to, under which address, and which groups may. An account that may only view is enough."""
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -12,12 +13,16 @@ LABEL, THING = manifest["name"], "Authentik"
 WRONG = "Check the address, the short name and the token."
 REMOVED = "Delete its token and the user for Rooksaga in Authentik too. Signing in is not affected."
 MAY = "This account may not see people. In Authentik give its role the permission “Can view User”."
+SEE = "This account may not see who may open an application. In Authentik give its role the permission “Can view Policy Binding”."
 LIST, PAGE = "/api/v3/core/applications/", 100
+# What Authentik calls a binding: it ties a group, a person or a rule to an application.
+TIES = "/api/v3/policies/bindings/"
+OTHER = "Something answers there, but not as Authentik does. Check the address and the version."
 
 PEOPLE, KIND = "/api/v3/core/users/", ("internal","external")
 
-# The list of people is asked for only if an administrator allowed it, and never with their groups or roles.
-web = Web(manifest,r"/api/v3/core/applications/(?:@accessible/)?\?page=[0-9]{1,2}&page_size=(?:100|1)|/api/v3/core/users/\?page=[0-9]{1,2}&page_size=100&include_groups=false&include_roles=false")
+# The list of people and the list of ties are asked for only if an administrator allowed it. People never come with their groups or roles.
+web = Web(manifest,r"/api/v3/core/applications/(?:@accessible/)?\?page=[0-9]{1,2}&page_size=(?:100|1)|/api/v3/core/users/\?page=[0-9]{1,2}&page_size=100&include_groups=false&include_roles=false|/api/v3/policies/bindings/\?page=[0-9]{1,2}&page_size=100&enabled=true")
 key_path, ready, connections, config = web.key_path, web.ready, web.connections, web.config
 conflict, save_key, pause, forget = web.conflict, web.save_key, web.pause, web.forget
 
@@ -49,6 +54,49 @@ def signins(settings):
     if not count:
         raise Told("This account sees no application. In Authentik give it a role with the permission “Can view Application”.")
     return found
+
+
+def whole(ask, path, may, more=""):
+    """Every row of a list, page by page. Half of a list would say something wrong, so a list that is too long is refused."""
+    rows = []
+    for page in range(1,51):
+        said = ask(f"{path}?page={page}&page_size={PAGE}{more}",hidden=True)
+        if said is None:
+            raise Told(may)
+        found = said.get("results") if isinstance(said,dict) else None
+        if not isinstance(found,list) or not all(isinstance(r,dict) for r in found) or not isinstance(then := said.get("pagination"),dict):
+            raise Told(OTHER)
+        rows += found
+        if not then.get("next"):
+            return rows
+    raise Told("This list is too long to be read.")
+
+
+def over(tie):
+    """A tie can end on a day. After that it lets nobody in any more."""
+    return bool(tie.get("expiring") and tie.get("expires")) and datetime.fromisoformat(tie["expires"]) <= datetime.now(timezone.utc)
+
+
+def lets_in(ties, mode):
+    """Whom the ties of one application let in: groups by name, people only as a number, and whether other rules count as well."""
+    # Such a tie is only tried out there. Its answer is ignored.
+    ties = [t for t in ties if t.get("enabled") is not False and not t.get("dry_run")]
+    plain = [t for t in ties if (t.get("group") or t.get("user")) and not t.get("policy") and not t.get("negate") and not over(t)]
+    groups = {text((t.get("group_obj") or {}).get("name"),120) for t in plain if t.get("group")}-{""}
+    # With "all" somebody has to be in each of several groups, so one name alone would say too much.
+    more = len(plain) < len(ties) or len(plain) > 1 and mode != "any"
+    return dict(everyone=not ties,groups=sorted(groups,key=str.casefold),more=more,people=len({t["user"] for t in plain if t.get("user")}))
+
+
+def entitled(settings):
+    """Which groups may open each application. A name or an address of a person is dropped at once."""
+    with web.opened(settings,headers={"Authorization":"Bearer "+settings["secret"]}) as ask:
+        apps = whole(ask,LIST,"This account sees no application. In Authentik give it a role with the permission “Can view Application”.")
+        ties = {}
+        for t in whole(ask,TIES,SEE,"&enabled=true"):
+            ties.setdefault(str(t["target"]),[]).append(t)
+    return [dict(name=text(a["name"],120),host=urlsplit(text(a.get("launch_url") or a.get("meta_launch_url"),2000)).hostname or "",
+                 **lets_in([t for k in {str(a["pk"]),str(a.get("pbm_uuid") or a["pk"])} for t in ties.get(k,())],a["policy_engine_mode"])) for a in apps if a.get("provider") is not None]
 
 
 def accounts(settings):
