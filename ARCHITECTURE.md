@@ -390,13 +390,15 @@ confirmed. After eleven months the assistant looks again, before a person is ask
 
 ## Backups
 
-A plan says what is copied to where and how often. `backups.py` works out the rest and stores none of it: what is inside
-the copy of the machine it runs on, where a copy is copied again, how old a copy can be at most, and what one failure
-would take. For that it follows "runs on" and "part of" only. A broken cable takes no data with it, so "depends on" does
-not count here, and a backup never takes part in the impact calculation.
+Three questions are answered from what the tools report: is everything backed up, is there a second copy elsewhere, and
+can something be brought back. `copied.py` asks each tool once an hour for its jobs, its last runs and the copies it holds,
+and keeps only the last answer. `backups.py` works out the rest and stores none of it: whether a backup is too old, why it
+failed, what the copy of a machine takes along, and what one failure would take. For that it follows "runs on" and "part of"
+only. A broken cable takes no data with it, so "depends on" does not count here, and a backup never takes part in the impact
+calculation.
 
-One plan can cover everything on a host, also machines that come later. An exception needs a reason. A plan proves
-nothing. Only a person who brought a copy back, or tried to, does. Rooksaga makes, checks and deletes no copies.
+A person adds only what no tool can know: that something needs no backup, a copy that no tool shows, and a restore that was
+tried. There are no plans to maintain. Rooksaga makes, checks and deletes no copies.
 
 ## Autopilot
 

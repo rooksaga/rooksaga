@@ -1,10 +1,8 @@
-"""Copies that a backup server really holds, beside the plans that a person wrote down.
+"""What tools say about backups: the copies that a server holds, the jobs that should make them, and the runs that did or did not.
 
-A copy belongs to a CI only if its number and its name fit exactly one, or if a person said so. How old it may be comes from
-the plan. Its age is counted up to the moment the server answered, so a server that rests at night makes no copy late."""
-from collections import Counter
+Everything is asked once an hour, and only the last answer is kept. A copy belongs to a CI only if its number and its name fit
+exactly one, or if a person said so."""
 from datetime import datetime, timedelta, timezone
-from hashlib import sha256
 import logging
 import os
 import re
@@ -45,6 +43,8 @@ def read_copies(app, settings, before):
 # What an app can be asked every hour: its capability, the table and the column for the last answer, and how it is asked.
 COPIES = "copies.read", "copy_seen", "copies", read_copies
 JOBS = "jobs.read", "copy_job_seen", "jobs", lambda app,settings,before:app.jobs(settings)
+RUNS = "runs.read", "copy_run_seen", "runs", lambda app,settings,before:app.runs(settings,before)
+ALL = COPIES, JOBS, RUNS
 
 
 def sources(what=COPIES):
@@ -83,7 +83,7 @@ def refresh(connect, tenant, force=False, what=COPIES):
 
 def tick(connect):
     tenant = os.getenv("APP_STORE_TENANT")
-    return sum(refresh(connect,tenant,what=w) for w in (COPIES,JOBS)) if tenant else 0
+    return sum(refresh(connect,tenant,what=w) for w in ALL) if tenant else 0
 
 
 def words(value):
@@ -152,69 +152,6 @@ class Seen:
     def newest(self, key):
         return max(self.by.get(key,()),key=lambda c:c["last"],default=None)
 
-    def about(self, key, plans):
-        """What stands out about the copies of a CI: (what, text, server). plans: those that copy it, each with its server."""
-        found, planned = [], set()
-        for p in plans:
-            for s in self.servers:
-                # An export or a database is no copy of the machine, also if it lies on the same server.
-                if s["item"] != p["store"] or not s["read_at"] or p["what"] in ("export","database"):
-                    continue
-                planned.add(id(s))
-                mine = max((c for c in self.by.get(key,()) if c["server"] is s),key=lambda c:c["last"],default=None)
-                # A new plan first gets the time to make a copy.
-                if not mine and s["read_at"]-p["recorded_at"] > LATE(p["hours"]):
-                    found.append(("none",f"The plan says {often(p['hours'])}, but {s['title']} holds no copy of it.",s))
-                elif mine and s["read_at"]-mine["last"] > LATE(p["hours"]):
-                    found.append(("late",f"The last copy is {old(s,mine)} old. The plan says {often(p['hours'])}.",s))
-        for s in self.servers:
-            mine = max((c for c in self.by.get(key,()) if c["server"] is s),key=lambda c:c["last"],default=None)
-            if mine and id(s) not in planned and mine["every"] and s["read_at"]-mine["last"] > 2*LATE(mine["every"]):
-                found.append(("late",f"The last copy is {old(s,mine)} old. Before, one was made {often(mine['every'])}.",s))
-            if mine and (bad := next((c for c in self.by[key] if c["server"] is s and c["checked"] and not c["checked"]["worked"]),None)):
-                found.append(("broken",f"{s['title']} checked the copy from {bad['checked']['copy'][:10]}, and it is damaged.",s))
-        return found
-
     def last(self, key):
         c = self.newest(key)
         return c and dict(at=c["last"],count=c["count"],checked=c["checked"] and dict(c["checked"],newest=datetime.fromisoformat(c["checked"]["copy"]) == c["last"]),server=c["server"]["title"],item=c["server"]["item"],read_at=c["server"]["read_at"],problem=c["server"]["problem"])
-
-    def suggested(self, copies, busy=()):
-        """busy: machines that a backup job covers or leaves out, so the job is confirmed instead. Plans that nobody wrote down yet, from the copies that are made: one for a whole host if several of its machines are copied."""
-        result = []
-        for s in self.servers:
-            groups = {}
-            for key,rows in self.by.items():
-                mine = [c for c in rows if c["server"] is s and c["number"] and c["every"]]
-                if mine and key not in busy and s["item"] and copies.usable(key) and s["item"] != key and not any(p["store"] == s["item"] for p in copies.direct.get(key,())):
-                    host = next((h for h,on in copies.on.items() if key in on),"")
-                    groups.setdefault(host,{})[key] = max(mine,key=lambda c:c["last"])["every"]
-            for host,found in groups.items():
-                hours = Counter(min((1,12,24,168,720),key=lambda h:abs(h-n)) for n in found.values()).most_common(1)[0][0]
-                whole = bool(host) and len(found) > 1 and not copies.on[host] & set(busy) and not any(p["group"] and p["target"] == host and p["store"] == s["item"] for p in copies.plans.values())
-                more = dict(what="machine",store=s["item"],hours=hours,every=span(hours),server=s["title"])
-                if whole:
-                    rest = [k for k in copies.on[host] if copies.usable(k) and k not in found]
-                    result.append(dict(more,target=host,group=True,count=len(found),exceptions=[dict(item=k,reason=f"{s['title']} holds no copy of it") for k in rest]))
-                else:
-                    result += [dict(more,target=k,group=False,count=1,exceptions=[]) for k in found]
-        return sorted(result,key=lambda r:(-r["count"],copies.name(r["target"]).casefold()))
-
-
-def tasks(seen, copies):
-    """One task for each server, however many machines it is about: (key, version, title, ask, since, server)."""
-    found = {}
-    for key in {*copies.direct,*seen.by}:
-        # Whoever decided that it goes without needs no word about an old copy.
-        if copies.usable(key) and not copies.without(key):
-            for what,_,s in seen.about(key,copies.direct.get(key,())):
-                found.setdefault((s["source"],s["connection"]),(s,{}))[1].setdefault(what,set()).add(key)
-    for (source,connection),(s,rows) in found.items():
-        say = {"none":"no copy of ","late":"only an old copy of ","broken":"a damaged copy of "}
-        text = [say[w]+(copies.name(next(iter(rows[w]))) if len(rows[w]) == 1 else f"{len(rows[w])} machines") for w in say if w in rows]
-        yield (f"copied:{source}:{connection}",sha256(repr(sorted((w,sorted(k)) for w,k in rows.items())).encode()).hexdigest()[:32],"Backups that did not happen" if set(rows) != {"broken"} else "Backups that are damaged",
-               s["title"]+" holds "+" and ".join(text)+".",s["read_at"],s)
-    now = datetime.now(timezone.utc)
-    for s in seen.servers:
-        if s["problem"] and not s["paused"] and s["read_at"] and now-s["read_at"] > QUIET:
-            yield (f"copied:quiet:{s['source']}:{s['connection']}",s["read_at"].isoformat(),"Nobody knows about new backups",f"{s['title']} did not answer since {s['read_at'].date()}. Look whether it runs.",s["read_at"],s)

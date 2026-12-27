@@ -131,6 +131,9 @@ def routes(store, identity, connect, app):
         if "jobs.read" in app.manifest.get("capabilities",()):
             import copied
             copied.refresh(connect,user.tenant,force=True,what=copied.JOBS)
+        if "runs.read" in app.manifest.get("capabilities",()):
+            import copied
+            copied.refresh(connect,user.tenant,force=True,what=copied.RUNS)
         if "subscription.read" in app.manifest.get("capabilities",()):
             import subscribed
             subscribed.refresh(connect,user.tenant,force=True)

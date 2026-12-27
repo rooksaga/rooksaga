@@ -80,8 +80,8 @@ def missing(db, tenant, state, key):
     # A program is copied together with its machine, so the question stands there.
     carried = "Software" in parents(state["class"],row["category"]) and any(
         e["active"] and e["name"] == "runs-on" and e["subject"] == key for e in state["relation"].values())
-    if not carried and backups.for_agent(db,tenant,state,key)["status"] == "gap":
-        found.append(dict(what="copy",title="How it is copied",says="No backup is recorded"))
+    if not carried and backups.for_agent(db,tenant,state,key)["status"] in ("gap","left out"):
+        found.append(dict(what="copy",title="Its backup",says="No backup is known"))
     return found
 
 

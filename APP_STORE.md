@@ -679,15 +679,14 @@ a time, so an unreachable cluster does not hold up the others. Class mappings
 apply to all connections. An older build cannot read the new connection file,
 so remove the app and connect again after going back.
 
-Once an hour the app reads the backup jobs. Inventory, Backups shows each one
-as a sentence: when it runs, where to, how many machines it takes and which it
-leaves out. A person confirms it, and that is the plan, so nothing is typed
-twice. From then on the copies that a backup server holds are compared with the
-job. A job that takes everything covers new machines too. If the job is changed,
-switched off or deleted, one task names the difference, and the old agreement
-counts until somebody confirms again. Machines that a confirmed job leaves out
-count as "no copy, on purpose". A connection from before needs the two commands
-that the page shows. No job is made, started or changed from here.
+Once an hour the app reads the backup jobs and the last backup runs with their
+log. Inventory, Backups answers from them which machines are backed up, and says
+why a backup failed. A job that takes everything covers new machines too. If a
+job leaves out a machine whose last backup is too old, the page asks once
+whether that is on purpose. If a run fails before it comes to a machine, that is
+one trouble and one task, not one for each machine. A connection from before
+needs the two commands that the page shows, but only for the jobs. No job is
+made, started or changed from here.
 
 Under Settings → Tools, Discovery, preview each Proxmox connection. Check counts for partial ACLs.
 No scheduled sync, automatic creation, deletion or credential discovery runs.
@@ -869,16 +868,15 @@ gives you one task when a backup did not happen.
    once to the token.
 3. In the App Store open Proxmox Backup Server. Enter the address with the port 8007, a
    short name, the token ID and the secret.
-4. Open Inventory, Backups. Say which CI the server is if Rooksaga cannot tell, and look
-   at the suggested plans. A plan says how often a copy should be made.
+4. Open Inventory, Backups. Say which CI the server is if Rooksaga cannot tell.
 
 - **Reads only lists:** the datastores, their namespaces and the copies in them, once an
   hour. Any other address is refused inside of the app, before a request leaves. It never
   starts, deletes, opens or restores a copy.
 - **Which machine a copy belongs to:** number and name have to fit exactly one CI. The name
   comes from the note of the copy, which Proxmox writes by itself. Otherwise the page asks.
-- **Late** is a copy that is older than the plan allows, with some hours to spare. The age
-  counts up to the last answer of the server, so a server that rests at night is no problem.
+- **Late** is a copy that is older than the backup job allows, with some hours to spare.
+  Without a known job its own rhythm counts. The age counts up to the last answer of the server, so a server that rests at night is no problem.
   After two days without an answer you get a task.
 - **A machine with an old backup still works.** So this never changes how a machine is shown
   on the map or under "Right now".

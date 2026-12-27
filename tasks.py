@@ -16,8 +16,6 @@ import applications
 import assign
 import cards
 import clock
-import copied
-import copy_jobs
 import dots
 import feedback
 import findings
@@ -391,18 +389,9 @@ def found(db, tenant, user):
         task("lookup",max(r["seen"] for r in answers),"lookup","How long devices get updates",f"An assistant found {'an answer' if n == 1 else f'{n} answers'}. One look each is enough.",
              clock.day_of(min(r["since"] for r in answers)),None,"Only an administrator changes assets",count=n,page="Assets")
 
-    copies = backups.Copies(state,backups.plans(db,tenant),copied.Seen(db,tenant,state))
-    for key,version,title,ask,since,server in copied.tasks(copies.seen,copies):
-        party, why = finder.facts(server["item"]) if server["item"] else (None,"Nobody said which CI this server is")
+    for key,version,title,ask,since,item in backups.Backups(db,tenant,state).tasks():
+        party, why = finder.facts(item) if item else (None,"Nobody said which CI holds the backups")
         task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
-    for key,version,title,ask,since,item in copy_jobs.Jobs(db,tenant,state,copies.seen,copies.plans).tasks():
-        party, why = finder.facts(item)
-        task(key,version,"copied",title,ask,clock.day_of(since),party,why,page="Backups")
-    for p,on,last in backups.due(copies,backups.proofs(db,tenant),today):
-        party, why = finder.facts(p["target"])
-        task("restore:"+p["record"],p["revision"],"restore",backups.title(copies,p),
-             (f"The last tried copy was on {last}." if last else "Nobody has tried this copy yet.")+" Bring one back and note how it went.",on,party,why,
-             len(finder.affected(p["target"])),overdue=on < today,page="Backups",record=p["record"])
 
     for a in alerts.waiting(db,tenant,state):
         party, why = finder.facts(a["item"])

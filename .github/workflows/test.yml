@@ -78,7 +78,7 @@ jobs:
           docker compose build migrate
           docker compose run --rm --no-deps migrate
           docker compose run --rm --no-deps migrate
-          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 77
+          test "$(query -c 'SELECT count(*) FROM schema_versions')" = 78
           test "$before" = "$(query -c 'SELECT to_jsonb(d) FROM decision d')"
           echo 'SELECT 1;' > changed.sql
           if docker compose run --rm --no-deps -v "$PWD/changed.sql:/app/001.sql:ro" migrate; then
@@ -119,7 +119,7 @@ jobs:
       fail-fast: false
       matrix:
         parts:
-          - inventory proxmox ansible ansible_hosts components installed unifi snmp proxmoxbackup copy_jobs uptimekuma pihole adguard reach proxies devices live loki starter autopilot
+          - inventory proxmox ansible ansible_hosts components installed unifi snmp proxmoxbackup uptimekuma pihole adguard reach proxies devices live loki starter autopilot
           - reading editor offers operate questions interview backups lookup ends leaving used impact ci_page stands networks schedule attributes people
           - tasks mcp connect feedback contracts libraries keepers exchange mentions move usage dots applications doubles signins subscribed inside storage known_accounts entitled renamed keeping nightly containers own_report connections purpose alerts vault catalogue planned
           - handover duties assign decides restart outages incidents personal proposals owned prices groups overview articles told lessons find need routes advice ranks cards versions rescue emergency first_start first_page refused makers talk follow hours clock public_names card parts

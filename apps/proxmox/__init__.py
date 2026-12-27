@@ -373,3 +373,56 @@ def jobs(settings):
                           has=rows(g for g in on if g["number"] not in out),without=rows(g for g in on if g["number"] in out) if everything else [],
                           place=dict(name=str(j.get("storage") or "")[:120],host=str(store.get("server") or "")[:255])))
     return found
+
+
+RUNS=4  # So many of the last backup runs are looked at.
+REACH=re.compile(r"(?i)can't connect to|no route to host|connection (?:refused|timed out)|could not activate storage|is not online")
+
+
+def plain(text,names):
+    """The reason of a failure in words for a person. What is not known here stays empty, and the words of the tool are kept beside it."""
+    if held:=re.search(r"device '[^']*' already in use by VMID '(\d+)'",text):
+        return f"It cannot start for the backup, because {names.get(held[1],'machine '+held[1])} uses its hardware."
+    if REACH.search(text):
+        return "The place for the backups could not be reached."
+    if re.search(r"(?i)no space left|not enough (?:free )?space|quota exceeded",text):
+        return "The place for the backups is full."
+    if re.search(r"(?i)is locked|can't lock file|got timeout",text):
+        return "It was locked by something else, for example by an earlier backup."
+    return ""
+
+
+def runs(settings,before):
+    """The last backup runs: when, what was copied, and what failed for which reason. A run that was read once is not read again."""
+    from datetime import datetime,timezone
+    from discovery import digest
+    data=resources(settings)
+    guests={str(int(o["vmid"])):(digest(["Proxmox",settings["cluster"],"pve_"+o["type"],str(int(o["vmid"]))]),str(o.get("name") or o["vmid"])[:255]) for o in data if o["type"] in ("qemu","lxc")}
+    names={n:g[1] for n,g in guests.items()}
+    moment=lambda t:datetime.fromtimestamp(int(t),timezone.utc).isoformat()
+    known,found={r["id"]:r for r in before},[]
+    with opened(settings,15) as client:
+        for node in sorted(o["node"] for o in data if o["type"]=="node" and o.get("status")=="online" and re.fullmatch(r"[A-Za-z0-9-]{1,63}",o["node"])):
+            base=f"{settings['endpoint']}/api2/json/nodes/{node}/tasks"
+            response=client.get(base,params=dict(typefilter="vzdump",limit=RUNS*3))
+            if response.status_code==403:
+                continue
+            response.raise_for_status()
+            # A run without an end is still going on. It is read next time.
+            for task in [t for t in response.json()["data"] if t.get("endtime")][:RUNS]:
+                upid=task["upid"]
+                if not re.fullmatch(r"UPID:[A-Za-z0-9:@!._-]{1,200}",upid):
+                    continue
+                if upid in known:
+                    found.append(known[upid])
+                    continue
+                told=client.get(f"{base}/{upid}/log",params=dict(limit=20000))
+                lines=[str(l.get("t",""))[:400] for l in told.json()["data"]] if told.status_code==200 else []
+                text="\n".join(lines)
+                failed={n:why for n,why in re.findall(r"ERROR: Backup of VM (\d+) failed - (.*)",text) if n in guests}
+                done=[n for n in re.findall(r"Finished Backup of VM (\d+)",text) if n in guests and n not in failed]
+                status=" ".join(str(task.get("status") or "").split())[:300]
+                worked=status=="OK" or status.startswith("WARNINGS")
+                found.append(dict(id=upid,node=node,at=moment(task["starttime"]),worked=worked,why="" if worked or failed else plain(status,names),raw="" if worked or failed else status,
+                                  done=[guests[n][0] for n in done],failed=[dict(ref=guests[n][0],name=names[n],why=plain(w,names),raw=" ".join(w.split())[:300]) for n,w in failed.items()]))
+    return sorted(found,key=lambda r:r["at"],reverse=True)
