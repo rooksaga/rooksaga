@@ -40,7 +40,7 @@ def send(action, status=200, settings=None, key="openrouter", revision=None):
 
 
 assert catalog()["basic"]["enabled"] and not catalog()["oidc"]["enabled"]
-assert "Authentik" in catalog()["oidc"]["name"]
+assert "Access provider" in catalog()["oidc"]["name"] and "Authentik" in catalog()["oidc"]["description"]
 assert client.post("/apps/openrouter/install", json={"revision": 0}).status_code == 403
 send("disable", 404, key="basic")
 send("install")
@@ -189,7 +189,7 @@ for key,installed in integrations.REGISTRY.items():
     assert (key in SOURCES) == ("discovery" in installed.manifest), key
 # An icon for each app, no two alike, and nothing in it but one line.
 from attributes import icon_problems
-icons = client.get("/apps/icons").json(); assert set(icons) == set(integrations.REGISTRY)|{"basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())
+icons = client.get("/apps/icons").json(); assert set(icons) == set(integrations.REGISTRY)|{"local","basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())
 for bad in ("","M1 1","url(https://x.example)","M3 3h14<script>","M3 3h14\" fill=\"red","javascript:1","M3 3h140v20",7):
     assert icon_problems(dict(icon=bad)), bad
 assert not icon_problems({}), "without an icon the first letter stands there"

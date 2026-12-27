@@ -60,7 +60,7 @@ def auth_apps():
     return {
         "local": ("Local account", "Sign in with an account that lives in Rooksaga. It is made in the browser at the first start.", local_plugin),
         "basic": ("Basic", "Sign in with a local account and token.", basic_plugin),
-        "oidc": ("Authentik sign-in (OpenID Connect)", "Sign in through Authentik or another provider that supports OpenID Connect.", oidc_plugin),
+        "oidc": ("Access provider (OpenID Connect)", "Sign in through Authentik or another provider that supports OpenID Connect.", oidc_plugin),
     }
 
 
