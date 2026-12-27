@@ -166,6 +166,28 @@ with connect() as db:
     db.execute("""INSERT INTO discovery_run(tenant,provider,connection,actor,started_at,finished_at,outcome,counts,missing,trigger)
         VALUES (%s,'unifi','dome','schedule',now(),now()-interval '30 hours','complete','{}','[]','schedule')""",(tenant,))
 schedule.tick(connect); assert now("North wall") == start and card("Update “North wall”")
+# Gone: one press retires what a tool no longer returns, and what still uses it was visible before.
+dome = record("unifi_devices","Old camera",mac="02:00:5e:00:11:77"); rows.append(dome); scan(); say(card("Old camera")); old = item("Old camera")["id"]
+assert "gone:"+dome["ref"] not in cards(); rows.remove(dome); scan(); scan(); c = card("Is “Old camera” gone?")
+assert c["task"] == "missing:"+dome["ref"] and c["what"] == "gone" and c["points"] == [] and c["how"] == "Missing in 2 readings since" and "UniFi" in c["by"] and not c["doubt"], c
+start = world(); say(c,code=403,by="helper"); save("relation",name="depends-on",subject=item("North wall")["id"],target=old)
+said = say(c,code=409); assert item("Old camera"); c = card("Is “Old camera” gone?"); assert c["points"] == ["North wall still depends on it."], c
+start = world(); a = say(c); life = state()["item"][old]["life"]
+assert life["state"] == "retired" and life["left"] == c["points"] and "UniFi" in life["reason"] and not [x for x in cards().values() if x["what"] == "gone"], life
+undo(a); assert world() == start; c = card("Is “Old camera” gone?")
+# It is still there: not asked again for the same disappearance, but for the next one.
+a = say(c,"no"); assert item("Old camera"); scan(); scan(); gone = lambda:[x for x in cards().values() if x["what"] == "gone"]
+assert not gone(); undo(a); assert gone(); say(card("Is “Old camera” gone?"),"no")
+rows.append(dome); scan(); assert not gone(); rows.remove(dome); scan(); assert len(gone()) == 1 and gone()[0]["how"] == "Missing in 1 reading since"
+# Many at once: rather the connection than the machines.
+many = [record("unifi_devices",f"Lamp {n}",mac=f"02:00:5e:00:12:0{n}") for n in range(3)]; rows += many; scan()
+for n in range(3): say(card(f"Lamp {n}"))
+assert not gone()[0]["doubt"]; rows[:] = [r for r in rows if r not in many]; scan(); assert len(gone()) == 4 and all("3 others are missing" in x["doubt"] for x in gone()); rows += many; scan()
+# No tool reports it. A person says so on its page, and only an administrator can.
+desk = save("item",name="Paper desk",category="Host",fields={}); see = lambda by="guide":call("GET","/inventory/leaving/"+desk,by=by)["card"]
+assert see("helper") is None and see()["question"] == "Is “Paper desk” gone?"; body = dict(version=see()["version"]); leave = lambda code=200,by="guide",**b:call("POST","/inventory/leaving/"+desk,b or body,code,by)
+leave(403,"helper"); leave(409,version="something else"); call("POST","/inventory/leaving/none",body,404); a = leave(); assert state()["item"][desk]["life"]["state"] == "retired" and see() is None; leave(409)
+undo(a); assert item("Paper desk") and see()
 # What was decided lately stands on the page, for administrators.
 assert call("GET","/tasks")["lately"] and not call("GET","/tasks",by="helper")["lately"]
 private.cleanup()

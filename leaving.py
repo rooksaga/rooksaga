@@ -148,7 +148,31 @@ def warnings(state, more=None, told=()):
 
 def register_leaving(app, identity, connect):
     from fastapi import Depends, HTTPException
+    from pydantic import BaseModel, ConfigDict, Field
+    import cards
+    from integrations import manager
     from inventory import snapshot
+
+    class Gone(BaseModel):
+        model_config = ConfigDict(extra="forbid",strict=True)
+        version: str = Field(min_length=1,max_length=64)
+
+    @app.post("/inventory/leaving/{ref}")
+    def leave(ref:str,b:Gone,user=Depends(identity)):
+        """A person says on the page of a CI that it is gone. The same card and the same way back as for a task."""
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        with connect() as db:
+            cards.lock(db,user.tenant)
+            state = snapshot(db,user.tenant)
+            if ref not in state["item"]:
+                raise HTTPException(404,"Unknown CI")
+            resolve(state)
+            card, start = cards.of_gone(db,user.tenant,state,ref), cards.newest(db,user.tenant)
+            if retired(state,ref) or card["version"] != b.version:
+                raise HTTPException(409,cards.STAYS)
+            text = cards.settle_gone(db,user,state,card,True)
+            return dict(said=text,answers=[cards.keep(db,user,card["id"],card["mark"],"accept",text,start)])
 
     @app.get("/inventory/leaving/{ref}")
     def look(ref:str,user=Depends(identity)):
@@ -159,5 +183,6 @@ def register_leaving(app, identity, connect):
                 raise HTTPException(404,"Unknown CI")
             resolve(state)
             now = lifecycle(state["item"][ref])
-            return dict(points=[] if retired(state,ref) else points(db,user.tenant,state,ref),after=[] if retired(state,ref) else after(db,user.tenant,state,ref),
+            return dict(card=None if retired(state,ref) or not manager(user) else cards.of_gone(db,user.tenant,state,ref),
+                        points=[] if retired(state,ref) else points(db,user.tenant,state,ref),after=[] if retired(state,ref) else after(db,user.tenant,state,ref),
                         back=back(db,user.tenant,state,ref) if now in (*RESTS,"retired") else [])

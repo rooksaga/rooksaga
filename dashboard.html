@@ -1498,6 +1498,17 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const onMap=()=>show('Graph',{key:'item:'+id});if(life(o)==='retired')button(more,'Show on the map',onMap)
   if(admin&&life(o)!=='retired'&&(()=>{let c=o.category;while(c){if(c==='Compute')return true;c=d.class[c].parent}})())button(more,'What is this for?',()=>whatFor(root,id,o.name,n=>go(page,n)))
   feedbackButton(more,'item',id,o.revision)
+  // For what no tool reports: one question, one button, and the way back.
+  if(admin&&life(o)!=='retired'){
+   const gone=button(more,'It is gone',async()=>{
+    const box=add(document.createElement('div'),'article','','gone');gone.disabled=true
+    try{
+     const {card}=await api('/inventory/leaving/'+encodeURIComponent(id));add(box,'h2',card.question,'small')
+     decisionCard(box,card,{boss:true,more:row=>button(row,'Back',()=>{box.remove();gone.disabled=false;gone.focus()},'quiet'),done:(text,answers)=>{bar.remove();more.remove();first.remove();savedLine(box,text,answers,said=>go(page,said))}})
+    }catch(e){add(box,'p',e.message);gone.disabled=false}
+    more.after(box);box.tabIndex=-1;box.focus()
+   })
+  }
   // First the answers: how it is, what stops with it, its key facts, and what is missing. Below stands what explains them.
   const first=add(root,'div','','answers'),states={},editing={}
   if(life(o)!=='retired'){
