@@ -111,6 +111,7 @@ assert a["status"] == "found" and a["real"]["server"] == "Proxmox Backup Server 
 assert page(south)["real"]["count"] == 4 and status(notes) == "gap" and texts(notes) == ["No copy of this is known, and it should have a backup."]
 # The program is inside the copy of its machine, and says so.
 assert status(sky) == "found" and page(sky)["real"]["at"] == a["real"]["at"] and texts(sky) == ["It is inside the copy of gallery."] and status(diary) == "gap" and call("GET","/backups")["offers"] == []
+lines = {i["item"] for i in call("GET","/backups")["items"]}; assert {gallery,notes} <= lines and not {sky,diary} & lines
 # The same number under another name is a question, never an answer.
 d = call("GET","/backups"); found = {u["name"]:u for u in d["unknown"]}; assert set(found) == {"old-hall","moon-room"} and found["moon-room"]["maybe"] == other and found["old-hall"]["maybe"] is None and page(other)["real"] is None
 assert call("GET","/backups",by="visitor")["unknown"] == []
