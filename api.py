@@ -67,6 +67,7 @@ from look import register_look
 from mypage import register_mypage
 from words import register_words
 from find import register_find
+from need import register_need
 from dots import register_dots
 from parts import register_parts
 from own_report import register_own_report
@@ -173,6 +174,7 @@ register_mypage(app, identity, connect)
 register_look(app, identity)
 register_words(app, identity)
 register_find(app, identity, connect)
+register_need(app, identity, connect)
 register_dots(app, identity, connect)
 register_parts(app, identity, connect)
 register_own_report(app, identity, connect)

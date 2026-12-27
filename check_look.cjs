@@ -37,9 +37,9 @@ function look(){
 }
 // Whoever checks reading aids brings a script along, so only there the browser may run it. Everywhere else the rules of policy.py count.
 const rules=(p,where)=>p.on('console',m=>{if(/Content Security Policy/.test(m.text()))say(typeof where==='function'?where():where,'the browser refuses a part of the page: '+m.text().slice(0,160))})
-async function open(b,kind,bypassCSP=false){
+async function open(b,kind,bypassCSP=false,[user,secret]=[username,password]){
  const [width,height,colorScheme]=WINDOWS[kind]
- const c=await b.newContext({viewport:{width,height},colorScheme,bypassCSP,httpCredentials:{username,password}}),p=await c.newPage();p.setDefaultTimeout(10000);rules(p,kind)
+ const c=await b.newContext({viewport:{width,height},colorScheme,bypassCSP,httpCredentials:{username:user,password:secret}}),p=await c.newPage();p.setDefaultTimeout(10000);rules(p,kind)
  p.on('dialog',d=>{say('Questions','the browser asks “'+d.message()+'”, and it may suppress that');d.accept()})
  p.on('pageerror',e=>say(kind,String(e).slice(0,200)))
  p.on('request',r=>{if(!/^(data|blob):/.test(r.url())&&!r.url().startsWith(url))say(kind,'asks another server: '+r.url())})
@@ -259,7 +259,7 @@ async function habits(b){
  const next=await p.textContent('.rail .item:not([aria-current]) strong');await p.click('.rail .item:not([aria-current])');await want(next,'The list beside a record')
  await p.evaluate(()=>show('Wall'));await p.waitForSelector('.wall h1');if(await p.locator('.wall button:visible').count())say('Wall','has something to press');await p.keyboard.press('Escape');await p.waitForTimeout(300);if(await p.evaluate(()=>document.body.classList.contains('wall')))say('Wall','Escape does not lead back')
  await p.setViewportSize({width:1280,height:860})
- // The same number in the title, in the menu and in the list.
+ // The same number in the menu and in the list, and one question as the title.
  // The question who repairs stands on Today until it was answered. How long a service can be missing is one press for each service.
  let rules=null;await p.route('**/overview?view=*',async r=>{const j=await (await r.fetch()).json();r.fulfill({json:{...j,repairs:!rules,soon:1}})});await p.route('**/assign',r=>r.request().method()==='POST'?(rules=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.fulfill({json:{revision:0,first:null,lines:[],rest:{category:null,place:null,party:null},parties:[{id:'1',name:'Robin',kind:'user'}]}}))
  await p.evaluate(()=>show('Overview'));const asks=p.locator('section:has(>h2:text-is("Who repairs when nobody was chosen?"))');await asks.locator('select').selectOption('nobody');await asks.locator('button:text-is("Save")').click();await p.locator('text=Saved. You find it under Settings, Rules.').waitFor()
@@ -276,7 +276,20 @@ async function habits(b){
   await p.context().close()
  }
  await p.evaluate(()=>show('Overview'));await p.waitForTimeout(700);const number=await p.evaluate(async()=>({title:document.querySelector('main>h1').textContent,menu:document.querySelector('nav [data-area=Today]').dataset.count||'0',list:String((await api('/tasks')).tasks.filter(t=>t.mine&&!t.later).length)}))
- const words=['Nothing','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];if(number.menu!==number.list||!number.title.startsWith(words[number.list]||number.list)&&!(number.list==='0'&&number.title==='One question for you'))say('Overview','different numbers: '+JSON.stringify(number))
+ if(number.menu!==number.list||number.title!=='What do you need?')say('Overview','different numbers, or another title: '+JSON.stringify(number))
+ // The box takes a sentence, shows what may help, and hands the words over to the report. A reader sees services and no empty parts.
+ for(const kind of ['desk','phone','small'])for(const who of ['guide','reader']){
+  const p=await open(b,kind,false,who==='reader'?process.env.LOOK_READER.split(':'):undefined);await p.route('**/need/services',r=>r.fulfill({json:{mine:true,rows:[{id:'x',name:'Star map',since:null,works:false,report:null,now:''},{id:'y',name:'Club radio',since:new Date().toISOString(),works:false,report:null,now:''}]}}))
+  await p.evaluate(()=>show('Today'));const box=p.locator('.need input');await box.waitFor();await box.fill('Please look at the rack host lyra');await p.locator('.need button:has-text("Rack host lyra")').first().waitFor()
+  if(who==='reader'){
+   await p.locator('text=1 of 2 has a problem.').waitFor();if(!(await p.locator('section:has(>h2:text-is("What you use")) .item').first().textContent()).includes('Club radio'))say('What you use · '+kind,'does not begin with what has a problem')
+   if(await p.locator('h2:text-is("Needs attention"),h2:text-is("Sources")').count())say('First page · '+kind,'shows a reader parts without content')
+  }
+  for(const t of await p.evaluate(look))say('What do you need · '+who+' · '+kind,t)
+  await box.press('ArrowDown');if(await p.evaluate(()=>!document.activeElement.closest('.need .item')))say('What do you need · '+kind,'cannot be used with the keyboard')
+  await p.locator('.need .tools button').click();await p.locator('.report textarea').waitFor();if(await p.locator('.report textarea').inputValue()!=='Please look at the rack host lyra')say('What do you need · '+kind,'the words do not come along')
+  await p.context().close()
+ }
  // A state is chosen by a person. Nothing is chosen in advance, and a maintenance with a known end leads to a planned outage.
  await p.evaluate(async()=>{const d=await api('/inventory');await show('Inventory','Items',Object.entries(d.item).find(([,o])=>o.name==='Rack host lyra')[0])});await p.click('main button:text-is("Change")');await p.click('dialog[open] summary:has-text("Lifecycle")')
  const chosen=p.locator('dialog[open] label:has-text("New state") select');if(await chosen.inputValue())say('Lifecycle','a state is chosen in advance: '+await chosen.inputValue())
