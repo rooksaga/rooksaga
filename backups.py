@@ -24,6 +24,8 @@ CARRIES = {"runs-on","part-of","stored-on"}
 # What somebody should look at, the worst first. "weak" has a copy, but not one to rely on.
 LOOK = "failed", "late", "gap", "left out", "weak"
 OLD_TEST = 365
+# The answers to "What if it is gone for good?"
+ANSWERS = {"again":"I can get it again","work":"It would cost me work","never":"It can never be replaced"}
 SAME_PLACE, ONE_FAILURE, NONE_KNOWN = "The original and every copy are in the same place.", "One failure takes everything:", "No backup of this is known, and it should have one."
 ON_PURPOSE = "No backup, on purpose: "
 
@@ -114,6 +116,13 @@ class Backups:
             if self.usable(h["target"]) and self.usable(h["store"]):
                 self.hand.setdefault(h["target"],[]).append(h)
         self.tries = [t for t in tries(db,tenant) if t["item"] in state["item"]]
+        # What carries other machines or data. They have lines of their own.
+        self.bearers = {t for k,on in self.up.items() for t in on if self.usable(k) and not {"Software","Hardware component"} & self.kinds(k)}
+        self.soft = {}
+        for key in state["item"]:
+            if self.usable(key) and "Software" in self.kinds(key) and (on := self.inside(key)):
+                self.soft.setdefault(on,[]).append(key)
+        self.follow_services()
         self.read_jobs(db,tenant)
         self.read_runs(db,tenant)
 
@@ -234,14 +243,68 @@ class Backups:
                     queue.append(on)
         return found
 
+    # What may be lost
+
+    def own(self, key):
+        """The answer that somebody gave about this CI itself."""
+        said = self.state["item"][key].get("care",{})
+        if said.get("unique") or key in self.keep and (self.holds(key) or "Service" in self.kinds(key)):
+            return "never"
+        return dict(no="again",yes="work").get(said.get("exceptions",{}).get("backup",{}).get("value"),"")
+
+    def follow_services(self):
+        """What lies behind each service: its programs, the machines they run on, and their data. One answer for the service counts for all of it.
+
+        The way ends at the next service, which has an answer of its own, at a program with its own answer, and before what carries many machines."""
+        self.behind, self.serves, below = {}, {}, {}
+        for e in self.state["relation"].values():
+            if e["active"] and e["name"] in ("depends-on","runs-on") and self.usable(e["subject"]) and self.usable(e["target"]):
+                below.setdefault(e["subject"],set()).add(e["target"])
+        for service in self.state["item"]:
+            if not self.usable(service) or "Service" not in self.kinds(service) or self.state["item"][service].get("service"):
+                continue
+            queue, found = [service], []
+            for at in queue:
+                for on in sorted(below.get(at,()),key=self.name):
+                    if on in found or on in self.bearers or not self.holds(on):
+                        continue
+                    found.append(on)
+                    self.serves.setdefault(on,[]).append(service)
+                    if "Software" in self.kinds(on) and not self.own(on):
+                        queue.append(on)
+            if found:
+                self.behind[service] = found
+
+    def heard(self, key):
+        """(answer, CI that it comes from): what the services and programs on it say, the most important first."""
+        serves, soft, said = self.serves.get(key,()), self.soft.get(key,()), {}
+        for k in sorted((*serves,*soft),key=self.name,reverse=True):
+            said[self.own(k)] = k
+        for value in ("never","work"):
+            if value in said:
+                return value, said[value]
+        # That it may be lost needs an answer for everything on it. One is enough to say that it may not.
+        if "again" in said and all(self.own(s) for s in serves) and all(self.own(p) or any(self.own(s) for s in self.serves.get(p,())) for p in soft):
+            return "again", said["again"]
+        return "", ""
+
+    def level(self, key):
+        """(answer, CI that it comes from). What somebody said about the CI itself comes first."""
+        return (mine,key) if (mine := self.own(key)) else self.heard(key)
+
     def needs(self, key):
-        """yes, optional or no by the care plan, and the reason if somebody decided otherwise."""
+        """yes, optional or no by the care plan, and the reason if somebody decided otherwise. A machine and data take it from their services."""
+        # Nobody copies a service. What it stands on is copied.
+        if "Service" in self.kinds(key):
+            return "optional", ""
+        if self.holds(key) and "Software" not in self.kinds(key) and not self.own(key) and (said := self.heard(key))[0]:
+            return ("no",f"{ANSWERS['again']}, because of {self.name(said[1])}") if said[0] == "again" else ("yes","")
         return next((p["value"],p["reason"]) for p in care.plan(self.state["item"][key],key in self.keep and self.holds(key),self.holds(key)) if p["part"] == "backup")
 
     def said_so(self, key):
         """Somebody said that something would be lost for good here."""
         own = self.state["item"][key].get("care",{})
-        return key in self.keep and self.holds(key) or own.get("unique",False) or own.get("exceptions",{}).get("backup",{}).get("value") == "yes"
+        return "Service" not in self.kinds(key) and (key in self.keep and self.holds(key) or own.get("unique",False) or own.get("exceptions",{}).get("backup",{}).get("value") == "yes")
 
     # The answers
 

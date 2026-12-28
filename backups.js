@@ -23,7 +23,7 @@ async function backupsView(root,inventory,opened='',note='',service=''){
   add(box,'p',i.name+' goes without a backup. It is not listed as a trouble any more.')
   const why=type(box,'Why does it need none?','text');why.maxLength=300;why.placeholder='It can be set up again in ten minutes'
   const said=alertIn(box),row=add(box,'div','','tools')
-  button(row,'Save',run(box,said,async()=>{need([why]);await api('/backups/answer',{item:i.item,answer:'again',reason:why.value});await again(i.name+' goes without a backup, on purpose.')}),'primary')
+  button(row,'Save',run(box,said,async()=>{need([why]);await api('/backups/answer',{items:[i.item],answer:'again',reason:why.value});await again(i.name+' goes without a backup, on purpose.')}),'primary')
  })
  const copy=c=>open(c.record?'Change this copy':'A copy that no tool shows',box=>{
   add(box,'p','Write it down only if it is really made. It counts as kept from the day on which somebody looked.')
@@ -62,9 +62,9 @@ async function backupsView(root,inventory,opened='',note='',service=''){
   start:box=>{
    const own=Object.entries(inventory.item).filter(([,o])=>{let c=o.category;while(inventory.class[c]?.parent)c=inventory.class[c].parent;return c==='Service'&&!o.service&&o.life?.state!=='retired'}).map(([id,o])=>[id,o.name]).sort((a,b)=>a[1].localeCompare(b[1]))
    // A service with this name is there already, or a new one is made. Another one can be chosen, but nobody has to choose.
-   const twin=own.find(([,n])=>n.toLowerCase()==='backup'),c=l.counts,ask=l.open.length,has=(n,one,many)=>n+(n===1?one:many)
+   const twin=own.find(([,n])=>n.toLowerCase()==='backup'),c=l.counts,ask=c.all-c.promised,has=(n,one,many)=>n+(n===1?one:many)
    add(box,'h3','What will happen');const list=add(box,'ul')
-   for(const text of [c.all?has(c.all,' CI stands',' CIs stand')+' under this service. '+(c.copies?c.copies+' of them '+(c.copies===1?'has':'have')+' a copy.':'None of them has a copy yet.'):'Machines and data stand under this service as soon as they are recorded.',c.promised&&has(c.promised,' gets its promise',' get their promise')+' from the answer that somebody gave.',ask&&has(ask,' has',' have')+' no answer yet. Nothing is promised for '+(ask===1?'it':'them')+' until somebody answers.',c.tasks?has(c.tasks,' new task',' new tasks')+' for promises that are not kept.':'Nobody gets a new task.','Your backups themselves do not change.'].filter(Boolean))add(list,'li',text)
+   for(const text of [c.all?has(c.all,' CI stands',' CIs stand')+' under this service. '+(c.copies?c.copies+' of them '+(c.copies===1?'has':'have')+' a copy.':'None of them has a copy yet.'):'Machines and data stand under this service as soon as they are recorded.',c.promised&&has(c.promised,' gets its promise',' get their promise')+' from the answer that somebody gave.',ask&&has(ask,' has',' have')+' no answer yet. Nothing is promised for '+(ask===1?'it':'them')+' until somebody answers. '+has(l.open.length,' question decides',' questions decide')+' for '+(ask===1?'it.':'all of them.'),c.tasks?has(c.tasks,' new task',' new tasks')+' for promises that are not kept.':'Nobody gets a new task.','Your backups themselves do not change.'].filter(Boolean))add(list,'li',text)
    const other=add(box,'details');add(other,'summary','Another service keeps my copies');const which=choose(other,'Service',twin?own:[['','A new service “Backup”'],...own],twin?.[0]||''),said=alertIn(box)
    const go=button(add(box,'div','','tools'),'',run(box,said,async()=>{let id=which.value;if(!id){const now=await api('/inventory');id=(await api('/inventory',{revision:now.revision,kind:'item',name:'Backup',category:'Technical service',reason:'Lost or damaged data can be brought back'})).ref}await api('/backups/keeps',{service:id,on:true});backupStarted=id;show('Inventory','Services',id)}),next())
    const label=()=>go.textContent=which.value?'Use service “'+which.selectedOptions[0].textContent+'”':'Create service “Backup”';which.onchange=label;label();other.hidden=!own.length||!!twin&&own.length===1
@@ -81,7 +81,7 @@ async function backupsView(root,inventory,opened='',note='',service=''){
 
  if(!l.suggested)keptFirst(body,l)
  leftPicture(body,l,lend)
- openAnswers(body,l)
+ openAnswers(body,l,lend)
  if(l.suggested)offeringsPart(body,l,lend,service)
 
  // What does not work: troubles that a tool reports, and jobs that leave something out.

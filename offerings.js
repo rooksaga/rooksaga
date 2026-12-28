@@ -46,7 +46,7 @@ function leftPicture(body,d,t){
     if(!d.manager||d.suggested)return
     if(p.status==='broken')button(li,'Accept it',()=>t.accept(r,p),'quiet');if(p.status==='accepted')button(li,'It counts again',()=>t.again('/backups/accept',{items:r.items.map(i=>i.item),promise:p.kind,reason:''},'This promise counts again.'),'quiet')
    })
-   if(d.manager&&r.items.length===1){const i=r.items[0];add(el,'h4','What if it is gone for good?');goneFor(el,d.answers,i.said&&!i.because?i.level:'',answer=>({item:i.item,answer}),i.name).addEventListener('answered',()=>t.redraw('Saved.'))}
+   if(d.manager&&r.items.length===1){const i=r.items[0];add(el,'h4','What if it is gone for good?');goneFor(el,d.answers,i.said&&!i.because?i.level:'',answer=>({items:[i.item],answer}),i.name).addEventListener('answered',()=>t.redraw('Saved.'))}
    const told=['near','far'].map(k=>r.way[k]).filter(c=>c?.record&&!c.together),row=add(el,'div','','tools')
    if(d.can_look)for(const c of told)button(row,'I looked, the copy on '+c.name+' is there',()=>t.looked(c))
    if(d.manager&&r.items.length===1)button(row,'Write down a copy',()=>t.copy({target:r.items[0].item}))
@@ -84,26 +84,38 @@ function offeringsPart(body,d,t,service){
  return box
 }
 // What nobody answered yet. One press is one answer, as for the question how long a service can be missing.
-function openAnswers(body,d){
+function openAnswers(body,d,t){
  if(!d.manager||!d.open.length)return
  const box=add(body,'details','','invbox openanswers'),head=add(box,'summary');let left=d.open.length;const title=()=>head.textContent=left?'What if it is gone for good? · '+left+' open':'What if it is gone for good? · all answered';title()
- add(box,'p','Your answer decides what is promised. Until then nothing is, and nobody gets a task.');const list=add(box,'ul','','howlong')
- for(const i of d.open){const li=add(list,'li');add(li,'strong',i.name);let counted=false;goneFor(li,d.answers,'',answer=>({item:i.item,answer}),i.name).addEventListener('answered',()=>{if(!counted){counted=true;left--;title()}})}
+ add(box,'p','Your answer decides what is promised. Until then nothing is, and nobody gets a task.'+(d.open.some(i=>i.covers.length)?' One answer for a service counts for everything behind it.':''));const list=add(box,'ul','','howlong')
+ for(const i of d.open){const li=add(list,'li'),what=add(li,'div');add(what,'strong',i.name);if(i.covers.length)add(what,'small','Decides for '+i.covers.slice(0,4).join(', ')+(i.covers.length>4?' and '+(i.covers.length-4)+' more':''),'block');let counted=false,ticks=[]
+  // Machines that no service needs are one question. Who wants another answer for one of them unticks it.
+  if(i.items.length>1){add(what,'small','Untick what needs another answer. It is asked again.','block');const all=add(what,'div','','ticks');ticks=i.items.map(x=>{const l=add(all,'label','','tick'),b=add(l,'input');b.type='checkbox';b.checked=true;b.value=x.item;add(l,'span',x.name);return b})}
+  goneFor(li,d.answers,'',answer=>{const items=ticks.length?ticks.filter(b=>b.checked).map(b=>b.value):[i.items[0].item];if(!items.length)throw Error('Tick at least one.');return {items,answer}},i.name).addEventListener('answered',()=>{if(ticks.length)return t.redraw('Saved.');if(!counted){counted=true;left--;title()}})}
 }
 // The card on the page of one CI. The answer stands first: what a copy survives. Then how far the proof goes, and the question.
 async function backupCard(box,id,name,done){
  let d,c;try{[d,c]=await Promise.all(['promises','item'].map(x=>api('/backups/'+x+'/'+encodeURIComponent(id))))}catch(e){add(box,'p',e.message);return}
  if(!box.isConnected||!c.status)return
  const [text,cls]=BACKUPSAYS[c.status],last=add(document.createElement('div'),'div','','tools')
+ const ask=()=>{if(d.manager){add(box,'h4','What if it is gone for good?');goneFor(box,d.answers,d.answer,answer=>({items:[id],answer}),name).addEventListener('answered',()=>done('Saved.'))}else if(d.answered)add(box,'p','If it is gone for good: '+d.answers[d.level])}
+ const back=()=>{if(d.manager&&d.answer)button(add(box,'div','','tools'),'Take this answer back',async()=>{try{await api('/backups/answer',{items:[id],answer:''});done('Saved.')}catch(e){add(box,'p',e.message,'bad')}},'quiet flush')}
+ // A service has no copy of its own. Its answer counts for everything behind it.
+ if(d.behind.length){
+  ask();add(box,'p',(d.answered?'The answer counts':'One answer counts')+' for everything that this service stands on:');const list=add(box,'ul','','plain')
+  for(const x of d.behind){const li=add(list,'li');button(li,x.name,()=>show('Inventory','Items',x.item),'quiet flush');if(x.own)add(li,'small','It has an answer of its own: “'+d.answers[x.own]+'”')}
+  back();return d.answered?d.answers[d.level]:'No answer yet'
+ }
  if(d.ask||d.offering||c.copies.length){
   for(const [i,v] of d.verdict.entries()){const p=add(box,'p',v.text+'.','safe'+(i?'':' top')+(v.kind?' is-'+v.kind:''));if(v.why)add(p,'small',v.why)}
   if(d.inside)add(box,'p','It is copied together with '+d.inside.name+'.')
   for(const s of d.notes)add(box,'p',s.text,s.level==='gap'?'bad':'')
   if(d.steps.length){const list=add(box,'ul','','proof');for(const s of d.steps){const li=add(list,'li');add(li,'strong',s.title);add(li,'span',s.done?'Yes':s.bad?'No':'Not yet',s.done?'good':s.bad?'bad':'tag');const says=[s.says,s.at&&(s.id==='seen'?date(s.at):measure.day(s.at.slice(0,10)))].filter(Boolean).join(', ');if(says)add(li,'small',says)}}
   if(c.when)add(box,'small','Planned: '+c.when)
-  if(d.manager){add(box,'h4','What if it is gone for good?');goneFor(box,d.answers,d.answer,answer=>({item:id,answer}),name).addEventListener('answered',()=>done('Saved.'))}
-  else if(d.answered)add(box,'p','If it is gone for good: '+d.answers[d.level])
-  if(d.because)add(box,'p','“'+d.answers[d.level]+'”, because of '+d.because+'.')
+  ask()
+  if(d.because)add(box,'p','“'+d.answers[d.level]+'”, because of '+d.because+'.'+(d.manager?' An answer here comes first.':''))
+  if(d.heard)add(box,'p',d.heard.more?d.heard.name+' got the answer “'+d.answers[d.heard.answer]+'”. That is more than the answer here, and the answer here counts.':'Without the answer here, the one of '+d.heard.name+' counts: “'+d.answers[d.heard.answer]+'”.',d.heard.more?'tag':'')
+  back()
   if(d.level==='again'&&c.copies.length)add(box,'p','No copy is promised, on purpose.')
   if(!d.offering&&!d.answered)add(box,'p','No promise yet. '+(d.manager?'Your answer decides what is promised.':'Nobody answered this question.'))
   if(d.offering&&d.suggested){add(box,'p','“'+d.offering.name+'” would fit. No service keeps this promise yet.');if(d.manager)button(last,'Set up the backup service',()=>show('Inventory','Backups'))}

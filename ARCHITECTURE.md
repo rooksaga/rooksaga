@@ -398,6 +398,9 @@ Backup is a service with offerings. A switch on any service says “This service
 five things: how old the newest copy may be, a copy on another device, one in another place, how long old versions stay, and how
 often a restore is tried. The answer to “What if it is gone for good?” is part of the care of a CI and chooses the offering. Without
 an answer nothing is promised, and nothing is guessed.
+One answer for a service counts for its programs, the machines they run on and their data. `backups.py` works that out along “depends on”
+and “runs on” each time, and stores no inherited answer. The way ends at the next service and before what carries other machines. The most important
+answer counts, “I can get it again” only if nothing on the machine is without an answer, and an answer on the CI itself comes first.
 Proof has three steps: a copy was seen, a copy was checked, something was restored. Only a copy that was checked keeps a promise. A check
 speaks for the newer copies for 45 days, because tools check again about once a month. A person who opened a copy checked it, too.
 `offerings.py` compares promise and proof and works out what is left if a file, a device or a place is lost. It stores only what
