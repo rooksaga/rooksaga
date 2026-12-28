@@ -94,7 +94,7 @@ function liveView(box,ref,neighbours=null){
    add(state,'p',best?(rests?'Resting':HOW[best.state]):probably?probably.says:waiting.length?'Asking…':'Not known','big '+(best?rests?'rests':best.state:probably?(probably.sure==='seen'?'':'inferred ')+probably.state:''))
   }
   // Nobody looked at it. What it needs says something, and that is marked as a conclusion. Or a tool looks at its containers.
-  if(probably&&!lead){if(!neighbours)add(state,'p',probably.says,'now '+probably.state);add(state,'p',probably.why);for(const m of probably.messages||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',probably.tool)}if(probably.sure==='seen')sure(state,'observed',probably.tool);else sure(state,'inferred','Concluded')}
+  if(probably&&!lead){if(!neighbours)add(state,'p',probably.says,'now '+probably.state);add(state,'p',inZone(probably.why)+(probably.since?' Since '+date(probably.since)+'.':''));for(const m of probably.messages||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',probably.tool)}if(probably.sure==='seen')sure(state,'observed',probably.tool);else sure(state,'inferred','Concluded')}
   if(lead){
    // Tools that agree share a line. The one that says how long comes first.
    const says=[];for(const p of [...knows].sort((a,b)=>!!b.answer.item.readings.uptime_seconds-!!a.answer.item.readings.uptime_seconds)){const a=p.answer.item,had=says.find(x=>x.state===a.state);if(had)had.who.push(p.source.title);else says.push({state:a.state,text:line(a),who:[p.source.title]})}
@@ -154,8 +154,9 @@ function liveView(box,ref,neighbours=null){
  ;(async()=>{
   try{
    staticFacts(ref,d=>{facts=d.facts;meant=d.meant;window_=d.window;demand=d.demand||[];versions=d.versions||[];draw()}).catch(()=>{})
-   const {sources,seconds}=await api('/inventory/live/'+encodeURIComponent(ref))
-   wait=seconds
+   const {sources,seconds,work}=await api('/inventory/live/'+encodeURIComponent(ref))
+   // A service that keeps copies knows from its last runs how it is.
+   wait=seconds;probably=work||null
    parts=sources.map(source=>({source,held:source.slow>0}))
    draw()
    for(const p of parts)if(!p.held)start(p)

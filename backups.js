@@ -61,8 +61,13 @@ async function backupsView(root,inventory,opened='',note='',service=''){
   }),
   start:box=>{
    const own=Object.entries(inventory.item).filter(([,o])=>{let c=o.category;while(inventory.class[c]?.parent)c=inventory.class[c].parent;return c==='Service'&&!o.service&&o.life?.state!=='retired'}).map(([id,o])=>[id,o.name]).sort((a,b)=>a[1].localeCompare(b[1]))
-   const which=choose(box,'Which service keeps your copies?',[['','A new service “Backup”'],...own]),said=alertIn(box)
-   button(add(box,'div','','tools'),'This service keeps copies',run(box,said,async()=>{let id=which.value;if(!id){const now=await api('/inventory');id=(await api('/inventory',{revision:now.revision,kind:'item',name:'Backup',category:'Technical service',reason:'Lost or damaged data can be brought back'})).ref}await api('/backups/keeps',{service:id,on:true});show('Inventory','Services',id)}),next())
+   // A service with this name is there already, or a new one is made. Another one can be chosen, but nobody has to choose.
+   const twin=own.find(([,n])=>n.toLowerCase()==='backup'),c=l.counts,ask=l.open.length,has=(n,one,many)=>n+(n===1?one:many)
+   add(box,'h3','What will happen');const list=add(box,'ul')
+   for(const text of [c.all?has(c.all,' CI stands',' CIs stand')+' under this service. '+(c.copies?c.copies+' of them '+(c.copies===1?'has':'have')+' a copy.':'None of them has a copy yet.'):'Machines and data stand under this service as soon as they are recorded.',c.promised&&has(c.promised,' gets its promise',' get their promise')+' from the answer that somebody gave.',ask&&has(ask,' has',' have')+' no answer yet. Nothing is promised for '+(ask===1?'it':'them')+' until somebody answers.',c.tasks?has(c.tasks,' new task',' new tasks')+' for promises that are not kept.':'Nobody gets a new task.','Your backups themselves do not change.'].filter(Boolean))add(list,'li',text)
+   const other=add(box,'details');add(other,'summary','Another service keeps my copies');const which=choose(other,'Service',twin?own:[['','A new service “Backup”'],...own],twin?.[0]||''),said=alertIn(box)
+   const go=button(add(box,'div','','tools'),'',run(box,said,async()=>{let id=which.value;if(!id){const now=await api('/inventory');id=(await api('/inventory',{revision:now.revision,kind:'item',name:'Backup',category:'Technical service',reason:'Lost or damaged data can be brought back'})).ref}await api('/backups/keeps',{service:id,on:true});backupStarted=id;show('Inventory','Services',id)}),next())
+   const label=()=>go.textContent=which.value?'Use service “'+which.selectedOptions[0].textContent+'”':'Create service “Backup”';which.onchange=label;label();other.hidden=!own.length||!!twin&&own.length===1
   },
   stop:async()=>{if(await askFirst('Does this service keep no copies any more?\nIts offerings are put away. Nothing that was written down gets lost.')){await api('/backups/keeps',{service,on:false});show('Inventory','Services',service)}},
  }
@@ -74,6 +79,7 @@ async function backupsView(root,inventory,opened='',note='',service=''){
   button(add(el,'div','','tools'),'Connect it',()=>show('App Store',o.id),next())
  }
 
+ if(!l.suggested)keptFirst(body,l)
  leftPicture(body,l,lend)
  openAnswers(body,l)
  if(l.suggested)offeringsPart(body,l,lend,service)
@@ -118,7 +124,7 @@ async function backupsView(root,inventory,opened='',note='',service=''){
  const t=d.tests,last=t.rows[0],three=card('Can we bring something back?',{never:'Nobody has tried it yet. Only a restore shows that a backup is good.',worked:'Yes, it worked last time.',old:'It worked, but that is more than a year ago. Try it again.',failed:'The last try failed.'}[t.state],{worked:'good',never:'tag',old:'tag',failed:'bad'}[t.state])
  for(const r of t.rows)add(three,'p',[r.name,(r.worked?'worked on ':'failed on ')+measure.day(r.on),r.minutes!=null?r.minutes+' minutes':'',r.note].filter(Boolean).join(' · '))
  const seen=d.items.filter(i=>i.at&&i.checked!==undefined),checked=seen.filter(i=>i.checked?.worked).length
- if(d.servers.some(s=>s.read_at)&&seen.length)add(three,'p','The backup server checked '+checked+' of '+seen.length+' machines for damage.',checked?'':'tag')
+ if(d.servers.some(s=>s.read_at)&&seen.length)add(three,'p','The backup server checked '+checked+' of '+seen.length+' machines for damage.'+(checked?'':' Most backup programs can check their copies by themselves. Switch that on, and this page sees it.'),checked?'':'tag')
  if(d.can_test)button(add(three,'div','','tools'),'I tried to restore a machine',tried,t.state==='worked'?'':next())
 
  // What only an administrator can answer: rights, and which CI something is.
@@ -165,17 +171,4 @@ async function fullest(box,at){
   if(!r)return
   line.textContent=(at.seen?'':'Fullest space on '+at.name+': '+r.name+', ')+measure.shown('memory_percent',Math.round(r.used))+' full'+(r.free!=null?', '+decimal(r.free)+' free':'')+(at.seen&&tools.some(t=>t.old)?', the last known value':'');line.hidden=false
  }catch{line.remove()}
-}
-// The backup of one CI, for its page. Returns the short words for the closed card.
-async function copiesOf(box,id){
- let d;try{d=await api('/backups/item/'+encodeURIComponent(id))}catch(e){add(box,'p',e.message);return}
- if(!box.isConnected||!d.status)return
- const [text,cls]=BACKUPSAYS[d.status];add(box,'p',text,cls)
- if(d.when)add(box,'p','Planned: '+d.when)
- if(d.good){const c=d.real?.checked;add(box,'p','Last backup: '+date(d.good)+(d.real?c?c.worked?c.newest?' · checked':' · the one from '+measure.day(c.copy.slice(0,10))+' was checked':'':' · not checked yet':''))}
- for(const s of d.said)add(box,'p',s.text,s.level==='gap'?'bad':'')
- for(const c of d.copies){const says=(c.again?'Copied again from '+c.again+' · ':'')+(c.by==='tool'?'A tool sees it':'Written down by a person')+(c.every?' · '+c.every:'');if(c.store){const b=button(box,'',()=>show('Inventory','Items',c.store),'item');add(b,'strong','On '+c.name);add(b,'small',says)}else add(box,'p','On '+c.name+' · '+says)}
- if(d.tried)add(box,'p',(d.tried.worked?'Restored on ':'A restore failed on ')+measure.day(d.tried.on)+(d.tried.minutes!=null?' in '+d.tried.minutes+' minutes':''),d.tried.worked?'good':'bad')
- if(d.manager&&d.status!=='not needed')button(box,'All backups',()=>show('Inventory','Backups'))
- return d.good&&['ok','waiting'].includes(d.status)?'Last backup '+date(d.good):text
 }

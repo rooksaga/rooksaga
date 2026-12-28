@@ -1,5 +1,6 @@
 // Backup as a service: what is left if something goes wrong, promise beside proof, and the offerings that promise it.
-const KEPTSAYS={kept:['Kept',''],broken:['Not kept','bad'],unknown:['Nobody can say','tag'],waiting:['Not yet',''],accepted:['Accepted','']}
+// "seen" is less than "kept": only a copy that was checked keeps a promise.
+const KEPTSAYS={kept:['Kept','good'],seen:['Copy seen, not checked','tag'],broken:['Not kept','bad'],unknown:['Nobody can say','tag'],waiting:['Not yet',''],accepted:['Accepted','']}
 const FATES={back:['Should come back','good'],maybe:['May come back','tag'],lost:['Lost, against the promise','bad'],fair:['Lost, and nobody promised otherwise',''],calm:['Not touched',''],bare:['Lives on without a copy','tag']}
 // How sure a copy is. The line on the page is drawn the same way.
 const COPYSURE={tool:'A tool saw it',looked:'Somebody looked',told:'Written down, nobody looked lately'}
@@ -28,7 +29,7 @@ function leftPicture(body,d,t){
  let now=d.cases.at(-1);const offers=Object.fromEntries(d.offers.map(o=>[o.record,o])),drawn=[]
  const heads=add(net,'div','','wayhead');for(const h of ['Where it lives','Copy in the same place','Copy somewhere else'])add(heads,'span',h);heads.setAttribute('aria-hidden','true')
  for(const r of d.lines){
-  const el=add(net,'details'),sum=add(el,'summary'),name=add(sum,'span','','wayname');add(name,'strong',r.name);add(name,'small',offers[r.offering]?.name||'');const state=KEPTSAYS[r.status];add(name,'small',r.status==='kept'?'Promise kept':r.status==='broken'?'Promise not kept':'Nobody can say whether it is kept',state[1])
+  const el=add(net,'details'),sum=add(el,'summary'),name=add(sum,'span','','wayname');add(name,'strong',r.name);add(name,'small',offers[r.offering]?.name||'No promise yet');el.dataset.status=r.status;if(r.status!=='open')add(name,'small',{kept:'Promise kept',seen:'Copy seen, not checked',broken:'Promise not kept'}[r.status]||'Nobody can say whether it is kept',KEPTSAYS[r.status][1])
   const line=add(sum,'span','','stations'),stop=(cls,text,sr)=>{const s=add(line,'span','','halt '+cls.split(' ').filter(Boolean).map(c=>'is-'+c).join(' '));add(s,'i');add(s,'span',text,'cap');if(sr)add(s,'span',sr,'sr')}
   stop('home',r.way.home,'')
   for(const at of ['near','far']){
@@ -40,6 +41,7 @@ function leftPicture(body,d,t){
   el.ontoggle=()=>{
    if(!el.open||el.loaded)return
    el.loaded=true;if(r.oldest)add(el,'p','The oldest copy decides. It is the one of '+r.oldest+'.')
+   if(r.status==='open'&&r.items.length>1)add(el,'p','Nobody said yet what may be lost here. The questions stand below.')
    proofTable(el,r.promises,(li,p)=>{
     if(!d.manager||d.suggested)return
     if(p.status==='broken')button(li,'Accept it',()=>t.accept(r,p),'quiet');if(p.status==='accepted')button(li,'It counts again',()=>t.again('/backups/accept',{items:r.items.map(i=>i.item),promise:p.kind,reason:''},'This promise counts again.'),'quiet')
@@ -57,53 +59,79 @@ function leftPicture(body,d,t){
  draw();const legend=add(box,'ul','','waylegend');for(const [cls,text] of [['tool','A tool saw the copy'],['looked','Somebody looked'],['told','Written down, nobody looked lately'],['miss','Promised and missing']]){const li=add(legend,'li');add(li,'i','','is-'+cls);li.append(text)}
  return box
 }
+// The first line on the page of the service: how many are protected as promised, and the way to those that are not.
+function keptFirst(body,d){
+ const c=d.counts,gaps=c.promised-c.kept-c.seen,box=add(body,'section','','keptfirst'),row=()=>box.querySelector('.tools')||add(box,'div','','tools')
+ add(box,'h2','What it protects');add(box,'p',c.promised?c.kept+' of '+c.promised+(c.kept===1&&c.promised===1?' is':' are')+' protected as promised.':'Nothing is promised yet.','safe top '+(c.promised&&c.kept===c.promised?'is-good':gaps>0?'is-bad':'is-seen'))
+ const more=[c.seen&&c.seen+(c.kept?' more':'')+(c.seen===1?' has a copy':' have a copy')+' that nobody checked.',c.all>c.promised&&(c.all-c.promised)+(c.all-c.promised===1?' has':' have')+' no promise yet, because nobody said what may be lost.'].filter(Boolean);if(more.length)add(box,'p',more.join(' '))
+ const go=el=>{if(!el)return;el.open=true;el.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});el.querySelector('summary')?.focus({preventScroll:true})}
+ if(gaps>0)button(row(),gaps===1?'See the gap':'See the '+gaps+' gaps',()=>{const all=[...body.querySelectorAll('.net>[data-status=broken],.net>[data-status=unknown]')];for(const el of all)el.open=true;go(all[0])})
+ if(d.manager&&d.open.length)button(row(),d.open.length===1?'Answer one question':'Answer '+d.open.length+' questions',()=>go(body.querySelector('.openanswers')))
+}
 // Which service keeps the copies, and what its offerings promise.
 function offeringsPart(body,d,t,service){
- const box=add(body,'section');add(box,'h2','What is promised')
- if(d.suggested){
-  add(box,'p','These two offerings are a suggestion. They count as soon as you say which service keeps your copies.')
-  if(d.manager)t.start(add(box,'div'))
- }
+ const box=add(body,'section');add(box,'h2',d.suggested?'What can be promised':'What is promised')
+ if(d.suggested)add(box,'p','Two offerings are suggested. The answer to “What if it is gone for good?” chooses one of them, and you can change both later.')
  for(const o of d.offers){
   const el=add(box,'article');add(el,'h3',o.name);const list=add(el,'ul');for(const w of o.words)add(list,'li',w)
-  add(el,'p',o.count?o.kept+' of '+o.count+' have everything that is promised.':'Nothing uses it yet.',o.count&&o.kept===o.count?'good':'')
-  if(o.restored)proofTable(el,[o.restored])
+  if(!d.suggested)add(el,'p',o.count?o.kept+' of '+o.count+(o.count===1?' is':' are')+' protected as promised.'+(o.seen?' '+o.seen+(o.kept?' more':'')+(o.seen===1?' has':' have')+' a copy that nobody checked.':''):'Nothing uses it yet.',o.count&&o.kept===o.count?'good':'')
+  if(o.restored&&!d.suggested)proofTable(el,[o.restored])
   if(o.suits)add(el,'small','For what gets the answer “'+d.answers[o.suits]+'”.')
   if(d.manager&&!d.suggested)button(add(el,'div','','tools'),'Change it',()=>t.offering(o))
  }
+ if(d.suggested&&d.manager)t.start(add(box,'div'))
  if(d.manager&&!d.suggested&&service){const row=add(box,'div','','tools');button(row,'Add an offering',()=>t.offering({service,record:null,revision:0,name:'',suits:'',hours:168,device:true,place:false,days:null,months:null}));button(row,'It keeps no copies any more',t.stop,'quiet')}
  return box
 }
 // What nobody answered yet. One press is one answer, as for the question how long a service can be missing.
 function openAnswers(body,d){
  if(!d.manager||!d.open.length)return
- const box=add(body,'details','','invbox'),head=add(box,'summary');let left=d.open.length;const title=()=>head.textContent=left?'What if it is gone for good? · '+left+' open':'What if it is gone for good? · all answered';title()
- add(box,'p','The answer chooses the offering. Until somebody answers, a machine counts as “'+d.answers.work+'”.');const list=add(box,'ul','','howlong')
+ const box=add(body,'details','','invbox openanswers'),head=add(box,'summary');let left=d.open.length;const title=()=>head.textContent=left?'What if it is gone for good? · '+left+' open':'What if it is gone for good? · all answered';title()
+ add(box,'p','Your answer decides what is promised. Until then nothing is, and nobody gets a task.');const list=add(box,'ul','','howlong')
  for(const i of d.open){const li=add(list,'li');add(li,'strong',i.name);let counted=false;goneFor(li,d.answers,'',answer=>({item:i.item,answer}),i.name).addEventListener('answered',()=>{if(!counted){counted=true;left--;title()}})}
 }
-// The card on the page of one CI.
-async function promisesOf(box,id,name,done){
- let d;try{d=await api('/backups/promises/'+encodeURIComponent(id))}catch{return}
- if(!box.isConnected)return
- if(d.inside){const b=button(box,'',()=>show('Inventory','Items',d.inside.item),'item');add(b,'strong','It is copied together with '+d.inside.name);add(b,'small','The most important thing on a machine decides for the machine')}
- if(!d.ask&&!d.offering)return
- if(d.manager){add(box,'h4','What if it is gone for good?');goneFor(box,d.answers,d.answer,answer=>({item:id,answer}),name).addEventListener('answered',()=>done('Saved.'))}
- else if(d.said)add(box,'p','If it is gone for good: '+d.answers[d.level])
- if(d.because)add(box,'p','“'+d.answers[d.level]+'”, because of '+d.because+'.')
- if(d.offering){
-  add(box,'h4','Protected by '+(d.offering.service_name?d.offering.service_name+', ':'')+'“'+d.offering.name+'”');if(d.suggested)add(box,'p','This offering is a suggestion so far.');proofTable(box,d.promises)
-  if(d.offers.length>2||d.chosen){const el=add(add(box,'label','Offering'),'select');add(el,'option','The one that fits the answer').value='';for(const o of d.offers)add(el,'option',o.service_name+' · '+o.name).value=o.record;el.value=d.chosen?d.offering.record:'';el.disabled=!d.manager;el.onchange=async()=>{try{await api('/backups/choose',{item:id,offering:el.value||null});done('Saved.')}catch(e){add(box,'p',e.message,'bad')}}}
-  if(d.offering.service)button(box,'Everything that this service protects',()=>show('Inventory','Services',d.offering.service),'quiet')
- }
+// The card on the page of one CI. The answer stands first: what a copy survives. Then how far the proof goes, and the question.
+async function backupCard(box,id,name,done){
+ let d,c;try{[d,c]=await Promise.all(['promises','item'].map(x=>api('/backups/'+x+'/'+encodeURIComponent(id))))}catch(e){add(box,'p',e.message);return}
+ if(!box.isConnected||!c.status)return
+ const [text,cls]=BACKUPSAYS[c.status],last=add(document.createElement('div'),'div','','tools')
+ if(d.ask||d.offering||c.copies.length){
+  for(const [i,v] of d.verdict.entries()){const p=add(box,'p',v.text+'.','safe'+(i?'':' top')+(v.kind?' is-'+v.kind:''));if(v.why)add(p,'small',v.why)}
+  if(d.inside)add(box,'p','It is copied together with '+d.inside.name+'.')
+  for(const s of d.notes)add(box,'p',s.text,s.level==='gap'?'bad':'')
+  if(d.steps.length){const list=add(box,'ul','','proof');for(const s of d.steps){const li=add(list,'li');add(li,'strong',s.title);add(li,'span',s.done?'Yes':s.bad?'No':'Not yet',s.done?'good':s.bad?'bad':'tag');const says=[s.says,s.at&&(s.id==='seen'?date(s.at):measure.day(s.at.slice(0,10)))].filter(Boolean).join(', ');if(says)add(li,'small',says)}}
+  if(c.when)add(box,'small','Planned: '+c.when)
+  if(d.manager){add(box,'h4','What if it is gone for good?');goneFor(box,d.answers,d.answer,answer=>({item:id,answer}),name).addEventListener('answered',()=>done('Saved.'))}
+  else if(d.answered)add(box,'p','If it is gone for good: '+d.answers[d.level])
+  if(d.because)add(box,'p','“'+d.answers[d.level]+'”, because of '+d.because+'.')
+  if(d.level==='again'&&c.copies.length)add(box,'p','No copy is promised, on purpose.')
+  if(!d.offering&&!d.answered)add(box,'p','No promise yet. '+(d.manager?'Your answer decides what is promised.':'Nobody answered this question.'))
+  if(d.offering&&d.suggested){add(box,'p','“'+d.offering.name+'” would fit. No service keeps this promise yet.');if(d.manager)button(last,'Set up the backup service',()=>show('Inventory','Backups'))}
+  else if(d.offering){
+   add(box,'h4',d.offering.service_name+' promises “'+d.offering.name+'”');proofTable(box,d.promises.map(p=>['kept','seen'].includes(p.status)||d.verdict.some(v=>v.why===p.says+'.')?{...p,says:'',at:null,who:''}:p))
+   if(d.offers.length>2||d.chosen){const el=add(add(box,'label','Offering'),'select');add(el,'option','The one that fits the answer').value='';for(const o of d.offers)add(el,'option',o.service_name+' · '+o.name).value=o.record;el.value=d.chosen?d.offering.record:'';el.disabled=!d.manager;el.onchange=async()=>{try{await api('/backups/choose',{item:id,offering:el.value||null});done('Saved.')}catch(e){add(box,'p',e.message,'bad')}}}
+   button(last,'Everything that this service protects',()=>show('Inventory','Services',d.offering.service))
+  }
+  // One copy stands above already. Several are a list of their own.
+  const says=x=>[x.again&&'Copied again from '+x.again,x.by==='tool'?'A tool sees it':'Written down by a person',x.every].filter(Boolean).join(' · ')
+  if(c.copies.length>1){const all=add(box,'details');add(all,'summary','All copies · '+c.copies.length);for(const x of c.copies)if(x.store){const b=button(all,'',()=>show('Inventory','Items',x.store),'item');add(b,'strong','On '+x.name);add(b,'small',says(x))}else add(all,'p','On '+x.name+' · '+says(x))}
+  else if(c.copies[0]?.store)button(last,'Open '+c.copies[0].name,()=>show('Inventory','Items',c.copies[0].store))
+  if(d.inside)button(last,'Open '+d.inside.name,()=>show('Inventory','Items',d.inside.item))
+ }else add(box,'p',text,cls)
+ if(d.manager&&c.status!=='not needed'&&!last.textContent.includes('Set up'))button(last,'All backups',()=>show('Inventory','Backups'))
+ if(last.children.length)box.append(last)
+ return c.good&&['ok','waiting','on purpose'].includes(c.status)?'Last backup '+date(c.good):text
 }
+// The service that was switched on a moment ago. Its page says so once.
+let backupStarted=''
 // The part of the page of a service that is there only if it keeps copies.
 async function keepsCopies(section,fold,inventory,id,again){
  let d;try{d=await api('/backups/keeps')}catch{return}
  if(!section.isConnected)return
- if(d.services.some(s=>s.item===id)){fold.hidden=true;return backupsView(section,inventory,'','',id)}
+ if(d.services.some(s=>s.item===id)){fold.hidden=true;const note=backupStarted===id?'“'+inventory.item[id].name+'” keeps your copies now. Your backups themselves did not change.':'';backupStarted='';return backupsView(section,inventory,'',note,id)}
  if(!d.manager)return
  fold.hidden=false;add(fold,'p','Does this service copy the data of other things, so that it can be brought back? Then Rooksaga shows what it promises and whether that is kept.')
- const wrong=add(fold,'p','','bad');wrong.setAttribute('role','alert');button(add(fold,'div','','tools'),'This service keeps copies',async()=>{try{await api('/backups/keeps',{service:id,on:true});again('This service keeps copies. Two offerings are suggested, and you can change both.')}catch(e){wrong.textContent=e.message}})
+ const wrong=add(fold,'p','','bad');wrong.setAttribute('role','alert');button(add(fold,'div','','tools'),'Let this service keep the copies',async()=>{try{await api('/backups/keeps',{service:id,on:true});backupStarted=id;again('')}catch(e){wrong.textContent=e.message}})
 }
 // The earlier address of the page Backups. It leads to the service as soon as there is one.
 async function backupsDoor(root,inventory,opened){
