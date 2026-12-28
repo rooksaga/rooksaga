@@ -19,6 +19,7 @@ import contracts
 import editing
 import leaving
 import locations
+import mayuse
 import rules
 import together
 import words
@@ -29,7 +30,7 @@ from inventory import RELATION_LABELS, Change, change, parents, relation_key, re
 
 MOST_OPEN = 30
 # Several records with one decision. Each kind has a file that says what belongs to it.
-PACKS = {m.KIND:m for m in (together,locations,amend)}
+PACKS = {m.KIND:m for m in (together,locations,amend,mayuse)}
 ACTIONS = ("create_item","add_link","undo_link","retire_item")
 
 
@@ -206,6 +207,11 @@ def propose(connect, tenant, agent, caller, action, reason, evidence, revision=0
 def propose_locations(connect, tenant, person, caller, places, there, reason, evidence, rule=""):
     """Where things are, as one suggestion. Tried out now under all rules, and nothing of that stays."""
     return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:locations.package(state,places,there,why),rule)
+
+
+def propose_may_use(connect, tenant, person, caller, item, everyone, groups, new, reason, evidence):
+    """Who may use a service, with a new group if there is none yet."""
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:mayuse.package(db,tenant,state,item,everyone,groups,new,why))
 
 
 def propose_amend(connect, tenant, person, caller, kind, record, revision, changes, reason, evidence):

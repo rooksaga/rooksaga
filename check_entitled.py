@@ -172,6 +172,44 @@ def article(title, markdown):
 offer = article("What you get: Photos","## What you get\n\nAll pictures of the dome.\n\n## How you get it\n\nAsk a guide.\n\n## Limits\n\nNo prints."); article("Clean the lens","## Steps\n\nUse a cloth.")
 assert use(photos)["offers"] == [offer], (use(photos)["offers"],offer)
 
+# An assistant suggests it, with a new group if there is none yet. Before the yes nothing is saved, and one yes saves both.
+import mayuse, proposals
+from articles import directory
+from fastapi import HTTPException
+def suggest(ref, everyone=False, groups=(), new=None, code=200, why="Told in the talk", text=""):
+    try:
+        made = proposals.propose_may_use(connect,tenant,"sky","Desk",ref,everyone,list(groups),new and mayuse.Group(**new),why,"My person said so")
+    except HTTPException as exc:
+        assert (exc.status_code,text in exc.detail) == (code,True), exc.detail; return None
+    assert code == 200, made; return made["proposal"]
+def entries():
+    with connect() as db: return directory(db,tenant)
+def answer(key, outcome="accepted", code=200, **v): return call("POST","/waiting/"+key,dict(outcome=outcome,seen=call("GET","/waiting/"+key)["seen"],**v),code)
+walk = item("Night walk","Business service"); before, role = entries(), call("GET","/auth/me",by="visitor")["role"]
+one_yes = suggest(walk,new=dict(name="Walkers",members=["visitor"])); shown = call("GET","/waiting/"+one_yes)
+assert shown["what"] == "Who may use Night walk" and shown["rows"][:3] == [["Who may use it","Walkers (until now nobody wrote it down)"],["New group","Walkers"],["Members","Visitor"]] and not shown["warn"] and shown["may"], shown
+assert entries() == before and use(walk)["own"]["said"] is None, "nothing of it is saved"
+suggest(walk,new=dict(name="Walkers",members=["Visitor"]),code=409,text="waits already")
+made = answer(one_yes); assert made["opens"][0]["id"] == walk, made
+walkers = next(e for k,e in entries().items() if k not in before); assert (walkers["name"],walkers["purposes"],walkers["role"],walkers["external"],walkers["level"],list(map(str,walkers["members"]))) == ("Walkers",["team"],None,"",None,[person])
+assert len(entries()) == len(before)+1 and [g["name"] for g in use(walk)["own"]["said"]["groups"]] == ["Walkers"] and call("GET","/auth/me",by="visitor")["role"] == role
+# Nobody is added, a group is not made twice, and nothing is suggested that is there already.
+suggest(walk,new=dict(name="Others",members=["Stranger"]),code=422,text="no active person"); suggest(walk,groups=["Stargazers"],code=422,text="no active group"); suggest(walk,groups=["Visitor"],code=422,text="no active group")
+suggest(walk,new=dict(name="walkers",members=["Visitor"]),code=422,text="name it in groups"); suggest(walk,groups=["Walkers"],code=422,text="written down already")
+suggest(walk,code=422,text="or say everyone"); suggest(walk,everyone=True,groups=["Walkers"],code=422,text="or say everyone"); suggest(rack,everyone=True,code=422,text="business service")
+for odd in (dict(name="Board",members=["Visitor"],purposes=["access"]),dict(name="Board",members=["Visitor"],role="administrator"),dict(name="Board",members=[])):
+    try: mayuse.Group(**odd)
+    except ValueError: pass
+    else: raise AssertionError(odd)
+assert len(entries()) == len(before)+1
+# Somebody wrote down another answer in the meantime: neither that nor the group is saved.
+late = suggest(walk,groups=["Walkers"],new=dict(name="Late team",members=["Visitor"])); revision = use(walk)["own"]["revision"]; call("POST","/may-use/"+walk,dict(everyone=True,revision=revision))
+assert "changed this" in call("GET","/waiting/"+late)["warn"][0]; answer(late,code=409); assert use(walk)["own"]["said"]["everyone"] and "Late team" not in {e["name"] for e in entries().values()}
+answer(late,"rejected",reason="Everyone now"); back = suggest(walk,groups=["Guests","Walkers"]); assert call("GET","/waiting/"+back)["rows"][0][1] == "Guests, Walkers (until now Everyone here)"
+answer(back); assert [g["name"] for g in use(walk)["own"]["said"]["groups"]] == ["Guests","Walkers"]
+# What the sign-in says already stands on the suggestion.
+twice = suggest(photos,everyone=True); assert "sign-in says already" in call("GET","/waiting/"+twice)["warn"][0]; answer(twice,"rejected",reason="It is known")
+
 # Off again: what was read is gone, and what a person wrote stays.
 assert "deleted" in store("entitled",on=False)["message"]; assert told(photos) == [] and use(wifi)["own"]["said"]
 with connect() as db: assert not db.execute("SELECT 1 FROM signin_group WHERE tenant=%s UNION ALL SELECT 1 FROM signin_member WHERE tenant=%s",(tenant,tenant)).fetchone()

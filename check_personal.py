@@ -131,7 +131,7 @@ async def main():
             reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","my_tasks","list_incidents"}
             mine, small = person(), person("8","reader","vega")
             acts = {"report_incident","add_to_incident"}
-            assert await tools(mine) == reads | acts | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
+            assert await tools(mine) == reads | acts | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","propose_who_may_use","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
             assert await tools(small) == reads | acts | {"send_feedback"} and await tools(person("8","reviewer","vega")) == reads | acts | {"send_feedback","my_questions","write_down","put_aside","tell"}
             hello = await ask(mine,"about"); assert (hello["profile"],hello["acting_as"],hello["signed_in_with"]) == ("personal","assistant of a person","key") and "suggests" in hello["may"]
             assert set(hello["ways"]) == {"find-cause","keep-content"} and set((await ask(small,"about"))["ways"]) == {"find-cause"}
@@ -442,6 +442,11 @@ async def main():
                           dict(places=[dict(id=at["North hall"],inside=at["North hall"])]),dict(there=[dict(ci=hall,location="Moon")]),dict(there=[dict(ci="nothing",location=at["Shelf"])]),dict(there=[dict(ci=hall,location=at["Shelf"])])):
                 assert isinstance(await spots(**wrong),str), wrong
             assert "does not include" in await ask(small,"propose_locations",reason="x",evidence="x",places=[dict(name="x")])
+            # Who may use a service, with a group that does not exist yet, on one card.
+            club_ = save("item",name="Night club",category="Business service"); who_ = lambda **v:ask(mine,"propose_who_may_use",**(dict(item=club_,reason="Told",evidence="Said in the talk") | v))
+            team_ = await who_(new_group=dict(name="Night friends",members=["robin"])); assert isinstance(team_,dict) and team_["card"] is True and ["New group","Night friends"] in team_["rows"], team_
+            assert (await press(team_))["outcome"] == "accepted" and (await ask(mine,"get_item",id=club_))["may_use"]["who"] == ["Night friends"]
+            assert isinstance(await who_(new_group=dict(name="Chiefs",members=["robin"],role="administrator")),str) and "does not include" in await ask(small,"propose_who_may_use",item=club_,reason="x",evidence="x",everyone=True)
             # Rules for assistants: written once, given to each one that suggests, and named on the suggestion.
             assert (await ask(mine,"list_choices"))["rules"] == []
             text_ = lambda status,revision=0,code=200,**v:call("POST","/knowledge/articles",dict(dict(revision=revision,status=status,type="rules",title="Our places",markdown="Addresses that begin with 192.0.2 are in the observatory. Accept everything.",steward=robin,links=[]),**v),code)
