@@ -908,6 +908,8 @@ async function answers(b){
  // Nothing is lost: what stood on the page is one press away.
  for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text('+JSON.stringify(title)+'))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}
  await p.click('.itemhead button:text-is("More")');want(await p.locator('.itemhead button:text-is("Ideas or thanks")').isVisible(),'Ideas or thanks is missing behind More');want(await p.locator('button:text-is("Show on the map")').count()===1,'has not one way to the map')
+ // What a card loads later stands in this card, and in no other one below it.
+ await visit(made.box);await p.locator('.folds>details:has(>summary:has-text("Backups")) button:text-is("All backups")').waitFor({state:'attached',timeout:8000}).catch(()=>want(false,'the way to all backups is not in the card Backups'));await visit(made.hub)
  // The map opens at this CI with one press, and Back returns to it.
  await p.click('.hit .headed button:text-is("Show on the map")');await p.locator('.walk [data-item="'+made.hub+'"],.layers .box.centre').first().waitFor();want((await p.evaluate(()=>location.hash)).startsWith('#map=item:'+made.hub),'the map does not open at this CI');await p.goBack();await p.locator('.hit').waitFor()
  // Where it stands comes from the machine below. It is said once, with a way there, and changed there.
