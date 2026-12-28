@@ -396,10 +396,13 @@ confirmed. After eleven months the assistant looks again, before a person is ask
 
 Backup is a service with offerings. A switch on any service says “This service keeps copies”, and each offering promises up to
 five things: how old the newest copy may be, a copy on another device, one in another place, how long old versions stay, and how
-often a restore is tried. The answer to “What if it is gone for good?” is part of the care of a CI and chooses the offering.
+often a restore is tried. The answer to “What if it is gone for good?” is part of the care of a CI and chooses the offering. Without
+an answer nothing is promised, and nothing is guessed.
+Proof has three steps: a copy was seen, a copy was checked, something was restored. Only a copy that was checked keeps a promise. A check
+speaks for the newer copies for 45 days, because tools check again about once a month. A person who opened a copy checked it, too.
 `offerings.py` compares promise and proof and works out what is left if a file, a device or a place is lost. It stores only what
 people decided, in the same table as the copies that somebody wrote down. What has a copy is protected by the service and never
-depends on it.
+depends on it. The service itself does not work if no backup does: `live.py` asks `offerings.running` for that, and no machine turns red with it.
 
 `copied.py` asks each tool once an hour for its jobs, its last runs and the copies it holds,
 and keeps only the last answer. `backups.py` works out the rest and stores none of it: whether a backup is too old, why it

@@ -24,6 +24,7 @@ CARRIES = {"runs-on","part-of","stored-on"}
 # What somebody should look at, the worst first. "weak" has a copy, but not one to rely on.
 LOOK = "failed", "late", "gap", "left out", "weak"
 OLD_TEST = 365
+SAME_PLACE, ONE_FAILURE, NONE_KNOWN = "The original and every copy are in the same place.", "One failure takes everything:", "No backup of this is known, and it should have one."
 
 
 def refuse(status, text):
@@ -147,7 +148,7 @@ class Backups:
 
     def read_runs(self, db, tenant):
         """ran: what the last runs said about each CI, the newest first. down: a machine whose runs failed as a whole."""
-        self.ran, self.down, self.full, self.asked_runs = {}, [], {}, {}
+        self.ran, self.down, self.nodes, self.full, self.asked_runs = {}, [], 0, {}, {}
         for s,r in self.told(db,tenant,copied.RUNS):
             at = s["source"], s["connection"]
             if s["settings"].get("paused") or not r["read_at"]:
@@ -167,6 +168,7 @@ class Backups:
                 for f in run["failed"]:
                     if key := self.belongs(f["ref"]):
                         self.ran.setdefault(key,[]).append(dict(at=run["at"],worked=False,why=f["why"],raw=f["raw"],asked=r["read_at"]))
+            self.nodes += len(by)
             for node,runs in sorted(by.items()):
                 # A run that failed before it came to a machine. It is one trouble, not one for each machine.
                 bad = []
@@ -249,7 +251,7 @@ class Backups:
             s = c["server"]
             at = (s["source"],s["connection"])
             if at not in found or found[at]["at"] < c["last"]:
-                found[at] = dict(store=s["item"] if s["item"] and self.usable(s["item"]) else None,name=s["title"],at=c["last"],by="tool",hours=c["every"],first=datetime.fromisoformat(c["first"]) if c.get("first") else None)
+                found[at] = dict(store=s["item"] if s["item"] and self.usable(s["item"]) else None,name=s["title"],at=c["last"],by="tool",hours=c["every"],checked=c["checked"],first=datetime.fromisoformat(c["first"]) if c.get("first") else None)
         if not found and any(r["worked"] for r in self.ran.get(key,())):
             job = next(iter(self.taken.get(key,())),None)
             found[""] = dict(store=job and job["store"],name=job["place"] if job else "A place that nobody named",at=next(r["at"] for r in self.ran[key] if r["worked"]),by="tool",hours=job and job["hours"])
@@ -309,7 +311,7 @@ class Backups:
             else:
                 status = "gap" if need == "yes" else "not needed"
                 if need == "yes":
-                    say("gap","No backup of this is known, and it should have one.")
+                    say("gap",NONE_KNOWN)
         elif not good:
             status = "noted"
             say("note","Somebody wrote this copy down. No tool shows whether it is made.")
@@ -321,9 +323,9 @@ class Backups:
             base = self.falls_with(key)
             if common := base & set.intersection(*(self.falls_with(c["store"]) for c in direct)):
                 status = "weak" if status in ("ok","noted") else status
-                say("gap","One failure takes everything: the original and every copy stand on "+some(self.name(k) for k in common)+".")
+                say("gap",ONE_FAILURE+" the original and every copy stand on "+some(self.name(k) for k in common)+".")
             elif all(self.together(key,c["store"]) for c in direct):
-                say("note","The original and every copy are in the same place.")
+                say("note",SAME_PLACE)
         tried = next((t for t in self.tries if t["item"] == key),None)
         return dict(status=status,need=need,said=sorted(said,key=lambda s:s[0] != "gap"),copies=direct,good=good,asked=asked,real=real,when=jobs[0]["when"] if jobs else "",inside=None,
                     tried=tried and dict(on=tried["tested_on"],worked=tried["worked"],minutes=tried["minutes"],note=tried["note"]))

@@ -1,4 +1,4 @@
-"""An invented observatory makes backup a service: two offerings, one question, and what is left if the dome is lost."""
+"""An invented observatory makes backup a service: one question, two offerings, three steps of proof, and what is left if the dome is lost."""
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
@@ -48,8 +48,9 @@ fate = lambda name,case:of(name)["fates"][case]["kind"]
 answer = lambda item,said,**more:call("POST","/backups/answer",dict(item=item,answer=said,**more))
 
 # Nobody said which service keeps copies. The page shows what it would say with the suggestion, and nobody gets a task.
-d = left(); assert d["suggested"] and [o["name"] for o in d["offers"]] == ["Standard","With a copy in another place"] and call("GET","/backups/keeps")["services"] == []
-assert {i["name"] for i in d["open"]} == {"Gallery","Archive","Lab","Dome host","Dome store","Harbour store"} and not d["spare"]
+d = left(); assert d["suggested"] and [o["name"] for o in d["offers"]] == ["Survives a broken device","Survives fire or theft"] and call("GET","/backups/keeps")["services"] == []
+assert {i["name"] for i in d["open"]} == {"Gallery","Archive","Lab","Dome store","Harbour store"} and not d["spare"]
+assert d["counts"] == dict(all=5,promised=0,kept=0,seen=0,copies=0,tasks=0) and all(r["status"] == "open" and r["offering"] is None and not r["promises"] for r in d["lines"]), d["counts"]
 work = lambda:[t for t in call("GET","/tasks")["tasks"] if t["key"].startswith("copied:promise:")]
 assert not work()
 # The switch works on any service, and only a service has it.
@@ -90,9 +91,9 @@ proxmoxbackup.save_key(dict(cluster="dome",endpoint="https://192.0.2.50:8007",to
 now = datetime.now(timezone.utc)
 
 
-def held(server, age=2, asked=0, first=40, names=("Gallery","Archive","Lab")):
+def held(server, age=2, asked=0, first=40, names=("Gallery","Archive","Lab"), checked=True, sound=True):
     at = lambda hours:(now-timedelta(hours=hours)).isoformat()
-    rows = [dict(copy=n,store="vault",guest_type="qemu",number="",name=n,last=at(age),first=at(first*24),count=5,every=24,checked=None) for n in names]
+    rows = [dict(copy=n,store="vault",guest_type="qemu",number="",name=n,last=at(age),first=at(first*24),count=5,every=24,checked=dict(worked=sound,copy=at(age if checked is True else checked)) if checked else None) for n in names]
     with connect() as db:
         db.execute("INSERT INTO copy_seen(tenant,source,connection,copies,read_at,asked_at) VALUES (%s,'proxmoxbackup','dome',%s,%s,now()) ON CONFLICT (tenant,source,connection) DO UPDATE SET copies=EXCLUDED.copies,read_at=EXCLUDED.read_at",(tenant,Jsonb(rows),now-timedelta(hours=asked)))
         db.execute("INSERT INTO copy_choice(tenant,source,connection,copy,item,actor) VALUES (%s,'proxmoxbackup','dome','',%s,'basic:guide')",(tenant,server))
@@ -100,11 +101,23 @@ def held(server, age=2, asked=0, first=40, names=("Gallery","Archive","Lab")):
 
 with connect() as db:
     db.execute("INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings,connection) VALUES (%s,'proxmoxbackup','basic:guide','connect',true,true,'{}','dome')",(tenant,))
+# Nobody answered, so nothing is promised, whatever a tool holds. Nothing says "kept", and nobody gets a task.
+held(store,checked=None); line, card = of("Gallery"), call("GET","/backups/promises/"+gallery)
+assert line["status"] == "open" and line["name"] == "3 machines" and not card["offering"] and not card["answered"] and card["promises"] == [] and not [t for t in work() if "Gallery" in t["ask"]]
+# The card answers first: what the copy survives, and that everything is in the dome.
+assert [v["text"] for v in card["verdict"]] == ["Should be safe if this machine breaks","Not safe from fire or theft"] and card["verdict"][1]["why"] == "Every copy is in the same place." and card["notes"] == [], card["verdict"]
+assert [(x["id"],x["done"]) for x in card["steps"]] == [("seen",True),("checked",False),("restored",False)]
+# Seen is not kept. Checked is, for a while. A damaged copy keeps nothing.
+for m in (gallery,archive,lab): answer(m,"work")
+assert of("Gallery")["status"] == "seen" and status("Gallery","device") == status("Gallery","hours") == "seen"; o = left()["offers"][0]; assert (o["count"],o["kept"],o["seen"]) == (3,0,3)
+held(store,checked=24*60); assert status("Gallery","device") == "seen"
+held(store,sound=False); assert status("Gallery","device") == "broken" and call("GET","/backups/promises/"+gallery)["verdict"][0]["kind"] == "bad" and not [t for t in work() if t["key"].endswith(":device")]
+held(store,checked=24*8); assert status("Gallery","device") == "kept" and call("GET","/backups/promises/"+gallery)["verdict"][0]["text"] == "Safe if this machine breaks"
 held(store)
 line = of("Gallery"); assert line["name"] == "3 machines" and line["status"] == "kept" and {p["kind"]:p["who"] for p in line["promises"]} == dict(device="A tool",hours="A tool")
 # One question decides: accepted for the one, against the promise for the other.
 call("POST","/backups/looked",dict(record=there,revision=4,looked_on=str(date.today())))
-head = lambda:next(c["headline"] for c in left()["cases"] if c["id"] == "place"); assert "nobody said yet whether that is all right" in head()
+head = lambda:next(c["headline"] for c in left()["cases"] if c["id"] == "place"); assert "only what may be lost is lost" in head(), head()
 answer(archive,"never"); assert fate("Gallery","place") == "fair" and fate("Archive","place") == "lost" and fate("Archive","own") == "back"
 assert head().startswith("If Dome is lost, Archive is lost, against the promise") or "Archive and" in head(), head()
 # The most important thing on a machine decides for the machine.
@@ -115,6 +128,15 @@ answer(book,"work"); answer(lab,"again",reason="It is built again in ten minutes
 held(store,age=24*20,asked=24*19); assert status("Gallery","hours") == "unknown"
 held(store,age=24*20); assert status("Gallery","hours") == "broken" and fate("Gallery","own") == "back"
 held(store); print("machines ok")
+
+# The service says itself how it is. If no backup works, it does not work, and the machines go on.
+now_ = lambda ref:call("GET","/inventory/live/"+ref)["work"]
+assert now_(backup)["state"] == "working" and now_(gallery) is None and now_(mail) is None and call("GET","/live/states")["states"][backup]["state"] == "working"
+held(store,age=24*20); assert now_(backup)["says"] == "Does not work" and call("GET","/inventory/concluded/"+backup)["state"] == "problem" and call("GET","/live/states")["states"].get(gallery,{}).get("state") != "problem"
+held(store,asked=24*19); assert now_(backup)["state"] == "unknown"
+held(store); note = call("GET",f"/inventory/layers/{backup}?way=affects")["note"]; assert note.startswith("If it stops, nothing else stops working.") and "no new copies" in note, note
+assert "No confirmed link" in call("GET",f"/inventory/layers/{mail}?way=affects")["note"]
+print("service ok")
 
 # How long old versions stay, and an offering that promises nothing.
 body = lambda o,**more:dict({k:o[k] for k in ("record","revision","service","name","suits","hours","device","place","days","months")},**more)
@@ -142,8 +164,11 @@ call("POST","/backups/keeps",dict(service=mail,on=True)); d = left(mail); assert
 call("POST","/backups/choose",dict(item=gallery,offering=d["offers"][0]["record"])); assert [i["name"] for r in left(mail)["lines"] for i in r["items"]] == ["Gallery"] and call("GET","/backups/promises/"+gallery)["chosen"]
 call("POST","/backups/choose",dict(item=gallery,offering=str(uuid4())),code=422); call("POST","/backups/choose",dict(item=gallery)); assert left(mail)["lines"] == []
 # Off puts the offerings away, on brings them back as they were.
-call("POST","/backups/keeps",dict(service=mail,on=False)); call("POST","/backups/keeps",dict(service=backup,on=False)); assert left()["suggested"] and not work()
-call("POST","/backups/keeps",dict(service=backup,on=True)); d = left(); assert [o["name"] for o in d["offers"]] == ["Standard","With a copy in another place"] and d["offers"][0]["record"] == standard["record"]
+call("POST","/backups/keeps",dict(service=mail,on=False)); call("POST","/backups/keeps",dict(service=backup,on=False)); d = left(); assert d["suggested"] and not work() and d["counts"]["promised"] and d["counts"]["tasks"] == len([1 for o in d["offers"] for r in d["lines"] if r["offering"] == o["record"] and any(p["kind"] == "place" and p["status"] == "broken" for p in r["promises"])][:1]), d["counts"]
+call("POST","/backups/keeps",dict(service=backup,on=True)); d = left(); assert [o["name"] for o in d["offers"]] == ["Survives a broken device","Survives fire or theft"] and d["offers"][0]["record"] == standard["record"]
+# A name that somebody gave stays, also after the switch.
+call("POST","/backups/offering",body(d["offers"][0],name="Standard")); call("POST","/backups/keeps",dict(service=backup,on=False)); call("POST","/backups/keeps",dict(service=backup,on=True)); d = left(); assert "Standard" in [o["name"] for o in d["offers"]]
+call("POST","/backups/offering",body(next(o for o in d["offers"] if o["name"] == "Standard"),name="Survives a broken device")); d = left()
 # The last offering stays as long as the switch is on.
 call("POST","/backups/offering",body(d["offers"][1],active=False)); call("POST","/backups/offering",body(d["offers"][0],active=False),code=422)
 
@@ -152,7 +177,7 @@ with connect() as db:
     state = snapshot(db,tenant); resolve(state); k = Kept(db,tenant,backups.Backups(db,tenant,state))
     assert k.site(photos) == dome and k.same_place(photos,store) is True and k.same_place(photos,far) is False
     said = agent_read.offerings.for_agent(db,tenant,state,gallery) if hasattr(agent_read,"offerings") else __import__("offerings").for_agent(db,tenant,state,gallery)
-    assert said["protected_by"]["offering"] == "Standard" and said["if_gone_for_good"] == "It can never be replaced" and {p["status"] for p in said["promises"]} == {"kept"}
+    assert said["protected_by"]["offering"] == "Survives a broken device" and said["if_gone_for_good"] == "It can never be replaced" and {p["status"] for p in said["promises"]} == {"kept"} and [x["done"] for x in said["how_far_the_proof_goes"]] == [True,True,True]
 # What has a copy does not depend on the service: nothing stops with it.
 assert call("GET","/inventory/impact/"+backup)["affected"] == [] and photos in {a["item"] for a in call("GET","/inventory/impact/"+fast)["affected"]}
 print("offerings ok")

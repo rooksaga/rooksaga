@@ -332,6 +332,7 @@ def register_impact(app, identity, connect):
         return place if place == NOWHERE or place in state["place"] else ""
     from applications import products
     from dots import opened, stored
+    from offerings import without
     from outages import often
     from owned import behind, paid, records, today_of, uses
     from public_names import alone, through, told
@@ -359,7 +360,10 @@ def register_impact(app, identity, connect):
             state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
             things, used, ways = records(db,user.tenant), uses(db,user.tenant), told(db,user.tenant,state)
             contracts, articles = paid(things,used,today_of(db),manager(user)), explaining(db,user.tenant,state)
+            copies = without(db,user.tenant,state,ref) if way == "affects" and ref in state["item"] else ""
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
         opens = opened(state,facts)
-        return layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place),products(state,facts))
+        found = layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place),products(state,facts))
+        # What has a copy does not depend on it. That is an answer, and not a gap.
+        return dict(found,note=copies) if copies and not any(r["effect"] == "yes" for rows in found["layers"] for r in rows["rows"]) else found
