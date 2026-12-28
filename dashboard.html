@@ -44,6 +44,7 @@
 <script src="/questions.js"></script>
 <script src="/interview.js"></script>
 <script src="/backups.js"></script>
+<script src="/offerings.js"></script>
 <script src="/lookup.js"></script>
 <script src="/handover.js"></script>
 <script src="/duties.js"></script>
@@ -342,7 +343,7 @@ const AREAS=['Today','Inventory','Map','Knowledge','People','Settings']
 function groupsOf(area){
  const admin=myRole==='administrator'
  if(area==='Today')return [['Today',['Today','My tasks','Decisions']],['Incidents',['Incidents']]]
- if(area==='Inventory')return [['Services',['Services']],['Configuration items',['Items','Backups']],['Assets',['Assets']],['Contracts',['Contracts']],['Locations',['Locations']],['Calendar',['Planned','Ending soon']]]
+ if(area==='Inventory')return [['Services',['Services']],['Configuration items',['Items']],['Assets',['Assets']],['Contracts',['Contracts']],['Locations',['Locations']],['Calendar',['Planned','Ending soon']]]
  if(area==='Map')return [['Map',['Explore','Relationships']]]
  if(area==='Knowledge')return [['Library',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
  if(area==='People')return [['Users and groups',['Users and groups','Responsibilities','Organization']],['Feedback',['Feedback','From people',...(admin?[]:['Observations'])]]]
@@ -372,6 +373,7 @@ function place(next,focus){
  }
  // Either the name of a view, or an area and a view, which may live in another area by now.
  const named=AREAS.includes(next)&&next!==view?(areaOf(view)?view:''):areaOf(next)?next:'',area=named?areaOf(named):AREAS.includes(next)?next:''
+ if(!area&&next==='Backups')return {area:'Inventory',focus:'Backups'}
  if(!area)return {area:['You','Personal access','Connect','One decision','Restart','Wall'].includes(next)?next:'Today',focus}
  const more=typeof focus==='object'&&focus||{}
  if(area==='Inventory')return {area,focus:named||view||'Items'}
@@ -1211,7 +1213,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
  }
  if(page==='Planned')return plannedView(root,d,opened)
  if(['Assets','Contracts','Ending soon'].includes(page))return ownedView(root,page,d,opened)
- if(page==='Backups')return backupsView(root,d,opened)
+ if(page==='Backups')return backupsDoor(root,d,opened)
  if(page==='Guide'){
   const search=input(root,'Search the guide','','Try proxy, hosting or service')
   const results=add(root,'div'),groups=[]
@@ -1281,7 +1283,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   branch(add(root,'div','','tree'),'')
   if(kind==='place'){
    // Only what stands somewhere by itself. A service stands nowhere, and a virtual machine is where its host is.
-   const kin=id=>id?[d.class[id]?.name,...kin(d.class[id]?.parent)]:[],carried=new Set(entries(d.relation).filter(([,e])=>e.active&&['runs-on','part-of'].includes(e.name)).map(([,e])=>e.subject))
+   const kin=id=>id?[d.class[id]?.name,...kin(d.class[id]?.parent)]:[],carried=new Set(entries(d.relation).filter(([,e])=>e.active&&['runs-on','stored-on','part-of'].includes(e.name)).map(([,e])=>e.subject))
    const homeless=entries(d.item).filter(([k,v])=>!v.place&&life(v)!=='retired'&&!carried.has(k)&&kin(v.category).some(c=>['Compute','Network device','Hardware component'].includes(c)))
    if(homeless.length){const box=fold(root,'Without a location · '+homeless.length);add(box,'p','Services and programs are not counted, and what runs on a machine is where the machine is. Open a CI to set its location, or ask your assistant: “Which devices have no location? Ask me where they are.”')
     const row=add(box,'div','','tools');for(const [k,v] of homeless.sort((a,b)=>a[1].name.localeCompare(b[1].name)))button(row,v.name,()=>show('Inventory','Items',k))}
@@ -1526,7 +1528,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
     owner.hidden=rows.some(r=>r.what==='owner')&&!mine?.waiting?.length&&!steps.length
    };ask().catch(e=>{gaps.hidden=false;add(gaps,'p',e.message)})
   }
-  const grid=add(root,'div','','folds'),said=add(root,'section'),asked=add(root,'section')
+  const keeps=add(root,'section'),grid=add(root,'div','','folds'),said=add(root,'section'),asked=add(root,'section')
   const card=(title,term,count='')=>{const c=fold(grid,title);if(count!=='')add(c.firstChild,'small',String(count),'inside');if(term)headed(c,'',term);return c}
   successors(add(root,'section'),id)
   toldBox(add(root,'section'),id)
@@ -1602,7 +1604,8 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   }
   {box=card('Outages','outage');const how=add(box.firstChild,'small','','inside');outagesOf(box,id).then(text=>{how.textContent=text})}
   if(life(o)!=='retired'){const c=card('Disks and storage');const how=add(c.firstChild,'small','','inside');c.hidden=true;drivesOf(c,id).then(text=>{how.textContent=text;c.hidden=!text}).catch(()=>{})}
-  if(life(o)!=='retired'){box=card('Backups');const how=add(box.firstChild,'small','','inside');copiesOf(box,id).then(text=>{how.textContent=text||''})}
+  if(life(o)!=='retired'){box=card('Backups');box.open=o.category==='Data set';const how=add(box.firstChild,'small','','inside');promisesOf(box,id,o.name,n=>go(page,n)).then(()=>copiesOf(box,id)).then(text=>{how.textContent=text||''})}
+  if(cat==='Service'&&!o.service&&life(o)!=='retired'){const c=card('Copies of other things');c.hidden=true;keepsCopies(keeps,c,d,id,n=>go(page,n))}
   if(cat==='Service'){
    box=card('Questions worth asking')
    add(box,'p','What would stop working if this service failed? Which components are needed for recovery?')

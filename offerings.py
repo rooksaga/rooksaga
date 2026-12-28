@@ -1,0 +1,593 @@
+"""Backup as a service: offerings that promise something, whether each promise is kept and who says so, and what is left if
+something is lost.
+
+backups.py knows the copies. Here stands what people decided about them: which service keeps copies, what its offerings promise,
+and which broken promise somebody accepted. Everything else is worked out and never stored. No product, no kind of storage and
+no person is named here. What has a copy is protected by the service and does not depend on it."""
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal
+from uuid import UUID, uuid4, uuid5
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from psycopg.types.json import Jsonb
+from pydantic import Field
+
+import backups
+from auth import role
+from backups import Strict, refuse, some
+from copied import LATE, often, span
+from inventory import OUTSIDE, Change, change, parents, resolve, retired, snapshot, write
+
+# What an offering can promise. Each one may be left out.
+KINDS = "device", "place", "hours", "days", "months"
+# A service gets these two at first. A person changes what does not fit.
+SUGGESTED = (dict(name="Standard",suits="work",hours=168,device=True,place=False,days=None,months=None),
+             dict(name="With a copy in another place",suits="never",hours=24,device=True,place=True,days=None,months=12))
+# The answers to "What if it is gone for good?"
+ANSWERS = {"again":"I can get it again","work":"It would cost me work","never":"It can never be replaced"}
+# A location that holds several places. What is lost together is the place below it.
+WIDE = {"continent","country","region","state","county","city","town","municipality"}
+ORDER = "broken", "unknown", "waiting", "accepted", "kept"
+CHOICE = UUID("5b1c0b52-6e0e-4a53-9c0b-0f6e6a0e7d11")
+LONG = timedelta(days=400)
+
+
+class Offering(Strict):
+    record: UUID | None = None
+    revision: int = Field(default=0,ge=0)
+    service: str = Field(min_length=1,max_length=64)
+    name: str = Field(min_length=1,max_length=80,pattern=r"^[^\x00-\x1f]*$")
+    suits: Literal["","work","never"] = ""
+    hours: int | None = Field(default=None,ge=1,le=24*366)
+    device: bool = False
+    place: bool = False
+    days: int | None = Field(default=None,ge=1,le=3660)
+    months: int | None = Field(default=None,ge=1,le=60)
+    active: bool = True
+
+
+class Keeps(Strict):
+    service: str = Field(min_length=1,max_length=64)
+    on: bool
+
+
+class Answer(Strict):
+    item: str = Field(min_length=1,max_length=64)
+    answer: Literal["again","work","never"]
+    reason: str = Field(default="",max_length=300,pattern=r"^[^\x00]*$")
+
+
+class Accept(Strict):
+    items: list[str] = Field(min_length=1,max_length=200)
+    promise: Literal["device","place","hours","days"]
+    # Without a reason the promise counts again.
+    reason: str = Field(default="",max_length=300,pattern=r"^[^\x00]*$")
+
+
+class Choose(Strict):
+    item: str = Field(min_length=1,max_length=64)
+    offering: UUID | None = None
+
+
+class Looked(Strict):
+    record: UUID
+    revision: int = Field(ge=1)
+    looked_on: date
+
+
+class Pool(Strict):
+    device: str = Field(min_length=1,max_length=64)
+    name: str = Field(min_length=1,max_length=255,pattern=r"^[^\x00-\x1f]*$")
+    may_fail: int | None = Field(default=None,ge=0,le=99)
+    monitored_as: str = Field(default="",max_length=200,pattern=r"^[^\x00-\x1f]*$")
+
+
+def read(db, tenant):
+    """What people decided: the offerings by their record, and the choices by CI. They lie beside the copies that somebody wrote down."""
+    offers, choices = {}, {}
+    for r in db.execute("""SELECT DISTINCT ON (record) *,min(recorded_at) OVER (PARTITION BY record) AS first FROM backup_revision
+            WHERE tenant=%s AND body->>'kind' IN ('offering','choice') ORDER BY record,revision DESC""",(tenant,)):
+        row = dict(r["body"],record=str(r["record"]),revision=r["revision"],recorded_at=r["recorded_at"],first=r["first"])
+        if row["kind"] == "offering":
+            offers[row["record"]] = row
+        else:
+            choices[row["item"]] = row
+    return offers, choices
+
+
+def keep(db, user, record, revision, body, reason):
+    db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor) VALUES (%s,%s,%s,%s,%s,%s)",(user.tenant,record,revision,Jsonb(body),reason,user.subject))
+
+
+def noon(day):
+    return datetime.combine(date.fromisoformat(day),time(12),timezone.utc)
+
+
+class Kept:
+    """Promise and proof for one state of the inventory. Nothing here asks a tool."""
+    def __init__(self, db, tenant, b, service=""):
+        self.b, self.state, self.now = b, b.state, datetime.now(timezone.utc)
+        offers, self.choices = read(db,tenant)
+        self.offers = sorted((o for o in offers.values() if o["active"] and b.usable(o["service"])),key=lambda o:(o["first"],o["suits"] != "work",o["name"]))
+        self.services = list(dict.fromkeys(o["service"] for o in self.offers))
+        # Before a service keeps copies, the suggestion shows what it would say.
+        self.suggested = not self.offers
+        if self.suggested:
+            self.offers = [dict(o,record=o["suits"],revision=0,service="",recorded_at=None) for o in SUGGESTED]
+        self.service = service
+        self.soft = {}
+        self.bearers = {t for k,on in b.up.items() for t in on if b.usable(k) and not {"Software","Hardware component"} & b.kinds(k)}
+        for key in self.state["item"]:
+            if b.usable(key) and "Software" in b.kinds(key) and (on := b.inside(key)):
+                self.soft.setdefault(on,[]).append(key)
+
+    # What somebody said
+
+    def own(self, key):
+        """The answer about this CI itself, if somebody gave one."""
+        said = self.state["item"][key].get("care",{})
+        backup = said.get("exceptions",{}).get("backup",{}).get("value")
+        if said.get("unique") or key in self.b.keep and self.b.holds(key):
+            return "never"
+        return dict(no="again",yes="work").get(backup,"")
+
+    def level(self, key):
+        """(answer, whether somebody gave it, the CI on it that decided). The most important thing on a machine decides for the machine."""
+        mine = self.own(key)
+        inner = {self.own(k):k for k in sorted(self.soft.get(key,()),key=self.b.name,reverse=True)}
+        for value in ("never","work"):
+            if mine == value or value in inner and (value == "never" or not mine):
+                return value, True, "" if mine == value else inner[value]
+        if mine:
+            return mine, True, ""
+        # What lies or runs on it has lines of its own. Whether the device itself holds more than that, only a person can say.
+        return "work" if self.b.needs(key)[0] == "yes" and key not in self.bearers else "", False, ""
+
+    def offering(self, key):
+        chosen = self.choices.get(key,{}).get("offering")
+        if found := next((o for o in self.offers if chosen and o["record"] == chosen),None):
+            return found
+        level = self.level(key)[0]
+        return next((o for o in self.offers if level and o["suits"] == level),None) or (next((o for o in self.offers if o["place"]),None) or self.offers[0] if level == "never" else None)
+
+    # Where something is, and what is lost together
+
+    def site(self, key):
+        """The place that can be lost as a whole: a house, and not its country and not only one room."""
+        at = self.state["item"][key].get("place")
+        line = list(parents(self.state["place"],at)) if at else []
+        narrow = [p for p in line if (self.state["place"][p].get("category") or "").casefold() not in WIDE]
+        return narrow[-1] if narrow else line[0] if line else None
+
+    def same_place(self, a, b):
+        """True, False, or None if nobody can say. Two providers outside are not known to be apart."""
+        one, two = self.site(a), self.site(b)
+        return None if not one or not two or one == two == OUTSIDE else one == two
+
+    def roots(self, key):
+        """The devices at the bottom: nothing recorded carries them."""
+        return sorted((k for k in self.b.falls_with(key) if not self.b.up.get(k)),key=self.b.name)
+
+    def apart(self, key, c):
+        """Whether the copy survives when the device of the original breaks. None: nobody can say."""
+        return not self.b.falls_with(key) & self.b.falls_with(c["store"]) if c["store"] else None
+
+    def far(self, key, c):
+        same = self.same_place(key,c["store"]) if c["store"] else None
+        return None if same is None else not same
+
+    def sure(self, c, hours):
+        """A tool saw it, or a person looked not long ago."""
+        return c["by"] == "tool" or bool(c.get("looked")) and self.now-noon(c["looked"]) <= (LATE(hours) if hours else LONG)
+
+    # Promise and proof
+
+    def proof(self, kind, key, o, j):
+        """(status, what holds it, a moment that belongs to it, who says it)"""
+        copies, who = j["copies"], lambda c:"A tool" if c["by"] == "tool" else "A person"
+        if kind in ("device","place"):
+            test = self.apart if kind == "device" else self.far
+            fits, open_ = [c for c in copies if test(key,c)], [c for c in copies if test(key,c) is None]
+            if good := next((c for c in fits if self.sure(c,o["hours"])),None):
+                return "kept", f"On {good['name']}", good["at"] or noon(good["looked"]), who(good)
+            if fits:
+                c = fits[0]
+                return "unknown", f"On {c['name']}. Somebody wrote it down, and "+("nobody looked since" if c.get("looked") else "nobody looked yet"), noon(c["looked"]) if c.get("looked") else None, who(c)
+            if open_:
+                c = open_[0]
+                return "unknown", f"There is a copy on {c['name']}, but "+("which device that is, is not recorded" if not c["store"] else f"where {self.b.name(key) if not self.site(key) else c['name']} stands, is not recorded"), None, who(c)
+            return "broken", "No copy is known" if not copies else "Every copy falls together with the original" if kind == "device" else "Every copy is in the same place", None, ""
+        if kind == "hours":
+            limit = LATE(o["hours"])
+            if j["good"]:
+                fresh = self.now-j["good"] <= limit
+                return "kept" if fresh else "broken" if j["asked"] and j["asked"]-j["good"] > limit else "unknown", "The newest copy" if fresh or j["asked"] and j["asked"]-j["good"] > limit else "The tool did not answer lately. The newest copy it named", j["good"], "A tool"
+            looked = max((c["looked"] for c in copies if c.get("looked")),default=None)
+            if looked:
+                return "kept" if self.now-noon(looked) <= limit else "unknown", "Somebody looked, and the copy was there", noon(looked), "A person"
+            if j["status"] == "waiting":
+                return "waiting", "The first copy comes with the next run", None, "A tool"
+            return ("unknown","Nobody looked, and no tool shows it",None,"") if copies else ("broken","No copy is known",None,"")
+        # How long old versions stay.
+        first = min((c["first"] for c in copies if c.get("first")),default=None)
+        if first:
+            return "kept" if self.now-first >= timedelta(days=o["days"]) else "waiting", "The oldest copy", first, "A tool"
+        said = {c.get("versions") for c in copies if c["by"] == "person"}
+        if "yes" in said:
+            return "unknown", "Somebody wrote down that old versions stay. For how long, nobody can say", None, "A person"
+        return ("broken","The copy follows the original and keeps no old versions",None,"A person") if said == {"no"} else ("unknown","Nobody knows whether old versions stay",None,"") if copies else ("broken","No copy is known",None,"")
+
+    def promises(self, key, o, j):
+        accepted, rows = self.choices.get(key,{}).get("accepted",{}), []
+        for kind in KINDS[:4]:
+            if not o[kind]:
+                continue
+            status, says, at, who = self.proof(kind,key,o,j)
+            if status == "broken" and kind in accepted:
+                status, says, who = "accepted", "Accepted: "+accepted[kind], "A person"
+            rows.append(dict(kind=kind,promise=promise(kind,o[kind]),status=status,says=says,at=at,who=who))
+        return rows
+
+    def restored(self, o, keys):
+        """When something of this offering came back. One restore speaks for all of them."""
+        if not o["months"]:
+            return None
+        inside = set(keys)|{s for k in keys for s in self.soft.get(k,())}
+        last = next((t for t in self.b.tries if t["item"] in inside),None)
+        old = last and (self.now.date()-last["tested_on"]).days > o["months"]*31
+        status = "kept" if last and last["worked"] and not old else "broken"
+        says = "Nobody tried it yet" if not last else f"{self.b.name(last['item'])} "+("came back" if last["worked"] else "did not come back")
+        return dict(kind="months",promise=promise("months",o["months"]),status=status,says=says,at=noon(last["tested_on"].isoformat()) if last else None,who="A person" if last else "")
+
+    # What is left
+
+    def cases(self, things):
+        """What can go wrong here. The device and the place are those that take most with them."""
+        count, sites = {}, {}
+        for t in things:
+            for r in {r for c in t["copies"] if c["store"] for r in self.roots(c["store"])}:
+                count[r] = count.get(r,0)+1
+            if site := self.site(t["item"]):
+                sites[site] = sites.get(site,0)+1
+        top = lambda d,name:max(sorted(d,key=name),key=d.get,default=None)
+        rows = [dict(id="file",title="A file is deleted",when="a file is deleted"),dict(id="own",title="Its device breaks",when="the device of something breaks")]
+        if device := top(count,self.b.name):
+            rows.append(dict(id="shared",title=f"{self.b.name(device)} breaks",when=f"{self.b.name(device)} breaks",item=device))
+        if place := top({k:n for k,n in sites.items() if k != OUTSIDE},lambda k:self.state["place"][k]["name"]):
+            name = self.state["place"][place]["name"]
+            rows.append(dict(id="place",title=f"{name} is lost",when=f"{name} is lost",item=place))
+        return rows
+
+    def gone(self, key, case, of):
+        """Whether something at this CI is lost in this case. None: nobody can say."""
+        if case["id"] == "own":
+            return bool(self.b.falls_with(key) & self.b.falls_with(of))
+        if case["id"] == "shared":
+            return case["item"] in self.b.falls_with(key)
+        if case["id"] == "place":
+            site = self.site(key)
+            return site == case["item"] if site else None
+        return False
+
+    def fate(self, t, case):
+        """back: a tool or a person saw the copy. maybe: nobody can say. lost: against the promise. fair: nobody promised it. calm: it lives on. bare: it lives on without any copy."""
+        key, o, left = t["item"], t["offer"], []
+        for c in t["copies"]:
+            dead = self.gone(c["store"],case,key) if c["store"] else None if case["id"] in ("place","shared","own") else False
+            if case["id"] == "file" and c["by"] == "person":
+                dead = {"yes":False,"no":True}.get(c.get("versions"))
+            if not dead:
+                left.append((dead is None or not self.sure(c,None if c["by"] == "tool" else o["hours"]),c["at"] or c.get("looked") and noon(c["looked"]),c))
+        best = min(left,key=lambda x:(x[0],-(x[1].timestamp() if x[1] else 0)),default=None)
+        hit = True if case["id"] == "file" else self.gone(key,case,key)
+        if hit is False:
+            return dict(kind="calm" if best else "bare",source=best[2]["name"] if best else "",at=None)
+        if best:
+            return dict(kind="maybe" if best[0] or hit is None else "back",source=best[2]["name"],at=best[1],looked=best[2]["by"] == "person")
+        need = "place" if case["id"] == "place" else "device"
+        promised = o[need] or case["id"] == "file" and (o["place"] or bool(o["hours"]))
+        return dict(kind="lost" if promised and need not in self.choices.get(key,{}).get("accepted",{}) else "fair",source="",at=None)
+
+    # Everything together
+
+    def things(self, lines=None):
+        """What an offering protects, what goes without, each with promise and proof. A pool stands for itself only while nobody recorded what lies on it."""
+        covered, rest = [], []
+        holds = {e["target"] for e in self.state["relation"].values() if e["active"] and e["name"] == "stored-on" and self.b.usable(e["subject"])}
+        for key,j in (self.b.lines() if lines is None else lines).items():
+            if "Storage pool" in self.b.kinds(key) and key in holds:
+                continue
+            level, said, by = self.level(key)
+            o = self.offering(key)
+            t = dict(item=key,name=self.b.name(key),level=level,said=said,because=by and self.b.name(by),offer=o,judge=j,copies=j["copies"])
+            if not o:
+                rest.append(t)
+                continue
+            if self.service and o["service"] != self.service:
+                continue
+            t["promises"] = self.promises(key,o,j)
+            t["status"] = next((s for s in ("broken","unknown") if any(p["status"] == s for p in t["promises"])),"kept")
+            covered.append(t)
+        return covered, rest
+
+    def stop(self, key, c, o):
+        """One station of the line: how sure the copy is, and what stands below it."""
+        return dict(name=c["name"],item=c["store"],how="tool" if c["by"] == "tool" else "looked" if self.sure(c,o["hours"]) else "told",at=c["at"] or c.get("looked") and noon(c["looked"]),again=c["again"],
+                    together=self.apart(key,c) is False,open=self.far(key,c) is None,record=c.get("record",""),revision=c.get("revision",0),looked=c.get("looked",""))
+
+    def way(self, t):
+        """Where it lives, the best copy in the same place, and the best one somewhere else."""
+        key, o = t["item"], t["offer"]
+        rank = lambda c:(self.apart(key,c) is False,not self.sure(c,o["hours"]),-(c["at"].timestamp() if c["at"] else 0))
+        near, far = [c for c in t["copies"] if not self.far(key,c)], [c for c in t["copies"] if self.far(key,c)]
+        near, far = min(near,key=rank,default=None), min(far,key=rank,default=None)
+        on = [k for k in sorted(self.b.up.get(key,()),key=self.b.name)]
+        return dict(home=", ".join(dict.fromkeys([self.b.name(k) for k in (*on,*self.roots(key)) if k != key])) or "On itself",near=near and self.stop(key,near,o),far=far and self.stop(key,far,o),
+                    near_missing=not near and not far and o["device"],far_missing=not far and o["place"])
+
+    def groups(self, things, cases):
+        """What has the same offering, the same way and the same end is one line. Otherwise thirty machines are thirty lines."""
+        found = {}
+        for t in things:
+            t["fates"], t["way"] = {c["id"]:self.fate(t,c) for c in cases}, self.way(t)
+            look = lambda s:s and (s["item"] or s["name"],s["how"],s["together"])
+            data = "Data set" in self.b.kinds(t["item"])
+            mark = (t["offer"]["record"],t["item"] if data else "",tuple(self.roots(t["item"])) if self.b.up.get(t["item"]) else "itself",look(t["way"]["near"]),look(t["way"]["far"]),tuple(f["kind"] for f in t["fates"].values()),tuple((p["kind"],p["status"]) for p in t["promises"]))
+            found.setdefault(mark,[]).append(t)
+        rows = []
+        for all_ in found.values():
+            # The one with the oldest copy speaks for the others.
+            t = min(all_,key=lambda t:(t["judge"]["good"] or self.now,t["name"].casefold()))
+            rows.append(dict(name=t["name"] if len(all_) == 1 else f"{len(all_)} machines" if all("Compute" in self.b.kinds(x["item"]) for x in all_) else f"{len(all_)} others",oldest=t["name"] if len(all_) > 1 else "",
+                             items=[dict(item=x["item"],name=x["name"],level=x["level"],said=x["said"],because=x["because"],says=[s for l,s in x["judge"]["said"] if l == "gap"]) for x in sorted(all_,key=lambda x:x["name"].casefold())],
+                             offering=t["offer"]["record"],level=t["level"],status=t["status"],way=dict(t["way"],home=t["way"]["home"] if len(all_) == 1 else ", ".join(self.b.name(k) for k in self.roots(t["item"])) if self.b.up.get(t["item"]) else "Each on itself"),promises=t["promises"],fates=t["fates"]))
+        return sorted(rows,key=lambda r:(ORDER.index(r["status"]),r["level"] != "never",-len(r["items"]),r["name"].casefold()))
+
+    def headline(self, rows, case):
+        of = lambda kind:[i["name"] for r in rows if r["fates"][case["id"]]["kind"] == kind for i in r["items"]]
+        lost, fair, maybe, bare, back = (of(k) for k in ("lost","fair","maybe","bare","back"))
+        # Without an answer nobody accepted anything.
+        silent = any(not i["said"] for r in rows if r["fates"][case["id"]]["kind"] == "fair" for i in r["items"])
+        both = lambda names:names[0]+" and "+names[1] if len(names) == 2 else some(names)
+        be = lambda names,one,many:both(sorted(names,key=str.casefold))+(one if len(names) == 1 else many)
+        if lost:
+            text = be(lost," is lost, against the promise"," are lost, against the promise")+(f". {len(back)} should come back" if back else "")
+        elif maybe:
+            text = "nobody can say whether "+be(maybe," comes back"," come back")+(f". {len(back)} should come back" if back else "")
+        elif fair:
+            text = be(fair," is lost"," are lost")+", and nobody said yet whether that is all right" if silent else "only what may be lost is lost"
+        elif bare:
+            text = "nothing is lost, but "+be(bare," has no copy left"," have no copy left")
+        else:
+            text = "everything should come back" if back else "nothing is lost"
+        return f"If {case['when']}, {text}."
+
+    def tasks(self):
+        """(key, version, title, ask, since, the service). One for each broken promise of an offering, however many things it is about."""
+        if self.suggested:
+            return
+        things, _ = self.things()
+        for o in self.offers:
+            mine = [t for t in things if t["offer"] is o]
+            for kind in ("device","place"):
+                # Whatever the backup tasks say already is not said twice.
+                bad = [t for t in mine if t["said"] and t["judge"]["status"] not in ("failed","late","left out") and any(p["kind"] == kind and p["status"] == "broken" for p in t["promises"])]
+                if kind == "place":
+                    bad = [t for t in mine if t["said"] and any(p["kind"] == kind and p["status"] == "broken" for p in t["promises"])]
+                if bad and not (kind == "device" and o["place"]):
+                    n = f"{some(t['name'] for t in bad)} {'has' if len(bad) == 1 else 'have'} none."
+                    yield (f"copied:promise:{o['record']}:{kind}",backups.mark(sorted(t["item"] for t in bad)),"A backup promise is not kept",f"“{o['name']}” promises {promise(kind,True)[0].lower()+promise(kind,True)[1:]}. {n} Make one, or accept it.",o["recorded_at"],o["service"])
+            tried = self.restored(o,[t["item"] for t in mine]) if mine else None
+            if tried and tried["status"] == "broken":
+                yield (f"copied:promise:{o['record']}:months",(tried["at"] or o["first"]).isoformat(),"Try to bring something back",f"“{o['name']}” promises {tried['promise'][0].lower()+tried['promise'][1:]}. {tried['says']}.",tried["at"] or o["first"],o["service"])
+
+
+def promise(kind, value):
+    """The promise in words."""
+    if kind == "device":
+        return "A copy on another device"
+    if kind == "place":
+        return "A copy in another place"
+    if kind == "hours":
+        return f"The newest copy is at most {span(value)} old"
+    if kind == "days":
+        return f"Old versions stay for {span(value*24)}"
+    return "A restore is tried "+("every year" if value == 12 else "every month" if value == 1 else f"every {value} months")
+
+
+def words(o):
+    return [promise(k,o[k]) for k in KINDS if o[k]]
+
+
+def for_agent(db, tenant, state, key):
+    """The backup of one CI with the offering, for an assistant."""
+    said, b = backups.for_agent(db,tenant,state,key), backups.Backups(db,tenant,state)
+    k = Kept(db,tenant,b)
+    o, (level,given,by) = k.offering(key), k.level(key)
+    return dict(said,if_gone_for_good=ANSWERS.get(level),answered_by_a_person=given,protected_by=o and not k.suggested and dict(service=dict(id=o["service"],name=b.name(o["service"])),offering=o["name"]) or None,
+                promises=[dict(promise=p["promise"],status=p["status"],proof=p["says"],at=p["at"],who_says_it=p["who"] or None) for p in k.promises(key,o,b.judge(key))] if o else [])
+
+
+def register_offerings(app, identity, connect):
+    from integrations import manager
+
+    def look(db, user, service=""):
+        state = snapshot(db,user.tenant)
+        resolve(state)
+        return Kept(db,user.tenant,backups.Backups(db,user.tenant,state),service)
+
+    def allowed(user):
+        if not manager(user):
+            refuse(403,"Administrator required")
+
+    def alone(db, user):
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('backup'))",(user.tenant,))
+
+    def service_of(state, key):
+        if key not in state["item"] or retired(state,key) or "Service" not in parents(state["class"],state["item"][key]["category"]) or state["item"][key].get("service"):
+            refuse(422,"Choose a service that is in use.")
+
+    @app.get("/offerings.js")
+    def script(user=Depends(identity)):
+        return FileResponse("offerings.js",media_type="text/javascript")
+
+    @app.get("/backups/keeps")
+    def keeps(user=Depends(identity)):
+        """Which services keep copies. The page of a service and the earlier address of the page Backups ask it."""
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            on = dict.fromkeys(o["service"] for o in sorted(read(db,user.tenant)[0].values(),key=lambda o:o["first"]) if o["active"])
+            return dict(manager=manager(user),services=[dict(item=k,name=state["item"][k]["name"]) for k in on if k in state["item"] and not retired(state,k)])
+
+    @app.get("/backups/left")
+    def left(service:str="",user=Depends(identity)):
+        with connect() as db:
+            k = look(db,user,service)
+            b, boss = k.b, manager(user)
+            things, rest = k.things()
+            cases = k.cases(things)
+            rows = k.groups(things,cases)
+            offers = [o for o in k.offers if not service or o["service"] == service]
+            mine = lambda o:[t for t in things if t["offer"] is o]
+            pools = {i:dict(item=i,name=b.name(i),may_fail=v if type(v := b.state["item"][i].get("resolved",{}).get("disks_may_fail",{}).get("value")) is int else None,seen=b.state["item"][i]["fields"].get("monitored_as",""),on=next(iter(k.roots(i)),i),on_name=b.name(next(iter(k.roots(i)),i)))
+                     for i in b.state["item"] if b.usable(i) and "Storage pool" in b.kinds(i)}
+            return dict(manager=boss,can_look=role(user) in ("administrator","editor","reviewer"),suggested=k.suggested,answers=ANSWERS,main=not service or not k.services or k.services[0] == service,
+                        cases=[dict(id=c["id"],title=c["title"],headline=k.headline(rows,c)) for c in cases] if rows else [],lines=rows,
+                        offers=[{f:o[f] for f in ("record","revision","service","name","suits",*KINDS)} | dict(words=words(o),count=len(mine(o)),kept=sum(t["status"] == "kept" for t in mine(o)),restored=k.restored(o,[t["item"] for t in mine(o)]) if mine(o) else None) for o in offers],
+                        open=[dict(item=t["item"],name=t["name"]) for t in sorted((*things,*rest),key=lambda t:t["name"].casefold()) if not t["said"] and (t["level"] or b.needs(t["item"])[0] == "yes")],
+                        spare=[dict(item=t["item"],name=t["name"],says=next((s for l,s in t["judge"]["said"]),"Nothing here needs a copy")) for t in sorted(rest,key=lambda t:t["name"].casefold()) if t["said"]],
+                        pools=sorted(pools.values(),key=lambda p:(p["on_name"].casefold(),p["name"].casefold())))
+
+    @app.get("/backups/promises/{ref}")
+    def one(ref:str,user=Depends(identity)):
+        """The card of one CI: its answer, its offering, promise and proof."""
+        with connect() as db:
+            k = look(db,user)
+            if ref not in k.state["item"]:
+                refuse(404,"Unknown CI")
+            level, said, by = k.level(ref)
+            o = k.offering(ref)
+            around = k.b.inside(ref) if "Software" in k.b.kinds(ref) else None
+            return dict(manager=manager(user),answers=ANSWERS,answer=k.own(ref),level=level,said=said,because=by and k.b.name(by),ask=k.b.holds(ref) or bool(k.b.copies(ref)),inside=around and dict(item=around,name=k.b.name(around)),suggested=k.suggested,
+                        offering=o and dict(record=o["record"],name=o["name"],service=o["service"],service_name=k.b.name(o["service"]) if o["service"] else ""),chosen=bool(k.choices.get(ref,{}).get("offering")),
+                        offers=[] if k.suggested else [dict(record=x["record"],name=x["name"],service_name=k.b.name(x["service"])) for x in k.offers],promises=k.promises(ref,o,k.b.judge(ref)) if o else [])
+
+    @app.post("/backups/keeps")
+    def switch(c:Keeps,user=Depends(identity)):
+        """On: the service gets the two suggested offerings. Off: its offerings are put away, and nothing is forgotten."""
+        allowed(user)
+        with connect() as db:
+            alone(db,user)
+            state = snapshot(db,user.tenant)
+            service_of(state,c.service)
+            mine = [o for o in read(db,user.tenant)[0].values() if o["service"] == c.service]
+            if c.on and not any(o["active"] for o in mine):
+                # What was put away comes back as it was.
+                last = max((o["recorded_at"] for o in mine),default=None)
+                back = [o for o in mine if o["recorded_at"] == last]
+                for o in back or SUGGESTED:
+                    keep(db,user,o.get("record") or uuid4(),o.get("revision",0)+1,dict({f:o[f] for f in ("name","suits",*KINDS)},kind="offering",service=c.service,active=True),"This service keeps copies")
+            elif not c.on:
+                for o in mine:
+                    if o["active"]:
+                        keep(db,user,o["record"],o["revision"]+1,dict({f:o[f] for f in ("name","suits",*KINDS)},kind="offering",service=c.service,active=False),"This service keeps no copies any more")
+        return {"message":"Saved."}
+
+    @app.post("/backups/offering")
+    def offering(c:Offering,user=Depends(identity)):
+        allowed(user)
+        with connect() as db:
+            alone(db,user)
+            state, offers = snapshot(db,user.tenant), read(db,user.tenant)[0]
+            service_of(state,c.service)
+            old = offers.get(str(c.record)) if c.record else None
+            if bool(c.record) != bool(old) or c.revision != (old["revision"] if old else 0) or old and old["service"] != c.service:
+                refuse(409,"This offering changed. Reload before saving.")
+            body = c.model_dump(exclude={"record","revision"})
+            if c.active and not any(body[k] for k in KINDS):
+                refuse(422,"An offering promises at least one thing.")
+            if any(o["active"] and o["service"] == c.service and o["record"] != str(c.record) and o["name"].casefold() == c.name.casefold() for o in offers.values()):
+                refuse(409,"This service has an offering with this name already.")
+            if not c.active and sum(o["active"] and o["service"] == c.service for o in offers.values()) < 2:
+                refuse(422,"This is the last offering. Say instead that the service keeps no copies.")
+            key = c.record or uuid4()
+            keep(db,user,key,c.revision+1,dict(body,kind="offering"),"Changed by a person")
+        return {"record":key}
+
+    @app.post("/backups/answer")
+    def answer(c:Answer,user=Depends(identity)):
+        """What if it is gone for good? The answer is part of the care of the CI, where its plan reads it too."""
+        allowed(user)
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            if c.item not in state["item"] or retired(state,c.item):
+                refuse(422,"Choose a CI that is in use.")
+            now = state["item"][c.item].get("care",{})
+            own = {k:v for k,v in now.get("exceptions",{}).items() if k != "backup"}
+            if c.answer != "never":
+                own["backup"] = dict(value="no" if c.answer == "again" else "yes",reason=c.reason or ANSWERS[c.answer])
+            change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=c.item,reason=c.reason or ANSWERS[c.answer],care=dict(use=now.get("use",""),unique=c.answer == "never",exceptions=own)),None)
+        return {"message":"Saved."}
+
+    def choose_(db, user, item, make):
+        now = read(db,user.tenant)[1].get(item,dict(revision=0,offering="",accepted={}))
+        body = make(dict(kind="choice",item=item,offering=now["offering"],accepted=dict(now["accepted"])))
+        keep(db,user,uuid5(CHOICE,item),now["revision"]+1,body,"Decided by a person")
+
+    @app.post("/backups/choose")
+    def choose(c:Choose,user=Depends(identity)):
+        allowed(user)
+        with connect() as db:
+            alone(db,user)
+            state, offers = snapshot(db,user.tenant), read(db,user.tenant)[0]
+            if c.item not in state["item"] or c.offering and not offers.get(str(c.offering),{}).get("active"):
+                refuse(422,"Choose an offering that is in use.")
+            choose_(db,user,c.item,lambda b:dict(b,offering=str(c.offering or "")))
+        return {"message":"Saved."}
+
+    @app.post("/backups/accept")
+    def accept(c:Accept,user=Depends(identity)):
+        """A person says that a promise is not kept here, and why that is all right."""
+        allowed(user)
+        with connect() as db:
+            alone(db,user)
+            state = snapshot(db,user.tenant)
+            if any(i not in state["item"] for i in c.items):
+                refuse(422,"Choose CIs that are recorded here.")
+            for item in dict.fromkeys(c.items):
+                choose_(db,user,item,lambda b:dict(b,accepted={**{k:v for k,v in b["accepted"].items() if k != c.promise},**({c.promise:c.reason} if c.reason else {})}))
+        return {"message":"Saved."}
+
+    @app.post("/backups/looked")
+    def looked(c:Looked,user=Depends(identity)):
+        """Somebody looked at a copy that no tool shows, and it was there."""
+        if role(user) not in ("administrator","editor","reviewer"):
+            refuse(403,"Reviewer role required")
+        with connect() as db:
+            alone(db,user)
+            old, today = backups.noted(db,user.tenant).get(str(c.record)), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+            if not old or old["revision"] != c.revision:
+                refuse(409,"This copy changed. Reload before saving.")
+            if not today-timedelta(days=366) <= c.looked_on <= today:
+                refuse(422,"Choose the day on which you looked. It cannot be in the future.")
+            keep(db,user,c.record,c.revision+1,dict({k:v for k,v in old.items() if k not in ("record","revision","recorded_at")},looked=c.looked_on.isoformat()),"Somebody looked at it")
+        return {"message":"Saved."}
+
+    @app.post("/backups/pool")
+    def pool(c:Pool,user=Depends(identity)):
+        """A pool of a device becomes a CI and a part of that device, in one step."""
+        allowed(user)
+        with connect() as db:
+            state = snapshot(db,user.tenant)
+            if c.device not in state["item"] or retired(state,c.device) or "Compute" not in parents(state["class"],state["item"][c.device]["category"]):
+                refuse(422,"Choose a device that is in use.")
+            on = state["item"][c.device]["name"]
+            twins = [e["subject"] for e in state["relation"].values() if e["active"] and e["name"] == "part-of" and e["target"] == c.device]
+            if any(state["item"][t]["name"].casefold() == c.name.casefold() or c.monitored_as and state["item"][t]["fields"].get("monitored_as") == c.monitored_as for t in twins if t in state["item"]):
+                refuse(409,"This pool is recorded already.")
+            fields = {k:v for k,v in dict(disks_may_fail=c.may_fail,monitored_as=c.monitored_as or None).items() if v is not None}
+            made = change(db,user,state,Change(revision=state["revision"],kind="item",name=c.name,category="Storage pool",reason=f"Holds data in {on}",fields=fields),None)
+            state = snapshot(db,user.tenant)
+            change(db,user,state,Change(revision=state["revision"],kind="relation",subject=made["ref"],name="part of",target=c.device,reason="A pool belongs to its device"),None)
+        return {"item":made["ref"]}

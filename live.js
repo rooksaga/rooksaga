@@ -20,9 +20,20 @@ async function drivesOf(box,id){
    if(rest.length){const more=add(box,'details');add(more,'summary',rest.length+(rest.length===1?' folder':' folders')+' with an internal name');const list=add(more,'ul','','drives');for(const r of rest)line(list,r)}
   }
   add(box,'small',t.title+' · read '+date(t.at))
+  const spaces=t.rows.filter(r=>r.group==='space');if(spaces.length&&keepsRecords())button(add(box,'div','','tools'),'Write down a pool',()=>poolOf(box,id,spaces),'quiet')
  }
  const rows=tools.flatMap(t=>t.rows),bad=rows.filter(r=>r.state==='problem'||r.state==='warning').length,disks=rows.filter(r=>r.group==='disk').length,most=Math.max(...rows.filter(r=>r.group==='space'&&r.used!=null).map(r=>r.used))
  return [bad?bad+(bad===1?' needs a look':' need a look'):'',disks?disks+(disks===1?' disk':' disks'):'',most>=0?'up to '+measure.shown('memory_percent',Math.round(most))+' full':'',tools.some(t=>t.old)?'last known':'',rows.length?'':'no answer'].filter(Boolean).join(' · ')
+}
+// A pool that a tool names becomes a CI, so that data can lie on it and somebody can say how many disks may fail.
+function poolOf(box,id,spaces){
+ const panel=sidePanel(box,'Write down a pool',el=>{
+  add(el,'p','A pool is a group of disks that holds data together. It becomes a part of this device.')
+  const choose=(label,options)=>{const s=add(add(el,'label',label),'select');for(const [v,t] of options)add(s,'option',t).value=v;return s}
+  const which=choose('Which one is it?',spaces.map(r=>[r.name,r.name+(r.free!=null?' · '+decimal(r.free)+' free':'')])),name=add(add(el,'label','How do you call it?'),'input');name.maxLength=255;name.placeholder='Pool for the backups'
+  const fail=choose('How many disks may fail before its data is lost?',[['','I do not know'],['0','None'],['1','One'],['2','Two'],['3','Three']]),said=add(el,'p','','bad');said.setAttribute('role','alert')
+  button(add(el,'div','','tools'),'Save',async()=>{try{need([name]);const {item}=await api('/backups/pool',{device:id,name:name.value,monitored_as:which.value,may_fail:fail.value===''?null:+fail.value});show('Inventory','Items',item)}catch(e){said.textContent=e.message}},'primary')
+ });panel.open()
 }
 const DOT={working:'●',warning:'▲',problem:'■',off:'○',noted:'≡',unknown:'?'}
 // What tools reported and what stays the same for a while. It comes from the database, so it is there at once.

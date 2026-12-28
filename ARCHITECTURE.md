@@ -394,15 +394,21 @@ confirmed. After eleven months the assistant looks again, before a person is ask
 
 ## Backups
 
-Three questions are answered from what the tools report: is everything backed up, is there a second copy elsewhere, and
-can something be brought back. `copied.py` asks each tool once an hour for its jobs, its last runs and the copies it holds,
+Backup is a service with offerings. A switch on any service says “This service keeps copies”, and each offering promises up to
+five things: how old the newest copy may be, a copy on another device, one in another place, how long old versions stay, and how
+often a restore is tried. The answer to “What if it is gone for good?” is part of the care of a CI and chooses the offering.
+`offerings.py` compares promise and proof and works out what is left if a file, a device or a place is lost. It stores only what
+people decided, in the same table as the copies that somebody wrote down. What has a copy is protected by the service and never
+depends on it.
+
+`copied.py` asks each tool once an hour for its jobs, its last runs and the copies it holds,
 and keeps only the last answer. `backups.py` works out the rest and stores none of it: whether a backup is too old, why it
-failed, what the copy of a machine takes along, and what one failure would take. For that it follows "runs on" and "part of"
-only. A broken cable takes no data with it, so "depends on" does not count here, and a backup never takes part in the impact
+failed, what the copy of a machine takes along, and what one failure would take. For that it follows "runs on", "stored
+on" and "part of" only. A broken cable takes no data with it, so "depends on" does not count here, and a backup never takes part in the impact
 calculation.
 
-A person adds only what no tool can know: that something needs no backup, a copy that no tool shows, and a restore that was
-tried. There are no plans to maintain. Rooksaga makes, checks and deletes no copies.
+A person adds only what no tool can know: what would be lost, a copy that no tool shows and the day on which somebody looked at it, and a restore
+that was tried. There are no plans to maintain. Rooksaga makes, checks and deletes no copies.
 
 ## Autopilot
 

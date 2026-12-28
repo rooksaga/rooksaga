@@ -166,7 +166,7 @@ def snapshot(db, tenant):
     return planned.attach(named.attach(state),planned.read(db,tenant))
 
 
-def carriers(state, key, by=("runs-on","part-of")):
+def carriers(state, key, by=("runs-on","stored-on","part-of")):
     return sorted({e["target"] for e in state["relation"].values() if e["active"] and e["subject"] == key and e["name"] in by})
 
 
@@ -176,7 +176,7 @@ def stands(state):
     from which that is known, and placed what is recorded on the CI itself."""
     items, below = state["item"], {}
     for e in state["relation"].values():
-        if e["active"] and e["name"] in ("runs-on","part-of"):
+        if e["active"] and e["name"] in ("runs-on","stored-on","part-of"):
             below.setdefault((e["subject"],e["name"]),set()).add(e["target"])
     known = {}
 
@@ -190,7 +190,7 @@ def stands(state):
             where = {find(k,seen)[0] for k in on if k not in seen}
             # Two hosts in two places, or one of them unknown: then nothing is said.
             return (where.pop(),on[0]) if len(where) == 1 and "" not in where else ("","")
-        found = next((f for f in (carried("runs-on"),own,carried("part-of")) if f[0]),("",""))
+        found = next((f for f in (carried("runs-on"),carried("stored-on"),own,carried("part-of")) if f[0]),("",""))
         if len(seen) == 1:
             known[key] = found
         return found

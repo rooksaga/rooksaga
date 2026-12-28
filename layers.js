@@ -2,7 +2,7 @@
 // The signs are our own. One stands for a kind of CI, and a kind without a sign takes that of the class above it.
 const SIGNS={Service:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',Delivery:'M3 10h10M9 6l4 4-4 4M16.500 4v12',Software:'M3 4h14v12H3zM3 7.500h14M5.500 5.800h.100',
  'Virtual machine':'M3 4h14v9H3zM7.500 16.500h5M10 13v3.500',Container:'M3 6h14v9H3zM6.500 6v9M10 6v9M13.500 6v9',Compute:'M3 4h14v5H3zM3 11h14v5H3zM6 6.500h.100M6 13.500h.100','Storage system':'M4 5.500c0-3 12-3 12 0v9c0 3-12 3-12 0zM4 5.500c0 3 12 3 12 0M4 10c0 3 12 3 12 0',
- 'Connected device':'M7 3h6v14H7zM9.500 14.500h1','Hardware component':'M6 6h8v8H6zM8 3v3M12 3v3M8 14v3M12 14v3M3 8h3M3 12h3M14 8h3M14 12h3',Network:'M10 4v5M4 13h12M4 13v3.500M16 13v3.500M10 9v4M7.500 4h5'}
+ 'Connected device':'M7 3h6v14H7zM9.500 14.500h1','Storage pool':'M4 6c0-2.500 12-2.500 12 0v8c0 2.500-12 2.500-12 0zM4 6c0 2.500 12 2.500 12 0','Data set':'M5 3h7l3 3v11H5zM12 3v3h3M7.500 9h5M7.500 11.500h5M7.500 14h3','Hardware component':'M6 6h8v8H6zM8 3v3M12 3v3M8 14v3M12 14v3M3 8h3M3 12h3M14 8h3M14 12h3',Network:'M10 4v5M4 13h12M4 13v3.500M16 13v3.500M10 9v4M7.500 4h5'}
 const signOf=(g,key)=>{const line=g.nodes[key]?.line||[];return SIGNS[line.find(x=>SIGNS[x])]||SIGNS.Compute}
 
 // A small sign with its words. Only the counts of a box stand without them, and a pointer, the keyboard and a screen reader get the words there.

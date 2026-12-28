@@ -51,7 +51,7 @@ def machines(store, space, rows):
             checks = sorted((int(r["backup-time"]),r["verification"].get("state")) for r in names[name] if isinstance(r.get("verification"),dict))
             gaps = [b-a for a,b in zip(at[-RECENT:],at[-RECENT:][1:])] if len(at) > 2 else []
             found.append(dict(copy="/".join((store,space,kind,number,name)),store=store+("/"+space if space else ""),guest_type=KINDS[kind],number=number if KINDS[kind] else "",name=name if KINDS[kind] else number,
-                              last=moment(at[-1]),count=len(at),every=max(1,round(median(gaps)/3600)) if gaps else None,
+                              last=moment(at[-1]),first=moment(at[0]),count=len(at),every=max(1,round(median(gaps)/3600)) if gaps else None,
                               checked=dict(copy=moment(checks[-1][0]),worked=checks[-1][1] == "ok") if checks else None))
     return found
 

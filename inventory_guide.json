@@ -25,6 +25,16 @@
       "Choose it when several workloads rely on the same storage or when you need to plan capacity or recovery. Keep free space as a measurement.",
       "The Sky Archive storage appliance holds the club’s original telescope images."
     ],
+    "Storage pool": [
+      "Disks of one device that hold data together.",
+      "Choose it when a device has more than one group of disks, or when it matters how many disks may break. It is part of the device. Two pools in one device are still lost together with it.",
+      "The storage in the dome has two pools: four slow disks for the archive, of which one may break, and one fast disk for new pictures."
+    ],
+    "Data set": [
+      "Data that people keep and that has a worth of its own.",
+      "Choose it for photos, documents or recordings that must not get lost, wherever they lie. Connect it with stored on. The data of one application comes along with that application and needs no record.",
+      "The star photos of thirty years lie on the fast pool in the dome."
+    ],
     "Connected device": [
       "A device on the network that does a single job.",
       "Choose it for a camera, a remote control box or a protocol gateway, such as a bridge from Zigbee to the network, and note which kind it is. What sits behind a gateway depends on it. A computer that runs programs of its own is a Host. A device that passes on the traffic of others is a Network device.",
@@ -126,7 +136,7 @@
       "depends-on": "yes",
       "runs-on": "yes",
       "routes-to": "unclear",
-      "part-of": "unclear",
+      "part-of": "unclear", "stored-on": "yes",
       "supports": "no",
       "monitors": "no"
     },
@@ -194,6 +204,11 @@
       "The first CI checks the health or behavior of the second.",
       "Start with the observing system or check. Select the CI it tests. Monitoring gives no evidence of hosting or responsibility.",
       "Observatory health check → monitors → Gallery endpoint. The check requests the gallery page every five minutes."
+    ],
+    "stored on": [
+      "The first CI lies on the second as data.",
+      "Start with the data and select the pool, storage or machine that holds it. If that is lost, the data is lost unless there is a copy. Where a copy lies is no connection. Write it down as a copy.",
+      "Star photos → stored on → Fast pool. Without the pool nobody can open them."
     ],
     "part of": [
       "The first CI is a constituent of a larger whole.",

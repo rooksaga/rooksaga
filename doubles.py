@@ -18,7 +18,7 @@ SURE = {"serial":"serial number","MAC":"MAC address","uuid":"uuid"}
 # Words that only join a name with its place, as in "Mail on north-box".
 JOINS = {"on","at","in","the","auf","på"}
 # Parts and offerings may share a name with what they belong to.
-NOT = {"Hardware component","Software component","Capability","service-offering","Proxy route","DNS record","Endpoint","IP address","Certificate"}
+NOT = {"Hardware component","Software component","Capability","Storage pool","service-offering","Proxy route","DNS record","Endpoint","IP address","Certificate"}
 MOST = 50
 # So many pairs of assistants may wait. More would be a pile and no help.
 HINTS = 10
