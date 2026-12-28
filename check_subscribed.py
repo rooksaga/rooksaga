@@ -44,7 +44,7 @@ class Provider(BaseHTTPRequestHandler):
             if sent.get("code" if first else "refresh_token") != [code if first else lasting]: return say(200,dict(error="invalid_code"))
             return say(200,dict(access_token="open",expires_in=3600,api_domain="https://elsewhere.example.org")|(dict(refresh_token=lasting) if first else {}))
         if self.headers.get("authorization") != "Zoho-oauthtoken open": return say(401,dict(data=dict(errorCode="INVALID_OAUTHTOKEN")))
-        status, body = now["plan" if self.path.endswith("/api/organization/4711/subscriptionInfo") and kind == "mailadmin" else "domains"]
+        status, body = now["plan" if self.path.endswith("/api/organization/4711004711/subscriptionInfo") and kind == "mailadmin" else "domains"]
         if self.path.endswith("/domains") and status == 200 and isinstance(body,list): body = dict(domainVO=body)
         return say(status,body if isinstance(body,bytes) else dict(status=dict(code=status,description=person),data=body))
     do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = any
@@ -70,7 +70,7 @@ def call(method, path, body=None, status=200, by="guide"):
 
 mine = lambda:next(a for a in call("GET","/apps")["apps"] if a["id"] == "zohomail")
 store = lambda path,status=200,**body:call("POST","/apps/zohomail/"+path,dict(revision=mine()["revision"],**body),status)
-FORM = dict(endpoint="https://mail.zoho.eu/zm/#mail/folder/inbox",cluster="club",organization="4711",client="1000.CLIENT01",secret=secret,code=code)
+FORM = dict(endpoint="https://mail.zoho.eu/zm/#mail/folder/inbox",cluster="club",organization="4711004711",client="1000.CLIENT01",secret=secret,code=code)
 join = lambda status=200,**v:store("connect",status,**(FORM|v))
 read = lambda:subscribed.refresh(connect,tenant,force=True)
 def save(kind="item", **body):
@@ -80,14 +80,14 @@ def many(table):
 
 # Only addresses of Zoho are accepted, and what is asked does not depend on what a person typed. Every data centre has its own.
 store("install")
-for bad in (dict(endpoint="https://mail.zoho.eu.example.org"),dict(endpoint="https://example.org/mail.zoho.eu"),dict(endpoint="https://notzoho.eu"),dict(organization="4711/x"),dict(client="a b c d e f g h"),dict(code=""),dict(cluster="Not Good")):
+for bad in (dict(endpoint="https://mail.zoho.eu.example.org"),dict(endpoint="https://example.org/mail.zoho.eu"),dict(endpoint="https://notzoho.eu"),dict(organization="4711004711/x"),dict(client="a b c d e f g h"),dict(code=""),dict(cluster="Not Good")):
     assert "https://mail.zoho.eu" in join(422,**bad)["detail"]
-assert not asked and zohomail.validate(dict(FORM,endpoint="https://mail.zoho.com.au"))["centre"] == "zoho.com.au" and zohomail.validate(FORM)["endpoint"] == "https://mail.zoho.eu/organization/4711"
+assert not asked and zohomail.validate(dict(FORM,endpoint="https://mail.zoho.com.au"))["centre"] == "zoho.com.au" and zohomail.validate(FORM)["endpoint"] == "https://mail.zoho.eu/organization/4711004711"
 # Every failure is one sentence, nothing is saved, and nothing that was sent or answered is repeated.
 for how,says in ((dict(secret="t"*20),"does not know this client"),(dict(code="1000.usedupalready"),"only once"),(dict(token=dict(error="something")),"only once"),(dict(token=dict(access_token="open")),"under Self Client"),
                  (dict(plan=DENIED,domains=DENIED),"ZohoMail.organization.domains.READ"),(dict(plan=(404,{}),domains=(500,b"<html>")),"enter it by hand"),(dict(plan=(200,b"<html>"),domains=(200,dict(other=1))),"another way than it documents")):
     kept = dict(now); now.update({k:v for k,v in how.items() if k in now}); said = join(502,**{k:v for k,v in how.items() if k not in now})["detail"]; now.update(kept)
-    assert says in said and not any(x in said for x in (secret,code,lasting,person,"127.0.0.1","4711")), said
+    assert says in said and not any(x in said for x in (secret,code,lasting,person,"127.0.0.1","4711004711")), said
 assert zohomail.connections() == {} and not mine()["enabled"] and many("provider_reading") == 0
 
 # One reading works and one is not allowed. The answer names both, the missing permission, and nothing that Zoho wrote.
@@ -95,7 +95,7 @@ now["domains"] = DENIED; said = join()["message"]
 assert "Licences and end date: works." in said and "Mail domains: Not allowed." in said and "scope ZohoMail.organization.domains.READ" in said and person not in said, said
 assert {m for m,p,_ in asked if "/accounts/" not in p} == {"GET"} and all("secret" not in p and lasting not in p and code not in p for _,p,_ in asked), "nothing secret stands in an address"
 saved = zohomail.config("club"); assert "code" not in saved and saved["token"] == lasting and lasting not in str(saved) and secret not in str(saved)
-assert code not in json.dumps(mine()) and lasting not in json.dumps(mine()) and "4711" not in json.dumps(call("GET","/apps",by="visitor"))
+assert code not in json.dumps(mine()) and lasting not in json.dumps(mine()) and "4711004711" not in json.dumps(call("GET","/apps",by="visitor"))
 tokens = lambda:sum("/accounts/" in p for _,p,_ in asked)
 n = tokens(); read(); read(); assert tokens() == n, "an access is used for as long as it is valid"
 
@@ -149,11 +149,11 @@ store("connection",cluster="club",action="pause"); n = len(asked); read(); asser
 store("connection",cluster="club",action="resume"); assert "Licences and end date: works." in zohomail.test_connection({})
 # Another organization under the same short name has numbers of its own, and belongs to no contract yet.
 real = zohomail.connections
-with patch.object(zohomail,"connections",lambda:{"club":dict(real()["club"],endpoint="https://mail.zoho.eu/organization/4712")}): assert page()["accounts"]["said"] == [] and len(page()["accounts"]["free"]) == 1
+with patch.object(zohomail,"connections",lambda:{"club":dict(real()["club"],endpoint="https://mail.zoho.eu/organization/4711004712")}): assert page()["accounts"]["said"] == [] and len(page()["accounts"]["free"]) == 1
 pays(on=False); assert page()["accounts"]["said"] == []; pays()
 # Nothing of a person and no secret is kept anywhere. After removing it, nothing is shown and the access is gone.
 with connect() as db: everything = json.dumps([db.execute(f"SELECT to_jsonb(x) AS b FROM {t} x WHERE tenant=%s",(tenant,)).fetchall() for t in ("provider_reading","provider_contract","ci_fact","task_answer","integration_event")],default=str)
-for never in (person,"quince@example.org",secret,code,lasting,"4711","STARS"): assert never not in everything and not any(never in line for line in lines), never
+for never in (person,"quince@example.org",secret,code,lasting,"4711004711","STARS"): assert never not in everything and not any(never in line for line in lines), never
 store("connection",cluster="club",action="disconnect"); assert zohomail.connections() == {} and page().get("accounts") is None and not tasks()
 assert "price" in " ".join(zohomail.manifest["about"]["never"]).lower() and all(w in json.dumps(zohomail.manifest) for w in ("Self Client","ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ"))
 server.shutdown(); print("PASS subscribed")
