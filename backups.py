@@ -25,6 +25,7 @@ CARRIES = {"runs-on","part-of","stored-on"}
 LOOK = "failed", "late", "gap", "left out", "weak"
 OLD_TEST = 365
 SAME_PLACE, ONE_FAILURE, NONE_KNOWN = "The original and every copy are in the same place.", "One failure takes everything:", "No backup of this is known, and it should have one."
+ON_PURPOSE = "No backup, on purpose: "
 
 
 def refuse(status, text):
@@ -289,7 +290,7 @@ class Backups:
             said.append((level,text))
         if need == "no" and why and (not good or late or bad or not jobs):
             status = "on purpose"
-            say("note","No backup, on purpose: "+why)
+            say("note",ON_PURPOSE+why)
         elif left and not jobs and (late or not good) and not self.hand.get(key):
             status = "left out" if need == "yes" or good else "not needed"
             say("gap" if status == "left out" else "note",f"{left[0]['title']} leaves it out."+(" Is that on purpose?" if status == "left out" else ""))

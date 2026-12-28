@@ -601,10 +601,10 @@ def register_offerings(app, identity, connect):
             o, j = k.offering(ref), k.b.judge(ref)
             first = k.verdict(ref,j)
             # Nothing is missing where somebody decided that it goes without.
-            if level == "again" and not j["copies"]:
-                first = [dict(kind="",text="Goes without a copy, on purpose",why="")]
+            if level == "again":
+                first = [dict(v,kind="") for v in first] if j["copies"] else [dict(kind="",text="Goes without a copy, on purpose",why="")]
             # What the two sentences say already is not said twice.
-            twice = lambda text:text == backups.SAME_PLACE or text.startswith(backups.ONE_FAILURE) or "damaged copy" in text or not j["copies"] and text == backups.NONE_KNOWN
+            twice = lambda text:text == backups.SAME_PLACE or text.startswith(backups.ONE_FAILURE) or "damaged copy" in text or not j["copies"] and text == backups.NONE_KNOWN or level == "again" and text.startswith(backups.ON_PURPOSE)
             around = k.b.inside(ref) if "Software" in k.b.kinds(ref) else None
             return dict(manager=full(user),answers=ANSWERS,answer=k.own(ref),level=level,answered=said,because=by and k.b.name(by),ask=k.b.holds(ref) or bool(k.b.copies(ref)),inside=around and dict(item=around,name=k.b.name(around)),suggested=k.suggested,
                         offering=o and dict(record=o["record"],name=o["name"],service=o["service"],service_name=k.b.name(o["service"]) if o["service"] else ""),chosen=bool(k.choices.get(ref,{}).get("offering")),

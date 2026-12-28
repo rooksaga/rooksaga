@@ -123,7 +123,7 @@ assert head().startswith("If Dome is lost, Archive is lost, against the promise"
 # The most important thing on a machine decides for the machine.
 book = save("item",name="Night book",category="Application instance"); link(book,"runs on",lab); answer(book,"never"); d = left(); assert next(i for i in of("Lab",d)["items"] if i["name"] == "Lab")["because"] == "Night book" and of("Lab",d)["offering"] == away["record"]
 card = call("GET","/backups/promises/"+book,by="visitor"); assert card["inside"]["name"] == "Lab" and not card["manager"]
-answer(book,"work"); answer(lab,"again",reason="It is built again in ten minutes"); d = left(); assert any(s["name"] == "Lab" and "ten minutes" in s["says"] for s in d["spare"]) or of("Lab",d)["offering"] == standard["record"]
+answer(book,"work"); answer(lab,"again",reason="It is built again in ten minutes"); assert not [v for v in call("GET","/backups/promises/"+lab)["verdict"] if v["kind"]]; d = left(); assert any(s["name"] == "Lab" and "ten minutes" in s["says"] for s in d["spare"]) or of("Lab",d)["offering"] == standard["record"]
 # The tool was not asked for days: nobody can say. It was asked and holds only an old copy: not kept.
 held(store,age=24*20,asked=24*19); assert status("Gallery","hours") == "unknown"
 held(store,age=24*20); assert status("Gallery","hours") == "broken" and fate("Gallery","own") == "back"

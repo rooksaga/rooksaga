@@ -104,10 +104,11 @@ async function backupCard(box,id,name,done){
   if(d.manager){add(box,'h4','What if it is gone for good?');goneFor(box,d.answers,d.answer,answer=>({item:id,answer}),name).addEventListener('answered',()=>done('Saved.'))}
   else if(d.answered)add(box,'p','If it is gone for good: '+d.answers[d.level])
   if(d.because)add(box,'p','“'+d.answers[d.level]+'”, because of '+d.because+'.')
+  if(d.level==='again'&&c.copies.length)add(box,'p','No copy is promised, on purpose.')
   if(!d.offering&&!d.answered)add(box,'p','No promise yet. '+(d.manager?'Your answer decides what is promised.':'Nobody answered this question.'))
   if(d.offering&&d.suggested){add(box,'p','“'+d.offering.name+'” would fit. No service keeps this promise yet.');if(d.manager)button(last,'Set up the backup service',()=>show('Inventory','Backups'))}
   else if(d.offering){
-   add(box,'h4',d.offering.service_name+' promises “'+d.offering.name+'”');proofTable(box,d.promises.map(p=>['kept','seen'].includes(p.status)?{...p,says:'',at:null,who:''}:p))
+   add(box,'h4',d.offering.service_name+' promises “'+d.offering.name+'”');proofTable(box,d.promises.map(p=>['kept','seen'].includes(p.status)||d.verdict.some(v=>v.why===p.says+'.')?{...p,says:'',at:null,who:''}:p))
    if(d.offers.length>2||d.chosen){const el=add(add(box,'label','Offering'),'select');add(el,'option','The one that fits the answer').value='';for(const o of d.offers)add(el,'option',o.service_name+' · '+o.name).value=o.record;el.value=d.chosen?d.offering.record:'';el.disabled=!d.manager;el.onchange=async()=>{try{await api('/backups/choose',{item:id,offering:el.value||null});done('Saved.')}catch(e){add(box,'p',e.message,'bad')}}}
    button(last,'Everything that this service protects',()=>show('Inventory','Services',d.offering.service))
   }
@@ -119,7 +120,7 @@ async function backupCard(box,id,name,done){
  }else add(box,'p',text,cls)
  if(d.manager&&c.status!=='not needed'&&!last.textContent.includes('Set up'))button(last,'All backups',()=>show('Inventory','Backups'))
  if(last.children.length)box.append(last)
- return c.good&&['ok','waiting'].includes(c.status)?'Last backup '+date(c.good):text
+ return c.good&&['ok','waiting','on purpose'].includes(c.status)?'Last backup '+date(c.good):text
 }
 // The service that was switched on a moment ago. Its page says so once.
 let backupStarted=''
