@@ -212,6 +212,21 @@ def for_agent(who, ref):
     return dict(who=who.names(ref) or None,note="Who may use it, not who does. "+("Read from the sign-in or written down by a person." if who.names(ref) else "Nobody wrote it down yet."))
 
 
+def keep(db, user, state, ref, everyone, groups, revision):
+    """Saves the answer of a person, from the page or from a suggestion that they accepted. revision: the answer that they saw."""
+    if everyone and groups:
+        raise HTTPException(422,"Choose groups, or everyone.")
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('may_use'))",(user.tenant,))
+    who = Who(db,user.tenant,state)
+    if not who.is_service(ref):
+        raise HTTPException(422,"Choose a business service that is in use.")
+    if who.of(ref)["revision"] != revision:
+        raise HTTPException(409,"Somebody changed it meanwhile. Look at it again.")
+    if any((e := who.entries.get(g)) is None or e["kind"] != "group" or not e["active"] for g in groups):
+        raise HTTPException(422,"Choose active groups from the list.")
+    db.execute("INSERT INTO may_use(tenant,item,everyone,parties,actor) VALUES (%s,%s,%s,%s::uuid[],%s)",(user.tenant,ref,everyone,groups,user.subject))
+
+
 class Said(BaseModel):
     model_config = ConfigDict(extra="forbid")
     everyone: bool = False
@@ -246,19 +261,8 @@ def register_entitled(app, identity, connect):
         """A person writes it down where no sign-in says it. An empty answer takes it back."""
         if not manager(user):
             raise HTTPException(403,"Administrator required")
-        groups = list(dict.fromkeys(map(str,s.groups)))
-        if s.everyone and groups:
-            raise HTTPException(422,"Choose groups, or everyone.")
         with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('may_use'))",(user.tenant,))
-            who = Who(db,user.tenant,snapshot(db,user.tenant))
-            if not who.is_service(ref):
-                raise HTTPException(422,"Choose a business service that is in use.")
-            if who.of(ref)["revision"] != s.revision:
-                raise HTTPException(409,"Somebody changed it meanwhile. Look at it again.")
-            if any((e := who.entries.get(g)) is None or e["kind"] != "group" or not e["active"] for g in groups):
-                raise HTTPException(422,"Choose active groups from the list.")
-            db.execute("INSERT INTO may_use(tenant,item,everyone,parties,actor) VALUES (%s,%s,%s,%s::uuid[],%s)",(user.tenant,ref,s.everyone,groups,user.subject))
+            keep(db,user,snapshot(db,user.tenant),ref,s.everyone,list(dict.fromkeys(map(str,s.groups))),s.revision)
         return {"message":"Saved."}
 
     for key in sources():

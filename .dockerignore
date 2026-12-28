@@ -201,6 +201,7 @@
 !storage.py
 !known_accounts.py
 !entitled.py
+!mayuse.py
 !entitled.js
 !073.sql
 !074.sql
