@@ -5,6 +5,7 @@ tool can know: that something goes without a backup on purpose, a copy that no t
 Rooksaga itself copies and deletes nothing."""
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException
@@ -19,7 +20,7 @@ from auth import role
 from inventory import parents, resolve, retired, snapshot
 
 # If the second one is lost, the first one is lost too. A cable or a network takes no data with it.
-CARRIES = {"runs-on","part-of"}
+CARRIES = {"runs-on","part-of","stored-on"}
 # What somebody should look at, the worst first. "weak" has a copy, but not one to rely on.
 LOOK = "failed", "late", "gap", "left out", "weak"
 OLD_TEST = 365
@@ -40,6 +41,8 @@ class Copy(Strict):
     target: str = Field(min_length=1,max_length=64)
     store: str = Field(min_length=1,max_length=64)
     hours: int = Field(ge=1,le=24*366)
+    # Whether it still holds what was deleted at the original. Empty: nobody knows.
+    versions: Literal["","yes","no"] = ""
     active: bool = True
 
 
@@ -84,6 +87,10 @@ def some(names):
     return ", ".join(names[:5])+(f" and {len(names)-5} more" if len(names) > 5 else "")
 
 
+def mark(value):
+    return sha256(repr(value).encode()).hexdigest()[:32]
+
+
 def upper(text):
     return text[:1].upper()+text[1:]
 
@@ -92,12 +99,14 @@ class Backups:
     """Everything about backups for one state of the inventory. Nothing here asks a tool."""
     def __init__(self, db, tenant, state):
         self.state, self.seen, self.keep = state, Seen(db,tenant,state), lasting(db,tenant)
-        self.up, self.runs_on = {}, {}
+        self.up, self.runs_on, self.lies_on = {}, {}, {}
         for e in state["relation"].values():
             if e["active"] and e["name"] in CARRIES:
                 self.up.setdefault(e["subject"],set()).add(e["target"])
                 if e["name"] == "runs-on":
                     self.runs_on.setdefault(e["subject"],set()).add(e["target"])
+                if e["name"] == "stored-on":
+                    self.lies_on.setdefault(e["subject"],set()).add(e["target"])
         self.hand = {}
         for h in noted(db,tenant).values():
             if self.usable(h["target"]) and self.usable(h["store"]):
@@ -201,15 +210,26 @@ class Backups:
         return bool(one and two) and (one in there or two in here)
 
     def inside(self, key):
-        """The machine that a program runs on. Whoever copies the machine copies the program too."""
+        """The machine that a program runs on, or that data lies on. Whoever copies the machine copies both too."""
         seen = set()
-        while key not in seen and "Software" in self.kinds(key):
+        while key not in seen and {"Software","Data set"} & self.kinds(key):
             seen.add(key)
-            on = [t for t in sorted(self.runs_on.get(key,())) if self.usable(t)]
+            on = [t for t in sorted((self.runs_on if "Software" in self.kinds(key) else self.lies_on).get(key,())) if self.usable(t)]
             if len(on) != 1:
                 return None
             key = on[0]
         return key if seen and key not in seen else None
+
+    def below(self, key):
+        """What data lies on: the pool, and the device of the pool. Whoever copies one of them copies the data too."""
+        found, queue = [], [key] if "Data set" in self.kinds(key) else []
+        while queue:
+            at = queue.pop(0)
+            for on in sorted(self.lies_on.get(at,()) if at == key else self.up.get(at,set())-self.runs_on.get(at,set())):
+                if self.usable(on) and on not in found:
+                    found.append(on)
+                    queue.append(on)
+        return found
 
     def needs(self, key):
         """yes, optional or no by the care plan, and the reason if somebody decided otherwise."""
@@ -229,15 +249,16 @@ class Backups:
             s = c["server"]
             at = (s["source"],s["connection"])
             if at not in found or found[at]["at"] < c["last"]:
-                found[at] = dict(store=s["item"] if s["item"] and self.usable(s["item"]) else None,name=s["title"],at=c["last"],by="tool",hours=c["every"])
+                found[at] = dict(store=s["item"] if s["item"] and self.usable(s["item"]) else None,name=s["title"],at=c["last"],by="tool",hours=c["every"],first=datetime.fromisoformat(c["first"]) if c.get("first") else None)
         if not found and any(r["worked"] for r in self.ran.get(key,())):
             job = next(iter(self.taken.get(key,())),None)
             found[""] = dict(store=job and job["store"],name=job["place"] if job else "A place that nobody named",at=next(r["at"] for r in self.ran[key] if r["worked"]),by="tool",hours=job and job["hours"])
-        rows = [*found.values(),*(dict(store=h["store"],name="",at=None,by="person",hours=h["hours"],record=h["record"]) for h in self.hand.get(key,()))]
+        written = lambda h,**more:dict(store=h["store"],name="",at=None,by="person",hours=h["hours"],record=h["record"],revision=h["revision"],looked=h.get("looked",""),versions=h.get("versions",""),**more)
+        rows = [*found.values(),*(written(h) for k in (key,*self.below(key)) for h in self.hand.get(k,()))]
         # The same place is copied again somewhere else.
         for c in list(rows):
             if c["store"]:
-                rows += [dict(store=h["store"],name="",at=None,by="person",hours=h["hours"],record=h["record"],again=self.name(h["target"])) for h in self.again(c["store"]) if h["store"] != key]
+                rows += [written(h,again=self.name(h["target"])) for h in self.again(c["store"]) if h["store"] != key and h["record"] not in {r.get("record") for r in rows}]
         return [dict(c,name=self.name(c["store"]) if c["store"] else c["name"],again=c.get("again","")) for c in rows]
 
     def again(self, store):
@@ -304,7 +325,7 @@ class Backups:
             elif all(self.together(key,c["store"]) for c in direct):
                 say("note","The original and every copy are in the same place.")
         tried = next((t for t in self.tries if t["item"] == key),None)
-        return dict(status=status,need=need,said=sorted(said,key=lambda s:s[0] != "gap"),copies=direct,good=good,real=real,when=jobs[0]["when"] if jobs else "",inside=None,
+        return dict(status=status,need=need,said=sorted(said,key=lambda s:s[0] != "gap"),copies=direct,good=good,asked=asked,real=real,when=jobs[0]["when"] if jobs else "",inside=None,
                     tried=tried and dict(on=tried["tested_on"],worked=tried["worked"],minutes=tried["minutes"],note=tried["note"]))
 
     def lines(self):
@@ -332,14 +353,13 @@ class Backups:
         found = []
         for (store,name),n in sorted(count.items(),key=lambda x:(-x[1],x[0][1],x[0][0] or "")):
             base = self.falls_with(store) if store else set()
-            again = [dict(record=h["record"],revision=h["revision"],target=h["target"],store=h["store"],name=self.name(h["store"]),of=self.name(h["target"]),hours=h["hours"],every=often(h["hours"]),apart=not base & self.falls_with(h["store"]),
+            again = [dict(record=h["record"],revision=h["revision"],versions=h.get("versions",""),looked=h.get("looked",""),target=h["target"],store=h["store"],name=self.name(h["store"]),of=self.name(h["target"]),hours=h["hours"],every=often(h["hours"]),apart=not base & self.falls_with(h["store"]),
                           together=self.together(store,h["store"]) or self.together(h["target"],h["store"])) for h in (self.again(store) if store else ())]
             found.append(dict(item=store,name=self.name(store) if store else name,count=n,on=[dict(item=k,name=self.name(k)) for k in sorted(self.runs_on.get(store,()),key=self.name) if self.usable(k)],again=again,second=any(a["apart"] for a in again)))
         return found
 
     def tasks(self):
         """(key, version, title, ask, since, CI whose people look at it). One task for one trouble, however many machines it takes."""
-        mark = lambda v:sha256(repr(v).encode()).hexdigest()[:32]
         store = next((j["store"] for j in self.jobs if j["store"]),None)
         for d in self.down:
             yield (f"copied:run:{d['source']}:{d['connection']}:{d['node']}",d["since"].isoformat(),"The backups do not work",self.trouble(d),d["since"],store)
@@ -380,7 +400,7 @@ def for_agent(db, tenant, state, key):
 
 
 def register_backups(app, identity, connect):
-    from integrations import manager
+    from integrations import full
 
     def look(db, user):
         state = snapshot(db,user.tenant)
@@ -388,7 +408,7 @@ def register_backups(app, identity, connect):
         return Backups(db,user.tenant,state)
 
     def allowed(user):
-        if not manager(user):
+        if not full(user):
             refuse(403,"Administrator required")
 
     @app.get("/backups.js")
@@ -399,14 +419,14 @@ def register_backups(app, identity, connect):
     def show(user=Depends(identity)):
         with connect() as db:
             b, today = look(db,user), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
-        lines, seen, boss = b.lines(), b.seen, manager(user)
+        lines, seen, boss = b.lines(), b.seen, full(user)
         rows = [dict(item=k,name=b.name(k),status=j["status"],says=j["said"][0][1] if j["said"] else "",at=j["good"],checked=(j["real"] or {}).get("checked"),stores=sorted({c["name"] for c in j["copies"]})) for k,j in lines.items()]
         return dict(manager=boss,can_test=role(user) in ("administrator","editor","reviewer"),items=sorted(rows,key=lambda r:(LOOK.index(r["status"]) if r["status"] in LOOK else 9,r["name"].casefold(),r["item"])),
                     down=[dict(title=d["title"],text=b.trouble(d),since=d["since"],more=d["all"] and d["count"] > 1) for d in b.down],
                     jobs=[dict(title=j["title"],server=j["server"],on=j["on"],when=j["when"],count=len(j["has"]),everything=j["everything"],without=[g["name"] for g in j["without"]] if boss else [],
                                unknown=[g["name"] for g in j["has"] if not b.belongs(g["ref"])] if boss else [],note=j["note"],place=b.name(j["store"]) if j["store"] else j["place"],read_at=j["read_at"]) for j in b.jobs],
                     places=b.places(lines),tests=b.tested(today),
-                    noted=[dict(record=h["record"],revision=h["revision"],target=h["target"],store=h["store"],hours=h["hours"],of=b.name(h["target"]),name=b.name(h["store"]),every=often(h["hours"])) for hs in b.hand.values() for h in hs],
+                    noted=[dict(record=h["record"],revision=h["revision"],target=h["target"],store=h["store"],hours=h["hours"],versions=h.get("versions",""),looked=h.get("looked",""),of=b.name(h["target"]),name=b.name(h["store"]),every=often(h["hours"])) for hs in b.hand.values() for h in hs],
                     # What an administrator can still connect, allow or answer.
                     offers=[dict(id=k,name=a.manifest["name"]) for k,a in {**copied.sources(),**copied.sources(copied.RUNS)}.items()] if boss and not seen.servers and not b.asked_runs else [],
                     closed=b.closed if boss else [],servers=[{k:s[k] for k in ("source","connection","title","item","read_at","problem","paused","count")} for s in seen.servers],
@@ -420,7 +440,7 @@ def register_backups(app, identity, connect):
         if ref not in b.state["item"]:
             refuse(404,"Unknown CI")
         j = b.judge(ref)
-        return dict(j,said=[dict(level=l,text=t) for l,t in j["said"]],copies=[{k:c[k] for k in ("store","name","at","by","again")} | dict(every=often(c["hours"]) if c["hours"] else "") for c in j["copies"]],manager=manager(user))
+        return dict(j,said=[dict(level=l,text=t) for l,t in j["said"]],copies=[{k:c[k] for k in ("store","name","at","by","again")} | dict(every=often(c["hours"]) if c["hours"] else "") for c in j["copies"]],manager=full(user))
 
     @app.post("/backups/ask")
     def ask(user=Depends(identity)):
@@ -449,7 +469,7 @@ def register_backups(app, identity, connect):
                     refuse(409,"This copy is written down already. Change that one.")
             key = c.record or uuid4()
             db.execute("INSERT INTO backup_revision(tenant,record,revision,body,reason,actor) VALUES (%s,%s,%s,%s,%s,%s)",
-                       (user.tenant,key,c.revision+1,Jsonb(dict(by_hand=True,target=c.target,store=c.store,hours=c.hours,active=c.active)),"Written down by a person",user.subject))
+                       (user.tenant,key,c.revision+1,Jsonb(dict(by_hand=True,target=c.target,store=c.store,hours=c.hours,versions=c.versions,looked=old.get("looked","") if old and (old["target"],old["store"]) == (c.target,c.store) else "",active=c.active)),"Written down by a person",user.subject))
         return {"record":key}
 
     @app.post("/backups/belongs")

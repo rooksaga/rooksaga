@@ -24,6 +24,7 @@ import written
 from reconcile import WRITTEN
 import owned
 import backups
+import offerings
 import editing
 import handover
 import lessons
@@ -389,7 +390,8 @@ def found(db, tenant, user):
         task("lookup",max(r["seen"] for r in answers),"lookup","How long devices get updates",f"An assistant found {'an answer' if n == 1 else f'{n} answers'}. One look each is enough.",
              clock.day_of(min(r["since"] for r in answers)),None,"Only an administrator changes assets",count=n,page="Assets")
 
-    for key,version,title,ask,since,item in backups.Backups(db,tenant,state).tasks():
+    copies = backups.Backups(db,tenant,state)
+    for key,version,title,ask,since,item in (*copies.tasks(),*offerings.Kept(db,tenant,copies).tasks()):
         party, why = finder.facts(item) if item else (None,"Nobody said which CI holds the backups")
         task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
 

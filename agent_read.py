@@ -152,7 +152,7 @@ def item(db, tenant, key):
         unknown.append(old)
     unknown += [f"Sources disagree about {f['label']}" for f in facts if f["conflict"]]
     life = row.get("life",{})
-    import backups
+    import offerings
     import dots
     import planned
     import ends
@@ -168,7 +168,7 @@ def item(db, tenant, key):
                            reason=life.get("reason"),look_again_on=life.get("until")),
                 used_for=care.USES[use]["label"] if use else None,
                 care={p["part"]:dict(value=care.WORDS[p["value"]],reason=p["reason"] or None) for p in care.plan(row,any(k["key"] == "loss" and k["value"] == "yes" for k in told["known"]),care.holds(parents(state["class"],row["category"])))},
-                copies=backups.for_agent(db,tenant,state,key),
+                copies=offerings.for_agent(db,tenant,state,key),
                 earlier_outages=outages.for_agent(db,tenant,state,key),
                 tools_report=[dict(name=f["attribute"],label=LIST[f["attribute"]]["label"],value=f["value"],source=f["source"],how=f["how"],last_seen=f["last_seen"],
                                    **({"note":f["note"]} if f["note"] else {}),**({"not_seen_now":True} if f["state"] == "unseen" else {})) for f in dots.summary(state,dots.open_to(dots.stored(db,tenant),False),key) if not f["recorded"]],

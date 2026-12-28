@@ -29,14 +29,14 @@ def on_top(state, ci):
     while queue:
         key = queue.pop(0)
         for e in state["relation"].values():
-            if e["active"] and e["target"] == key and e["name"] in ("runs-on","part-of") and e["subject"] not in (ci,*found):
+            if e["active"] and e["target"] == key and e["name"] in ("runs-on","stored-on","part-of") and e["subject"] not in (ci,*found):
                 found.append(e["subject"]); queue.append(e["subject"])
     return found
 
 
 def homeless(state):
     """What stands somewhere by itself and has no location. Not a service, and not what runs on something else. The page counts the same way."""
-    carried = {e["subject"] for e in state["relation"].values() if e["active"] and e["name"] in ("runs-on","part-of")}
+    carried = {e["subject"] for e in state["relation"].values() if e["active"] and e["name"] in ("runs-on","stored-on","part-of")}
     return [k for k,i in state["item"].items() if not i["place"] and k not in carried and not retired(state,k)
             and {"Compute","Network device","Hardware component"} & set(parents(state["class"],i["category"]))]
 

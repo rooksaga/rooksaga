@@ -13,7 +13,7 @@ DATED = ("phasing-out", "dormant", "archived")
 LONGEST = timedelta(days=3*366)
 PARTS = {"runs": "Runs", "updates": "Updates", "monitored": "Monitoring", "backup": "Backup"}
 # What holds data that can be lost: machines, storage and software. A cable, a camera or a part inside of a machine holds none.
-HOLDS, EMPTY = {"Compute","Software","Storage"}, {"Connected device","Hardware component"}
+HOLDS, EMPTY = {"Compute","Software","Data set"}, {"Connected device","Hardware component"}
 CHANGEABLE = ("updates", "monitored", "backup")
 WORDS = {"yes": "Yes", "no": "No", "optional": "Not needed", "may": "May run", "interrupted": "Interrupted",
          "progress": "In progress", "muted": "Muted", "security": "Security updates only", "copy": "The copy only"}

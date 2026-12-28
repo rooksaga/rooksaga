@@ -96,8 +96,8 @@ def follow(state, ref, planned):
 # From what people want down to what it stands on: the order in which architects draw, too. The group gives a layer its colour.
 # An empty layer is not filled with guesses. The first layer that fits counts, so what runs on a machine stands above the machines.
 LAYERS = [("Business services",{"Business service"},"use"),("Offerings",{"service-offering"},"use"),("Technical services",{"Service"},"use"),
-          ("Websites and access",{"Delivery"},"program"),("Applications",{"Software"},"program"),("Virtual machines",{"Virtual machine","Container"},"machine"),
-          ("Machines",{"Compute"},"machine"),("Parts inside of machines",{"Hardware component"},"machine"),("Network",{"Network"},"network")]
+          ("Websites and access",{"Delivery"},"program"),("Applications",{"Software"},"program"),("Data",{"Data set"},"program"),("Virtual machines",{"Virtual machine","Container"},"machine"),
+          ("Storage pools",{"Storage pool"},"machine"),("Machines",{"Compute"},"machine"),("Parts inside of machines",{"Hardware component"},"machine"),("Network",{"Network"},"network")]
 ORDER, GROUPS = [name for name,_,_ in LAYERS]+["Other"], {name:group for name,_,group in LAYERS}
 
 

@@ -95,9 +95,9 @@ with patch("inventory.current",return_value={"enabled":True,"settings":{}}), pat
 print("PASS inventory")
 
 reference = state()
-assert set(reference["relations"]) == {"depends on", "runs on", "supports", "routes to", "monitors", "part of"}
+assert set(reference["relations"]) == {"depends on", "runs on", "supports", "routes to", "monitors", "part of", "stored on"}
 builtin = [row for row in reference["class"].values() if "revision" not in row]
-assert len(builtin)==25
+assert len(builtin)==27
 for entry in [r["guide"] for r in builtin] + list(reference["relations"].values()):
     assert len(entry)==3 and all(value.strip() for value in entry)
 description = ["Observatory equipment", "Use for optical equipment", "A guide telescope"]

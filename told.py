@@ -25,6 +25,7 @@ IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
 SAYS = {
     "depends-on":("needs","requires","depends on","relies on","does not work without","braucht","benotigt","hangt ab von","kraever","afhaenger af","har brug for"),
     "runs-on":("runs on","is running on","is hosted on","lauft auf","korer pa"),
+    "stored-on":("is stored on","are stored on","lies on","lie on","liegt auf","liegen auf","ligger pa"),
     "part-of":("is part of","belongs to","is a part of","ist teil von","gehort zu","er en del af","horer til"),
 }
 FILLER = r"(?:the|a|an|our|its|der|die|das|den|dem|unser|unsere|den|det)"

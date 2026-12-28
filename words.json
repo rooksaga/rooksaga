@@ -38,7 +38,7 @@
   },
   "Backups": {
    "title": "Backups",
-   "says": "Three questions, answered from what your tools report. Rooksaga makes no backups itself. It says what is missing and why a backup failed."
+   "says": "What is left if something goes wrong, what is promised, and whether it is kept. Rooksaga makes no copies itself."
   },
   "Locations": {
    "title": "Locations",
@@ -737,6 +737,12 @@
    "says": "{a} is a part of {b}.",
    "fails": "Whether {b} works without {a} is not known.",
    "architects": "Architects call this composition, or aggregation if {a} can also stand without {b}."
+  },
+  "stored on": {
+   "asks": "Where does it lie?",
+   "says": "{a} is stored on {b}.",
+   "fails": "If {b} is lost, {a} is lost too, unless there is a copy.",
+   "architects": "Architects call this assignment. {a} is an artifact there, and {b} a node."
   },
   "supports": {
    "asks": "What does it help?",

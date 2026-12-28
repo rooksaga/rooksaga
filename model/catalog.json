@@ -93,6 +93,16 @@
       "parent": null,
       "lead": ["maker", "model", "serial", "device_at"]
     },
+    "storage-pool": {
+      "label": "Storage pool",
+      "parent": null,
+      "lead": ["capacity_bytes", "disks_may_fail", "monitored_as"]
+    },
+    "data-set": {
+      "label": "Data set",
+      "parent": null,
+      "lead": ["monitored_as"]
+    },
     "network": {
       "label": "Network",
       "parent": null
@@ -199,6 +209,11 @@
     "part-of": {
       "label": "part of",
       "inverse": "contains",
+      "direction": "from-to"
+    },
+    "stored-on": {
+      "label": "stored on",
+      "inverse": "stores",
       "direction": "from-to"
     }
   },
@@ -805,6 +820,24 @@
         "roles"
       ],
       "list": true
+    },
+    "disks_may_fail": {
+      "label": "Disks that may fail",
+      "type": "integer",
+      "meaning": "How many disks of a storage pool can break before its data is lost",
+      "kind": "configuration",
+      "since": "0.2.0",
+      "aliases": [
+        "redundant_disks"
+      ],
+      "least": 0
+    },
+    "monitored_as": {
+      "label": "Name in the monitoring",
+      "type": "string",
+      "meaning": "How a monitoring tool calls this pool or folder on its device",
+      "kind": "configuration",
+      "since": "0.2.0"
     },
     "capacity_bytes": {
       "label": "Capacity",

@@ -30,6 +30,7 @@ from reading import register_reading
 from offers import register_offers
 from questions import register_questions
 from backups import register_backups
+from offerings import register_offerings
 from lookup import register_lookup
 from leaving import register_leaving
 from used import register_used
@@ -142,6 +143,7 @@ register_reading(app, identity, connect)
 register_offers(app, identity, connect)
 register_questions(app, identity, connect)
 register_backups(app, identity, connect)
+register_offerings(app, identity, connect)
 register_lookup(app, identity, connect)
 register_leaving(app, identity, connect)
 register_used(app, identity, connect)
