@@ -56,6 +56,9 @@ assert not work()
 call("POST","/backups/keeps",dict(service=backup,on=True),code=403,by="visitor"); call("POST","/backups/keeps",dict(service=host,on=True),code=422); call("POST","/backups/keeps",dict(service=backup,on=True))
 d = left(); standard, away = d["offers"]; assert not d["suggested"] and standard["service"] == backup and call("GET","/backups/keeps",by="visitor") == dict(manager=False,services=[dict(item=backup,name="Backup")])
 assert len(standard["words"]) == 2 and len(away["words"]) == 4 and away["restored"] is None
+# An editor keeps the records, but what a service promises stays with administrators, and no button says otherwise.
+assert not left(by="Mira")["manager"] and not call("GET","/backups",by="Mira")["manager"] and not call("GET","/backups/promises/"+gallery,by="Mira")["manager"] and left(by="Mira")["can_look"]
+call("POST","/backups/keeps",dict(service=backup,on=False),code=403,by="Mira")
 print("switch ok")
 
 # A pool is recorded in one step and is a part of its device. The same one twice is refused.

@@ -410,7 +410,7 @@ def for_agent(db, tenant, state, key):
 
 
 def register_offerings(app, identity, connect):
-    from integrations import manager
+    from integrations import full
 
     def look(db, user, service=""):
         state = snapshot(db,user.tenant)
@@ -418,7 +418,7 @@ def register_offerings(app, identity, connect):
         return Kept(db,user.tenant,backups.Backups(db,user.tenant,state),service)
 
     def allowed(user):
-        if not manager(user):
+        if not full(user):
             refuse(403,"Administrator required")
 
     def alone(db, user):
@@ -438,13 +438,13 @@ def register_offerings(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
             on = dict.fromkeys(o["service"] for o in sorted(read(db,user.tenant)[0].values(),key=lambda o:o["first"]) if o["active"])
-            return dict(manager=manager(user),services=[dict(item=k,name=state["item"][k]["name"]) for k in on if k in state["item"] and not retired(state,k)])
+            return dict(manager=full(user),services=[dict(item=k,name=state["item"][k]["name"]) for k in on if k in state["item"] and not retired(state,k)])
 
     @app.get("/backups/left")
     def left(service:str="",user=Depends(identity)):
         with connect() as db:
             k = look(db,user,service)
-            b, boss = k.b, manager(user)
+            b, boss = k.b, full(user)
             things, rest = k.things()
             cases = k.cases(things)
             rows = k.groups(things,cases)
@@ -469,7 +469,7 @@ def register_offerings(app, identity, connect):
             level, said, by = k.level(ref)
             o = k.offering(ref)
             around = k.b.inside(ref) if "Software" in k.b.kinds(ref) else None
-            return dict(manager=manager(user),answers=ANSWERS,answer=k.own(ref),level=level,said=said,because=by and k.b.name(by),ask=k.b.holds(ref) or bool(k.b.copies(ref)),inside=around and dict(item=around,name=k.b.name(around)),suggested=k.suggested,
+            return dict(manager=full(user),answers=ANSWERS,answer=k.own(ref),level=level,said=said,because=by and k.b.name(by),ask=k.b.holds(ref) or bool(k.b.copies(ref)),inside=around and dict(item=around,name=k.b.name(around)),suggested=k.suggested,
                         offering=o and dict(record=o["record"],name=o["name"],service=o["service"],service_name=k.b.name(o["service"]) if o["service"] else ""),chosen=bool(k.choices.get(ref,{}).get("offering")),
                         offers=[] if k.suggested else [dict(record=x["record"],name=x["name"],service_name=k.b.name(x["service"])) for x in k.offers],promises=k.promises(ref,o,k.b.judge(ref)) if o else [])
 

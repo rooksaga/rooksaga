@@ -400,7 +400,7 @@ def for_agent(db, tenant, state, key):
 
 
 def register_backups(app, identity, connect):
-    from integrations import manager
+    from integrations import full
 
     def look(db, user):
         state = snapshot(db,user.tenant)
@@ -408,7 +408,7 @@ def register_backups(app, identity, connect):
         return Backups(db,user.tenant,state)
 
     def allowed(user):
-        if not manager(user):
+        if not full(user):
             refuse(403,"Administrator required")
 
     @app.get("/backups.js")
@@ -419,7 +419,7 @@ def register_backups(app, identity, connect):
     def show(user=Depends(identity)):
         with connect() as db:
             b, today = look(db,user), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
-        lines, seen, boss = b.lines(), b.seen, manager(user)
+        lines, seen, boss = b.lines(), b.seen, full(user)
         rows = [dict(item=k,name=b.name(k),status=j["status"],says=j["said"][0][1] if j["said"] else "",at=j["good"],checked=(j["real"] or {}).get("checked"),stores=sorted({c["name"] for c in j["copies"]})) for k,j in lines.items()]
         return dict(manager=boss,can_test=role(user) in ("administrator","editor","reviewer"),items=sorted(rows,key=lambda r:(LOOK.index(r["status"]) if r["status"] in LOOK else 9,r["name"].casefold(),r["item"])),
                     down=[dict(title=d["title"],text=b.trouble(d),since=d["since"],more=d["all"] and d["count"] > 1) for d in b.down],
@@ -440,7 +440,7 @@ def register_backups(app, identity, connect):
         if ref not in b.state["item"]:
             refuse(404,"Unknown CI")
         j = b.judge(ref)
-        return dict(j,said=[dict(level=l,text=t) for l,t in j["said"]],copies=[{k:c[k] for k in ("store","name","at","by","again")} | dict(every=often(c["hours"]) if c["hours"] else "") for c in j["copies"]],manager=manager(user))
+        return dict(j,said=[dict(level=l,text=t) for l,t in j["said"]],copies=[{k:c[k] for k in ("store","name","at","by","again")} | dict(every=often(c["hours"]) if c["hours"] else "") for c in j["copies"]],manager=full(user))
 
     @app.post("/backups/ask")
     def ask(user=Depends(identity)):
