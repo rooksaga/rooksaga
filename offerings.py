@@ -15,7 +15,7 @@ from pydantic import Field
 
 import backups
 from auth import role
-from backups import Strict, refuse, some
+from backups import ANSWERS, Strict, refuse, some
 from copied import LATE, QUIET, often, span
 from inventory import OUTSIDE, Change, change, parents, resolve, retired, snapshot, write
 
@@ -24,8 +24,6 @@ KINDS = "device", "place", "hours", "days", "months"
 # A service gets these two at first, each named after what a copy survives. A person changes what does not fit.
 SUGGESTED = (dict(name="Survives a broken device",suits="work",hours=168,device=True,place=False,days=None,months=None),
              dict(name="Survives fire or theft",suits="never",hours=24,device=True,place=True,days=None,months=12))
-# The answers to "What if it is gone for good?"
-ANSWERS = {"again":"I can get it again","work":"It would cost me work","never":"It can never be replaced"}
 # A location that holds several places. What is lost together is the place below it.
 WIDE = {"continent","country","region","state","county","city","town","municipality"}
 # "seen": a tool sees the copy, and nobody checked whether it can be read. "open": nobody promised anything.
@@ -56,8 +54,9 @@ class Keeps(Strict):
 
 
 class Answer(Strict):
-    item: str = Field(min_length=1,max_length=64)
-    answer: Literal["again","work","never"]
+    items: list[str] = Field(min_length=1,max_length=200)
+    # Empty: it is taken back, and the answer of its services counts again.
+    answer: Literal["","again","work","never"]
     reason: str = Field(default="",max_length=300,pattern=r"^[^\x00]*$")
 
 
@@ -119,33 +118,35 @@ class Kept:
         if self.suggested:
             self.offers = [dict(o,record=o["suits"],revision=0,service="",recorded_at=None) for o in SUGGESTED]
         self.service = service
-        self.soft = {}
-        self.bearers = {t for k,on in b.up.items() for t in on if b.usable(k) and not {"Software","Hardware component"} & b.kinds(k)}
-        for key in self.state["item"]:
-            if b.usable(key) and "Software" in b.kinds(key) and (on := b.inside(key)):
-                self.soft.setdefault(on,[]).append(key)
 
     # What somebody said
 
-    def own(self, key):
-        """The answer about this CI itself, if somebody gave one."""
-        said = self.state["item"][key].get("care",{})
-        backup = said.get("exceptions",{}).get("backup",{}).get("value")
-        if said.get("unique") or key in self.b.keep and self.b.holds(key):
-            return "never"
-        return dict(no="again",yes="work").get(backup,"")
-
     def level(self, key):
-        """(answer, whether somebody gave it, the CI on it that decided). The most important thing on a machine decides for the machine."""
-        mine = self.own(key)
-        inner = {self.own(k):k for k in sorted(self.soft.get(key,()),key=self.b.name,reverse=True)}
-        for value in ("never","work"):
-            if mine == value or value in inner and (value == "never" or not mine):
-                return value, True, "" if mine == value else inner[value]
-        # Without an answer nobody promised anything. A guess would look like a promise.
-        return mine, bool(mine), ""
+        """(answer, whether somebody gave it, the CI that decided if it is another one). Without an answer nobody promised anything. A guess would look like a promise."""
+        value, by = self.b.level(key)
+        return value, bool(value), "" if by == key else by
+
+    def questions(self, silent):
+        """What to ask, so that few answers decide for everything that nobody decided yet: services first, then data, and machines without a service in one question."""
+        left, by, rows = {t["item"]:t["name"] for t in silent}, {}, []
+        for key in left:
+            for s in self.b.serves.get(key,()):
+                if not self.b.own(s):
+                    by.setdefault(s,set()).add(key)
+        while by:
+            s = min(by,key=lambda s:(-len(by[s]),self.b.name(s).casefold(),s))
+            mine = by.pop(s)
+            rows.append(dict(items=[dict(item=s,name=self.b.name(s))],name=self.b.name(s),covers=sorted((left.pop(k) for k in mine),key=str.casefold)))
+            by = {k:v-mine for k,v in by.items() if v-mine}
+        rest = [dict(item=k,name=n) for k,n in sorted(left.items(),key=lambda x:x[1].casefold())]
+        alone = [x for x in rest if "Compute" in self.b.kinds(x["item"])]
+        single = [x for x in rest if x not in alone or len(alone) == 1]
+        return rows+[dict(items=[x],name=x["name"],covers=[]) for x in single]+([dict(items=alone,name=f"{len(alone)} machines without a service",covers=[])] if len(alone) > 1 else [])
 
     def offering(self, key):
+        # A service is not copied. Its answer counts for what lies behind it.
+        if "Service" in self.b.kinds(key):
+            return None
         chosen = self.choices.get(key,{}).get("offering")
         if found := next((o for o in self.offers if chosen and o["record"] == chosen),None):
             return found
@@ -186,7 +187,7 @@ class Kept:
 
     def came_back(self, key):
         """The last restore of it, or of what runs on it."""
-        return next((t for t in self.b.tries if t["item"] in {key,*self.soft.get(key,())}),None)
+        return next((t for t in self.b.tries if t["item"] in {key,*self.b.soft.get(key,())}),None)
 
     def damaged(self, c):
         return c["by"] == "tool" and bool(c.get("checked")) and not c["checked"]["worked"]
@@ -303,7 +304,7 @@ class Kept:
         """When something of this offering came back. One restore speaks for all of them."""
         if not o["months"]:
             return None
-        inside = set(keys)|{s for k in keys for s in self.soft.get(k,())}
+        inside = set(keys)|{s for k in keys for s in self.b.soft.get(k,())}
         last = next((t for t in self.b.tries if t["item"] in inside),None)
         old = last and (self.now.date()-last["tested_on"]).days > o["months"]*31
         status = "kept" if last and last["worked"] and not old else "broken"
@@ -383,7 +384,7 @@ class Kept:
 
     def undecided(self, rest):
         """What has a copy or should have one, and nobody said what is promised. What only carries other things has lines for them."""
-        return [dict(t,promises=[],status="open") for t in rest if not t["said"] and (t["copies"] or self.b.needs(t["item"])[0] == "yes" and t["item"] not in self.bearers)]
+        return [dict(t,promises=[],status="open") for t in rest if not t["said"] and (t["copies"] or self.b.needs(t["item"])[0] == "yes" and t["item"] not in self.b.bearers)]
 
     def stop(self, key, c, o):
         """One station of the line: how sure the copy is, and what stands below it."""
@@ -530,7 +531,7 @@ def for_agent(db, tenant, state, key):
     said, b = backups.for_agent(db,tenant,state,key), backups.Backups(db,tenant,state)
     k = Kept(db,tenant,b)
     o, (level,given,by) = k.offering(key), k.level(key)
-    return dict(said,if_gone_for_good=ANSWERS.get(level),answered_by_a_person=given,how_far_the_proof_goes=[dict(step=x["title"],done=x["done"],says=x["says"],at=x["at"]) for x in k.steps(key,b.judge(key))],protected_by=o and not k.suggested and dict(service=dict(id=o["service"],name=b.name(o["service"])),offering=o["name"]) or None,
+    return dict(said,if_gone_for_good=ANSWERS.get(level),answered_by_a_person=given,answer_comes_from=by and dict(id=by,name=b.name(by)) or None,how_far_the_proof_goes=[dict(step=x["title"],done=x["done"],says=x["says"],at=x["at"]) for x in k.steps(key,b.judge(key))],protected_by=o and not k.suggested and dict(service=dict(id=o["service"],name=b.name(o["service"])),offering=o["name"]) or None,
                 promises=[dict(promise=p["promise"],status=p["status"],proof=p["says"],at=p["at"],who_says_it=p["who"] or None) for p in k.promises(key,o,b.judge(key))] if o else [],
                 about_promises="Without an answer to what happens if it is gone for good, nobody promised anything. seen: a tool sees the copy, and nobody checked whether it can be read.")
 
@@ -586,7 +587,7 @@ def register_offerings(app, identity, connect):
                         counts=dict(all=len(shown),promised=len(things),kept=sum(t["status"] == "kept" for t in things),seen=sum(t["status"] == "seen" for t in things),copies=sum(bool(t["copies"]) for t in shown),tasks=len(list(k.broken())) if k.suggested else 0),
                         cases=[dict(id=c["id"],title=c["title"],headline=k.headline(rows,c)) for c in cases] if rows else [],lines=rows,
                         offers=[{f:o[f] for f in ("record","revision","service","name","suits",*KINDS)} | dict(words=words(o),count=len(mine(o)),kept=sum(t["status"] == "kept" for t in mine(o)),seen=sum(t["status"] == "seen" for t in mine(o)),restored=k.restored(o,[t["item"] for t in mine(o)]) if mine(o) else None) for o in offers],
-                        open=[dict(item=t["item"],name=t["name"]) for t in sorted(silent,key=lambda t:t["name"].casefold())],
+                        open=k.questions(silent),
                         spare=[dict(item=t["item"],name=t["name"],says=next((s for l,s in t["judge"]["said"]),"Nothing here needs a copy")) for t in sorted(rest,key=lambda t:t["name"].casefold()) if t["said"]],
                         pools=sorted(pools.values(),key=lambda p:(p["on_name"].casefold(),p["name"].casefold())))
 
@@ -605,10 +606,13 @@ def register_offerings(app, identity, connect):
                 first = [dict(v,kind="") for v in first] if j["copies"] else [dict(kind="",text="Goes without a copy, on purpose",why="")]
             # What the two sentences say already is not said twice.
             twice = lambda text:text == backups.SAME_PLACE or text.startswith(backups.ONE_FAILURE) or "damaged copy" in text or not j["copies"] and text == backups.NONE_KNOWN or level == "again" and text.startswith(backups.ON_PURPOSE)
+            behind, heard = k.b.behind.get(ref,()), k.b.heard(ref) if "Service" not in k.b.kinds(ref) else ("","")
             around = k.b.inside(ref) if "Software" in k.b.kinds(ref) else None
-            return dict(manager=full(user),answers=ANSWERS,answer=k.own(ref),level=level,answered=said,because=by and k.b.name(by),ask=k.b.holds(ref) or bool(k.b.copies(ref)),inside=around and dict(item=around,name=k.b.name(around)),suggested=k.suggested,
+            return dict(manager=full(user),answers=ANSWERS,answer=k.b.own(ref),level=level,answered=said,because=by and k.b.name(by),ask=k.b.holds(ref) or bool(k.b.copies(ref)) or bool(behind),inside=around and dict(item=around,name=k.b.name(around)),suggested=k.suggested,
                         offering=o and dict(record=o["record"],name=o["name"],service=o["service"],service_name=k.b.name(o["service"]) if o["service"] else ""),chosen=bool(k.choices.get(ref,{}).get("offering")),
                         offers=[] if k.suggested else [dict(record=x["record"],name=x["name"],service_name=k.b.name(x["service"])) for x in k.offers],promises=k.promises(ref,o,j) if o else [],
+                        behind=[dict(item=x,name=k.b.name(x),own=k.b.own(x)) for x in sorted(behind,key=lambda x:k.b.name(x).casefold())],
+                        heard=dict(answer=heard[0],item=heard[1],name=k.b.name(heard[1]),more=list(ANSWERS).index(heard[0]) > list(ANSWERS).index(level)) if heard[0] and k.b.own(ref) else None,
                         verdict=first,steps=k.steps(ref,j) if j["copies"] or j["tried"] else [],notes=[dict(level=l,text=t) for l,t in j["said"] if not twice(t)])
 
     @app.post("/backups/keeps")
@@ -658,14 +662,15 @@ def register_offerings(app, identity, connect):
         """What if it is gone for good? The answer is part of the care of the CI, where its plan reads it too."""
         allowed(user)
         with connect() as db:
-            state = snapshot(db,user.tenant)
-            if c.item not in state["item"] or retired(state,c.item):
-                refuse(422,"Choose a CI that is in use.")
-            now = state["item"][c.item].get("care",{})
-            own = {k:v for k,v in now.get("exceptions",{}).items() if k != "backup"}
-            if c.answer != "never":
-                own["backup"] = dict(value="no" if c.answer == "again" else "yes",reason=c.reason or ANSWERS[c.answer])
-            change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=c.item,reason=c.reason or ANSWERS[c.answer],care=dict(use=now.get("use",""),unique=c.answer == "never",exceptions=own)),None)
+            for item in dict.fromkeys(c.items):
+                state = snapshot(db,user.tenant)
+                if item not in state["item"] or retired(state,item):
+                    refuse(422,"Choose a CI that is in use.")
+                now = state["item"][item].get("care",{})
+                own = {k:v for k,v in now.get("exceptions",{}).items() if k != "backup"}
+                if c.answer in ("again","work"):
+                    own["backup"] = dict(value="no" if c.answer == "again" else "yes",reason=c.reason or ANSWERS[c.answer])
+                change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=c.reason or ANSWERS.get(c.answer,"The answer was taken back"),care=dict(use=now.get("use",""),unique=c.answer == "never",exceptions=own)),None)
         return {"message":"Saved."}
 
     def choose_(db, user, item, make):

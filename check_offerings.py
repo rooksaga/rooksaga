@@ -45,11 +45,11 @@ left = lambda service="",by="guide":call("GET","/backups/left"+(f"?service={serv
 of = lambda name,d=None:next(r for r in (d or left())["lines"] if any(i["name"] == name for i in r["items"]))
 status = lambda name,kind:next((p["status"] for p in of(name)["promises"] if p["kind"] == kind),None)
 fate = lambda name,case:of(name)["fates"][case]["kind"]
-answer = lambda item,said,**more:call("POST","/backups/answer",dict(item=item,answer=said,**more))
+answer = lambda item,said,**more:call("POST","/backups/answer",dict(items=[item],answer=said,**more))
 
 # Nobody said which service keeps copies. The page shows what it would say with the suggestion, and nobody gets a task.
 d = left(); assert d["suggested"] and [o["name"] for o in d["offers"]] == ["Survives a broken device","Survives fire or theft"] and call("GET","/backups/keeps")["services"] == []
-assert {i["name"] for i in d["open"]} == {"Gallery","Archive","Lab","Dome store","Harbour store"} and not d["spare"]
+assert [({x["name"] for x in i["items"]},i["name"]) for i in d["open"]] == [({"Gallery","Archive","Lab","Dome store","Harbour store"},"5 machines without a service")] and not d["spare"]
 assert d["counts"] == dict(all=5,promised=0,kept=0,seen=0,copies=0,tasks=0) and all(r["status"] == "open" and r["offering"] is None and not r["promises"] for r in d["lines"]), d["counts"]
 work = lambda:[t for t in call("GET","/tasks")["tasks"] if t["key"].startswith("copied:promise:")]
 assert not work()
@@ -71,7 +71,7 @@ pools = {p["name"]:p for p in left()["pools"]}; assert pools["Fast pool"]["may_f
 
 # The photos can never be replaced. A copy on another pool of the same device is no copy on another device.
 answer(photos,"never")
-call("POST","/backups/answer",dict(item=photos,answer="never"),code=403,by="visitor")
+call("POST","/backups/answer",dict(items=[photos],answer="never"),code=403,by="visitor")
 assert of("Star photos")["offering"] == away["record"] and status("Star photos","device") == "broken"
 copy = lambda target,to,**more:call("POST","/backups/copy",dict(dict(target=target,store=to,hours=24),**more))["record"]
 near = copy(fast,big); assert status("Star photos","device") == "broken" and "falls together" in next(p["says"] for p in of("Star photos")["promises"] if p["kind"] == "device")
@@ -121,7 +121,7 @@ head = lambda:next(c["headline"] for c in left()["cases"] if c["id"] == "place")
 answer(archive,"never"); assert fate("Gallery","place") == "fair" and fate("Archive","place") == "lost" and fate("Archive","own") == "back"
 assert head().startswith("If Dome is lost, Archive is lost, against the promise") or "Archive and" in head(), head()
 # The most important thing on a machine decides for the machine.
-book = save("item",name="Night book",category="Application instance"); link(book,"runs on",lab); answer(book,"never"); d = left(); assert next(i for i in of("Lab",d)["items"] if i["name"] == "Lab")["because"] == "Night book" and of("Lab",d)["offering"] == away["record"]
+book = save("item",name="Night book",category="Application instance"); link(book,"runs on",lab); answer(book,"never"); assert call("GET","/backups/promises/"+lab)["heard"]["more"] and of("Lab")["offering"] == standard["record"]; answer(lab,""); d = left(); assert next(i for i in of("Lab",d)["items"] if i["name"] == "Lab")["because"] == "Night book" and of("Lab",d)["offering"] == away["record"]
 card = call("GET","/backups/promises/"+book,by="visitor"); assert card["inside"]["name"] == "Lab" and not card["manager"]
 answer(book,"work"); answer(lab,"again",reason="It is built again in ten minutes"); assert not [v for v in call("GET","/backups/promises/"+lab)["verdict"] if v["kind"]]; d = left(); assert any(s["name"] == "Lab" and "ten minutes" in s["says"] for s in d["spare"]) or of("Lab",d)["offering"] == standard["record"]
 # The tool was not asked for days: nobody can say. It was asked and holds only an old copy: not kept.
@@ -180,4 +180,32 @@ with connect() as db:
     assert said["protected_by"]["offering"] == "Survives a broken device" and said["if_gone_for_good"] == "It can never be replaced" and {p["status"] for p in said["promises"]} == {"kept"} and [x["done"] for x in said["how_far_the_proof_goes"]] == [True,True,True]
 # What has a copy does not depend on the service: nothing stops with it.
 assert call("GET","/inventory/impact/"+backup)["affected"] == [] and photos in {a["item"] for a in call("GET","/inventory/impact/"+fast)["affected"]}
+# One answer for a service counts for the machines and the data behind it. It ends at the next service and before the host.
+pictures, sign = save("item",name="Picture gallery",category="Business service"), save("item",name="Night sign-in",category="Technical service")
+album, base, door = (save("item",name=n,category="Application instance") for n in ("Sky Album","Sky base","Night door"))
+shown, rows, lock = (save("item",name=n,category="Virtual machine") for n in ("Album box","Base box","Lock box")); nights = save("item",name="Night pictures",category="Data set")
+for m in (shown,rows,lock): link(m,"runs on",host)
+for x,name,y in ((pictures,"depends on",album),(album,"runs on",shown),(album,"depends on",base),(base,"runs on",rows),(album,"depends on",nights),(nights,"stored on",store),(pictures,"depends on",sign),(sign,"depends on",door),(door,"runs on",lock)): link(x,name,y)
+card, asks = lambda ref,by="guide":call("GET","/backups/promises/"+ref,by=by), lambda:{x["name"]:q["covers"] for q in left()["open"] for x in q["items"]}
+assert asks()["Picture gallery"] == ["Album box","Base box","Night pictures"] and asks()["Night sign-in"] == ["Lock box"] and not {"Album box","Base box","Lock box","Night pictures","Dome host"} & set(asks()), asks()
+assert {b["name"] for b in card(pictures)["behind"]} == {"Album box","Base box","Night pictures","Sky Album","Sky base"} and card(pictures)["ask"] and not card(pictures)["offering"]
+call("POST","/backups/answer",dict(items=[pictures],answer="never"),code=403,by="visitor"); answer(pictures,"never")
+if not any(o["suits"] == "never" for o in left()["offers"]): call("POST","/backups/offering",dict(record=None,revision=0,service=backup,name="Survives fire or theft",suits="never",hours=24,device=True,place=True,days=None,months=12))
+for ref in (shown,rows,nights): c = card(ref,"visitor"); assert c["because"] == "Picture gallery" and c["level"] == "never" and c["answer"] == "" and c["offering"]["name"] == "Survives fire or theft", c
+d = left(); assert not [r for r in d["lines"] for i in r["items"] if i["name"] == "Picture gallery"] and "Picture gallery" not in {x["name"] for x in d["spare"]} and "copy" not in {g["what"] for g in call("GET","/inventory/missing/"+pictures)}
+assert not card(host)["answered"] and not card(sign)["answered"] and not card(lock)["offering"] and "Picture gallery" not in asks() and asks()["Night sign-in"] == ["Lock box"]
+# An answer on the machine comes first, says what is more important, and can be taken back.
+answer(shown,"work"); c = card(shown); assert c["level"] == "work" and c["because"] == "" and c["heard"] == dict(answer="never",item=pictures,name="Picture gallery",more=True) and [b["own"] for b in card(pictures)["behind"] if b["name"] == "Album box"] == ["work"]
+call("POST","/backups/answer",dict(items=[shown],answer=""),code=403,by="visitor"); answer(shown,""); c = card(shown); assert c["level"] == "never" and c["because"] == "Picture gallery" and c["heard"] is None
+# "I can get it again" needs an answer of everything on the machine. One that is missing leaves it open.
+answer(pictures,"again"); assert card(rows)["level"] == "again" and "Base box" in {x["name"] for x in left()["spare"]} and call("GET","/backups/item/"+rows)["status"] in ("on purpose","not needed")
+plan = save("item",name="Night plan",category="Business service"); link(plan,"depends on",base); c = card(rows); assert not c["answered"] and not c["offering"] and "Base box" not in {x["name"] for x in left()["spare"]} and asks()["Night plan"] == ["Base box"]
+answer(plan,"work"); assert card(rows)["because"] == "Night plan" and card(rows)["level"] == "work" and card(shown)["level"] == "again"
+with connect() as db:
+    state = snapshot(db,tenant); resolve(state); assert __import__("offerings").for_agent(db,tenant,state,rows)["answer_comes_from"]["name"] == "Night plan"
+# Machines without a service are one question, and one press answers for those that are ticked. One wrong CI and nothing is saved.
+spare = [save("item",name=f"Trial {n}",category="Virtual machine") for n in "ABC"]; q = next(q for q in left()["open"] if len(q["items"]) > 1); assert {"Trial A","Trial B","Trial C"} <= {x["name"] for x in q["items"]} and q["name"].endswith("machines without a service")
+call("POST","/backups/answer",dict(items=[*spare[:2],"nothing"],answer="again"),code=422); assert not card(spare[0])["answered"]
+call("POST","/backups/answer",dict(items=spare[:2],answer="again")); assert card(spare[0])["level"] == card(spare[1])["level"] == "again" and not card(spare[2])["answered"]
+print("services ok")
 print("offerings ok")
