@@ -53,7 +53,7 @@ async function connectionsView(root,note=''){
  if(!all.length){add(root,'p','No reported connection waits.');listHints(root);return}
  const send=async(list,accept)=>{const n=list.length;await api('/inventory/connections',{pairs:list.map(({subject,target,name})=>({subject,target,name})),accept});root.replaceChildren();return connectionsView(root,accept?n+(n===1?' relationship was':' relationships were')+' added.':'Noted. It is not suggested again.')}
  const run=(list,accept)=>async()=>{try{await send(list,accept)}catch(e){said.textContent=e.message;said.className='tag'}}
- const clear=all.filter(c=>!c.instead_of.length&&!c.ask)
+ const clear=all.filter(c=>c.lifted.length||!c.instead_of.length&&!c.ask)
  if(d.manager&&clear.length>1)button(add(root,'div','','tools'),'Accept all '+clear.length,run(clear,true),'primary')
  for(const c of all){
   const el=add(root,'article');add(el,'h3',c.subject_name+' '+c.label+' '+c.target_name,'');inWords(el,c.label,c.subject_name,c.target_name,c.names)

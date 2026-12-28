@@ -88,4 +88,21 @@ with patch.object(integrations,"REGISTRY",dict(cabinet=tool)), patch.object(inte
     third = save("item",name="Cellar host",category="Host",fields=dict(mac=mac(6))); tool.rows = tool.rows+[thing(6,node_name="garden",pve_cluster="b")]
     tool.rows = [r if r["external"] != "5" else thing(5,virtualization_node="garden",pve_cluster="b") for r in tool.rows]; dots.refresh(connect,tenant); assert waiting() == [("Old machine","runs on","Cellar host",[])]
     tool.rows = [r if r["external"] != "5" else thing(5,virtualization_node="garden") for r in tool.rows]; dots.refresh(connect,tenant); assert waiting() == []
-print("PASS what a tool reports as a connection is shown at once, and counts after a person confirmed it")
+    # People sign in to an application at an address. As long as no service stands on the access provider, the connection leads to the provider itself.
+    door = save("item",name="Night door",category="Application instance",fields=dict(web_addresses="door.example.org"))
+    shows = [save("item",name=name,category="Application instance",fields=dict(signs_in_at="door.example.org")) for name in ("Star atlas","Moon diary","Comet list","Visitor book")]
+    gate = [pair(k,door,"depends-on") for k in shows]; full = lambda:{c["subject_name"]:c for c in call("GET","/inventory/connections")["connections"]}
+    assert {(n,c["target_name"],bool(c["ask"])) for n,c in full().items()} == {(n,"Night door",True) for n in ("Star atlas","Moon diary","Comet list","Visitor book")}
+    decide(gate[:2]); decide([gate[3]],accept=False)
+    # A technical service stands on it now. What is recorded moves there with one yes, what is new leads there at once, and a no stays a no.
+    service = save("item",name="Signing in",category="Technical service"); save("relation",subject=service,target=door,name="depends-on")
+    found = full(); assert {n:(c["target_name"],c["instead_of"]) for n,c in found.items()} == {"Star atlas":("Signing in",["Night door"]),"Moon diary":("Signing in",["Night door"]),"Comet list":("Signing in",[])}, found
+    assert "“Night door” is the application behind it" in found["Star atlas"]["ask"] and "only with this sign-in" in found["Comet list"]["ask"]
+    decide(gate[:1],code=409); decide([pair(k,service,"depends-on") for k in shows[:3]]); assert waiting() == []
+    lead = {(e["subject"],e["target"]) for e in call("GET","/inventory")["relation"].values() if e["active"] and e["name"] == "depends-on"}
+    assert {(k,service) for k in shows[:3]} <= lead and not {(k,door) for k in shows} & lead
+    assert {a["name"] for a in call("GET","/inventory/impact/"+door)["affected"]} == {"Signing in","Star atlas","Moon diary","Comet list"}, "the application is still needed by all, through the service"
+    # With two services on one provider nobody guesses which one is meant.
+    late = save("item",name="Planet song",category="Application instance",fields=dict(signs_in_at="door.example.org")); assert full()["Planet song"]["target"] == service
+    second = save("item",name="Opening the dome",category="Technical service"); save("relation",subject=second,target=door,name="depends-on"); assert full()["Planet song"]["target"] == door
+print("PASS what a tool reports as a connection is shown at once, and counts after a person confirmed it. What needs a sign-in leads to the technical service")

@@ -100,6 +100,10 @@ a target design is complete.
   from the address where visitors arrive to the proxy that has it. `dots.connections` reads
   only that rule, so a new app gets suggestions without new code. A cable is one of these: the app
   reports `cable_end`, the network address of the device at the other end and the port there.
+- **People rely on a service, not on the application behind it.** A rule with `"service": true`, such as
+  `signs_in_at`, leads to the technical service if exactly one stands on the reported application. A
+  connection that leads to the application itself is offered to move there. Without such a service, or
+  with two, it leads to the application as before. No service is made up.
 - **Only a thing is a question.** Each app says in its manifest under `dots` what a kind of
   record is: a machine (`is`), a thing of its `own`, a name that only `leads_to` something, or
   a `part` of the tool. Names and parts are evidence. They make no task and wait for nobody.
