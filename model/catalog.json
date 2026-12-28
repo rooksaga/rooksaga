@@ -514,6 +514,7 @@
       "connects": {
         "as": "depends-on",
         "to": "web_addresses",
+        "service": true,
         "ask": "Accept it if people get in only with this sign-in. An emergency account that they do not know about does not count. If they can also use a sign-in of the application itself, it does not depend on this one."
       }
     },

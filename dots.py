@@ -499,6 +499,19 @@ def around(ranges, text):
     return sorted({k for width,k in fits if width == fits[0][0]})
 
 
+THROUGH = "“{0}” is the service, “{1}” is the application behind it. What needs the service is connected to the service, so that the application can be replaced later."
+
+
+def stands_on(state):
+    """The technical service of an application instance, if exactly one that is in use depends on it."""
+    from inventory import parents, retired
+    found = {}
+    for e in state["relation"].values():
+        if e["active"] and e["name"] == "depends-on" and not retired(state,e["subject"]) and "Technical service" in parents(state["class"],state["item"][e["subject"]]["category"]):
+            found.setdefault(e["target"],set()).add(e["subject"])
+    return {k:next(iter(v)) for k,v in found.items() if len(v) == 1 and "Application instance" in parents(state["class"],state["item"][k]["category"])}
+
+
 def connections(state, facts):
     """Relationships that the tools report and nobody confirmed or refused yet, from what is stored. state is resolved."""
     from inventory import CATALOG, RELATION_LABELS, parents
@@ -517,7 +530,7 @@ def connections(state, facts):
     for e in state["relation"].values():
         if e["active"] or e.get("refused"):
             known.setdefault((e["subject"],e["name"]),{})[e["target"]] = e["active"]
-    result, ends, ranges = [], set(), nets(has)
+    result, ends, ranges, serves = [], set(), nets(has), stands_on(state)
     lives, sits = {}, {}                       # the networks that a machine has an address in, and the hosts that a part sits in
     for name,entry in LIST.items():
         link = entry.get("connects")
@@ -544,12 +557,16 @@ def connections(state, facts):
                 before = known.get((start,link["as"]),{})
                 if "port_after" in link:
                     ends.add(end)
+                # People rely on a service, not on the application behind it. What leads to the application moves there, and a no stays a no.
+                service, lifted = serves.get(end) if link.get("service") else None, []
+                if service and service != start and before.get(end) is not False:
+                    lifted, end = [end] if before.get(end) else [], service
                 if end not in before and not any((r["subject"],r["target"],r["name"]) == (start,end,link["as"]) for r in result):
                     shown = sorted(readable(v) for v,who in own.get(link.get("shows"),{}).items() if who == source)
                     names = ", ".join(shown[:3])+(f" and {len(shown)-3} more" if len(shown) > 3 else "")
                     result.append(dict(subject=start,subject_name=state["item"][start]["name"],target=end,target_name=state["item"][end]["name"],name=link["as"],
                                        label=RELATION_LABELS.get(link["as"],link["as"]),source=source,
-                                       why=names or f"{entry['label']} · {value}",names=names,ask=link.get("ask",""),ports=[int(port)] if port else [],cable="port_after" in link,inside=bool(link.get("inside")),within=tuple(link["to"]) if "joined" in link else None,moves=[],
+                                       why=names or f"{entry['label']} · {value}",names=names,ask=THROUGH.format(state["item"][end]["name"],*(state["item"][t]["name"] for t in lifted)) if lifted else link.get("ask",""),lifted=lifted,ports=[int(port)] if port else [],cable="port_after" in link,inside=bool(link.get("inside")),within=tuple(link["to"]) if "joined" in link else None,moves=[],
                                        instead_of=sorted(state["item"][t]["name"] for t,on in before.items() if on and not entry.get("list") and not {"port_after","inside","joined"} & set(link))))
     # Something else can be needed besides the switch. An older cable is known by its port, or because cables lead there. That it moved is asked where it was confirmed.
     plugged = {e["subject"] for e in state["relation"].values() if e["active"] and e["name"] == "depends-on" and (e.get("ports") or e["target"] in ends)}
@@ -565,6 +582,8 @@ def connections(state, facts):
         if host:
             c["moves"] = sorted(t for t,on in known.get((c["subject"],c["name"]),{}).items() if on and t in hosts[host]-sits[c["subject"]])
             c["instead_of"] = sorted(state["item"][t]["name"] for t in c["moves"])
+        if c["lifted"]:
+            c["moves"], c["instead_of"] = c["lifted"], sorted(state["item"][t]["name"] for t in c["lifted"])
     result = [c for c in result if not (c["subject"] in sits and c["target"] in sits[c["subject"]] and c["name"] == "part-of" and len(sits[c["subject"]]) > 1)]
     return sorted(result,key=lambda c:(c["target_name"].casefold(),c["subject_name"].casefold()))
 
@@ -601,7 +620,7 @@ def settle(db, user, state, c, accept, target=""):
         for old in [e for e in state["relation"].values() if e["active"] and e["subject"] == c["subject"] and e["name"] == c["name"] and e["target"] != target]:
             say(old["target"],"undo",f"Moved, reported by {c['source']}")
     for old in c["moves"] if accept else ():
-        say(old,"undo",("Its address is in another network" if c["name"] == "depends-on" else "It sits somewhere else now")+f", reported by {c['source']}")
+        say(old,"undo",f"It goes through {c['target_name']} now" if c["lifted"] else ("Its address is in another network" if c["name"] == "depends-on" else "It sits somewhere else now")+f", reported by {c['source']}")
     if target:
         say(target,reason=f"Said by a person. {c['source']} reports {c['target_name']}")
     if target or not accept:

@@ -132,8 +132,8 @@ def of_connections(found):
     for c in found:
         said = words.link(c["label"],c["subject_name"],c["target_name"],c["names"])
         result.append(dict(id="connection:"+digest([c["subject"],c["name"],c["target"]])[:24],version=digest([c["subject"],c["name"],c["target"],c["instead_of"]])[:24],
-                           what="connection",question=f"“{c['subject_name']}” {c['label']} “{c['target_name']}”. Is that right?",says=" ".join(said),
-                           by=c["source"],on=None,how=c["why"],doubt="",values=[],target=c["target"],sure=not c["instead_of"],
+                           what="connection",question=f"“{c['subject_name']}” {c['label']} “{c['target_name']}”. Is that right?",says=c["ask"] if c["lifted"] else " ".join(said),
+                           by=c["source"],on=None,how=c["why"],doubt="",values=[],target=c["target"],sure=not c["instead_of"] or bool(c["lifted"]),
                            ends=dict(subject=c["subject"],subject_name=c["subject_name"],name=c["name"],label=c["label"],target=c["target"],target_name=c["target_name"]),
                            instead_of=c["instead_of"],replaces=c["name"] == "runs-on" or bool(c["moves"])))
     return result
