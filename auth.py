@@ -65,7 +65,7 @@ def demo_plugin(app, connect=None):
     if os.getenv("APP_STORE_ADMIN") == "demo:visitor":
         raise RuntimeError("APP_STORE_ADMIN names the visitor of the demo. Everybody would be an administrator")
     # Whoever switched it on by mistake finds it in the log.
-    print("\n    This is a demo: whoever opens the address reads every record, without a sign-in. Nobody can change anything.\n", flush=True)
+    print("\n    This is a demo: whoever opens the address reads every record, without a sign-in. Nobody can change anything.\n    To end it, change AUTH_PLUGIN in .env and start again.\n", flush=True)
 
     @app.get("/auth/login")
     def nothing_to_do():

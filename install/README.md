@@ -125,6 +125,8 @@ There is no sign-in page and no account then. Whoever opens the address is insid
 
 The records come from a program on the server, or from a time before with another sign-in: fill it with way 1 or 2 and change this one line afterwards. If you want to look through the pages of an administrator once, `bash emergency.sh` on the server opens them for an hour. RESTORE.md has the steps.
 
+**To end the demo,** change the line to the sign-in that you want, `AUTH_PLUGIN=local` or `AUTH_PLUGIN=oidc` with its values, then `docker compose up -d`. The sign-in page is back at once, and the records stay. An account that was there before the demo works again with its password. If there was none, the page asks for the code from the log, so only somebody who controls the server can make one. Nobody can end or begin a demo in the browser.
+
 A backup of such an installation does not carry this along. Restored elsewhere it asks for an account.
 
 ## Update

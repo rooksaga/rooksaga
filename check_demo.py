@@ -88,6 +88,18 @@ def settings_of(**env):
 
 assert "AUTH_PLUGIN" not in settings_of() and settings_of(AUTH_PLUGIN="local")["AUTH_PLUGIN"] == "local"
 
+# The way back is the same line: the sign-in is there again, first with the code from the log, then with the account that was there before.
+from local_accounts import OWNER, checksum
+with patch.dict(os.environ,AUTH_PLUGIN="local"):
+    back = FastAPI()
+    with redirect_stdout(io.StringIO()): install_auth(back,connect)
+    b = TestClient(back,base_url=SITE,follow_redirects=False,headers={"origin":SITE})
+    assert b.get("/auth/me").status_code == 401 and b.get("/auth/login").headers["location"] == "/setup"
+    with connect() as db:
+        db.execute("INSERT INTO local_account(tenant,account,name,password) VALUES (%s,%s,'Sky',%s)",(tenant,OWNER,checksum("seven quiet lighthouses")))
+    assert 'name="password"' in b.get("/auth/login").text and b.post("/auth/login",data=dict(name="Sky",password="seven quiet lighthouses")).status_code == 303
+    assert b.get("/auth/me").json()["role"] == "administrator"
+
 # It does not start if nobody said whose records these are, or if every visitor would be an administrator.
 for name, value in dict(APP_STORE_TENANT="",APP_STORE_ADMIN="demo:visitor").items():
     with patch.dict(os.environ,{name:value}):
