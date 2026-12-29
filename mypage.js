@@ -9,9 +9,7 @@ async function myPage(root,note=''){
  const again=text=>{root.replaceChildren();return myPage(root,text)}
 
  if(visiting()){
-  const box=part('You are looking around')
-  add(box,'p','You have no account here, and nothing about you is stored.')
-  button(add(box,'div','','tools'),'Sign in with the account',withAccount)
+  add(part('You are a visitor'),'p','This demo needs no account, and nothing about you is stored.')
  }else{
   const you=part(d.person?.name||d.account)
   add(you,'p','Your role: '+word(myRole)+'. '+(roleText[myRole]||'Ask an administrator for access.'))

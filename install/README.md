@@ -26,14 +26,6 @@ This way is meant for trying Rooksaga out. One password protects everything it k
 
 You did not have to invent any password for the database. Rooksaga made them at the first start.
 
-### Let strangers look around
-
-For a demo you can open this installation without giving away the account. Write one line into a file named `.env` beside `compose.yaml`, then `docker compose up -d`:
-
-    LOOK_AROUND=yes
-
-The sign-in page then has a button “Look around”. A visitor needs no name and no password, reads what a reader reads, and can change nothing. Whoever reaches the address can read all of it, so use it only for invented records. Without the line the button is gone, and so is everybody who came in through it. A backup never brings the line along.
-
 ### Open it with https
 
 Without https others in your network could read your password. If you have a reverse proxy already, let it lead a name to port 8080 of this server, and write `ROOKSAGA_PORT=127.0.0.1:8080` into `.env` if it runs on the same server.
@@ -122,6 +114,18 @@ As tasks for Ansible, with the password or the client secret from your vault:
   community.docker.docker_compose_v2:
     project_src: /opt/rooksaga
 ```
+
+## 4. Nobody signs in, for a demo
+
+An installation with invented records can be open to everybody. Put this into a file named `.env` beside `compose.yaml`:
+
+    AUTH_PLUGIN=demo
+
+There is no sign-in page and no account then. Whoever opens the address is inside at once, reads what a reader reads, and cannot change anything. Whoever reaches the address can read all of it, so never use it for real records.
+
+The records come from a program on the server, or from a time before with another sign-in: fill it with way 1 or 2 and change this one line afterwards. If you want to look through the pages of an administrator once, `bash emergency.sh` on the server opens them for an hour. RESTORE.md has the steps.
+
+A backup of such an installation does not carry this along. Restored elsewhere it asks for an account.
 
 ## Update
 

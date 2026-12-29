@@ -2,8 +2,6 @@
 
 The page is only there as long as there is no account. It asks for a code that stands in the log of the container, so only somebody who
 controls the server can become the administrator. The code is kept in the memory of the program and nowhere else.
-Whoever runs the server can open it for strangers with LOOK_AROUND=yes, as for a demo. They read and change nothing, and nothing about
-them is stored: the cookie of a visitor holds no secret, because it opens what the button opens for everybody.
 An access provider replaces all of this: with AUTH_PLUGIN=oidc none of these addresses exists."""
 import getpass
 import hashlib
@@ -22,14 +20,11 @@ from starlette.concurrency import run_in_threadpool
 
 from first_page import FRESH, SETUP, encrypted, form, name_place, protected, restoring, ways
 
-LOGIN, LOOK = "/auth/login", "/auth/look"
-ACCOUNT = LOGIN+"?with=account"
+LOGIN = "/auth/login"
 # The one account that the settings of the server name, see compose.yaml of the installation.
 OWNER = "owner"
 # Browsers refuse a protected cookie on an address without encryption, and at home many start with one.
 OPEN_COOKIE, SESSION, LASTS = "rooksaga-session", "local account", 14*24*60*60
-# Without an account, and what the cookie holds then. No key of a session has this form.
-VISITOR, LOOKS = "visitor", "look-around"
 SHORTEST, LONGEST = 12, 200
 WRONG, WAITS = 5, 60
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -38,11 +33,6 @@ COMMAND = "docker compose exec app python local_accounts.py"
 
 def tenant():
     return os.getenv("APP_STORE_TENANT")
-
-
-def looking():
-    """Whether strangers may look around. It stands only in .env, so a restored backup never opens an installation."""
-    return os.getenv("LOOK_AROUND","").strip().lower() == "yes"
 
 
 def checksum(password, salt=None):
@@ -129,7 +119,7 @@ def local_plugin(app, connect):
     import refused
     import sessions
     from auth import Principal
-    from door import paper, sheet
+    from door import sheet
     if not tenant() or os.getenv("APP_STORE_ADMIN") != "local:"+OWNER:
         raise RuntimeError(f"A local account needs APP_STORE_TENANT and APP_STORE_ADMIN=local:{OWNER}")
     code, codes, tries = Code(), Tries(), Tries()
@@ -147,11 +137,9 @@ def local_plugin(app, connect):
     def signed_in(request, name):
         """An answer that opens Rooksaga in this browser."""
         user = Principal(tenant(),OWNER,name,None,time.time()+LASTS)
-        return opened(request,sessions.create(connect,user,SESSION),LASTS)
-
-    def opened(request, key, lasts=None):
-        answer, safe = RedirectResponse("/",303), encrypted(request)
-        answer.set_cookie(sessions.COOKIE if safe else OPEN_COOKIE,key,max_age=lasts,path="/",secure=safe,httponly=True,samesite="lax")
+        key, safe = sessions.create(connect,user,SESSION), encrypted(request)
+        answer = RedirectResponse("/",303)
+        answer.set_cookie(sessions.COOKIE if safe else OPEN_COOKIE,key,max_age=LASTS,path="/",secure=safe,httponly=True,samesite="lax")
         return answer
 
     def setup(request, text, status=200, **was):
@@ -222,19 +210,7 @@ def local_plugin(app, connect):
 
     @app.get(LOGIN)
     def show_login(request: Request):
-        if not account():
-            return RedirectResponse(SETUP,303)
-        if looking() and request.query_params.get("with") != "account":
-            return paper("Look around in Rooksaga","Open the services, the map and the articles. Nothing can be changed, so you cannot break anything. No name, no email, no password.",
-                         f'<form method="post" action="{LOOK}"><button>Look around</button></form><p><br><a class="quiet" href="{ACCOUNT}">Sign in with the account</a></p>')
-        return login(request,"Enter the name and the password that you chose at the setup.")
-
-    @app.post(LOOK)
-    async def look(request: Request):
-        await form(request)
-        if not (looking() and await run_in_threadpool(account)):
-            raise HTTPException(404)
-        return opened(request,LOOKS)
+        return login(request,"Enter the name and the password that you chose at the setup.") if account() else RedirectResponse(SETUP,303)
 
     @app.post(LOGIN)
     async def enter(request: Request):
@@ -263,10 +239,7 @@ def local_plugin(app, connect):
         return answer
 
     def authenticate(request: Request):
-        key = sessions.key_of(request)
-        if key == LOOKS and looking():
-            return Principal(tenant(),VISITOR,"Visitor","reader",visitor=True)
-        user = sessions.find(connect,key,SESSION,time.time())
+        user = sessions.find(connect,sessions.key_of(request),SESSION,time.time())
         if user is None:
             if request.url.path == "/":
                 raise HTTPException(303,headers={"Location":LOGIN})
@@ -276,8 +249,6 @@ def local_plugin(app, connect):
     @app.post("/me/password")
     def password(c: NewPassword, request: Request):
         user = authenticate(request)
-        if user.visitor:
-            raise HTTPException(403,"You are only looking around. Nothing can be changed here.")
         if tries.wait():
             raise HTTPException(429,"Too many wrong passwords. Wait a minute, then try again.")
         if not right(c.now,account()["password"]):

@@ -87,7 +87,7 @@ def protected(auth):
         granted=role(user)
         if user.visitor and request.method not in ("GET","HEAD"):
             # Without an exception, not even for what a reader may write.
-            raise HTTPException(403,"You are only looking around. Nothing can be changed here.")
+            raise HTTPException(403,"This is a demo. Nothing can be changed here.")
         registered=alias(user) is not None
         if granted is None:
             raise HTTPException(403,"This account has no role yet. Ask the administrator for access.")

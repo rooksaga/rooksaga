@@ -178,7 +178,7 @@ addEventListener('input',()=>{typed=true},true)
 const canReview=()=>['reviewer','editor','administrator'].includes(myRole)
 // An editor keeps the records. Settings, prices and rights stay with administrators.
 const keepsRecords=()=>['editor','administrator'].includes(myRole),isAdmin=()=>myRole==='administrator'
-// Somebody who looks around without an account. The server refuses every change, so the page offers none.
+// Somebody who looks around in a demo. The server refuses every change, so the page offers none.
 const visiting=()=>!!profile?.visitor
 // Rows arrive newest first. Compare consecutive sightings within each source.
 function relationships(records){
@@ -470,7 +470,7 @@ function show(next,focus,filter){
  frame()
  if(sub==='Today')return overviewView(add(main,'div'))
  if(tab==='Wall')return wallView(add(main,'div'))
- // Whoever has no account has no assistants either. The page says so and leads to the sign-in.
+ // Whoever has no account has no assistants either.
  if(tab==='You'||visiting()&&['Personal access','Connect'].includes(tab))return myPage(add(main,'div'))
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
@@ -1965,11 +1965,11 @@ function refusedNote(at){
  add(box,'strong','Many sign-ins were refused, the last time '+date(at)+'. ')
  const list=add(box,'div'),open=button(box,'Show which ones',()=>showRefused(list).then(()=>open.remove()).catch(e=>{list.textContent=e.message}))
 }
-// A visitor always sees that this is looking around, and where the sign-in is.
+// A visitor always sees that this is a demo.
 function visitorNote(on){
  const old=$('#visit');if(old)old.remove();if(!on)return
  const box=add($('#msg').parentElement,'aside','','guidance');box.id='visit';$('#msg').before(box)
- add(box,'p','You are looking around. Open what you like, nothing can be changed here.')
+ add(box,'p','This is a demo with invented records. Open what you like, nothing can be changed here.')
 }
 function showProfile(user){
  // Another person signed in from this browser. Never send the first person's text in their name.
@@ -1991,9 +1991,8 @@ function showProfile(user){
  button(box,'Your page',()=>{$('#user').open=false;show('You')})
  if(!visiting())button(box,'Personal access',()=>{$('#user').open=false;show('Personal access')})
  if(isAdmin())button(box,'Settings',()=>{$('#user').open=false;show('Settings')})
- if(visiting())button(box,'Sign in with the account',withAccount)
- else if(user.mode==='oidc')button(box,'Sign out',signOut)
- else add(box,'small','Signed in with a local account. Close the browser to sign out.')
+ if(user.mode==='oidc')button(box,'Sign out',signOut)
+ else if(!visiting())add(box,'small','Signed in with a local account. Close the browser to sign out.')
  box.append(installed)
  settle(user)
 }
@@ -2024,7 +2023,6 @@ async function showRefused(list){
   add(list,'p',r.says)
  }
 }
-const withAccount=()=>location.assign('/auth/login?with=account')
 async function signOut(){
  if(!await dropArticle())return
  if(keptText.all().length&&!await askFirst('Unsaved article text in this browser is removed when you sign out. Sign out?'))return
