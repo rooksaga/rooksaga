@@ -133,3 +133,5 @@ Copyright 2026 the Rooksaga contributors. Each part says what you may do with it
 In short, and without replacing the licence: you may use, change and share Rooksaga, also in a company. If you pass on a changed version, or let others use it over a network, you have to give them its source code under the same licence. There is no warranty.
 
 The licences cover the code and the texts, not the name Rooksaga or its logo.
+
+Rooksaga is a private hobby project: [legal notice](https://rooksaga.com/legal-notice) and [privacy policy](https://rooksaga.com/privacy-policy).
