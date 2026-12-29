@@ -1,4 +1,5 @@
 """Advice about connections: before one is saved, for the ones that exist, and for what an assistant suggests.
+And about the class of a machine, if a tool knows better what it is.
 
 Every rule speaks only if it can say what would be better. It never changes or refuses anything, a person decides.
 The words and the classes are in model/advice.json. The same inventory always gets the same advice."""
@@ -167,6 +168,26 @@ def odd(look):
     return found
 
 
+def classes(look):
+    """Machines whose class says something else than a tool that knows it. The first tool to report a machine often does not."""
+    told, found, state = {}, [], look.state
+    for ref,link in state["link"].items():
+        row, key = state["source"].get(ref), link.get("target")
+        if row and key in state["item"] and row.get("category") in RULES["told"]:
+            told.setdefault(key,{}).setdefault(row["category"],set()).add(row.get("feed") or row.get("provider") or "A tool")
+    for key,says in sorted(told.items(),key=lambda x:(look.name(x[0]).casefold(),x[0])):
+        # Two tools that say two things are no advice, and a class below the one that is told fits.
+        if len(says) != 1 or lifecycle(state["item"][key]) == "retired" or "Compute" not in look.family(key) or set(says) & look.family(key):
+            continue
+        (kind, sources), = says.items()
+        now = state["item"][key]["category"]
+        words = dict(name=look.name(key),source=" and ".join(sorted(sources)),told=kind,now=state["class"].get(now,{}).get("name",now))
+        text = {k:v.format(**words) for k,v in SAYS["class"].items()}
+        found.append(dict(rule="class",title=text["title"],says=text["says"],do="Change the class",ask=None,mark=digest(["class",key,now,kind]),about=[dict(item=key,name=words["name"])],
+                          better=dict(category=kind,says=text["better"]),ends=[],subject=key,name="",target="",what=words["name"],label="",subject_name=words["name"],target_name=""))
+    return found
+
+
 class Pair(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     subject: str = Field(max_length=128)
@@ -193,9 +214,10 @@ def register_advice(app, identity, connect):
 
     @app.get("/inventory/advice")
     def show(user=Depends(identity)):
-        """The connections that exist and look unusual, and the ones a person called right."""
+        """The classes and connections that exist and look unusual, and the ones a person called right."""
         with connect() as db:
-            rows, said = odd(reader(db,user.tenant,snapshot(db,user.tenant))), answers(db,user.tenant)
+            look, said = reader(db,user.tenant,snapshot(db,user.tenant)), answers(db,user.tenant)
+            rows = classes(look)+odd(look)
         return dict(manager=manager(user),odd=[r for r in rows if r["mark"] not in said],fine=[dict(r,by=said[r["mark"]]["actor"],at=said[r["mark"]]["recorded_at"]) for r in rows if r["mark"] in said])
 
     @app.post("/inventory/advice/before")
@@ -213,14 +235,20 @@ def register_advice(app, identity, connect):
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             state = snapshot(db,user.tenant)
             look, edge = reader(db,user.tenant,state), (a.subject,relation_key(a.name) or a.name,a.target)
-            advice = next((r for r in advise(look,*edge) if r["mark"] == a.mark),None)
+            about = not a.name and not a.target
+            advice = next((r for r in (classes(look) if about else advise(look,*edge)) if r["mark"] == a.mark),None)
             if not advice:
                 raise HTTPException(409,"This has changed. Look at it again.")
             if a.answer != "better":
-                if edge not in look.all:
+                if not about and edge not in look.all:
                     raise HTTPException(422,"This connection is not saved.")
                 db.execute("INSERT INTO advice_answer(tenant,mark,fine,actor) VALUES (%s,%s,%s,%s)",(user.tenant,a.mark,a.answer == "fine",user.subject))
                 return dict(done=a.answer)
+            if about:
+                item = state["item"][a.subject]
+                # Only the class changes. The purpose stays, because it stands where another change has its reason.
+                change(db,user,state,Change(revision=state["revision"],kind="item",ref=a.subject,name=item["name"],category=advice["better"]["category"],place=item["place"],fields=item["fields"],reason=item["reason"]),None)
+                return dict(done="better",saved=advice["better"]["says"],ended=[])
             better, there = advice["better"], edge in look.all
             if advice["ask"]:
                 name = " ".join(a.application.split())

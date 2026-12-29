@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 import json
 import os
+from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -12,7 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
 import advice
 import proposals
 from api import app, connect
-from inventory import snapshot
+from inventory import snapshot, write
 
 client = TestClient(app)
 
@@ -105,6 +106,25 @@ done = call("POST","/inventory/advice",dict(subject=dash,name="depends on",targe
 now = call("GET","/inventory"); made = next(k for k,i in now["item"].items() if i["name"] == "Grafana"); names[made] = "Grafana"
 assert now["item"][made]["category"] == "Application instance" and {("Monitoring","depends-on","Grafana"),("Grafana","runs-on","grafana02")} <= edges() and ("Monitoring","depends-on","grafana02") not in edges()
 press(gaps["Club wall depends on annex"],wall,"depends on",empty,"fine"); assert not [r for r in show()["odd"] if r["rule"] == "missing"]
+
+# The first tool called it a host, and another one knows that it is a virtual machine. Only the class changes, and only if a person says so.
+def told(item, ref, category, feed):
+    with connect() as db:
+        user = SimpleNamespace(subject="basic:guide",tenant=tenant)
+        write(db,user,"source",ref,dict(name=names[item],category=category,feed=feed,source="x",fields={},raw={})); write(db,user,"link",ref,dict(target=item,action="link",reason="Same machine"))
+
+
+orbit, bare, twice, sub = (save(name=n,category="Host",fields=f) for n,f in (("orbit01",dict(software="Star charts")),("slate01",{}),("moon01",{}),("comet01",{})))
+names |= {orbit:"orbit01",bare:"slate01",twice:"moon01",sub:"comet01"}
+kinds = lambda:{r["what"]:r for r in show()["odd"] if r["rule"] == "class"}
+told(orbit,"r1","Host","Watcher"); told(bare,"r2","Host","Watcher"); assert kinds() == {}, "a tool that calls every machine a host knows nothing better"
+told(orbit,"r3","Virtual machine","Machine room"); told(twice,"r4","Virtual machine","Machine room"); told(twice,"r5","Container","Dock"); told(film,"r6","Virtual machine","Machine room"); told(sub,"r7","Virtual machine","Machine room")
+assert set(kinds()) == {"orbit01","comet01"}, "two tools that say two things, and what fits already, are no advice"
+r = kinds()["orbit01"]; assert r["says"] == "Machine room says that orbit01 is a Virtual machine. It is recorded as a Host." and r["better"]["says"] == "orbit01 is a Virtual machine", r
+old = call("GET","/inventory")["item"][orbit]; press(dict(mark="other"),orbit,"","",code=409); press(r,orbit,"",""); new = call("GET","/inventory")["item"][orbit]
+assert new["category"] == "Virtual machine" and all(new[k] == old[k] for k in ("name","reason","fields","place")) and set(kinds()) == {"comet01"}
+call("POST","/inventory/advice",dict(subject=sub,name="",target="",mark=kinds()["comet01"]["mark"],answer="better"),403,"reader")
+press(kinds()["comet01"],sub,"","","fine"); assert kinds() == {} and [r["what"] for r in show()["fine"] if r["rule"] == "class"] == ["comet01"] and call("GET","/inventory")["item"][sub]["category"] == "Host"
 
 # Only people who may connect CIs decide. What an assistant suggests carries the same advice.
 call("POST","/inventory/advice/before",dict(subject=photos,name="depends on",target=box),403,"reader"); assert show("reader")["manager"] is False
