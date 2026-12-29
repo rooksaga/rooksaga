@@ -27,8 +27,8 @@ class Principal:
 
 def recovery(user):
     """The one account named in the server settings. It never depends on a group."""
-    # A Basic username must never inherit privileges from an OIDC subject, and a visitor never has any.
-    return (not user.visitor and user.tenant == os.getenv("APP_STORE_TENANT") and
+    # A Basic username must never inherit privileges from an OIDC subject.
+    return (user.tenant == os.getenv("APP_STORE_TENANT") and
             os.getenv("AUTH_PLUGIN", "basic") + ":" + user.subject ==
             os.getenv("APP_STORE_ADMIN"))
 
@@ -62,6 +62,8 @@ def demo_plugin(app, connect=None):
     from fastapi.responses import RedirectResponse
     if not os.getenv("APP_STORE_TENANT"):
         raise RuntimeError("AUTH_PLUGIN=demo needs APP_STORE_TENANT, so it is clear whose records everybody reads")
+    if os.getenv("APP_STORE_ADMIN") == "demo:visitor":
+        raise RuntimeError("APP_STORE_ADMIN names the visitor of the demo. Everybody would be an administrator")
     # Whoever switched it on by mistake finds it in the log.
     print("\n    This is a demo: whoever opens the address reads every record, without a sign-in. Nobody can change anything.\n", flush=True)
 

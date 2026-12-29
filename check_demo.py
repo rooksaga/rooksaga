@@ -9,7 +9,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 tenant = uuid4().hex
-os.environ.update(AUTH_PLUGIN="demo",APP_STORE_TENANT=tenant,APP_STORE_ADMIN="demo:visitor")
+os.environ.update(AUTH_PLUGIN="demo",APP_STORE_TENANT=tenant,APP_STORE_ADMIN="local:owner")
 os.environ.pop("ACCOUNTS",None)
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
@@ -44,7 +44,7 @@ server = browser()
 boat = server.post("/inventory",headers=H,json=dict(revision=server.get("/inventory").json()["revision"],kind="item",name="Harbour lights",category="Business service",reason="Boats find the way")).json()["ref"]
 app.dependency_overrides.clear()
 
-# No code in the log, no page for a sign-in, no account. The first address opens Rooksaga, also if the settings name the visitor as administrator.
+# No code in the log, no page for a sign-in, no account. The first address opens Rooksaga.
 one = browser(); assert "This is a demo" in said.getvalue() and "code" not in said.getvalue() and one.get("/").status_code == 200 and one.get("/auth/login").headers["location"] == "/"
 assert not {r.path for r in app.routes} & {"/auth/logout","/me/password"} and one.get("/setup").status_code == 404
 before = count()
@@ -88,9 +88,10 @@ def settings_of(**env):
 
 assert "AUTH_PLUGIN" not in settings_of() and settings_of(AUTH_PLUGIN="local")["AUTH_PLUGIN"] == "local"
 
-# Without a name for whose records these are it does not start.
-with patch.dict(os.environ,APP_STORE_TENANT=""):
-    try: install_auth(FastAPI(),connect)
-    except RuntimeError as e: assert "APP_STORE_TENANT" in str(e)
-    else: raise AssertionError("started without a tenant")
+# It does not start if nobody said whose records these are, or if every visitor would be an administrator.
+for name, value in dict(APP_STORE_TENANT="",APP_STORE_ADMIN="demo:visitor").items():
+    with patch.dict(os.environ,{name:value}):
+        try: install_auth(FastAPI(),connect)
+        except RuntimeError as e: assert name in str(e)
+        else: raise AssertionError("started with "+name+"="+value)
 print("PASS only the server changes something, and a backup does not open anything")
