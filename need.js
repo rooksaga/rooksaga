@@ -15,7 +15,8 @@ function needBox(root){
   if(mine!==turn||!box.isConnected)return
   out.replaceChildren()
   const n=group('This may help',d.helps,r=>show('Knowledge',{article:r.id}))+group('Services and CIs',d.items,r=>show('Inventory',r.service?'Services':'Items',r.id))+group('People',d.people,()=>show('People'))
-  note.textContent=n?'':'Nothing found. Try other words, or report it.'
+  note.textContent=n?'':'Nothing found. Try other words'+(visiting()?'.':', or report it.')
+  if(visiting())return
   button(add(out,'div','','tools'),d.service?'Report that '+d.service.name+' does not work':'Report that something does not work',()=>show('Incidents',{report:d.service?.id||'',said:text}))
  }
  input.oninput=()=>{clearTimeout(wait);wait=setTimeout(look,250)}
@@ -27,7 +28,7 @@ async function whatYouUse(box){
  if(!box.isConnected)return
  add(box,'h2',d.mine?'What you use':'Services')
  const said=add(box,'p',d.rows.length?'Looking whether they work…':'No service is recorded yet.'),list=add(box,'div');said.setAttribute('role','status')
- button(add(box,'div','','tools'),'Report what does not work',()=>show('Incidents',{report:''}))
+ if(!visiting())button(add(box,'div','','tools'),'Report what does not work',()=>show('Incidents',{report:''}))
  if(!d.rows.length)return
  let states={},failed=[],asked=false;draw()
  try{({states,failed}=await api('/live/states'))}catch{failed=['']}
@@ -41,7 +42,7 @@ async function whatYouUse(box){
  function draw(){
   list.replaceChildren();const rows=[...d.rows].sort((a,b)=>ill(b)-ill(a)),panel=add(list,'div','','panel')
   const line=(to,r)=>{
-   const s=states[r.id],how=r.now||(s?measure.words(s.says):asked&&!r.since?'Not known':''),b=button(to,'',()=>r.report?show('Incidents',{record:r.report}):show('Inventory','Services',r.id),'item now '+(ill(r)?s&&s.state!=='working'&&s.state!=='unknown'?s.state:'problem':s?.state||'unknown'))
+   const s=states[r.id],how=measure.words(r.now||(s?s.says:asked&&!r.since?'Not known':'')),b=button(to,'',()=>r.report?show('Incidents',{record:r.report}):show('Inventory','Services',r.id),'item now '+(ill(r)?s&&s.state!=='working'&&s.state!=='unknown'?s.state:'problem':s?.state||'unknown'))
    add(b,'strong',(s&&!r.since?DOT[s.state]+' ':r.since?DOT[r.works?'working':'problem']+' ':'')+r.name)
    add(b,'small',[r.since?(r.works?'Works again':'Somebody reported a problem')+' · since '+date(r.since):'',how].filter(Boolean).join(' · '))
   }

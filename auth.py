@@ -21,6 +21,8 @@ class Principal:
     until: float | None = None
     # An editor, at an address that editing.py lists. Set by the check of every request and never by a sign-in.
     edits: bool = False
+    # Somebody who only looks around in a demo, see demo_plugin(). No record of this person exists.
+    visitor: bool = False
 
 
 def recovery(user):
@@ -54,12 +56,34 @@ def basic_plugin(app, connect=None):
     return authenticate
 
 
+def demo_plugin(app, connect=None):
+    """Nobody signs in. Whoever opens the address is a visitor, reads, and changes nothing. For a demo with invented records.
+    What changes comes from a command on the server. For a look through the pages of an administrator there is emergency.sh."""
+    from fastapi.responses import RedirectResponse
+    if not os.getenv("APP_STORE_TENANT"):
+        raise RuntimeError("AUTH_PLUGIN=demo needs APP_STORE_TENANT, so it is clear whose records everybody reads")
+    if os.getenv("APP_STORE_ADMIN") == "demo:visitor":
+        raise RuntimeError("APP_STORE_ADMIN names the visitor of the demo. Everybody would be an administrator")
+    # Whoever switched it on by mistake finds it in the log.
+    print("\n    This is a demo: whoever opens the address reads every record, without a sign-in. Nobody can change anything.\n    To end it, change AUTH_PLUGIN in .env and start again.\n", flush=True)
+
+    @app.get("/auth/login")
+    def nothing_to_do():
+        return RedirectResponse("/", 303)
+
+    def authenticate(request: Request):
+        return Principal(os.environ["APP_STORE_TENANT"], "visitor", "Visitor", "reader", visitor=True)
+
+    return authenticate
+
+
 def auth_apps():
     from local_accounts import local_plugin
     from oidc_plugin import oidc_plugin
     return {
         "local": ("Local account", "Sign in with an account that lives in Rooksaga. It is made in the browser at the first start.", local_plugin),
         "basic": ("Basic", "Sign in with a local account and token.", basic_plugin),
+        "demo": ("Demo without a sign-in", "Whoever opens the address reads what a reader reads, and nobody can change anything. Only for invented records.", demo_plugin),
         "oidc": ("Access provider (OpenID Connect)", "Sign in through Authentik or another provider that supports OpenID Connect.", oidc_plugin),
     }
 
@@ -68,8 +92,8 @@ def missing(mode):
     """Whether there is no sign-in at all, as after a restore without passwords. A wrong one still stops the start."""
     if mode == "basic":
         return not os.getenv("ACCOUNTS")
-    if mode == "local":
-        # The setup page is the way in.
+    if mode in ("local", "demo"):
+        # The setup page is the way in, or nobody needs one.
         return False
     import vault
     from oidc_plugin import current, store_path
@@ -102,6 +126,9 @@ def install_auth(app, connect):
         from first_page import first
         from people import arrive
         granted = role(user)
+        if user.visitor:
+            # Nobody under People, and no preferences.
+            return {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted, "until": None, "person": None, "visitor": True}
         if user.subject == emergency.WHO and granted == "administrator":
             # Nobody under People, and no preferences.
             return {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted, "until": user.until, "person": None, "emergency": {"until": user.until}}

@@ -130,7 +130,8 @@ def pack(db, out, whole=True):
                 raw = path.read_bytes()
                 put(f"{kind}/{path.name}",raw)
                 end["files"][f"{kind}/{path.name}"] = sha256(raw).hexdigest()
-    put("settings.json",note({n:os.environ[n] for n in SETTINGS if os.getenv(n) and (whole or n not in HIDDEN)}))
+    # A demo is one only on this server. Restored elsewhere it would open the records to everybody.
+    put("settings.json",note({n:os.environ[n] for n in SETTINGS if os.getenv(n) and (whole or n not in HIDDEN) and (n,os.environ[n]) != ("AUTH_PLUGIN","demo")}))
     put("end.json",note(end))
     tar.close()
     return dict(rows=sum(t["rows"] for t in end["tables"].values()),tables=len(end["tables"]),files=len(end["files"]))

@@ -193,6 +193,22 @@
   },
   {
     "topic": "Rights and references",
+    "id": "show-rooksaga-as-a-demo",
+    "title": "Show Rooksaga as a demo",
+    "intro": "An installation with invented records can be open to everybody. Visitors look around without a sign-in, and nobody can change anything.",
+    "sections": [
+      ["What a demo is","Somebody opens the address and is inside at once. There is no sign-in page and no account. Every page says at the top that this is a demo with invented records. Use it to show Rooksaga to people who do not know it yet."],
+      ["What a visitor can do","Read what a reader reads: services, machines, the map, articles and contracts without their prices. A visitor can search and choose how things are shown. That choice stays in their own browser."],
+      ["What a visitor cannot do","Change anything. No visitor is an administrator, and Rooksaga refuses every change, also feedback and reports. Assistants cannot be connected. Nothing about a visitor is stored."],
+      ["Only invented records","Whoever reaches the address can read all of it. So never do this with your real records. Use a second installation and fill it with an example, such as a small observatory."],
+      ["Begin it","First add the records with a normal sign-in. Then somebody with access to the server writes AUTH_PLUGIN=demo into the file .env beside compose.yaml and runs docker compose up -d. Nobody can begin or end a demo in the browser."],
+      ["End it","Change the same line back to the sign-in that you want, AUTH_PLUGIN=local or AUTH_PLUGIN=oidc with its values, and run docker compose up -d again. The sign-in page is back and the records stay. An account that was there before works again with its password. If there was none, the page asks for a code from the log of the server."],
+      ["Change the records of a demo","End it, change what you want, and begin it again. To look through the pages of an administrator only once, run bash emergency.sh on the server. It opens them for one hour in one browser."],
+      ["If you restore its backup","The demo does not come along. The new installation asks for an account, so nobody finds the records open by surprise."]
+    ]
+  },
+  {
+    "topic": "Rights and references",
     "id": "reuse-the-draft-responsibly",
     "title": "Reuse the draft responsibly",
     "intro": "The original specification text is available under CC BY 4.0. The catalog, schema, synthetic fixture, validator and conformance tests use Apache License 2.0.",

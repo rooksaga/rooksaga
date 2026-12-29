@@ -2,6 +2,7 @@
 const FEEDBACK={idea:'Idea',problem:'Problem',question:'Question',thanks:'Thanks'}
 // A button on a record. It opens a small form in the same place.
 function feedbackButton(parent,kind,ref,revision,{text:label='Ideas or thanks',only='',words=''}={}){
+ if(visiting())return
  let form
  const b=button(parent,label,()=>{
   if(form?.isConnected){form.remove();b.setAttribute('aria-expanded','false');return}
