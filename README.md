@@ -39,6 +39,8 @@ And it says where every fact came from.</p>
 
 <p align="center"><i>The home and the bakery are invented. The pictures and the voice were made with AI, the pages of Rooksaga are real.</i></p>
 
+<p align="center">Follow the project on <a href="https://bsky.app/profile/rooksaga.com">Bluesky</a> and <a href="https://www.youtube.com/@Rooksaga">YouTube</a>.</p>
+
 ## Try it
 
 **Look around in the demo:** [demo.rooksaga.com](https://demo.rooksaga.com) shows an invented bakery with four shops. You need no account, and you cannot break anything.
