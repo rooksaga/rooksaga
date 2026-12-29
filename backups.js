@@ -82,7 +82,7 @@ async function backupsView(root,inventory,opened='',note='',service=''){
  if(!l.suggested)keptFirst(body,l)
  leftPicture(body,l,lend)
  openAnswers(body,l,lend)
- if(l.suggested)offeringsPart(body,l,lend,service)
+ if(l.suggested){const part=offeringsPart(body,l,lend,service);if(opened==='setup')requestAnimationFrame(()=>part.scrollIntoView({block:'start'}))}
 
  // What does not work: troubles that a tool reports, and jobs that leave something out.
  const machines_=d.items.filter(i=>LOOKAT.includes(i.status)||i.status==='weak'&&i.checked?.worked===false),bad=l.main&&(d.down.length||machines_.length||d.jobs.length),one=bad&&card('What does the tool say?',machines_.length||d.down.length?machines_.length+(machines_.length===1?' needs':' need')+' a look.':'Its backups work.',machines_.length||d.down.length?'bad':'good')
