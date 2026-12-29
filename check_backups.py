@@ -169,6 +169,10 @@ JOBS[:] = [JOB]; held(gallery=0,archive=0,test_room=64); ran(0); look(); assert 
 # Where the backups lie, and what they stand on. A copy that no tool shows is written down by a person.
 keeper, far = save("item",name="keeper",category="Storage system"), save("item",name="harbour box",category="Storage system"); save("relation",subject=vault,name="runs-on",target=keeper)
 p, = call("GET","/backups")["places"]; assert (p["name"],p["count"],[o["name"] for o in p["on"]],p["second"],p["again"]) == ("vault",4,["keeper"],False,[]), p
+# The page says who knows of the copies, and on which pool the backup server puts them.
+assert p["seen"] and not p["told"] and p["pools"] == []
+deep = save("item",name="Deep pool",category="Storage pool"); save("relation",subject=vault,name="stored on",target=deep); p, = call("GET","/backups")["places"]; assert p["pools"] == [deep] and p["count"] == 4
+save("relation",subject=vault,name="stored on",target=deep,action="undo"); p, = call("GET","/backups")["places"]; assert p["pools"] == []
 note = lambda code=200,by="guide",**v:call("POST","/backups/copy",dict(dict(hours=24),**v),code,by).get("record")
 note(403,"Robin",target=vault,store=far); note(422,target=vault,store=vault); note(422,target=vault,store="none"); note(422,target=vault,store=far,hours=0)
 second = note(target=vault,store=far,hours=168); note(409,target=vault,store=far); p, = call("GET","/backups")["places"]; assert p["second"] and p["again"][0]["every"] == "every 7 days" and p["again"][0]["apart"], p

@@ -82,7 +82,7 @@ async function backupsView(root,inventory,opened='',note='',service=''){
  if(!l.suggested)keptFirst(body,l)
  leftPicture(body,l,lend)
  openAnswers(body,l,lend)
- if(l.suggested)offeringsPart(body,l,lend,service)
+ if(l.suggested){const part=offeringsPart(body,l,lend,service);if(opened==='setup')requestAnimationFrame(()=>part.scrollIntoView({block:'start'}))}
 
  // What does not work: troubles that a tool reports, and jobs that leave something out.
  const machines_=d.items.filter(i=>LOOKAT.includes(i.status)||i.status==='weak'&&i.checked?.worked===false),bad=l.main&&(d.down.length||machines_.length||d.jobs.length),one=bad&&card('What does the tool say?',machines_.length||d.down.length?machines_.length+(machines_.length===1?' needs':' need')+' a look.':'Its backups work.',machines_.length||d.down.length?'bad':'good')
@@ -110,14 +110,24 @@ async function backupsView(root,inventory,opened='',note='',service=''){
 
  // Where the copies lie, and how much room is left there.
  if(!l.main)return
- const two=card('Where do the copies lie?',l.pools.length?'Pools of one device are lost together with it, however many disks may fail.':d.places.length?'':'No copy is known yet.','')
- const lie=add(two,'ul','','howlong'),fails=p=>p.may_fail==null?'nobody said how many disks may fail':p.may_fail===0?'no disk may fail':p.may_fail+(p.may_fail===1?' disk may fail':' disks may fail')
- for(const p of [...d.places,...l.pools.filter(o=>!d.places.some(p=>p.item===o.item)).map(o=>({item:o.item,name:o.name,count:0,on:[],again:[]}))]){
-  const el=add(lie,'li'),words=add(el,'div'),pool=l.pools.find(o=>o.item===p.item);if(p.item)button(words,p.name,()=>show('Inventory','Items',p.item),'quiet flush');else add(words,'strong',p.name)
-  add(words,'small',[p.count?p.count===1?'1 copy':'Copies of '+p.count:'No copies here',p.on.length?'runs on '+p.on.map(o=>o.name).join(', '):'',pool?'in '+pool.on_name+', '+fails(pool):''].filter(Boolean).join(' · '),pool?.may_fail===0?'tag block':'block')
-  if(pool){if(pool.seen)fullest(words,{item:pool.on,name:p.name,seen:pool.seen})}else for(const at of [p.item&&{item:p.item,name:p.name},...p.on].filter(Boolean))fullest(words,at)
+ const two=card('Where do the copies lie?',d.places.length?'':'No copy is known yet.',''),pooled=Object.fromEntries(l.pools.map(o=>[o.item,o]))
+ if(d.places.length||l.pools.length)add(two,'small','Copies come from the backup tools, or a person wrote them down. How full a space is comes from the monitoring. Pools are records of the inventory: open one to change it.','block')
+ const fails=p=>p.may_fail==null?'nobody said how many disks may fail':p.may_fail===0?'no disk may fail':p.may_fail+(p.may_fail===1?' disk may fail':' disks may fail'),lies=p=>p.name+' in '+p.on_name+', '+fails(p)
+ const line=(list,item,name)=>{const el=add(list,'li'),words=add(el,'div');if(item)button(words,name,()=>show('Inventory','Items',item),'quiet flush');else add(words,'strong',name);return [el,words]}
+ const free=(words,pool)=>pool.seen&&fullest(words,{item:pool.on,name:pool.name,seen:pool.seen}),lie=d.places.length?add(two,'ul','','howlong'):null
+ for(const p of d.places){
+  const [el,words]=line(lie,p.item,p.name),self=pooled[p.item],below=p.pools.map(k=>pooled[k]).filter(Boolean)
+  add(words,'small',[(p.count===1?'1 copy':'Copies of '+p.count)+(p.seen?p.told?', some seen by a tool, some written down':', seen by a tool':', written down by a person'),p.on.length?'runs on '+p.on.map(o=>o.name).join(', '):'',self?'in '+self.on_name+', '+fails(self):''].filter(Boolean).join(' · '),self?.may_fail===0?'tag block':'block')
+  for(const pool of below){add(words,'small','The copies lie on '+lies(pool),pool.may_fail===0?'tag block':'block');free(words,pool)}
+  if(self)free(words,self);else for(const at of [p.item&&{item:p.item,name:p.name},...(below.length?[]:p.on)].filter(Boolean))fullest(words,at)
   for(const a of p.again)add(words,'small','Copied again to '+a.name+', '+a.every+(a.apart?a.together?'. Both are in the same place.':'':'. Both stand on the same device, so this is no second copy.'),a.apart?'block':'tag block')
-  if(d.manager&&p.item&&p.count){const row=add(el,'div','','tools');if(!p.again.length)button(row,'It is copied again',()=>copy({target:p.item}));for(const a of p.again)button(row,'Change the copy on '+a.name,()=>copy(a))}
+  if(d.manager&&p.item){const row=add(el,'div','','tools');if(!p.again.length)button(row,'It is copied again',()=>copy({target:p.item}));for(const a of p.again)button(row,'Change the copy on '+a.name,()=>copy(a))}
+ }
+ // A pool that no known copy lies on is no place of copies. It stands apart, with the way to say that one does.
+ const used=new Set(d.places.flatMap(p=>[p.item,...p.pools,...p.again.map(a=>a.store)])),bare=l.pools.filter(o=>!used.has(o.item))
+ if(bare.length){
+  const box=add(two,'details','','invbox');add(box,'summary','Pools without a known copy · '+bare.length);add(box,'p','Rooksaga knows of no copy on them. If one lies there, write it down.')
+  const list=add(box,'ul','','howlong');for(const o of bare){const [el,words]=line(list,o.item,o.name);add(words,'small','In '+o.on_name+', '+fails(o),o.may_fail===0?'tag block':'block');free(words,o);if(d.manager)button(add(el,'div','','tools'),'A copy lies here',()=>copy({store:o.item}))}
  }
 
  // Can we bring something back?

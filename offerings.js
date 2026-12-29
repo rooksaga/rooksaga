@@ -118,7 +118,7 @@ async function backupCard(box,id,name,done){
   back()
   if(d.level==='again'&&c.copies.length)add(box,'p','No copy is promised, on purpose.')
   if(!d.offering&&!d.answered)add(box,'p','No promise yet. '+(d.manager?'Your answer decides what is promised.':'Nobody answered this question.'))
-  if(d.offering&&d.suggested){add(box,'p','“'+d.offering.name+'” would fit. No service keeps this promise yet.');if(d.manager)button(last,'Set up the backup service',()=>show('Inventory','Backups'))}
+  if(d.offering&&d.suggested){add(box,'p','This answer asks for the promise “'+d.offering.name+'”.'+(d.manager?' Next, say which service makes your copies.':' No service makes it yet.'));if(d.manager)button(last,'Set up the backup service',()=>show('Inventory','Backups','setup'))}
   else if(d.offering){
    add(box,'h4',d.offering.service_name+' promises “'+d.offering.name+'”');proofTable(box,d.promises.map(p=>['kept','seen'].includes(p.status)||d.verdict.some(v=>v.why===p.says+'.')?{...p,says:'',at:null,who:''}:p))
    if(d.offers.length>2||d.chosen){const el=add(add(box,'label','Offering'),'select');add(el,'option','The one that fits the answer').value='';for(const o of d.offers)add(el,'option',o.service_name+' · '+o.name).value=o.record;el.value=d.chosen?d.offering.record:'';el.disabled=!d.manager;el.onchange=async()=>{try{await api('/backups/choose',{item:id,offering:el.value||null});done('Saved.')}catch(e){add(box,'p',e.message,'bad')}}}

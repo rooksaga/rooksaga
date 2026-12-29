@@ -350,4 +350,4 @@ main:has(.filling){overflow-anchor:none}
 .ticks .tick{min-height:44px;margin:0;align-items:center}
 /* What a copy survives, in one sentence each. The first one is the answer. */
 .safe{margin:0 0 10px;font-weight:600;color:var(--soft)}.safe.top{margin-top:6px;font-size:var(--head);font-weight:700;line-height:1.25;letter-spacing:-.01em;color:var(--ink)}.safe.is-good{color:var(--act)}.safe.is-seen,.safe.is-maybe{color:var(--care)}.safe.is-bad{color:var(--bad)}.safe small{display:block;margin-top:2px;font-weight:400;letter-spacing:0}
-.proof{list-style:none;margin:10px 0 14px;padding:0}.proof li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0;border-top:1px solid var(--rule)}.proof li>span{text-align:right}.proof li>:is(small,button){grid-column:1/-1;justify-self:start}.proof .quiet{padding-inline:0}
+.proof{list-style:none;margin:10px 0 14px;padding:0}.proof li{display:grid;grid-template-columns:fit-content(70%) minmax(0,1fr);gap:2px 16px;padding:10px 0;border-top:1px solid var(--rule)}.proof li>:is(small,button){grid-column:1/-1;justify-self:start}.proof .quiet{padding-inline:0}
