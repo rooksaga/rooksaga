@@ -275,8 +275,18 @@ for broken in (False,True):
 # What somebody acknowledged there is told, but it does not decide how the CI is. Another problem still does.
 disk, gone = dict(state="warn",since="2026-11-14T06:31:53Z",acknowledged=True,untrusted=dict(service="Disk",detail="2 media errors")), dict(state="unknown",since="2026-11-22T21:43:43Z",untrusted=dict(service="Guest",detail="gone"))
 rack = lambda state,*problems:node64.judged(dict(id="h9",state=state,services=12,cpu_percent=8),"",[dict(p,host_id="h9") for p in problems])
-one, both = rack("warn",disk), rack("crit",disk,gone)
+one, both = rack("warn",disk), rack("crit",disk,dict(gone,state="crit"))
 assert (one["state"],one["since"],one["messages"],one["settled"]) == ("working",None,[],["Disk: 2 media errors"]) and "acknowledged" in one["says"] and one["readings"] == dict(cpu_percent=8)
 assert (both["state"],both["since"],both["messages"],both["settled"]) == ("problem","2026-11-22T21:43:43Z",["Guest: gone"],["Disk: 2 media errors"])
+# A host answers for itself only: not for the machines on it, and not for a sensor that is gone. What else is gone can be serious.
+lost = lambda key,**more:dict(state="unknown",service_key=key,since="2026-12-27T14:05:43Z",untrusted=dict(service="Star (VM 7)",detail="gone since 2026-12-27T14:05:43Z"),**more)
+fine = rack("crit",lost("vm:7"),lost("vm:8"),lost("temp:a"),dict(lost("ct:9"),state="crit",untrusted=dict(service="Star",detail="stopped")))
+assert (fine["state"],fine["since"],fine["messages"],fine["settled"]) == ("working",None,[],[]) and "acknowledged" not in fine["says"]
+assert fine["notes"] == ["12 things checked","Reports a problem of 1 machine on it","No longer finds 2 machines on it","No longer finds 1 sensor"], fine["notes"]
+assert len(rack("crit",lost("vm:7",acknowledged=True),disk)["notes"]) == 1 and rack("crit",lost("vm:7"),disk)["settled"] == ["Disk: 2 media errors"]
+part, own = rack("crit",lost("disk:b"),lost("vm:7")), rack("crit",dict(state="crit",service_key="fs:/",untrusted=dict(service="Disk",detail="99 % used")),lost("vm:7"))
+assert (part["state"],len(part["messages"]),part["since"]) == ("warning",1,"2026-12-27T14:05:43Z") and (own["state"],own["messages"]) == ("problem",["Disk: 99 % used"])
+# A list that is cut proves nothing.
+assert node64.judged(dict(id="h9",state="crit",problems=9),"",[dict(lost("vm:7"),host_id="h9")])["state"] == "problem"
 assert rack("crit",dict(disk,unreachable=True))["state"] == "problem", "something that is down stays down, also if somebody knows"
 print("PASS live answers come from the tools, one by one, and nothing of them stays")
