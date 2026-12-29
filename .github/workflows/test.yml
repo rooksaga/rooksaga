@@ -185,27 +185,3 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: test "${{ needs.verify.result }} ${{ needs.features.result }} ${{ needs.look.result }} ${{ needs.way_back.result }}" = "success success success success"
-  publish:
-    needs: [verify, features, look, way_back]
-    if: vars.ENABLE_GHCR == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    runs-on: ubuntu-latest
-    concurrency: publish-development
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview
-      - name: Publish only the current tested development head
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          repo=ghcr.io/rooksaga/rooksaga
-          docker load -i preview.tar
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$repo:sha-$GITHUB_SHA"
-          test "$(gh api repos/$GITHUB_REPOSITORY/commits/develop --jq .sha)" = "$GITHUB_SHA" || exit 0
-          docker tag "$repo:sha-$GITHUB_SHA" "$repo:develop"
-          docker push "$repo:develop"

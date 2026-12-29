@@ -1,6 +1,6 @@
 # Default channel: private Actions artifact
 
-The Mac downloads the successful develop push artifact and streams it to rootless Docker over SSH. GHCR is opt-in via ENABLE_GHCR=true after package write access is available. Use only one channel. Do not enable the VM timer with the Mac channel.
+The Mac downloads the successful develop push artifact and streams it to rootless Docker over SSH. A version between two releases reaches no registry. Only a release is there for everybody, see [A release for everybody](#a-release-for-everybody).
 
 For initial enrolment follow DEVELOPMENT.md first, including verified backup and schema upgrade to 004 using this checkout. Confirm the original Compose project name, app and db, existing environment and access controls. Place update-dev.sh and compose.release.yaml in /opt/rooksaga. Keep mac-sync.sh on the Mac. Requires an amd64 VM, existing gh login with Actions read access, noninteractive SSH and a verified host key. Protect develop before enabling automation. Changes to trusted code can execute on this host.
 
@@ -26,6 +26,15 @@ An updater that follows every version brings the newest one again with the next 
 `check_step_back.sh` does all this in every build: it installs the last release, fills it, updates it to the new version and goes back.
 
 Before a release: raise the number in `RELEASE`, add a sample backup, see [samples](samples/README.md), and say in [CHANGES.md](CHANGES.md) what is new.
+
+## A release for everybody
+
+1. Merge the change that raises `RELEASE`, and wait until all checks of develop are green.
+2. Put the tag on exactly this commit, `git tag v0.4.0 <commit>`, and push it. The tag has to say what `version.sh` says.
+
+`release.yml` runs all checks on amd64 and arm64, builds the image for both and puts it on ghcr.io under three names: `0.4.0`, `0.4` and `latest`. A version is never written a second time. After that it looks whether somebody without an account can fetch it, and makes the release page on GitHub with the text from CHANGES.md and the two installation files.
+
+The repository variable `ENABLE_GHCR` has to be `true`. The first image of a package starts as private. An owner of the organization changes that once on GitHub, in the settings of the package. Then run the last job again.
 
 # Releases only, and more than one server
 
@@ -67,34 +76,3 @@ An installation from before moves over by hand, once. Update the application fir
     docker compose -f compose.release.yaml up -d --no-build --pull never
 
 The folder can be opened by its owner only, the files in it are readable because the programs in the containers have users of their own. ROOKSAGA_IMAGE has to name the image that runs now. The way back is the old file: move it back and run the last line again. When everything works, take the two passwords out of .env. After that the way back needs them there again.
-
-# Optional registry channel
-
-Only pushes to develop publish the tested Linux amd64 application image. The sha tag identifies the build. The moving develop tag advances only after tests pass. Verify the GHCR package is private. Treat develop write access as deployment authority. Protect it before enabling polling.
-
-## One-time VM enrolment
-
-Use the existing rootless Compose directory and project name. Do not copy .env from a checkout. Require an existing verified database backup. Follow DEVELOPMENT.md to add APP_DB_PASSWORD if upgrading the original preview. Keep the existing authentication gate. Do not change the SSO mode during deployment. Set account roles before upgrading from a version without them, as described in SSO.md. Configure GHCR read-only credentials in the development user's Docker credential store privately. Do not put credentials in the repository or service files.
-
-Copy compose.release.yaml, update-dev.sh and the two unit files to /opt/rooksaga. On the existing dedicated development stack, verify the db container ID matches before starting. Ensure the actual project has the original records volume. Stop if anything differs.
-
-    cd /opt/rooksaga
-    export ROOKSAGA_IMAGE=ghcr.io/rooksaga/rooksaga:sha-REPLACE_WITH_TESTED_COMMIT
-    docker compose -f compose.release.yaml config --quiet
-    docker compose -f compose.release.yaml ps
-    docker pull "$ROOKSAGA_IMAGE"
-    docker compose -f compose.release.yaml run --rm --no-deps migrate
-    docker compose -f compose.release.yaml up -d --no-deps app
-    curl -fsS http://127.0.0.1:8080/ready
-    bash update-dev.sh
-
-Check the authenticated About footer and existing data. The first upgrade is manual. For unattended polling verify user lingering, the rootless socket, flock, curl and the user service environment. Run as the development user.
-
-    mkdir -p ~/.config/systemd/user
-    cp rooksaga-update.{service,timer} ~/.config/systemd/user/
-    systemctl --user daemon-reload
-    systemctl --user start rooksaga-update.service
-    systemctl --user enable --now rooksaga-update.timer
-    journalctl --user -u rooksaga-update.service -n 20
-
-The timer replaces only the app. It checks SQL files and schema version and attempts rollback on readiness failure. Future schema, environment or Compose changes require manual review and updated deployment files. The readiness check does not exercise external SSO. To pause, disable the timer with systemctl --user disable --now rooksaga-update.timer and wait for any active service. To revert a compatible build, set ROOKSAGA_IMAGE to the previous tested sha tag and repeat the app-only step. Never remove the database volume.

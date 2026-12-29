@@ -11,19 +11,11 @@ permissions:
 jobs:
   arm64:
     uses: ./.github/workflows/test.yml
-    # The test file also holds the job that publishes develop. It asks for this right, and it does not run from here.
-    permissions:
-      contents: read
-      packages: write
     with:
       runner: ubuntu-24.04-arm
   amd64:
     if: github.event_name == 'push'
     uses: ./.github/workflows/test.yml
-    # The test file also holds the job that publishes develop. It asks for this right, and it does not run from here.
-    permissions:
-      contents: read
-      packages: write
     with:
       runner: ubuntu-latest
   image:
@@ -83,3 +75,22 @@ jobs:
           # A version is never written a second time.
           if docker buildx imagetools inspect "$repo:$version" >/dev/null 2>&1; then echo "$version is published already."; exit 1; fi
           docker buildx imagetools create -t "$repo:$version" -t "$repo:${version%.*}" -t "$repo:latest" "$repo:$version-amd64" "$repo:$version-arm64"
+  # Only when anybody can fetch it. The first image of a package is private until a person changes that on GitHub: change it, and run this job again.
+  tell:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The release on GitHub, with what is new and the files for the installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=${GITHUB_REF_NAME#v}
+          docker buildx imagetools inspect "ghcr.io/rooksaga/rooksaga:$version" >/dev/null || { echo "Without an account nobody can fetch $version yet."; exit 1; }
+          awk -v v="$version" '/^## /{on=index($0,"## " v " ")==1; next} on' CHANGES.md > /tmp/new.md
+          test -s /tmp/new.md || { echo "CHANGES.md does not say what is new in $version."; exit 1; }
+          gh release create "$GITHUB_REF_NAME" install/compose.yaml install/compose.https.yaml --verify-tag --title "Rooksaga $version" --notes-file /tmp/new.md
