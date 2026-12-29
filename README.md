@@ -11,7 +11,7 @@
 Rooksaga remembers what runs on your servers, who depends on it and why.<br>
 And it says where every fact came from.</p>
 
-<p align="center"><a href="https://rooksaga.com">Website</a> · <a href="https://rooksaga.com/posts">Updates</a> · <a href="VISION.md">Vision</a> · <a href="CHANGES.md">What is new</a></p>
+<p align="center"><a href="https://demo.rooksaga.com"><b>Demo</b></a> · <a href="install/README.md"><b>Install</b></a> · <a href="https://rooksaga.com">Website</a> · <a href="https://rooksaga.com/posts">Updates</a> · <a href="VISION.md">Vision</a> · <a href="CHANGES.md">What is new</a></p>
 
 <p align="center">
   <picture>
@@ -22,7 +22,20 @@ And it says where every fact came from.</p>
 
 <p align="center"><i>A page of the real app. The observatory in all pictures is invented.</i></p>
 
-> **In development.** Rooksaga runs in our own test installation. There is no ready package and no guide for others yet. To hear when there is, follow the [updates](https://rooksaga.com/posts), or choose Watch, Custom, Releases at the top of this page.
+## Try it
+
+**Look around in the demo:** [demo.rooksaga.com](https://demo.rooksaga.com) shows an invented bakery with four shops. You need no account, and you cannot break anything.
+
+**Or run it yourself.** You need a computer with [Docker](https://docs.docker.com/engine/install/), also a small one such as a Raspberry Pi:
+
+    mkdir rooksaga && cd rooksaga
+    curl -LO https://github.com/rooksaga/rooksaga/releases/latest/download/compose.yaml
+    docker compose up -d
+    docker compose logs app
+
+The last line shows a code. Open `http://<address of your server>:8080`, enter it and make your account. [The guide](install/README.md) goes on from there: https, your own sign-in, updates and the way back.
+
+Rooksaga is young. Version 0.4 is the first one that anybody can install, so make backups (Settings, Backup), and [tell us](https://github.com/rooksaga/rooksaga/issues) what does not work. To hear about new versions, choose Watch, Custom, Releases at the top of this page.
 
 ## Why another list?
 
@@ -77,7 +90,8 @@ There are more pictures on [rooksaga.com](https://rooksaga.com), with the map of
 - **Incidents and planned outages.** What failed and what helped, and what is meant to be off.
 - **Devices and contracts.** Where a device is, how long it gets updates, what a contract costs and when it ends.
 - **AI, if you want it.** Connect Claude or ChatGPT through MCP. An assistant sees what its person may see, and it suggests. A person decides. Everything important works without AI.
-- **Backups** as a file or every night to a share, encrypted if you want.
+- **Your backups.** Which copies a service needs, and which of them were seen, checked or brought back.
+- **Its own backup** as a file or every night to a share, encrypted if you want.
 
 It is a configuration management database (CMDB) that also keeps the reasons, the people and the proof.
 
