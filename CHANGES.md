@@ -1,5 +1,22 @@
 # What is new
 
+## 0.4.0 · 29 December 2026
+
+**The first version for everybody.** Anybody can fetch the image, for common servers (amd64) and for small computers such as a Raspberry Pi (arm64). [How to install it](https://github.com/rooksaga/rooksaga/tree/develop/install).
+
+- **Backup is a service.** Say once for each service what happens if it is gone for good. Rooksaga says which copies that needs and which of them it has seen, checked or brought back. It reads the jobs of Proxmox VE and what really arrived in Proxmox Backup Server.
+- **A safe update.** Before the database is converted, Rooksaga makes a copy of it. If a step fails, nothing is changed, and the version before can run again.
+- **Https with one name.** A second file starts Caddy in front, which gets the certificate by itself.
+- **Can Rooksaga reach it?** At each connection a button tries the name, the port and the answer, and says which one does not work.
+- **The first page** asks what you need, and says whether your services work.
+- **A demo without a sign-in.** One line opens an installation with invented records to everybody, only to read. [Look at ours](https://demo.rooksaga.com).
+- **Retire with one button** what is gone. Open points no longer stop it.
+- **What a tool knows better.** Rooksaga says when a machine is recorded as something else than your tools report.
+- **One thing, two records.** Join them, also if both have a device.
+- **After a move to another server** people are recognised by the key that the access provider lists.
+- **Assistants** can suggest who may use a service.
+- **The library** in Rooksaga explains how everything works, in 30 short articles.
+
 ## 0.3.0 · 27 December 2026
 
 - **Start fresh or restore a backup.** The first page of an empty installation offers both. A backup needs its file and your recovery key, and no command.
