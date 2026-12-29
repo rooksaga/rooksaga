@@ -1,4 +1,4 @@
-// Advice about connections: in the form before saving, and for the ones that exist. It never blocks. The rules are on the server.
+// Advice about connections and classes: in the form before saving, and for the ones that exist. It never blocks. The rules are on the server.
 const order=k=>{const i=Object.keys(WORDS.links).indexOf(k);return i<0?99:i}
 // Which kinds of CI usually stand at the other end. Everything else stays in the same list, below.
 const FITS={'runs on':()=>['Compute'],'routes to':()=>['Compute','Software','Delivery'],
@@ -38,10 +38,10 @@ async function adviceView(root,note=''){
  let d;try{d=await api('/inventory/advice')}catch(e){failed(said,e,()=>{root.replaceChildren();return adviceView(root)});root.tell?.(null);return}
  if(!root.isConnected)return
  openHere(root,d.odd.length)
- if(!d.odd.length)add(root,'p','No saved connection looks unusual.')
+ if(!d.odd.length)add(root,'p','Nothing looks unusual.')
  const send=(r,answer,text,more={})=>async()=>{try{const x=await api('/inventory/advice',{subject:r.subject,name:r.name,target:r.target,mark:r.mark,answer,...more});root.replaceChildren();return adviceView(root,text(x))}catch(e){said.textContent=e.message;said.className='tag'}}
  for(const r of d.odd){
-  const el=add(root,'article');add(el,'h3',r.what);inWords(el,r.label,r.subject_name,r.target_name)
+  const el=add(root,'article');add(el,'h3',r.what);if(r.label)inWords(el,r.label,r.subject_name,r.target_name)
   const why=add(el,'div');add(why,'strong',r.title);add(why,'p',r.says);if(r.better)add(why,'p','Better: '+r.better.says,'good')
   let name;if(r.ask){name=add(add(el,'label','Which application on '+r.ask.machine+' does it?'),'input');name.maxLength=120;name.value=r.ask.likely;if(r.ask.likely)add(name.parentElement,'small','Filled in from the name of the machine. Change it if it is another one.')}
   const row=add(el,'div','','tools')
