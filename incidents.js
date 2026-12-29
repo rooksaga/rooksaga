@@ -15,7 +15,7 @@ async function incidentList(root){
  const wait=add(root,'p','Loading…','wait');wait.setAttribute('role','status')
  let d;try{d=await api('/incidents')}catch(e){return failed(wait,e,()=>{root.replaceChildren();return incidentList(root)})}
  if(!root.isConnected)return
- wait.remove();button(add(root,'div','','tools'),'Report what does not work',()=>show('Incidents',{report:''}),'primary')
+ wait.remove();if(!visiting())button(add(root,'div','','tools'),'Report what does not work',()=>show('Incidents',{report:''}),'primary')
  const open=d.incidents.filter(r=>!r.closed),done=d.incidents.filter(r=>r.closed)
  const list=(box,rows)=>{const all=add(box,'div','','panel');for(const r of rows){
   const b=button(all,'',()=>show('Incidents',{record:r.id}),'item');add(b,'strong',r.said)

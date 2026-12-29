@@ -21,6 +21,8 @@ class Principal:
     until: float | None = None
     # An editor, at an address that editing.py lists. Set by the check of every request and never by a sign-in.
     edits: bool = False
+    # Somebody without an account who only looks around, see local_accounts.py. No record of this person exists.
+    visitor: bool = False
 
 
 def recovery(user):
@@ -102,6 +104,9 @@ def install_auth(app, connect):
         from first_page import first
         from people import arrive
         granted = role(user)
+        if user.visitor:
+            # Nobody under People, and no preferences.
+            return {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted, "until": None, "person": None, "visitor": True}
         if user.subject == emergency.WHO and granted == "administrator":
             # Nobody under People, and no preferences.
             return {"mode": mode, "name": user.display_name, "subject": user.subject, "role": granted, "until": user.until, "person": None, "emergency": {"until": user.until}}

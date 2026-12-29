@@ -51,7 +51,7 @@ async function overviewView(root,chosen){
  // First what does not work. An administrator who looks after nothing yet sees all of it.
  if(admin||d.look_after.total)rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
  if(d.repairs)whoRepairs(add(at(0,0,0,0),'section'))
- if(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine'&&admin)block('Waits for you',d.for_you,(box,b)=>{
+ if(!visiting()&&(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine'&&admin))block('Waits for you',d.for_you,(box,b)=>{
   if(!b.total)add(box,'p',b.person?'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
   else{
    const list=add(box,'div','','panel')

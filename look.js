@@ -29,7 +29,7 @@ function findAnything(){
  const input=add(box,'input'),list=add(box,'div'),note=add(box,'p','CIs, articles, people, pages and terms');note.setAttribute('role','status')
  input.type='search';input.placeholder='Find anything';input.setAttribute('aria-label','Find anything');input.maxLength=100
  let asked=0,wait=null
- const pages=[...AREAS.flatMap(a=>viewsOf(a).map(p=>[p,()=>openPage(a,p),a])),['You',()=>show('You'),''],['Personal access',()=>show('Personal access'),'']]
+ const pages=[...AREAS.flatMap(a=>viewsOf(a).map(p=>[p,()=>openPage(a,p),a])),['You',()=>show('You'),''],...(visiting()?[]:[['Personal access',()=>show('Personal access'),'']])]
  const rows=()=>[...list.querySelectorAll('button')]
  function group(title,found,total){
   if(!found.length)return

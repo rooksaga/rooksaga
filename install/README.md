@@ -26,6 +26,14 @@ This way is meant for trying Rooksaga out. One password protects everything it k
 
 You did not have to invent any password for the database. Rooksaga made them at the first start.
 
+### Let strangers look around
+
+For a demo you can open this installation without giving away the account. Write one line into a file named `.env` beside `compose.yaml`, then `docker compose up -d`:
+
+    LOOK_AROUND=yes
+
+The sign-in page then has a button “Look around”. A visitor needs no name and no password, reads what a reader reads, and can change nothing. Whoever reaches the address can read all of it, so use it only for invented records. Without the line the button is gone, and so is everybody who came in through it. A backup never brings the line along.
+
 ### Open it with https
 
 Without https others in your network could read your password. If you have a reverse proxy already, let it lead a name to port 8080 of this server, and write `ROOKSAGA_PORT=127.0.0.1:8080` into `.env` if it runs on the same server.

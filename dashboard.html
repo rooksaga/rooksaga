@@ -178,6 +178,8 @@ addEventListener('input',()=>{typed=true},true)
 const canReview=()=>['reviewer','editor','administrator'].includes(myRole)
 // An editor keeps the records. Settings, prices and rights stay with administrators.
 const keepsRecords=()=>['editor','administrator'].includes(myRole),isAdmin=()=>myRole==='administrator'
+// Somebody who looks around without an account. The server refuses every change, so the page offers none.
+const visiting=()=>!!profile?.visitor
 // Rows arrive newest first. Compare consecutive sightings within each source.
 function relationships(records){
  const previous=new Map(), hosts=new Map(), links=[]
@@ -342,7 +344,8 @@ const AREAS=['Today','Inventory','Map','Knowledge','People','Settings']
 // [name of the page, its views]. The first view opens. A person sees what their role can use.
 function groupsOf(area){
  const admin=myRole==='administrator'
- if(area==='Today')return [['Today',['Today','My tasks','Decisions']],['Incidents',['Incidents']]]
+ // Nothing waits for a visitor.
+ if(area==='Today')return [['Today',visiting()?['Today']:['Today','My tasks','Decisions']],['Incidents',['Incidents']]]
  if(area==='Inventory')return [['Services',['Services']],['Configuration items',['Items']],['Assets',['Assets']],['Contracts',['Contracts']],['Locations',['Locations']],['Calendar',['Planned','Ending soon']]]
  if(area==='Map')return [['Map',['Explore','Relationships']]]
  if(area==='Knowledge')return [['Library',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
@@ -467,7 +470,8 @@ function show(next,focus,filter){
  frame()
  if(sub==='Today')return overviewView(add(main,'div'))
  if(tab==='Wall')return wallView(add(main,'div'))
- if(tab==='You')return myPage(add(main,'div'))
+ // Whoever has no account has no assistants either. The page says so and leads to the sign-in.
+ if(tab==='You'||visiting()&&['Personal access','Connect'].includes(tab))return myPage(add(main,'div'))
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
@@ -1493,7 +1497,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   const panel=admin&&sidePanel(root,'Change '+o.name),change=panel.body
   if(admin)button(bar,'Change',()=>panel.open(),opens?'':'primary')
   else feedbackButton(bar,'item',id,o.revision,{text:'Ask for help',only:'question'})
-  if(life(o)!=='retired'&&reportable(d,o))button(bar,'It does not work',()=>show('Incidents',{report:id}))
+  if(life(o)!=='retired'&&reportable(d,o)&&!visiting())button(bar,'It does not work',()=>show('Incidents',{report:id}))
   if(life(o)!=='retired'&&restartable(d,o))button(bar,'Can I restart it?',()=>show('Restart',id))
   // One main button. What is needed now and then stands behind the last one.
   const more=add(head,'div','','tools'),rest_=button(bar,'More',()=>{more.hidden=!more.hidden;rest_.setAttribute('aria-expanded',String(!more.hidden))});more.hidden=true;rest_.setAttribute('aria-expanded','false')
@@ -1961,6 +1965,12 @@ function refusedNote(at){
  add(box,'strong','Many sign-ins were refused, the last time '+date(at)+'. ')
  const list=add(box,'div'),open=button(box,'Show which ones',()=>showRefused(list).then(()=>open.remove()).catch(e=>{list.textContent=e.message}))
 }
+// A visitor always sees that this is looking around, and where the sign-in is.
+function visitorNote(on){
+ const old=$('#visit');if(old)old.remove();if(!on)return
+ const box=add($('#msg').parentElement,'aside','','guidance');box.id='visit';$('#msg').before(box)
+ add(box,'p','You are looking around. Open what you like, nothing can be changed here.')
+}
 function showProfile(user){
  // Another person signed in from this browser. Never send the first person's text in their name.
  if(profile&&profile.subject!==user.subject){if(articleEditor)articleEditor.dirty=false;return location.reload()}
@@ -1970,17 +1980,19 @@ function showProfile(user){
  $('#expired').hidden=true
  emergencyNote(user.emergency)
  refusedNote(user.refused)
+ visitorNote(user.visitor)
  const menu=$('#user'), box=$('#user>div'), named=myRole?myRole[0].toUpperCase()+myRole.slice(1):'No role'
  menu.hidden=false;menu.dataset.letter=(user.person?.name||user.name||'?').trim()[0].toUpperCase()
  const called=user.person?.state==='linked'&&user.person.name||user.name
  $('#user summary').textContent=called
  box.replaceChildren()
  add(box,'strong',called)
- add(box,'span',named,'tag good')
+ if(!visiting())add(box,'span',named,'tag good')
  button(box,'Your page',()=>{$('#user').open=false;show('You')})
- button(box,'Personal access',()=>{$('#user').open=false;show('Personal access')})
+ if(!visiting())button(box,'Personal access',()=>{$('#user').open=false;show('Personal access')})
  if(isAdmin())button(box,'Settings',()=>{$('#user').open=false;show('Settings')})
- if(user.mode==='oidc')button(box,'Sign out',signOut)
+ if(visiting())button(box,'Sign in with the account',withAccount)
+ else if(user.mode==='oidc')button(box,'Sign out',signOut)
  else add(box,'small','Signed in with a local account. Close the browser to sign out.')
  box.append(installed)
  settle(user)
@@ -2012,6 +2024,7 @@ async function showRefused(list){
   add(list,'p',r.says)
  }
 }
+const withAccount=()=>location.assign('/auth/login?with=account')
 async function signOut(){
  if(!await dropArticle())return
  if(keptText.all().length&&!await askFirst('Unsaved article text in this browser is removed when you sign out. Sign out?'))return
