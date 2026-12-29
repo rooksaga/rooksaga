@@ -22,6 +22,14 @@ And it says where every fact came from.</p>
 
 <p align="center"><i>A page of the real app. The observatory in all pictures is invented.</i></p>
 
+## The film: the same night, twice
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=esAT7Yt8CEc"><img src=".github/pictures/film.webp" width="640" alt="Watch the film on YouTube. A baker looks at her phone in a dark bakehouse. Beside her it says: 2:10 a.m. The only expert is asleep."></a>
+</p>
+
+<p align="center"><a href="https://www.youtube.com/watch?v=esAT7Yt8CEc">Watch it on YouTube</a> (2 minutes). The bakery is invented. Its pictures and the voice were made with AI, the pages of Rooksaga are real.</p>
+
 ## Try it
 
 **Look around in the demo:** [demo.rooksaga.com](https://demo.rooksaga.com) shows an invented bakery with four shops. You need no account, and you cannot break anything.
