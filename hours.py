@@ -116,11 +116,11 @@ def plan_of(item):
 
 def beneath(state):
     """What each thing needs directly, by the same rule as for impact."""
-    from impact import SPREAD
+    from impact import spreads
     from inventory import unused
     under = {}
     for e in state["relation"].values():
-        if e["active"] and SPREAD.get(e["name"]) == "yes" and not unused(state,e["target"]):
+        if e["active"] and spreads(state,e) == "yes" and not unused(state,e["target"]):
             under.setdefault(e["subject"],[]).append(e["target"])
     return under
 

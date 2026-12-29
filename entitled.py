@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import people
-from impact import SPREAD, impact
+from impact import impact, spreads
 from integrations import REGISTRY, current, full, manager
 from inventory import parents, retired, snapshot, unused
 from known_accounts import Switch, ask, chosen
@@ -153,7 +153,7 @@ class Who:
         for key in queue:
             for e in self.state["relation"].values():
                 to = e["target"]
-                if e["active"] and e["subject"] == key and SPREAD.get(e["name"]) == "yes" and to not in seen and not retired(self.state,to) and not unused(self.state,to):
+                if e["active"] and e["subject"] == key and spreads(self.state,e) == "yes" and to not in seen and not retired(self.state,to) and not unused(self.state,to):
                     seen.add(to)
                     if to in self.read:
                         found.append(to)

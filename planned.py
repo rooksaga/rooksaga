@@ -68,12 +68,12 @@ def nearest(state, ref, now=None):
 def should(state, now=None):
     """What each CI should be right now, from everything that was said: running, resting, on demand or in maintenance, and until when.
     Only for those that something was said about, or about something they need."""
-    from impact import SPREAD
+    from impact import spreads
     from inventory import unused
     now = now or datetime.now(timezone.utc)
     over, found = {}, {}
     for e in state["relation"].values():
-        if e["active"] and SPREAD.get(e["name"]) == "yes" and not unused(state,e["target"]):
+        if e["active"] and spreads(state,e) == "yes" and not unused(state,e["target"]):
             over.setdefault(e["target"],[]).append(e["subject"])
     queue = [k for k,i in state["item"].items() if hours.plan_of(i) or i.get("window")]
     reached = set(queue)
