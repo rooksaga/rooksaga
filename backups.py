@@ -412,16 +412,19 @@ class Backups:
 
     def places(self, lines):
         """Where the backups lie, and whether each place has a second copy that does not fall together with it."""
-        count = {}
+        count, seen = {}, {}
         for j in lines.values():
             for at in {(c["store"],"" if c["store"] else c["name"]) for c in j["copies"] if not c["again"]}:
                 count[at] = count.get(at,0)+1
+            for c in j["copies"]:
+                seen.setdefault((c["store"],"" if c["store"] else c["name"]),set()).add(c["by"] == "tool")
         found = []
         for (store,name),n in sorted(count.items(),key=lambda x:(-x[1],x[0][1],x[0][0] or "")):
             base = self.falls_with(store) if store else set()
             again = [dict(record=h["record"],revision=h["revision"],versions=h.get("versions",""),looked=h.get("looked",""),target=h["target"],store=h["store"],name=self.name(h["store"]),of=self.name(h["target"]),hours=h["hours"],every=often(h["hours"]),apart=not base & self.falls_with(h["store"]),
                           together=self.together(store,h["store"]) or self.together(h["target"],h["store"])) for h in (self.again(store) if store else ())]
-            found.append(dict(item=store,name=self.name(store) if store else name,count=n,on=[dict(item=k,name=self.name(k)) for k in sorted(self.runs_on.get(store,()),key=self.name) if self.usable(k)],again=again,second=any(a["apart"] for a in again)))
+            found.append(dict(item=store,name=self.name(store) if store else name,count=n,seen=True in seen[(store,name)],told=False in seen[(store,name)],on=[dict(item=k,name=self.name(k)) for k in sorted(self.runs_on.get(store,()),key=self.name) if self.usable(k)],
+                              pools=[k for k in sorted(self.lies_on.get(store,()),key=self.name) if self.usable(k)],again=again,second=any(a["apart"] for a in again)))
         return found
 
     def tasks(self):
