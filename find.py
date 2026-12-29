@@ -1,10 +1,13 @@
-"""One search for everything a person may see: CIs, articles and people. Pages and terms are found in the browser."""
+"""One search for everything a person may see: CIs, articles, people, and the articles that come with Rooksaga. Pages and terms are found in the browser."""
+from types import SimpleNamespace
+
 from fastapi import Depends, HTTPException
 
 from agent_read import lineage, published
 from integrations import manager
 from dots import open_to, readable, stored
 from inventory import lifecycle, resolve, snapshot
+from lessons import shown
 
 EACH = 6
 
@@ -26,7 +29,7 @@ def score(words, text, name, rest):
 def find(db, tenant, text, boss=False):
     from articles import directory
     text = " ".join(text.casefold().split())
-    words, found = text.split(), dict(items=[],articles=[],people=[])
+    words, found = text.split(), dict(items=[],articles=[],people=[],lessons=[])
 
     def offer(group, name, rest, row):
         rank = score(words,text,name,rest)
@@ -41,6 +44,8 @@ def find(db, tenant, text, boss=False):
               dict(id=key,name=item["name"],about=kind[0]+("" if rests == "active" else " · "+rests)))
     for row in published(db,tenant):
         offer("articles",row["title"],row["markdown"],dict(id=str(row["article"]),name=row["title"],about="Article"+(" · needs a check" if row["expired"] or row["overdue"] else "")))
+    for lesson in shown(db,SimpleNamespace(tenant=tenant)):
+        offer("lessons",lesson["title"]," ".join([lesson["intro"],*(text for part in lesson["sections"] for text in part)]),dict(id=lesson["id"],name=lesson["title"],about=lesson["topic"]))
     for key,entry in directory(db,tenant).items():
         if entry["active"]:
             offer("people",entry["name"],"",dict(id=key,name=entry["name"],about="Group" if entry["kind"] == "group" else "User"))

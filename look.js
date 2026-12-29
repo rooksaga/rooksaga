@@ -43,6 +43,7 @@ function findAnything(){
    group('Configuration items',d.items.rows.map(r=>[r.name,r.about,()=>show('Inventory','Items',r.id)]),d.items.total)
    group('Articles',d.articles.rows.map(r=>[r.name,r.about,()=>show('Knowledge',{article:r.id})]),d.articles.total)
    group('People',d.people.rows.map(r=>[r.name,r.about,()=>show('People')]),d.people.total)
+   group('How Rooksaga works',d.lessons.rows.map(r=>[r.name,r.about,()=>show('Knowledge',{library:'rooksaga',lesson:r.id})]),d.lessons.total)
   }
   group('Pages',named.map(([p,go,a])=>[titleOf(p),a,go]),named.length)
   group('Terms',terms.map(([id,t])=>[t.name,t.says,()=>show('Knowledge',{page:'Glossary',term:id})]),terms.length)

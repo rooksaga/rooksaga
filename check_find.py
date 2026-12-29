@@ -32,7 +32,12 @@ for title,status in (("Open the gallery","published"),("Gallery secrets","draft"
 
 
 def names(text, by="Altair"):
-    return {g:[r["name"] for r in v["rows"]] for g,v in call(by,"GET","/find?text="+text).items()}
+    """What the organization wrote. What comes with Rooksaga stands in a group of its own, and works() asks for it."""
+    return {g:[r["name"] for r in v["rows"]] for g,v in call(by,"GET","/find?text="+text).items() if g != "lessons"}
+
+
+def works(text, by="Altair"):
+    return [r["id"] for r in call(by,"GET","/find?text="+text)["lessons"]["rows"]]
 
 
 found = names("gallery")
@@ -42,19 +47,20 @@ assert found["people"] == ["Gallery friends"]
 assert names("picture gallery")["items"] == ["Picture gallery"] == names("PICTURE  Gallery")["items"] and names("192.0.2.7")["items"] == ["Gallery machine"]
 assert names("button")["articles"] == ["Open the gallery"] and not any(names("comet").values())
 assert not any(names("gallery","elsewhere").values()), "another organization finds nothing"
+assert works("restart it")[0] == "may-i-restart-it" and "plan-an-outage" in works("maintenance window") and works("recovery key")[0] == "back-up-rooksaga-itself" == works("recovery key","elsewhere")[0]
 call("Kim","GET","/find?text=gallery",code=403); call("chair","GET","/find?text=",code=422); call("chair","GET","/find?text="+"x"*101,code=422)
 
 # Many CIs do not make it slow. Only the reading from the database is left out here.
 one = call("chair","GET","/inventory")["item"][gallery]
 many = {str(n):dict(one,name=f"Sensor {n}",resolved={}) for n in range(5000)}
 state = dict(item=many,**{"class":call("chair","GET","/inventory")["class"]})
-real = (find.snapshot,find.resolve,find.published,find.stored)
-find.stored = lambda db,t:{}
+real = (find.snapshot,find.resolve,find.published,find.stored,find.shown)
+find.stored, find.shown = (lambda db,t:{}), (lambda db,user:[])
 find.snapshot, find.resolve, find.published = (lambda db,t:state), (lambda s:None), (lambda db,t:[])
 import articles
 kept, articles.directory = articles.directory, lambda db,t:{}
 began = time.monotonic(); r = find.find(None,tenant,"sensor 49"); took = time.monotonic()-began
-find.snapshot, find.resolve, find.published, find.stored = real; articles.directory = kept
+find.snapshot, find.resolve, find.published, find.stored, find.shown = real; articles.directory = kept
 assert r["items"]["rows"][0]["name"] == "Sensor 49" and r["items"]["total"] == 199 and took < .5, (r["items"]["total"],took)
 # The whole way with 5,000 CIs in the database, in an organization of its own.
 from psycopg.types.json import Jsonb
