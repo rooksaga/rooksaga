@@ -1762,17 +1762,20 @@ async function knowledgeView(focus){
   function filter(id){
    list.replaceChildren()
    const lessons=k.lessons.filter(l=>JSON.stringify(l).toLowerCase().includes(search.value.trim().toLowerCase().replace(/(\w{4,})s$/,'$1')))
+   let topic
    for(const lesson of lessons){
+    if(lesson.topic!==topic)add(list,'h2',topic=lesson.topic)
     const link=button(list,'',()=>{open(lesson);if(innerWidth<760)read.scrollIntoView()},'item')
     link.dataset.title=lesson.title
     if(lesson.own)add(link,'span','Our version','tag')
-    add(link,'small',lesson.topic)
     add(link,'strong',lesson.title)
    }
    if(lessons.length)open(lessons.find(l=>l.id===id)||lessons[0])
    else{read.replaceChildren();add(read,'p','No lessons match. Try “service” or “source”.')}
   }
   search.oninput=()=>filter();filter(wanted)
+  // Whoever comes from a link wants to read, and on a phone the list stands above the text.
+  if(wanted&&innerWidth<760)requestAnimationFrame(()=>read.scrollIntoView())
  }
  function model(){
   add(body,'h2','Open Service Knowledge Model')

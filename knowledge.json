@@ -39,23 +39,91 @@
     ]
   },
   {
-    "topic": "Shared graph",
-    "id": "who-can-act-for-a-service",
-    "title": "Who can act for a service?",
-    "intro": "People, teams, services and offerings are connected by records with evidence. The map shows them. These records describe this signed-in organization. They do not create new login credentials.",
+    "topic": "Day by day",
+    "id": "find-an-answer",
+    "title": "Find an answer",
+    "intro": "Start on Today. Type what you need in your own words, such as “the dome does not open”.",
     "sections": [
-      ["Organization and organizational unit","Create an Organization for a stargazing club and an Organizational unit for its outreach department. Use belongs to for the reporting hierarchy. An organization record remains within the current tenant."],
-      ["Person, user and user account","Create Person for a volunteer and User account for their login. Link the person with signs in as. A directory user can represent that person through represents and participate in groups. Create a group for the weekend guides."],
-      ["Role and assignment","A Role describes a duty such as observing coordinator. Assign a person or group to that role for a service until the end of a season. A duty never opens a login. It lets a person with the reviewer role decide about what they look after, as long as an administrator allows that."],
-      ["Service and offering","Create Telescope booking under Inventory → Services. Under People → Responsibilities, choose a steward and add a Weekend offering. Open the service and choose What it promises to document its outcome, support arrangements, criticality and commitments."],
-      ["Accountability and support","Use accountable for when a person accepts responsibility for the booking service. Use supports when a group provides assistance. Use may use when a school club has the right to use the Weekend offering. For a group, choose it on the page of the service under Who may use it. Record who confirmed each claim."],
-      ["Agent and service account","Register an Agent for a camera assistant and a Service account for its automation identity. Use uses account to document that link and supervises for the human reviewer. Only the configured identity binding controls agent access."],
-      ["Verify a connection","Select a connection in Explore and record its authoritative source, evidence, origin, dates and confidence. Confidence is a reviewer estimate. An inferred connection requires human review. Recheck a connection when the source has changed."],
-      ["Draft delegation","An active, bound agent can read published articles and the organization graph. Grant Propose draft for a specific article with an exclusive end date. A proposal becomes a draft. An editor or an administrator reviews and publishes it. Check Activity for changes and retire an assignment to end it early."]
+      ["Search","The answer comes from articles, services, machines, people and the pages of Rooksaga. The arrow keys choose, Enter opens. If nothing fits, try another word for it."],
+      ["Your services","Below the search stand the services that people use, and how each one is right now. “Not known” means that no connected tool can say it. It does not mean that something is wrong."],
+      ["Resting is no trouble","Some services run only at certain hours. Outside of them they rest, and the page says until when."],
+      ["Read the page of a CI","A configuration item (CI) is anything you keep track of because something depends on it. Its page answers first: how it is right now, what stops with it, its key facts and who looks after it. What explains these answers stands below."],
+      ["Where a fact comes from","Each fact names its source: a connected tool, a person or an article. If two sources disagree, you see both."],
+      ["Ask or say something","The page of a CI and every article have a button for a question, a problem, an idea or thanks. It counts as what somebody said, not as a checked fact. You see each step of the answer."]
     ]
   },
   {
-    "topic": "Modeling",
+    "topic": "Day by day",
+    "id": "when-something-does-not-work",
+    "title": "When something does not work",
+    "intro": "One sentence is enough to report it. Rooksaga finds out who has to know, and shows what could help. Such a report is called an incident.",
+    "sections": [
+      ["Report it","Press “It does not work” on the page of a service, or open Today, Incidents. Say what you notice. You do not need to know the cause or the machine."],
+      ["Who gets it","Level 1 gives first help and takes every report. Level 2 repairs, and comes from the CI, its service or the assignment rules. Level 3 is the provider or maker, if a contract includes support."],
+      ["Who has it now","There is no status that somebody has to keep up to date. Who has it now follows from the steps that were taken, and those are only added, never changed."],
+      ["How urgent it is","You are not asked for a priority. Rooksaga works it out from how long the service can be missing, and says why. Whoever helps can set another one."],
+      ["Ways to repair it","Rooksaga lists what is recorded: a published article, a spare device of the same model, the warranty or the support of a contract. Say whether it helped, so the next person knows."],
+      ["Works again is not repaired","A restart can bring a service back while the cause stays. So “It works again” and “It is repaired” are two answers. The incident closes when both are true."],
+      ["For the next time","At the end you can leave one sentence. It goes as a suggestion to whoever keeps the article about it."],
+      ["Who can read it","The person who reported it, those who help, and everybody who reviews, edits or administers."]
+    ]
+  },
+  {
+    "topic": "Day by day",
+    "id": "may-i-restart-it",
+    "title": "May I restart it?",
+    "intro": "The page of a machine has the button “Can I restart it?”. It answers for now or for another time. Rooksaga itself restarts nothing.",
+    "sections": [
+      ["What the answer looks at","Which services stop with it, when each of them is used, and which times were agreed for work on it."],
+      ["Yes, no or ask first","No means that a service is in use then, or that the time is outside the agreed maintenance window. “Ask first” means that nobody recorded when a service is used. The page never guesses, and names the service that lacks this."],
+      ["When it fits","If it does not fit now, the page looks for the next time that does. You can plan the outage from there, and nobody is alarmed while it runs."],
+      ["Better answers","Two facts make the answer better: the operating times of a service, such as “Mon-Fri 17:00-23:00”, and how long the machine takes to start. Without the second one the page counts with 15 minutes."],
+      ["If it does not come back","The page also names who helps. Have that ready before you start."]
+    ]
+  },
+  {
+    "topic": "Day by day",
+    "id": "plan-an-outage",
+    "title": "Plan an outage, and say when things rest",
+    "intro": "An outage on purpose is planned once. Then it starts and ends by itself, and nobody has to switch anything back.",
+    "sections": [
+      ["Three things that sound alike","Operating times say when something is meant to run. A maintenance window says when it may be interrupted, every week. A planned outage is one certain interruption with a reason."],
+      ["Plan it","Open Inventory, Calendar, Planned outages and press “Plan an outage”. Choose what is interrupted, from when until when, and why. Before you save, the page shows whom it touches and whether anybody would notice."],
+      ["If you do not know the end","Say so, and choose the day and the person to look again. Nothing can be forgotten that way."],
+      ["While it runs","The CI is in maintenance. If it is still silent after the end, that is an outage again."],
+      ["Rest","Outside of its operating times something rests, and that is no trouble. “On demand” means that it runs only when somebody wants it, so no hour says anything about it. What it needs is judged by its own times."],
+      ["Outages of the past","If a connected tool watches your machines, Rooksaga writes down what was silent once it is over. Only the time in which it was meant to run counts. So you notice what fails again and again."]
+    ]
+  },
+  {
+    "topic": "Day by day",
+    "id": "read-the-map",
+    "title": "Read the map",
+    "intro": "The map shows what depends on what. Arrows point from what needs something to what provides it.",
+    "sections": [
+      ["Follow an arrow","If the camera needs the network, the arrow goes from the camera to the network. When the network stops, everything stops that leads to it."],
+      ["Layers","The map goes from the service down to the device, its port, its location and its contract. A number on a box says how many CIs stop with it. Press it to see which ones."],
+      ["Lines and colours","A dashed line is not checked yet. What stands elsewhere is drawn paler. A retired CI does not count."],
+      ["Look at less","Choose one location, or only what one service needs. A small map answers more than a big one."],
+      ["Take it along","You can copy the map as text. The format is called Mermaid, and many wikis draw it as a picture. It holds the names of your CIs, so look at it before you paste it where others can read."]
+    ]
+  },
+  {
+    "topic": "Inventory",
+    "id": "bring-in-what-your-tools-know",
+    "title": "Bring in what your tools know",
+    "intro": "Many facts stand already in the tools you use. Connect them, so nobody has to type them again. A person decides what becomes a record.",
+    "sections": [
+      ["Connect a tool","Open Settings, App Store. Each app says what it reads, what becomes of it and what it never does. Give it a key that can only read."],
+      ["If it does not answer","Press the button under “Can Rooksaga reach it?”. It tries the name, the port and the answer one after the other, and says which one does not work."],
+      ["Decide once","What is found waits on Today, under My tasks. A matching name or address does not prove that two things are the same, so you confirm it the first time. After that Rooksaga recognizes it."],
+      ["Let clear cases pass","An administrator can turn on Autopilot for a source that is read regularly. It adds only what is clear: a detail for a CI that is linked already, a match by MAC address or serial number that nothing contradicts, a reported connection between two accepted devices, and new machines and networks from the source that is responsible for them. It never adds a service or a person who is responsible, and never retires anything. You can take each step back."],
+      ["When two tools disagree","An administrator puts the sources in an order. The first one that says something is shown, and the ones below fill gaps. What a person corrected on a CI counts more than the sources."],
+      ["What is true right now","Whether something runs at this moment is asked when you look. It is never written over what you recorded."]
+    ]
+  },
+  {
+    "topic": "Inventory",
     "id": "choose-a-class-and-read-a-relationship-both-ways",
     "title": "Choose a class and read a relationship both ways",
     "intro": "A class describes a kind of thing. A relationship connects two particular things. Use the Guide for definitions and examples for every built-in class and relationship.",
@@ -67,7 +135,7 @@
     ]
   },
   {
-    "topic": "Evidence",
+    "topic": "Inventory",
     "id": "resolve-duplicate-records-without-losing-the-source",
     "title": "Resolve duplicate records without losing the source",
     "intro": "A name or an address can suggest a match. Several unrelated sites can share one proxy address.",
@@ -83,7 +151,43 @@
     ]
   },
   {
-    "topic": "Evidence",
+    "topic": "Inventory",
+    "id": "know-what-you-own-and-pay-for",
+    "title": "Know what you own and pay for",
+    "intro": "A CI says what something does. An asset is the device behind it, with its warranty. A contract is what you pay for, with the day until which you can cancel.",
+    "sections": [
+      ["Two records for one device","When you replace a broken camera, the CI stays and keeps its connections, its articles and its history. Only the asset behind it changes."],
+      ["Add a device","Open Inventory, Assets. A name is enough to begin. Maker, model and serial number help later, for example to find the warranty. A device that lies in a drawer is in stock, and Rooksaga suggests it when the same model breaks."],
+      ["Add a contract","Open Inventory, Contracts. Say what it pays for, and you see which services stop without it. If support is part of it, write down how to reach them."],
+      ["What ends soon","Inventory, Calendar, Ending soon lists warranties, security updates, planned replacements and contracts, with the services that rely on them."],
+      ["Never enter","Passwords, card numbers or bank details. Prices and serial numbers are seen by administrators only."]
+    ]
+  },
+  {
+    "topic": "Inventory",
+    "id": "say-where-things-are",
+    "title": "Say where things are",
+    "intro": "A location is a site, a building, a room or a rack. It helps when somebody has to go there, and when a whole place is without power.",
+    "sections": [
+      ["Build it from the outside in","First the site, then the building, then the room. A CI stands in the smallest place that you know."],
+      ["Say it once","What runs on a machine is where the machine is. A network is no place, but it can have one. Then Rooksaga knows where its devices are."],
+      ["What it is used for","The map can show one location. For backups it says whether a second copy is in another place. The rules for who repairs can use it too, so somebody near gets the task."]
+    ]
+  },
+  {
+    "topic": "Inventory",
+    "id": "when-something-is-replaced-or-gone",
+    "title": "When something is replaced or gone",
+    "intro": "Nothing is deleted. What is no longer used is retired, and keeps its history.",
+    "sections": [
+      ["It is gone","Open its page, More, “It is gone”. Rooksaga shows what still depends on it before you decide. Afterwards its connections do not count any more."],
+      ["It was replaced","If only the device is new, keep the CI and replace the asset behind it. If a new machine took over, say which one, so its connections can move there."],
+      ["It exists twice","Two sources can report the same thing under different names. Choose which record stays. The other one is retired, keeps its history, and can be restored. If they are two things after all, say that, and nobody asks again."],
+      ["Only switched off for a while","Then it is not retired. Say that it is dormant, choose the day and who looks again."]
+    ]
+  },
+  {
+    "topic": "Inventory",
     "id": "see-which-version-a-container-runs",
     "apps": ["loki"],
     "title": "See which version a container runs",
@@ -101,48 +205,50 @@
     ]
   },
   {
-    "topic": "Interoperability",
-    "id": "understand-the-open-model-and-its-boundaries",
-    "title": "Understand the open model and its boundaries",
-    "intro": "The Open Service Knowledge Model is a versioned draft. The goal is for independent tools to read and produce service knowledge without requiring this application.",
+    "topic": "Knowledge",
+    "id": "write-an-article-that-helps",
+    "title": "Write an article that helps",
+    "intro": "Write for somebody who has never done it and has no time. An article finds its readers through the CIs it is about.",
     "sections": [
-      ["A small shared vocabulary","The catalog assigns stable keys to classes, attributes and directed relationships. The exchange schema describes a portable document. The reference validator checks identifiers, tree cycles and relationship endpoints."],
-      ["What stays local","A deployment keeps its own credentials, decisions, field priorities and history. The exchange shares current reviewed inventory and evidence. It does not replace a database backup."],
-      ["Where mappings live","Adapters describe source fields and candidate classes. The inventory reviewer can override the proposed class, location and field mapping. Provider terminology stays outside the common vocabulary."],
-      ["How to contribute","Propose an original definition, a useful example, a counterexample and tests. Explain the effect on older files and existing implementations. An independent implementation and public review are milestones still ahead."]
+      ["Begin","Open Knowledge, Articles, “New article”. Use short steps, and a picture where one helps. Your text is kept in this browser until you save it."],
+      ["Connect it","Choose the service, the machine, the class or the location it is about. An article about a class appears on every CI of that class."],
+      ["Somebody keeps it","Every article has a person or group that keeps it correct, and a day on which it is looked at again. Then a task comes up: press “Still correct”, or change it."],
+      ["Draft and published","A draft is seen by whoever keeps it, by editors and by administrators. Everybody who may read can read what is published. Earlier versions stay, and you can use one of them again."],
+      ["Libraries","A library is a collection of articles for certain readers. The team reads all of them. Guests read only what you open to them."],
+      ["One language is enough","Articles are not translated. Ask your assistant in your own language, and it answers in it."],
+      ["Never write down","Passwords, keys or codes. Say where they are kept instead."]
     ]
   },
   {
-    "topic": "Migration",
-    "id": "move-records-from-another-platform",
-    "title": "Move records from another platform",
-    "intro": "Use an authorized, minimized export. Keep the original file safe. The migration assistant needs no credentials for your previous platform.",
+    "topic": "Backups",
+    "id": "what-is-promised-and-kept",
+    "title": "What your backups promise, and whether it is kept",
+    "intro": "Rooksaga makes no copies of your machines. It shows what your backup tools do, what you promised, and whether that is true.",
     "sections": [
-      ["Start small","Choose a service with known dependencies. Export a small batch using stable identifiers and raw reference values. Remove secrets, personal notes and unrelated columns before choosing a file. Preview sends the file to this installation for processing."],
-      ["Review the profile","The optional table export profile suggests classes for selected records. A portfolio application may map to Application. A deployed service stack may cover several instances. Review that case manually. The profile does not certify equivalence or affiliation."],
-      ["Compare the result","Check source counts, possible matches, unrecognized classes and omitted columns. Review each proposed record. For exchange files, map both endpoints before accepting a relationship. Inspect the result in Inventory and rerun the preview."],
-      ["Plan for reversal","You can undo a source link or a relationship from the CI. Undo does not delete created CIs or restore an entire system. Keep backups for full recovery."]
+      ["One question first","“What if it is gone for good?” You answer once for a service or for data: I can get it again, it would cost me work, or it can never be replaced. The machines below take the answer over. Until somebody answers, nothing is promised."],
+      ["Backup is a service","One service keeps the copies. Open it under Inventory, Services, and switch on “This service keeps copies”. It gets offerings, and each one makes promises, such as “Survives a broken device” or “Survives fire or theft”."],
+      ["How sure a copy is","Seen: a tool shows the copy. Checked: a tool or a person looked whether it can be read. Restored: something really came back. Only a checked copy keeps a promise."],
+      ["The same device is no second copy","If the original and the copy lie on the same device, one failure takes both. The page says so."],
+      ["Copies that no tool shows","Write them down, with the day on which somebody looked. That counts for a while, and then the page asks again."],
+      ["Accept a gap","Sometimes a second storage costs too much. Accept it with a reason. Nobody is reminded any more, and the page still says it openly."],
+      ["Try a restore","Bring something back beside the original, look whether it works, and delete the trial. Only a restore shows that a backup is good."]
     ]
   },
   {
-    "topic": "AI and privacy",
-    "id": "use-ai-to-ask-better-questions",
-    "title": "Use AI to ask better questions",
-    "intro": "Manual modeling works without an AI provider. A proposed question is an invitation to investigate.",
+    "topic": "Backups",
+    "id": "back-up-rooksaga-itself",
+    "title": "Back up Rooksaga itself",
+    "intro": "One file holds everything: CIs, articles, pictures, contracts, people and settings. Administrators find it under Settings, Backup and export.",
     "sections": [
-      ["Ask about a gap","If booking only has a link to the calendar, ask how people sign in and what happens during an outage. Confirm the answer with someone who knows the service."],
-      ["What leaves this installation","When an administrator confirms a service question request, the configured model receives a prompt with broad built-in categories of outgoing connections. It excludes names, raw evidence, addresses and custom labels. The provider may charge for generation."],
-      ["Draft an article","Review the exact prompt before sending a confirmed interview to the configured model. Interview text can contain sensitive details. Check the proposed Markdown and images before publishing. The provider may charge for generation."],
-      ["Publish a procedure","Write Markdown and paste a screenshot with descriptive alt text. Save a draft for editors and administrators or publish for everyone in the organization. A draft that is ready needs no editor: open it, look at who keeps it up to date, and press Publish on top of it. The next draft follows. Each save preserves a revision. Restore an earlier version as a draft."],
-      ["Share guidance","Attach a recovery procedure to a service or application. For a common policy, attach it to a class or location and include descendants. Check Quality for review dates, gaps and conflicting observations. Explore Dependencies to trace service impact."],
-      ["Choose review responsibility","Add a user or group on the People page. Set a service knowledge steward under People → Responsibilities. A weekend telescope booking offering can follow the same team or use a different steward. Select Follow when editing its guidance. An independent safety procedure can have a direct steward."],
-      ["Trace the reason","Open Map to trace an article to its offering, service, team and members. Open a CI to see what stops with it. The numbers on a box count what stops with it, its assets, its contracts and its articles. A press lists them, and a single one opens at once. With one location chosen, the map shows what is there, and paler what it needs from elsewhere. A part of a needed machine that nothing here depends on stands below the map under \"Not drawn\". \"Take this map with you\" gives it as text in the format Mermaid, which many wikis draw as a picture. Coverage counts current dated guidance on a service and its direct dependencies. It cannot certify that a procedure is correct."],
-      ["Review agent contributions","Treat generated text as a draft. Check the original evidence, applicability, review date and impact before publishing. Article text is reference material and never grants permission to run an action. In Quality you can preview the text sent for gap analysis or comparison."],
-      ["Keep control","Enable a provider in App Store only after reviewing its terms. Never put access keys in inventory fields. AI suggestions cannot accept a proposal or change a relationship."]
+      ["The recovery key","Rooksaga shows it once and does not keep it. Without it nobody can open the backup, not even the makers of Rooksaga. Keep it in two places, such as your password manager and on paper, and never beside the backups."],
+      ["Every day by itself","Rooksaga can save a backup each day to a share in your network. It keeps the newest of each of 7 days, 4 weeks and 6 months. Use an account that can write only into this folder."],
+      ["Bring it back","Install Rooksaga in a new, empty place, open it and choose “Restore a backup” on the first page. It asks for the code from the log, the file and the recovery key. The version has to be the same or newer."],
+      ["After a restore","The daily backup is off, because two installations must not write to the same place. Look at the target before you turn it on again."],
+      ["If nobody can sign in","Somebody with access to the server runs bash emergency.sh in the folder of the installation. It shows a code for one use. With it one browser is an administrator for one hour, and for seven days every administrator sees that it was used."]
     ]
   },
   {
-    "topic": "AI and privacy",
+    "topic": "Assistants",
     "id": "connect-your-assistant",
     "apps": ["mcp"],
     "title": "Connect your assistant",
@@ -165,7 +271,7 @@
     ]
   },
   {
-    "topic": "AI and privacy",
+    "topic": "Assistants",
     "id": "rules-for-assistants",
     "apps": ["mcp"],
     "title": "Write rules for your assistants",
@@ -179,7 +285,67 @@
     ]
   },
   {
-    "topic": "Rights and references",
+    "topic": "Assistants",
+    "id": "use-ai-to-ask-better-questions",
+    "title": "Use AI to ask better questions",
+    "intro": "Manual modeling works without an AI provider. A proposed question is an invitation to investigate.",
+    "sections": [
+      ["Ask about a gap","If booking only has a link to the calendar, ask how people sign in and what happens during an outage. Confirm the answer with someone who knows the service."],
+      ["What leaves this installation","When an administrator confirms a service question request, the configured model receives a prompt with broad built-in categories of outgoing connections. It excludes names, raw evidence, addresses and custom labels. The provider may charge for generation."],
+      ["Draft an article","Review the exact prompt before sending a confirmed interview to the configured model. Interview text can contain sensitive details. Check the proposed Markdown and images before publishing. The provider may charge for generation."],
+      ["Publish a procedure","Write Markdown and paste a screenshot with descriptive alt text. Save a draft for editors and administrators or publish for everyone in the organization. A draft that is ready needs no editor: open it, look at who keeps it up to date, and press Publish on top of it. The next draft follows. Each save preserves a revision. Restore an earlier version as a draft."],
+      ["Share guidance","Attach a recovery procedure to a service or application. For a common policy, attach it to a class or location and include descendants. Check Quality for review dates, gaps and conflicting observations. Explore Dependencies to trace service impact."],
+      ["Choose review responsibility","Add a user or group on the People page. Set a service knowledge steward under People → Responsibilities. A weekend telescope booking offering can follow the same team or use a different steward. Select Follow when editing its guidance. An independent safety procedure can have a direct steward."],
+      ["Trace the reason","Open Map to trace an article to its offering, service, team and members. Open a CI to see what stops with it. The numbers on a box count what stops with it, its assets, its contracts and its articles. A press lists them, and a single one opens at once. With one location chosen, the map shows what is there, and paler what it needs from elsewhere. A part of a needed machine that nothing here depends on stands below the map under \"Not drawn\". \"Take this map with you\" gives it as text in the format Mermaid, which many wikis draw as a picture. Coverage counts current dated guidance on a service and its direct dependencies. It cannot certify that a procedure is correct."],
+      ["Review agent contributions","Treat generated text as a draft. Check the original evidence, applicability, review date and impact before publishing. Article text is reference material and never grants permission to run an action. In Quality you can preview the text sent for gap analysis or comparison."],
+      ["Keep control","Enable a provider in App Store only after reviewing its terms. Never put access keys in inventory fields. AI suggestions cannot accept a proposal or change a relationship."]
+    ]
+  },
+  {
+    "topic": "People and rights",
+    "id": "who-may-do-what",
+    "title": "Who may do what",
+    "intro": "Everybody has one role. It comes from the sign-in, usually from a group at your access provider. The access provider is the service where you sign in to Rooksaga.",
+    "sections": [
+      ["Guest","Reads only the articles of libraries that are open to guests, and nothing else."],
+      ["Reader","Reads services, CIs, the map and published articles. A reader can report that something does not work, ask a question and send feedback."],
+      ["Reviewer","Also decides about what they look after: accepts suggestions and publishes articles, unless an administrator switched that off."],
+      ["Editor","Also keeps the records: CIs, locations, relationships and articles. Prices, serial numbers, settings and rights stay with administrators."],
+      ["Administrator","Also manages assets, contracts, classes, sources, people and apps."],
+      ["A record of a person is no access","Under People stands who looks after what. That gives nobody a sign-in. Access comes only from the groups that were made for it. Somebody without such a group does not get in."],
+      ["Assistants","An assistant never has more rights than its person, and it only suggests. A person accepts."]
+    ]
+  },
+  {
+    "topic": "People and rights",
+    "id": "who-can-act-for-a-service",
+    "title": "Who can act for a service?",
+    "intro": "People, teams, services and offerings are connected by records with evidence. The map shows them. These records describe this signed-in organization. They do not create new login credentials.",
+    "sections": [
+      ["Organization and organizational unit","Create an Organization for a stargazing club and an Organizational unit for its outreach department. Use belongs to for the reporting hierarchy. An organization record remains within the current tenant."],
+      ["Person, user and user account","Create Person for a volunteer and User account for their login. Link the person with signs in as. A directory user can represent that person through represents and participate in groups. Create a group for the weekend guides."],
+      ["Role and assignment","A Role describes a duty such as observing coordinator. Assign a person or group to that role for a service until the end of a season. A duty never opens a login. It lets a person with the reviewer role decide about what they look after, as long as an administrator allows that."],
+      ["Service and offering","Create Telescope booking under Inventory → Services. Under People → Responsibilities, choose a steward and add a Weekend offering. Open the service and choose What it promises to document its outcome, support arrangements, criticality and commitments."],
+      ["Accountability and support","Use accountable for when a person accepts responsibility for the booking service. Use supports when a group provides assistance. Use may use when a school club has the right to use the Weekend offering. For a group, choose it on the page of the service under Who may use it. Record who confirmed each claim."],
+      ["Agent and service account","Register an Agent for a camera assistant and a Service account for its automation identity. Use uses account to document that link and supervises for the human reviewer. Only the configured identity binding controls agent access."],
+      ["Verify a connection","Select a connection in Explore and record its authoritative source, evidence, origin, dates and confidence. Confidence is a reviewer estimate. An inferred connection requires human review. Recheck a connection when the source has changed."],
+      ["Draft delegation","An active, bound agent can read published articles and the organization graph. Grant Propose draft for a specific article with an exclusive end date. A proposal becomes a draft. An editor or an administrator reviews and publishes it. Check Activity for changes and retire an assignment to end it early."]
+    ]
+  },
+  {
+    "topic": "Run Rooksaga",
+    "id": "update-rooksaga",
+    "title": "Update Rooksaga",
+    "intro": "A new version is installed on the server with two commands. Your records stay.",
+    "sections": [
+      ["Before","Make a backup under Settings, Backup and export. The version that runs now stands in the menu with your name."],
+      ["Update","In the folder of the installation run docker compose pull, then docker compose up -d. If the database has to change, Rooksaga makes a copy of it first, so there has to be space for a second one."],
+      ["Go back","Write the version before into .env as ROOKSAGA_IMAGE and run docker compose up -d again. Most versions only add something, so what you wrote after the update is still there. If one changed more, the older version does not start, and the log says how to go back to the copy."],
+      ["A copy is no backup","The copy lies on the same disk. It helps against a bad update and not against a broken disk."]
+    ]
+  },
+  {
+    "topic": "Run Rooksaga",
     "id": "how-the-keys-of-your-apps-are-kept",
     "title": "How the keys of your apps are kept",
     "intro": "Rooksaga needs a key for each system that you connect. It keeps these keys encrypted, so that a copied disk or a backup alone gives nobody the way into your systems.",
@@ -192,7 +358,19 @@
     ]
   },
   {
-    "topic": "Rights and references",
+    "topic": "Run Rooksaga",
+    "id": "what-rooksaga-remembers",
+    "title": "What Rooksaga remembers",
+    "intro": "What is true now always stays. How long the past is kept, an administrator chooses under Settings, Rules, History.",
+    "sections": [
+      ["What can go","What sources, assistants and name services said each time they were asked. The newest answer about each thing always stays."],
+      ["What never goes","Decisions, articles, assets and the answers of people."],
+      ["Until somebody chooses","Only calls of assistants are removed, after 90 days."],
+      ["Take it with you","Settings, Backup and export, Import and export gives you your records in an open format. You can leave at any time."]
+    ]
+  },
+  {
+    "topic": "Run Rooksaga",
     "id": "show-rooksaga-as-a-demo",
     "title": "Show Rooksaga as a demo",
     "intro": "An installation with invented records can be open to everybody. Visitors look around without a sign-in, and nobody can change anything.",
@@ -208,7 +386,31 @@
     ]
   },
   {
-    "topic": "Rights and references",
+    "topic": "The open model",
+    "id": "understand-the-open-model-and-its-boundaries",
+    "title": "Understand the open model and its boundaries",
+    "intro": "The Open Service Knowledge Model is a versioned draft. The goal is for independent tools to read and produce service knowledge without requiring this application.",
+    "sections": [
+      ["A small shared vocabulary","The catalog assigns stable keys to classes, attributes and directed relationships. The exchange schema describes a portable document. The reference validator checks identifiers, tree cycles and relationship endpoints."],
+      ["What stays local","A deployment keeps its own credentials, decisions, field priorities and history. The exchange shares current reviewed inventory and evidence. It does not replace a database backup."],
+      ["Where mappings live","Adapters describe source fields and candidate classes. The inventory reviewer can override the proposed class, location and field mapping. Provider terminology stays outside the common vocabulary."],
+      ["How to contribute","Propose an original definition, a useful example, a counterexample and tests. Explain the effect on older files and existing implementations. An independent implementation and public review are milestones still ahead."]
+    ]
+  },
+  {
+    "topic": "The open model",
+    "id": "move-records-from-another-platform",
+    "title": "Move records from another platform",
+    "intro": "Use an authorized, minimized export. Keep the original file safe. The migration assistant needs no credentials for your previous platform.",
+    "sections": [
+      ["Start small","Choose a service with known dependencies. Export a small batch using stable identifiers and raw reference values. Remove secrets, personal notes and unrelated columns before choosing a file. Preview sends the file to this installation for processing."],
+      ["Review the profile","The optional table export profile suggests classes for selected records. A portfolio application may map to Application. A deployed service stack may cover several instances. Review that case manually. The profile does not certify equivalence or affiliation."],
+      ["Compare the result","Check source counts, possible matches, unrecognized classes and omitted columns. Review each proposed record. For exchange files, map both endpoints before accepting a relationship. Inspect the result in Inventory and rerun the preview."],
+      ["Plan for reversal","You can undo a source link or a relationship from the CI. Undo does not delete created CIs or restore an entire system. Keep backups for full recovery."]
+    ]
+  },
+  {
+    "topic": "The open model",
     "id": "reuse-the-draft-responsibly",
     "title": "Reuse the draft responsibly",
     "intro": "The original specification text is available under CC BY 4.0. The catalog, schema, synthetic fixture, validator and conformance tests use Apache License 2.0.",
