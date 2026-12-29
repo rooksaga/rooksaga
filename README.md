@@ -22,13 +22,22 @@ And it says where every fact came from.</p>
 
 <p align="center"><i>A page of the real app. The observatory in all pictures is invented.</i></p>
 
-## The film: the same night, twice
+## Two short films
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=esAT7Yt8CEc"><img src=".github/pictures/film.webp" width="640" alt="Watch the film on YouTube. A baker looks at her phone in a dark bakehouse. Beside her it says: 2:10 a.m. The only expert is asleep."></a>
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://www.youtube.com/watch?v=VJ-DpGB0sZY"><img src=".github/pictures/film-homelab.webp" alt="Watch the film on YouTube. A woman plugs a blue cable into a rack full of cables. Beside her it says: It was just one weekend."></a>
+      <p><a href="https://www.youtube.com/watch?v=VJ-DpGB0sZY"><b>It was just one weekend</b></a> (3 minutes)<br>A homelab that grew for three years, and nobody wrote it down.</p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://www.youtube.com/watch?v=esAT7Yt8CEc"><img src=".github/pictures/film.webp" alt="Watch the film on YouTube. A baker looks at her phone in a dark bakehouse. Beside her it says: 2:10 a.m. The only expert is asleep."></a>
+      <p><a href="https://www.youtube.com/watch?v=esAT7Yt8CEc"><b>The same night, twice</b></a> (2 minutes)<br>A black screen in a bakery, and the only expert is asleep.</p>
+    </td>
+  </tr>
+</table>
 
-<p align="center"><a href="https://www.youtube.com/watch?v=esAT7Yt8CEc">Watch it on YouTube</a> (2 minutes). The bakery is invented. Its pictures and the voice were made with AI, the pages of Rooksaga are real.</p>
+<p align="center"><i>The home and the bakery are invented. The pictures and the voice were made with AI, the pages of Rooksaga are real.</i></p>
 
 ## Try it
 
