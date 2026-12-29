@@ -75,6 +75,8 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
     const now=(await api('/tasks').catch(()=>({tasks:[]}))).tasks.find(t=>t.cards?.some(c=>c.id===card.id)),fresh=now?.cards.find(c=>c.id===card.id)
     if(fresh&&fresh.version!==card.version){card=fresh;task=now.key;await draw()}else free()
     note.textContent=e.message
+    // The list looks for news every minute. It must not take this message away before somebody read it.
+    if(freshTasks.root?.contains(note))freshTasks.root.dataset.begun='1'
    }
   }
   const main=first?'primary':'',choose=card.what==='choose'
