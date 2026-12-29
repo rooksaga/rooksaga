@@ -10,7 +10,9 @@ from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired, unused
 SPREAD = GUIDE["failure"]["relationships"]
 # Classes whose effect runs through things the inventory does not describe, such as cables and routing.
 UNMODELLED = set(GUIDE["failure"]["not_modelled"])
-if set(SPREAD) != set(RELATION_LABELS) or not set(SPREAD.values()) <= {"yes","no","unclear"} or not UNMODELLED <= set(GUIDE["classes"]):
+# "Part of" says nothing about failure in general. These are built into the whole: without the device nobody reaches the pool.
+BUILT_IN = set(GUIDE["failure"]["stops_with_the_whole"])
+if set(SPREAD) != set(RELATION_LABELS) or not set(SPREAD.values()) <= {"yes","no","unclear"} or not UNMODELLED | BUILT_IN <= set(GUIDE["classes"]):
     raise RuntimeError("Failure rules and catalog disagree")
 
 NOTES = {
@@ -20,6 +22,14 @@ NOTES = {
     "retired": "This CI is retired. Its connections no longer count.",
     "planned": "This CI is planned and not in use yet, so nothing stops with it today.",
 }
+
+
+def spreads(state, edge):
+    """Whether the subject of a link stops when its target fails: yes, no or unclear. Whoever follows a failure asks here."""
+    if edge["name"] == "part-of" and BUILT_IN & set(parents(state["class"],state["item"][edge["subject"]]["category"])):
+        return "yes"
+    # A name from outside the catalog says nothing about failure, so a person must check it.
+    return SPREAD.get(edge["name"],"unclear")
 
 
 def named(names, most=5):
@@ -53,11 +63,10 @@ def follow(state, ref, planned):
     for key,edge in state["relation"].items():
         if not edge["active"] or not planned and (unused(state,edge["subject"]) or unused(state,edge["target"])):
             continue
-        # A name from outside the catalog says nothing about failure, so a person must check it.
-        effect = SPREAD.get(edge["name"],"unclear")
-        if effect == "yes":
+        reach = spreads(state,edge)
+        if reach == "yes":
             incoming.setdefault(edge["target"],[]).append((key,edge))
-        elif effect == "unclear":
+        elif reach == "unclear":
             uncertain.setdefault(edge["target"],[]).append((key,edge,edge["subject"]))
             uncertain.setdefault(edge["subject"],[]).append((key,edge,edge["target"]))
 
@@ -112,7 +121,7 @@ def whereabouts(state):
     something from outside, so that counts only if nothing needed stands at a place of one's own."""
     below, found = {}, {}
     for edge in state["relation"].values():
-        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["target"]) and not unused(state,edge["target"]):
+        if edge["active"] and spreads(state,edge) == "yes" and not retired(state,edge["target"]) and not unused(state,edge["target"]):
             below.setdefault(edge["subject"],set()).add(edge["target"])
     for ref,item in state["item"].items():
         if item["place"] or list(parents(state["class"],item["category"]))[-1] != "Service":
@@ -160,7 +169,7 @@ def needed_by(state, refs):
     """Everything that must work for these CIs, through any number of steps, without the CIs themselves."""
     below = {}
     for e in state["relation"].values():
-        if e["active"] and SPREAD.get(e["name"]) == "yes" and not retired(state,e["target"]):
+        if e["active"] and spreads(state,e) == "yes" and not retired(state,e["target"]):
             below.setdefault(e["subject"],set()).add(e["target"])
     seen, queue = set(refs), list(refs)
     for key in queue:
@@ -219,12 +228,14 @@ def needs(state, ref, planned=True):
     for key,edge in state["relation"].items():
         if not edge["active"]:
             continue
-        effect = SPREAD.get(edge["name"],"unclear")
-        if effect == "yes" and not planned and unused(state,edge["target"]):
+        reach = spreads(state,edge)
+        if reach == "yes" and not planned and unused(state,edge["target"]):
             continue
-        if effect == "yes":
+        if reach == "yes":
             onward.setdefault(edge["subject"],[]).append((key,edge))
-        elif effect == "unclear":
+            if edge["name"] == "part-of":
+                uncertain.setdefault(edge["target"],[]).append((key,edge,edge["subject"]))
+        elif reach == "unclear":
             for a,b in (("subject","target"),("target","subject")):
                 uncertain.setdefault(edge[a],[]).append((key,edge,edge[b]))
         elif edge["target"] == ref:
@@ -276,7 +287,7 @@ def hanging(state):
     """How many CIs stop with each one, directly or through others."""
     above, count = {}, {}
     for edge in state["relation"].values():
-        if edge["active"] and SPREAD.get(edge["name"]) == "yes" and not retired(state,edge["subject"]) and not unused(state,edge["subject"]) and not unused(state,edge["target"]):
+        if edge["active"] and spreads(state,edge) == "yes" and not retired(state,edge["subject"]) and not unused(state,edge["subject"]) and not unused(state,edge["target"]):
             above.setdefault(edge["target"],set()).add(edge["subject"])
     for ref in above:
         found, queue = {ref}, [ref]
@@ -295,7 +306,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
         rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"]),("later",told["later"])) for r in part]
         rows += [dict(item=e["target"],name=items[e["target"]]["name"],category=items[e["target"]]["category"],state=state_of(items[e["target"]]),effect="no",
                       path=[dict(link=k,subject=ref,label=e["label"],target=e["target"])])
-                 for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and SPREAD.get(e["name"]) == "no" and e["target"] not in {r["item"] for r in rows}]
+                 for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and spreads(state,e) == "no" and e["target"] not in {r["item"] for r in rows}]
         note, later = told["note"], told["later_note"]
     else:
         yes, unclear, helped, left = needs(state,ref,False)

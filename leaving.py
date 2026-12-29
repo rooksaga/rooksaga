@@ -4,7 +4,7 @@ All of it is worked out from what is known. Nobody ticks a list: a point closes 
 
 import backups
 import care
-from impact import SPREAD
+from impact import spreads
 from inventory import lifecycle, parents, resolve, retired
 from providers import WATCHED, NAMES, WEBSITES
 
@@ -34,7 +34,7 @@ def points(db, tenant, state, key):
     """Open points before the item can be retired: text, and the item to look at."""
     found = []
     for e in sorted(edges(state,key,"target"),key=lambda e:name(state,e["subject"]).casefold()):
-        if SPREAD.get(e["name"],"unclear") != "no" or e["name"] == "monitors":
+        if spreads(state,e) != "no" or e["name"] == "monitors":
             found.append(dict(text=f"{name(state,e['subject'])} still {e['label']} it.",item=e["subject"]))
     away = gone(db,tenant,state)
     for ref,link in state["link"].items():
@@ -73,7 +73,7 @@ def back(db, tenant, state, key):
                 said.append(f"{name(state,k)} uses its {word} now.")
     for e in edges(state,key,"subject"):
         host = e["target"]
-        if SPREAD.get(e["name"]) == "yes" and lifecycle(state["item"][host]) in RESTS:
+        if spreads(state,e) == "yes" and lifecycle(state["item"][host]) in RESTS:
             said.append(f"It {e['label']} {name(state,host)}, which {RESTS[lifecycle(state['item'][host])]}.")
         if e["name"] == "runs-on" and type(value(host,"memory_bytes")) is int and type(value(key,"memory_bytes")) is int:
             others = [value(g["subject"],"memory_bytes") for g in edges(state,host,"target") if g["name"] == "runs-on" and g["subject"] != key
@@ -112,7 +112,7 @@ def warnings(state, more=None, told=()):
     use = lambda k:items[k].get("care",{}).get("use","")
     for e in state["relation"].values():
         a, b = e["subject"], e["target"]
-        if not e["active"] or SPREAD.get(e["name"]) != "yes" or lifecycle(items[a]) not in RUNNING:
+        if not e["active"] or spreads(state,e) != "yes" or lifecycle(items[a]) not in RUNNING:
             continue
         rests = lifecycle(items[b])
         if rests in RESTS:

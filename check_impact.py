@@ -111,6 +111,13 @@ poster = item("Poster","Business service"); link(poster,"depends on",prints); li
 assert aside(booking) == [("Dome network","Rack host","Dome network"),("Drawing card","Drawing card","Rack host")] and aside(booking,"affects") == [], aside(booking)
 assert {"Print shop north","Print shop south"} <= flat(poster) and "Drawing card" not in flat(poster), "one of several members can do the work"
 assert {"Drawing card","Dome network"} <= flat(host) and aside(host) == [], "its own map shows everything"
+# A pool lies in its device, so it stops with it, and so does what lies on it. The other way round nothing is said, and a pool that is not needed is named and not drawn.
+box, pool, spare, files = item("Store","Storage system"), item("Fast pool","Storage pool"), item("Spare pool","Storage pool"), item("Star files","Data set")
+link(pool,"part of",box); link(spare,"part of",box); link(files,"stored on",pool); shown = item("Exhibition","Business service"); link(shown,"depends on",files)
+assert sorted(names(ask(box)["affected"])) == ["Exhibition","Fast pool","Spare pool","Star files"] and not ask(box)["unclear"], ask(box)
+assert sorted(names(ask(pool)["affected"])) == ["Exhibition","Star files"] and names(ask(pool)["unclear"]) == [], ask(pool)
+assert {"Fast pool","Store"} <= flat(shown) and "Spare pool" not in flat(shown) and aside(shown) == [("Spare pool","Spare pool","Store")], (flat(shown),aside(shown))
+for x in (shown,files,pool,spare,box): save("item",action="life",ref=x,life="retired",anyway=True)
 wall = item("Wall","Business service"); link(wall,"depends on",first); assert "Print shop" not in flat(wall) and aside(wall) == [("Print shop","Print shop north","Print shop")]
 draw = link(poster,"depends on",card); assert "Drawing card" in flat(poster) and "Drawing card" not in {x[0] for x in aside(poster)}, "what is needed is drawn"
 for x in (card,prints,first,second,poster,wall): save("item",action="life",ref=x,life="retired",anyway=True)

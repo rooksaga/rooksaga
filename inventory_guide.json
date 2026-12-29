@@ -140,6 +140,9 @@
       "supports": "no",
       "monitors": "no"
     },
+    "stops_with_the_whole": [
+      "Storage pool"
+    ],
     "not_modelled": [
       "Network segment",
       "IP address",
