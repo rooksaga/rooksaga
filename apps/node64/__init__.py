@@ -182,6 +182,26 @@ def nothing_measured(host, problems):
         and not any(type(host.get(k)) in (int, float) for k in ("cpu_percent", "ram_percent"))
 
 
+GUESTS = ("vm", "ct", "lxc")    # Machines on a host. Each one is a thing of its own.
+MEASURED = ("temp", "fan")      # Gone after a restart or a repair, while the part that they belong to still answers.
+
+
+def gone(p):
+    """Monitor64 saw it once and does not find it any more: removed on purpose, or lost."""
+    return p.get("state") == "unknown" and str((p.get("untrusted") or {}).get("detail") or "").startswith("gone since ")
+
+
+def beside(open_):
+    """The problems that say nothing about the host itself, and what to tell about them. Their names stay in the tool."""
+    kind = lambda p: str(p.get("service_key") or "").partition(":")[0]
+    guests, values = [p for p in open_ if kind(p) in GUESTS], [p for p in open_ if kind(p) in MEASURED and gone(p)]
+    lines = []
+    for words, one, rows in (("Reports a problem of", "machine", [p for p in guests if not gone(p)]), ("No longer finds", "machine", [p for p in guests if gone(p)]), ("No longer finds", "sensor", values)):
+        if count := sum(not p.get("acknowledged") for p in rows):
+            lines.append(f"{words} {count} {one if count == 1 else one+'s'}" + (" on it" if one == "machine" else ""))
+    return guests + values, lines
+
+
 def judged(host, by, problems, opened=None):
     """What Monitor64 says about one host."""
     from live import answer
@@ -189,23 +209,32 @@ def judged(host, by, problems, opened=None):
         return answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
     open_ = sorted((p for p in problems if p.get("host_id") == host["id"]), key=lambda p: (p["state"] != "crit", p.get("since") or "~"))
     # Somebody looked at these there and said so. They are still told, but they need nobody any more.
-    rest = [p for p in open_ if not p.get("acknowledged")]
+    aside, lines = beside(open_)
+    rest = [p for p in open_ if not p.get("acknowledged") and p not in aside]
     silent = bool(host.get("unreachable")) or any(p.get("unreachable") for p in open_) or nothing_measured(host, open_)
     # Not every problem says since when. The others still count.
     since = min((p["since"] for p in (open_ if silent else rest) if p.get("since")), default=None)
     if silent and opened and opened.get(host["id"]):
         since = opened[host["id"]]
     notes = [] if silent else [f"{host['services']} things checked"] if type(host.get("services")) is int else []
-    if len(rest) < len(open_) and silent:
+    notes += [] if silent else lines
+    if silent and any(p.get("acknowledged") for p in open_):
         notes.append("Acknowledged there")
     known = bool(host.get("maintenance") or any(p.get("in_maintenance") for p in open_) or nothing_measured(host, open_))
     if host.get("maintenance") or any(p.get("in_maintenance") for p in open_):
         notes.append("In maintenance there, so it sends no alert")
     # A list of values that are all unknown says nothing more than that there is no answer.
     told = lambda rows: [f"{p['untrusted'].get('service') or ''}: {p['untrusted'].get('detail') or ''}".strip(": ") for p in rows if isinstance(p.get("untrusted"), dict)]
-    texts, done = ([], []) if silent and not any(p.get("unreachable") for p in open_) else (told(open_), []) if silent else (told(rest), told([p for p in open_ if p.get("acknowledged")]))
-    calm = bool(open_) and not rest and not silent
-    return answer("working" if calm else HEALTH.get(host["state"], "unknown"), since, "No answer" if silent else "Works, its open problems are acknowledged" if calm else "", {} if silent else {
+    texts, done = ([], []) if silent and not any(p.get("unreachable") for p in open_) else (told(open_), []) if silent else (told(rest), told([p for p in open_ if p.get("acknowledged") and p not in aside]))
+    # The one word for a host also counts what runs on it and what was removed. So its own problems decide.
+    # The list can be cut. Then nobody can say what else there is, and that word stands.
+    state, listed = HEALTH.get(host["state"], "unknown"), bool(open_) and host.get("problems") in (None, len(open_))
+    calm = listed and not rest and not silent
+    if calm:
+        state = "working"
+    elif listed and not silent and state in ("warning", "problem"):
+        state = "problem" if any(p["state"] == "crit" for p in rest) else "warning"
+    return answer(state, since, "No answer" if silent else "Works, its open problems are acknowledged" if calm and done else "", {} if silent else {
         k: round(host[f]) for k, f in (("cpu_percent", "cpu_percent"), ("memory_percent", "ram_percent")) if type(host.get(f)) in (int, float)},
         notes, texts, by, silent, known, done)
 
