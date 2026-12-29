@@ -1,6 +1,6 @@
 # Install Rooksaga
 
-> **Not for everybody yet.** The image is still private, so step 2 works only for people who have access. This page is ready for the day when it is public.
+You want to look at it first? The [demo](https://demo.rooksaga.com) needs no account and no installation.
 
 You need a computer that stays on, with [Docker Engine](https://docs.docker.com/engine/install/) and Docker Compose 2.24 or newer. Rooksaga itself needs about 200 MB of memory. It runs on common servers and mini PCs (amd64) and on small computers such as a Raspberry Pi with a 64-bit system (arm64).
 
@@ -8,7 +8,10 @@ There are three ways. All use the same file, [compose.yaml](compose.yaml).
 
 ## 1. In the browser
 
-1. Save `compose.yaml` in an empty folder.
+1. Get `compose.yaml` into an empty folder:
+
+       mkdir rooksaga && cd rooksaga
+       curl -LO https://github.com/rooksaga/rooksaga/releases/latest/download/compose.yaml
 2. Start it there:
 
        docker compose up -d
@@ -30,7 +33,11 @@ You did not have to invent any password for the database. Rooksaga made them at 
 
 Without https others in your network could read your password. If you have a reverse proxy already, let it lead a name to port 8080 of this server, and write `ROOKSAGA_PORT=127.0.0.1:8080` into `.env` if it runs on the same server.
 
-If you have none, save [compose.https.yaml](compose.https.yaml) beside `compose.yaml` and put a file named `.env` there:
+If you have none, get [compose.https.yaml](compose.https.yaml) as well:
+
+    curl -LO https://github.com/rooksaga/rooksaga/releases/latest/download/compose.https.yaml
+
+Then put a file named `.env` beside it:
 
     COMPOSE_FILE=compose.yaml:compose.https.yaml
     ROOKSAGA_DOMAIN=rooksaga.example.org
