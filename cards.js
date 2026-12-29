@@ -67,6 +67,7 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
    for(const b of row.querySelectorAll('button'))b.disabled=true
    const free=()=>{for(const b of row.querySelectorAll('button'))b.disabled=false}
    let reply;try{reply={card:card.id,version:card.version,answer,...(answer==='accept'?read():{}),...(answer==='accept'&&card.articles?.length?{articles:card.articles.map(a=>a.id).filter(k=>!leave.has(k))}:{}),...more}}catch(e){note.textContent=e.message;free();return}
+   freshTasks.answering++
    try{
     const x=await(task?api('/tasks/answer',{task,replies:[reply]}):api('/inventory/leaving/'+encodeURIComponent(card.item),{version:card.version}));done(x.said,x.answers,x.made)
    }catch(e){
@@ -77,7 +78,7 @@ function decisionCard(el,card,{task,boss,first=true,done,more}){
     note.textContent=e.message
     // The list looks for news every minute. It must not take this message away before somebody read it.
     if(freshTasks.root?.contains(note))freshTasks.root.dataset.begun='1'
-   }
+   }finally{freshTasks.answering--}
   }
   const main=first?'primary':'',choose=card.what==='choose'
   const words={details:['Accept','No, leave it as it is'],new:['Add it','I do not need it'],same:['Yes, it is the same','I do not need it'],connection:['Yes, connect them','No'],choose:['','I do not need it'],renamed:['Take the new name','Keep “'+card.keeps+'”'],moved:['Yes, it is the new name','I do not need it'],other:['Yes, it is new'],gone:['Yes, retire it',task?'No, it is still there':''],look:['','No, leave it as it is']}[card.what]

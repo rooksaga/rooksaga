@@ -611,7 +611,7 @@ async function habits(b){
    errand('many','Update 3 CIs with what Rack says now?',['north','south','west'].map(n=>deck('m'+n,'details','Update “'+n+'” with 1 new detail?',{item:n,values:[{attribute:'mac',before:null,after:'02:00:00:00:00:01'}]})))]
   await p.setViewportSize({width,height})
   await p.route('**/tasks',async r=>{const got=await r.fetch();r.fulfill({response:got,json:{...await got.json(),manager:true,lately:[{id:4,said:'“Gate” is updated.',answer:'accept',actor:'guide',at:'2026-01-02T07:10:00Z'}],tasks:pile}})})
-  let stale=true;await p.route('**/tasks/answer',r=>{if(stale){stale=false;pile[0].cards=[{...archive,version:'v-b'}];return r.fulfill({status:409,json:{detail:'Rack reports something else since this was written. Look at it and answer again.'}})}sentCards.push(r.request().postDataJSON());r.fulfill({json:{said:'“Archive” is updated.',answers:[7]}})})
+  let stale=true;await p.route('**/tasks/answer',async r=>{if(stale){stale=false;pile[0].cards=[{...archive,version:'v-b'}];/* The look for news falls exactly between the press and the answer. */await p.evaluate(()=>tasksAgain());return r.fulfill({status:409,json:{detail:'Rack reports something else since this was written. Look at it and answer again.'}})}sentCards.push(r.request().postDataJSON());r.fulfill({json:{said:'“Archive” is updated.',answers:[7]}})})
   await p.route('**/tasks/undo',r=>{sentCards.push(r.request().postDataJSON());r.fulfill({json:{said:'Taken back. It is as before.'}})})
   await p.evaluate(()=>show('My tasks'));const first=p.locator('article:has(h2:has-text("Archive"))');await first.waitFor()
   const reads=(await first.innerText()).replace(/\s+/g,' ')

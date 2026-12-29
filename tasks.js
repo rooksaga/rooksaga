@@ -9,16 +9,17 @@ async function countTasks(list){
 }
 // Somebody may have done the work elsewhere, such as in a talk with an assistant. Who comes back sees the list as it is now.
 // What a person has begun is never redrawn. Then a line offers the new list.
-const freshTasks={root:null,seen:'',draw:null,left:0,asking:false}
+const freshTasks={root:null,seen:'',draw:null,left:0,asking:false,answering:0}
 addEventListener('input',e=>{const r=freshTasks.root;if(r?.contains(e.target))r.dataset.begun='1'},true)
 async function tasksAgain(){
  const f=freshTasks
- if(document.hidden||f.asking)return
+ if(document.hidden||f.asking||f.answering)return
  if(!f.root?.isConnected)return countTasks()
  f.asking=true
  try{
   const now=(await api('/tasks')).tasks,root=f.root
-  if(!root?.isConnected||JSON.stringify(now)===f.seen)return
+  // An answer that is on its way says itself what became of it. A new list now would take that away.
+  if(!root?.isConnected||f.answering||JSON.stringify(now)===f.seen)return
   countTasks(now)
   if(!root.dataset.begun&&!document.querySelector('dialog[open]')){const at=scrollY;await f.draw();scrollTo(0,at);return}
   if(!root.querySelector('.newer')){const line=document.createElement('p');line.className='newer tag';root.prepend(line);line.append('The list changed meanwhile. ');button(line,'Show the new list',()=>f.draw(),'quiet')}
