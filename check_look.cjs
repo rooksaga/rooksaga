@@ -621,7 +621,7 @@ async function habits(b){
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('My tasks','the cards are wider than the window')
   for(const box of await p.locator('main article').all())if(await box.locator('.primary').count()>1)say('My tasks','a card has more than one main button')
   // The source says something else by now: the card shows the new state itself, and the next answer is about that.
-  await first.locator('button:text-is("Accept")').click();await first.locator('[role="alert"]:has-text("Rack reports something else since this was written")').waitFor();if(await first.locator('button:text-is("Accept")').isDisabled())say('My tasks','the renewed card takes no answer')
+  await first.locator('button:text-is("Accept")').click();await first.locator('[role="alert"]:has-text("Rack reports something else since this was written")').waitFor();await p.evaluate(()=>tasksAgain());if(!await first.locator('[role="alert"]:has-text("Rack reports something else")').count())say('My tasks','the look for news takes the message away');if(await first.locator('button:text-is("Accept")').isDisabled())say('My tasks','the renewed card takes no answer')
   // Changed on the card: only what was touched is sent. An empty value is not a value.
   await first.locator('button:text-is("Change")').click();const memo=first.locator('input[aria-label="Memory"]');await memo.waitFor()
   await memo.fill('');await first.locator('button:text-is("Save with my changes")').click();if(sentCards.length||!(await first.innerText()).includes('Write a value for “Memory”'))say('My tasks','saves an empty value')
