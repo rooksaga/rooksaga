@@ -39,10 +39,11 @@ def file():
 
 
 def in_use(db):
-    """Whether anything is here that a restore would replace. `db` returns plain rows. The application sees fewer tables than the owner."""
+    """Whether anything is here that a restore would replace. `db` returns plain rows. The application sees fewer tables than the owner.
+    The sign-in that somebody chose on the first page does not count, because the choice how to begin comes after it."""
     from psycopg import sql
     names = [r[0] for r in db.execute("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND has_table_privilege(c.oid,'SELECT')").fetchall()]
-    return any(db.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(n))).fetchone() for n in sorted(names) if n not in OWN) or bool(vault.files(vault.folder()))
+    return any(db.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(sql.Identifier(n))).fetchone() for n in sorted(names) if n not in OWN) or any(p.name != settings.NAME for p in vault.files(vault.folder()))
 
 
 def emptied(db):
@@ -68,8 +69,10 @@ def bring(secret, connect, own=False, tenant=None):
     import migrate
     found = rescue.SECRET.search((secret or "").upper())
     folders = dict(private=vault.folder(),key=vault.place())
-    # The application may have made a main key already. No file needs it yet, and the one of the backup takes its place.
-    before = {p:p.read_bytes() for p in vault.files(folders["key"])}
+    # The application may have made a main key already, and somebody may have chosen the sign-in. The key of the backup takes the
+    # place of this one, and the sign-in is written again with it.
+    mine = settings.chosen() if own else {}
+    before = {p:p.read_bytes() for where in folders.values() for p in vault.files(where)}
     try:
         with connect() as db:
             if in_use(db):
@@ -82,7 +85,7 @@ def bring(secret, connect, own=False, tenant=None):
                 raise rescue.Refused("APP_STORE_TENANT in .env is not the one of the backup, so everything would be there and nobody could see it. Take the line out of .env, start again with docker compose up -d, and restore once more.")
             if own:
                 without_sign_in(db,did)
-            settings.keep(did["settings"])
+            settings.keep(did["settings"] | mine)
         return did
     except BaseException:
         for where in folders.values():
@@ -201,7 +204,7 @@ class Job:
         threading.Thread(target=self.work,args=(key,),daemon=True).start()
 
     def work(self, key):
-        said = ask({"restore":True,"key":key,"own":"AUTH_PLUGIN" in settings.GIVEN,"tenant":os.environ["APP_STORE_TENANT"] if "APP_STORE_TENANT" in settings.GIVEN else None},None) or {"failed":f"The helper that restores a backup stopped. {BY_HAND}"}
+        said = ask({"restore":True,"key":key,"own":"AUTH_PLUGIN" in settings.GIVEN or bool(settings.chosen()),"tenant":os.environ["APP_STORE_TENANT"] if "APP_STORE_TENANT" in settings.GIVEN else None},None) or {"failed":f"The helper that restores a backup stopped. {BY_HAND}"}
         if "done" in said:
             self.state = {"state":"done","text":said["done"],"next":said["next"]}
             leave()

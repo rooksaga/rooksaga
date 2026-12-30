@@ -387,6 +387,24 @@
   },
   {
     "topic": "Run Rooksaga",
+    "id": "sign-in-at-your-access-provider",
+    "title": "Let people sign in at your access provider",
+    "intro": "An access provider is the service where people sign in once for many applications, for example with a passkey. For every day it is the better way than a password that only Rooksaga knows.",
+    "sections": [
+      ["What you need","An access provider that speaks OpenID Connect and sends the names of groups, an address with https for Rooksaga, and a group at the provider for the people who administer Rooksaga. You have to be in it."],
+      ["At the provider","Make an application for Rooksaga there. It asks for a redirect address, which is where people come back to after the sign-in. Rooksaga shows it to you. The guide for the installation has a ready file for Authentik, and a list of settings for every other provider."],
+      ["On the first page","Choose Use your access provider. Enter the code from the log, the address of the provider, the client ID, the client secret and the name of the group. Then sign in there once, as a test."],
+      ["Later","If you began with a password, open the App Store, Access provider, Set up and check. Enter the values, test the sign-in and choose Switch to this sign-in. You stay the same person, with your tasks and your history. The account with the password is gone, and assistants that used it have to be connected again."],
+      ["Nothing counts before the test worked","Until somebody came back from the provider and is in the group of the administrators, everything stays as it was. If something is wrong, the page says which value it is."],
+      ["What it says, and what to do","If the client ID or the secret is not accepted, copy them again. If you are not in the group, the page names the groups that arrived. If no groups arrived, the provider does not send them yet: add them to the ID token as a list named groups. If the provider itself shows an error, the client ID or the redirect address is not the same there."],
+      ["More groups","Groups for editors and readers are added in the App Store. Rooksaga reads the groups again about every 15 minutes, so somebody who leaves a group loses the access soon."],
+      ["What Rooksaga never asks for","A key that can change your access provider. Such a key could give anybody any right there."],
+      ["If the file on the server says something else","What stands in the file .env counts first. If AUTH_PLUGIN stands there, nobody can change the sign-in in the browser."],
+      ["The way back","If the provider only does not answer, run bash emergency.sh on the server. It opens Rooksaga for one hour. To return to a password, write AUTH_PLUGIN=local into .env and start again. The page then asks for a code from the log."]
+    ]
+  },
+  {
+    "topic": "Run Rooksaga",
     "id": "show-rooksaga-as-a-demo",
     "title": "Show Rooksaga as a demo",
     "intro": "An installation with invented records can be open to everybody. Visitors look around without a sign-in, and nobody can change anything.",

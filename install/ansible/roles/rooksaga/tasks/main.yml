@@ -1,0 +1,76 @@
+---
+# Installs Rooksaga as install/README.md describes it. Docker with Compose has to be there. It uses only modules that come with Ansible.
+# It asks for no token that may change the access provider, and it never sees the recovery key of a backup.
+- name: Look at the values
+  ansible.builtin.assert:
+    that:
+      - rooksaga_address is match('https://[^/]+$')
+      - rooksaga_oidc_issuer | length == 0 or rooksaga_oidc_issuer is match('https://')
+      - rooksaga_oidc_issuer | length == 0 or rooksaga_oidc_client_id | length > 0
+      - (rooksaga_oidc_issuer | length > 0) == (rooksaga_oidc_admin_group | length > 0)
+      - rooksaga_oidc_issuer | length == 0 or rooksaga_oidc_client_secret | length > 0
+      # The secret alone is fine while only Authentik gets it.
+      - rooksaga_oidc_client_secret | length == 0 or rooksaga_oidc_issuer | length > 0 or rooksaga_authentik_folder | length > 0
+    fail_msg: >-
+      rooksaga_address needs the form https://rooksaga.example.org. For a sign-in at an access provider the issuer (with https),
+      the client secret and the group of the administrators belong together. Give all of them or none.
+    quiet: true
+
+- name: Give Authentik the ready file
+  when: rooksaga_authentik_folder | length > 0
+  delegate_to: "{{ rooksaga_authentik_host }}"
+  ansible.builtin.copy:
+    content: >-
+      {{ lookup('ansible.builtin.file', role_path ~ '/../../../authentik.yaml')
+      | replace('https://rooksaga.example.org', rooksaga_address)
+      | replace('client_id: rooksaga', 'client_id: ' ~ rooksaga_oidc_client_id
+      ~ ('\n      client_secret: ' ~ (rooksaga_oidc_client_secret | to_json) if rooksaga_oidc_client_secret | length > 0 else '')) }}
+    dest: "{{ rooksaga_authentik_folder }}/rooksaga.yaml"
+    owner: "{{ rooksaga_authentik_owner }}"
+    mode: "0600"
+  # Holds the client secret, if you gave one.
+  no_log: true
+
+- name: Make the folder
+  ansible.builtin.file:
+    path: "{{ rooksaga_folder }}"
+    state: directory
+    mode: "0750"
+
+- name: Fetch the file of this release
+  ansible.builtin.get_url:
+    url: "{{ rooksaga_compose }}"
+    dest: "{{ rooksaga_folder }}/compose.yaml"
+    mode: "0640"
+    force: true
+
+- name: Write the settings
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ rooksaga_folder }}/.env"
+    mode: "0600"
+  # Holds the client secret.
+  no_log: true
+
+- name: Start it
+  ansible.builtin.command:
+    cmd: docker compose up -d --quiet-pull
+    chdir: "{{ rooksaga_folder }}"
+  register: rooksaga_start
+  # The parts that only prepare something run each time and change nothing.
+  changed_when: rooksaga_start.stderr is search('app-1\s+(Started|Recreated)')
+
+- name: Wait until it answers
+  ansible.builtin.uri:
+    url: "http://{{ rooksaga_port if ':' in rooksaga_port | string else '127.0.0.1:' ~ rooksaga_port }}/ready"
+  register: rooksaga_answer
+  until: rooksaga_answer.status == 200
+  retries: 60
+  delay: 2
+  when: not ansible_check_mode
+
+- name: Say what comes next
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Open ' ~ rooksaga_address ~ ' and sign in. A member of ' ~ rooksaga_oidc_admin_group ~ ' chooses how it begins.' if rooksaga_oidc_issuer | length > 0 else
+      'Open ' ~ rooksaga_address ~ '. If it is new, it asks for a code. In ' ~ rooksaga_folder ~ ' this shows it: docker compose logs app' }}

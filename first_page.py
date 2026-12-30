@@ -45,10 +45,10 @@ async def form(request):
     return {k:v[0] for k,v in parse_qs(raw,keep_blank_values=True).items()}
 
 
-def ways(fresh):
+def ways(fresh, *more):
     return door.choice("Set up Rooksaga","This installation is empty. How do you want to begin?",(
         (FRESH,"Start fresh",fresh),
-        (BACK,"Restore a backup","Bring back everything from the file of a backup, with your recovery key.")))
+        (BACK,"Restore a backup","Bring back everything from the file of a backup, with your recovery key."),*more))
 
 
 def name_place(db, user, name):

@@ -581,7 +581,7 @@ function signInCheck(card){
   if(d.source!=='none')for(const p of d.problems)add(out,'p',p,'tag')
   if(!d.problems.length)add(out,'p','All settings are present.','good')
   if(d.provider&&d.source!=='none')add(out,'p',d.provider.message,d.provider.ok?'good':'tag')
-  if(d.callback)copyable('Callback address to register at the provider',d.callback)
+  if(d.callback)copyable('Redirect address to register at the provider',d.callback)
   if(d.result){
    const r=d.result
    add(out,'h3','Test sign-in')
@@ -589,9 +589,21 @@ function signInCheck(card){
    if(r.subject){
     add(out,'p','Account: '+r.name)
     if(r.groups)add(out,'p','Groups received: '+(r.groups.join(', ')||'none'))
-    copyable('Administrator setting for this account',r.binding)
-    add(out,'p',r.bound?'This account is already the administrator in the settings.':'Only needed for an account that must stay administrator without a group. Set it together with AUTH_PLUGIN=oidc, not before.')
+    if(!d.can_switch){copyable('Administrator setting for this account',r.binding)
+    add(out,'p',r.bound?'This account is already the administrator in the settings.':'Only needed for an account that must stay administrator without a group. Set it together with AUTH_PLUGIN=oidc, not before.')}
    }
+  }
+  if(d.can_switch){
+   const all=button(out,'Switch to this sign-in',async()=>{
+    if(!await askFirst('From now on people sign in at the access provider. The account with the password is gone, and assistants that use it have to be connected again. You stay the same person here.'))return
+    all.disabled=true
+    try{said.textContent=(await api('/auth/check/switch',{})).message}catch(e){said.textContent=e.message;all.disabled=false;return}
+    // It stops first. As soon as it answers again, the way leads to the provider.
+    await new Promise(r=>setTimeout(r,6000))
+    for(let i=0;i<90;i++){if(await fetch('/ready').then(r=>r.ok,()=>false))return location.replace('/');await new Promise(r=>setTimeout(r,2000))}
+    said.textContent='Rooksaga did not start again by itself. Start it on the server with: docker compose up -d'
+   },'primary'),said=add(out,'p','The test worked. Nothing changed yet.')
+   return
   }
   if(d.active==='oidc')add(out,'p','OpenID Connect is already active. Signing in again tests it.')
   if(d.can_sign_in){
@@ -603,8 +615,8 @@ function signInCheck(card){
    const note=add(out,'p','Opens the provider and returns here. Your current login stays active and nothing is saved.')
   }
  }
- if(location.hash==='#sign-in-check'){
-  history.replaceState(null,'','/')
+ if(backFromTest){
+  backFromTest=false
   refresh('/auth/check',{}).then(()=>card.scrollIntoView())
  }
 }
@@ -2051,7 +2063,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#user')?.open){$
 // Back from the tab where the sign-in was renewed.
 addEventListener('focus',()=>{if($('#expired')&&!$('#expired').hidden)api('/auth/me').then(showProfile).catch(()=>{})})
 setInterval(()=>{if(typed&&profile?.until&&$('#expired')&&profile.until*1000<Date.now())$('#expired').hidden=false},15000)
-if(location.hash==='#sign-in-check')tab='App Store'
+// The test at the access provider ends here. Its result stands on the page of that app.
+let backFromTest=location.hash==='#sign-in-check'
+if(backFromTest)kept={tab:'App Store',focus:'oidc'}
 if(location.hash.startsWith('#map='))tab='Map'
 if(/^#(item|list)=/.test(location.hash))tab='Inventory'
 if(location.hash==='#tasks')tab='My tasks'

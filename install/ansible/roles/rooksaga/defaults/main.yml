@@ -1,0 +1,29 @@
+---
+# The address where people open it. A reverse proxy with https in front of it is yours, see install/README.md.
+rooksaga_address: ""
+rooksaga_folder: /opt/rooksaga
+# A release such as 0.4.0. With latest you get what is newest whenever the image is fetched again.
+rooksaga_version: latest
+rooksaga_image: "ghcr.io/rooksaga/rooksaga:{{ rooksaga_version }}"
+rooksaga_compose: >-
+  https://github.com/rooksaga/rooksaga/releases/{{ 'latest/download' if rooksaga_version == 'latest' else 'download/v' ~ rooksaga_version }}/compose.yaml
+# Where the reverse proxy finds it. Put an address in front to close it for other machines.
+rooksaga_port: 127.0.0.1:8080
+rooksaga_timezone: ""
+
+# The sign-in at your access provider. Empty: a person chooses it on the first page. The secret belongs into a vault.
+rooksaga_oidc_issuer: ""
+rooksaga_oidc_client_id: rooksaga
+rooksaga_oidc_client_secret: ""
+rooksaga_oidc_admin_group: ""
+rooksaga_oidc_editor_group: ""
+rooksaga_oidc_reader_group: ""
+
+# Optional: the folder on the machine of Authentik that its containers read blueprints from. The ready file goes there with your
+# address, and Authentik applies it by itself. With a client secret from your vault both sides know the same one, and people can sign in
+# at once. Without it Authentik makes the secret, and a person copies it onto the first page. After that somebody has to be put into the
+# group of the administrators.
+rooksaga_authentik_folder: ""
+rooksaga_authentik_host: "{{ inventory_hostname }}"
+# The number of the user inside the containers of Authentik.
+rooksaga_authentik_owner: "1000"

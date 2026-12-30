@@ -1,0 +1,77 @@
+# The sign-in of Rooksaga in Authentik, ready to use. It makes the application, its provider and three groups.
+# The only thing to fill in is the address of your Rooksaga, here or as the context when you apply it: address: https://…
+#
+# In Authentik: Customization, Blueprints, Create. Paste this whole file as an internal blueprint, and apply it.
+# Then put yourself into the group rooksaga-admins, and open the provider Rooksaga: it shows the client ID and the client secret.
+# There is no secret in this file. Authentik makes it, and applying the file again changes neither the secret nor your members.
+version: 1
+metadata:
+  name: Rooksaga
+context:
+  address: https://rooksaga.example.org
+entries:
+  - model: authentik_core.group
+    id: admins
+    identifiers:
+      name: rooksaga-admins
+  - model: authentik_core.group
+    id: editors
+    identifiers:
+      name: rooksaga-editors
+  - model: authentik_core.group
+    id: readers
+    identifiers:
+      name: rooksaga-readers
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: provider
+    identifiers:
+      name: Rooksaga
+    attrs:
+      client_type: confidential
+      client_id: rooksaga
+      # The second one is for assistants that a person connected. Rooksaga asks with it whether the person may still come in.
+      grant_types: [authorization_code, refresh_token]
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      issuer_mode: per_provider
+      # Rooksaga knows a person by this number. Do not change it later.
+      sub_mode: hashed_user_id
+      include_claims_in_id_token: true
+      # Rooksaga reads the groups again after this time.
+      access_token_validity: minutes=15
+      redirect_uris:
+        - matching_mode: strict
+          url: !Format ["%s/auth/callback", !Context address]
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, offline_access]]
+
+  - model: authentik_core.application
+    id: application
+    identifiers:
+      slug: rooksaga
+    attrs:
+      name: Rooksaga
+      provider: !KeyOf provider
+      meta_launch_url: !Context address
+      policy_engine_mode: any
+
+  # Whoever is in one of the three groups may open it.
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf admins
+      order: 0
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf editors
+      order: 1
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf application
+      group: !KeyOf readers
+      order: 2

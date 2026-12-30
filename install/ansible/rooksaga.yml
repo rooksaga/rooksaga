@@ -1,0 +1,14 @@
+---
+# An example. Put your own machines into an inventory, and the secret into a vault. Every value stands in roles/rooksaga/defaults/main.yml.
+- name: Rooksaga
+  hosts: rooksaga
+  become: true
+  roles:
+    - role: rooksaga
+      vars:
+        rooksaga_address: https://rooksaga.example.org
+        rooksaga_timezone: Europe/Berlin
+        # Without these three lines a person chooses the sign-in on the first page.
+        # rooksaga_oidc_issuer: https://login.example.org/application/o/rooksaga/
+        # rooksaga_oidc_client_secret: "{{ vault_rooksaga_client_secret }}"
+        # rooksaga_oidc_admin_group: rooksaga-admins

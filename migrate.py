@@ -86,7 +86,7 @@ def provision(conn):
         GRANT SELECT, INSERT ON incident, incident_step, may_use, redundancy TO muninn_runtime;
         GRANT SELECT, INSERT, DELETE ON login_session, personal_token TO muninn_runtime;
         GRANT SELECT, INSERT ON personal_token_used TO muninn_runtime;
-        GRANT SELECT, INSERT, UPDATE (password,changed_at) ON local_account TO muninn_runtime;
+        GRANT SELECT, INSERT, DELETE, UPDATE (password,changed_at) ON local_account TO muninn_runtime;
         GRANT SELECT ON keep_run TO muninn_runtime;
         GRANT EXECUTE ON FUNCTION forget_agent_calls(), forget_guest_words(), forget_history() TO muninn_runtime;
     """)
