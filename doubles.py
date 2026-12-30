@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import attributes
 import leaving
 import owned
+import redundancy
 from integrations import manager
 from inventory import RELATION_LABELS, Change, change, parents, retired, snapshot, write
 from reconcile import KNOWN, LINK_ONLY, index_inventory
@@ -269,6 +270,7 @@ def join(db, user, state, goes, stays, take=()):
         save(old,"undo")
         if new and not there:
             save(new,""); saved.append(said(state,new))
+    redundancy.joined(db,user,goes,stays)
     now = snapshot(db,user.tenant)
     change(db,user,now,Change(revision=now["revision"],kind="item",ref=goes,action="life",life="retired",reason=why),None)
     return saved

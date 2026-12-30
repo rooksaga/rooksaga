@@ -50,8 +50,27 @@ def attach(state, windows, now=None):
 
 def about(state, ref, now, wanted=("running",)):
     """The windows for a CI itself or for something it needs."""
+    windows = [w for w in state.get("windows",()) if state_of(w,now) in wanted]
+    if not windows:
+        return []
     under = set(hours.needed(state,ref))
-    return [w for w in state.get("windows",()) if state_of(w,now) in wanted and under & set(w["items"])]
+    found = [w for w in windows if under & set(w["items"])]
+    if found or not state.get("redundancy"):
+        return found
+    # Several that do the same work: one of them is no loss, and all of them at once are.
+    from impact import stopping, ways
+    way = ways(state)
+    stops = lambda rows:ref in stopping(way,[k for w in rows for k in w["items"]])[0]
+    found = [w for w in windows if stops([w])]
+    if found or wanted != ("running",) or not stops(windows):
+        return found
+    near = set(hours.reached(state,ref))
+    return [w for w in windows if near & set(w["items"])]
+
+
+def out(state, starts, ends):
+    """What is interrupted on purpose at some time between these moments, so it takes over from nobody."""
+    return {k for w in state.get("windows",()) if not w["off"] and w["starts"] < ends and w["ends"] > starts for k in w["items"]}
 
 
 def nearest(state, ref, now=None):
@@ -97,12 +116,12 @@ def should(state, now=None):
     return found
 
 
-def allowed(state, items, starts, ends, now=None):
+def allowed(state, items, starts, ends, now=None, down=()):
     """Whether everybody concerned lets it be interrupted then. A maintenance window is a permission: the things themselves and all
-    that need them have to agree. None if nobody ever said when. It is said, and nothing is forbidden by it."""
+    that need them have to agree. None if nobody ever said when. It is said, and nothing is forbidden by it. down: what does not run anyway."""
     from impact import impact
     now = now or datetime.now(timezone.utc)
-    keys = list(dict.fromkeys([*items,*(a["item"] for k in items for a in impact(state,k)["affected"])]))
+    keys = list(dict.fromkeys([*items,*(a["item"] for k in items for a in impact(state,k,down={*items,*down,*out(state,starts,ends)})["affected"])]))
     said = [(k,t) for k in keys if (t := hours.said(state["item"][k],hours.WINDOW)) and hours.parse(t)]
     if not said:
         return None
@@ -120,9 +139,9 @@ def effect(state, items, starts, ends, who):
     """Whom it touches, and whether anybody would notice: outside of all operating times nobody does."""
     from impact import impact, waits
     from inventory import parents, unused
-    found, later = {}, []
+    found, later, down = {}, [], {*items,*out(state,starts,ends)}
     for key in items:
-        hit = impact(state,key)
+        hit = impact(state,key,down=down)
         later += [r["name"] for r in hit["later"] if unused(state,r["item"])]
         for a in hit["affected"]:
             if a["item"] not in items:
@@ -131,7 +150,7 @@ def effect(state, items, starts, ends, who):
     services = sorted((n for k,n in found.items() if service(k)),key=str.casefold)+sorted(state["item"][k]["name"] for k in items if service(k) and not unused(state,k))
     spans = [hours.spans(state,k,starts,ends) for k in items]
     return dict(services=services,later=waits([*later,*(state["item"][k]["name"] for k in items if unused(state,k))]),others=sorted((n for k,n in found.items() if not service(k)),key=str.casefold),
-                rests=all(s is not None and not s for s in spans),may_use=who.stops(*items),allowed=allowed(state,items,starts,ends))
+                rests=all(s is not None and not s for s in spans),may_use=who.reach({*found,*(k for k in items if not unused(state,k))}),allowed=allowed(state,items,starts,ends))
 
 
 def shown(state, w, now, who):
@@ -212,9 +231,10 @@ def register_planned(app, identity, connect):
         coming = [shown(state,w,now,who) for w in windows if state_of(w,now) in ("planned","running") and w["starts"] < now+timedelta(days=31)]
         inside = [w for w in windows if w["starts"] < end and w["ends"] > start]
         own = {k for k,i in state["item"].items() if hours.plan_of(i) and hours.parse(hours.plan_of(i)) and not retired(state,k)}
-        lanes = []
+        from impact import ways
+        lanes, way = [], ways(state)
         for key in own | {k for w in inside for k in w["items"] if k in state["item"]}:
-            follow = sorted(state["item"][k]["name"] for k in state["item"] if k not in own and k != key and key in hours.needed(state,k)) if key in own else []
+            follow = sorted(state["item"][k]["name"] for k in state["item"] if k not in own and k != key and key in hours.needed(state,k,way)) if key in own else []
             lanes.append(dict(item=key,name=state["item"][key]["name"],follow=follow[:6],more=max(0,len(follow)-6),times=hours.plan_of(state["item"][key]) if key in own else None,
                               runs=hours.spans(state,key,start,end),windows=[dict(record=w["record"],starts=w["starts"],ends=w["ends"],open=w["open"],why=w["why"],state=state_of(w,now)) for w in inside if key in w["items"]]))
         return dict(now=now,manager=manager(user),windows=coming,lanes=sorted(lanes,key=lambda l:l["name"].casefold()))

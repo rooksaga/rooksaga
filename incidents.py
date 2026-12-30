@@ -205,13 +205,14 @@ class Desk:
         """What the cause can be: everything that the service needs, and the service itself."""
         import hours
         key = r["service_is"] or r["guess"]
-        return [k for k in hours.needed(self.state,key) if not retired(self.state,k)] if key in self.state["item"] else []
+        return [k for k in hours.reached(self.state,key) if not retired(self.state,k)] if key in self.state["item"] else []
 
     def likely(self, r):
         """What was silent at the start, without what stood still because of it."""
-        import hours
+        from impact import reasons, ways
+        way = ways(self.state)
         bad = [x["item"] for x in (r["seen"] or {}).get("rows",()) if x["state"] in ("problem","off") and not x["planned"] and x["item"] in self.state["item"]]
-        return [k for k in dict.fromkeys(bad) if not set(hours.needed(self.state,k)[1:]) & set(bad)]
+        return [k for k in dict.fromkeys(bad) if not reasons(self.state,way,k,bad)]
 
     def ways(self, r):
         """What can make it work again, the quickest first. Each names its source, and without a source there is none."""
@@ -297,7 +298,7 @@ def look(connect, tenant, key, service):
     import dots
     import live
     from agent_read import changed
-    from hours import needed
+    from hours import reached
     seen = dict(rows=[],changed=[],asked=[],failed=[])
     try:
         with connect() as db:
@@ -306,7 +307,7 @@ def look(connect, tenant, key, service):
                 resolve(state)
                 asked, facts = live.sources(db,tenant,state,service), dots.stored(db,tenant)
                 week = datetime.now(timezone.utc)-timedelta(days=7)
-                seen["changed"] = [dict(item=c["id"],name=c["name"],on=c["on"].isoformat(),what=c["what"]) for c in changed(db,tenant,state,needed(state,service)) if c["on"] > week]
+                seen["changed"] = [dict(item=c["id"],name=c["name"],on=c["on"].isoformat(),what=c["what"]) for c in changed(db,tenant,state,reached(state,service)) if c["on"] > week]
             else:
                 asked = []
         # No transaction is open while a tool is asked.
@@ -482,7 +483,7 @@ def suggested(desk, said):
     from reading import EMPTY, close, search, words
     if not said.strip():
         return None
-    rows = {k:dict(title=i["name"],markdown=" ".join([i["reason"],*(f"\n# {desk.named(n)}\n" for n in hours.needed(desk.state,k)[1:])])) for k,i in desk.state["item"].items() if desk.is_service(k) and not retired(desk.state,k)}
+    rows = {k:dict(title=i["name"],markdown=" ".join([i["reason"],*(f"\n# {desk.named(n)}\n" for n in hours.reached(desk.state,k)[1:])])) for k,i in desk.state["item"].items() if desk.is_service(k) and not retired(desk.state,k)}
     asked = [w for w in words(said) if w not in EMPTY]
     named = {k:len({w for w in asked if any(close(w,s) for s in words(r["title"]) if s not in EMPTY)}) for k,r in rows.items()}
     if most := max(named.values(),default=0):

@@ -139,12 +139,23 @@ def startup(state, ref):
     return timedelta(seconds=total) if known else None
 
 
-def needed(state, ref):
-    """Itself and everything it needs. First what is nearest."""
+def reached(state, ref):
+    """Itself and everything it is connected to as needed, first what is nearest. With all of several that do the same work."""
     under, found = beneath(state), [ref]
     for key in found:
         found += [k for k in sorted(under.get(key,[])) if k not in found]
     return found
+
+
+def needed(state, ref, way=None):
+    """Itself and everything it cannot do without. Of several where some are enough, none stands here, but what all of them need does.
+    way: from impact.ways(), for whoever asks about many."""
+    from impact import stops_alone, ways
+    found = reached(state,ref)
+    if not {g["subject"] for g in state.get("redundancy",{}).values()} & set(found):
+        return found
+    way = way or ways(state)
+    return [k for k in found if stops_alone(way,k,ref)]
 
 
 def on_demand(state, ref):

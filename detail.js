@@ -83,7 +83,7 @@ function dataTable(into,groups){
 // What an item needs and what a failure of it reaches. The server decides, the page only draws.
 function layersView(into,ref,pick,later){
  const bar=add(into,'div','','tools'),body=add(into,'div'),ways=[['needs','What it needs'],['affects','What a failure affects']]
- const EFFECT={needs:{yes:'',unclear:'Not clear if needed',later:'Planned, not in use yet',no:'Helps, works without it'},affects:{yes:'',unclear:'Not clear if affected',later:'Planned, not in use yet',no:'Not affected, works on'}}
+ const EFFECT={needs:{yes:'',unclear:'Not clear if needed',later:'Planned, not in use yet',no:'Helps, works without it'},affects:{yes:'',kept:'Goes on, enough others are left',unclear:'Not clear if affected',later:'Planned, not in use yet',no:'Not affected, works on'}}
  const go=way=>{
   for(const b of bar.children){const on=b.dataset.way===way;b.setAttribute('aria-pressed',on)}
   body.replaceChildren()
@@ -94,7 +94,7 @@ function layersView(into,ref,pick,later){
     add(body,'h3',l.name+' · '+l.rows.length)
     for(const r of l.rows){
      const b=button(body,'',()=>pick(r.item),'item layer '+r.effect);add(b,'strong',r.name)
-     add(b,'small',[EFFECT[way][r.effect],r.state!=='active'&&r.state,r.path.map(s=>d.names[s.subject]+' '+s.label+' '+d.names[s.target]).join(', ')].filter(Boolean).join(' · '))
+     add(b,'small',[EFFECT[way][r.effect],r.effect!=='kept'&&r.reserve,r.state!=='active'&&r.state,r.path.map(s=>d.names[s.subject]+' '+s.label+' '+d.names[s.target]).join(', ')].filter(Boolean).join(' · '))
     }
    }
   })

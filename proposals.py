@@ -20,6 +20,7 @@ import editing
 import leaving
 import locations
 import mayuse
+import redundancy
 import rules
 import together
 import words
@@ -30,7 +31,7 @@ from inventory import RELATION_LABELS, Change, change, parents, relation_key, re
 
 MOST_OPEN = 30
 # Several records with one decision. Each kind has a file that says what belongs to it.
-PACKS = {m.KIND:m for m in (together,locations,amend,mayuse)}
+PACKS = {m.KIND:m for m in (together,locations,amend,mayuse,redundancy)}
 ACTIONS = ("create_item","add_link","undo_link","retire_item")
 
 
@@ -212,6 +213,11 @@ def propose_locations(connect, tenant, person, caller, places, there, reason, ev
 def propose_may_use(connect, tenant, person, caller, item, everyone, groups, new, reason, evidence):
     """Who may use a service, with a new group if there is none yet."""
     return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:mayuse.package(db,tenant,state,item,everyone,groups,new,why))
+
+
+def propose_enough(connect, tenant, person, caller, item, members, enough, by_itself, tried, article, reason, evidence):
+    """Which of the CIs that something needs do the same work, and how many of them have to run."""
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:redundancy.package(db,tenant,state,item,members,enough,by_itself,tried,article,why))
 
 
 def propose_amend(connect, tenant, person, caller, kind, record, revision, changes, reason, evidence):

@@ -59,7 +59,7 @@ function layerBoxes(box,layers,o){
    const b=own?add(list,'div','','box hop two'):button(list,'',()=>o.press(key),'box hop');if(own)button(b,'',()=>o.press(key),'press').setAttribute('aria-label',r.name);b.dataset.key=key;b.dataset.row=r.rank??'';b.classList.toggle('away',!!r.away)
    // The ports in use stand on the upper edge, and each cable ends at its number.
    if(r.ports?.length){b.classList.add('switch');const all=add(b,'span','','ports');all.setAttribute('aria-hidden','true');for(const n of r.ports)add(all,'span',String(n)).dataset.port=n}
-   icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+ofProduct(r.name,r.product||'')+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''));if(r.called)add(b,'small','Also called '+r.called,'standsat');if(o.at&&r.at)add(b,'small',r.at,'standsat')
+   icon(b,'',signOf(o.g,key));add(b,'strong',r.name);add(b,'small',typeName(o.g,o.g.nodes[key])+ofProduct(r.name,r.product||'')+(shortStatus(o.g.nodes[key])?' · '+shortStatus(o.g.nodes[key]):''));if(r.called)add(b,'small','Also called '+r.called,'standsat');if(r.reserve)add(b,'small',r.reserve,'standsat');if(o.at&&r.at)add(b,'small',r.at,'standsat')
    if(counted)counts(b,r,key,o.count)
    if(device||paid.length||r.stops&&!o.count||r.outages||names.length){const told=add(b,'span','','told');if(r.stops&&!o.count)tell(told,'stops',COUNTS.impact.words(r.stops));if(names.length)tell(told,'opens',names.length===1?names[0].replace(/^https?:\/\//i,''):addressCount(names.length));if(r.outages)tell(told,'outages',r.outages+(r.outages===1?' outage':' outages'));/* Last, so that a press in the middle still leads to the CI. */for(const c of paid)contractLink(tell(told,'contract',''),c);if(device)deviceLink(tell(told,'device',''),r.devices)}
    o.box?.(b,r)
@@ -198,13 +198,14 @@ async function chainInLayers(box,g,key,edges,o){
  const stops=up.layers.flatMap(l=>l.rows).filter(r=>r.effect==='yes').length
  add(box,'p',stops?'If '+up.name+' stops, '+stops+(stops===1?' CI stops':' CIs stop')+' with it.':up.note)
  for(const x of [up,down])if(x.later)add(box,'p',x.later,'hint')
+ const groups=enoughIn(up,down);for(const e of groups)add(box,'p',enoughFor(e),'hint').dataset.enough=e.item
  const map=add(box,'div','','layers wired'),svg=(parent,tag,attributes)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v);parent.append(el);return el}
  const lines=svg(map,'svg',{class:'lines'}),defs=svg(lines,'defs',{}),paths=svg(lines,'g',{});for(const id of ['arrow','arrow-open'])svg(svg(defs,'marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:8,markerHeight:8,orient:'auto-start-reverse'}),'path',{d:'M0 0L10 5L0 10z'})
  const boxes=new Map();layerBoxes(map,up.order.filter(n=>found.get(n)?.length).map(name=>({name,group:group[name]||up.of[name],rows:found.get(name),...(found.get(name).some(r=>r.ports)?{most:16}:{})})),{g,at:!up.place,opens:true,most:o.most,press:o.press,count:o.count,moved:()=>draw(),
   box(b,r){boxes.set('item:'+r.item,b);b.classList.toggle('centre',r.item===id);if(r.item===id)b.setAttribute('aria-current','true');b.classList.toggle('open',r.effect==='unclear')
    // Who looks at a box sees which lines are its own.
    for(const [on,off] of [['pointerenter','pointerleave'],['focusin','focusout']]){b.addEventListener(on,()=>only('item:'+r.item));b.addEventListener(off,()=>only(''))}}})
- const told_=e=>{const p=portsAt(e);return sentence(g,e)+(p.length?' '+portWords(p)+'.':'')}
+ const told_=e=>{const p=portsAt(e);return sentence(g,e)+(p.length?' '+portWords(p)+'.':'')+(enoughAt(groups,e.ref)?' '+enoughAt(groups,e.ref).says+'.':'')}
  // Lines step back for the box that somebody looks at, and for a list beside the map. kept: the CIs of this list.
  let near_='',kept=null;const real=k=>k.replace('item:sites:','item:'),far=p=>near_?p.dataset.from!==near_&&p.dataset.to!==near_:!!kept&&!(kept.has(real(p.dataset.from))&&kept.has(real(p.dataset.to)))
  const paint=()=>{for(const p of paths.children)p.classList.toggle('far',far(p))},only=k=>{near_=k;paint()}

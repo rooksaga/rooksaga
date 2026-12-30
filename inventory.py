@@ -163,6 +163,8 @@ def snapshot(db, tenant):
     stands(state)
     import named
     import planned
+    import redundancy
+    state["redundancy"] = redundancy.read(db,tenant)
     return planned.attach(named.attach(state),planned.read(db,tenant))
 
 

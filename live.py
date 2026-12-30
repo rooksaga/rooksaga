@@ -80,9 +80,10 @@ def around(state, ref):
                 down.setdefault(edge["subject"],"runs on it" if edge["name"] == "runs-on" else "depends on it")
     if not machine(state,ref):
         # No tool answers for a service or a program itself. What it stands on, down to the last machine, is the next best.
-        for key in hours.needed(state,ref)[1:]:
+        only = set(hours.needed(state,ref))
+        for key in hours.reached(state,ref)[1:]:
             if machine(state,key):
-                up.setdefault(key,"it needs this")
+                up.setdefault(key,"it needs this" if key in only else "one of several that it needs")
     order = lambda keys:sorted(keys,key=lambda k:state["item"][k]["name"].casefold())
     return ([(k,up[k],True) for k in order(up)]+[(k,down[k],False) for k in order(down) if k not in up])[:NEAR]
 
@@ -200,7 +201,7 @@ def ask(tenant, state, ref, source, more=None):
     return result
 
 
-def concluded(state, ref, told, checks=None):
+def concluded(state, ref, told, checks=None, way=None):
     """How something probably is that no tool answers for: from everything it needs. Marked as a conclusion, and never "works".
     The exception is an application whose containers a tool looks at (checks, from inside.py). Then it is what the tool says.
     told: the answers of all tools. None if there is nothing to conclude from."""
@@ -208,7 +209,9 @@ def concluded(state, ref, told, checks=None):
         return None
     name = lambda k:state["item"][k]["name"]
     listed = lambda keys:", ".join(map(name,keys[:3]))+(f" and {len(keys)-3} more" if len(keys) > 3 else "")
-    needs = hours.needed(state,ref)[1:]
+    from impact import stopping, ways
+    way = way or ways(state)
+    needs, only = hours.reached(state,ref)[1:], set(hours.needed(state,ref,way))
     said = {}
     for r in told:
         for n in r["around"]:
@@ -224,22 +227,29 @@ def concluded(state, ref, told, checks=None):
     # A problem of a container is one of its application, and that is in the list itself.
     hurt = [k for k in needs if k in looked and looked[k]["state"] == "problem"]+[k for k in machines if k in said and not stands(k) and any(
         n["state"] == "problem" and not (k in checks and n.get("tool") == checks[k]["tool"] and inside.elsewhere(n,checks[k])) for n in said[k])]
-    down = [k for k in machines if any(not n.get("planned") for n in stands(k))]
+    down = sorted((k for k in machines if any(not n.get("planned") for n in stands(k))),key=lambda k:k not in only)
     rests = [k for k in machines if stands(k) and k not in down]
     silent = [k for k in machines if k not in said]
+    # Of several where some are enough, a single one that stands still changes nothing.
+    stopped = lambda keys:bool(keys) and ref in stopping(way,keys)[0]
     unseen = "No tool watches "+listed([ref]+[k for k in needs if k not in machines and k not in looked])+" itself."
     row = lambda state,says,why,parts:dict(state=state,says=says,why=why,parts=[dict(item=k,name=name(k)) for k in parts],sure="inferred")
-    if down:
+    if stopped(down) and ref not in stopping(way,down,switched=True)[0]:
+        return row("warning","May not work",f"{listed(down)}: {stands(down[0])[0]['says']}. It works only if somebody switched to another one.",down)
+    if stopped(down):
         return row("problem","Probably does not work",f"It needs {listed(down)}: {stands(down[0])[0]['says']}.",down)
-    if rests:
+    if stopped(down+rests):
         return row("off","Resting",f"It needs {listed(rests)}, and that rests as planned.",rests)
     # What a tool saw itself comes before a conclusion. Only trouble below it says more than "works".
     if ref in looked and (looked[ref]["state"] != "working" or not hurt):
         return looked[ref]
-    if silent and ref not in looked:
+    if stopped(down+rests+silent) and ref not in looked:
         return row("unknown","Not known",f"No tool knows {listed(silent)}, and it needs that.",silent)
-    if hurt:
+    weak = [*down,*(k for k in hurt if k not in down)]
+    if hurt and stopped(weak):
         return row("warning","May not work",f"There is a problem with {listed(hurt)}, and it needs that.",hurt)
+    if weak:
+        return row("warning","Should work, without a reserve",f"Enough others do the same work, but there is a problem with {listed(weak)}.",weak)
     return row("working","Should work",f"What it stands on works: {listed([k for k in needs if k in looked]+machines)}. {unseen}",machines)
 
 
@@ -253,9 +263,9 @@ def together(work, probably):
 
 def whole(tenant, state, keys, source, more=None):
     """One tool about many machines, for the first page: how many it knows, and only what is not as it should be."""
-    from impact import impact
+    from impact import impact, reasons, ways
     from inventory import lifecycle, parents
-    more = more or {}
+    more, way = more or {}, ways(state)
     wanted = {k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys if machine(state,k)}
     at, said, error = question(tenant,source,wanted) if wanted else (datetime.now(timezone.utc),{},"")
     rows, rest = [], []
@@ -267,7 +277,7 @@ def whole(tenant, state, keys, source, more=None):
         if a["state"] in ("working","unknown"):
             continue
         # What stands still because something under it does is no second failure.
-        cause = next((k for k in reversed(hours.needed(state,key)[1:]) if k in failing),None) if key in failing else None
+        cause = next(reversed(reasons(state,way,key,failing)),None) if key in failing else None
         if cause:
             along.setdefault(cause,[]).append(state["item"][key]["name"])
             continue
@@ -277,7 +287,7 @@ def whole(tenant, state, keys, source, more=None):
             continue
         # Silence belongs to the work. A measured problem stays one, also while somebody works on it.
         work = state["item"][key].get("window")
-        hit = [state["item"][x["item"]]["name"] for x in impact(state,key)["affected"] if "Service" in parents(state["class"],x["category"])]
+        hit = [state["item"][x["item"]]["name"] for x in impact(state,key,down=failing-{key})["affected"] if "Service" in parents(state["class"],x["category"])]
         rows.append(dict(item=key,name=state["item"][key]["name"],state=a["state"],says=a["says"],since=a["since"],messages=a["messages"][:2],missed=a.get("missed_hours"),work=work["why"] if work else None,services=hit[:3],more=max(len(hit)-3,0)))
     for r in rows:
         r["along"] = sorted(along.get(r["item"],[]),key=str.casefold)
@@ -286,13 +296,13 @@ def whole(tenant, state, keys, source, more=None):
     return dict(source,at=at,error=error,known=len(said),working=sum(a["state"] == "working" for a in said.values()),asked=len(wanted),expected=len(rest),planned=sorted(rest,key=lambda r:r["name"].casefold())[:40],rows=rows[:40],left=max(len(rows)-40,0))
 
 
-def states(tenant, state, asked, more=None, checks=None, work=None):
-    """How every CI is, for the map. Each tool is asked once about everything. What no tool answers for gets a conclusion."""
+def states(tenant, state, asked, more=None, checks=None, work=None, only=None):
+    """How every CI is, for the map. Each tool is asked once about everything. What no tool answers for gets a conclusion. only: just for these."""
     from inventory import lifecycle
-    more = more or {}
+    more, about_ = more or {}, only and {k for ref in only for k in hours.reached(state,ref)}
     # What is put away or being worked on is allowed to stand still.
     still = lambda k:lifecycle(state["item"][k]) in ("planned","dormant","archived") or bool(state["item"][k].get("window"))
-    keys, said, failed, at = [k for k in state["item"] if machine(state,k)], {}, [], datetime.now(timezone.utc)
+    keys, said, failed, at = [k for k in about_ or state["item"] if machine(state,k)], {}, [], datetime.now(timezone.utc)
 
     def one(source):
         return question(tenant,source,{k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys})
@@ -307,9 +317,11 @@ def states(tenant, state, asked, more=None, checks=None, work=None):
     # The worst answer leads, as on the page of the CI.
     lead = {k:min(rows,key=lambda a:("problem","warning","off","working").index(a["state"])) for k,rows in said.items()}
     result = {k:dict(state=a["state"],says=a["says"],rests=bool(a["state"] == "off" and a.get("planned") or a["state"] in ("off","problem") and still(k))) for k,a in lead.items()}
-    for ref in state["item"]:
-        needs = hours.needed(state,ref)[1:] if ref not in lead else ()
-        found = together((work or {}).get(ref),concluded(state,ref,[dict(item=None,around=[dict(a,item=k,needed=True) for k in needs for a in said.get(k,())])],checks) if needs else None)
+    from impact import ways
+    way = ways(state)
+    for ref in only or state["item"]:
+        needs = hours.reached(state,ref)[1:] if ref not in lead else ()
+        found = together((work or {}).get(ref),concluded(state,ref,[dict(item=None,around=[dict(a,item=k,needed=True) for k in needs for a in said.get(k,())])],checks,way) if needs else None)
         if found:
             # Without "sure" a tool looked at it itself.
             result[ref] = dict(state=found["state"],says=found["says"],rests=found["state"] == "off",**({"sure":found["sure"]} if found["sure"] == "inferred" else {}),parts=[p["item"] for p in found["parts"][:3]])

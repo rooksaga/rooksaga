@@ -245,6 +245,11 @@ a target design is complete.
   the decision was made at the sign-in, so there is no task and no suggestion. Where no sign-in says it, a person
   writes it down (`may_use`, rows are only added), or accepts it as a suggestion of an assistant (`mayuse.py`, a new group in it is always a team). From a business service it follows confirmed relationships to its applications and
   stops there: what stands behind a technical service or another application serves that one. A name or an address of a person is never kept, and nothing says that somebody used something.
+- **One of several is enough.** A person puts some of the "depends on" of a CI into a group and says how many have to run
+  (`redundancy.py`, table `redundancy`, rows are only added). It is no class and no kind of relationship. `impact.stopping` alone
+  decides what follows from it, for the pages, the map, planned outages, the live state and assistants: with a group a member that
+  stops ends nothing as long as enough others are left. `hours.needed` is the same question from the other side, what a CI cannot do without, and
+  `hours.reached` is everything it is connected to. Without a group both are the same. An older version does not read the table and counts every member as needed.
 - **Which of these groups somebody is in** is taken from the sign-in (`entitled.belongs`), after it was decided and in a
   transaction of its own. Kept are only groups that open an application here, only the latest answer, and 30 days at most.
   It puts services first in the form for an incident, only that person sees it, and no right may ever be read from it.

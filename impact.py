@@ -3,6 +3,7 @@
 An empty list is easily read as "safe to switch off". So every answer says how much it knows."""
 from typing import Literal
 
+import hours
 from care import state_of
 from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired, unused
 
@@ -17,6 +18,7 @@ if set(SPREAD) != set(RELATION_LABELS) or not set(SPREAD.values()) <= {"yes","no
 
 NOTES = {
     "affected": "These CIs depend on it, directly or through others. Check before acting.",
+    "enough left": "Something needs it, and enough others do the same work. So nothing stops with it, as far as recorded.",
     "none recorded": "No confirmed link says that something depends on it. That is not proof that it can be switched off.",
     "not modelled": "The inventory does not describe what relies on this kind of CI. The list can be incomplete.",
     "retired": "This CI is retired. Its connections no longer count.",
@@ -32,18 +34,147 @@ def spreads(state, edge):
     return SPREAD.get(edge["name"],"unclear")
 
 
+ENOUGH = "depends-on"    # The only connection that can be one of several.
+WEEK = 7*24
+
+
+def resting(state, under):
+    """What is not there all the time, by itself or because of something it needs. Nobody can count on it."""
+    def rests(item):
+        plan = hours.plan_of(item)
+        return state_of(item) in ("dormant","archived") or plan == hours.ON_DEMAND or bool(plan and hours.parse(plan)) and hours.weekly(plan) < WEEK
+    found, over = [k for k,i in state["item"].items() if rests(i)], {}
+    if found:
+        for key,targets in under.items():
+            for k in targets:
+                over.setdefault(k,[]).append(key)
+    seen = set(found)
+    for key in found:
+        new = [k for k in over.get(key,()) if k not in seen]
+        seen |= set(new); found += new
+    return seen
+
+
+def several(state, planned=False):
+    """Where some of several CIs are enough: the group for each pair of a CI and one that it needs. Only a person says that (redundancy.py).
+
+    A member counts while its connection is in use. steady: those that are there all the time. A CI runs on them, and only one of them takes
+    over by itself. A person can also start one that rests, so by hand every member can take over (able). If fewer than needed are steady,
+    or no more are there than needed, each of them counts like every other connection."""
+    if not state.get("redundancy"):
+        return {}
+    joined = {(e["subject"],e["target"]) for e in state["relation"].values() if e["active"] and e["name"] == ENOUGH}
+    away, found = resting(state,hours.beneath(state)), {}
+    for ref,g in state["redundancy"].items():
+        there = [m for m in g["members"] if (g["subject"],m) in joined and (planned or not unused(state,m))]
+        steady = [m for m in there if m not in away]
+        if len(there) > g["enough"] <= len(steady):
+            for m in there:
+                found[g["subject"],m] = dict(ref=ref,members=there,steady=steady,able=steady if g["by_itself"] else there,enough=g["enough"],itself=g["by_itself"],tried=g["tried"],article=g["article"])
+    return found
+
+
+def ways(state, planned=False):
+    """Everything needed to follow a failure: which connections it takes, which groups can stop it, and room for what alone() works out."""
+    incoming = {}
+    for key,edge in state["relation"].items():
+        if edge["active"] and spreads(state,edge) == "yes" and (planned or not unused(state,edge["subject"]) and not unused(state,edge["target"])):
+            incoming.setdefault(edge["target"],[]).append((key,edge))
+    for rows in incoming.values():
+        rows.sort(key=lambda x:(state["item"][x[1]["subject"]]["name"],x[0]))
+    return incoming, several(state,planned), {}
+
+
+def stopping(way, refs, gone=(), switched=False):
+    """What stops when these stop, each with the shortest way there, and the groups in which enough others are left.
+
+    gone: what does not run anyway, so it is no reserve. switched: as if somebody had switched over already where that is needed."""
+    incoming, groups, _ = way
+    paths, held, queue = {r:[] for r in refs}, {}, list(refs)
+    left = lambda members:[m for m in members if m not in paths and m not in gone]
+    while queue:
+        current = queue.pop(0)
+        for key,edge in incoming.get(current,()):
+            subject, steps = edge["subject"], paths[current]+[(key,edge)]
+            if subject in paths:
+                continue
+            group = groups.get((subject,current)) if edge["name"] == ENOUGH else None
+            if group and len(left(group["able"] if switched else group["steady"])) >= group["enough"] and (group["itself"] or switched or current not in group["steady"]):
+                held.setdefault((subject,group["ref"]),(group,steps))
+                continue
+            paths[subject] = steps
+            queue.append(subject)
+    kept = []
+    for (subject,_),(group,steps) in held.items():
+        if subject not in paths:
+            itself = group["itself"] or len(left(group["steady"])) >= group["enough"] and not any(m in paths for m in group["steady"])
+            kept.append(dict(group,item=subject,path=steps,itself=itself,left=left(group["steady"] if itself else group["able"]),lost=[m for m in group["able"] if m in paths or m in gone]))
+    return paths, kept
+
+
+def alone(way):
+    """For every CI what stops it by failing alone. The same rule as in stopping(), for all of them in one go: each set is a number with one bit for each CI."""
+    incoming, groups, known = way
+    if known:
+        return known
+    plain, members = {}, {}
+    for target,rows in incoming.items():
+        for _,edge in rows:
+            subject = edge["subject"]
+            if (group := groups.get((subject,target))) and edge["name"] == ENOUGH:
+                members.setdefault(subject,{})[group["ref"]] = group
+            else:
+                plain.setdefault(subject,set()).add(target)
+    keys = sorted({*incoming,*plain,*members})
+    bit = {k:1 << n for n,k in enumerate(keys)}
+    fails, changed = dict(bit), True
+    while changed:
+        changed = False
+        for key in (*plain,*members):
+            now = fails[key]
+            for k in plain.get(key,()):
+                now |= fails[k]
+            for group in members.get(key,{}).values():
+                # How many of them may fail at once. more[n]: what takes more than n of them with it.
+                more = [0]*((len(group["steady"])-group["enough"] if group["itself"] else 0)+1)
+                for k in group["steady"]:
+                    for n in range(len(more)-1,-1,-1):
+                        more[n] |= fails.get(k,0) & (more[n-1] if n else -1)
+                now |= more[-1]
+            changed |= now != fails[key]
+            fails[key] = now
+    known.update(bit=bit,fails=fails)
+    return known
+
+
+def stops_alone(way, key, ref):
+    """Whether ref stops when only key fails."""
+    known = alone(way)
+    return key == ref or bool(known["fails"].get(ref,0) & known["bit"].get(key,0))
+
+
+def reasons(state, way, key, failing):
+    """What of all this that fails takes the key with it, what lies deepest last. Of several where enough others are left, none is a reason."""
+    others = set(failing)-{key}
+    found = [k for k in hours.reached(state,key)[1:] if k in others]
+    if not found or key not in stopping(way,sorted(others))[0]:
+        return []
+    return [k for k in found if stops_alone(way,k,key)] or found
+
+
 def named(names, most=5):
     names = list(names)
     return ", ".join(names[:most])+(f" and {len(names)-most} more" if len(names) > most else "")
 
 
-def impact(state, ref, later=False):
+def impact(state, ref, later=False, down=()):
     """What stops with it today. What is planned is not in use yet: it is named under "later" and counts for nothing.
 
-    later: as if everything planned were in use. Who answers for a planned CI follows from that, and never what stops."""
+    later: as if everything planned were in use. Who answers for a planned CI follows from that, and never what stops.
+    down: what does not run at that time either. It only matters where one of several is enough."""
     if later or not any(unused(state,k) for k in state["item"]):
-        return follow(state,ref,True)
-    today, then = follow(state,ref,False), follow(state,ref,True)
+        return follow(state,ref,True,down)
+    today, then = follow(state,ref,False,down), follow(state,ref,True,down)
     known = {r["item"] for part in ("affected","unclear") for r in today[part]}
     rows = [r for r in then["affected"] if r["item"] not in known]
     if unused(state,ref):
@@ -57,49 +188,51 @@ def waits(names):
     return f"Planned, not in use yet: {named(names)}." if names else ""
 
 
-def follow(state, ref, planned):
-    items = state["item"]
-    incoming, uncertain = {}, {}
+def keeps(state, group):
+    """What becomes of a CI whose group lost a member, in one sentence."""
+    name = lambda refs:named(state["item"][k]["name"] for k in refs)
+    if not group["itself"]:
+        return f"Stops until somebody switches to {name(group['left'])}."
+    back = f" There is no reserve until {name(group['lost'])} {'is' if len(group['lost']) == 1 else 'are'} back." if group["lost"] and len(group["left"]) == group["enough"] else ""
+    return f"Keeps running on {name(group['left'])}.{back}"
+
+
+def follow(state, ref, planned, down=()):
+    items, uncertain, way = state["item"], {}, ways(state,planned)
     for key,edge in state["relation"].items():
-        if not edge["active"] or not planned and (unused(state,edge["subject"]) or unused(state,edge["target"])):
-            continue
-        reach = spreads(state,edge)
-        if reach == "yes":
-            incoming.setdefault(edge["target"],[]).append((key,edge))
-        elif reach == "unclear":
+        if edge["active"] and spreads(state,edge) == "unclear" and (planned or not unused(state,edge["subject"]) and not unused(state,edge["target"])):
             uncertain.setdefault(edge["target"],[]).append((key,edge,edge["subject"]))
             uncertain.setdefault(edge["subject"],[]).append((key,edge,edge["target"]))
 
     def step(key, edge):
         return dict(link=key,revision=edge["revision"],subject=edge["subject"],name=edge["name"],label=edge["label"],target=edge["target"])
 
-    def result(key, path):
+    def result(key, path, **more):
         return dict(item=key,name=items[key]["name"],category=items[key]["category"],
-                    state=state_of(items[key]),path=path)
+                    state=state_of(items[key]),path=path,**more)
 
-    # The first path found is the shortest. Sorting keeps the answer the same every time.
-    paths, queue = {ref:[]}, [ref]
-    while queue:
-        current = queue.pop(0)
-        for key,edge in sorted(incoming.get(current,[]),key=lambda x:(items[x[1]["subject"]]["name"],x[0])):
-            if edge["subject"] not in paths:
-                paths[edge["subject"]] = paths[current]+[step(key,edge)]
-                queue.append(edge["subject"])
+    gone = set(stopping(way,down)[0])-{ref} if down else set()
+    found, _ = stopping(way,[ref],gone)
+    after, held = stopping(way,[ref],gone,True)
+    paths = {k:[step(*s) for s in steps] for k,steps in found.items()}
     unclear = {}
     for current,path in paths.items():
         for key,edge,other in sorted(uncertain.get(current,[]),key=lambda x:x[0]):
             if other not in paths and other not in unclear:
                 unclear[other] = path+[step(key,edge)]
-    affected = [result(key,path) for key,path in paths.items() if key != ref]
+    # Whatever runs again once somebody has switched says so.
+    affected = [result(key,path,switch=key not in after) for key,path in paths.items() if key != ref]
+    kept = [result(g["item"],[step(*s) for s in g["path"]],says=keeps(state,g),itself=g["itself"],enough=g["enough"],among=len(g["members"]),
+                   left=g["left"],lost=g["lost"],tried=g["tried"],article=g["article"]) for g in held]
     item = items[ref]
     if retired(state,ref):
         status = "retired"
     elif UNMODELLED & set(parents(state["class"],item["category"])):
         status = "not modelled"
     else:
-        status = "affected" if affected else "none recorded"
+        status = "affected" if affected else "enough left" if kept else "none recorded"
     return dict(item=ref,name=item["name"],status=status,note=NOTES[status],revision=state["revision"],
-                affected=affected,unclear=[result(key,path) for key,path in unclear.items()],later=[],later_note="")
+                affected=affected,kept=kept,unclear=[result(key,path) for key,path in unclear.items()],later=[],later_note="")
 
 
 # From what people want down to what it stands on: the order in which architects draw, too. The group gives a layer its colour.
@@ -285,17 +418,8 @@ def way_in(state, paths, unclear, alone=()):
 
 def hanging(state):
     """How many CIs stop with each one, directly or through others."""
-    above, count = {}, {}
-    for edge in state["relation"].values():
-        if edge["active"] and spreads(state,edge) == "yes" and not retired(state,edge["subject"]) and not unused(state,edge["subject"]) and not unused(state,edge["target"]):
-            above.setdefault(edge["target"],set()).add(edge["subject"])
-    for ref in above:
-        found, queue = {ref}, [ref]
-        for key in queue:
-            new = above.get(key,set())-found
-            found |= new; queue += new
-        count[ref] = len(found)-1
-    return count
+    way = ways(state)
+    return {ref:len(stopping(way,[ref])[0])-1 for ref in way[0]}
 
 
 def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None, place="", product=None):
@@ -303,7 +427,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     items, left = state["item"], {}
     if way == "affects":
         told = impact(state,ref)
-        rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"]),("later",told["later"])) for r in part]
+        rows = [dict(r,effect=e) for e,part in (("yes",told["affected"]),("unclear",told["unclear"]),("later",told["later"]),("kept",[k for k in told["kept"] if k["itself"]])) for r in part]
         rows += [dict(item=e["target"],name=items[e["target"]]["name"],category=items[e["target"]]["category"],state=state_of(items[e["target"]]),effect="no",
                       path=[dict(link=k,subject=ref,label=e["label"],target=e["target"])])
                  for k,e in state["relation"].items() if e["active"] and e["subject"] == ref and spreads(state,e) == "no" and e["target"] not in {r["item"] for r in rows}]
@@ -320,7 +444,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     found = {}
     for r in rows:
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
-    order, stops, sockets, where = {"yes":0,"unclear":1,"later":2,"no":3}, hanging(state), plugged(state), whereabouts(state)
+    order, stops, sockets, where = {"yes":0,"kept":1,"unclear":2,"later":3,"no":4}, hanging(state), plugged(state), whereabouts(state)
     there = here(state,where,place) if place else None
     told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there,**said_of(state,k,product))
     for r in rows:
@@ -328,7 +452,20 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
     # Named and not drawn, so that nobody misses it and nobody takes it for something that is needed.
     beside_it = sorted((dict(item=k,name=items[k]["name"],part=items[p[-1][1]["subject"]]["name"],whole=items[p[-1][1]["target"]]["name"]) for k,p in left.items() if k not in {r["item"] for r in rows}),key=lambda x:(x["name"].casefold(),x["item"]))
-    return dict(item=ref,places=spots(state,where,[k for k in items if not retired(state,k)]),place=place,name=items[ref]["name"],way=way,note=note,later=later,left=beside_it,revision=state["revision"],names=names,
+    # Where some of several are enough: a sentence for each group, which connections belong to it, and a few words in each box.
+    import redundancy
+    there_, enough, member = {ref,*(r["item"] for r in rows)}, [], {}
+    for s,groups in redundancy.described(state).items():
+        for g in groups if s in there_ else ():
+            own = {m["item"]:m["name"] for m in g["members"] if not m["out"]}
+            if g["holds"] and there_ & own.keys():
+                enough.append(dict(item=s,name=items[s]["name"],says=g["says"],members=list(own.values()),shared=[x["name"] for x in g["shared"]],
+                                   links=[k for k,e in state["relation"].items() if e["active"] and e["name"] == ENOUGH and e["subject"] == s and e["target"] in own]))
+                member |= dict.fromkeys(own,g["says"])
+    strict = set(hours.needed(state,ref)) if enough and way == "needs" else ()
+    for r in rows:
+        r["reserve"] = "Keeps running without it" if r["effect"] == "kept" else member.get(r["item"],"Only one of several needs it") if strict and r["effect"] == "yes" and r["item"] not in strict else ""
+    return dict(enough=enough,item=ref,places=spots(state,where,[k for k in items if not retired(state,k)]),place=place,name=items[ref]["name"],way=way,note=note,later=later,left=beside_it,revision=state["revision"],names=names,
                 layer=layer_of(state,items[ref]["category"]),order=ORDER,of=GROUPS,**told(ref),
                 layers=in_order({name:sorted(rows,key=lambda r:(order[r["effect"]],len(r["path"]),r["name"].casefold(),r["item"])) for name,rows in found.items()}))
 

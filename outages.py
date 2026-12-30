@@ -16,6 +16,7 @@ from psycopg.types.json import Jsonb
 
 import dots
 import hours
+from impact import reasons, ways
 import live
 
 log = logging.getLogger("rooksaga.outages")
@@ -107,7 +108,7 @@ def about(db, tenant, state, ref, now=None):
     """The outages of a CI, the newest first. Nobody watches a service itself, so for that stand those of the machines it needs."""
     now = now or datetime.now(timezone.utc)
     start, own = now-timedelta(days=SHOWN), live.machine(state,ref)
-    machines = [k for k in hours.needed(state,ref) if live.machine(state,k)]
+    machines = [k for k in hours.reached(state,ref) if live.machine(state,k)]
     # One question for what is watched and one for what happened, however much it needs.
     seen = {}
     for r in db.execute("SELECT provider,connection,items,recorded_at FROM outage_watch WHERE tenant=%s ORDER BY id",(tenant,)).fetchall():
@@ -126,10 +127,11 @@ def about(db, tenant, state, ref, now=None):
         last[r["item"]] = r
         listed.append(r)
     mine = [r for r in reversed(listed) if not own or r["item"] == ref]
+    way = ways(state)
+    down = lambda r:{o["item"] for o in listed if o["starts"] < r["ends"] and r["starts"] < o["ends"]}
     result = [dict(item=r["item"],name=name(r["item"]),starts=r["starts"],ends=r["ends"],seconds=r["seconds"],
                    tool=current.get((r["provider"],r["connection"]),live.LABELS.get(r["provider"],r["provider"])),
-                   along=[dict(item=k,name=name(k)) for k in hours.needed(state,r["item"])[1:]
-                          if any(o["item"] == k and o["starts"] < r["ends"] and r["starts"] < o["ends"] for o in listed)][:5]) for r in mine]
+                   along=[dict(item=k,name=name(k)) for k in reasons(state,way,r["item"],down(r))][:5]) for r in mine]
     subject = {ref} if own else set(machines)
     known = [seen[k] for k in subject if k in seen]
     return dict(own=own,watched=bool(subject & watched),since=max(start,min(known)) if known else None,days=SHOWN,

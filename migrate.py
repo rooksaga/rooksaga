@@ -83,7 +83,7 @@ def provision(conn):
         GRANT UPDATE (checked_at) ON provider_reading TO muninn_runtime;
         GRANT SELECT, INSERT, UPDATE ON copy_seen, copy_job_seen, copy_run_seen TO muninn_runtime;
         GRANT SELECT, INSERT ON copy_choice TO muninn_runtime;
-        GRANT SELECT, INSERT ON incident, incident_step, may_use TO muninn_runtime;
+        GRANT SELECT, INSERT ON incident, incident_step, may_use, redundancy TO muninn_runtime;
         GRANT SELECT, INSERT, DELETE ON login_session, personal_token TO muninn_runtime;
         GRANT SELECT, INSERT ON personal_token_used TO muninn_runtime;
         GRANT SELECT, INSERT, UPDATE (password,changed_at) ON local_account TO muninn_runtime;

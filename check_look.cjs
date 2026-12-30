@@ -1497,12 +1497,47 @@ async function helpRules(b){
   await p.evaluate(async()=>{const d=await api('/assign');await api('/assign',{revision:d.revision,first:null,lines:[],rest:{party:null}})});await p.context().close()
  }
 }
+// One of several is enough: said on the page of a CI, and read before a restart, on the map and by a screen reader.
+async function enough(b){
+ for(const kind of ['desk','night','phone','small']){
+  const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('One is enough '+kind,text)},T='Pair '+kind+' ',main=p.locator('main'),wide=!['phone','small'].includes(kind)
+  const id=await p.evaluate(async T=>{
+   let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Keeps the club going',...body});revision=(await api('/inventory')).revision;return r.ref}
+   const item=(name,category)=>save({kind:'item',name:T+name,category}),link=(subject,name,target)=>save({kind:'relation',subject,name,target})
+   const club=await item('club names','Business service'),one=await item('first name server','Virtual machine'),two=await item('second name server','Virtual machine'),hall=await item('hall box','Host')
+   await link(club,'depends-on',one);await link(one,'runs-on',hall);await link(two,'runs-on',hall);return {club,one,two,hall}},T)
+  const page=x=>p.evaluate(x=>show('Inventory','Items',x),x),fold=p.locator('.folds>details:has(>summary:has-text("Relationships"))'),axes=async(what,but=/^$/)=>{for(const x of await p.evaluate(look))if(!but.test(x))want(false,what+': '+x);await p.evaluate(axe);for(const v of await p.evaluate(async()=>(await window.axe.run(document.querySelector('main'),{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id+' '+v.nodes[0].target)))want(false,what+': '+v);if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/enough-'+what.replace(/ /g,'-')+'-'+kind+'.png',fullPage:true})}
+  // With one of them there is nothing to choose from.
+  await page(id.club);await fold.locator('summary').first().click();await fold.locator('.item:has-text("first name server")').waitFor();await p.waitForTimeout(300);want(!await fold.locator('text=One of several is enough').count(),'offers a reserve where there is only one')
+  await p.evaluate(async x=>{const {revision}=await api('/inventory');await api('/inventory',{revision,reason:'Checked',kind:'relation',subject:x.club,name:'depends-on',target:x.two})},id)
+  await p.evaluate(()=>show('Today'));await page(id.club);await fold.locator('summary').first().click();await fold.locator('button:text-is("Say that one is enough")').click()
+  const sheet=p.locator('dialog.sheet[open]');await sheet.locator('label.tick').first().waitFor();await sheet.locator('button:text-is("Save")').click();want(/at least two/.test(await sheet.locator('[role=alert]').innerText()),'saves without a choice')
+  for(const t of await sheet.locator('label.tick input').all())await t.check();await axes('form',/main buttons/);want(await sheet.locator('label:has-text("Article that says how") select').isVisible(),'does not ask for the article if somebody has to switch')
+  await sheet.locator('label:has-text("If one of them stops") select').selectOption('itself');want(!await sheet.locator('label:has-text("Article that says how") select').isVisible(),'asks for an article although nobody has to switch');await sheet.locator('button:text-is("Save")').click()
+  const card=fold.locator('.enough').first();await card.waitFor();const text=await card.innerText()
+  for(const t of ['One of 2 is enough','Never tried','Both need '+T+'hall box. If it fails, both fail.'])want(text.includes(t),'does not say: '+t);await axes('page')
+  // Before a restart: the service goes on, and nobody saw that yet. The host takes both with it.
+  await p.evaluate(x=>show('Restart',x),id.one);await p.locator('.verdict .answer').waitFor();const hit=await main.innerText();want(await p.locator('.verdict .answer').innerText()==='Look first','says yes although no tool can see the other one')
+  for(const t of ['Keeps running on '+T+'second name server','There is no reserve until '+T+'first name server is back','Nobody tried yet'])want(hit.includes(t),'does not say before a restart: '+t);await axes('restart')
+  await p.evaluate(x=>show('Restart',x),id.hall);await p.locator('.verdict .answer:text-is("Ask first")').waitFor().catch(()=>want(false,'takes the host of both for harmless'))
+  // On the map, in words and for a screen reader.
+  await p.evaluate(x=>show('Map',{key:'item:'+x}),id.club);await main.locator('[data-enough]').first().waitFor();want((await main.locator('[data-enough]').first().innerText()).startsWith('One of 2 is enough for '+T+'club names'),'the map does not name the group')
+  if(wide){const lines=await main.locator('.lines [data-edge][aria-label*="One of 2 is enough"]').count();want(lines===2,'a screen reader hears it at '+lines+' lines');want((await main.locator('.box:has-text("first name server")').first().innerText()).includes('One of 2 is enough'),'the box does not say it')}
+  else want((await main.locator('.chain').innerText()).includes('One of 2 is enough'),'the list does not say it')
+  await axes('map');await p.evaluate(x=>show('Map',{key:'item:'+x}),id.one);await main.locator('text=/Keeps running without it/').first().waitFor().catch(()=>want(false,'the map of one of them does not say what goes on'))
+  await p.waitForTimeout(300);want(!await main.locator('h2:has-text("Other links")').count(),'names the same link twice')
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/enough-member-'+kind+'.png',fullPage:true})
+  // Taken back, all of them are needed again.
+  await page(id.club);await fold.locator('summary').first().click();await card.locator('button:text-is("All are needed")').click();await p.locator('dialog.asks button:text-is("Continue")').click();await fold.locator('button:text-is("Say that one is enough")').waitFor({state:'attached'})
+  await p.context().close()
+ }
+}
 (async()=>{
  if(pictures)fs.mkdirSync(pictures,{recursive:true})
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

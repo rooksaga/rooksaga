@@ -202,6 +202,8 @@
 !known_accounts.py
 !entitled.py
 !mayuse.py
+!redundancy.py
+!redundancy.js
 !entitled.js
 !073.sql
 !074.sql
@@ -209,6 +211,7 @@
 !076.sql
 !077.sql
 !078.sql
+!079.sql
 !local_accounts.py
 !own_keys.py
 !copies.py
