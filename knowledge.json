@@ -78,6 +78,7 @@
       ["Yes, no or ask first","No means that a service is in use then, or that the time is outside the agreed maintenance window. “Ask first” means that nobody recorded when a service is used. The page never guesses, and names the service that lacks this."],
       ["When it fits","If it does not fit now, the page looks for the next time that does. You can plan the outage from there, and nobody is alarmed while it runs."],
       ["Better answers","Two facts make the answer better: the operating times of a service, such as “Mon-Fri 17:00-23:00”, and how long the machine takes to start. Without the second one the page counts with 15 minutes."],
+      ["If enough others do the same work","Then the service keeps running, and the page says on what. “Look first” means that no tool can say whether the other one works right now. The page also says if nobody ever tried it. The article “Say that one of several is enough” shows how to record it."],
       ["If it does not come back","The page also names who helps. Have that ready before you start."]
     ]
   },
@@ -172,6 +173,21 @@
       ["Build it from the outside in","First the site, then the building, then the room. A CI stands in the smallest place that you know."],
       ["Say it once","What runs on a machine is where the machine is. A network is no place, but it can have one. Then Rooksaga knows where its devices are."],
       ["What it is used for","The map can show one location. For backups it says whether a second copy is in another place. The rules for who repairs can use it too, so somebody near gets the task."]
+    ]
+  },
+  {
+    "topic": "Inventory",
+    "id": "say-that-one-of-several-is-enough",
+    "title": "Say that one of several is enough",
+    "intro": "A service can need two name servers, and one of them is enough. Say so, and Rooksaga no longer says that everything stops when one of them does. It never assumes this by itself.",
+    "sections": [
+      ["Say it","Open the page of the CI that needs them. It has to depend on each of them. Under Relationships press “Say that one is enough”, choose those that do the same work, and how many of them have to run, for example 2 of 3."],
+      ["Who takes over","Either another one takes over by itself, or somebody has to switch. As long as nobody says more, somebody has to switch: the service stops until then, and the page before a restart names the article that says how. A spare one that is usually off can only be started by hand."],
+      ["Was it tried?","Write down the day on which somebody saw it work. Without a day the page says “Never tried”, because many reserves fail when they are needed for the first time."],
+      ["What both of them need","Two servers on the same switch or the same host are no reserve if that one fails. Rooksaga finds what all of them need and names it. If it stops, the service stops too."],
+      ["What changes then","“Can I restart it?” says what keeps running, and that there is no reserve until the machine is back. If the other one does not run at that moment, the service stops as before. While one is down, the service says “Should work, without a reserve”. The map writes “One of 2 is enough” on both."],
+      ["What does not count","One that is retired, only planned, or does not run all the time does not take over by itself. If no more are left than have to run, all of them are needed again, and the page says so."],
+      ["What this is not","A backup is no reserve: bringing it back takes time. A cluster is none either, until somebody saw another host take over. Rooksaga switches nothing itself."]
     ]
   },
   {

@@ -191,7 +191,7 @@ class Who:
 
     def stops(self, *refs):
         """The same for whatever stops with these CIs."""
-        return self.reach({k for ref in refs if ref in self.state["item"] and not unused(self.state,ref) for k in (ref,*(a["item"] for a in impact(self.state,ref)["affected"]))})
+        return self.reach({k for ref in refs if ref in self.state["item"] and not unused(self.state,ref) for k in (ref,*(a["item"] for a in impact(self.state,ref,down=refs)["affected"]))})
 
     def mine(self, db, user):
         """The services that this person may use, as far as their groups are known here. It only puts them first and never hides the others."""

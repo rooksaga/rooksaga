@@ -159,6 +159,7 @@ def item(db, tenant, key):
     import entitled
     import leaving
     import outages
+    import redundancy
     import questions
     told, who = questions.about(db,tenant,key,state), entitled.Who(db,tenant,state)
     return dict(note=NOTE,id=key,revision=row["revision"],recorded=row["observed"],name=row["name"],earlier_names=row.get("earlier",[]),kind=lineage(state,row["category"]),
@@ -186,7 +187,8 @@ def item(db, tenant, key):
                 **(dict(may_use=entitled.for_agent(who,key)) if who.is_service(key) else {}),
                 if_it_fails=dict(status=reach["status"],may_be_affected=who.stops(key),note=reach["note"],**({"planned":reach["later_note"]} if reach["later_note"] else {}),affected_total=len(reach["affected"]),
                                  affected=[dict(id=a["item"],name=a["name"]) for a in reach["affected"][:MOST]],
-                                 unclear=[dict(id=a["item"],name=a["name"]) for a in reach["unclear"][:MOST]]),
+                                 unclear=[dict(id=a["item"],name=a["name"]) for a in reach["unclear"][:MOST]],**({"enough_others":[dict(id=k["item"],name=k["name"],says=k["says"],tried=k["tried"] or "Never tried") for k in reach["kept"]]} if reach["kept"] else {})),
+                **({"one_of_several":groups} if (groups := redundancy.for_agent(state,key)) else {}),
                 unknown=unknown)
 
 

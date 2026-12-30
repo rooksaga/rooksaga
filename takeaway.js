@@ -22,7 +22,7 @@ function takeAlong(box,g,key,edges){
   body.replaceChildren();const wait=add(body,'p','Loading…');wait.setAttribute('role','status')
   let c;try{c=await chainOf(g,key,edges)}catch(e){return failed(wait,e,fill)}
   const layers=c.order.map(name=>({name,rows:(c.found.get(name)||[]).filter(r=>!r.of).map(r=>({key:'item:'+r.item,name:r.name,kind:typeName(g,g.nodes['item:'+r.item])}))})).filter(l=>l.rows.length)
-  const n=layers.reduce((n,l)=>n+l.rows.length,0),said=MERMAID.of(layers,c.drawn.map(e=>({from:e.source,to:e.target,says:e.relation,open:c.unsure(e)})),key,measure.today())
+  const n=layers.reduce((n,l)=>n+l.rows.length,0),groups=enoughIn(c.up,c.down),said=MERMAID.of(layers,c.drawn.map(e=>({from:e.source,to:e.target,says:e.relation+(enoughAt(groups,e.ref)?', '+enoughAt(groups,e.ref).says:''),open:c.unsure(e)})),key,measure.today())
   body.replaceChildren();add(body,'p','GitHub, GitLab and many wikis draw this text as a picture. The format is called Mermaid. Paste it as it is.')
   add(body,'p','It names '+n+(n===1?' CI, its kind':' CIs, their kinds and how they are connected')+', and nothing else. Look at the names before you paste it where others can read them.')
   // Such places draw no more than this many lines.

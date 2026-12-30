@@ -181,6 +181,8 @@ class Rights:
             return False
         if c["kind"] == "relation":
             return self.has("owner",c["subject"]) and self.has("owner",c["target"])
+        if c["kind"] == "redundancy":
+            return self.has("owner",c["ref"]) and all(self.has("owner",m) for m in c["group"]["members"])
         if c["kind"] == "amend" and c.get("what") == "CI":
             key = c["record"]
             return self.has("owner" if self.service(key) else "support",key)

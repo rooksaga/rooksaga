@@ -193,7 +193,7 @@ function mapWalk(root,g,map,parts){
   told=()=>{
    if(wide())marks()
    const bad=found.below.filter(r=>{const x=now?.get(r.item);return x&&!x.calm&&!x.sure&&['problem','off'].includes(x.state)}).at(-1);fault.hidden=!bad;fault.replaceChildren()
-   if(bad){add(fault,'strong','Look here first: ');button(fault,bad.name,()=>visit('item:'+bad.item),'quiet');add(fault,'small',now.get(bad.item).says+'. '+n.name+' needs it.')}
+   if(bad){add(fault,'strong','Look here first: ');button(fault,bad.name,()=>visit('item:'+bad.item),'quiet');add(fault,'small',now.get(bad.item).says+'. '+n.name+(bad.reserve?' has others that do the same work.':' needs it.'))}
   }
   if(drawn){for(const kind of ['confirmed','observed','reported','inferred'])sure(line.querySelector('.legend')||add(line,'div','','legend'),kind);signs(line,true,true)}
   notDrawn(line,n.name,found.left,r=>visit('item:'+r.item));takeAlong(line,g,key,edges)

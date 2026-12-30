@@ -77,6 +77,7 @@ from follow import register_follow
 from purpose import register_purpose
 from planned import register_planned
 from restart import register_restart
+from redundancy import register_redundancy
 from outages import register_outages
 from alerts import register_alerts
 from door import register_door
@@ -185,6 +186,7 @@ register_follow(app, identity, connect)
 register_purpose(app, identity, connect)
 register_planned(app, identity, connect)
 register_restart(app, identity, connect)
+register_redundancy(app, identity, connect)
 register_incidents(app, identity, connect)
 register_outages(app, identity, connect)
 register_alerts(app, identity, connect)

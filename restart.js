@@ -1,5 +1,5 @@
 // “Can I restart it?” One answer in large words, the reason, whom it touches, and how to do it. The server works it out, nothing is restarted here.
-const RESTART={yes:['Yes','good'],no:['Not now','bad'],ask:['Ask first','care']}
+const RESTART={yes:['Yes','good'],no:['Not now','bad'],ask:['Ask first','care'],look:['Look first','care']}
 const restartable=(d,o)=>{let c=o.category;while(c){if(['Compute','Software','Network'].includes(c))return true;c=d.class[c]?.parent}return false}
 async function restartView(root,id){
  const wait=add(root,'p','Loading…','wait');wait.setAttribute('role','status')
@@ -31,8 +31,19 @@ async function restartView(root,id){
  const cols=add(root,'div','','answers'),line=(box,name,detail,go,flag='')=>{const b=go?button(box,'',go,'item'):add(box,'p');add(b,'strong',name);if(flag)add(b,'span',flag,'tag');if(detail)add(b,'small',detail,'block')}
  const hit=add(cols,'section');add(hit,'h2',d.services.length?(d.services.length===1?'1 service stops':d.services.length+' services stop')+' with it':'No service stops with it')
  add(hit,'p',d.known?'For about '+d.minutes+(d.minutes===1?' minute.':' minutes.'):'How long it takes to start is not recorded. This page counts with '+d.minutes+' minutes.')
- for(const s of d.services)line(hit,s.name,s.times?'Used '+measure.shown('operating_times',s.times).replace(/^Daily/,'daily'):'Nobody said when it is used',()=>show('Inventory','Services',s.item))
+ for(const s of d.services)line(hit,s.name,(s.switch?'Stops until somebody switches · ':'')+(s.times?'Used '+measure.shown('operating_times',s.times).replace(/^Daily/,'daily'):'Nobody said when it is used'),()=>show('Inventory','Services',s.item))
  if(d.others.length){const more=add(hit,'details');add(more,'summary','Also stops · '+d.others.length);for(const o of d.others)line(more,o.name,'',()=>show('Inventory','Items',o.item))}
+ // Enough others do the same work. What nobody tried, and what no tool can see, stands beside it.
+ const guides=new Set()
+ if(d.kept.length){
+  const stay=add(hit,'div','','stay');add(stay,'h3',d.kept.every(k=>k.by_itself)?'Keeps running':'Can go on with another one')
+  for(const k of d.kept){
+   const b=add(stay,'div','','enough');add(b,'strong',k.name);add(b,'p',k.says)
+   add(b,'small',k.tried?'Seen to work on '+measure.day(k.tried)+'.':'Nobody tried yet whether that works.','block')
+   if(!k.by_itself){const how=add(b,'div');if(k.article)guides.add([k.article,how]);else add(how,'small','No article says how to switch.','block')}
+  }
+ }
+ for(const x of d.down)add(hit,'p',x.name+': '+measure.words(x.says)+'. So this page does not count on it.','tag')
  if(d.unclear.length)add(hit,'p','Not sure whether these stop, too: '+d.unclear.map(u=>u.name).join(', ')+'.','tag')
  if(d.later)add(hit,'p',d.later,'hint')
  affected(hit,d.may_use)
@@ -40,6 +51,7 @@ async function restartView(root,id){
  add(list,'p','Loading…','wait')
  api(docsURL).then(x=>{
   if(!list.isConnected)return
+  for(const [ref,how] of guides){const a=x.published.find(a=>a.article===ref);if(a)button(how,a.title,()=>show('Knowledge',{article:ref}),'quiet')}
   list.replaceChildren();const found=x.published.filter(a=>a.links.some(l=>l.kind==='item'&&l.ref===id))
   if(!found.length){add(list,'p','No article says how to restart it.');if(d.manager)button(add(list,'div','','tools'),'Write one',()=>show('Knowledge',{page:'Articles',about:id}))}
   for(const a of found.slice(0,5))line(list,a.title,'Article',()=>show('Knowledge',{article:a.article}))

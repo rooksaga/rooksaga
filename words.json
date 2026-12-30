@@ -289,6 +289,19 @@
     "change"
    ]
   },
+  "redundancy": {
+   "name": "Redundancy",
+   "says": "Several things do the same work, and fewer of them are enough. If one stops, the others go on.",
+   "example": "The club has two name servers, and one is enough. If both are plugged into the same switch, that switch still stops both.",
+   "also": [
+    "reserve",
+    "one of several"
+   ],
+   "see": [
+    "impact",
+    "relationship"
+   ]
+  },
   "service": {
    "name": "Service",
    "says": "Something people or systems rely on, described by its result and not by its machines.",

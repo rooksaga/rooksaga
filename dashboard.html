@@ -95,6 +95,7 @@
 <script src="/purpose.js"></script>
 <script src="/planned.js"></script>
 <script src="/restart.js"></script>
+<script src="/redundancy.js"></script>
 <script src="/incidents.js"></script>
 <script src="/outages.js"></script>
 <script>
@@ -1554,6 +1555,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    const panel=add(box,'div','','links'+(rows.length>4?' many':''))
    for(const r of rows){const b=button(panel,'',()=>show('Inventory','Items',r[other]),'item');add(b,'strong',name(r[other]));sure(b,edgeSure({origin:'declared'}),r.label+(mine==='subject'?'':' this')+onPort(r))}
   }
+  if(life(o)!=='retired')oneIsEnough(add(box,'div'),id,o.name,docs,said=>go(page,said))
   if(!links.length)add(box,'p','Nothing is connected yet.'+(admin?' A preview in Discovery suggests connections, or add one below.':''))
   if(links.length){const more=fold(box,'Evidence and changes');const inner=box;box=more
    for(const [key,r] of entries(d.relation))if(r.active&&[r.subject,r.target].includes(id)){
