@@ -117,6 +117,22 @@ how = lambda **said:live.concluded(state(),club,told(**said))
 assert how(a="working",b="working")["says"] == "Should work" and how(a="off",b="off")["says"] == "Probably does not work"
 r = how(a="off",b="working"); assert (r["state"],r["says"]) == ("warning","Should work, without a reserve") and "First name server" in r["why"], r
 
+# The cause of a fault: both together, never one of them while the other one runs. Whoever reports a fault can still choose one of them.
+import impact as rules
+import incidents
+import outages
+s = state(); why = lambda *failing:rules.reasons(s,rules.ways(s),club,{club,*failing})
+assert why(first) == [] and why(second) == [] and set(why(first,second)) == {first,second}
+desk = incidents.Desk.__new__(incidents.Desk); desk.state = s
+report = lambda *bad:dict(service_is=club,guess=None,seen=dict(rows=[dict(item=k,state="off",planned=False) for k in bad]))
+assert set(desk.likely(report(club,first,second))) == {first,second} and set(desk.likely(report(club,first))) == {club,first} and {first,second} <= set(desk.needed(report()))
+with connect() as db:
+    ago = lambda m:now-timedelta(minutes=m)
+    with db.cursor() as c:
+        c.executemany("INSERT INTO outage(tenant,item,provider,connection,number,starts,ends,seconds) VALUES (%s,%s,'uptimekuma','watch','1',%s,%s,1200)",[(tenant,k,ago(60),ago(40)) for k in (first,second)])
+    assert {r["name"] for r in outages.about(db,tenant,s,club)["rows"]} == {"First name server","Second name server"}
+    db.rollback()
+
 # Two of three: one may fail, two may not.
 save("relation",subject=club,name="depends on",target=third); assert stops(third) == {"Club names","Gate list"}, "a new one counts as needed until somebody says more"
 change(members=[first,second,third],enough=2); assert own()[0]["says"] == "2 of 3 are enough"
@@ -148,7 +164,6 @@ s = state(); assert all(hanging(s).get(k,0) == len(impact(s,k)["affected"]) for 
 
 # What something cannot do without is worked out in one go for all. In made-up worlds with circles and groups of every kind it is what the single failures say.
 import random
-import impact as rules
 for seed in range(40):
     dice = random.Random(seed); names = [f"n{n}" for n in range(14)]; links = {}
     for n,a in enumerate(names):

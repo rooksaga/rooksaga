@@ -153,6 +153,15 @@ def stops_alone(way, key, ref):
     return key == ref or bool(known["fails"].get(ref,0) & known["bit"].get(key,0))
 
 
+def reasons(state, way, key, failing):
+    """What of all this that fails takes the key with it, what lies deepest last. Of several where enough others are left, none is a reason."""
+    others = set(failing)-{key}
+    found = [k for k in hours.reached(state,key)[1:] if k in others]
+    if not found or key not in stopping(way,sorted(others))[0]:
+        return []
+    return [k for k in found if stops_alone(way,k,key)] or found
+
+
 def named(names, most=5):
     names = list(names)
     return ", ".join(names[:most])+(f" and {len(names)-most} more" if len(names) > most else "")

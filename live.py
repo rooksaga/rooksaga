@@ -263,9 +263,9 @@ def together(work, probably):
 
 def whole(tenant, state, keys, source, more=None):
     """One tool about many machines, for the first page: how many it knows, and only what is not as it should be."""
-    from impact import impact
+    from impact import impact, reasons, ways
     from inventory import lifecycle, parents
-    more = more or {}
+    more, way = more or {}, ways(state)
     wanted = {k:about(state,source["provider"],source["connection"],k,more.get(k,())) for k in keys if machine(state,k)}
     at, said, error = question(tenant,source,wanted) if wanted else (datetime.now(timezone.utc),{},"")
     rows, rest = [], []
@@ -277,7 +277,7 @@ def whole(tenant, state, keys, source, more=None):
         if a["state"] in ("working","unknown"):
             continue
         # What stands still because something under it does is no second failure.
-        cause = next((k for k in reversed(hours.needed(state,key)[1:]) if k in failing),None) if key in failing else None
+        cause = next(reversed(reasons(state,way,key,failing)),None) if key in failing else None
         if cause:
             along.setdefault(cause,[]).append(state["item"][key]["name"])
             continue
