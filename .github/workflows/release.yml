@@ -93,4 +93,4 @@ jobs:
           docker buildx imagetools inspect "ghcr.io/rooksaga/rooksaga:$version" >/dev/null || { echo "Without an account nobody can fetch $version yet."; exit 1; }
           awk -v v="$version" '/^## /{on=index($0,"## " v " ")==1; next} on' CHANGES.md > /tmp/new.md
           test -s /tmp/new.md || { echo "CHANGES.md does not say what is new in $version."; exit 1; }
-          gh release create "$GITHUB_REF_NAME" install/compose.yaml install/compose.https.yaml --verify-tag --title "Rooksaga $version" --notes-file /tmp/new.md
+          gh release create "$GITHUB_REF_NAME" install/compose.yaml install/compose.https.yaml install/authentik.yaml --verify-tag --title "Rooksaga $version" --notes-file /tmp/new.md

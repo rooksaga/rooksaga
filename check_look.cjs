@@ -600,6 +600,15 @@ async function habits(b){
   if(action){await line.locator('button').click();await p.locator('dialog.asks').waitFor();if(asked)say('App Store','changes the main key without asking');await p.click('dialog.asks button:text-is("Continue")');await p.waitForTimeout(300);if(asked!=='POST')say('App Store','does not change the main key')}
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('App Store','the line about keys is wider than the window');await p.unroute('**/apps');await p.unroute('**/apps/keys/*')
  }
+ // Back from the test at an access provider its result is open. Whoever began with a password can switch, is asked first, and nothing else is offered then.
+ for(const [width,height] of [[1280,800],[390,844]]){
+  let switched=0;const q=await p.context().newPage();await q.setViewportSize({width,height});const ready={active:'local',source:'app',has_secret:true,settings:{issuer:'https://login.example.org/application/o/gallery/',client_id:'gallery',admin_group:'board',origin:'https://gallery.example.org'},problems:[],callback:'https://gallery.example.org/auth/callback',provider:{ok:true,message:'The provider answers.'},can_sign_in:true,can_switch:true,result:{ok:true,role:'administrator',message:'This account would be administrator.',name:'Sky Miller',subject:'x',binding:'APP_STORE_ADMIN=oidc:x',groups:['board']}}
+  await q.route('**/auth/check',r=>r.fulfill({json:ready}));await q.route('**/auth/check/switch',r=>{switched++;r.fulfill({status:503,json:{detail:'The server could not keep the settings, so nothing changed.'}})})
+  await q.goto(url+'/#sign-in-check');const press=q.locator('main button:text-is("Switch to this sign-in")');await press.waitFor().catch(()=>say('Sign-in','does not open the result of the test'))
+  if(await press.count()){const text=await q.locator('main').innerText();if(!text.includes('Sky Miller')||text.includes('APP_STORE_ADMIN')||text.includes('Test sign-in again'))say('Sign-in','shows more or less than the switch needs');if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Sign-in','is wider than the window')
+   if(process.env.LOOK_SHOTS)await q.screenshot({path:process.env.LOOK_SHOTS+'/switch-'+width+'.png',fullPage:true});await press.click();await q.locator('dialog.asks').waitFor();if(switched)say('Sign-in','switches without asking');await q.click('dialog.asks button:text-is("Continue")');await q.locator('main >> text=could not keep the settings').waitFor().catch(()=>say('Sign-in','does not say that it did not work'));if(switched!==1||await press.isDisabled())say('Sign-in','cannot be tried again')}
+  await q.close()
+ }
  // Each task is one decision: what is recorded now, what would be saved, and the same three answers. One form, whatever it is about.
  for(const [width,height] of [[1280,800],[390,844]]){
   const sentCards=[],deck=(id,what,question,over)=>({id,version:'v-'+id,record:'north',what,question,says:'',by:'Rack · dome',on:'2026-01-02T07:10:00Z',how:'Same MAC',doubt:'',values:[],target:'',sure:true,at:{provider:'proxmox',connection:'dome',ref:id},...over})

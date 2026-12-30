@@ -25,7 +25,7 @@ There are three ways. All use the same file, [compose.yaml](compose.yaml).
    Or choose **Restore a backup**: the code, the file and your recovery key bring back everything from another installation. This needs https, or a browser on the server itself, because the recovery key opens everything.
 5. Open the App Store and connect the first tool. Rooksaga then suggests what it finds.
 
-This way is meant for trying Rooksaga out. One password protects everything it knows, and there is no second step at the sign-in. For every day use way 2, where your access provider can ask for a passkey or a second factor.
+This way is meant for trying Rooksaga out. One password protects everything it knows, and there is no second step at the sign-in. For every day use way 2, where your access provider can ask for a passkey or a second factor. You can [change to it later](#later-if-you-began-with-a-password), and nothing is lost.
 
 You did not have to invent any password for the database. Rooksaga made them at the first start.
 
@@ -48,15 +48,44 @@ Then `docker compose up -d`. Caddy stands in front now, gets the certificate by 
 
 ## 2. With an access provider that you have already
 
-This is the way for every day. If you run an access provider that speaks OpenID Connect and sends the names of groups, people can sign in there from the first minute.
+This is the way for every day. People sign in at your access provider, which can ask for a passkey or a second step. It has to speak OpenID Connect and to send the names of groups. Rooksaga needs an address with https for this, from a reverse proxy of your own or [the one from way 1](#open-it-with-https).
 
-The names differ from provider to provider. In Authentik it goes like this:
+### At the provider
 
-1. Create an **OAuth2/OpenID provider** with a confidential client, a signing key and this redirect address: `https://rooksaga.example.org/auth/callback`. Use your own address, and keep it the same in all places below.
-2. Create an **application** with the slug `rooksaga` for this provider.
-3. Create a **group** for the people who administer Rooksaga, for example `rooksaga-admins`, and add yourself.
+**Authentik** has a ready file, [authentik.yaml](authentik.yaml). It makes the application, the provider and three groups.
 
-Then put a file named `.env` beside `compose.yaml` before the first start:
+1. Open **Customization**, **Blueprints** in the admin interface of Authentik and create one. Choose the internal kind, paste the file, and write your own address instead of `https://rooksaga.example.org`. Then apply it.
+2. Add yourself to the group `rooksaga-admins`.
+3. Open the provider **Rooksaga**. It shows the three values that Rooksaga asks for: the OpenID configuration issuer, the client ID and the client secret.
+
+**Another provider** needs an application for Rooksaga with these settings:
+
+| Setting | Value |
+|---|---|
+| Kind | OpenID Connect with the authorization code flow and PKCE (S256), as a confidential client with a secret |
+| Redirect address | `https://rooksaga.example.org/auth/callback`, with your own address |
+| Groups | The names of the groups as a list named `groups` in the ID token, for the scopes `openid profile` |
+| Signing | With a key (such as RS256), not with the client secret |
+| A group | For the people who administer Rooksaga, with you in it |
+
+### In Rooksaga, on the first page
+
+1. Start Rooksaga as in way 1 and open its address with https.
+2. Choose **Use your access provider**. The page shows the redirect address to register, and asks for the code from the log, the address of the provider, the client ID, the client secret and the name of the group.
+3. Sign in at the provider once, as a test. If something is wrong, the page says which value it is, and nothing has changed.
+4. If you are in the group, Rooksaga starts again with this sign-in. There is no account with a password. Then you choose **Start fresh** or **Restore a backup**.
+
+Rooksaga never asks for a key that can change your access provider.
+
+### Later, if you began with a password
+
+Open the App Store, **Access provider (OpenID Connect)**, **Set up and check**. Enter the values, choose **Test sign-in**, and then **Switch to this sign-in**. You stay the same person with everything that belongs to you, and the account with the password is gone.
+
+**The way back:** write `AUTH_PLUGIN=local` into `.env` and run `docker compose up -d`. The page then asks for the code from the log and makes a new account with a password. Take the line out again to return to the access provider. If only the provider does not answer, `bash emergency.sh` on the server opens Rooksaga for an hour.
+
+### Or in a file, before the first start
+
+Put a file named `.env` beside `compose.yaml`. What stands there counts before everything that was entered in the browser.
 
     AUTH_PLUGIN=oidc
     OIDC_ORIGIN=https://rooksaga.example.org
@@ -65,8 +94,8 @@ Then put a file named `.env` beside `compose.yaml` before the first start:
     OIDC_CLIENT_SECRET=the client secret from your provider
     OIDC_ADMIN_GROUP=rooksaga-admins
     # Optional: people who only read, and people who keep the records.
-    OIDC_READER_GROUP=
-    OIDC_EDITOR_GROUP=
+    OIDC_READER_GROUP=rooksaga-readers
+    OIDC_EDITOR_GROUP=rooksaga-editors
 
 Only you should be able to read this file:
 
@@ -77,7 +106,7 @@ Open the address and sign in. A member of the administrator group sees two choic
 
 If you restore a backup of another installation, the address and the sign-in from `.env` stay, and everything else comes from the backup. Leave `APP_STORE_TENANT` and `APP_STORE_ADMIN` out of `.env` then. If it is still the same access provider, and the backup comes from an installation that read its accounts, everybody is recognised by themselves. Otherwise Rooksaga asks you once which of the people you are, and you connect the accounts of the others in People.
 
-The address in `OIDC_ORIGIN` needs https, so a reverse proxy has to stand in front, your own or [the one from way 1](#open-it-with-https). [SSO.md](../SSO.md) explains every value and the roles.
+[SSO.md](../SSO.md) explains every value and the roles.
 
 ## 3. Without a browser, for example with Ansible
 
@@ -88,39 +117,19 @@ Everything can be written down before the first start.
 
       printf '%s\n' "$PASSWORD" | docker compose exec -T app python local_accounts.py "Your name"
 
-As tasks for Ansible, with the password or the client secret from your vault:
+### With Ansible
 
-```yaml
-- name: Folder for Rooksaga
-  ansible.builtin.file:
-    path: /opt/rooksaga
-    state: directory
-    mode: "0750"
+[ansible/](ansible) holds a role that installs Rooksaga, starts it and waits until it answers. It needs Docker with Compose on the machine and only modules that come with Ansible. Copy the example [rooksaga.yml](ansible/rooksaga.yml), add your machine and your address, and run it:
 
-- name: The installation file
-  ansible.builtin.copy:
-    src: compose.yaml
-    dest: /opt/rooksaga/compose.yaml
-    mode: "0640"
+    git clone https://github.com/rooksaga/rooksaga
+    cd rooksaga/install/ansible
+    ansible-playbook -i your-inventory rooksaga.yml
 
-- name: The sign-in
-  ansible.builtin.copy:
-    dest: /opt/rooksaga/.env
-    mode: "0600"
-    content: |
-      TZ=Europe/Berlin
-      AUTH_PLUGIN=oidc
-      OIDC_ORIGIN=https://rooksaga.example.org
-      OIDC_ISSUER=https://login.example.org/application/o/rooksaga/
-      OIDC_CLIENT_ID={{ rooksaga_client_id }}
-      OIDC_CLIENT_SECRET={{ rooksaga_client_secret }}
-      OIDC_ADMIN_GROUP=rooksaga-admins
-  no_log: true
+- **Without values of an access provider** a person chooses the sign-in on the first page.
+- **With them** Rooksaga starts with that sign-in. Keep the client secret in a vault. The role never shows it.
+- **`rooksaga_authentik_folder`** puts the ready file with your address into the folder where Authentik reads its blueprints. With a client secret from your vault both sides know the same one after one run. Without it Authentik makes the secret, and you copy it onto the first page.
 
-- name: Start it
-  community.docker.docker_compose_v2:
-    project_src: /opt/rooksaga
-```
+Running it again changes nothing, unless you changed a value. The role writes `.env` as a whole, so do not edit that file by hand then. [All values with their meaning](ansible/roles/rooksaga/defaults/main.yml).
 
 ## 4. Nobody signs in, for a demo
 

@@ -21,7 +21,34 @@ def kept():
 def keep(settings):
     """Encrypted like every private file, because the secret of the sign-in is one of them."""
     import vault
-    vault.write(vault.folder()/NAME,json.dumps({k:v for k,v in settings.items() if isinstance(v,str)}))
+    vault.write(place(),json.dumps({k:v for k,v in settings.items() if isinstance(v,str)}))
+
+
+def place():
+    import vault
+    return vault.folder()/NAME
+
+
+def value(name):
+    return os.getenv(name,"").strip()
+
+
+def before():
+    """What this installation keeps already."""
+    import vault
+    return json.loads(vault.read(place())) if place().exists() else {}
+
+
+def choose(values=None):
+    """From the next start on people sign in at the access provider. `values` are its settings, if nobody saved them in the App Store.
+    Which organization this is and whose keys the apps use stay as they are."""
+    same = {n:os.environ[n] for n in ("APP_STORE_TENANT","APP_STORE_ADMIN")}
+    keep(before() | same | {"AUTH_PLUGIN":"oidc"} | {"OIDC_"+n:v for n,v in (values or {}).items()})
+
+
+def chosen():
+    """The sign-in that somebody chose on the first page of an installation that is still empty."""
+    return {n:v for n,v in before().items() if n == "AUTH_PLUGIN" or n.startswith("OIDC_")}
 
 
 def fill():
@@ -29,15 +56,15 @@ def fill():
         return
     import vault
     from rescue import SETTINGS
-    path = vault.folder()/NAME
+    path = place()
     raw = vault.text(path)
     if raw is None and path.exists() and not all(os.getenv(n) for n in ("APP_STORE_TENANT","APP_STORE_ADMIN","AUTH_PLUGIN")):
         # With the values of a new installation it would look empty, although everything is there.
         sys.exit("The settings that came with the backup cannot be opened, because the main key does not fit. Write APP_STORE_TENANT, APP_STORE_ADMIN and AUTH_PLUGIN into .env. RESTORE.md says more.")
     GIVEN.update(n for n in SETTINGS if os.getenv(n))
-    before = json.loads(raw or "{}")
+    was = json.loads(raw or "{}")
     for name in SETTINGS:
-        if not os.getenv(name) and (value := before.get(name) or FIRST.get(name)):
+        if not os.getenv(name) and (value := was.get(name) or FIRST.get(name)):
             os.environ[name] = value
     if not os.getenv("OIDC_TENANT"):
         os.environ["OIDC_TENANT"] = os.environ["APP_STORE_TENANT"]

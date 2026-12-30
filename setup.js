@@ -1,7 +1,8 @@
 "use strict";
 // Restores a backup on the first page. The code goes first, then the file. The key is in no address and in no header.
+// Without that form somebody has just chosen the sign-in, and the page only waits until Rooksaga is back.
 (() => {
-  const form = document.getElementById("restore"), said = document.getElementById("said"), press = form.querySelector("button");
+  const form = document.getElementById("restore"), said = document.getElementById("said"), press = form?.querySelector("button");
   const wait = ms => new Promise(done => setTimeout(done, ms));
   const send = async (path, body) => {
     const r = await fetch(path, {method: "POST", body, headers: {"X-Rooksaga": "1", "Content-Type": typeof body === "string" ? "application/json" : "application/octet-stream"}});
@@ -18,6 +19,7 @@
     }
     said.textContent += " Rooksaga did not start again by itself. Start it on the server with: docker compose up -d";
   };
+  if (!form) return back("/");
   form.addEventListener("submit", async event => {
     event.preventDefault();
     press.disabled = true;

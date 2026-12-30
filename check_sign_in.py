@@ -118,6 +118,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         (dict(down=httpx.ConnectError), "cannot be reached"),
         (dict(down=httpx.ReadTimeout), "in time"),
         (dict(status=404), "HTTP 404"),
+        (dict(status=502), "problem of its own"),
         (dict(meta=["text"]), "not readable"),
         (dict(meta=dict(good, issuer=issuer.rstrip("/"))), "issuer does not match"),
         (dict(meta=dict(good, token_endpoint="http://login.example.org/token")), "token_endpoint does not use HTTPS"),
@@ -157,7 +158,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     provider["signer"] = other
     assert "could not be verified" in sign_in()["message"]
     reset()
-    for error, words in dict(invalid_client="OIDC_CLIENT_SECRET", invalid_grant="callback address").items():
+    for error, words in dict(invalid_client="OIDC_CLIENT_SECRET", invalid_grant="redirect address").items():
         provider["token"] = error
         assert words in sign_in()["message"]
     reset()

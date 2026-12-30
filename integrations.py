@@ -139,14 +139,17 @@ def register(store, identity, connect):
                 if not admin:
                     state.pop("settings")
                 apps.append({**app.manifest, **state, "ready": admin and app.ready()})
+        import first_provider
+        here = first_provider.allowed() and os.getenv("AUTH_PLUGIN") == "local"
         for key, (name, description, _) in auth_apps().items():
             apps.append({
                 "id": key, "name": name, "category": "Authentication",
                 "description": description, "capabilities": ["auth.login"],
-                "access": "Verifies sign-in for the entire server.",
+                "access": "It changes no account and no group there. It only learns who signed in." if key == "oidc" else "Verifies sign-in for the entire server.",
                 "icon": SIGN_IN.get(key), "managed": True, "version": "bundled", "installed": True,
                 "enabled": key == os.getenv("AUTH_PLUGIN", "basic"),
-                "setup": "Server managed · Change AUTH_PLUGIN at startup. See SSO.md.",
+                "setup": "Enter the values of your provider and test the sign-in. Then you can switch to it. Until then nothing changes." if here and key == "oidc" else
+                         "Server managed · Change AUTH_PLUGIN at startup. See SSO.md.",
             })
         return {"apps": apps, "manager": admin, "sample": SAMPLE} | ({"keys": keys(REGISTRY)} if admin else {})
 

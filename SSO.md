@@ -1,6 +1,6 @@
 # Optional OpenID Connect plugin
 
-A new installation from [install/](install/README.md) starts with one local account, or with OpenID Connect from the first minute. Basic is the default for existing private installations. Selecting oidc disables local sign-in entirely. The existing proxy gate can remain enabled. This plugin authenticates the user through the provider independently and never accepts forwarded identity headers. No provider-specific SDK or account password is required.
+A new installation from [install/](install/README.md) starts with one local account, or with OpenID Connect from the first minute. There somebody enters the values on the first page or changes to them later in the App Store, and needs none of the lines below. Each time a sign-in at the provider has to work first. The rest of this page is for an installation whose settings stand in files. Basic is the default for existing private installations. Selecting oidc disables local sign-in entirely. The existing proxy gate can remain enabled. This plugin authenticates the user through the provider independently and never accepts forwarded identity headers. No provider-specific SDK or account password is required.
 
 ## Check the setup before switching
 
@@ -11,7 +11,7 @@ Your current sign-in stays active during all of this. Open the App Store as admi
 - Saved settings replace the OIDC_ variables below as a whole. The variables remain for installations that prefer them.
 - Database backups do not contain the private volume. Keep the provider at hand to issue a new secret after a loss.
 
-- It names missing or wrong settings, never their values, and shows the callback address to register.
+- It names missing or wrong settings, never their values, and shows the redirect address to register.
 - It asks the provider for its settings and signing keys. A wrong issuer, an unreachable provider and a missing signing key each give their own message.
 - **Test sign-in** opens the provider and returns. It shows the account's stable ID, the groups that arrived and the role they would grant. It creates no session and changes nothing. Open Rooksaga at its public address for this.
 - It shows the APP_STORE_ADMIN line for the new account. Members of the administrator group do not need it. Set it only for an account that must stay administrator without any group, and in the same step as AUTH_PLUGIN. Set earlier, it takes the administrator away from the current sign-in.

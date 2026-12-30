@@ -2,7 +2,8 @@
 
 The page is only there as long as there is no account. It asks for a code that stands in the log of the container, so only somebody who
 controls the server can become the administrator. The code is kept in the memory of the program and nowhere else.
-An access provider replaces all of this: with AUTH_PLUGIN=oidc none of these addresses exists."""
+An access provider replaces all of this: with AUTH_PLUGIN=oidc none of these addresses exists. Somebody can choose it on the first
+page, or change to it later (first_provider.py)."""
 import getpass
 import hashlib
 import hmac
@@ -116,13 +117,14 @@ class NewPassword(BaseModel):
 
 
 def local_plugin(app, connect):
+    import first_provider
     import refused
     import sessions
     from auth import Principal
     from door import sheet
     if not tenant() or os.getenv("APP_STORE_ADMIN") != "local:"+OWNER:
         raise RuntimeError(f"A local account needs APP_STORE_TENANT and APP_STORE_ADMIN=local:{OWNER}")
-    code, codes, tries = Code(), Tries(), Tries()
+    code, codes, tries, other = Code(), Tries(), Tries(), []
 
     def account():
         with connect() as db:
@@ -164,7 +166,7 @@ def local_plugin(app, connect):
         if places():
             # Something is here already, as after a restore. Only the account is missing.
             return RedirectResponse(FRESH,303)
-        return ways("Make your account and connect the first tool.")
+        return ways("Make your account and connect the first tool.",*other)
 
     @app.get(FRESH)
     def show_setup(request: Request):
@@ -207,6 +209,9 @@ def local_plugin(app, connect):
             raise HTTPException(403,"This code is not right. The log of the container shows it: docker compose logs app")
 
     restoring(app,closed,opens,code.show)
+    if first_provider.allowed():
+        first_provider.register_first_provider(app,connect,tenant,closed,opens,code.show)
+        other.append((first_provider.PROVIDER,"Use your access provider","People sign in there, for example with a passkey. This is the way for every day. Then you choose how to begin."))
 
     @app.get(LOGIN)
     def show_login(request: Request):

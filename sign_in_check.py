@@ -87,6 +87,8 @@ async def provider_problem(issuer):
         except (httpx.HTTPError, httpx.InvalidURL):
             raise ValueError(f"The provider cannot be reached ({what}). Check the address, "
                              "the network and its certificate.") from None
+        if response.status_code >= 500:
+            raise ValueError(f"The provider has a problem of its own at the moment, HTTP {response.status_code} ({what}). Try again later.")
         if response.status_code != 200:
             raise ValueError(f"The provider answered with HTTP {response.status_code} ({what}). "
                              "Check the application name in OIDC_ISSUER.")
@@ -115,6 +117,19 @@ async def provider_problem(issuer):
         return str(exc)
 
 
+async def own_name(issuer):
+    """What people copy at a provider is often the address of its settings, or it lacks the slash at the end. The provider says how it
+    calls itself, and that counts if nothing else differs."""
+    issuer = issuer.strip().removesuffix("/.well-known/openid-configuration")
+    try:
+        async with httpx.AsyncClient(timeout=6) as client:
+            named = (await client.get(https({"ISSUER": issuer}, "ISSUER").rstrip("/") + "/.well-known/openid-configuration")).json()["issuer"]
+        return named if named.rstrip("/") == issuer.rstrip("/") else issuer
+    except (RuntimeError, httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError, AttributeError):
+        # provider_problem() says what is wrong.
+        return issuer
+
+
 def explain(exc, refused):
     """Turn a failed sign-in into advice. Provider text and codes stay out."""
     code = getattr(exc, "error", None) if isinstance(exc, OAuthError) else None
@@ -124,7 +139,7 @@ def explain(exc, refused):
     if code in ("invalid_client", "unauthorized_client"):
         return "The provider did not accept OIDC_CLIENT_ID or OIDC_CLIENT_SECRET."
     if code == "invalid_grant":
-        return "The provider did not accept the sign-in code. Check the registered callback address, then try again."
+        return "The provider did not accept the sign-in code. Check the redirect address there, then try again."
     return "The provider's answer could not be verified. Check the signing key and OIDC_CLIENT_ID."
 
 
@@ -149,9 +164,60 @@ def report(claims, cfg, connect):
                 binding="APP_STORE_ADMIN=oidc:" + subject, bound=recovery(user))
 
 
+class Trials:
+    """Sign-ins as a test, from the way to the provider until the person is back. They live in the memory of the program."""
+    def __init__(self):
+        self.pending = {}
+
+    def tidy(self):
+        for key in [k for k, value in self.pending.items() if value["until"] <= time.time()]:
+            del self.pending[key]
+
+    async def begin(self, request, cfg, owner, done, browser, lasts=LIFETIME):
+        """Returns the address at the provider. `done` gets the result and says which page comes next. One test for each owner."""
+        client = make_client(cfg)
+        # The plugin keeps this in a session. Here it stays on the server.
+        request.scope["session"] = {}
+        try:
+            target = (await client.authorize_redirect(request, cfg.origin + "/auth/callback")).headers["location"]
+        except Exception:
+            raise HTTPException(502, "The test sign-in could not be started.") from None
+        self.tidy()
+        for key in [k for k, value in self.pending.items() if value["owner"] == owner]:
+            del self.pending[key]
+        self.pending[parse_qs(urlsplit(target).query)["state"][0]] = dict(
+            until=time.time() + lasts, owner=owner, browser=browser, client=client, cfg=cfg, done=done,
+            session=request.scope["session"])
+        return target
+
+    async def back(self, request, connect):
+        self.tidy()
+        key = request.query_params.get("state", "")
+        entry = self.pending.get(key)
+        if not entry or not secrets.compare_digest(
+                request.cookies.get(COOKIE, "").encode(), entry["browser"].encode()):
+            return None
+        del self.pending[key]
+        request.scope["session"] = entry["session"]
+        try:
+            token = await entry["client"].authorize_access_token(request)
+            result = await run_in_threadpool(report, token["userinfo"], entry["cfg"], connect)
+        except Exception as exc:
+            result = dict(ok=False, message=explain(exc, request.query_params.get("error")))
+        return await run_in_threadpool(entry["done"], result)
+
+
+def trials(app):
+    """The same ones for the first page and for the App Store, because the provider sends everybody back to one address."""
+    if not hasattr(app.state, "trials"):
+        app.state.trials = Trials()
+    return app.state.trials
+
+
 def register_check(app, identity, connect):
+    import first_provider
     active = os.getenv("AUTH_PLUGIN", "basic")
-    pending, results = {}, {}
+    tests, results = trials(app), {}
 
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -159,9 +225,8 @@ def register_check(app, identity, connect):
         return user
 
     def tidy():
-        for store in (pending, results):
-            for key in [k for k, value in store.items() if value["until"] <= time.time()]:
-                del store[key]
+        for key in [k for k, value in results.items() if value["until"] <= time.time()]:
+            del results[key]
 
     def state(user):
         tidy()
@@ -178,7 +243,8 @@ def register_check(app, identity, connect):
         shown = {n.lower(): values.get(n, "") for n in FIELDS if n != "CLIENT_SECRET"}
         shown["reviewer_group"] = shown["reviewer_group"] or values.get("GROUP", "")
         return dict(settings=shown, has_secret=bool(values.get("CLIENT_SECRET")), source=source, active=active, callback=callback, problems=found,
-                    result=result, can_sign_in=active != "oidc" and not found)
+                    result=result, can_sign_in=active != "oidc" and not found,
+                    can_switch=active == "local" and first_provider.allowed() and bool(result and result["ok"] and result["role"] == "administrator"))
 
     @app.get("/auth/check")
     def show(user=Depends(administrator)):
@@ -206,7 +272,7 @@ def register_check(app, identity, connect):
             change()
         owner = (user.tenant, user.subject)
         results.pop(owner, None)
-        pending.clear()
+        tests.pending.clear()
 
     @app.post("/auth/check/settings")
     async def enter(request: Request, user=Depends(administrator)):
@@ -243,44 +309,35 @@ def register_check(app, identity, connect):
         problem = await provider_problem(cfg.issuer)
         if problem:
             raise HTTPException(502, problem)
-        client = make_client(cfg)
-        # The plugin keeps this in a session. Here it stays on the server.
-        request.scope["session"] = {}
-        try:
-            target = (await client.authorize_redirect(request, cfg.origin + "/auth/callback")).headers["location"]
-        except Exception:
-            raise HTTPException(502, "The test sign-in could not be started.") from None
-        tidy()
-        owner = (user.tenant, user.subject)
-        for key in [k for k, value in pending.items() if value["owner"] == owner]:
-            del pending[key]
+        owner, browser = (user.tenant, user.subject), secrets.token_urlsafe(32)
         results.pop(owner, None)
-        browser = secrets.token_urlsafe(32)
-        pending[parse_qs(urlsplit(target).query)["state"][0]] = dict(
-            until=time.time() + LIFETIME, owner=owner, browser=browser, client=client, cfg=cfg, values=values,
-            session=request.scope["session"])
-        response = JSONResponse({"url": target})
+
+        def done(result):
+            results[owner] = dict(until=time.time() + LIFETIME, result=result, values=values)
+            return "/#sign-in-check"
+        response = JSONResponse({"url": await tests.begin(request, cfg, owner, done, browser)})
         response.set_cookie(COOKIE, browser, max_age=LIFETIME, path="/", secure=True,
                             httponly=True, samesite="lax")
         return response
 
+    @app.post("/auth/check/switch")
+    def switch(user=Depends(administrator)):
+        """Only right after a test that worked, for exactly the saved settings, and by the person who made it."""
+        if not state(user)["can_switch"]:
+            raise HTTPException(409, "Test the sign-in first, with an account in the group of the administrators.")
+        try:
+            first_provider.switch(connect, user, results[(user.tenant, user.subject)]["result"])
+        except (OSError, ValueError):
+            raise HTTPException(503, first_provider.NOT_KEPT) from None
+        return dict(message="People sign in at the access provider from now on. Rooksaga starts again.")
+
     @app.get("/auth/callback")
     async def callback(request: Request):
-        tidy()
-        key = request.query_params.get("state", "")
-        entry = pending.get(key)
-        if not entry or not secrets.compare_digest(
-                request.cookies.get(COOKIE, "").encode(), entry["browser"].encode()):
-            return PlainTextResponse("No test sign-in is waiting here. Start it again in the App Store.", 400)
-        del pending[key]
-        request.scope["session"] = entry["session"]
-        try:
-            token = await entry["client"].authorize_access_token(request)
-            result = await run_in_threadpool(report, token["userinfo"], entry["cfg"], connect)
-        except Exception as exc:
-            result = dict(ok=False, message=explain(exc, request.query_params.get("error")))
-        results[entry["owner"]] = dict(until=time.time() + LIFETIME, result=result, values=entry["values"])
+        to = await tests.back(request, connect)
+        if not to:
+            return PlainTextResponse("No test sign-in is waiting here. Start it again on the page where you began.", 400)
         # Leave the address that carries the code.
-        response = RedirectResponse("/#sign-in-check", 303)
-        response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+        response = RedirectResponse(to, 303)
+        if to == "/#sign-in-check":
+            response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return response

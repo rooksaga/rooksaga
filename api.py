@@ -10,6 +10,7 @@ from auth import install_auth, role
 from emergency import PAGE as EMERGENCY
 from local_accounts import LOGIN
 from first_page import FRESH, SETUP, WHO, register_first_page
+from first_provider import PROVIDER
 from sessions import register_sessions
 from refused import register_refused
 from policy import POLICY
@@ -216,7 +217,7 @@ def budget_exhausted(request, exc):
 @app.middleware("http")
 async def restrict(request, call_next):
     # Agents send a token in a header instead, which no foreign web page can do.
-    if request.method == "POST" and request.url.path not in (MCP,EMERGENCY,EMERGENCY+"/end",SETUP,FRESH,WHO,LOGIN) and request.url.path not in OPEN and request.headers.get("x-rooksaga") != "1":
+    if request.method == "POST" and request.url.path not in (MCP,EMERGENCY,EMERGENCY+"/end",SETUP,FRESH,PROVIDER,WHO,LOGIN) and request.url.path not in OPEN and request.headers.get("x-rooksaga") != "1":
         return Response(status_code=403)
     result = await call_next(request)
     result.headers["Referrer-Policy"] = "no-referrer"
