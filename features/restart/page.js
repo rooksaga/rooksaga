@@ -62,3 +62,6 @@ async function restartView(root,id){
  if(d.helps.length){add(who,'h3','If it does not come back');for(const h of d.helps)line(who,h.name,h.why)}
  draw(d.now)
 }
+featurePages.push({name:'Restart',draw:restartView})
+addAt('ci-buttons',(bar,d,id)=>{const o=d.item[id];if(o.life?.state!=='retired'&&restartable(d,o))button(bar,'Can I restart it?',()=>show('Restart',id))})
+addAt('incident-ways',(box,r)=>{if(r.cause&&r.restart)button(add(box,'div','','tools'),'Can I restart it?',()=>show('Restart',r.cause.id))})

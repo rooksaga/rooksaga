@@ -40,8 +40,8 @@ function openTask(t,boss){
  if(t.key==='same:graph'||t.page==='Graph')return show('Duplicates')
  if(t.page)return show(t.page)
 }
-// Tasks whose decision has a list of its own.
-const INSIDE={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:old':box=>successors(box),'same:twice':box=>doubles(box)}
+// Tasks whose decision has a list of its own, by the key of the task. A feature adds the list of its task here.
+const taskLists={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:old':box=>successors(box),'same:twice':box=>doubles(box)}
 async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')
@@ -89,12 +89,12 @@ async function tasksView(root,note='',choice={}){
   if(t.note)add(el,'p','Note · '+t.note)
   if(t.offer)add(el,'p',t.offer.by+' thinks that this is yours'+(t.offer.lasting?', from now on':'')+(t.offer.note?': '+t.offer.note:'.'),'tag')
   if(t.refused)add(el,'p',t.refused+'.','tag')
-  if(!t.offer&&!t.cards&&!asked[t.key]&&!INSIDE[t.key])add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
+  if(!t.offer&&!t.cards&&!asked[t.key]&&!taskLists[t.key])add(el,'small',(t.mine?'Why you: ':'Goes to '+t.for+': ')+t.why+'.')
   if(t.taken)add(el,'p',t.you_took?'You work on this.':t.taken_name+' works on this.','good')
   const said=add(el,'p');said.setAttribute('role','alert')
   if(t.cards)return decide(el,t,said)
   if(t.kind==='proposal'&&asked[t.key])return proposed(el,t,said)
-  if(INSIDE[t.key])return inside(el,t,said)
+  if(taskLists[t.key])return inside(el,t,said)
   const row=add(el,'div','','tools')
   rest(el,t,said,row)
  }
@@ -113,7 +113,7 @@ async function tasksView(root,note='',choice={}){
  function inside(el,t,said){
   const [extra,other]=others(t),box=add(el,'details','','cards'),body=add(box,'div','','decide');box.prepend(add(document.createElement('div'),'summary','Decide here'))
   body.tell=n=>{if(n===0&&box.dataset.read)countTasks()}
-  box.ontoggle=()=>{if(box.open&&!box.dataset.read){box.dataset.read='1';INSIDE[t.key](body)}}
+  box.ontoggle=()=>{if(box.open&&!box.dataset.read){box.dataset.read='1';taskLists[t.key](body)}}
   if(choice.one)box.open=true
   if(!d.manager&&t.key!=='same:evidence')box.remove(),add(el,'small','An administrator decides this.')
   el.append(extra);rest(extra,t,said,other)
@@ -176,7 +176,7 @@ async function tasksView(root,note='',choice={}){
    return
   }
   const can=!t.discovery&&!t.page&&t.kind!=='approve'||d.manager||t.keeps||['feedback','owned','incident'].includes(t.kind)
-  if(t.cards||t.kind==='proposal'&&asked[t.key]||INSIDE[t.key]);
+  if(t.cards||t.kind==='proposal'&&asked[t.key]||taskLists[t.key]);
   else if(t.kind==='source')readSource(row,t,said)
   else if(t.kind==='owned'&&t.goes_on&&isAdmin()){
    button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
@@ -217,7 +217,7 @@ async function tasksView(root,note='',choice={}){
   if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}),choice.saved.made)
   if(left.length){
    const [key,t]=left[0];card(body,t)
-   const row=add(body,'div','','tools');button(row,INSIDE[t.key]?'Next':'Skip',()=>again('',{...choice,saved:null,past:[...past,key]}));button(row,'All as a list',()=>show('My tasks'),'quiet')
+   const row=add(body,'div','','tools');button(row,taskLists[t.key]?'Next':'Skip',()=>again('',{...choice,saved:null,past:[...past,key]}));button(row,'All as a list',()=>show('My tasks'),'quiet')
    return scrollTo(0,0)
   }
   const skipped=steps.length;if(skipped)add(body,'p',skipped===1?'You skipped one. It still waits.':'You skipped '+skipped+'. They still wait.')

@@ -11,9 +11,9 @@ from fastapi import Depends
 from fastapi.responses import FileResponse, HTMLResponse
 
 HERE = Path(__file__).parent
-POINTS = dict(addresses="register",background="tick",assistant="for_assistant",map="counts",tasks="waiting")
+POINTS = dict(addresses="register",background="tick",assistant="for_assistant",tools="tools",map="counts",tasks="waiting",missing="still_missing")
 NEEDED = {"id","name","description","api_version"}
-KNOWN = NEEDED | {"needs","extends","answers","editors","script","pages"}
+KNOWN = NEEDED | {"needs","extends","answers","editors","script","pages","tools","old_tasks"}
 MARKER = "<!-- features -->"
 log = logging.getLogger("rooksaga.extensions")
 
@@ -47,6 +47,8 @@ def read(folder):
             refuse(key,f"“{address}” under “editors” must be GET or POST and an address.")
     if not all(p.get("title") and p.get("says") for p in said.get("pages",{}).values()):
         refuse(key,"each page under “pages” needs a title and what it says.")
+    if not all(t.get("title") and t.get("says") for t in said.get("tools",{}).values()) or ("tools" in said.get("extends",())) != bool(said.get("tools")):
+        refuse(key,"each tool for assistants needs a title and what it says under “tools”, and the point “tools”.")
     if "script" in said and not (folder/"page.js").is_file():
         refuse(key,"the manifest names a script, and page.js is missing.")
     return said
@@ -63,9 +65,10 @@ def manifests():
     for word,key in (words := [(m["answers"],k) for k,m in waiting.items() if "answers" in m]):
         if other := next((k for w,k in words if w == word and k < key),None):
             refuse(key,f"the word “{word}” under “answers” belongs to the feature {other} already.")
-    for name,key in (names := [(n,k) for k,m in waiting.items() for n in m.get("pages",{})]):
-        if other := next((k for n,k in names if n == name and k < key),None):
-            refuse(key,f"the page “{name}” belongs to the feature {other} already.")
+    for what,field in (("page","pages"),("tool","tools"),("task","old_tasks")):
+        for name,key in (names := [(n,k) for k,m in waiting.items() for n in m.get(field,())]):
+            if other := next((k for n,k in names if n == name and k < key),None):
+                refuse(key,f"the {what} “{name}” belongs to the feature {other} already.")
     while waiting:
         key = next((k for k,m in waiting.items() if set(m.get("needs",())) <= set(ordered)),None) or refuse(next(iter(waiting)),"what it needs goes in a circle.")
         ordered[key] = waiting.pop(key)
@@ -82,6 +85,27 @@ def features():
             if (point in said.get("extends",())) != hasattr(loaded[key],name):
                 refuse(key,f"the point “{point}” under “extends” and the function {name} belong together, and one of them is missing.")
     return loaded
+
+
+def tools():
+    """name → the function behind it, for each tool that a feature gives to assistants."""
+    found = {}
+    for key,module in having("tools"):
+        given = module.tools()
+        if set(given) != set(manifests()[key]["tools"]):
+            refuse(key,"the function tools and “tools” in the manifest do not name the same.")
+        found |= given
+    return found
+
+
+def tools_said():
+    """name → title and what it says, from the manifests. No program of a feature is loaded."""
+    return {name:text for said in manifests().values() for name,text in said.get("tools",{}).items()}
+
+
+def owns(key, task):
+    """Whether a task is one of this feature. A task from before it had its folder keeps its name, with what was done to it."""
+    return task.startswith(key+":") or task in manifests().get(key,{}).get("old_tasks",())
 
 
 def having(point):

@@ -94,7 +94,6 @@
 !053.sql
 !054.sql
 !planned.py
-!restart.py
 !clock.py
 !public_names.py
 !applications.py
@@ -136,7 +135,6 @@
 !catalogue.py
 !catalogue.js
 !planned.js
-!restart.js
 !own_report.py
 !hours.py
 !own_report.js

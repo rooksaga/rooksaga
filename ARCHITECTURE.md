@@ -62,12 +62,16 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 | `addresses` | `register(app, identity, connect)` | Its addresses. Those that an editor may use to change something stand in the manifest under `editors` |
 | `background` | `tick(connect)` | Work that goes on by itself, asked for once a minute |
 | `assistant` | `for_assistant(db, tenant, state, ref)` | What an assistant learns about a CI. The answer stands under the word in `answers` of the manifest |
+| `tools` | `tools()` | Tools for assistants, by name: `answer(connect, caller, …)`. Title and description stand under `tools` in the manifest. The door checks who asks and notes each call, and the connection only reads. What changes something stays a suggestion, and those are with the core |
 | `map` | `counts(db, tenant)` | One number for each CI on the map |
-| `tasks` | `waiting(db, tenant, state)` | What waits for a person because of it. The core decides who gets it |
+| `tasks` | `waiting(db, tenant, state)` | What waits for a person because of it. The core decides who gets it. The key begins with the id of the feature. A task that is older than the folder keeps its name, under `old_tasks` in the manifest |
+| `missing` | `still_missing(db, tenant, state, ref)` | What only a person can say about a CI, as lines for its page. A line takes the place of the one of the core with the same `what` |
 
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
 with `ciCards.push({id, title, draw(box, ref)})`, and what stands in the row of its task with `taskKinds.push({id, name, row(row, t, act)})`.
-A page of its own in the menu is `featurePages.push({area, group, name, draw(box)})`, and its title and explanation stand under `pages` in the manifest. A part on a page of the core is
+A list that opens inside of its task is `taskLists[key] = box => …`.
+A page of its own in the menu is `featurePages.push({area, group, name, draw(box, focus)})`, and its title and explanation stand under `pages` in the manifest.
+Without an area and a group it stands in no menu, and a button leads there with `show(name, focus)`. A part on a page of the core is
 `addAt(place, draw)`: the page names the place with `drawAt(place, …)` and knows nothing about who draws there.
 
 | Place | Given to `draw` | Where it is |
@@ -77,6 +81,8 @@ A page of its own in the menu is `featurePages.push({area, group, name, draw(box
 | `what-you-use` | `box` | Today, for who is not an administrator: a part of its own. Without a drawing there is none |
 | `follow-up` | `box, question, done` | A CI, under the latest answer, if a language model is connected. Without a drawing the button for an article stands there |
 | `import and export` | `box` | Settings, Import and export: below the articles from another system |
+| `ci-buttons` | `bar, d, id` | A CI, in the row of buttons below its name, before “More” |
+| `incident-ways` | `box, r` | An incident, at the top of the ways to get it working again |
 
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.

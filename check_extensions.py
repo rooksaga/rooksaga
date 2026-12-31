@@ -56,6 +56,11 @@ assert "belongs to the feature comet already" in start(dict(comet=["for_assistan
 
 page = dict(pages={"Sky":dict(title="Sky",says="What can be seen tonight.")})
 assert "the page “Sky” belongs to the feature comet already" in start(comet=GOOD | page,tail=tail | page)
+given = dict(extends=["tools"],tools={"see_comet":dict(title="See it",says="Whether it can be seen.")})
+assert "the tool “see_comet” belongs to the feature comet already" in start(dict(comet=["tools"],tail=["tools"]),comet=GOOD | given,tail=tail | given)
+for half in (dict(given,extends=[]),dict(given,tools={}),dict(given,tools={"see_comet":dict(title="See it")})):
+    assert "needs a title and what it says" in start(dict(comet=["tools"]),comet=GOOD | half)
+assert "the task “same:sky” belongs to the feature comet already" in start(comet=GOOD | dict(old_tasks=["same:sky"]),tail=tail | dict(old_tasks=["same:sky"]))
 
 # Work in the background: one that breaks is named without its message, and the next one goes on.
 done = []
@@ -76,6 +81,12 @@ with patch.object(extensions,"having",lambda point:[("comet",comet)] if point ==
 assert r.status_code == 200, r.text[:300]
 assert [(t["key"],t["kind"],t["title"]) for t in r.json()["tasks"] if t["kind"] == "comet"] == [("comet:one","comet","Comet seen")]
 assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["A task of the feature comet is left out: its key does not begin with that name."]
+# A task from before the feature had its folder keeps its name, and says itself where it belongs.
+given = [dict(key="same:sky",version=1,kind="identity",title="Two skies?",ask="Look up.",why="Nobody owns the sky",count=2,page="Identity review",administrators=True)]
+for old,seen in ((["same:sky"],1),([],0)):
+    with patch.object(extensions,"having",lambda point:[("comet",comet)] if point == "tasks" else []), patch.object(extensions,"manifests",lambda:dict(comet=GOOD | dict(old_tasks=old))), patch.object(tasks.log,"warning"):
+        found = [t for t in TestClient(app).get("/tasks",auth=("guide",login)).json()["tasks"] if t["key"] == "same:sky"]
+    assert len(found) == seen and all((t["kind"],t["why"],t["count"],t["page"]) == ("identity","Nobody owns the sky",2,"Identity review") for t in found), found
 # One that breaks in the middle of its work on the database is left out of the answer about a CI. The next one still finds the database usable.
 from clock import connect
 def spoiled(db, *_):
@@ -86,6 +97,40 @@ two = [("comet",type("",(),dict(for_assistant=staticmethod(spoiled),counts=stati
 with patch.object(extensions,"having",lambda point:two), patch.object(extensions.log,"warning") as warned, connect() as db:
     assert extensions.ask("assistant",db,tenant,{},"x") == {"tail":7} == extensions.ask("map",db,tenant)
 assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == [f"Feature comet failed at {point}: UndefinedTable" for point in ("assistant","map")]
+# A tool for assistants. The door checks who asks, notes the call and gives a connection that cannot write. The feature only answers.
+import asyncio
+from types import SimpleNamespace
+from agents import Caller
+import mcp_server
+def see_comet(connect, caller, id:str, nights:int=1) -> dict:
+    with connect() as db:
+        if id == "write":
+            db.execute("DELETE FROM agent_call")
+        return dict(id=id,nights=nights,who=caller.name,calls=db.execute("SELECT count(*) AS n FROM agent_call WHERE tenant=%s",(tenant,)).fetchone()["n"])
+said = dict(see_comet=dict(title="See it",says="Whether it can be seen."))
+with patch.object(extensions,"tools_said",lambda:said), patch.object(extensions,"tools",lambda:dict(see_comet=see_comet)):
+    server = mcp_server.build(connect)
+made = server._tool_manager.get_tool("see_comet")
+assert (made.title,made.description,made.annotations.readOnlyHint) == ("See it","Whether it can be seen.",True)
+assert set(made.parameters["properties"]) == {"id","nights"} and made.parameters["required"] == ["id"] and made.parameters["properties"]["nights"]["type"] == "integer", made.parameters
+def ask(profile, **values):
+    caller = Caller(tenant,"key:"+profile,"Desk","key",profile,False)
+    ctx = SimpleNamespace(request_context=SimpleNamespace(request=SimpleNamespace(scope={"rooksaga.caller":caller})))
+    try:
+        return asyncio.run(made.fn(ctx,**values))
+    except Exception as exc:
+        return str(exc)
+notes = lambda:[(r["profile"],r["target"],r["outcome"]) for r in connect().__enter__().execute("SELECT profile,target,outcome FROM agent_call WHERE tenant=%s AND tool='see_comet' ORDER BY id",(tenant,)).fetchall()]
+with patch.dict(mcp_server.TOOLS,see_comet=mcp_server.READ), patch.object(mcp_server.log,"error") as broken:
+    assert ask("consult",id="halley",nights=3) == dict(id="halley",nights=3,who="Desk",calls=0,note=mcp_server.agent_read.NOTE)
+    assert "does not include this tool" in ask("guest",id="halley")
+    assert ask("consult",id="write") == "This could not be answered." and "ReadOnly" in broken.call_args.args[2]
+assert notes() == [("consult","halley","answered"),("guest","halley","not allowed"),("consult","write","failed")], notes()
+# What a person still has to say about a CI: a feature that knows more takes the place of the line of the core. A line that no page knows is left out.
+from ci_page import joined
+line = lambda what,says="core":dict(what=what,says=says)
+assert joined([line("purpose"),line("place"),line("copy")],{"comet":[line("place","The comet says it"),line("tail")],"tail":[]}) == [line("purpose"),line("place","The comet says it"),line("copy")]
+assert joined([line("copy")],{"comet":[line("place","new")]}) == [line("place","new"),line("copy")] and joined([line("owner")],{}) == [line("owner")]
 # What is really there keeps the contract.
 for key in ("alerts","outages"):
     assert key in extensions.features() or not Path("features",key,"manifest.json").exists()

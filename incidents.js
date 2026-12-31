@@ -128,7 +128,7 @@ async function incidentView(root,id,note='',tries=0){
  }
  function waysPart(){
   const box=next(r.works?'Ways to repair it':'Get it working again')
-  if(r.cause&&restartWay())button(add(box,'div','','tools'),'Can I restart it?',()=>show('Restart',r.cause.id))
+  drawAt('incident-ways',box,r)
   if(!r.ways.length)add(box,'p','No article, spare device or contract is recorded for it.')
   const list=add(box,'ol','','fixes');if(!r.ways.length)list.remove()
   for(const w of r.ways){const li=add(list,'li'),text=add(li,'div');add(text,'strong',w.says);if(w.note)add(text,'small',w.note)
@@ -139,7 +139,6 @@ async function incidentView(root,id,note='',tries=0){
   opens(bar,'Something else helped',place,b=>write(b,'What helped','Next',said=>repairedToo(b,{said})))
   opens(bar,'I tried something else',place,b=>write(b,'What did not help','Save',said=>step('tried',{said})))
  }
- function restartWay(){return !!r.restart}
  // Working again and being repaired are two things.
  function repairedToo(box,what){
   box.querySelector('.write')?.remove();for(const b of box.querySelectorAll('.tools'))b.remove()

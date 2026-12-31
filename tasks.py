@@ -401,11 +401,12 @@ def found(db, tenant, user):
     for feature,rows in extensions.ask("tasks",db,tenant,state).items():
         for a in rows:
             # So no feature can take over the task of somebody else, with what was done to it.
-            if not a["key"].startswith(feature+":"):
+            if not extensions.owns(feature,a["key"]):
                 log.warning("A task of the feature %s is left out: its key does not begin with that name.",feature)
                 continue
-            party, why = finder.facts(a["item"]) if a["item"] else (None,NOBODY)
-            task(a["key"],a["version"],feature,a["title"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])) if a["item"] else 0,item=a["item"])
+            party, why = finder.facts(a["item"]) if a.get("item") else (None,a.get("why",NOBODY))
+            task(a["key"],a["version"],a.get("kind",feature),a["title"],a["ask"],a.get("since"),party,why,len(finder.affected(a["item"])) if a.get("item") else 0,
+                 **{k:a[k] for k in ("item","count","page","administrators") if k in a})
 
     for m in subscribed.waiting(db,tenant,state):
         party, why = (m["party"],finder.name(m["party"])+" is responsible for its contract") if members(entries,m["party"]) else finder.facts(m["item"]) if m["item"] else (None,"Nobody is recorded as responsible")

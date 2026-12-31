@@ -16,6 +16,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:sky",APP_STORE_TENA
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("sky","administrator"),("visitor","reader"),("passerby","guest"))}))
 import agent_read
 import entitled
+import extensions
 from api import app, connect
 from apps.authentik import lets_in
 from inventory import resolve, snapshot
@@ -131,7 +132,9 @@ write(wifi); assert use(wifi)["own"]["said"] is None and use(wifi)["unknown"] ==
 # Who may be affected when the machine stops: on its page, before a restart, in a planned outage, in an incident and for an assistant.
 hit = dict(groups=[dict(name="Guests",services=["Club room screen"]),dict(name="Observers",services=["Friday evening","Photos"]),dict(name="Volunteers",services=["Friday evening"])],unknown=[])
 pick = lambda d:{k:d[k] for k in ("groups","unknown")}
-assert pick(use(rack)) == hit and use(rack)["own"] is None and call("GET","/restart/"+rack)["may_use"] == hit, use(rack)
+assert pick(use(rack)) == hit and use(rack)["own"] is None, use(rack)
+if "restart" in extensions.features():
+    assert call("GET","/restart/"+rack)["may_use"] == hit, use(rack)
 assert call("POST","/planned/look",dict(starts="2099-01-01T10:00:00Z",ends="2099-01-01T11:00:00Z",items=[rack]))["may_use"] == hit
 made = call("POST","/incidents",dict(said="The pictures do not open",service=photos)); assert call("GET","/incidents/"+made["id"])["may_use"]["groups"] == [dict(name="Observers",services=["Photos"])]
 with connect() as db:

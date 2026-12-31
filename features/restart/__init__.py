@@ -5,13 +5,18 @@ It never guesses. If nobody said when a service is used, the answer is to ask fi
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import AwareDatetime
 
+import agent_read
+import dots
 import hours
+import inside
+import live
 import planned
+from duties import finder_of, on_failure
+from entitled import Who
 from impact import impact
-from inventory import parents, resolve, retired, snapshot
+from inventory import parents, retired, snapshot
 from rights import manager
 
 USUAL = timedelta(minutes=15)    # If nobody said how long it takes.
@@ -119,9 +124,6 @@ def reserve(state, group):
 
 def others_now(connect, tenant, ref):
     """What the tools say about those that would take over. Only asked if the answer depends on it, and never while the database waits."""
-    import dots
-    import inside
-    import live
     with connect() as db:
         state = snapshot(db,tenant)
         if not state["redundancy"] or ref not in state["item"]:
@@ -136,22 +138,27 @@ def others_now(connect, tenant, ref):
 
 def everything(db, tenant, ref, at=None, seen=None):
     """The answer, whom to tell, and who helps if it does not come back."""
-    from agent_read import documents
-    from duties import finder_of, on_failure
-    from entitled import Who
     finder = finder_of(db,tenant)
     if ref not in finder.state["item"]:
         raise HTTPException(404,"Unknown CI")
     found = look(finder.state,ref,at,seen=seen)
     helps = on_failure(db,tenant,finder,ref)
-    return found | dict(may_use=Who(db,tenant,finder.state).reach(s["item"] for s in found["services"]),tell=helps["inform"],helps=helps["steps"],guides=[d for d in documents(db,tenant,finder.state,ref) if d["about"] == "this CI"])
+    return found | dict(may_use=Who(db,tenant,finder.state).reach(s["item"] for s in found["services"]),tell=helps["inform"],helps=helps["steps"],guides=[d for d in agent_read.documents(db,tenant,finder.state,ref) if d["about"] == "this CI"])
 
 
-def register_restart(app, identity, connect):
+def can_restart(connect, caller, id:str, at:AwareDatetime | None = None):
+    """The tool for assistants: the same answer as the page."""
+    ref = agent_read.identifier(id,False)
+    seen = others_now(connect,caller.tenant,ref)
+    with connect() as db:
+        return everything(db,caller.tenant,ref,at,seen)
 
-    @app.get("/restart.js")
-    def script(user=Depends(identity)):
-        return FileResponse("restart.js",media_type="text/javascript")
+
+def tools():
+    return dict(can_restart=can_restart)
+
+
+def register(app, identity, connect):
 
     @app.get("/restart/{ref}")
     def ask(ref:str, at:AwareDatetime | None = None, user=Depends(identity)):
