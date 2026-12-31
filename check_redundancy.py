@@ -121,18 +121,11 @@ r = how(a="off",b="working"); assert (r["state"],r["says"]) == ("warning","Shoul
 # The cause of a fault: both together, never one of them while the other one runs. Whoever reports a fault can still choose one of them.
 import impact as rules
 import incidents
-from features import outages
 s = state(); why = lambda *failing:rules.reasons(s,rules.ways(s),club,{club,*failing})
 assert why(first) == [] and why(second) == [] and set(why(first,second)) == {first,second}
 desk = incidents.Desk.__new__(incidents.Desk); desk.state = s
 report = lambda *bad:dict(service_is=club,guess=None,seen=dict(rows=[dict(item=k,state="off",planned=False) for k in bad]))
 assert set(desk.likely(report(club,first,second))) == {first,second} and set(desk.likely(report(club,first))) == {club,first} and {first,second} <= set(desk.needed(report()))
-with connect() as db:
-    ago = lambda m:now-timedelta(minutes=m)
-    with db.cursor() as c:
-        c.executemany("INSERT INTO outage(tenant,item,provider,connection,number,starts,ends,seconds) VALUES (%s,%s,'uptimekuma','watch','1',%s,%s,1200)",[(tenant,k,ago(60),ago(40)) for k in (first,second)])
-    assert {r["name"] for r in outages.about(db,tenant,s,club)["rows"]} == {"First name server","Second name server"}
-    db.rollback()
 
 # Two of three: one may fail, two may not.
 save("relation",subject=club,name="depends on",target=third); assert stops(third) == {"Club names","Gate list"}, "a new one counts as needed until somebody says more"

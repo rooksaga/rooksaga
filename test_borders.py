@@ -158,12 +158,12 @@ class Borders(unittest.TestCase):
 
     def test_every_folder_arrives_in_the_image(self):
         """Apps and features are found by their manifest. One that is missing, or kept out of the image, would be gone without a word."""
-        allowed = (HERE/".dockerignore").read_text().split()
+        allowed = [line[1:] for line in (HERE/".dockerignore").read_text().split() if line.startswith("!")]
         for program in [*HERE.glob("apps/*/__init__.py"),*HERE.glob("features/*/__init__.py")]:
             folder = program.parent.relative_to(HERE)
             self.assertTrue((program.parent/"manifest.json").exists(),f"{folder} has no manifest.json, so nobody finds it.")
-            for name in ("__init__.py","manifest.json"):
-                self.assertIn(f"!{folder/name}",allowed,f"{folder/name} never reaches the image. Add it to .dockerignore.")
+            for file in (f.relative_to(HERE) for f in program.parent.iterdir() if f.is_file()):
+                self.assertTrue(any(file.match(kind) for kind in allowed),f"{file} never reaches the image. Add its kind to .dockerignore.")
 
     def test_every_file_of_the_core_is_there(self):
         self.assertEqual([n for n in self.old["core"] if n not in files()],[])

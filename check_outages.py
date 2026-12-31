@@ -110,6 +110,15 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p ==
     assert said == ["Feature outages failed at assistant: UndefinedTable","Feature outages failed at map: ValueError"], said
     # A failure later leaves everything as it is.
     broken.append(1); look(); assert len(rows(store)) == 2
+# Of two name servers one is enough. The page of the service still tells of both, also of the one that nobody missed.
+names = save("item",name="Club names",category="Business service"); pair = [save("item",name=n,category="Virtual machine") for n in ("First name server","Second name server")]
+for one in pair:
+    save("relation",subject=names,name="depends on",target=one)
+call("POST","/inventory/redundancy",dict(subject=names,members=pair,enough=1))
+with connect() as db, db.cursor() as c:
+    c.executemany("INSERT INTO outage(tenant,item,provider,connection,number,starts,ends,seconds) VALUES (%s,%s,'uptimekuma','watch','1',now()-interval '60 minutes',now()-interval '40 minutes',1200)",[(tenant,one) for one in pair])
+assert {r["name"] for r in call("GET","/outages/"+names)["rows"]} == {"First name server","Second name server"}
+
 # Rows go after the time that the administrator chose, and never before.
 with connect() as db:
     db.execute("""INSERT INTO outage(tenant,provider,connection,number,item,starts,ends,seconds) VALUES (%s,'node64','','z',%s,now()-interval '40 days',now()-interval '39 days',600)""",(tenant,store))
