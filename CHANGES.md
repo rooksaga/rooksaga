@@ -1,5 +1,14 @@
 # What is new
 
+## 0.5.0 · 31 December 2026
+
+- **Sign in with your access provider from the first minute.** The first page has a third way, "Use your access provider". You sign in there once as a test, and nothing counts before that worked. If a value is wrong, Rooksaga says which one. There is no password that only Rooksaga knows. [How to do it](https://github.com/rooksaga/rooksaga/tree/develop/install).
+- **Began with a password? Switch later.** The App Store offers it right after a test that worked. You stay the same person, with your tasks and your history. Assistants have to be connected again.
+- **A ready file for Authentik,** and a list of settings for every other access provider.
+- **A role for Ansible** installs Rooksaga, and a second run changes nothing.
+- **One of several is enough.** Say that two name servers do the same work and that one is enough. Before a restart Rooksaga then says what keeps running, that there is no reserve until the machine is back, and what both of them need. If no tool can see the other one, it says "Look first".
+- **Assistants** can suggest such a group. A person decides.
+
 ## 0.4.0 · 29 December 2026
 
 **The first version for everybody.** Anybody can fetch the image, for common servers (amd64) and for small computers such as a Raspberry Pi (arm64). [How to install it](https://github.com/rooksaga/rooksaga/tree/develop/install).
