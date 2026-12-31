@@ -1,3 +1,6 @@
+// The title of the first page is the question of this box.
+addAt('first-question',(root,title)=>{title.textContent='What do you need?';needBox(root)})
+addAt('what-you-use',whatYouUse)
 // The box at the top of the first page. One word or a whole sentence, and the next step under every answer.
 function needBox(root){
  const box=add(root,'section','','need'),input=add(box,'input'),out=add(box,'div'),note=add(box,'p');note.setAttribute('role','status')

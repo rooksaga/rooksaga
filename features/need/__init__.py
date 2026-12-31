@@ -1,19 +1,21 @@
 """The first question of the first page: what does this person need? Articles for a whole sentence, names that stand in it, and
 whether the services of the person work. Nothing is stored and no language model is asked."""
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
+
+from agent_read import lineage, published
+from articles import directory
+from entitled import Who
+from find import find
+from incidents import Desk, read, suggested
+from inventory import unused
+import planned
+from reading import EMPTY, search, words
 from rights import manager, role
 
 MOST = 5
 
 
 def need(db, user, text):
-    from agent_read import lineage, published
-    from articles import directory
-    from find import find
-    from incidents import Desk, suggested
-    from inventory import unused
-    from reading import EMPTY, search, words
     desk, asked = Desk(db,user.tenant,user), set(words(text))
     rows = {str(r["article"]):r for r in published(db,user.tenant)}
     helps = [dict(id=str(r["article"]),name=r["title"],about="Article"+(" · needs a check" if r["expired"] or r["overdue"] else "")) for r in search(rows,text)[:MOST]]
@@ -30,10 +32,6 @@ def need(db, user, text):
 
 def services(db, user):
     """What this person may use. If nobody wrote that down, all business services. How they are is asked separately, because tools need time."""
-    import planned
-    from entitled import Who
-    from incidents import Desk, read
-    from inventory import unused
     desk = Desk(db,user.tenant,user)
     every = [k for k in desk.state["item"] if desk.is_service(k) and not unused(desk.state,k)]
     mine = Who(db,user.tenant,desk.state).mine(db,user) & set(every)
@@ -47,16 +45,12 @@ def services(db, user):
     return dict(mine=bool(mine),rows=rows)
 
 
-def register_need(app, identity, connect):
+def register(app, identity, connect):
 
     def member(user=Depends(identity)):
         if role(user) not in ("administrator","editor","reviewer","reader"):
             raise HTTPException(403,"Sign in with a role to use this.")
         return user
-
-    @app.get("/need.js")
-    def script(user=Depends(identity)):
-        return FileResponse("need.js",media_type="text/javascript")
 
     @app.get("/need")
     def asked(text:str="",user=Depends(member)):

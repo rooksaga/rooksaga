@@ -1,0 +1,9 @@
+{
+  "id": "need",
+  "name": "What do you need?",
+  "description": "A sentence on the first page leads to articles, CIs and people, and the services of the person show whether they work.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses"],
+  "script": "/need.js"
+}

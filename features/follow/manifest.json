@@ -1,0 +1,10 @@
+{
+  "id": "follow",
+  "name": "What follows from an answer",
+  "description": "The language model proposes connections, missing things and a draft from an answer. A person decides about each one.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses"],
+  "editors": ["POST /interview/{question}/follow"],
+  "script": "/follow.js"
+}

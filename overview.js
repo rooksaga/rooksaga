@@ -11,9 +11,9 @@ async function overviewView(root,chosen){
  if(!root.isConnected)return
  status.remove()
  document.body.classList.add('wide')
- // The title is the question of the box. How much waits stands in the menu and in the part below.
+ // How much waits stands in the menu and in the part below.
  const admin=isAdmin(),title=$('main>h1')
- if(title&&!d.empty){title.textContent='What do you need?';needBox(root)}
+ if(title&&!d.empty)drawAt('first-question',root,title)
  const day=t=>(t.length===10?measure.day(t):measure.date(t).split(',')[0])
  // Whose things the list shows. It is chosen where the list stands, and the page stays where it is.
  function whose(box){
@@ -47,7 +47,7 @@ async function overviewView(root,chosen){
  const n=innerWidth>=2100?4:innerWidth>=1500?3:innerWidth>750?2:1,grid=add(root,'div','','board n'+n),stack=Array.from({length:n},()=>add(grid,'div'))
  const at=(...places)=>stack[places[n-1]]
  // Who only uses things sees whether they work. A part without content is left out for them.
- if(!admin)whatYouUse(add(at(0,0,0,0),'section'))
+ if(!admin){const box=add(at(0,0,0,0),'section');if(!drawAt('what-you-use',box))box.remove()}
  // First what does not work. An administrator who looks after nothing yet sees all of it.
  if(admin||d.look_after.total)rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
  if(d.repairs)whoRepairs(add(at(0,0,0,0),'section'))

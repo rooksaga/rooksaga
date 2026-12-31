@@ -73,6 +73,9 @@ A page of its own in the menu is `featurePages.push({area, group, name, draw(box
 | Place | Given to `draw` | Where it is |
 | --- | --- | --- |
 | `sources` | `box` | Settings, Sources: below the connected tools |
+| `first-question` | `root, title` | Today, once something is recorded: above all parts, with the title of the page |
+| `what-you-use` | `box` | Today, for who is not an administrator: a part of its own. Without a drawing there is none |
+| `follow-up` | `box, question, done` | A CI, under the latest answer, if a language model is connected. Without a drawing the button for an article stands there |
 
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.
@@ -341,7 +344,7 @@ a target design is complete.
   at least two services belong to it. Each line needs something that a tool
   reported or a person accepted. A name alone is no reason.
 - **A model helps, it does not save.** It asks back (`talk.py`) and proposes what
-  follows from an answer (`follow.py`). The exact text is shown before it leaves,
+  follows from an answer (`features/follow/`). The exact text is shown before it leaves,
   names become letters, and a person saves.
 
 ## Starter services

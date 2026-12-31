@@ -26,7 +26,7 @@ ROUTES = {
         "/tasks", "/tasks/answer", "/tasks/undo", "/tasks/still-correct", "/proposals/{proposal}", "/waiting/{key}",
         "/knowledge/articles", "/knowledge/articles/{article}/library", "/knowledge/preview", "/knowledge/analysis", "/knowledge/proposal",
         "/knowledge/links/named", "/knowledge/links/ask", "/knowledge/told",
-        "/questions", "/interview/{question}", "/interview/{question}/follow", "/interview/{question}/think",
+        "/questions", "/interview/{question}", "/interview/{question}/think",
     },
 }
 for method,path in extensions.editors():

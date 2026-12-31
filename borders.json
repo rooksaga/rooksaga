@@ -84,7 +84,6 @@
   "exchange",
   "feedback",
   "find",
-  "follow",
   "handover",
   "incidents",
   "inside",
@@ -101,7 +100,6 @@
   "mentions",
   "move",
   "mypage",
-  "need",
   "networks",
   "nightly",
   "noted",
@@ -303,5 +301,5 @@
  "names_app": {},
  "app_takes": {},
  "circle": 95,
- "hidden": 894
+ "hidden": 874
 }

@@ -143,10 +143,8 @@
 !hours.py
 !own_report.js
 !talk.py
-!follow.py
 !purpose.py
 !purpose.js
-!follow.js
 !talk.js
 !computer.sh
 !reading.py
@@ -302,8 +300,6 @@
 !words.py
 !words.json
 !find.py
-!need.py
-!need.js
 !door.py
 !dots.py
 !editing.py
