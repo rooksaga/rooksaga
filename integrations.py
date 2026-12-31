@@ -1,15 +1,18 @@
 """Trusted bundled adapters only. Credentials and tenant context stay server-side."""
+import json
 import os
 import re
 from typing import Literal
 
 import httpx
 from fastapi import Depends, HTTPException, Request
-from apps import node64, openrouter, ansible
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
-from appstate import REGISTRY, current
+from apps.kit import ConnectError
+from apps.saved import Told
+from appstate import REGISTRY, current, having
 from auth import auth_apps
 from rights import manager
 from usage import Meter
@@ -17,6 +20,8 @@ from reach import places, register_reach
 from several import register_several
 import vault
 
+# The app that reads the files of a repository.
+REPOSITORY, SOURCE = next(iter(having("repository.read").items()))
 SAMPLE = "Suggest one neutral question about looking after a fictional astronomy club telescope."
 
 
@@ -84,10 +89,59 @@ def keys(registry):
     return {"state": vault.status(), "again": broken+(["Sign-in"] if vault.closed(store_path()) else [])}
 
 
+def connect_with_key(store, identity, connect, key, app):
+    """The one way to connect an app that asks its own server first: the app checks what was sent, the core saves."""
+    def check(db, user, revision):
+        state = current(db,user.tenant,key)
+        if not state["installed"] or state["revision"] != revision:
+            raise HTTPException(409,f"Refresh the App Store and install {app.manifest['name']} first")
+        return state
+
+    def save(user, values):
+        revision = values.get("revision") if values is not None else None
+        try:
+            # Without a form there is nothing to compare, and the app says what is wrong with it.
+            if values is not None:
+                with connect() as db:
+                    check(db,user,revision)
+            # Never hold a transaction open during outbound calls.
+            message, enabled, keep = app.connect(values)
+            with connect() as db:
+                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,key))
+                state = check(db,user,revision)
+                db.execute("""INSERT INTO integration_event
+                    (tenant,app_id,actor,action,installed,enabled,settings)
+                    VALUES (%s,%s,%s,'connect',true,%s,%s)""",
+                    (user.tenant,key,user.subject,enabled,Jsonb(state["settings"])))
+                keep()
+        except ConnectError as exc:
+            raise HTTPException(exc.status,str(exc)) from None
+        return {"message":message}
+
+    @store.post(f"/apps/{key}/connect",name=f"connect_{key}")
+    async def add(request:Request,user=Depends(identity)):
+        # Read by hand, so that no validation message ever repeats a submitted key.
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        raw=bytearray()
+        async for part in request.stream():
+            raw.extend(part)
+            if len(raw)>32000:
+                raise HTTPException(413,"Connection form too large.")
+        try:
+            values=json.loads(raw)
+        except (ValueError,RecursionError):
+            values=None
+        return await run_in_threadpool(save,user,values if isinstance(values,dict) else None)
+
+
 def register(store, identity, connect):
     register_several(store,identity,connect)
     # Before the general actions of an app, because the first route that fits answers.
     register_reach(store,identity)
+    for key,app in REGISTRY.items():
+        if hasattr(app,"connect"):
+            connect_with_key(store,identity,connect,key,app)
 
     @store.get("/apps")
     def catalog(user=Depends(identity)):
@@ -97,16 +151,12 @@ def register(store, identity, connect):
             for key, app in REGISTRY.items():
                 state = current(db, user.tenant, key)
                 if admin:
-                    if key == "node64" and app.ready():
-                        state["endpoint"] = app.origin() + "/mcp"
-                        state["has_key"] = vault.text(app.key_path()) is not None
-                    if hasattr(app,"connections") and key != "loki" and app.ready():
+                    # What an app says of itself stands instead of the list of its connections.
+                    if hasattr(app,"card"):
+                        if app.ready():
+                            state.update(app.card())
+                    elif hasattr(app,"connections") and app.ready():
                         state["connections"]=[dict(cluster=c["cluster"],endpoint=c["endpoint"],paused=c.get("paused",False)) for c in app.connections().values()]
-                    if key == "loki" and app.ready():
-                        state["endpoint"] = app.config()["endpoint"]
-                    if key=="ansible" and app.ready():
-                        cfg=app.config()
-                        state.update({k:cfg[k] for k in ("provider","repository","branch","folder")})
                     state["reach"] = [dict(connection=name,endpoint=at) for name,at,_ in places(app)]
                     state["backups"] = backups(db, user.tenant, key)
                     from providers import APPS as SOURCES
@@ -179,146 +229,33 @@ def register(store, identity, connect):
                                  waiting=len(findings.waiting(db, user.tenant, state, key, name))))
         return {"connections": rows, "linked": len(linked)}
 
-    @store.post("/apps/openrouter/connect")
-    async def connect_router(request: Request, user=Depends(identity)):
-        if not manager(user):
-            raise HTTPException(403, "Administrator required")
-        try:
-            body = await request.json()
-        except ValueError:
-            raise HTTPException(422, "Invalid request") from None
-        token = body.get("token") if isinstance(body,dict) else None
-        if not isinstance(token,str) or not re.fullmatch(r"[!-~]{8,1024}", token):
-            raise HTTPException(422, "Enter an OpenRouter API key")
-        from starlette.concurrency import run_in_threadpool
-        return await run_in_threadpool(save_router,user,body.get("revision"),token)
-
-    def save_router(user, revision, token):
-        def check(db):
-            state = current(db,user.tenant,"openrouter")
-            if not state["installed"] or state["revision"] != revision:
-                raise HTTPException(409, "Refresh and install OpenRouter first")
-            return state
-        with connect() as db:
-            check(db)
-        try:
-            if not isinstance(openrouter.request("GET","key",token=token)["data"],dict):
-                raise ValueError()
-        except (ValueError, KeyError, TypeError, httpx.HTTPError):
-            raise HTTPException(502,"OpenRouter key could not be verified. No changes saved.") from None
-        with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('openrouter'))",(user.tenant,))
-            state = check(db)
-            db.execute("""INSERT INTO integration_event
-                (tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'openrouter',%s,'connect',true,false,%s)""",
-                (user.tenant,user.subject,Jsonb(state["settings"])))
-            openrouter.save_key(token)
-        return {"message":"Key verified and saved. Review the model and enable when ready."}
-
-    @store.post("/apps/ansible/connect")
-    async def connect_repo(request:Request,user=Depends(identity)):
+    @store.get(f"/apps/{REPOSITORY}/files")
+    def repo_files(revision:int,path:str|None=None,commit:str|None=None,user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
-        import json
-        from starlette.concurrency import run_in_threadpool
-        raw=bytearray()
-        async for part in request.stream():
-            raw.extend(part)
-            if len(raw)>32000:
-                raise HTTPException(413,"Connection form too large.")
-        try:
-            values=json.loads(raw)
-            settings=ansible.validate(values)
-            revision=int(values["revision"])
-        except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
-            raise HTTPException(422,"Check HTTPS repository URL, provider, branch, folder and token.") from None
-        return await run_in_threadpool(repository,user,revision,settings)
-
-    def repository(user,revision,settings=None,path=None,commit=None):
         def check(db):
-            state=current(db,user.tenant,"ansible")
-            if not state["installed"] or state["revision"]!=revision or (settings is None and not state["enabled"]):
+            state=current(db,user.tenant,REPOSITORY)
+            if not state["installed"] or state["revision"]!=revision or not state["enabled"]:
                 raise HTTPException(409,"Refresh the installation and enable repository access.")
-            return state
         try:
             with connect() as db:
                 check(db)
-                cfg=settings or ansible.config()
-            result=ansible.inspect_repository(cfg,path,commit)
+                cfg=SOURCE.config()
+            result=SOURCE.inspect_repository(cfg,path,commit)
             with connect() as db:
-                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('ansible'))",(user.tenant,))
-                state=check(db)
-                if settings:
-                    db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                            VALUES (%s,'ansible',%s,'connect',true,true,%s)""",(user.tenant,user.subject,Jsonb(state["settings"])))
-                    ansible.save_key(settings)
-                    return {"message":"Connected read-only. Its hosts are now under Inventory, Discovery."}
+                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,REPOSITORY))
+                check(db)
             return result
-        except ansible.GitLookupError as exc:
+        except Told as exc:
             raise HTTPException(502,str(exc)) from None
-        except ansible.Changed:
+        except SOURCE.Changed:
             raise HTTPException(409,"Branch changed. List files again before reading.") from None
-        except ansible.TooLarge:
+        except SOURCE.TooLarge:
             raise HTTPException(422,"Repository tree was truncated. Partial results omitted.") from None
         except httpx.HTTPStatusError as exc:
             raise HTTPException(502,f"Git host returned HTTP {exc.response.status_code}. Check repository, branch and read permissions.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError,AttributeError):
             raise HTTPException(422,"Check access, TLS and file selection. Encrypted, oversized and unsupported YAML files are skipped.") from None
-
-    @store.get("/apps/ansible/files")
-    def repo_files(revision:int,path:str|None=None,commit:str|None=None,user=Depends(identity)):
-        if not manager(user):
-            raise HTTPException(403,"Administrator required")
-        return repository(user,revision,path=path,commit=commit)
-
-    @store.post("/apps/node64/connect")
-    async def connect_node(request: Request, user=Depends(identity)):
-        # Parse separately so validation errors never echo a submitted key.
-        if not manager(user):
-            raise HTTPException(403, "App Store administrator required")
-        try:
-            body = await request.json()
-        except ValueError:
-            raise HTTPException(422, "Invalid connection request") from None
-        if not isinstance(body, dict) or not node64.ready():
-            raise HTTPException(422, "Configure the approved Node64 address first")
-        endpoint = body.get("endpoint")
-        token = body.get("token")
-        if (not isinstance(endpoint, str) or
-                endpoint.rstrip("/") not in (node64.origin() + "/mcp",
-                                              node64.origin().replace("https:", "http:") + "/mcp")):
-            raise HTTPException(422, "Use the approved Node64 address ending in /mcp")
-        if not isinstance(token, str) or not re.fullmatch(r"[!-~]{1,1024}", token):
-            raise HTTPException(422, "Enter a valid MCP key")
-        from starlette.concurrency import run_in_threadpool
-        return await run_in_threadpool(save_node, user, body.get("revision"), token)
-
-    def save_node(user, revision, token):
-        def check(db):
-            state = current(db, user.tenant, "node64")
-            if not state["installed"] or state["revision"] != revision:
-                raise HTTPException(409, "Refresh the App Store and install Node64 first")
-            return state
-        with connect() as db:
-            check(db)
-        try:
-            message = node64.verify_key(token)
-        except httpx.HTTPStatusError as exc:
-            code = exc.response.status_code
-            raise HTTPException(502, f"Node64 returned HTTP {code}. Check network access, MCP and Node permission. Key not saved.") from None
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError):
-            raise HTTPException(502, "Cannot verify Node64 MCP. Check HTTPS and Node permission. Key not saved.") from None
-        with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('node64'))", (user.tenant,))
-            previous = check(db)
-            db.execute("""
-                INSERT INTO integration_event
-                (tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'node64',%s,'connect',true,true,%s)
-            """, (user.tenant, user.subject, Jsonb(previous["settings"])))
-            node64.save_key(token)
-        return {"message": message}
 
     @store.post("/apps/{key}/restore")
     def restore(key: str, body: Restore, user=Depends(identity)):
@@ -384,7 +321,7 @@ def register(store, identity, connect):
                 return {"message": app.test_connection(state["settings"])}
             answer = app.generate(state["settings"], SAMPLE, meter=meter)
             return {"message": answer, "cost": meter.note}
-        except ansible.GitLookupError as exc:
+        except Told as exc:
             raise HTTPException(502,str(exc)) from None
         except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError, AttributeError):
             message = "Provider request failed. Check credentials, model and limits."

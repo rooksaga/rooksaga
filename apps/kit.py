@@ -51,6 +51,16 @@ def signals(name,fields):
     return keys
 
 
+# Connecting with a key. The function connect of an app raises this, and the core answers with it.
+
+
+class ConnectError(Exception):
+    """Why a connection was not saved: the status of the answer and a sentence for a person, never with a part of what was sent."""
+    def __init__(self, status, sentence):
+        super().__init__(sentence)
+        self.status = status
+
+
 # Saying how it is now. Nothing of this is stored.
 
 STATES = {"working":"Working", "warning":"Needs a look", "problem":"Problem", "off":"Switched off", "noted":"Noted", "unknown":"Not known"}

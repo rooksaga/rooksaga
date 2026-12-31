@@ -41,6 +41,11 @@ def save_key(settings):
     saved.store({"":settings})
 
 
+def card():
+    """One server, so the card says its address and not a list of connections."""
+    return dict(endpoint=config()["endpoint"])
+
+
 def ask(settings, path, **query):
     import httpx
     if path not in PATHS:

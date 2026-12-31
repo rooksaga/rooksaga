@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from apps.kit import answer, pick, recent, row, signals, vault
+from apps.kit import ConnectError, answer, pick, recent, row, signals, vault
 from apps.node64.records import TOOLS, normalize, through
 
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
@@ -120,6 +120,33 @@ def verify_key(value):
     import httpx
     with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=8) as client:
         return check_mcp(client, value)
+
+
+def card():
+    """What an administrator sees of the connection. The key itself never leaves."""
+    return dict(endpoint=origin() + "/mcp", has_key=vault.text(key_path()) is not None)
+
+
+def connect(values):
+    """Checks a submitted key at the approved address. The address itself is set by whoever runs the server."""
+    import httpx
+    if values is None or not ready():
+        raise ConnectError(422, "Configure the approved Node64 address first")
+    endpoint = values.get("endpoint")
+    token = values.get("token")
+    if (not isinstance(endpoint, str) or
+            endpoint.rstrip("/") not in (origin() + "/mcp", origin().replace("https:", "http:") + "/mcp")):
+        raise ConnectError(422, "Use the approved Node64 address ending in /mcp")
+    if not isinstance(token, str) or not re.fullmatch(r"[!-~]{1,1024}", token):
+        raise ConnectError(422, "Enter a valid MCP key")
+    try:
+        message = verify_key(token)
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        raise ConnectError(502, f"Node64 returned HTTP {code}. Check network access, MCP and Node permission. Key not saved.") from None
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError):
+        raise ConnectError(502, "Cannot verify Node64 MCP. Check HTTPS and Node permission. Key not saved.") from None
+    return message, True, lambda: save_key(token)
 
 
 def discover(settings):

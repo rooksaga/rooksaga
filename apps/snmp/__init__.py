@@ -96,7 +96,7 @@ def number(value):
         return None
 
 
-def card(value):
+def card_mac(value):
     """A MAC address that a maker gave to a card. Made-up ones belong to bridges and containers inside the device."""
     try:
         raw = bytes(value)
@@ -267,9 +267,9 @@ def understood(said):
 
 def cards(said, tables, source):
     """The network cards. A switch has one for each port, so it is known by the one it uses as a whole."""
-    if source == "snmp_network" and (own := card(said.get(BRIDGE))):
+    if source == "snmp_network" and (own := card_mac(said.get(BRIDGE))):
         return own
-    real = {card(v) for i,v in tables[CARD].items() if number(tables[KIND].get(i)) == ETHERNET}-{""}
+    real = {card_mac(v) for i,v in tables[CARD].items() if number(tables[KIND].get(i)) == ETHERNET}-{""}
     return ", ".join(sorted(real)[:CARDS])
 
 
@@ -305,7 +305,7 @@ def live(settings, wanted):
         _, (said,tables) = talk(settings,now,again=0)
     except Silent:
         return {key:answer("warning",says="Does not answer",silent=True,notes=["It can still be running. Perhaps only SNMP is switched off."]) for key in mine}
-    ports = [i for i,kind in tables[KIND].items() if number(kind) == ETHERNET and card(tables[CARD].get(i))]
+    ports = [i for i,kind in tables[KIND].items() if number(kind) == ETHERNET and card_mac(tables[CARD].get(i))]
     notes = [f"{sum(number(tables[STATE].get(i)) == UP for i in ports)} of {len(ports)} network ports in use"] if ports else []
     if any(number(said.get(r["newer"])) == 1 for r in OWN if "newer" in r):
         notes.append("Newer firmware is available")

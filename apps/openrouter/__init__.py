@@ -9,7 +9,7 @@ from pathlib import Path
 import os
 import re
 
-from apps.kit import vault
+from apps.kit import ConnectError, vault
 
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
 # A 403 with one of these limit sources is a spent budget, like a 402.
@@ -57,6 +57,20 @@ def test_connection(settings):
     if not isinstance(request("GET", "key")["data"], dict):
         raise ValueError()
     return "Key accepted. No model request was made."
+
+
+def connect(values):
+    """Checks a submitted key with a request that costs nothing. It is saved without enabling generation."""
+    import httpx
+    token = (values or {}).get("token")
+    if not isinstance(token, str) or not re.fullmatch(r"[!-~]{8,1024}", token):
+        raise ConnectError(422, "Enter an OpenRouter API key")
+    try:
+        if not isinstance(request("GET", "key", token=token)["data"], dict):
+            raise ValueError()
+    except (ValueError, KeyError, TypeError, httpx.HTTPError):
+        raise ConnectError(502, "OpenRouter key could not be verified. No changes saved.") from None
+    return "Key verified and saved. Review the model and enable when ready.", False, lambda: save_key(token)
 
 
 def money(value):
