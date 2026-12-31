@@ -97,7 +97,7 @@
 <script src="/restart.js"></script>
 <script src="/redundancy.js"></script>
 <script src="/incidents.js"></script>
-<script src="/outages.js"></script>
+<!-- features -->
 <script>
 const $=s=>document.querySelector(s)
 $('#fresh button').onclick=()=>location.reload()
@@ -1620,7 +1620,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    windowsOf(box,id,o.name,d,admin,n=>go(page,n))
    for(const p of o.plan)if(p.reason)add(box,'p','Different on purpose · '+says(p)+' · '+p.reason)
   }
-  {box=card('Outages','outage');const how=add(box.firstChild,'small','','inside');outagesOf(box,id).then(text=>{how.textContent=text})}
+  for(const f of ciCards)f.draw(card(f.title),id)
   if(life(o)!=='retired'){const c=card('Disks and storage');const how=add(c.firstChild,'small','','inside');c.hidden=true;drivesOf(c,id).then(text=>{how.textContent=text;c.hidden=!text}).catch(()=>{})}
   if(life(o)!=='retired'){const c=card('Backups');c.open=o.category==='Data set';const how=add(c.firstChild,'small','','inside');backupCard(c,id,o.name,n=>go(page,n)).then(text=>{how.textContent=text||''})}
   if(cat==='Service'&&!o.service&&life(o)!=='retired'){const c=card('Copies of other things');c.hidden=true;keepsCopies(keeps,c,d,id,n=>go(page,n))}

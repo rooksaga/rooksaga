@@ -1,0 +1,11 @@
+{
+  "id": "outages",
+  "name": "Outages",
+  "description": "What was out of service in the past, so that somebody notices what fails again and again.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses", "background", "assistant", "map"],
+  "answers": "earlier_outages",
+  "editors": ["GET /outages/{ref}"],
+  "script": "/outages.js"
+}

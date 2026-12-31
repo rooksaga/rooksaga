@@ -11,7 +11,6 @@ import os
 import time
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 
 import dots
@@ -138,7 +137,7 @@ def about(db, tenant, state, ref, now=None):
                 count=len(result),seconds=sum(r["seconds"] for r in result),rows=result)
 
 
-def often(db, tenant):
+def counts(db, tenant):
     """How many outages each CI had itself, for all of them at once. What two tools saw at the same time counts once."""
     count, last = {}, {}
     for r in db.execute("SELECT item,starts,ends FROM outage WHERE tenant=%s AND ends>now()-%s ORDER BY starts,ends DESC",(tenant,timedelta(days=SHOWN))).fetchall():
@@ -148,7 +147,7 @@ def often(db, tenant):
     return count
 
 
-def for_agent(db, tenant, state, ref):
+def for_assistant(db, tenant, state, ref):
     d = about(db,tenant,state,ref)
     if not d["rows"] and not d["watched"]:
         return dict(note="No connected tool watches it, so nothing is known about earlier outages.")
@@ -158,12 +157,8 @@ def for_agent(db, tenant, state, ref):
                              also_silent_and_needed=[a["name"] for a in r["along"]]) for r in d["rows"][:10]])
 
 
-def register_outages(app, identity, connect):
+def register(app, identity, connect):
     from inventory import resolve, snapshot
-
-    @app.get("/outages.js")
-    def script(user=Depends(identity)):
-        return FileResponse("outages.js",media_type="text/javascript")
 
     @app.get("/outages/{ref}")
     def show(ref:str,user=Depends(identity)):

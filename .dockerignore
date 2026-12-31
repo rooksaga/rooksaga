@@ -101,7 +101,6 @@
 !054.sql
 !planned.py
 !restart.py
-!outages.py
 !alerts.py
 !clock.py
 !public_names.py
@@ -147,7 +146,6 @@
 !catalogue.js
 !planned.js
 !restart.js
-!outages.js
 !own_report.py
 !hours.py
 !own_report.js
@@ -362,3 +360,8 @@
 !setup.js
 !first_page.py
 !first_provider.py
+!extensions.py
+!features/__init__.py
+!features/outages/__init__.py
+!features/outages/manifest.json
+!features/outages/page.js

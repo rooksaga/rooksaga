@@ -3,6 +3,7 @@
 An empty list is easily read as "safe to switch off". So every answer says how much it knows."""
 from typing import Literal
 
+import extensions
 import hours
 from care import state_of
 from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired, unused
@@ -333,15 +334,20 @@ def said_of(state, key, product):
     return dict(product=(product or {}).get(key,""),called=str(state["item"][key]["fields"].get("also_called") or ""))
 
 
-def landscape(state, outages=None, opens=None, devices=None, contracts=None, articles=None, place="", product=None):
-    """With a location: what is there, and what it needs from elsewhere, marked as away. Everything in use, once, in its layer, with how many stop with it, how often it was out of service lately, where people open it, which device it is, which contracts pay for it and which articles explain it."""
+def numbers(counts, key):
+    """What the features count for a CI, each number in a field with the id of its feature."""
+    return {feature:found.get(key,0) for feature,found in (counts or {}).items()}
+
+
+def landscape(state, counts=None, opens=None, devices=None, contracts=None, articles=None, place="", product=None):
+    """With a location: what is there, and what it needs from elsewhere, marked as away. Everything in use, once, in its layer, with how many stop with it, what the features count for it, where people open it, which device it is, which contracts pay for it and which articles explain it."""
     found, stops, where = {}, hanging(state), whereabouts(state)
     there = here(state,where,place) if place else None
     # A list of gaps is no picture of a location, so nothing else stands beside it.
     away = needed_by(state,{k for k in there if not retired(state,k)}) if place and place != NOWHERE else set()
     for key,item in sorted(state["item"].items(),key=lambda x:(x[1]["name"].casefold(),x[0])):
         if not retired(state,key) and (there is None or key in there or key in away):
-            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),outages=(outages or {}).get(key,0),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[]),at=standing(state,where,key),away=key in away,**said_of(state,key,product)))
+            found.setdefault(layer_of(state,item["category"]),[]).append(dict(item=key,name=item["name"],category=item["category"],stops=stops.get(key,0),**numbers(counts,key),opens=(opens or {}).get(key,[]),devices=(devices or {}).get(key,[]),contracts=(contracts or {}).get(key,[]),articles=(articles or {}).get(key,[]),at=standing(state,where,key),away=key in away,**said_of(state,key,product)))
     for rows in found.values():
         rows.sort(key=lambda r:r["away"])
     return in_order(found)
@@ -424,7 +430,7 @@ def hanging(state):
     return {ref:len(stopping(way,[ref])[0])-1 for ref in way[0]}
 
 
-def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None, place="", product=None):
+def layers(state, ref, way, counts=None, opens=None, devices=None, alone=(), cdn=None, contracts=None, articles=None, place="", product=None):
     """One answer for the page: every record once, in its layer, with how sure the effect is and why."""
     items, left = state["item"], {}
     if way == "affects":
@@ -448,7 +454,7 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
         found.setdefault(layer_of(state,r["category"]),[]).append(r)
     order, stops, sockets, where = {"yes":0,"kept":1,"unclear":2,"later":3,"no":4}, hanging(state), plugged(state), whereabouts(state)
     there = here(state,where,place) if place else None
-    told = lambda k:dict(stops=stops.get(k,0),outages=(outages or {}).get(k,0),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there,**said_of(state,k,product))
+    told = lambda k:dict(stops=stops.get(k,0),**numbers(counts,k),opens=(opens or {}).get(k,[]),devices=(devices or {}).get(k,[]),cdn=(cdn or {}).get(k,[]),contracts=(contracts or {}).get(k,[]),articles=(articles or {}).get(k,[]),plugged=sockets.get(k,[]),at=standing(state,where,k),away=there is not None and k not in there,**said_of(state,k,product))
     for r in rows:
         r.update(told(r["item"]))
     names = {k:items[k]["name"] for r in rows for s in r["path"] for k in (s["subject"],s["target"])}
@@ -482,7 +488,6 @@ def register_impact(app, identity, connect):
     from applications import products
     from dots import opened, stored
     from offerings import without
-    from outages import often
     from owned import behind, paid, records, today_of, uses
     from public_names import alone, through, told
     from quality import explaining
@@ -493,7 +498,7 @@ def register_impact(app, identity, connect):
             state = snapshot(db,user.tenant)
             things, used = records(db,user.tenant), uses(db,user.tenant)
             where, place = whereabouts(state), known(state,place)
-            return dict(place=place,places=spots(state,where,[k for k in state["item"] if not retired(state,k)]),layers=landscape(state,often(db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state),place,products(state,stored(db,user.tenant))))
+            return dict(place=place,places=spots(state,where,[k for k in state["item"] if not retired(state,k)]),layers=landscape(state,extensions.ask("map",db,user.tenant),opened(state,stored(db,user.tenant)),behind(things,used),paid(things,used,today_of(db),manager(user)),explaining(db,user.tenant,state),place,products(state,stored(db,user.tenant))))
 
     @app.get("/inventory/impact/{ref}")
     def show(ref:str,user=Depends(identity)):
@@ -506,13 +511,13 @@ def register_impact(app, identity, connect):
     @app.get("/inventory/layers/{ref}")
     def around(ref:str,way:Literal["needs","affects"]="needs",place:str="",user=Depends(identity)):
         with connect() as db:
-            state, outages, facts = snapshot(db,user.tenant), often(db,user.tenant), stored(db,user.tenant)
+            state, counts, facts = snapshot(db,user.tenant), extensions.ask("map",db,user.tenant), stored(db,user.tenant)
             things, used, ways = records(db,user.tenant), uses(db,user.tenant), told(db,user.tenant,state)
             contracts, articles = paid(things,used,today_of(db),manager(user)), explaining(db,user.tenant,state)
             copies = without(db,user.tenant,state,ref) if way == "affects" and ref in state["item"] else ""
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
         opens = opened(state,facts)
-        found = layers(state,ref,way,outages,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place),products(state,facts))
+        found = layers(state,ref,way,counts,opens,behind(things,used),alone(ways),through(opens,ways),contracts,articles,known(state,place),products(state,facts))
         # What has a copy does not depend on it. That is an answer, and not a gap.
         return dict(found,note=copies) if copies and not any(r["effect"] == "yes" for rows in found["layers"] for r in rows["rows"]) else found

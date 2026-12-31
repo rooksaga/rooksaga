@@ -16,6 +16,7 @@
   "editing",
   "emergency",
   "evidence",
+  "extensions",
   "findings",
   "first_page",
   "first_provider",
@@ -111,7 +112,6 @@
   "offerings",
   "offers",
   "operate",
-  "outages",
   "overview",
   "own_report",
   "owned",
@@ -182,7 +182,6 @@
   "impact": [
    "applications",
    "offerings",
-   "outages",
    "owned",
    "public_names",
    "quality",
@@ -265,7 +264,6 @@
    "entitled",
    "known_accounts",
    "nightly",
-   "outages",
    "public_names",
    "signins",
    "subscribed",
@@ -392,6 +390,6 @@
   ]
  },
  "app_takes": {},
- "circle": 97,
- "hidden": 903
+ "circle": 96,
+ "hidden": 900
 }

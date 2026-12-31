@@ -6,6 +6,7 @@ import settings
 # Before anything else reads one of them.
 settings.fill()
 import vault
+import extensions
 from auth import install_auth
 from rights import role
 from emergency import PAGE as EMERGENCY
@@ -80,7 +81,6 @@ from purpose import register_purpose
 from planned import register_planned
 from restart import register_restart
 from redundancy import register_redundancy
-from outages import register_outages
 from alerts import register_alerts
 from door import register_door
 from personal import register_personal
@@ -190,7 +190,7 @@ register_planned(app, identity, connect)
 register_restart(app, identity, connect)
 register_redundancy(app, identity, connect)
 register_incidents(app, identity, connect)
-register_outages(app, identity, connect)
+extensions.register(app, identity, connect)
 register_alerts(app, identity, connect)
 register_door(app)
 register_personal(app, identity, connect)
@@ -236,7 +236,7 @@ app.add_middleware(Zone)
 
 @app.get("/")
 def home(user=Depends(identity)):
-    return first_page(user) or FileResponse("read.html" if role(user) == "guest" else "dashboard.html")
+    return first_page(user) or (FileResponse("read.html") if role(user) == "guest" else extensions.page("dashboard.html"))
 
 
 @app.get("/health")

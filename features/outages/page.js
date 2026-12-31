@@ -18,3 +18,5 @@ async function outagesOf(box,id){
  add(box,'p',(tools.size===1?'Noticed by '+d.rows[0].tool+'. ':'')+'Only the time in which it was meant to run counts. What is happening now stands at the top of the page.','hint')
  return d.count===1?'one':String(d.count)
 }
+
+ciCards.push({id:'outages',title:'Outages',draw(box,id){headed(box,'','outage');const how=add(box.firstChild,'small','','inside');outagesOf(box,id).then(text=>{how.textContent=text})}})

@@ -252,3 +252,6 @@ function pageRow(){
  if(views.length>1){const bar=row('sides',name);for(const v of views)button(bar,titleOf(v),leadTo(tab,[v])).dataset.view=v}
  markPage(here)
 }
+
+// What features add to the page, each from its own script. A card on the page of a CI: {id,title,draw(box,ref)}.
+const ciCards=[]

@@ -121,7 +121,7 @@ r = how(a="off",b="working"); assert (r["state"],r["says"]) == ("warning","Shoul
 # The cause of a fault: both together, never one of them while the other one runs. Whoever reports a fault can still choose one of them.
 import impact as rules
 import incidents
-import outages
+from features import outages
 s = state(); why = lambda *failing:rules.reasons(s,rules.ways(s),club,{club,*failing})
 assert why(first) == [] and why(second) == [] and set(why(first,second)) == {first,second}
 desk = incidents.Desk.__new__(incidents.Desk); desk.state = s
