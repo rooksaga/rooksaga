@@ -149,5 +149,5 @@ async function applicationsView(root,note='',answers=[]){
   for(const p of d.left_out){const row=add(out,'div','','tools');add(row,'span',p.software+' on '+p.machine_name);button(row,'Ask again',act(out,async()=>{await api('/inventory/applications/leave',{machine:p.machine,software:p.software,left_out:false});await again('It is asked again.')}))}
  }
  // In the middle, so that neither the edge of the screen nor the menu of a phone covers it.
- if(note)said.scrollIntoView({block:'center'})
+ if(note){said.scrollIntoView({block:'center'});root.scrolled?.()}
 }

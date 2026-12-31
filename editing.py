@@ -11,17 +11,17 @@ ROUTES = {
     "GET": {
         # Records, and what waits for a decision about them.
         "/inventory", "/inventory/advice", "/inventory/applications", "/inventory/connections", "/inventory/doubles", "/inventory/installed",
-        "/inventory/missing/{ref}", "/inventory/names", "/inventory/names/loose", "/inventory/parts", "/inventory/redundancy/{ref}", "/inventory/successors", "/inventory/where",
+        "/inventory/missing/{ref}", "/inventory/names", "/inventory/names/loose", "/inventory/parts", "/inventory/redundancy/{ref}",
         "/starter", "/planned", "/backups", "/backups/item/{ref}", "/backups/keeps", "/backups/left", "/backups/promises/{ref}", "/overview", "/tasks", "/proposals", "/waiting/{key}",
         # Articles, drafts and earlier versions included.
         "/knowledge", "/knowledge/articles", "/knowledge/articles/{article}", "/knowledge/articles/{article}/history", "/knowledge/images/{image}",
         "/knowledge/libraries", "/knowledge/told", "/questions", "/questions/item/{ref}",
     },
     "POST": {
-        "/inventory", "/inventory/advice", "/inventory/advice/before", "/inventory/connections", "/inventory/where", "/inventory/service/{ref}",
+        "/inventory", "/inventory/advice", "/inventory/advice/before", "/inventory/connections", "/inventory/service/{ref}",
         "/inventory/applications", "/inventory/applications/typical", "/inventory/applications/several", "/inventory/applications/split", "/inventory/applications/leave",
         "/inventory/doubles/join", "/inventory/doubles/apart", "/inventory/installed", "/inventory/installed/roles", "/inventory/names/right", "/inventory/names/refresh",
-        "/inventory/parts", "/inventory/parts/leave", "/inventory/redundancy", "/inventory/redundancy/{record}/end", "/inventory/successors", "/starter", "/purpose/{ref}", "/purpose/{ref}/accept", "/purpose/{ref}/unknown",
+        "/inventory/parts", "/inventory/parts/leave", "/inventory/redundancy", "/inventory/redundancy/{record}/end", "/starter", "/purpose/{ref}", "/purpose/{ref}/accept", "/purpose/{ref}/unknown",
         "/planned", "/planned/look", "/planned/{record}/stop",
         "/tasks", "/tasks/answer", "/tasks/undo", "/tasks/still-correct", "/proposals/{proposal}", "/waiting/{key}",
         "/knowledge/articles", "/knowledge/articles/{article}/library", "/knowledge/preview", "/knowledge/analysis", "/knowledge/proposal",

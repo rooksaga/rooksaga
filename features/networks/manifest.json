@@ -1,0 +1,10 @@
+{
+  "id": "networks",
+  "name": "Where a device stands",
+  "description": "A network with one location tells where the devices in it stand. A person decides.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses", "missing"],
+  "editors": ["GET /inventory/where", "POST /inventory/where"],
+  "script": "/networks.js"
+}

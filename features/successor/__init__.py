@@ -4,7 +4,6 @@ They are two machines and stay two records. This only asks whether the old one i
 import re
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from rights import manager
@@ -71,15 +70,16 @@ class Both(BaseModel):
     new: str = Field(max_length=128)
 
 
-def register_successor(app, identity, connect):
-    @app.get("/together.js")
-    def script(user=Depends(identity)):
-        return FileResponse("together.js",media_type="text/javascript")
+def waiting(db, tenant, state):
+    """One task for all pairs. It is about no CI, so the administrators get it."""
+    if not (old := len(open_pairs(db,tenant,state))):
+        return []
+    return [dict(key="same:old",version=old,kind="identity",title="Replaced machines?",
+                 ask=f"{old} {'machine is' if old == 1 else 'machines are'} switched off, and one with almost the same name runs. {'Is it' if old == 1 else 'Are they'} still needed?",
+                 why="Machines without a responsible person",count=old,page="Identity review",administrators=True)]
 
-    @app.get("/pick.js")
-    def lists(user=Depends(identity)):
-        return FileResponse("pick.js",media_type="text/javascript")
 
+def register(app, identity, connect):
     @app.get("/inventory/successors")
     def show(user=Depends(identity)):
         with connect() as db:

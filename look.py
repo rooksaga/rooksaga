@@ -15,6 +15,14 @@ def register_look(app, identity):
     def script(user=Depends(identity)):
         return FileResponse("look.js", media_type="text/javascript")
 
+    @app.get("/together.js")
+    def together(user=Depends(identity)):
+        return FileResponse("together.js", media_type="text/javascript")
+
+    @app.get("/pick.js")
+    def lists(user=Depends(identity)):
+        return FileResponse("pick.js", media_type="text/javascript")
+
     @app.get("/fonts/{name}")
     def font(name: str, user=Depends(identity)):
         if name not in FONTS:

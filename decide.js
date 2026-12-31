@@ -36,9 +36,11 @@ async function duplicatesView(root){
  const admin=myRole==='administrator',counts=[null,null,null,admin?null:0],boxes=[0,1,2,3].map(i=>{const box=add(root,'div');box.tell=n=>{counts[i]=n;all()};return box})
  // One part that cannot be read makes the number unknown.
  const all=()=>openHere(root,counts.includes(null)?null:counts.reduce((a,b)=>a+b))
+ // A part that a feature draws gives back what is still loading. One that nobody draws has nothing open.
+ const loading=[]
  await Promise.all([
   doubles(boxes[0]),
-  successors(boxes[1]),
+  drawAt('duplicates',boxes[1],p=>loading.push(p))?Promise.all(loading):boxes[1].tell(0),
   api('/identity').then(pairs=>showMatches(boxes[2],rows,pairs)).catch(e=>{failed(add(boxes[2],'p'),e);boxes[2].tell(null)}),
   admin?graphView(boxes[3],{page:'Reconciliation',bare:true}):null,
  ])
@@ -96,6 +98,8 @@ async function decideView(root,only=''){
  for(const k of kinds){
   const part=parts[k]=add(body,'section');add(part,'h2',KINDS[k]);add(part,'p',WORDS.pages[k].says,'hint')
   const box=add(part,'div');box.tell=n=>{part.touched||=settled||count[k]>0;count[k]=n;if(root.isConnected)draw()}
+  // A list that scrolls by itself says so. Otherwise what arrived above in the same picture would be counted twice, and the message is gone.
+  box.scrolled=()=>{if(held)held.at=top(held.part)}
  }
  draw()
  // One kind that fails does not take the others with it. Its own message says what happened.

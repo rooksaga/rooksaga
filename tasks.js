@@ -19,9 +19,10 @@ async function tasksAgain(){
  if(!f.root?.isConnected)return countTasks()
  f.asking=true
  try{
-  const now=(await api('/tasks')).tasks,root=f.root
+  const drawn=f.draw,now=(await api('/tasks')).tasks,root=f.root
   // An answer that is on its way says itself what became of it. A new list now would take that away.
-  if(!root?.isConnected||f.answering||JSON.stringify(now)===f.seen)return
+  // The same for a list that was asked for before the answer and arrives after it: the page is newer than that list.
+  if(!root?.isConnected||f.answering||f.draw!==drawn||JSON.stringify(now)===f.seen)return
   countTasks(now)
   if(!root.dataset.begun&&!document.querySelector('dialog[open]')){const at=scrollY;await f.draw();scrollTo(0,at);return}
   if(!root.querySelector('.newer')){const line=document.createElement('p');line.className='newer tag';root.prepend(line);line.append('The list changed meanwhile. ');button(line,'Show the new list',()=>f.draw(),'quiet')}
@@ -41,7 +42,7 @@ function openTask(t,boss){
  if(t.page)return show(t.page)
 }
 // Tasks whose decision has a list of its own, by the key of the task. A feature adds the list of its task here.
-const taskLists={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:old':box=>successors(box),'same:twice':box=>doubles(box)}
+const taskLists={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:twice':box=>doubles(box)}
 async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')

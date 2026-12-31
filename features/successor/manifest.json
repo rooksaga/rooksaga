@@ -1,0 +1,11 @@
+{
+  "id": "successor",
+  "name": "Replaced machines",
+  "description": "An old machine and the one that took its place: one is switched off and the other one runs. Is the old one still needed?",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses", "tasks"],
+  "old_tasks": ["same:old"],
+  "editors": ["GET /inventory/successors", "POST /inventory/successors"],
+  "script": "/successor.js"
+}
