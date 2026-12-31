@@ -1,0 +1,213 @@
+"""The borders between the parts, as "A small core" in ARCHITECTURE.md describes them. This reads the program and starts nothing.
+
+What crosses a border today stands in borders.json. The list may only get shorter: something new fails here, and so does an
+entry that is not needed any more. `python3 test_borders.py` shows the numbers. `python3 test_borders.py write` takes what is
+done off the list, and refuses if something new would come on it."""
+import ast
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+HERE = Path(__file__).parent
+LIST = HERE/"borders.json"
+# What an app may use from its own folder of apps, beside its own files.
+SHARED = ("kit","saved","web")
+
+
+def files(root=HERE):
+    """Every file of the program by its name for an import. No test, no check, and not the model, which stands alone."""
+    found = {}
+    for path in [*root.glob("*.py"),*root.glob("apps/**/*.py"),*root.glob("features/**/*.py")]:
+        if path.name.startswith(("test_","check")):
+            continue
+        parts = path.relative_to(root).with_suffix("").parts
+        found[".".join(parts[:-1] if parts[-1] == "__init__" else parts)] = path
+    return found
+
+
+def imported(name, path, tree):
+    """What a file imports, and whether it does so while it is loaded."""
+    package = name.split(".") if path.name == "__init__.py" else name.split(".")[:-1]
+    top = {id(node) for node in tree.body}
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Import):
+            for each in node.names:
+                yield each.name, id(node) in top
+        elif isinstance(node,ast.ImportFrom):
+            base = ".".join([*package[:len(package)-node.level+1],*filter(None,[node.module])]) if node.level else node.module
+            for each in node.names:
+                yield base+"."+each.name, id(node) in top
+
+
+def nearest(name, known):
+    """The file behind an import. "apps.saved.Told" is something inside of the file "apps.saved"."""
+    while name and name not in known:
+        name = name.rpartition(".")[0]
+    return name
+
+
+def circle(needs):
+    """How many files are in the largest circle, where each one needs all the others in the end."""
+    def reach(start, ways):
+        seen, wait = {start}, [start]
+        while wait:
+            for other in ways.get(wait.pop(),()):
+                if other not in seen:
+                    seen.add(other)
+                    wait.append(other)
+        return seen
+    back = {}
+    for one,others in needs.items():
+        for other in others:
+            back.setdefault(other,set()).add(one)
+    left, most = set(needs), 0
+    while left:
+        one = left.pop()
+        same = reach(one,needs) & reach(one,back)
+        left -= same
+        most = max(most,len(same))
+    return most if most > 1 else 0
+
+
+def measure(core, root=HERE):
+    known = files(root)
+    apps = {p.parent.name for p in root.glob("apps/*/manifest.json")}
+    needs, hidden, says = {}, 0, {}
+    for name,path in known.items():
+        tree, needs[name] = ast.parse(path.read_text(encoding="utf-8")), set()
+        for target,early in imported(name,path,tree):
+            other = nearest(target,known)
+            if other and other != name:
+                needs[name].add(other)
+                hidden += not early
+        if name.split(".")[0] != "apps":
+            words = {n.value for n in ast.walk(tree) if isinstance(n,ast.Constant) and isinstance(n.value,str)}
+            says[name] = apps & (words | {o.split(".")[1] for o in needs[name] if o.startswith("apps.")})
+    part = lambda n:n.split(".")[1] if "." in n else ""
+    loose = {n for n in known if "." not in n and n not in ("apps","features")}
+    return dict(
+        loose=sorted(loose-set(core)),
+        core_needs={n:sorted(o for o in needs[n] if o in loose-set(core)) for n in sorted(core) if n in known},
+        names_app={n:sorted(v) for n,v in sorted(says.items())},
+        app_takes={n:sorted(o for o in needs[n] if not o.startswith("apps") ) for n in sorted(known) if n.startswith("apps.") and part(n) != "kit"},
+        names_feature={n:sorted({part(o) for o in needs[n] if o.startswith("features.") and part(o) != part(n)}) for n in sorted(known)},
+        circle=circle(needs),
+        hidden=hidden)
+
+
+def tidy(found):
+    return {k:{n:v for n,v in rows.items() if v} if isinstance(rows,dict) else rows for k,rows in found.items()}
+
+
+def said():
+    return json.loads(LIST.read_text(encoding="utf-8"))
+
+
+def declared(root=HERE):
+    """What a feature says in its manifest that it needs from other features."""
+    return {p.parent.name:set(json.loads(p.read_text(encoding="utf-8")).get("needs",())) for p in root.glob("features/*/manifest.json")}
+
+
+WAY = dict(
+    core_needs="The core does not know a feature. Use an extension point, or give the core what it needs in a core file.",
+    names_app="Nobody outside of apps/ names a single app. Ask the registry for what an app can do.",
+    app_takes="An app takes from the core only what apps/kit.py offers.")
+
+
+def grown(now, old, needs):
+    """What is new, as sentences for the person who made it."""
+    problems = [f"{n}.py is new beside the core. A new function is a folder in features/, a tool is a folder in apps/." for n in now["loose"] if n not in old["loose"]]
+    for kind,way in WAY.items():
+        problems += [f"{n.replace('.','/')} now has “{o}”. {way}" for n,row in now[kind].items() for o in row if o not in old[kind].get(n,())]
+    problems += [f"{n.replace('.','/')} uses the feature “{o}”. "+("Name it under “needs” in the manifest." if n.startswith("features.") else "Only features may use each other.")
+                 for n,row in now["names_feature"].items() for o in row if not (n.startswith("features.") and o in needs.get(n.split(".")[1],()))]
+    if now["circle"] > old["circle"]:
+        problems.append(f"The circle in which each file needs all others grew from {old['circle']} to {now['circle']} files.")
+    if now["hidden"] > old["hidden"]:
+        problems.append(f"There are {now['hidden']} imports hidden inside of a function, before it were {old['hidden']}. An import stands at the top of a file.")
+    return problems
+
+
+def done(now, old):
+    """What stands on the list and is not true any more."""
+    return [f"loose: {n}" for n in old["loose"] if n not in now["loose"]]+[f"{kind}: {n} {o}" for kind in WAY for n,row in old[kind].items() for o in row if o not in now[kind].get(n,())]
+
+
+class Borders(unittest.TestCase):
+    def setUp(self):
+        self.old = said()
+        self.now = tidy(measure(self.old["core"]))
+
+    def test_nothing_new_crosses_a_border(self):
+        if wrong := grown(self.now,self.old,declared()):
+            self.fail("\n".join(["",*wrong]))
+
+    def test_the_list_only_holds_what_is_true(self):
+        if over := done(self.now,self.old):
+            self.fail("\n".join(["","This is done. Run “python3 test_borders.py write” to take it off the list.",*over]))
+
+    def test_every_file_of_the_core_is_there(self):
+        self.assertEqual([n for n in self.old["core"] if n not in files()],[])
+
+
+class Rules(unittest.TestCase):
+    """The same rules on a small invented program, so that a mistake in this file is seen too."""
+    START = {"apps/dome/manifest.json":"{}","apps/dome/__init__.py":"","apps/__init__.py":"","apps/kit.py":"","stars.py":""}
+
+    def small(self, text):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name,body in {**self.START,**text}.items():
+            path = Path(folder.name)/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(body,encoding="utf-8")
+        return Path(folder.name)
+
+    def found(self, text, core=("stars",)):
+        old, root = tidy(measure(core,self.small({}))), self.small(text)
+        return grown(tidy(measure(core,root)),old,declared(root))
+
+    def test_each_border(self):
+        self.assertEqual(self.found({}),[])
+        for says,text in {"“moon”. The core":{"moon.py":"","stars.py":"import moon"},
+                          "“dome”. Nobody":{"stars.py":"KEY = 'dome'"},
+                          "stars now has “dome”":{"stars.py":"def f():\n    from apps import dome"},
+                          "An app takes":{"apps/dome/__init__.py":"import stars"},
+                          "Only features may":{"stars.py":"from features import comet","features/comet/__init__.py":""},
+                          "moon.py is new":{"moon.py":""}}.items():
+            with self.subTest(says):
+                self.assertTrue(any(says in p for p in self.found(text)),self.found(text))
+
+    def test_a_feature_names_what_it_needs(self):
+        text = {"features/__init__.py":"","features/tail/__init__.py":"","features/comet/__init__.py":"from features import tail"}
+        self.assertEqual(self.found(text),["features/comet uses the feature “tail”. Name it under “needs” in the manifest."])
+        self.assertEqual(self.found({**text,"features/comet/manifest.json":'{"needs":["tail"]}'}),[])
+
+    def test_circle(self):
+        self.assertEqual(circle(dict(a={"b"},b={"c"},c={"a"},d={"a"})),3)
+        self.assertEqual(circle(dict(a={"b"},b=set())),0)
+
+
+def write():
+    old = said()
+    now = tidy(measure(old["core"]))
+    if wrong := grown(now,old,declared()):
+        sys.exit("\n".join(["Nothing was written.",*wrong]))
+    now.pop("names_feature")
+    lines = json.dumps(dict(core=sorted(old["core"]),**now),indent=1,ensure_ascii=False)
+    LIST.write_text(lines+"\n",encoding="utf-8")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["write"]:
+        write()
+    if sys.argv[1:] in ([],["write"]):
+        now = tidy(measure(said()["core"]))
+        for what,number in (("Files of the program",len(files())),("in the largest circle",now["circle"]),("beside the core, not in a folder yet",len(now["loose"])),
+                            ("places where the core needs a feature",sum(map(len,now["core_needs"].values()))),("places outside of apps/ that name an app",sum(map(len,now["names_app"].values()))),
+                            ("things an app takes from the core past the kit",sum(map(len,now["app_takes"].values()))),("imports hidden inside of a function",now["hidden"])):
+            print(f"{number:5}  {what}")
+    else:
+        unittest.main()

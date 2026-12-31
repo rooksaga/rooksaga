@@ -33,6 +33,41 @@ An observation is a distinct JSON snapshot. Reordered keys deduplicate. A return
 
 Host provisioning is external. Keep credentials, deployment addresses and private inventory out of Git. No service desk integration. An incident has a record of its own (see “What does not work”). Problem, change and conversational intake remain later modules. Licensing is undecided.
 
+## A small core
+
+Rooksaga is one program with one database, because one person has to run it at home. Inside it has three rings, and every
+arrow points to the core:
+
+```mermaid
+flowchart LR
+  doors["Doors<br>web page, assistants"] --> core["Core<br>records, gate, rights, decisions, history"]
+  features["Features<br>what somebody can do with it"] -->|extension points| core
+  apps["Apps<br>what connects a tool"] -->|app kit| core
+```
+
+- **The core never names a feature or an app.** It asks who has something to say, and works if nobody has.
+- **An app is a folder in `apps/`.** It takes from the core only what `apps/kit.py` offers. The core finds it by what its
+  manifest says that it can do, such as `logs.read`. [apps/README.md](apps/README.md) is the contract.
+- **A feature is a folder in `features/`** with its program, its manifest, its page script and everything else that belongs only
+  to it. It may use the core. What it needs from another feature stands under `needs` in its manifest.
+- **The proof is the folder.** Without the folder of a feature that no other one needs, Rooksaga starts and all the rest works.
+
+A feature plugs in at extension points. Its manifest lists them under `extends`, and `__init__.py` has the function of that
+point. The start fails if one of the two is missing. `extensions.py` finds the features and asks them:
+
+| Point | Function | What it is for |
+| --- | --- | --- |
+| `addresses` | `register(app, identity, connect)` | Its addresses. Those that an editor may use to change something stand in the manifest under `editors` |
+| `background` | `tick(connect)` | Work that goes on by itself, asked for once a minute |
+| `assistant` | `for_assistant(db, tenant, state, ref)` | What an assistant learns about a CI. The answer stands under the word in `answers` of the manifest |
+| `map` | `counts(db, tenant)` | One number for each CI on the map |
+
+A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
+in the log, and the answer of the core is given. Work on the database is undone for that feature alone.
+
+`test_borders.py` holds these rules. `borders.json` lists what still crosses a border from the time before. That list may only
+get shorter: a change that adds something fails and says what to do instead. `python3 test_borders.py` shows the numbers.
+
 ## Decisions to carry between sessions
 
 Read [the vision](VISION.md) for the outcome these choices serve. The demo

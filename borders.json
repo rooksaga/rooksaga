@@ -1,0 +1,466 @@
+{
+ "core": [
+  "articles",
+  "attributes",
+  "auth",
+  "autopilot",
+  "bring_back",
+  "cards",
+  "care",
+  "clock",
+  "discovery",
+  "door",
+  "dots",
+  "duties",
+  "editing",
+  "emergency",
+  "evidence",
+  "findings",
+  "first_page",
+  "first_provider",
+  "groups",
+  "hours",
+  "impact",
+  "integrations",
+  "inventory",
+  "libraries",
+  "live",
+  "local_accounts",
+  "locations",
+  "migrate",
+  "named",
+  "oidc_plugin",
+  "own_keys",
+  "parts",
+  "people",
+  "planned",
+  "policy",
+  "proposals",
+  "providers",
+  "reach",
+  "reading",
+  "reconcile",
+  "refused",
+  "runs",
+  "schedule",
+  "sessions",
+  "settings",
+  "several",
+  "shared_graph",
+  "sign_in_check",
+  "tasks",
+  "usage",
+  "vault",
+  "veil",
+  "websites",
+  "wiring",
+  "words",
+  "written"
+ ],
+ "loose": [
+  "advice",
+  "agent_read",
+  "agents",
+  "alerts",
+  "amend",
+  "api",
+  "applications",
+  "assign",
+  "backups",
+  "catalogue",
+  "ci_page",
+  "compared",
+  "components",
+  "connecting",
+  "containers",
+  "contracts",
+  "copied",
+  "copies",
+  "doubles",
+  "ends",
+  "entitled",
+  "exchange",
+  "feedback",
+  "find",
+  "follow",
+  "handover",
+  "incidents",
+  "inside",
+  "installed",
+  "interview",
+  "keeping",
+  "known_accounts",
+  "leaving",
+  "lessons",
+  "logs",
+  "look",
+  "lookup",
+  "mayuse",
+  "mcp_server",
+  "mentions",
+  "move",
+  "mypage",
+  "need",
+  "networks",
+  "nightly",
+  "noted",
+  "offerings",
+  "offers",
+  "operate",
+  "outages",
+  "overview",
+  "own_report",
+  "owned",
+  "personal",
+  "public_names",
+  "purpose",
+  "quality",
+  "questions",
+  "ranks",
+  "redundancy",
+  "rescue",
+  "restart",
+  "rules",
+  "said",
+  "signins",
+  "starter",
+  "storage",
+  "subscribed",
+  "successor",
+  "talk",
+  "targets",
+  "together",
+  "told",
+  "used",
+  "versions",
+  "ways"
+ ],
+ "core_needs": {
+  "articles": [
+   "move",
+   "told"
+  ],
+  "auth": [
+   "mypage"
+  ],
+  "bring_back": [
+   "rescue"
+  ],
+  "cards": [
+   "leaving",
+   "mentions",
+   "offers"
+  ],
+  "dots": [
+   "applications",
+   "doubles",
+   "inside",
+   "own_report",
+   "signins",
+   "subscribed",
+   "versions"
+  ],
+  "duties": [
+   "agents",
+   "assign",
+   "handover",
+   "owned"
+  ],
+  "first_page": [
+   "known_accounts"
+  ],
+  "first_provider": [
+   "personal"
+  ],
+  "groups": [
+   "agents"
+  ],
+  "impact": [
+   "applications",
+   "offerings",
+   "outages",
+   "owned",
+   "public_names",
+   "quality",
+   "redundancy"
+  ],
+  "integrations": [
+   "operate"
+  ],
+  "inventory": [
+   "applications",
+   "ci_page",
+   "components",
+   "ends",
+   "leaving",
+   "offers",
+   "quality",
+   "questions",
+   "redundancy"
+  ],
+  "libraries": [
+   "quality"
+  ],
+  "live": [
+   "agent_read",
+   "inside",
+   "offerings",
+   "overview",
+   "storage"
+  ],
+  "locations": [
+   "together"
+  ],
+  "migrate": [
+   "copies"
+  ],
+  "oidc_plugin": [
+   "connecting",
+   "entitled",
+   "personal"
+  ],
+  "people": [
+   "agents",
+   "entitled",
+   "known_accounts",
+   "owned",
+   "personal"
+  ],
+  "planned": [
+   "entitled"
+  ],
+  "proposals": [
+   "advice",
+   "amend",
+   "applications",
+   "contracts",
+   "feedback",
+   "handover",
+   "leaving",
+   "mayuse",
+   "mcp_server",
+   "owned",
+   "personal",
+   "quality",
+   "redundancy",
+   "rules",
+   "together"
+  ],
+  "reading": [
+   "agent_read",
+   "move"
+  ],
+  "schedule": [
+   "alerts",
+   "applications",
+   "catalogue",
+   "components",
+   "containers",
+   "copied",
+   "ends",
+   "entitled",
+   "known_accounts",
+   "nightly",
+   "outages",
+   "public_names",
+   "signins",
+   "subscribed",
+   "used"
+  ],
+  "settings": [
+   "rescue"
+  ],
+  "several": [
+   "copied",
+   "entitled",
+   "signins",
+   "subscribed"
+  ],
+  "shared_graph": [
+   "entitled"
+  ],
+  "tasks": [
+   "alerts",
+   "applications",
+   "assign",
+   "backups",
+   "doubles",
+   "feedback",
+   "handover",
+   "incidents",
+   "interview",
+   "known_accounts",
+   "lessons",
+   "lookup",
+   "nightly",
+   "offerings",
+   "owned",
+   "questions",
+   "subscribed",
+   "successor"
+  ],
+  "written": [
+   "mentions",
+   "owned"
+  ]
+ },
+ "names_app": {
+  "agents": [
+   "mcp"
+  ],
+  "api": [
+   "openrouter"
+  ],
+  "applications": [
+   "appversions",
+   "openrouter"
+  ],
+  "articles": [
+   "openrouter"
+  ],
+  "autopilot": [
+   "node64"
+  ],
+  "catalogue": [
+   "devicecatalogue"
+  ],
+  "compared": [
+   "ansible"
+  ],
+  "components": [
+   "ansible",
+   "openrouter"
+  ],
+  "containers": [
+   "appversions"
+  ],
+  "discovery": [
+   "node64"
+  ],
+  "ends": [
+   "endoflife"
+  ],
+  "findings": [
+   "node64"
+  ],
+  "follow": [
+   "openrouter"
+  ],
+  "integrations": [
+   "ansible",
+   "loki",
+   "node64",
+   "openrouter"
+  ],
+  "inventory": [
+   "ansible",
+   "node64",
+   "openrouter",
+   "proxmox",
+   "unifi"
+  ],
+  "live": [
+   "loki"
+  ],
+  "logs": [
+   "loki",
+   "openrouter"
+  ],
+  "mentions": [
+   "openrouter"
+  ],
+  "operate": [
+   "node64"
+  ],
+  "personal": [
+   "mcp"
+  ],
+  "providers": [
+   "adguard",
+   "ansible",
+   "node64",
+   "npm",
+   "pihole",
+   "proxmox",
+   "snmp",
+   "traefik",
+   "unifi",
+   "uptimekuma"
+  ],
+  "public_names": [
+   "publicnames"
+  ],
+  "purpose": [
+   "openrouter"
+  ],
+  "ranks": [
+   "node64"
+  ],
+  "schedule": [
+   "node64"
+  ],
+  "talk": [
+   "openrouter"
+  ],
+  "used": [
+   "openrouter"
+  ],
+  "versions": [
+   "ansible"
+  ],
+  "wiring": [
+   "unifi"
+  ]
+ },
+ "app_takes": {
+  "apps.ansible": [
+   "attributes",
+   "discovery",
+   "vault"
+  ],
+  "apps.loki": [
+   "live",
+   "reconcile"
+  ],
+  "apps.node64": [
+   "discovery",
+   "live",
+   "reconcile",
+   "storage",
+   "vault"
+  ],
+  "apps.openrouter": [
+   "vault"
+  ],
+  "apps.proxmox": [
+   "attributes",
+   "discovery",
+   "live",
+   "reconcile"
+  ],
+  "apps.saved": [
+   "vault"
+  ],
+  "apps.snmp": [
+   "attributes",
+   "discovery",
+   "live"
+  ],
+  "apps.unifi": [
+   "attributes",
+   "discovery",
+   "live",
+   "reconcile"
+  ],
+  "apps.uptimekuma": [
+   "live",
+   "reconcile"
+  ],
+  "apps.web": [
+   "attributes",
+   "discovery"
+  ]
+ },
+ "circle": 127,
+ "hidden": 1009
+}
