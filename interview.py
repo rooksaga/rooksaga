@@ -85,11 +85,15 @@ def text_for(r, state):
     return r["text"] if len(rest) == len(r["scope"]) else r["text"]+" Still open: "+name(rest)+"."
 
 
-def responsible(r, finder):
-    """Whom a question goes to: the one it was passed to, otherwise whoever looks after the item."""
+def passed(r):
+    """Whom a question was passed to, and why it is theirs."""
     if r["scope"] and r["party"]:
         return r["party"], "It was passed on to you"
-    return finder.item(r["item"])
+
+
+def responsible(r, finder):
+    """Whom a question goes to: the one it was passed to, otherwise whoever looks after the item."""
+    return passed(r) or finder.item(r["item"])
 
 
 def mine(db, user, rows, finder, entries):
@@ -140,9 +144,9 @@ def context(db, tenant):
 
 def listed(db, user):
     """For the page and for the own assistant: what waits for this person, and what became of their own questions."""
-    from questions import waiting
+    from questions import open_ones
     state, finder, entries, rows = context(db,user.tenant)
-    wait = waiting(rows,state)
+    wait = open_ones(rows,state)
     own = mine(db,user,wait,finder,entries)
     asked = [view(r,state,user,own.get(str(r["id"])),entries) for r in wait if str(r["id"]) in own or manager(user) and not offered(r)]
     sent = [view(r,state,user,own.get(str(r["id"])),entries) for r in reversed(rows) if r["asked_by"] == user.subject and r["state"] != "withdrawn" and not offered(r)][:20]
@@ -227,7 +231,7 @@ OFFERED = "What should be known about this?"
 
 def offer(connect, user, via, item, said, covers, where=""):
     """Something nobody asked for. It waits as a draft in the tasks of the person, and only they can save it."""
-    from questions import lock, waiting
+    from questions import lock, open_ones
     said = said.strip()
     if not said or len(said) > 2000 or "\0" in said:
         refuse(422,"Write down what the person said, at most 2000 characters.")
@@ -240,7 +244,7 @@ def offer(connect, user, via, item, said, covers, where=""):
         scope, me = scope_of(state,item,covers), people.person_of(db,user)
         if not me:
             refuse(403,"The sign-in of your person is not connected to a user record yet. An administrator does this on the People page.")
-        own = [r for r in waiting(rows,state) if r["asked_by"] == user.subject and offered(r)]
+        own = [r for r in open_ones(rows,state) if r["asked_by"] == user.subject and offered(r)]
         # The same words twice, for example after a lost answer, are one thing.
         again = next((r for r in own if r["item"] == item and r["scope"] == scope and (draft_of(r,user) or {}).get("said") == said),None)
         if again:
@@ -296,7 +300,7 @@ def scope_of(state, item, parts):
 
 
 def register_interview(app, identity, connect):
-    from questions import lock, waiting
+    from questions import lock, open_ones
 
     def writer(user=Depends(identity)):
         if role(user) in ("reader","guest"):
@@ -330,8 +334,8 @@ def register_interview(app, identity, connect):
                 if not edge or not edge["active"] or a.item not in (edge["subject"],edge["target"]):
                     refuse(422,"Choose a current connection of this CI.")
                 about.append(dict(kind="relation",ref=a.relation,revision=edge["revision"]))
-            mine_open = [r for r in waiting(rows,state) if r["asked_by"] == user.subject]
-            if any(r["item"] == a.item and plain(r["text"]) == plain(a.text) for r in waiting(rows,state)):
+            mine_open = [r for r in open_ones(rows,state) if r["asked_by"] == user.subject]
+            if any(r["item"] == a.item and plain(r["text"]) == plain(a.text) for r in open_ones(rows,state)):
                 refuse(409,"This was asked already and is still open.")
             if len(mine_open) >= MOST_ASKED:
                 refuse(429,f"{MOST_ASKED} of your questions wait already. Wait for an answer, or take one back.")

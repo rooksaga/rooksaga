@@ -16,7 +16,9 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+import clock
 import people
+from duties import finder_of
 from rights import manager, role
 from responsible import members
 from impact import impact
@@ -110,7 +112,6 @@ class Desk:
     def __init__(self, db, tenant, user=None, agent="", finder=None):
         import questions
         from agents import active_agents
-        from duties import finder_of
         self.db, self.tenant, self.finder = db, tenant, finder or finder_of(db,tenant)
         self.user, self.agent, self.known = user, agent, {}
         self.state, self.entries, self.agents = self.finder.state, self.finder.entries, active_agents(db,tenant)
@@ -411,18 +412,20 @@ def step(connect, tenant, user, key, s, via="", agent=""):
         return dict(saved=True)
 
 
-def waiting(db, tenant, finder):
-    """Open records as tasks: for who has it now, and for who has to answer. Yields what task() in tasks.py needs."""
+def waiting(db, tenant, state):
+    """Open records as tasks: for who has it now, and for who has to answer."""
     rows = [r for r in read(db,tenant) if not r["closed"]]
     if not rows:
         return
-    desk = Desk(db,tenant,finder=finder)
+    # Working out who repairs what costs time, so only with an open record.
+    desk = Desk(db,tenant,finder=finder_of(db,tenant,state))
     for r in rows:
         has, key, title = desk.has(r), "incident:"+str(r["id"]), r["said"].split("\n")[0][:120]
         party, why = desk.repairs(r)
         rank, item = desk.priority(r)["value"], about(r) if about(r) in desk.state["item"] else None
         def one(more, ask, party, why):
-            return dict(key=key+more,version=r["last"],title=title,ask=ask,since=r["recorded_at"],party=party,why=why,item=item,record=str(r["id"]),priority=rank)
+            return dict(key=key+more,version=r["last"],title=title,ask=ask,since=clock.day_of(r["recorded_at"]),party=party,why=why,item=item,priority=rank,
+                        more=dict(record=str(r["id"])))
         silent = desk.now-r["moved"] > SILENT
         if has["waits"]:
             for account in dict.fromkeys(r["reporters"]):
