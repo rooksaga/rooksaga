@@ -130,6 +130,12 @@ def open_pairs(db, tenant, state):
     return pairs(state,kept(db,tenant),db.execute("SELECT one,other,reason,program FROM same_hint WHERE tenant=%s ORDER BY id",(tenant,)).fetchall())
 
 
+def waiting(db, tenant, state):
+    if n := len(open_pairs(db,tenant,state)):
+        yield dict(key="same:twice",version=n,title="Written down twice?",why="Records that may be the same have no owner yet",count=n,page="Identity review",administrators=True,
+                   ask=f"{n} {'pair of CIs looks' if n == 1 else 'pairs of CIs look'} like the same thing. Join them, or say that both are needed.")
+
+
 def point(connect, tenant, person, program, a, b, reason):
     """An assistant points out that two CIs are the same. It is held to the limits of the rules, and a person decides on the page."""
     reason = reason.strip()

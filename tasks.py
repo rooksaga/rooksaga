@@ -4,6 +4,7 @@ Only what people did with a task is stored. A task alone gives no right (duties.
 closest recorded responsibility wins (responsible.py). Without one, the rules in assign.py say who it is, or the administrators get it."""
 from contextlib import contextmanager
 from datetime import date, timedelta
+from functools import partial
 from hashlib import sha256
 import logging
 from typing import Literal
@@ -28,20 +29,16 @@ import offerings
 import editing
 import extensions
 import handover
-import lessons
 import libraries
-import lookup
-import nightly
 import people
 import proposals
 import interview
 import questions
 import schedule
-import subscribed
 from rights import role
 from care import STATES
 from assign import fallback
-from duties import Rights, finder_of, held
+from duties import Rights, finder_of
 from responsible import NOBODY, members, signed_in
 from appstate import current
 from rights import full, manager
@@ -50,6 +47,19 @@ from providers import LABELS
 
 log = logging.getLogger("rooksaga.tasks")
 UNOPENED = timedelta(days=14)
+# What has no folder of its own yet brings its tasks here. A feature does the same in its folder, and both give the same form.
+PARTS = []
+
+
+def bring(name, kind, waits, *begins):
+    """A part: its name on the page, the kind of its tasks, the function that says what waits, and how the keys of its tasks begin."""
+    PARTS.append((name,kind,waits,lambda key:key.startswith(begins)))
+
+
+def parts():
+    for key,module in extensions.having("tasks"):
+        yield extensions.manifests()[key]["name"], key, module.waiting, partial(extensions.owns,key)
+    yield from PARTS
 
 
 def found(db, tenant, user):
@@ -134,7 +144,7 @@ def found(db, tenant, user):
                               "once":(" is only read when somebody asks for it","What changed there since the last reading is not known here. Should Rooksaga look by itself from now on? Reading changes nothing."),
                               "stopped":(" is not read by itself any more","Its connection or a mapping changed, so the regular reading stopped. Read it once, and it goes on. Reading changes nothing.")}[quiet["why"]]
                 task("source:"+s["provider"]+":"+s["connection"],quiet["mark"],"source",name+title,ask,
-                     clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,
+                     clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,full=True,
                      source=dict(at,name=name,new=new,minutes=quiet["minutes"]))
             made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"],[m["ref"] for m in s["missing"]]) if s["findings"] else {}
             fresh, known, called = [], {}, {}
@@ -195,7 +205,7 @@ def found(db, tenant, user):
         for o in owned.waiting(db,tenant,today):
             task("owned:"+o["record"],o["revision"],"owned",o["name"],o["what"]+" · "+o["on"].isoformat()+". "+o["todo"],o["on"] if o["on"] <= today else today,
                  o["party"],finder.name(o["party"])+" is responsible for it" if members(entries,o["party"]) else "Nobody is recorded as responsible",
-                 len(o["services"]),overdue=o["on"] < today,page="Assets" if o["type"] == "asset" else "Contracts",record=o["record"],goes_on=o["goes_on"],revision=o["revision"])
+                 len(o["services"]),overdue=o["on"] < today,page="Assets" if o["type"] == "asset" else "Contracts",record=o["record"],goes_on=o["goes_on"],revision=o["revision"],full=True)
 
     with part("Feedback"):
         accounts = people.links(db,tenant)
@@ -249,22 +259,7 @@ def found(db, tenant, user):
             task("care:"+str(r["id"]),1,"care"," and ".join(names) if len(names) < 3 else f"{names[0]} and {len(names)-1} more",
                  (f"You told your assistant that you {do} {them}. Is that right?" if r["person"] == r["party"] else f"{handover.name(entries,r['person'])} asks: will you {do} {them}?")+f" {gets} {them}.",
                  clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=n) for i,n in items.items()] if r["duty"] != "library" else [],
-                 care=str(r["id"]),yes=f"Yes, I {do} {them}")
-
-    with part("Rooksaga library"):
-        old = lessons.outdated(db,tenant)
-        if old:
-            party = next((g for g in sorted(lessons.editors(entries)[0]) if members(entries,g)),None)
-            for l in old:
-                task("lesson:"+l["lesson"],l["original"]+lessons.mark(lessons.KNOWN[l["lesson"]])[:12],"lesson",l["title"],"An update of Rooksaga changed the original of this lesson. Compare it with your version.",
-                     today,party,finder.name(party)+" keeps your versions of the Rooksaga library" if party else "Nobody is in the group for the Rooksaga library",page="Knowledge",lesson=l["lesson"])
-
-    with part("Updates of devices"):
-        answers = lookup.ready(lookup.for_people(db,tenant)[0])
-        if answers:
-            n = len(answers)
-            task("lookup",max(r["seen"] for r in answers),"lookup","How long devices get updates",f"An assistant found {'an answer' if n == 1 else f'{n} answers'}. One look each is enough.",
-                 clock.day_of(min(r["since"] for r in answers)),None,"Only an administrator changes assets",count=n,page="Assets")
+                 care=str(r["id"]),yes=f"Yes, I {do} {them}",full=True)
 
     with part("Backups"):
         copies = backups.Backups(db,tenant,state)
@@ -272,21 +267,17 @@ def found(db, tenant, user):
             party, why = finder.facts(item) if item else (None,"Nobody said which CI holds the backups")
             task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
 
-    for feature,module in extensions.having("tasks"):
-        with part(extensions.manifests()[feature]["name"]):
-            for a in module.waiting(db,tenant,state):
-                # So no feature can take over the task of somebody else, with what was done to it.
-                if not extensions.owns(feature,a["key"]):
-                    log.warning("A task of the feature %s is left out: its key does not begin with that name.",feature)
+    for name,kind,waits,owns in parts():
+        with part(name):
+            for a in waits(db,tenant,state):
+                # So nobody can take over the task of somebody else, with what was done to it.
+                if not owns(a["key"]):
+                    log.warning("A task of the part “%s” is left out: its key does not begin as agreed.",name)
                     continue
-                party, why = finder.facts(a["item"]) if a.get("item") else (None,a.get("why",NOBODY))
-                task(a["key"],a["version"],a.get("kind",feature),a["title"],a["ask"],a.get("since"),party,why,len(finder.affected(a["item"])) if a.get("item") else 0,
-                     **{k:a[k] for k in ("item","count","page","administrators") if k in a})
-
-    with part("Mail domains"):
-        for m in subscribed.waiting(db,tenant,state):
-            party, why = (m["party"],finder.name(m["party"])+" is responsible for its contract") if members(entries,m["party"]) else finder.facts(m["item"]) if m["item"] else (None,"Nobody is recorded as responsible")
-            task(m["key"],m["version"],"mail",m["title"],m["ask"],clock.day_of(m["since"]),party,why,len(finder.affected(m["item"])) if m["item"] else 0,item=m["item"],record=m["contract"],source=m["source"])
+                item, party = a.get("item"), a.get("party")
+                party, why = (party,finder.name(party)+" "+a["because"]) if members(entries,party) else finder.facts(item) if item else (None,a.get("why",NOBODY))
+                task(a["key"],a["version"],a.get("kind",kind),a["title"],a["ask"],a.get("since"),party,why,a.get("weight",len(finder.affected(item)) if item else 0),
+                     **a.get("more",{}) | {k:a[k] for k in ("item","count","page","overdue","administrators","full") if k in a})
 
     with part("Incidents"):
         for i in incidents.waiting(db,tenant,finder):
@@ -308,22 +299,14 @@ def found(db, tenant, user):
             near = [t["item"],*(a["item"] for a in finder.affected(t["item"]))] if soon and t.get("item") in state["item"] else []
             t["urgent"] = max((soon.get(i,0) for i in near),default=0)
 
-    with part("Backup of Rooksaga"):
-        for key,version,title,ask,since in nightly.open_tasks(db,tenant,state):
-            task(key,version,"backup",title,ask,clock.day_of(since),None,"Only an administrator sees the backups",overdue=True,page="Backup",administrators=True)
-
     with part("Duplicates"):
         pairs = [p for p in collisions(db,tenant) if not p["history"] or p["history"][-1]["outcome"] == "undo"]
         graph = project(db,tenant,review=True)
-        from doubles import open_pairs as doubles
-        if twins := len(doubles(db,tenant,state)):
-            task("same:twice",twins,"identity","Written down twice?",f"{twins} {'pair of CIs looks' if twins == 1 else 'pairs of CIs look'} like the same thing. Join them, or say that both are needed.",
-                 None,None,"Records that may be the same have no owner yet",count=twins,page="Identity review",administrators=True)
         for key,n,page in (("same:evidence",len(pairs),"Identity review"),("same:graph",len(graph["candidates"]),"Graph")):
             if n:
                 task(key,n,"identity","Possible duplicates",(f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?" if key == "same:evidence" else
                      f"{n} {'pair' if n == 1 else 'pairs'} of people, teams or accounts {'has' if n == 1 else 'have'} the same name. Is it the same one?"),
-                     None,None,"Records that may be the same have no owner yet",count=n,page=page)
+                     None,None,"Records that may be the same have no owner yet",count=n,page=page,full=True)
 
     with part("Sign-ins"):
         open_accounts = [r for r in people.links(db,tenant).values() if r["state"] == "waiting"]
@@ -332,15 +315,7 @@ def found(db, tenant, user):
             task("sign-ins",n,"sign-in","Sign-ins without a person",
                  f"{n} {'person has' if n == 1 else 'people have'} signed in and must be connected to a user record.",
                  clock.day_of(min(r["recorded_at"] for r in open_accounts)),None,"Only an administrator can connect a sign-in",
-                 count=n,page="People",administrators=True)
-        from known_accounts import away
-        for person,how in away(db,tenant).items():
-            if entries.get(person,{}).get("active"):
-                n = held(db,tenant)[person]
-                task("away:"+person,how,"sign-in",entries[person]["name"],
-                     f"The account at the access provider {'is switched off' if how == 'off' else 'is not there any more'}. Nothing was changed here. "+
-                     (f"{'One thing' if n == 1 else f'{n} things'} here still {'has' if n == 1 else 'have'} this person as responsible. Choose somebody else first, then make the user inactive." if n else "If this person has left, make the user inactive here too."),
-                     None,None,"Only an administrator decides about users",n,page="People",administrators=True)
+                 count=n,page="People",administrators=True,full=True)
 
     return result, entries, today, missing
 
@@ -383,10 +358,6 @@ def deliver(db, tenant, tasks, entries, today):
     handover.apply(tasks,handover.read(db,tenant),entries,linked,backup)
 
 
-# Kinds and lists of tasks that only an administrator can do. Who is responsible for one still gets it.
-FULL = {"backup","source","sign-in","lookup","owned","lesson","care","same:evidence","same:graph"}
-
-
 def waiting(db, user):
     """Tasks this person may see, their own first. Whoever keeps the records also sees those of others.
     Then the person, and the names of the parts that could not be read: the list says nothing about those."""
@@ -397,7 +368,7 @@ def waiting(db, user):
     result = []
     for t in tasks:
         # An editor does not get what can only be done on a page for administrators, or with a price in sight.
-        boss = keeps and (full(user) or not (t["kind"] in FULL or t["key"] in FULL or t.get("full")))
+        boss = keeps and (full(user) or not t.get("full"))
         own = mine in t["people"] or t["admins"] and boss
         asked = mine in t["offered"] and not own
         own = own or asked

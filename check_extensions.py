@@ -80,7 +80,7 @@ with patch.object(extensions,"having",lambda point:[("comet",comet)] if point ==
     r = TestClient(app).get("/tasks",auth=("guide",login))
 assert r.status_code == 200, r.text[:300]
 assert [(t["key"],t["kind"],t["title"]) for t in r.json()["tasks"] if t["kind"] == "comet"] == [("comet:one","comet","Comet seen")]
-assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["A task of the feature comet is left out: its key does not begin with that name."]
+assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["A task of the part “"+GOOD["name"]+"” is left out: its key does not begin as agreed."]
 # One that breaks is named under the name that people know, and the page goes on.
 with patch.object(extensions,"having",lambda point:[("comet",type("",(),dict(waiting=staticmethod(lambda db,*_:db.execute("SELECT secret FROM no_such_table")))))] if point == "tasks" else []), patch.object(extensions,"manifests",lambda:dict(comet=GOOD)), patch.object(tasks.log,"warning") as warned:
     r = TestClient(app).get("/tasks",auth=("guide",login))

@@ -214,6 +214,12 @@ def open_tasks(db, tenant, state, now=None):
     return result
 
 
+def waiting(db, tenant, state):
+    for key,version,title,ask,since in open_tasks(db,tenant,state):
+        yield dict(key=key,version=version,title=title,ask=ask,since=clock.day_of(since),why="Only an administrator sees the backups",overdue=True,
+                   page="Backup",administrators=True,full=True)
+
+
 class Wanted(BaseModel):
     model_config = ConfigDict(extra="forbid",strict=True)
     kind: Literal["smb","nfs"]

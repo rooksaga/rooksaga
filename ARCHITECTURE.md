@@ -67,6 +67,21 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 | `tasks` | `waiting(db, tenant, state)` | What waits for a person because of it. The core decides who gets it. If it fails, the page names it by its `name` as missing, because a list that is not complete must not look as if all was done. The key begins with the id of the feature. A task that is older than the folder keeps its name, under `old_tasks` in the manifest |
 | `missing` | `still_missing(db, tenant, state, ref)` | What only a person can say about a CI, as lines for its page. A line takes the place of the one of the core with the same `what` |
 
+What waits is one row for each task, in the same form for everybody. The part says what it knows, and the core decides who sees it:
+
+| Field | What it says |
+| --- | --- |
+| `key`, `version` | Which task it is, and which state of it. What somebody put aside or took over hangs on both, so a new version asks again |
+| `title`, `ask`, `since` | What it is about, what to do, and the day it began |
+| `party`, `because` | A person or a group that was named for exactly this, and the rest of the sentence that says why, such as “is responsible for its contract” |
+| `item` | The CI. Without a `party` with somebody in it, those who know its facts are asked |
+| `why` | The reason to show if nobody is found. Then the administrators get it |
+| `administrators`, `full` | Only administrators are asked. Only an administrator can do it, so an editor does not see it among the tasks of others |
+| `overdue`, `count`, `weight`, `page` | It is late. How many it stands for. How many services it touches, if that is not said by `item`. The page where it is done |
+| `more` | What only the page script of the part needs |
+
+A part without a folder of its own gives the same form. `api.py` names those with `tasks.bring(…)`, and that list only gets shorter.
+
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
 with `ciCards.push({id, title, draw(box, ref)})`, and what stands in the row of its task with `taskKinds.push({id, name, row(row, t, act)})`.
 A list that opens inside of its task is `taskLists[key] = box => …`.

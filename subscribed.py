@@ -191,8 +191,8 @@ def waiting(db, tenant, state):
             if (key,version) in right:
                 continue
             words = what[0] if len(what) == 1 else ", ".join(what[:-1])+" and "+what[-1]
-            yield dict(key=key,version=version,domain=name,since=since,item=used[0] if used else "",contract=contract if contract in contracts else "",party=contracts[contract]["party"] if contract in contracts else None,
-                       source=a["source"],title=f"{name}: {words} {'is' if len(what) == 1 else 'are'} no longer in order",
+            yield dict(key=key,version=version,since=clock.day_of(since),item=used[0] if used else "",party=contracts[contract]["party"] if contract in contracts else None,
+                       because="is responsible for its contract",why="Nobody is recorded as responsible",more=dict(record=contract if contract in contracts else "",source=a["source"]),title=f"{name}: {words} {'is' if len(what) == 1 else 'are'} no longer in order",
                        ask=f"{a['title']} says so. It was in order at an earlier reading. "+" ".join(RECORDS[k][2] for k in RECORDS if k in lost)+
                            " Put it back where the domain is managed. This task goes away with the next daily reading.")
 
