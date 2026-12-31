@@ -14,9 +14,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import autopilot
-import components
+import clock
 import dots
-import extensions
 import findings
 import runs
 from providers import APPS, FIRST, connections
@@ -29,6 +28,8 @@ TICK = 60
 FRESH = timedelta(hours=24)
 WORKER = "schedule"
 log = logging.getLogger("rooksaga.schedule")
+# (name, function): what Rooksaga does by itself. api.py brings it, and every minute each one is asked in this order.
+WORK = []
 
 
 class Schedule(BaseModel):
@@ -130,7 +131,7 @@ def run_due(connect, tenant, provider, connection):
             if outcome != "failed":
                 findings.keep(db,tenant,provider,connection,run_id,outcome,result["rows"],result["plan"],result["moved"])
         if outcome != "failed":
-            components.after_run(connect,tenant,WORKER,provider)
+            runs.follow(connect,tenant,WORKER,provider)
             dots.later(connect,tenant)
         return outcome
 
@@ -170,49 +171,38 @@ def forget(connect):
     return gone
 
 
+def bring(name, work):
+    """Adds work that goes on by itself. It is called once a minute with connect and decides itself whether there is something to do."""
+    if not callable(work) or name in dict(WORK):
+        raise ValueError(f"“{name}” is no function, or it is there already.")
+    WORK.append((name,work))
+
+
+def attempt(name, work, connect):
+    """One that fails is named in the log and never keeps the others from their work."""
+    try:
+        work(connect)
+    except Exception as exc:
+        # Only the type. A message can repeat an address or an answer.
+        log.error("%s failed: %s", name, type(exc).__name__)
+
+
 def worker(connect):
     @asynccontextmanager
     async def lifespan(app):
         stop = threading.Event()
 
         def loop():
-            import applications
-            import catalogue
-            import clock
-            import containers
-            import copied
-            import ends
-            import entitled
-            import known_accounts
-            import nightly
-            import public_names
-            import signins
-            import subscribed
-            import used
-            import vault
-            cleaned = None
+            done = set()
+
+            def once_a_day(connect):
+                if (today := clock.today()) not in done:
+                    forget(connect)
+                    done.add(today)
+
             while not stop.wait(TICK):
-                try:
-                    if cleaned != clock.today():
-                        forget(connect)
-                        cleaned = clock.today()
-                    tick(connect)
-                    ends.tick(connect)
-                    used.tick(connect)
-                    extensions.tick(connect)
-                    public_names.tick(connect)
-                    containers.tick(connect)
-                    copied.tick(connect)
-                    signins.tick(connect)
-                    subscribed.tick(connect)
-                    known_accounts.tick(connect)
-                    entitled.tick(connect)
-                    applications.tick(connect)
-                    catalogue.tick(connect)
-                    vault.tick()
-                    nightly.tick(connect)
-                except Exception as exc:
-                    log.error("Schedule not checked: %s", type(exc).__name__)
+                for name,work in (("Forgetting what is old",once_a_day),*WORK):
+                    attempt(name,work,connect)
 
         threading.Thread(target=loop,daemon=True,name="schedule").start()
         yield

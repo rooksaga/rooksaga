@@ -191,6 +191,13 @@ def suggestion_kinds(root=HERE):
     return kinds
 
 
+def brought(to, root=HERE):
+    """The files whose tick api.py brings, as often as it does."""
+    return [n.value.id for loop in ast.parse(files(root)["api"].read_text(encoding="utf-8")).body
+            if isinstance(loop,ast.For) and any(getattr(n,"attr","") == "bring" and getattr(n.value,"id","") == to for n in ast.walk(loop))
+            for n in ast.walk(loop.iter) if isinstance(n,ast.Attribute) and n.attr == "tick"]
+
+
 def server_kinds(root=HERE):
     """Every kind of task that the server can give. A part says it in api.py, a feature has its ID, and both may name another one for a task."""
     known, kinds = files(root), set()
@@ -213,6 +220,16 @@ def server_kinds(root=HERE):
         if "tasks" in json.loads(path.read_text(encoding="utf-8")).get("extends",()) and not own(trees["features."+path.parent.name]):
             kinds.add(path.parent.name)
     return kinds
+
+
+class Timed(unittest.TestCase):
+    """What goes on by itself is brought to the schedule by api.py, and none of it is forgotten."""
+    def test_every_part_with_a_tick_is_brought_once(self):
+        known = files()
+        having = sorted(name for name,path in known.items() if "." not in name
+                        and any(isinstance(n,ast.FunctionDef) and n.name == "tick" for n in ast.parse(path.read_text(encoding="utf-8")).body))
+        self.assertGreater(len(having),10)
+        self.assertEqual(sorted(brought("schedule")),having,"Each part with a tick needs its line with schedule.bring in api.py, and only one.")
 
 
 class Tasks(unittest.TestCase):

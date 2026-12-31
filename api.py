@@ -10,7 +10,13 @@ import advice
 import amend
 import applications
 import backups
+import catalogue
+import components
+import containers
+import copied
 import doubles
+import ends
+import entitled
 import extensions
 import feedback
 import incidents
@@ -23,12 +29,17 @@ import nightly
 import offerings
 import owned
 import proposals
+import public_names
 import questions
 import redundancy
+import runs
+import schedule
+import signins
 import still
 import subscribed
 import tasks
 import together
+import used
 from auth import install_auth
 from rights import role
 from emergency import PAGE as EMERGENCY
@@ -210,6 +221,13 @@ for kind in (together,locations,amend,mayuse,redundancy):
 proposals.HINTS.append(advice.about)
 proposals.AFTER.append(feedback.follow)
 still.MORE.append(backups.still_uses)
+# What goes on by itself. Every minute each one is asked, in this order, and decides itself whether there is something to do.
+for name,work in (("Reading the sources",schedule.tick),("Ends of support",ends.tick),("Balances",used.tick),("Features",extensions.tick),("Public names",public_names.tick),
+                  ("Containers",containers.tick),("Backups of other machines",copied.tick),("Sign-ins",signins.tick),("Mail domains",subscribed.tick),
+                  ("Accounts",known_accounts.tick),("Who may use a service",entitled.tick),("Applications",applications.tick),
+                  ("Device catalogue",catalogue.tick),("Private files",lambda connect:vault.tick()),("Backup of Rooksaga",nightly.tick)):
+    schedule.bring(name,work)
+runs.AFTER.append(components.after_run)
 register_door(app)
 register_personal(app, identity, connect)
 register_connecting(app, identity, connect)

@@ -185,7 +185,6 @@
   "inventory": [
    "applications",
    "ci_page",
-   "components",
    "ends",
    "leaving",
    "offers",
@@ -221,21 +220,6 @@
    "agent_read",
    "move"
   ],
-  "schedule": [
-   "applications",
-   "catalogue",
-   "components",
-   "containers",
-   "copied",
-   "ends",
-   "entitled",
-   "known_accounts",
-   "nightly",
-   "public_names",
-   "signins",
-   "subscribed",
-   "used"
-  ],
   "settings": [
    "rescue"
   ],
@@ -255,6 +239,6 @@
  },
  "names_app": {},
  "app_takes": {},
- "circle": 93,
- "hidden": 796
+ "circle": 92,
+ "hidden": 782
 }

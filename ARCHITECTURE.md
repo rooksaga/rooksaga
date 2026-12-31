@@ -87,6 +87,10 @@ What waits is one row for each task, in the same form for everybody. The part sa
 
 A part without a folder of its own gives the same form. `api.py` names those with `tasks.bring(…)`, and that list only gets shorter. In the same place a part can say what still uses a CI (`still.MORE`).
 
+What goes on by itself, `api.py` brings with `schedule.bring(name, tick)`. Every minute each one is asked, one after the other in the order of that list,
+and decides itself whether there is something to do. One that fails is named in the log and never keeps the others from their work, so
+the nightly backup does not hang on anything else. What another part does with a source that was just read stands in `runs.AFTER`.
+
 A suggestion that changes several records with one decision has a kind, which `api.py` brings with `proposals.bring(…)`, so that a new kind needs no change in the core. A kind has these names, and may leave out those from `base` on:
 
 | Name | What it says |
