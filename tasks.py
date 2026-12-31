@@ -18,7 +18,6 @@ import cards
 import clock
 import dots
 import findings
-import incidents
 import written
 from reconcile import WRITTEN
 import editing
@@ -27,8 +26,6 @@ import handover
 import libraries
 import people
 import proposals
-import interview
-import questions
 import schedule
 from rights import role
 from care import STATES
@@ -263,25 +260,10 @@ def found(db, tenant, user):
                      **a.get("more",{}) | {k:a[k] for k in FIELDS if k in a})
             soon |= p.soon(db,tenant)
 
-    with part("Incidents"):
-        for i in incidents.waiting(db,tenant,finder):
-            task(i["key"],i["version"],"incident",i["title"],i["ask"],clock.day_of(i["since"]),i["party"],i["why"],len(finder.affected(i["item"])) if i["item"] else 0,
-                 item=i["item"],record=i["record"],priority=i["priority"])
-
-    with part("Questions"):
-        asked = questions.read(db,tenant)
-        for r,text in questions.tasks_of(asked,state):
-            # Somebody put it aside until a day of their own.
-            if r["scope"] and r["paused"] and r["paused"] > today:
-                continue
-            party, why = interview.responsible(r,finder)
-            task("question:"+str(r["id"]),r["seen"],"question",state["item"][r["item"]]["name"],text,clock.day_of(r["recorded_at"]),party,why,len(finder.affected(r["item"])),
-                 note=r["why"],page="My tasks",question=str(r["id"]))
-        # What hurts soon comes first, by the words of the people who look after it.
-        soon = {item:questions.SOON[v["value"]] for (item,key),v in questions.told(asked).items() if key == "missing" and v["value"] in questions.SOON}
-        for t in result:
-            near = [t["item"],*(a["item"] for a in finder.affected(t["item"]))] if soon and t.get("item") in state["item"] else []
-            t["urgent"] = max((soon.get(i,0) for i in near),default=0)
+    # What hurts soon comes first, as the parts say it.
+    for t in result:
+        near = [t["item"],*(a["item"] for a in finder.affected(t["item"]))] if soon and t.get("item") in state["item"] else []
+        t["urgent"] = max((soon.get(i,0) for i in near),default=0)
 
     with part("Duplicates"):
         pairs = [p for p in collisions(db,tenant) if not p["history"] or p["history"][-1]["outcome"] == "undo"]

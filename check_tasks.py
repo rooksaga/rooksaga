@@ -275,6 +275,20 @@ with patch.object(tasks,"PARTS",bad("Mail domains",half)), patch("reconcile.coll
     assert "may still be open" in post("/tasks",held,409)["detail"]
     assert call("chair","GET","/overview")["for_you"]["missing"] == ["Mail domains","Duplicates"]
 assert call("chair","GET","/tasks") == whole
+
+# Who gets it: whoever a part names, or else who is recorded for what it names. A part that says "nobody" is not corrected.
+lens = item("Spare lens","Host"); owner(people["Kim"],lens)
+post("/graph/records",dict(type="relationship",name="supports",source="directory:"+people["Altair"],target="item:"+lens,evidence="Agreed at the club evening",authority="Club",origin="declared"))
+link(item("Lens hire","Business service"),"depends-on",lens)
+told = dict(looks=dict(who=("owner",lens)),knows=dict(item=lens),reads=dict(who=("article",article("Lens care",people["Robin"]))),named=dict(item=lens,party=people["Robin"],why="you sent this"),
+            keeps=dict(party=people["Vega"],because="keeps the lenses"),empty=dict(item=lens,party=None,why="Nobody repairs it"),alone=dict(why="Nobody owns the sky"))
+part = tasks.Part("Lenses","lens",lambda *_:[dict(key="lens:"+k,version=1,title=k,ask="Look") | v for k,v in told.items()],lambda key:key.startswith("lens:"),lambda *_:{lens:2})
+with patch.object(tasks,"PARTS",[part]):
+    seen = {t["title"]:t for t in every("chair") if t["kind"] == "lens"}
+    assert {k:(t["for"],t["why"],t["services"],t["urgent"]) for k,t in seen.items()} == dict(
+        looks=("Kim","Kim looks after Spare lens",1,0),knows=("Altair","Altair helps with Spare lens",1,2),reads=("Robin","Robin keeps this article up to date",0,0),named=("Robin","you sent this",1,2),
+        keeps=("Vega","Vega keeps the lenses",0,0),empty=("Administrators","Nobody repairs it",1,2),alone=("Administrators","Nobody owns the sky",0,0)), seen
+    assert {t["title"] for t in every("Kim") if t["kind"] == "lens" and t["mine"]} == {"looks"}
 with connect() as db:
     assert db.execute("SELECT count(*) AS n FROM task_event WHERE tenant=%s",(tenant,)).fetchone()["n"] == 7
 print("PASS tasks reach the closest responsible person, say why, and disappear with their reason")

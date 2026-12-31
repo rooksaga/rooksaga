@@ -21,6 +21,7 @@
   "first_page",
   "first_provider",
   "groups",
+  "handover",
   "hours",
   "impact",
   "integrations",
@@ -84,7 +85,6 @@
   "entitled",
   "feedback",
   "find",
-  "handover",
   "incidents",
   "inside",
   "installed",
@@ -160,7 +160,6 @@
   ],
   "duties": [
    "agents",
-   "handover",
    "owned"
   ],
   "first_page": [
@@ -171,6 +170,9 @@
   ],
   "groups": [
    "agents"
+  ],
+  "handover": [
+   "personal"
   ],
   "impact": [
    "applications",
@@ -231,7 +233,6 @@
    "applications",
    "contracts",
    "feedback",
-   "handover",
    "leaving",
    "mayuse",
    "mcp_server",
@@ -272,12 +273,6 @@
   ],
   "shared_graph": [
    "entitled"
-  ],
-  "tasks": [
-   "handover",
-   "incidents",
-   "interview",
-   "questions"
   ],
   "written": [
    "mentions",

@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import care
+import clock
 import interview
 import talk
 from rights import manager, role
@@ -155,7 +156,7 @@ def fields(keys):
     return [dict(key=k,label=SET[k]["label"],kind=SET[k]["kind"],choices=SET[k].get("choices"),example=SET[k].get("example",""),changes=SET[k]["changes"]) for k in keys]
 
 
-def waiting(rows, state):
+def open_ones(rows, state):
     """Questions of agents that need a person: an answer, or a look at what the agent made of it."""
     return [r for r in rows if r["state"] in ("open","answered","suggested") and r["item"] in state["item"] and not retired(state,r["item"])
             and (not r["scope"] or interview.left(r,state))]
@@ -163,11 +164,30 @@ def waiting(rows, state):
 
 def tasks_of(rows, state):
     """(row, what the person is asked to do) for My tasks. After an answer without fields, the agent goes on."""
-    for r in waiting(rows,state):
+    for r in open_ones(rows,state):
         if r["state"] == "open":
             yield r, interview.text_for(r,state) if r["scope"] else r["text"]
         elif r["state"] == "suggested":
             yield r, "Your answer was turned into fields. Is this right?"
+
+
+def waiting(db, tenant, state):
+    """What a question of an agent asks a person to do, as tasks."""
+    today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+    for r,text in tasks_of(read(db,tenant),state):
+        # Somebody put it aside until a day of their own.
+        if r["scope"] and r["paused"] and r["paused"] > today:
+            continue
+        row = dict(key="question:"+str(r["id"]),version=r["seen"],title=state["item"][r["item"]]["name"],ask=text,since=clock.day_of(r["recorded_at"]),
+                   who=("owner",r["item"]),note=r["why"],page="My tasks",more=dict(question=str(r["id"])))
+        if to := interview.passed(r):
+            row["party"], row["why"] = to
+        yield row
+
+
+def soon(db, tenant):
+    """CIs that hurt soon when they are missing, by the words of the people who look after them."""
+    return {item:SOON[v["value"]] for (item,key),v in told(read(db,tenant)).items() if key == "missing" and v["value"] in SOON}
 
 
 def finder_for(db, tenant, state):
@@ -212,7 +232,7 @@ def ask(connect, tenant, agent, item, text, why, keys, parts=()):
                 refuse(409,"This was asked already. The question is "+("still open." if r["state"] not in OVER else "closed, and nothing about the CI changed since."))
         finder, _ = finder_for(db,tenant,state)
         party, _why = finder.item(item)
-        same = sum(finder.item(r["item"])[0] == party for r in waiting(rows,state) if r["asked_by"] != "model")
+        same = sum(finder.item(r["item"])[0] == party for r in open_ones(rows,state) if r["asked_by"] != "model")
         if same >= (EACH if party else NOBODY):
             refuse(429,"Enough questions wait for "+("this person" if party else "somebody without a clear owner")+". Ask again when one is answered, and ask the most useful one first.")
         key = uuid4()
