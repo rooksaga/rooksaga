@@ -17,6 +17,8 @@ import people
 from rights import role
 from rights import full, manager
 from inventory import parents, retired, snapshot
+from assign import fallback
+from responsible import LINKS, fits, members
 
 # After that it is back with the person who passed it on.
 WAIT = timedelta(days=7)
@@ -54,7 +56,6 @@ def name(entries, key):
 
 def apply(tasks, rows, entries, linked, backup):
     """Changes who gets a task, for tasks that somebody passed on. Called after the normal rules."""
-    from tasks import members
     newest = {}
     for r in rows:
         if r["task"]:
@@ -98,7 +99,6 @@ def asks(rows, state, entries, shelves=None):
 
 def owners(db, tenant, duty="owner"):
     """Active direct records per item: party to graph record."""
-    from duties import LINKS
     from shared_graph import latest, live, today
     day, found = today(db), {}
     for r in latest(db,tenant).values():
@@ -109,7 +109,6 @@ def owners(db, tenant, duty="owner"):
 
 def settle(db, user, duty, items, party, by, taker, note):
     """The agreed person or group replaces the one before. There is one at a time for each duty."""
-    from duties import LINKS
     from shared_graph import Record, save
     if duty in ("steward","library"):
         return keeps(db,user,duty,items,party)
@@ -158,7 +157,6 @@ def left(db, tenant, duty, items, party):
 def answered(connect, user, record, a, check=None):
     """The one way to answer, on the page and on a card in a chat. check: looks again under the lock, before anything is saved."""
     from articles import directory
-    import tasks
     with connect() as db:
         people.lock(db,user.tenant)
         r = next((r for r in read(db,user.tenant) if r["id"] == record),None)
@@ -169,7 +167,7 @@ def answered(connect, user, record, a, check=None):
         if a.answer == "withdrawn":
             if r["person"] != me and not manager(user):
                 refuse(403,"Only the person who asked can take it back.")
-        elif not me or me not in tasks.members(entries,r["party"]):
+        elif not me or me not in members(entries,r["party"]):
             refuse(403,"Somebody else was asked.")
         if check:
             check(db,r)
@@ -204,9 +202,8 @@ def shown(db, tenant, r):
 
 def owns(db, tenant, entries, me, items):
     """Whether the person is the recorded owner of all of these, alone or in a group."""
-    import tasks
     known = owners(db,tenant)
-    return bool(me) and all(any(me in tasks.members(entries,r["source"][10:]) for r in known.get(i,[]) if r["source"].startswith("directory:")) for i in items)
+    return bool(me) and all(any(me in members(entries,r["source"][10:]) for r in known.get(i,[]) if r["source"].startswith("directory:")) for i in items)
 
 
 def not_a_service(state, items):
@@ -236,10 +233,8 @@ def whoever(connect, user):
 def ask_other(connect, user, items, who, duty, said):
     """The person told their own assistant that somebody else should do it. Only that one can say yes, under My tasks."""
     from articles import directory
-    from duties import fits
     from libraries import libraries
     from personal import actor
-    import tasks
     said, items = " ".join(said.split())[:300], list(dict.fromkeys(items))
     if not said or "\0" in said:
         refuse(422,"Give the words of the person.")
@@ -249,7 +244,7 @@ def ask_other(connect, user, items, who, duty, said):
         people.lock(db,user.tenant)
         state, entries, person = snapshot(db,user.tenant), directory(db,user.tenant), people.person_of(db,user)
         me, linked = person and str(person["id"]), able(db,user.tenant)
-        choice = {k:e["name"] for k,e in entries.items() if fits(e,duty) and tasks.members(entries,k) & linked}
+        choice = {k:e["name"] for k,e in entries.items() if fits(e,duty) and members(entries,k) & linked}
         found = [k for k,n in choice.items() if n.casefold() == who.strip().casefold()]
         if len(found) != 1:
             refuse(422,"Ask your person whom they mean. These can be asked: "+", ".join(sorted(choice.values(),key=str.casefold)[:30])+".")
@@ -334,7 +329,7 @@ class Answer(BaseModel):
 
 def register_handover(app, identity, connect):
     from articles import directory
-    from duties import finder_of, fits
+    from duties import finder_of
     from libraries import libraries
     import tasks
 
@@ -348,7 +343,7 @@ def register_handover(app, identity, connect):
         with connect() as db:
             entries, linked, person = directory(db,user.tenant), able(db,user.tenant), people.person_of(db,user)
         me = person and str(person["id"])
-        return sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,duty) and tasks.members(entries,k) & linked),key=lambda r:(r["kind"],r["name"].casefold()))
+        return sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,duty) and members(entries,k) & linked),key=lambda r:(r["kind"],r["name"].casefold()))
 
     @app.get("/handover/item/{ref}")
     def looks_after(ref:str,user=Depends(identity)):
@@ -359,10 +354,10 @@ def register_handover(app, identity, connect):
                 refuse(404,"Unknown CI")
             me = people.person_of(db,user)
             party, why = (None,"") if retired(state,ref) else finder.item(ref)
-            back, waits = tasks.fallback(db,user.tenant), [r for r,items in asks(read(db,user.tenant),state,entries) if ref in items and r["duty"] == "owner"]
+            back, waits = fallback(db,user.tenant), [r for r,items in asks(read(db,user.tenant),state,entries) if ref in items and r["duty"] == "owner"]
             return dict(name=party and entries[party]["name"],here=bool(finder.here(ref)),why=why,fallback=name(entries,back) if back else "the administrators",
                         may_ask=manager(user) or role(user) != "reader" and owns(db,user.tenant,entries,me and str(me["id"]),[ref]),
-                        waiting=[dict(id=str(r["id"]),to=name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and str(me["id"]) in tasks.members(entries,r["party"])) for r in waits])
+                        waiting=[dict(id=str(r["id"]),to=name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and str(me["id"]) in members(entries,r["party"])) for r in waits])
 
     @app.post("/handover")
     def ask(n:New,user=Depends(identity)):
@@ -374,7 +369,7 @@ def register_handover(app, identity, connect):
             me, boss = person and str(person["id"]), manager(user)
             state, party = snapshot(db,user.tenant), n.party and str(n.party)
             linked = able(db,user.tenant)
-            if party and not (party in entries and fits(entries[party],n.duty) and tasks.members(entries,party) & linked):
+            if party and not (party in entries and fits(entries[party],n.duty) and members(entries,party) & linked):
                 refuse(422,"Choose somebody who can sign in here and save something.")
             items = list(dict.fromkeys(n.items))
             if n.task:

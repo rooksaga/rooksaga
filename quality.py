@@ -6,7 +6,7 @@ from fastapi import Depends
 import noted
 from autopilot import differs
 from inventory import parents, resolve, retired, snapshot
-from tasks import members
+from responsible import members
 
 USES = ("depends-on","runs-on")
 

@@ -2,6 +2,7 @@
  "core": [
   "appstate",
   "articles",
+  "assign",
   "attributes",
   "auth",
   "autopilot",
@@ -42,6 +43,7 @@
   "reading",
   "reconcile",
   "refused",
+  "responsible",
   "rights",
   "runs",
   "schedule",
@@ -68,7 +70,6 @@
   "amend",
   "api",
   "applications",
-  "assign",
   "backups",
   "catalogue",
   "ci_page",
@@ -134,6 +135,9 @@
    "move",
    "told"
   ],
+  "assign": [
+   "agents"
+  ],
   "auth": [
    "mypage"
   ],
@@ -156,7 +160,6 @@
   ],
   "duties": [
    "agents",
-   "assign",
    "handover",
    "owned"
   ],
@@ -272,7 +275,6 @@
   ],
   "tasks": [
    "applications",
-   "assign",
    "backups",
    "doubles",
    "feedback",
@@ -295,6 +297,6 @@
  },
  "names_app": {},
  "app_takes": {},
- "circle": 92,
- "hidden": 864
+ "circle": 93,
+ "hidden": 826
 }

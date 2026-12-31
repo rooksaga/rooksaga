@@ -18,6 +18,7 @@ import people
 import personal
 import veil
 from rights import manager, role
+from responsible import members
 from inventory import RELATION_LABELS, relation_key, resolve, retired, snapshot
 
 # These say what happened to a question, not what the answer is.
@@ -304,7 +305,6 @@ def register_interview(app, identity, connect):
 
     def can_answer(db, tenant, entries, party):
         from handover import able
-        from tasks import members
         if not members(entries,party) & able(db,tenant):
             refuse(422,"Choose somebody who can sign in here and save an answer.")
 

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 from inventory import parents, resolve, retired, snapshot
+from responsible import NOBODY, first_level, fits, members, signed_in
 from rights import full
 
 REST = "Everything else"
@@ -22,7 +23,6 @@ HAND_OVER = ["Nothing that it may do helped","It is about sign-in, money or lost
 
 def read(db, tenant, entries):
     """What counts now. The last line is always there."""
-    from duties import first_level
     row = db.execute("SELECT id,rules FROM help_rules WHERE tenant=%s ORDER BY id DESC LIMIT 1",(tenant,)).fetchone()
     if row:
         return dict(row["rules"],revision=row["id"])
@@ -36,6 +36,21 @@ def label(state, line):
     path = lambda tree,k:tree[k]["name"] if k in tree else "something that is gone"
     said = [path(state["class"],line["category"])] if line["category"] else []
     return ", ".join(said+([path(state["place"],line["place"])] if line["place"] else [])) or REST
+
+
+def fallback(db, tenant):
+    """Who gets what no rule covers: the last line of the rules."""
+    from articles import directory
+    return read(db,tenant,directory(db,tenant))["rest"]["party"]
+
+
+def keep_fallback(db, tenant):
+    """Called after a change to people. The last rule must never lose its last person."""
+    from articles import directory
+    group = fallback(db,tenant)
+    if group and not members(directory(db,tenant),group) & signed_in(db,tenant):
+        raise HTTPException(422,"The rule for everything else needs an active person who can sign in. "
+                                "Add someone else first, or choose another group or person under Settings, Assignment rules.")
 
 
 class Rules:
@@ -57,7 +72,6 @@ class Rules:
         return bool(at) and all(line["place"] in parents(self.state["place"],p) for p in at)
 
     def has(self, line):
-        from tasks import members
         return bool(line["party"] and members(self.entries,line["party"]))
 
     def of(self, key):
@@ -68,12 +82,10 @@ class Rules:
         line = self.of(key)
         if not line:
             return None, why
-        from tasks import NOBODY
         return line["party"], f"{self.entries[line['party']]['name']} helps through the rule “{label(self.state,line)}”"+("" if why == NOBODY else ", because "+why[0].lower()+why[1:])
 
     def first(self, agents):
         """Who gives first help, or nobody. An agent that is switched off is nobody."""
-        from tasks import members
         one = self.one
         if not one:
             return None
@@ -105,9 +117,8 @@ class New(BaseModel):
 def register_assign(app, identity, connect):
     from agents import active_agents
     from articles import directory
-    from duties import finder_of, fits
+    from duties import finder_of
     from impact import spots, whereabouts
-    from tasks import keep_fallback, members, signed_in
 
     def administrator(user=Depends(identity)):
         if not full(user):

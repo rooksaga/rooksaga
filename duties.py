@@ -18,55 +18,20 @@ from rights import role
 from impact import impact
 from rights import full
 from inventory import parents, resolve, retired, snapshot
-
-# In the order of a question: what it is called, and what the person does.
-DUTIES = {"owner":("Service owner","looks after"),"support":("Support team","helps with"),"steward":("Knowledge steward","keeps the articles about")}
-LINKS = {"owner":"accountable for","support":"supports"}
-# Who is asked when nobody has the duty itself.
-NEXT = {"owner":("owner",),"support":("support","owner"),"steward":("steward","support","owner")}
-FITS = {"owner":"ownership","support":"support","steward":"knowledge","library":"knowledge"}
-
-
-def recorded(db, tenant, duty):
-    """Confirmed links only: item to parties. A suggestion from a source or an agent counts for nothing."""
-    from shared_graph import latest, live, today
-    records, day = latest(db,tenant), today(db)
-    links = [r for r in records.values() if r["type"] == "relationship" and live(r,day)]
-    users = {r["target"]:r["source"] for r in links if r["name"] == "represents"}
-    result = {}
-    for r in links:
-        if r["name"] == LINKS[duty] and r["origin"] in ("declared","confirmed"):
-            source = users.get(r["source"],r["source"])
-            if source.startswith("directory:") and r["target"].startswith("item:"):
-                result.setdefault(r["target"][5:],set()).add(source[10:])
-    return result
-
-
-def fits(entry, duty):
-    """People, and groups for this purpose. A group without a purpose is older than purposes."""
-    return entry["active"] and (entry["kind"] == "user" or not entry.get("purposes") or FITS[duty] in entry["purposes"])
-
-
-def first_level(entries):
-    """The groups for first help, if somebody is in them."""
-    from tasks import members
-    return sorted((k for k,e in entries.items() if e["kind"] == "group" and e["active"] and "support" in e["purposes"] and e["level"] == 1 and members(entries,k)),
-                  key=lambda k:entries[k]["name"].casefold())
+from responsible import DUTIES, FITS, LINKS, NEXT, Finder, fits, members, recorded
 
 
 def finder_of(db, tenant, state=None):
     from articles import directory, scopes
-    from tasks import Finder, recorded_owners
     if not state:
         state = snapshot(db,tenant)
         resolve(state)
     entries = directory(db,tenant)
-    return Finder(state,entries,scopes(db,tenant),recorded_owners(db,tenant),recorded(db,tenant,"support"),assign.Rules(state,entries,assign.read(db,tenant,entries)))
+    return Finder(state,entries,scopes(db,tenant),recorded(db,tenant,"owner"),recorded(db,tenant,"support"),assign.Rules(state,entries,assign.read(db,tenant,entries)))
 
 
 def owners_to_tell(finder, key):
     """The owners of the services that need it, each with the services by name. They are informed, they do not repair it."""
-    from tasks import members
     told = {}
     for a in finder.affected(key):
         for p in finder.at("owner",a["item"]):
@@ -118,7 +83,6 @@ def held(db, tenant):
 def looks_after(db, user):
     """Whether a reviewer has any duty at all, and the setting makes it count. What exactly they may decide is in Rights."""
     from articles import directory
-    from tasks import members
     if user.tenant != os.getenv("APP_STORE_TENANT") or role(user) != "reviewer" or not decides(db,user.tenant):
         return False
     person = people.person_of(db,user)
@@ -164,7 +128,6 @@ class Rights:
                 self.me, self.finder = str(person["id"]), finder_of(db,user.tenant,state)
 
     def mine(self, parties):
-        from tasks import members
         return bool(self.me) and any(self.me in members(self.finder.entries,p) for p in parties if p)
 
     def has(self, duty, key):
@@ -199,7 +162,6 @@ class Rights:
     def keeps(self, row, shelf):
         """Whether this person keeps this article. row: its published version, or a draft that was never published."""
         from articles import scopes
-        from tasks import members
         if not self.me or row["type"] != "article":
             return False
         party = str(scopes(self.db,self.tenant)[str(row["scope"])]["effective"]) if row["scope"] else row["steward"]
@@ -251,7 +213,6 @@ class Choice(BaseModel):
 def register_duties(app, identity, connect):
     import handover
     import libraries
-    import tasks
 
     @app.get("/duties.js")
     def script(user=Depends(identity)):
@@ -268,7 +229,7 @@ def register_duties(app, identity, connect):
             waits = {}
             for r,items in handover.asks(asked,state,entries,shelves := libraries.libraries(db,user.tenant)):
                 for i in items:
-                    waits[r["duty"],i] = dict(id=str(r["id"]),to=handover.name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and me in tasks.members(entries,r["party"]))
+                    waits[r["duty"],i] = dict(id=str(r["id"]),to=handover.name(entries,r["party"]),since=r["recorded_at"],mine=bool(me) and me in members(entries,r["party"]))
             gives = decides(db,user.tenant)
 
         def row(key):
@@ -282,7 +243,7 @@ def register_duties(app, identity, connect):
                     services=sorted(map(row,services),key=lambda r:r["name"].casefold()),
                     libraries=[dict(id=k,name=l["name"],steward=entries[l["steward"]]["name"] if l["steward"] in entries else None,waiting=waits.get(("library",k)))
                                for k,l in sorted(shelves.items(),key=lambda x:x[1]["name"].casefold()) if l["active"]],
-                    choices={d:sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,d) and tasks.members(entries,k) & linked),
+                    choices={d:sorted((dict(id=k,name=e["name"],kind=e["kind"],me=k == me) for k,e in entries.items() if fits(e,d) and members(entries,k) & linked),
                                       key=lambda r:(not r["me"],r["kind"],r["name"].casefold())) for d in FITS} if full(user) else {})
 
     @app.post("/duties/decides")

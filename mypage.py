@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import people
+from responsible import members
 import sessions
 
 
@@ -63,7 +64,6 @@ def register_mypage(app, identity, connect):
         from articles import directory
         from entitled import own_groups
         from groups import latest_roles
-        from tasks import members
         mode = os.getenv("AUTH_PLUGIN","basic")
         provider = mode == "oidc"
         with connect() as db:

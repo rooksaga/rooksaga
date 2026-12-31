@@ -18,6 +18,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 import people
 from rights import manager, role
+from responsible import members
 from impact import impact
 from inventory import parents, resolve, retired, snapshot
 
@@ -172,7 +173,6 @@ class Desk:
 
     def helps(self, r):
         """Whether this person gives first help or repairs it. Whoever keeps the records may do both. An agent only gives first help."""
-        from tasks import members
         if self.agent or not self.user:
             return bool(self.agent and self.one and self.one["kind"] == "agent" and self.one["id"] == self.agent and not r["closed"])
         user, me = self.user, people.person_of(self.db,self.user)
