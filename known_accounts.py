@@ -16,6 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 import people
 from apps.saved import Told
 from appstate import REGISTRY, current, having
+from articles import directory
+from duties import held
 from rights import full
 from signins import door
 
@@ -140,6 +142,19 @@ def away(db, tenant):
     return {p:"off" if False in all_ else "gone" for p,all_ in found.items() if not any(all_)}
 
 
+def waiting(db, tenant, state):
+    """One task for each person here whose account is gone, with how much still names them."""
+    if not (left := away(db,tenant)):
+        return
+    entries, much = directory(db,tenant), held(db,tenant)
+    for person,how in left.items():
+        if entries.get(person,{}).get("active"):
+            n = much[person]
+            yield dict(key="away:"+person,version=how,title=entries[person]["name"],why="Only an administrator decides about users",weight=n,page="People",administrators=True,full=True,
+                       ask=f"The account at the access provider {'is switched off' if how == 'off' else 'is not there any more'}. Nothing was changed here. "+
+                       (f"{'One thing' if n == 1 else f'{n} things'} here still {'has' if n == 1 else 'have'} this person as responsible. Choose somebody else first, then make the user inactive." if n else "If this person has left, make the user inactive here too."))
+
+
 class Switch(BaseModel):
     model_config = ConfigDict(extra="forbid",strict=True)
     on: bool
@@ -163,8 +178,6 @@ class Ahead(BaseModel):
 
 
 def register_accounts(app, identity, connect):
-    from articles import directory
-
     def administrator(user=Depends(identity)):
         if not full(user):
             raise HTTPException(403,"Administrator required")

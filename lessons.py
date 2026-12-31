@@ -14,7 +14,9 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import clock
 from appstate import REGISTRY
+from articles import directory
 from inventory import snapshot, retired
 from model.validate import CATALOG, SCHEMA
 import people
@@ -49,7 +51,6 @@ def editors(entries):
 
 
 def may_write(db, user):
-    from articles import directory
     me = people.person_of(db,user) if role(user) in ("reader","reviewer","editor","administrator") else None
     return bool(me) and str(me["id"]) in editors(directory(db,user.tenant))[1]
 
@@ -75,6 +76,18 @@ def about(item):
 def outdated(db, tenant):
     """Own versions whose original was changed by an update."""
     return [r for k,r in versions(db,tenant).items() if r["active"] and k in KNOWN and r["original"] != mark(KNOWN[k])]
+
+
+def waiting(db, tenant, state):
+    """One task for each own version whose original changed, for the first group that keeps them and has somebody in it."""
+    if not (old := outdated(db,tenant)):
+        return
+    entries = directory(db,tenant)
+    party = next((g for g in sorted(editors(entries)[0]) if members(entries,g)),None)
+    for l in old:
+        yield dict(key="lesson:"+l["lesson"],version=l["original"]+mark(KNOWN[l["lesson"]])[:12],title=l["title"],since=clock.today(),party=party,full=True,
+                   ask="An update of Rooksaga changed the original of this lesson. Compare it with your version.",because="keeps your versions of the Rooksaga library",
+                   why="Nobody is in the group for the Rooksaga library",page="Knowledge",more=dict(lesson=l["lesson"]))
 
 
 class Section(BaseModel):

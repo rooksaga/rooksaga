@@ -259,6 +259,10 @@ call("POST","/settings/backup/target",wanted | dict(time="17:30",keep=True),zone
 evening[1]["operating_times"] = "Daily 19:00-23:00 (Europe/London)"; assert "19:30 fits every day" in waiting(datetime.now(UTC))["backup:rests"]
 nightly.rests = kept_rests
 targets.KINDS["smb"] = real
-tasks = client.get("/tasks",auth=("guide",login)); assert tasks.status_code == 200, tasks.text[:200]
+# What an administrator has to look at is a task. Nobody else learns that the backup is missing.
+nightly.open_tasks = lambda db,t,state:[("backup:missing",datetime.now(UTC).date(),"The automatic backup is missing","None was made yet.",datetime.now(UTC)-timedelta(days=1))] if t == tenant else []
+seen = {by:[t for t in call("GET","/tasks",by=by)["tasks"] if t["kind"] == "backup"] for by in ("guide","helper","visitor","stranger")}
+assert not seen["helper"]+seen["visitor"]+seen["stranger"], seen
+task, = seen["guide"]; assert (task["key"],task["page"],task["overdue"],task["mine"],task["why"]) == ("backup:missing","Backup",True,True,"Only an administrator sees the backups"), task
 assert logged and not [m for m in logged if "made-up-pass" in m or "AGE-SECRET" in m], "a secret stands in the log"
 print("The automatic backup is right")

@@ -276,19 +276,13 @@
   "tasks": [
    "applications",
    "backups",
-   "doubles",
    "feedback",
    "handover",
    "incidents",
    "interview",
-   "known_accounts",
-   "lessons",
-   "lookup",
-   "nightly",
    "offerings",
    "owned",
-   "questions",
-   "subscribed"
+   "questions"
   ],
   "written": [
    "mentions",
@@ -298,5 +292,5 @@
  "names_app": {},
  "app_takes": {},
  "circle": 93,
- "hidden": 826
+ "hidden": 822
 }

@@ -6,7 +6,14 @@ import settings
 # Before anything else reads one of them.
 settings.fill()
 import vault
+import doubles
 import extensions
+import known_accounts
+import lessons
+import lookup
+import nightly
+import subscribed
+import tasks
 from auth import install_auth
 from rights import role
 from emergency import PAGE as EMERGENCY
@@ -174,6 +181,11 @@ register_planned(app, identity, connect)
 register_redundancy(app, identity, connect)
 register_incidents(app, identity, connect)
 extensions.register(app, identity, connect)
+# What has no folder of its own yet says here what waits for a person because of it.
+for part in (("Mail domains","mail",subscribed.waiting,"mail:"),("Rooksaga library","lesson",lessons.waiting,"lesson:"),
+             ("Updates of devices","lookup",lookup.waiting,"lookup"),("Backup of Rooksaga","backup",nightly.waiting,"backup:"),
+             ("Written down twice","identity",doubles.waiting,"same:twice"),("Switched-off accounts","sign-in",known_accounts.waiting,"away:")):
+    tasks.bring(*part)
 register_door(app)
 register_personal(app, identity, connect)
 register_connecting(app, identity, connect)

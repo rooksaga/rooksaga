@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+import clock
 import owned
 from catalogue import called, chosen, fold, made
 from rights import manager
@@ -211,6 +212,15 @@ def for_people(db, tenant):
 def ready(rows):
     """What a person can decide with one look. The rest is only information."""
     return [r for r in rows if r["answered"] and (r["level"] in ("maker","likely") or r["site"])]
+
+
+def waiting(db, tenant, state):
+    """One task for all answers that a person can decide now."""
+    if answers := ready(for_people(db,tenant)[0]):
+        n = len(answers)
+        yield dict(key="lookup",version=max(r["seen"] for r in answers),title="How long devices get updates",count=n,page="Assets",full=True,
+                   ask=f"An assistant found {'an answer' if n == 1 else f'{n} answers'}. One look each is enough.",
+                   since=clock.day_of(min(r["since"] for r in answers)),why="Only an administrator changes assets")
 
 
 class Ask(BaseModel):
