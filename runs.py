@@ -2,10 +2,24 @@
 
 Nothing here changes the inventory. A record that is missing stays active until a person decides."""
 from collections import Counter
+import logging
 
 from psycopg.types.json import Jsonb
 
 from reconcile import LINK_ONLY, WRITTEN
+
+log = logging.getLogger("rooksaga.runs")
+# (connect, tenant, actor, provider): called after a source was read, by a person or on schedule. api.py brings them.
+AFTER = []
+
+
+def follow(connect, tenant, actor, provider):
+    """What other parts do with a source that was just read. A problem there never spoils the reading, which is saved already."""
+    for then in AFTER:
+        try:
+            then(connect,tenant,actor,provider)
+        except Exception as exc:
+            log.error("Not done after reading %s: %s",provider,type(exc).__name__)
 
 
 def instance(rows, provider, connection):

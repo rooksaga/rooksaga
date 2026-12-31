@@ -19,7 +19,6 @@ from providers import APPS, FIRST, LABELS, ONLY, SINGLE, connections, feed_of, f
 from attributes import LIST, agreed, gate, readable_as, renamed
 import care
 import editing
-import components
 from reconcile import LEARNED, LINK_ONLY, WRITTEN, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported, steady
 import textmodel
 from usage import Meter
@@ -734,7 +733,7 @@ def register_inventory(app, identity, connect):
         # Somebody looked. Nothing is changed, it is only noted what autopilot would have done.
         autopilot.after_run(connect,user.tenant,provider,connection,run_id,result)
         result.pop("judged")
-        components.after_run(connect,user.tenant,user.subject,provider)
+        runs.follow(connect,user.tenant,user.subject,provider)
         import dots
         dots.later(connect,user.tenant)
         return result

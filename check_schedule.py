@@ -23,6 +23,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
 from api import app, connect
 from apps import openrouter
 from apps.node64.records import normalize
+import runs
 import schedule
 
 client = TestClient(app)
@@ -295,11 +296,55 @@ assert "fixture-secret" not in str(Capture.messages)
 
 # The worker starts with the application and ends with it.
 started = []
-with patch.object(schedule,"TICK",.05), patch.object(schedule,"tick",lambda c: started.append(1)):
+with patch.object(schedule,"TICK",.05), patch.object(schedule,"WORK",[("Count",lambda c: started.append(1))]):
     with TestClient(app):
         time.sleep(.4)
     time.sleep(.1)
     count = len(started)
     time.sleep(.2)
     assert count and len(started) == count
+
+# One that fails is named in the log and never keeps the others from their work, neither before nor after it. What is old goes once a day.
+def broken(c):
+    raise RuntimeError("fixture-secret")
+
+
+def lap(forget):
+    """What runs in the first minutes, with work that fails in the middle."""
+    ran, forgot = [], []
+    note = lambda name:lambda c:ran.append((name,c is connect))
+    with patch.object(schedule,"TICK",.01), patch.object(schedule,"WORK",[("Lamp",note("Lamp")),("Moon",broken),("Backup",note("Backup"))]), \
+            patch.object(schedule,"forget",lambda c:(forgot.append(1),forget(c))):
+        with TestClient(app):
+            for _ in range(300):
+                if len(ran) >= 6:
+                    break
+                time.sleep(.01)
+    assert ran[:6] == [("Lamp",True),("Backup",True)]*3, ran[:6]
+    return len(forgot)
+
+
+Capture.messages.clear()
+assert lap(lambda c:None) == 1 and "Moon failed: RuntimeError" in Capture.messages and "fixture-secret" not in str(Capture.messages), Capture.messages[:3]
+assert lap(broken) >= 3, "it tries again until it worked"
+
+# Every name stands for one thing, so that the log is clear.
+with patch.object(schedule,"WORK",[]):
+    schedule.bring("Lamp",broken)
+    for name,work in (("Lamp",broken),("Moon",None)):
+        try:
+            schedule.bring(name,work)
+        except ValueError:
+            continue
+        raise AssertionError("brought: "+name)
+
+# What follows a reading gets it from a person and from the schedule, and a problem there spoils neither.
+told = []
+with patch.object(runs,"AFTER",[lambda c,*said:told.append(said),lambda c,*said:broken(c),lambda c,*said:told.append("after")]):
+    app_action("enable")
+    scan()
+    assert told == [(tenant,"guide","node64"),"after"], told
+    turn("on")
+    past(2)
+    assert tick() == "complete" and told[2:] == [(tenant,"schedule","node64"),"after"], told
 print("PASS scheduled checks look, report, stop and never write to the inventory")
