@@ -9,6 +9,8 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+import clock
+import people
 from rights import role
 from inventory import snapshot
 
@@ -81,7 +83,7 @@ def read(db, tenant, sender=None, key=None):
     return rows
 
 
-def waiting(db, tenant):
+def open_ones(db, tenant):
     """Open feedback that needs somebody. Thanks need nobody."""
     now = db.execute("SELECT now() AS t").fetchone()["t"]
     for r in reversed(read(db,tenant)):
@@ -89,6 +91,30 @@ def waiting(db, tenant):
             continue
         r["silent"] = r["stage"] == "needs info" and now-r["steps"][-1]["recorded_at"] > NO_ANSWER
         yield r
+
+
+def waiting(db, tenant, state):
+    """One task for each open feedback: for who looks after what it is about, or for the sender who was asked for more."""
+    accounts = people.links(db,tenant)
+    for f in open_ones(db,tenant):
+        now = current(db,tenant,state,f["target_kind"],f["target"])
+        if not now:
+            continue
+        kind, shared = f["target_kind"], dict(key="feedback:"+str(f["id"]),version=f["seen"],title=now[0],weight=0,note=f["text"][:300],page="Feedback")
+        if f["stage"] == "needs info" and not f["silent"]:
+            row = accounts.get(f["sender"])
+            if row and row["state"] == "linked":
+                asked = f["steps"][-1]
+                yield shared | dict(ask="The team asks: "+asked["said"],since=clock.day_of(asked["recorded_at"]),party=str(row["person"]),why="you sent this")
+            continue
+        if kind == "article":
+            whom = dict(who=("article",f["target"]))
+        elif kind in ("item","relation"):
+            whom = dict(who=("owner",f["target"] if kind == "item" else state["relation"][f["target"]]["subject"]))
+        else:
+            whom = dict(why="Nobody is recorded for a "+kind)
+        yield shared | whom | dict(since=clock.day_of(f["recorded_at"]),ask={"idea":"Someone has an idea.","problem":"Someone reports a problem.","question":"Someone asks a question."}[f["kind"]]
+                                   +(" The sender did not answer for 30 days. Decide without it." if f["silent"] else " Answer it or plan it."))
 
 
 def give(db, tenant, sender, mine, f):
@@ -182,7 +208,7 @@ def for_agent(connect, caller):
         about = {str(a["article"]):(a["author"],[x["ref"] for x in a["links"] if x["kind"] == "item"]) for a in
                  db.execute(f"SELECT article,author,links FROM ({PUBLIC}) a WHERE status='published'",(caller.tenant,))}
         result = {}
-        for r in waiting(db,caller.tenant):
+        for r in open_ones(db,caller.tenant):
             kind, ref = r["target_kind"], r["target"]
             author, items = about.get(ref,("",[])) if kind == "article" else ("",[ref] if kind == "item" else [state["relation"][ref]["subject"]] if kind == "relation" and ref in state["relation"] else [])
             now = current(db,caller.tenant,state,kind,ref)

@@ -264,7 +264,7 @@ def half(db, *_):
 def gone(*_):
     raise KeyError("a secret name")
 def bad(name, waits):
-    return [(n,kind,waits if n == name else w,owns) for n,kind,w,owns in tasks.PARTS]
+    return [p._replace(waits=waits) if p.name == name else p for p in tasks.PARTS]
 with patch.object(tasks,"PARTS",bad("Mail domains",half)), patch("reconcile.collisions",gone), patch.object(tasks.log,"warning") as warned:
     rest = call("chair","GET","/tasks")
     assert rest["missing"] == ["Mail domains","Duplicates"], rest["missing"]

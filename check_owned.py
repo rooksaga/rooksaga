@@ -186,10 +186,10 @@ asset("Star shelf",record=box,revision=1,kind="Storage",updates="security",updat
 now = shelf("Star shelf"); assert now["updates_checked"] == today.isoformat() and [(d["what"],d["on"]) for d in now["dates"]] == [("Security updates end",on(20))]
 assert rows("assets","Altair")["Star shelf"]["updates_from"] == page
 call("POST",f"/owned/assets/{box}/use",dict(use=0,item=night,since=today.isoformat()))
-from owned import waiting
+from owned import due
 def says():
     with connect() as db:
-        return {w["name"]:w for w in waiting(db,tenant,today)}.get("Star shelf")
+        return {w["name"]:w for w in due(db,tenant,today)}.get("Star shelf")
 assert says()["what"] == "Security updates end" and [s["name"] for s in says()["services"]] == ["Night log"]
 assert call("GET","/owned/item/"+night)["devices"][0]["updates"] == "security"
 # Nobody looked for a year: a question. Another change to the record does not answer it, a look does.

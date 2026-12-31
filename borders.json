@@ -274,14 +274,9 @@
    "entitled"
   ],
   "tasks": [
-   "applications",
-   "backups",
-   "feedback",
    "handover",
    "incidents",
    "interview",
-   "offerings",
-   "owned",
    "questions"
   ],
   "written": [
@@ -292,5 +287,5 @@
  "names_app": {},
  "app_takes": {},
  "circle": 93,
- "hidden": 822
+ "hidden": 817
 }

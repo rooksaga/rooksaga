@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+from articles import directory
 import clock
 import contracts
 import dots
@@ -297,9 +298,8 @@ def answer(r, today):
     return goes_on(r) if any(d["what"] in MOVES and d["on"] <= today+timedelta(days=SOON) for d in dates(r,today)) else ""
 
 
-def waiting(db, tenant, today):
+def due(db, tenant, today):
     """Decisions about contracts and devices that are due within a month."""
-    from articles import directory
     from used import Usage
     state, everything, used, cache = snapshot(db,tenant), records(db,tenant), uses(db,tenant), {}
     usage = Usage(db,tenant,state,directory(db,tenant),today)
@@ -319,6 +319,16 @@ def waiting(db, tenant, today):
         if near:
             first = min(near,key=lambda d:d["on"])
             yield dict(record=key,type=r["type"],revision=r["revision"],name=r["name"],party=r["party"],services=known,todo=todo(r,first["what"]),goes_on=goes_on(r) if first["what"] in MOVES else "",**first)
+
+
+def waiting(db, tenant, state):
+    """One task for each contract or device that needs a decision. It names who is responsible, also if nobody is in it any more."""
+    entries, today = directory(db,tenant), db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+    for o in due(db,tenant,today):
+        why = entries[o["party"]]["name"]+" is responsible for it" if members(entries,o["party"]) else "Nobody is recorded as responsible"
+        yield dict(key="owned:"+o["record"],version=o["revision"],title=o["name"],ask=o["what"]+" · "+o["on"].isoformat()+". "+o["todo"],
+                   since=o["on"] if o["on"] <= today else today,party=o["party"],why=why,weight=len(o["services"]),overdue=o["on"] < today,
+                   page="Assets" if o["type"] == "asset" else "Contracts",full=True,more=dict(record=o["record"],goes_on=o["goes_on"],revision=o["revision"]))
 
 
 def owning(db, tenant):
@@ -343,7 +353,6 @@ def prices(db, tenant, state, everything, used, entries, me, boss):
 
 def for_item(db, tenant, state, key, boss, me=None):
     """Devices behind an item, now and earlier, and the contracts that pay for it or for its device."""
-    from articles import directory
     everything, used, devices, ended = records(db,tenant), uses(db,tenant), [], []
     for asset,steps in used.items():
         for n,s in enumerate(steps):
@@ -454,7 +463,6 @@ def write(db, user, key, kind, revision, body):
 
 def check(db, user, state, everything, new, before):
     """Rules for both kinds. A person or place that was there before may stay, also when it is closed today."""
-    from articles import directory
     entries = directory(db,user.tenant)
     if new.party and str(new.party) != (before or {}).get("party") and not entries.get(str(new.party),{}).get("active"):
         refuse(422,"Choose an active person or group.")
@@ -506,7 +514,6 @@ def save(db, user, a):
 
 def save_contract(db, user, c):
     """One contract under all rules, in a step of its own or as a part of a bigger one."""
-    from articles import directory
     lock(db,user.tenant)
     state, everything = snapshot(db,user.tenant), records(db,user.tenant)
     before = current(db,user,c.record,"contract",c.revision) if c.record else None
@@ -590,7 +597,6 @@ def in_place(everything, used, item):
 
 
 def register_owned(app, identity, connect):
-    from articles import directory
     from people import person_of
     from subscribed import Shown
     from used import Usage

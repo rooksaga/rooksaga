@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 import backups
+import clock
 from rights import full, role
 from backups import ANSWERS, Strict, refuse, some
 from copied import LATE, QUIET, often, span
@@ -457,6 +458,15 @@ class Kept:
             tried = self.restored(o,[t["item"] for t in mine]) if mine else None
             if tried and tried["status"] == "broken":
                 yield (f"copied:promise:{o['record']}:months",str(tried["at"] or o.get("first")),"Try to bring something back",f"“{o['name']}” promises {tried['promise'][0].lower()+tried['promise'][1:]}. {tried['says']}.",tried["at"] or o.get("first"),o["service"])
+
+
+def waiting(db, tenant, state):
+    """The troubles of the copies, then the promises of the offerings that are not kept."""
+    copies = backups.Backups(db,tenant,state)
+    for key,version,title,ask,since,item in (*copies.tasks(),*Kept(db,tenant,copies).tasks()):
+        # It shows no CI and counts no services. The reason is only shown if nobody said where the backups are.
+        yield dict(key=key,version=version,title=title,ask=ask,since=clock.day_of(since),who=("facts",item),why="Nobody said which CI holds the backups",
+                   weight=0,overdue=True,page="Backups")
 
 
 def moment(at):

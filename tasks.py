@@ -7,25 +7,20 @@ from datetime import date, timedelta
 from functools import partial
 from hashlib import sha256
 import logging
-from typing import Literal
+from typing import Callable, Literal, NamedTuple
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import applications
 import cards
 import clock
 import dots
-import feedback
 import findings
 import incidents
 import written
 from reconcile import WRITTEN
-import owned
-import backups
-import offerings
 import editing
 import extensions
 import handover
@@ -47,18 +42,33 @@ from providers import LABELS
 
 log = logging.getLogger("rooksaga.tasks")
 UNOPENED = timedelta(days=14)
+# What a part may say about a task, besides who gets it. ARCHITECTURE.md explains each one.
+FIELDS = "item", "count", "page", "overdue", "priority", "note", "cards", "administrators", "full"
 # What has no folder of its own yet brings its tasks here. A feature does the same in its folder, and both give the same form.
 PARTS = []
 
 
-def bring(name, kind, waits, *begins):
-    """A part: its name on the page, the kind of its tasks, the function that says what waits, and how the keys of its tasks begin."""
-    PARTS.append((name,kind,waits,lambda key:key.startswith(begins)))
+class Part(NamedTuple):
+    # The name for the page, if it cannot be read.
+    name: str
+    # The kind of its tasks.
+    kind: str
+    # (db, tenant, state): what waits for a person, in the common form.
+    waits: Callable
+    # Whether the key of a task is one of its own.
+    owns: Callable
+    # (db, tenant): CIs that hurt soon when they are missing, each with a number. The highest comes first in the list.
+    soon: Callable = lambda db,tenant:{}
+
+
+def bring(name, kind, waits, *begins, **more):
+    """begins: how the keys of its tasks begin."""
+    PARTS.append(Part(name,kind,waits,lambda key:key.startswith(begins),**more))
 
 
 def parts():
     for key,module in extensions.having("tasks"):
-        yield extensions.manifests()[key]["name"], key, module.waiting, partial(extensions.owns,key)
+        yield Part(extensions.manifests()[key]["name"],key,module.waiting,partial(extensions.owns,key))
     yield from PARTS
 
 
@@ -93,6 +103,19 @@ def found(db, tenant, user):
             missing.append(name)
             # Only the type. A message can repeat private values.
             log.warning("The tasks of the part “%s” could not be read: %s",name,type(exc).__name__)
+
+    def whose(a):
+        """Who gets it and why: whoever was named for exactly this, or else who is recorded for what it is about."""
+        party, (duty,key) = a.get("party"), a.get("who",("facts",a.get("item")))
+        if "party" in a and "because" not in a:
+            return party, a["why"]
+        if members(entries,party):
+            return party, finder.name(party)+" "+a["because"]
+        if not key:
+            return None, a.get("why",NOBODY)
+        if duty == "article":
+            return finder.article(next(r for r in published if str(r["article"]) == key),scopes,shelf(key))
+        return (finder.item if duty == "owner" else finder.facts)(key)
 
     published = db.execute(f"SELECT {COLUMNS} FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
     for row in db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
@@ -201,47 +224,12 @@ def found(db, tenant, user):
                      name+" no longer returns it.",clock.day_of(m["last_seen"]),party,why,
                      len(finder.affected(m["item"])),item=m["item"],cards=[card])
 
-    with part("Assets and contracts"):
-        for o in owned.waiting(db,tenant,today):
-            task("owned:"+o["record"],o["revision"],"owned",o["name"],o["what"]+" · "+o["on"].isoformat()+". "+o["todo"],o["on"] if o["on"] <= today else today,
-                 o["party"],finder.name(o["party"])+" is responsible for it" if members(entries,o["party"]) else "Nobody is recorded as responsible",
-                 len(o["services"]),overdue=o["on"] < today,page="Assets" if o["type"] == "asset" else "Contracts",record=o["record"],goes_on=o["goes_on"],revision=o["revision"],full=True)
-
-    with part("Feedback"):
-        accounts = people.links(db,tenant)
-        for f in feedback.waiting(db,tenant):
-            now = feedback.current(db,tenant,state,f["target_kind"],f["target"])
-            if not now:
-                continue
-            kind, more = f["target_kind"], dict(note=f["text"][:300],page="Feedback")
-            if f["stage"] == "needs info" and not f["silent"]:
-                row = accounts.get(f["sender"])
-                if row and row["state"] == "linked":
-                    asked = f["steps"][-1]
-                    task("feedback:"+str(f["id"]),f["seen"],"feedback",now[0],"The team asks: "+asked["said"],clock.day_of(asked["recorded_at"]),
-                         str(row["person"]),"you sent this",**more)
-                continue
-            if kind == "article":
-                party, why = finder.article(next(a for a in published if str(a["article"]) == f["target"]),scopes,shelf(f["target"]))
-            elif kind in ("item","relation"):
-                party, why = finder.item(f["target"] if kind == "item" else state["relation"][f["target"]]["subject"])
-            else:
-                party, why = None, "Nobody is recorded for a "+kind
-            task("feedback:"+str(f["id"]),f["seen"],"feedback",now[0],{"idea":"Someone has an idea.","problem":"Someone reports a problem.","question":"Someone asks a question."}[f["kind"]]
-                 +(" The sender did not answer for 30 days. Decide without it." if f["silent"] else " Answer it or plan it."),clock.day_of(f["recorded_at"]),party,why,**more)
-
     with part("Relationships"):
         if waits := dots.connections(state,dots.stored(db,tenant)):
             n, says, made = len(waits), sorted({c["source"] for c in waits}), cards.of_connections(waits)
             task("connections",sha256(repr(sorted((c["subject"],c["name"],c["target"]) for c in waits)).encode()).hexdigest()[:16],"connection",made[0]["question"] if n == 1 else f"{n} suggested relationships",
                  ", ".join(says)+(" reports" if len(says) == 1 else " report")+(" how two CIs belong together." if n == 1 else " how your CIs belong together. Accept them all at once, or one by one."),
                  today,None,"New records belong to nobody yet",count=n,page="Connections",cards=made)
-
-    with part("Applications"):
-        if apps := applications.open_ones(db,tenant,state):
-            names = [f"{a['software']} on {a['machine_name']}" for a in apps]
-            task("applications",sha256(repr(names).encode()).hexdigest()[:16],"connection",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
-                 "You recorded it already. Only its machine is missing." if all(a["joins"] for a in apps) and len(apps) == 1 else "It runs there and has no CI yet. Say which service uses it." if len(apps) == 1 else "They run there, and no CI says so yet. Say which services use them.",today,None,"New records belong to nobody yet",page="Applications")
 
     with part("Proposals"):
         for p in proposals.waiting(db,tenant):
@@ -261,23 +249,19 @@ def found(db, tenant, user):
                  clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=n) for i,n in items.items()] if r["duty"] != "library" else [],
                  care=str(r["id"]),yes=f"Yes, I {do} {them}",full=True)
 
-    with part("Backups"):
-        copies = backups.Backups(db,tenant,state)
-        for key,version,title,ask,since,item in (*copies.tasks(),*offerings.Kept(db,tenant,copies).tasks()):
-            party, why = finder.facts(item) if item else (None,"Nobody said which CI holds the backups")
-            task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
-
-    for name,kind,waits,owns in parts():
-        with part(name):
-            for a in waits(db,tenant,state):
+    soon = {}
+    for p in parts():
+        with part(p.name):
+            for a in p.waits(db,tenant,state):
                 # So nobody can take over the task of somebody else, with what was done to it.
-                if not owns(a["key"]):
-                    log.warning("A task of the part “%s” is left out: its key does not begin as agreed.",name)
+                if not p.owns(a["key"]):
+                    log.warning("A task of the part “%s” is left out: its key does not begin as agreed.",p.name)
                     continue
-                item, party = a.get("item"), a.get("party")
-                party, why = (party,finder.name(party)+" "+a["because"]) if members(entries,party) else finder.facts(item) if item else (None,a.get("why",NOBODY))
-                task(a["key"],a["version"],a.get("kind",kind),a["title"],a["ask"],a.get("since"),party,why,a.get("weight",len(finder.affected(item)) if item else 0),
-                     **a.get("more",{}) | {k:a[k] for k in ("item","count","page","overdue","administrators","full") if k in a})
+                key = a.get("item") or a.get("who",("",""))[1]
+                weight = a["weight"] if "weight" in a else len(finder.affected(key)) if key in state["item"] else 0
+                task(a["key"],a["version"],a.get("kind",p.kind),a["title"],a["ask"],a.get("since"),*whose(a),weight,
+                     **a.get("more",{}) | {k:a[k] for k in FIELDS if k in a})
+            soon |= p.soon(db,tenant)
 
     with part("Incidents"):
         for i in incidents.waiting(db,tenant,finder):
