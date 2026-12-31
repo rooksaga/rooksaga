@@ -131,7 +131,7 @@ assert "not proof" in client.get(f"/inventory/layers/{lonely}?way=needs").json()
 every = client.get("/inventory/landscape").json()["layers"]; boxes = {r["name"]:r for l in every for r in l["rows"]}
 assert [l["name"] for l in every] == [n for n in impact.ORDER if n in {l["name"] for l in every}] and len(boxes) == sum(len(l["rows"]) for l in every) and "Old album" not in boxes
 where = {r["name"]:l["name"] for l in every for r in l["rows"]}; assert where["Gallery machine"] == "Virtual machines" and where["Rack host"] == "Machines" and where["Star album"] == "Technical services", where
-assert all(r["stops"] == len(ask(r["item"])["affected"]) for r in boxes.values()) and boxes["Rack host"]["stops"] == 3 and boxes["Rack host"]["outages"] == 0
+assert all(r["stops"] == len(ask(r["item"])["affected"]) for r in boxes.values()) and boxes["Rack host"]["stops"] == 3 and not boxes["Rack host"].get("outages")
 around(host,"sideways",422); around("unknown","needs",404)
 # Where people open something stands with the application, written the way people know it. What no tool sees any more is left out.
 import dots

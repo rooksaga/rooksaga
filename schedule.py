@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import autopilot
 import components
 import dots
+import extensions
 import findings
 import runs
 from providers import APPS, connections
@@ -185,7 +186,6 @@ def worker(connect):
             import entitled
             import known_accounts
             import nightly
-            import outages
             import public_names
             import signins
             import subscribed
@@ -201,7 +201,7 @@ def worker(connect):
                     ends.tick(connect)
                     used.tick(connect)
                     alerts.tick(connect)
-                    outages.tick(connect)
+                    extensions.tick(connect)
                     public_names.tick(connect)
                     containers.tick(connect)
                     copied.tick(connect)

@@ -11,10 +11,11 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="administrator")}))
 import agent_read
+import extensions
 import live
-import outages
 from api import app, connect
 from apps import node64
+from features import outages
 
 client = TestClient(app)
 day = datetime.now(timezone.utc).replace(hour=0,minute=0,second=0,microsecond=0)-timedelta(days=2)
@@ -94,6 +95,19 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p ==
         # One row for what is watched, not one for each look.
         assert db.execute("SELECT count(*) AS n FROM outage_watch WHERE tenant=%s",(tenant,)).fetchone()["n"] == 1
         assert not [t for t in call("GET","/tasks")["tasks"] if "outage" in t["kind"]]
+    # A feature that fails is left out. The rest is shown, the log repeats nothing, and the connection works afterwards.
+    def broke(db,*args):
+        db.execute("SELECT 1 FROM nothing_of_this_name") if args[1:] else None
+        raise ValueError("secret answer")
+    with patch.object(outages,"for_assistant",broke), patch.object(outages,"counts",broke), patch.object(extensions.log,"warning") as warned:
+        with connect() as db:
+            shown = agent_read.item(db,tenant,store)
+            assert shown["name"] == "Picture store" and "copies" in shown and "earlier_outages" not in shown
+            assert db.execute("SELECT 1 AS n").fetchone()["n"] == 1
+        boxes = [r for layer in call("GET","/inventory/landscape")["layers"] for r in layer["rows"]]
+        assert boxes and not [r for r in boxes if "outages" in r]
+    said = [c.args[0] % c.args[1:] for c in warned.call_args_list]
+    assert said == ["Feature outages failed at assistant: UndefinedTable","Feature outages failed at map: ValueError"], said
     # A failure later leaves everything as it is.
     broken.append(1); look(); assert len(rows(store)) == 2
 # Rows go after the time that the administrator chose, and never before.

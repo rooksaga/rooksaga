@@ -64,8 +64,14 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 | `assistant` | `for_assistant(db, tenant, state, ref)` | What an assistant learns about a CI. The answer stands under the word in `answers` of the manifest |
 | `map` | `counts(db, tenant)` | One number for each CI on the map |
 
+Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
+with `ciCards.push({id, title, draw(box, ref)})`.
+
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.
+
+The database stays one, with numbered steps: the tables of a feature are made by these steps and stand in the core's list of
+what is kept, also without its folder.
 
 `test_borders.py` holds these rules. `borders.json` lists what still crosses a border from the time before. That list may only
 get shorter: a change that adds something fails and says what to do instead. `python3 test_borders.py` shows the numbers.

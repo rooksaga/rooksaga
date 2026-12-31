@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import HTTPException
 
 import care
+import extensions
 from attributes import LIST
 from impact import impact, needs
 from inventory import RELATION_LABELS, lifecycle, parents, resolve, retired, snapshot
@@ -158,7 +159,6 @@ def item(db, tenant, key):
     import ends
     import entitled
     import leaving
-    import outages
     import redundancy
     import questions
     told, who = questions.about(db,tenant,key,state), entitled.Who(db,tenant,state)
@@ -170,7 +170,7 @@ def item(db, tenant, key):
                 used_for=care.USES[use]["label"] if use else None,
                 care={p["part"]:dict(value=care.WORDS[p["value"]],reason=p["reason"] or None) for p in care.plan(row,any(k["key"] == "loss" and k["value"] == "yes" for k in told["known"]),care.holds(parents(state["class"],row["category"])))},
                 copies=offerings.for_agent(db,tenant,state,key),
-                earlier_outages=outages.for_agent(db,tenant,state,key),
+                **extensions.answers(db,tenant,state,key),
                 tools_report=[dict(name=f["attribute"],label=LIST[f["attribute"]]["label"],value=f["value"],source=f["source"],how=f["how"],last_seen=f["last_seen"],
                                    **({"note":f["note"]} if f["note"] else {}),**({"not_seen_now":True} if f["state"] == "unseen" else {})) for f in dots.summary(state,dots.open_to(dots.stored(db,tenant),False),key) if not f["recorded"]],
                 does_not_fit=[w["text"] for w in leaving.warnings(state,ends.noted(db,tenant,state),dots.having(dots.stored(db,tenant),"watched_as")).get(key,[])],

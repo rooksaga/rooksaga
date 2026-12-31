@@ -6,7 +6,7 @@ import unittest
 HERE = pathlib.Path(__file__).parent
 CSS = (HERE / "look.css").read_text()
 PAGES = [HERE / "dashboard.html", HERE / "read.html"]
-SCRIPTS = [p for p in HERE.glob("*.js") if not p.name.endswith(".test.js")]
+SCRIPTS = [p for p in HERE.glob("*.js") if not p.name.endswith(".test.js")] + [*HERE.glob("features/*/page.js")]
 COLOUR = re.compile(r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b(?![-\w])|\b(?:rgb|hsl|oklch)a?\(", re.I)
 
 
