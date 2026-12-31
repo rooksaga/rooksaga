@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from functools import partial
 from hashlib import sha256
 import logging
-from typing import Literal
+from typing import Callable, Literal, NamedTuple
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
@@ -47,18 +47,33 @@ from providers import LABELS
 
 log = logging.getLogger("rooksaga.tasks")
 UNOPENED = timedelta(days=14)
+# What a part may say about a task, besides who gets it. ARCHITECTURE.md explains each one.
+FIELDS = "item", "count", "page", "overdue", "priority", "note", "cards", "administrators", "full"
 # What has no folder of its own yet brings its tasks here. A feature does the same in its folder, and both give the same form.
 PARTS = []
 
 
-def bring(name, kind, waits, *begins):
-    """A part: its name on the page, the kind of its tasks, the function that says what waits, and how the keys of its tasks begin."""
-    PARTS.append((name,kind,waits,lambda key:key.startswith(begins)))
+class Part(NamedTuple):
+    # The name for the page, if it cannot be read.
+    name: str
+    # The kind of its tasks.
+    kind: str
+    # (db, tenant, state): what waits for a person, in the common form.
+    waits: Callable
+    # Whether the key of a task is one of its own.
+    owns: Callable
+    # (db, tenant): CIs that hurt soon when they are missing, each with a number. The highest comes first in the list.
+    soon: Callable = lambda db,tenant:{}
+
+
+def bring(name, kind, waits, *begins, **more):
+    """begins: how the keys of its tasks begin."""
+    PARTS.append(Part(name,kind,waits,lambda key:key.startswith(begins),**more))
 
 
 def parts():
     for key,module in extensions.having("tasks"):
-        yield extensions.manifests()[key]["name"], key, module.waiting, partial(extensions.owns,key)
+        yield Part(extensions.manifests()[key]["name"],key,module.waiting,partial(extensions.owns,key))
     yield from PARTS
 
 
@@ -93,6 +108,19 @@ def found(db, tenant, user):
             missing.append(name)
             # Only the type. A message can repeat private values.
             log.warning("The tasks of the part “%s” could not be read: %s",name,type(exc).__name__)
+
+    def whose(a):
+        """Who gets it and why: whoever was named for exactly this, or else who is recorded for what it is about."""
+        party, (duty,key) = a.get("party"), a.get("who",("facts",a.get("item")))
+        if party and "because" not in a:
+            return party, a["why"]
+        if members(entries,party):
+            return party, finder.name(party)+" "+a["because"]
+        if not key:
+            return None, a.get("why",NOBODY)
+        if duty == "article":
+            return finder.article(next(r for r in published if str(r["article"]) == key),scopes,shelf(key))
+        return (finder.item if duty == "owner" else finder.facts)(key)
 
     published = db.execute(f"SELECT {COLUMNS} FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
     for row in db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
@@ -267,17 +295,19 @@ def found(db, tenant, user):
             party, why = finder.facts(item) if item else (None,"Nobody said which CI holds the backups")
             task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
 
-    for name,kind,waits,owns in parts():
-        with part(name):
-            for a in waits(db,tenant,state):
+    soon = {}
+    for p in parts():
+        with part(p.name):
+            for a in p.waits(db,tenant,state):
                 # So nobody can take over the task of somebody else, with what was done to it.
-                if not owns(a["key"]):
-                    log.warning("A task of the part “%s” is left out: its key does not begin as agreed.",name)
+                if not p.owns(a["key"]):
+                    log.warning("A task of the part “%s” is left out: its key does not begin as agreed.",p.name)
                     continue
-                item, party = a.get("item"), a.get("party")
-                party, why = (party,finder.name(party)+" "+a["because"]) if members(entries,party) else finder.facts(item) if item else (None,a.get("why",NOBODY))
-                task(a["key"],a["version"],a.get("kind",kind),a["title"],a["ask"],a.get("since"),party,why,a.get("weight",len(finder.affected(item)) if item else 0),
-                     **a.get("more",{}) | {k:a[k] for k in ("item","count","page","overdue","administrators","full") if k in a})
+                key = a.get("item") or a.get("who",("",""))[1]
+                weight = a["weight"] if "weight" in a else len(finder.affected(key)) if key in state["item"] else 0
+                task(a["key"],a["version"],a.get("kind",p.kind),a["title"],a["ask"],a.get("since"),*whose(a),weight,
+                     **a.get("more",{}) | {k:a[k] for k in FIELDS if k in a})
+            soon |= p.soon(db,tenant)
 
     with part("Incidents"):
         for i in incidents.waiting(db,tenant,finder):

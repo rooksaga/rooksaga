@@ -73,11 +73,15 @@ What waits is one row for each task, in the same form for everybody. The part sa
 | --- | --- |
 | `key`, `version` | Which task it is, and which state of it. What somebody put aside or took over hangs on both, so a new version asks again |
 | `title`, `ask`, `since` | What it is about, what to do, and the day it began |
-| `party`, `because` | A person or a group that was named for exactly this, and the rest of the sentence that says why, such as “is responsible for its contract” |
-| `item` | The CI. Without a `party` with somebody in it, those who know its facts are asked |
-| `why` | The reason to show if nobody is found. Then the administrators get it |
+| `item` | The CI it is about. Those who know its facts are asked |
+| `who` | Somebody else to ask: `("owner", CI)` who looks after it, `("facts", CI)` for a CI that is not shown at the task, `("article", ID)` who keeps the article |
+| `party`, `because` | A person or a group that was named for exactly this, and the rest of the sentence that says why, such as “is responsible for its contract”. If nobody is in it, the task goes to those above |
+| `party`, `why` | The same with a whole sentence, such as “you sent this”. It stays with this party in any case |
+| `why` alone | The reason to show if nobody is found. Then the administrators get it |
 | `administrators`, `full` | Only administrators are asked. Only an administrator can do it, so an editor does not see it among the tasks of others |
-| `overdue`, `count`, `weight`, `page` | It is late. How many it stands for. How many services it touches, if that is not said by `item`. The page where it is done |
+| `overdue`, `count`, `weight`, `page` | It is late. How many it stands for. How many services it touches, if `item` or `who` do not say it. The page where it is done |
+| `priority` | Only for something that does not work. “High” and “Normal” come before everything that can wait |
+| `note`, `cards` | The words of the person or assistant it came from. What has to be decided, one card for each |
 | `more` | What only the page script of the part needs |
 
 A part without a folder of its own gives the same form. `api.py` names those with `tasks.bring(…)`, and that list only gets shorter.
