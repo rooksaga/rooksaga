@@ -63,9 +63,10 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 | `background` | `tick(connect)` | Work that goes on by itself, asked for once a minute |
 | `assistant` | `for_assistant(db, tenant, state, ref)` | What an assistant learns about a CI. The answer stands under the word in `answers` of the manifest |
 | `map` | `counts(db, tenant)` | One number for each CI on the map |
+| `tasks` | `waiting(db, tenant, state)` | What waits for a person because of it. The core decides who gets it |
 
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
-with `ciCards.push({id, title, draw(box, ref)})`.
+with `ciCards.push({id, title, draw(box, ref)})`, and what stands in the row of its task with `taskKinds.push({id, name, row(row, t, act)})`.
 
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.

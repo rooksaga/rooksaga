@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
-import alerts
+from features import alerts
 import hours
 import live
 from api import app, connect
@@ -107,5 +107,5 @@ with patch.object(live,"able",lambda db,t,wide=False:[source]): assert not mine(
 host = dict(id=1,state="crit",unreachable=True,services=4)
 assert node64.judged(host,"",[])["in_maintenance"] is False and node64.judged(host | dict(maintenance=True),"",[])["in_maintenance"] is True and node64.judged(host | dict(paused=True),"",[])["in_maintenance"] is None
 # No tool is named, and nothing is ever written into one.
-text = open("alerts.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","httpx") if w in text]
+text = open("features/alerts/__init__.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","httpx") if w in text]
 print("PASS expected alerts are named, and monitoring that does not know the plan becomes one task")

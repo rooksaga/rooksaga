@@ -11,7 +11,7 @@ from fastapi import Depends
 from fastapi.responses import FileResponse, HTMLResponse
 
 HERE = Path(__file__).parent
-POINTS = dict(addresses="register",background="tick",assistant="for_assistant",map="counts")
+POINTS = dict(addresses="register",background="tick",assistant="for_assistant",map="counts",tasks="waiting")
 NEEDED = {"id","name","description","api_version"}
 KNOWN = NEEDED | {"needs","extends","answers","editors","script"}
 MARKER = "<!-- features -->"

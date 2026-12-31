@@ -9,6 +9,8 @@ async function countTasks(list){
 }
 // Somebody may have done the work elsewhere, such as in a talk with an assistant. Who comes back sees the list as it is now.
 // What a person has begun is never redrawn. Then a line offers the new list.
+// What features add, each from its own script. A kind of task: {id,name,row(row,t,act)}, its name and what stands in the row of its task.
+const taskKinds=[]
 const freshTasks={root:null,seen:'',draw:null,left:0,asking:false,answering:0}
 addEventListener('input',e=>{const r=freshTasks.root;if(r?.contains(e.target))r.dataset.begun='1'},true)
 async function tasksAgain(){
@@ -53,7 +55,7 @@ async function tasksView(root,note='',choice={}){
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
  delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
  const day=t=>measure.day(t)
- const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',copied:'Backups',alerts:'Alerts that are expected',mail:'Mail domains',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
+ const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',copied:'Backups',...Object.fromEntries(taskKinds.map(k=>[k.id,k.name])),mail:'Mail domains',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
  const now=pool.filter(t=>!t.later),later=pool.filter(t=>t.later)
  const kinds=Object.keys(names).filter(k=>k!=='question'&&now.some(t=>t.kind===k))
@@ -183,7 +185,7 @@ async function tasksView(root,note='',choice={}){
   else if(t.item)button(row,'Open the CI',()=>openTask({item:t.item},d.manager))
   else add(row,'small',t.kind==='approve'?'Only editors and administrators can open drafts.':'An administrator decides this.')
   if(!t.mine||!d.can_write)return
-  if(t.kind==='alerts')button(row,'Leave it so',act('You are not asked about this again.',()=>api('/tasks/alerts',{key:t.key})))
+  for(const k of taskKinds)if(k.id===t.kind)k.row(row,t,act)
   if(t.kind==='mail')button(row,'This is intended',act('You are not asked about this again.',()=>api('/tasks/mail',{key:t.key,version:t.version})))
   if(t.kind==='review'&&!t.expired){
    if(t.keeps){

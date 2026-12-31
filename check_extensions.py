@@ -8,8 +8,8 @@ from types import ModuleType
 from unittest.mock import patch
 from uuid import uuid4
 
-tenant = uuid4().hex
-os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(dict(guide=dict(tenant=tenant,token=uuid4().hex,role="administrator"))))
+tenant, login = uuid4().hex, uuid4().hex
+os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(dict(guide=dict(tenant=tenant,token=login,role="administrator"))))
 import extensions
 
 GOOD = dict(id="comet",name="Comets",description="When a comet can be seen.",api_version=1)
@@ -61,6 +61,19 @@ def broke(connect):
 with patch.object(extensions,"having",lambda point:[("comet",type("",(),dict(tick=staticmethod(broke)))),("tail",type("",(),dict(tick=staticmethod(done.append))))]), patch.object(extensions.log,"warning") as warned:
     extensions.tick("connect")
 assert done == ["connect"] and [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["Feature comet failed at background: ValueError"]
+# A task of a feature begins with its name. Another one is left out and named, without what it says.
+from datetime import date
+from fastapi.testclient import TestClient
+from api import app
+import tasks
+given = [dict(key=key,version=1,title=title,ask="Look up.",since=date(2026,12,23),item=None) for key,title in (("comet:one","Comet seen"),("tail:one","Secret tail"))]
+comet = type("",(),dict(waiting=staticmethod(lambda db,tenant,state:given)))
+with patch.object(extensions,"having",lambda point:[("comet",comet)] if point == "tasks" else []), patch.object(tasks.log,"warning") as warned:
+    r = TestClient(app).get("/tasks",auth=("guide",login))
+assert r.status_code == 200, r.text[:300]
+assert [(t["key"],t["kind"],t["title"]) for t in r.json()["tasks"] if t["kind"] == "comet"] == [("comet:one","comet","Comet seen")]
+assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["A task of the feature comet is left out: its key does not begin with that name."]
 # What is really there keeps the contract.
-assert "outages" in extensions.features() or not Path("features/outages/manifest.json").exists()
+for key in ("alerts","outages"):
+    assert key in extensions.features() or not Path("features",key,"manifest.json").exists()
 print("PASS a feature that does not keep the contract stops the start, and one that breaks hurts nobody else")

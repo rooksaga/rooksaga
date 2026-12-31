@@ -1,0 +1,9 @@
+{
+  "id": "alerts",
+  "name": "Alerts that are expected",
+  "description": "Something rests as it is meant to and a tool raises an alert about it. That becomes one task: enter the times in that tool.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses", "background", "tasks"],
+  "script": "/alerts.js"
+}
