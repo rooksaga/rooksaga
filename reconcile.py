@@ -1,13 +1,10 @@
 """Generate review candidates only. A shared attribute never proves identity."""
 from collections import defaultdict
-from ipaddress import ip_address
 from itertools import combinations
-import re
-import unicodedata
 
 from attributes import LIST
 from providers import APPS
-from discovery import digest
+from apps.kit import clean, digest, signals
 
 # Attributes an app manifest marks as state are timestamped readings. They need no review.
 # Every other attribute describes identity or configuration.
@@ -40,39 +37,8 @@ def reported(row):
     return digest([row["source"],row["name"],row["external"],{k:v for k,v in row["raw"].items() if k not in skip}])
 
 
-def clean(value):
-    return " ".join(unicodedata.normalize("NFKC",str(value)).casefold().split()).rstrip(".")
-
-
 # The same signs in words for a person.
 SAYS = {"MAC":"MAC address","name or hostname":"name","short hostname":"name","uuid":"system ID","serial":"serial number"}
-
-
-def signals(name,fields):
-    keys=set()
-    for field,value in [("name",name),*fields.items()]:
-        if not value:
-            continue
-        token=clean(value)
-        if token in {"","unknown","none","n/a","localhost","default","-","unset"}:
-            continue
-        if field in {"address","ip","hostname","name","guest_name","node_name"}:
-            try:
-                addr=ip_address(token)
-                if not (addr.is_loopback or addr.is_unspecified or addr.is_multicast):
-                    keys.add(("IP address",str(addr)))
-            except ValueError:
-                keys.add(("name or hostname",token))
-                if re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*",token):
-                    keys.add(("short hostname",token.split(".")[0]))
-        elif field=="mac":
-            # A machine with several network cards reports several.
-            for mac in re.sub("[-:.]","",token).replace(","," ").split():
-                if re.fullmatch("[0-9a-f]{12}",mac) and mac not in ("0"*12,"f"*12):
-                    keys.add(("MAC",mac))
-        elif field in {"uuid","serial"}:
-            keys.add((field,token))
-    return keys
 
 
 def index_inventory(state):

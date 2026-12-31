@@ -20,6 +20,7 @@
 !apps/openrouter/__init__.py
 !apps/openrouter/manifest.json
 !apps/node64/__init__.py
+!apps/node64/records.py
 !apps/node64/manifest.json
 !004.sql
 !inventory.py
@@ -304,6 +305,7 @@
 !apps/mcp/__init__.py
 !apps/mcp/manifest.json
 !apps/saved.py
+!apps/kit.py
 !apps/unifi/__init__.py
 !apps/unifi/manifest.json
 !apps/web.py

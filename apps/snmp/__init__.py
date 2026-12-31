@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import socket
 
+from apps.kit import accept, answer, digest
 from apps.saved import Saved, Told
 
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
@@ -274,8 +275,6 @@ def cards(said, tables, source):
 
 
 def discover(settings):
-    from attributes import accept
-    from discovery import digest
     alias = settings["cluster"]
     at, (said,tables) = talk(settings,about)
     source, fields = understood(said)
@@ -299,7 +298,6 @@ async def now(device):
 
 def live(settings, wanted):
     """How the device is, for the CI that a person confirmed for it. No other CI is said anything about."""
-    from live import answer
     alias = settings["cluster"]
     mine = [key for key,want in wanted.items() if any(r[0] in RULES and r[1] == alias for r in want["records"])]
     if not mine:

@@ -22,7 +22,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
                   ACCOUNTS=json.dumps(accounts),NODE64_URL="https://observatory.invalid")
 from api import app, connect
 from apps import openrouter
-from discovery import normalize
+from apps.node64.records import normalize
 import schedule
 
 client = TestClient(app)

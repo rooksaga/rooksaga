@@ -1,12 +1,12 @@
 """Names, types and units of attributes come from model/catalog.json. An app translates, it never names.
 
 A new attribute is a reviewed change to the catalog, see model/GOVERNANCE.md."""
-from ipaddress import ip_network
+from ipaddress import ip_address, ip_network
 import json
 import re
 import unicodedata
+from zoneinfo import ZoneInfo
 
-import hours
 from model.validate import BASE, CATALOG
 
 LIST = CATALOG["attributes"]
@@ -150,6 +150,89 @@ def unexplained(manifest):
     return found
 
 
+# The two forms of a value that need more than a line: a week of operating times, and the name of a machine or an address.
+
+ON_DEMAND = "On demand"
+DAYS = ("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
+DAY = 1440
+PART = re.compile(r"(?i)(daily|mon|tue|wed|thu|fri|sat|sun)(?:\s*-\s*(mon|tue|wed|thu|fri|sat|sun))?\s+(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)")
+
+
+def parse(text):
+    """The zone, and for each day of the week its spans in minutes. A span over midnight belongs to the day it starts on."""
+    found = re.fullmatch(r"(.+?)\s*\(([\w/+-]+)\)",str(text).replace("–","-").strip())
+    if not found:
+        return None
+    try:
+        zone = ZoneInfo(found[2])
+    except (KeyError,ValueError,OSError):
+        return None
+    week = [[] for _ in DAYS]
+    for piece in found[1].split(","):
+        m = PART.fullmatch(piece.strip())
+        if not m:
+            return None
+        start, end = int(m[3])*60+int(m[4]), int(m[5])*60+int(m[6])
+        if int(m[4]) > 59 or int(m[6]) > 59 or start >= DAY or end > DAY or start == end:
+            return None
+        first = 0 if m[1].lower() == "daily" else DAYS.index(m[1].capitalize())
+        last = 6 if m[1].lower() == "daily" else DAYS.index(m[2].capitalize()) if m[2] else first
+        if m[1].lower() == "daily" and m[2]:
+            return None
+        for n in range((last-first)%7+1):
+            week[(first+n)%7].append((start,end if end > start else end+DAY))
+    return zone, [joined(spans) for spans in week]
+
+
+def joined(spans):
+    result = []
+    for a,b in sorted(spans):
+        if result and a <= result[-1][1]:
+            result[-1] = (result[-1][0],max(b,result[-1][1]))
+        else:
+            result.append((a,b))
+    return result
+
+
+def usual(text):
+    """The one way of writing it, so that two sources that mean the same say the same. None if it is something else."""
+    # No hours need no zone. A form can put one behind everything.
+    if re.fullmatch(r"(?i)on[\s-]*demand(?:\s*\([\w/+-]+\))?",str(text).strip()):
+        return ON_DEMAND
+    plan = parse(text)
+    if not plan:
+        return None
+    zone, week = plan
+    clock = lambda m:"24:00" if m == DAY else f"{m%DAY//60:02d}:{m%60:02d}"
+    parts, day = [], 0
+    while day < 7:
+        last = day
+        while last < 6 and week[last+1] == week[day]:
+            last += 1
+        name = "Daily" if (day,last) == (0,6) else DAYS[day] if day == last else DAYS[day]+"-"+DAYS[last]
+        parts += [f"{name} {clock(a)}-{clock(b)}" for a,b in week[day]]
+        day = last+1
+    return ", ".join(parts)+f" ({zone.key})"
+
+
+def host(value):
+    if not isinstance(value, str):
+        return ""
+    value = value.strip().rstrip(".").lower()
+    try:
+        return str(ip_address(value))
+    except ValueError:
+        pass
+    try:
+        name = value.encode("idna").decode("ascii")
+    except UnicodeError:
+        return ""
+    if len(name) > 253 or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part)
+                                  for part in name.split(".")):
+        return ""
+    return name
+
+
 # What devices and programs say when nobody filled it in.
 BLANK = {"none","unknown","n/a","null","default string","to be filled by oem","to be filled by o.e.m.","system serial number","system product name","system manufacturer","not specified","0123456789","123456789"}
 LONGEST = 512
@@ -157,7 +240,6 @@ LONGEST = 512
 
 def shaped(form, text):
     """The value in its usual way of writing, or None if it is something else."""
-    from websites import host
     if form == "mac":
         parts = [re.sub("[-:.]","",p).lower() for p in text.replace(","," ").split()]
         return ", ".join(":".join(p[i:i+2] for i in range(0,12,2)) for p in parts) if parts and all(re.fullmatch("[0-9a-f]{12}",p) for p in parts) else None
@@ -167,7 +249,7 @@ def shaped(form, text):
         except ValueError:
             return None
     if form == "hours":
-        return hours.usual(text)
+        return usual(text)
     return text if host(text) else None
 
 
@@ -203,7 +285,7 @@ def gate(values, names=None, own=False):
                 refused.append((key,f"{label} is too long or has signs that cannot be shown."))
             elif text.casefold() in BLANK or not text:
                 refused.append((key,f"{label} says nothing."))
-            elif row.get("form") and ((shape := shaped(row["form"],text)) is None or shape == hours.ON_DEMAND and not row.get("on_demand")):
+            elif row.get("form") and ((shape := shaped(row["form"],text)) is None or shape == ON_DEMAND and not row.get("on_demand")):
                 refused.append((key,f"{label} is not "+{"mac":"a MAC address such as 02:00:00:00:00:01","place":"an IP address or a host name","range":"a network such as 192.0.2.0/24","hours":"a week such as Mon-Fri 17:00-23:00, Sat 04:00-23:00 (Europe/Copenhagen)"+(", or On demand" if row.get("on_demand") else "")}[row["form"]]+"."))
             else:
                 good[key] = shape if row.get("form") else text

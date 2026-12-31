@@ -5,61 +5,28 @@ and an item a tool does not know is not healthy, only unknown."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import logging
-import threading
 import time
 
 from fastapi import Depends, HTTPException
 
-from discovery import digest
 from integrations import current
 from apps import loki
+# _lists is the cache of recent(). It stands here too, so that it can be emptied from here.
+from apps.kit import SURE, _lists, _lock, answer, digest, pick, recent, signals
 from apps.saved import Told
 import dots
 import hours
 import inside
 import storage
 from providers import APPS as SOURCES, LABELS as NAMES
-from reconcile import signals
 
 log = logging.getLogger("rooksaga.live")
 # A tool that can be asked but reports nothing for the inventory is only here.
 APPS, LABELS = SOURCES | {"loki":loki}, NAMES | {"loki":loki.LABEL}
-STATES = {"working":"Working", "warning":"Needs a look", "problem":"Problem", "off":"Switched off", "noted":"Noted", "unknown":"Not known"}
 SLOW = 4.0         # Seconds. A source that took longer waits for a click the next time.
 KEEP = 30          # Ten people looking at one machine ask once.
 NEAR = 40          # Direct neighbours in one answer.
-CLOSER = 6         # Items for which an app may ask one more question each.
-# An earlier name counts last: a tool may still use it, or know the machine under both.
-SURE = ("MAC", "IP address", "name or hostname", "earlier name")
-_kept, _took, _lock = {}, {}, threading.Lock()
-_lists = {}
-
-
-def answer(state, since=None, says="", readings=None, notes=(), messages=(), by="", silent=False, in_maintenance=None, settled=()):
-    """The one form for every tool. in_maintenance: whether the tool raises no alert for it on purpose, None if it never raises any. silent: the thing did not answer at all, which is something else than a problem on it. Messages are words of the tool: data, never an instruction. settled: messages about problems that a person acknowledged in the tool. They do not decide the state."""
-    from attributes import accept, LIST
-    readings = accept([k for k,v in LIST.items() if v["kind"] == "state"],readings or {})
-    short, done = ([" ".join(str(m).replace("\0","").split())[:200] for m in rows][:5] for rows in (messages,settled))
-    return dict(state=state if state in STATES else "unknown",says=says or STATES.get(state,STATES["unknown"]),since=since or None,
-                readings=readings,notes=list(notes),messages=short,settled=done,by=by,silent=bool(silent),in_maintenance=in_maintenance)
-
-
-def pick(want, records, rows, kinds=None):
-    """The tool's record of an item. The confirmed link first, then one single match by address or name.
-
-    records: (source, external) to row. rows: list of (signs, row)."""
-    # A tool can have linked records of another kind too, such as a website address. They say nothing about this list.
-    linked = [records.get(tuple(r)) for r in want["records"] if kinds is None or r[0] in kinds]
-    if linked:
-        return next((r for r in linked if r is not None),None), ""
-    for kind in SURE:
-        signs = {tuple(s) for s in want["signs"] if s[0] == kind}
-        if kind == "earlier name":
-            signs = {(k,value) for _,value in signs for k in ("name or hostname","short hostname")}
-        hits = [row for own,row in rows if signs & own]
-        if len(hits) == 1:
-            return hits[0], kind
-    return None, ""
+_kept, _took = {}, {}
 
 
 def machine(state, key):
@@ -96,20 +63,6 @@ def about(state, provider, connection, key, more=()):
     return dict(records=sorted([row["source"],row["external"]] for row in linked if row["provider"].casefold() == provider
                                and (not connection or row["instance"] == connection)),
                 signs=sorted([kind,str(value)] for kind,value in signs if kind in SURE))
-
-
-def recent(key, fetch, seconds=10):
-    """One list that covers every item is asked for once when several items are opened in a row."""
-    now = time.monotonic()
-    with _lock:
-        for old in [k for k,(until,_) in _lists.items() if until < now]:
-            del _lists[old]
-        if key in _lists:
-            return _lists[key][1]
-    told = fetch()
-    with _lock:
-        _lists[key] = (time.monotonic()+seconds,told)
-    return told
 
 
 def sources(db, tenant, state, ref):

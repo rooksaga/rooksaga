@@ -412,55 +412,7 @@
    "unifi"
   ]
  },
- "app_takes": {
-  "apps.ansible": [
-   "attributes",
-   "discovery",
-   "vault"
-  ],
-  "apps.loki": [
-   "live",
-   "reconcile"
-  ],
-  "apps.node64": [
-   "discovery",
-   "live",
-   "reconcile",
-   "storage",
-   "vault"
-  ],
-  "apps.openrouter": [
-   "vault"
-  ],
-  "apps.proxmox": [
-   "attributes",
-   "discovery",
-   "live",
-   "reconcile"
-  ],
-  "apps.saved": [
-   "vault"
-  ],
-  "apps.snmp": [
-   "attributes",
-   "discovery",
-   "live"
-  ],
-  "apps.unifi": [
-   "attributes",
-   "discovery",
-   "live",
-   "reconcile"
-  ],
-  "apps.uptimekuma": [
-   "live",
-   "reconcile"
-  ],
-  "apps.web": [
-   "attributes",
-   "discovery"
-  ]
- },
- "circle": 127,
- "hidden": 1009
+ "app_takes": {},
+ "circle": 108,
+ "hidden": 966
 }

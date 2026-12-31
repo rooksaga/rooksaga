@@ -9,6 +9,7 @@ import ssl
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from apps.kit import CLOSER, accept, answer, digest, pick, signals
 from apps.saved import Saved
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
@@ -164,8 +165,6 @@ def networks(get,place):
 
 def read(settings):
     """Records for review, how many of each kind, and what is plugged in by cable."""
-    from attributes import accept
-    from discovery import digest
     alias,rows,by_id,left_out,wired,ports=settings["cluster"],{},{},0,[],{}
 
     def add(source,external,name,uplink,fields):
@@ -248,7 +247,6 @@ def discover(settings):
 
 def dots(settings):
     """The records with what this console knows about the cable: the other end, and the network of the address."""
-    from attributes import accept
     rows,_,wired=read(settings)
     cards={}
     with opened(settings) as get:
@@ -272,8 +270,6 @@ CONDITION={"ONLINE":"working","OFFLINE":"problem","CONNECTION_INTERRUPTED":"prob
 
 def live(settings,wanted):
     """State and load of network devices, and which machines are on a cable or on the Wi-Fi right now."""
-    from live import CLOSER,answer,pick
-    from reconcile import signals
     # Of the wireless devices only those that a person linked to a CI. Everybody else on the Wi-Fi is nobody's business.
     said,closer,loose={},0,{key:{mac for kind,mac in want["records"] if kind=="unifi_wireless"} for key,want in wanted.items()}
     with opened(settings) as get:

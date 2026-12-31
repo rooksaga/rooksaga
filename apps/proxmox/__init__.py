@@ -5,6 +5,7 @@ import re
 import ssl
 import time
 
+from apps.kit import accept, answer, digest, pick, signals
 from apps.saved import Closed,Saved
 
 
@@ -147,8 +148,6 @@ def networks(settings,data):
 
 
 def normalize(data,cluster,wires=None):
-    from attributes import accept
-    from discovery import digest
     rows={}
     status={source:0 for source in RULES}
     storage={}
@@ -213,8 +212,6 @@ POWER={"online":"working","running":"working","offline":"problem","stopped":"off
 def live(settings,wanted):
     """Power, load and running time of nodes and guests, from the same single question as discovery."""
     from datetime import datetime,timedelta,timezone
-    from live import answer,pick
-    from reconcile import signals
     now,found=datetime.now(timezone.utc),{}
     for obj in resources(settings):
         if obj["type"]=="node":
@@ -336,7 +333,6 @@ def permit(settings):
 
 def jobs(settings):
     """The backup jobs of the cluster in the words of the core: when, where to, which machines and which not."""
-    from discovery import digest
     guests=[]
     for obj in resources(settings):
         if obj["type"] in ("qemu","lxc"):
@@ -395,7 +391,6 @@ def plain(text,names):
 def runs(settings,before):
     """The last backup runs: when, what was copied, and what failed for which reason. A run that was read once is not read again."""
     from datetime import datetime,timezone
-    from discovery import digest
     data=resources(settings)
     guests={str(int(o["vmid"])):(digest(["Proxmox",settings["cluster"],"pve_"+o["type"],str(int(o["vmid"]))]),str(o.get("name") or o["vmid"])[:255]) for o in data if o["type"] in ("qemu","lxc")}
     names={n:g[1] for n,g in guests.items()}

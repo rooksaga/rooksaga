@@ -4,25 +4,8 @@ from functools import lru_cache
 from ipaddress import ip_address
 import re
 
+from attributes import host
 from providers import ABOUT, NAMES, WATCHED, WEBSITES
-
-
-def host(value):
-    if not isinstance(value, str):
-        return ""
-    value = value.strip().rstrip(".").lower()
-    try:
-        return str(ip_address(value))
-    except ValueError:
-        pass
-    try:
-        name = value.encode("idna").decode("ascii")
-    except UnicodeError:
-        return ""
-    if len(name) > 253 or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part)
-                                  for part in name.split(".")):
-        return ""
-    return name
 
 
 def candidates(rows):
