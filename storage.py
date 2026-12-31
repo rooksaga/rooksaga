@@ -7,22 +7,9 @@ is for is not guessed from its name."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-GROUPS = {"disk":"Disks","space":"Storage","folder":"Folders","part":"Other parts"}
-STATES = ("problem","warning","working","unknown")
+from apps.kit import DISK_STATES, GROUPS, row
+
 MOST = 200
-
-
-def amount(value, high):
-    return value if type(value) in (int,float) and 0 <= value <= high else None
-
-
-def row(group, name, state="working", says="", used=None, free=None, degrees=None, full_in=None, minor=False):
-    """One line. minor: a part with a name that only the machine itself understands. It is counted and stands behind the others."""
-    words = lambda t:" ".join(str(t or "").replace("\0","").split())[:200]
-    state = state if state in STATES else "unknown"
-    days = amount(full_in,100000)
-    return dict(group=group if group in GROUPS else "part",name=words(name) or "Without a name",state=state,says=words(says),used=amount(used,100),free=amount(free,2**63),
-                degrees=amount(degrees,200),full_in=round(days) if days is not None and days <= 180 else None,minor=bool(minor) and state not in ("problem","warning"))
 
 
 def able(app):
@@ -47,7 +34,7 @@ def look(tenant, state, ref, sources, more=None):
             return dict(title=s["title"],at=at,error=f"Could not ask {live.LABELS[s['provider']]} about the disks.",old=False,rows=[])
         if not said or not said["rows"]:
             return None
-        rows = sorted(said["rows"],key=lambda r:(list(GROUPS).index(r["group"]),STATES.index(r["state"]) if r["state"] in STATES[:2] else 2,r["minor"],-(r["used"] or 0),r["name"].casefold()))
+        rows = sorted(said["rows"],key=lambda r:(list(GROUPS).index(r["group"]),DISK_STATES.index(r["state"]) if r["state"] in DISK_STATES[:2] else 2,r["minor"],-(r["used"] or 0),r["name"].casefold()))
         return dict(title=s["title"],at=at,error="",old=bool(said.get("old")),rows=rows[:MOST])
     asked = [s for s in sources if able(live.APPS[s["provider"]])]
     if not asked:

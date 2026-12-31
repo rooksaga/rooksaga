@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+from apps.kit import answer, pick, recent, signals
 from apps.saved import Saved
 
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
@@ -91,15 +92,12 @@ def test_connection(_):
 
 def match(settings, wanted):
     """Item to the one machine with its name. Two with the same name are none."""
-    from live import pick, recent
-    from reconcile import signals
     names = recent(("loki-hosts",settings["endpoint"]),lambda:hosts(settings),60)
     rows = [(signals(h,{}),h) for h in names]
     return {k:h for k,w in wanted.items() if (h := pick(dict(w,records=[]),{},rows)[0])}
 
 
 def live(settings, wanted):
-    from live import answer, recent
     found = match(settings,wanted)
     if not found:
         return {}

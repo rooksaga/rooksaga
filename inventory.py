@@ -12,8 +12,9 @@ from integrations import full, manager, current
 import websites
 import wiring
 import written
-from discovery import discover, DEFAULTS, digest, FEEDS
+from discovery import DEFAULTS, digest, FEEDS
 from apps import ansible, openrouter, proxmox, unifi
+from apps.node64 import discover
 from apps.saved import Told
 from providers import APPS, LABELS, connections, feeders, leader
 from attributes import LIST, agreed, gate, readable_as, renamed

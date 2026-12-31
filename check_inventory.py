@@ -5,7 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from discovery import normalize
+from apps.node64.records import normalize
 
 tenant = uuid4().hex
 token = uuid4().hex

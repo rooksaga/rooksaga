@@ -9,7 +9,7 @@ import re
 import ssl
 from urllib.parse import quote, urlsplit
 
-import vault
+from apps.kit import accept, digest, vault
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
 LABEL = "Ansible"
@@ -406,8 +406,6 @@ def short(names):
 
 def discover(settings):
     """Hosts of every inventory, with the roles that playbooks give them. Nothing is executed."""
-    from attributes import accept
-    from discovery import digest
     rows,odd,broken,unread=[],0,[],0
     with opened(settings) as get:
         _,files=listing(get,settings)

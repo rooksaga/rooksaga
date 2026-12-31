@@ -3,8 +3,10 @@ import json
 import os
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
-import vault
+from apps.kit import answer, pick, recent, row, signals, vault
+from apps.node64.records import TOOLS, normalize, through
 
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
 
@@ -115,10 +117,32 @@ def verify_key(value):
         return check_mcp(client, value)
 
 
+def discover():
+    """Read-only. Each tool that can be asked gives its records, the others say that they cannot."""
+    import httpx
+    token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN")
+    if not token or not ready():
+        raise ValueError()
+    rows, status = {}, {}
+    with httpx.Client(base_url=origin(), trust_env=False, timeout=8) as client:
+        call = session(client, token)
+        for i, (tool, (args, _)) in enumerate(TOOLS.items(), 2):
+            try:
+                result = call("tools/call", {"name": tool, "arguments": args}, i)
+                data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+                batch = list(normalize(tool, data, origin()))
+                if tool == "proxy_hosts":
+                    through(call, data, batch)
+                for row in batch:
+                    rows[row["ref"]] = row
+                status[tool] = str(len(batch)) + (" (partial)" if data.get("truncated") else "")
+            except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                status[tool] = "Unavailable · check permissions or response format"
+    return list(rows.values()), status
+
+
 def dots(_):
     """The same records. A machine can have many names, so each name says for itself whether a content network is in front."""
-    from discovery import discover
-    from urllib.parse import urlsplit
     rows, here = discover()[0], urlsplit(origin()).hostname
     for row in rows:
         # The proxy is part of the server that was asked, so visitors arrive at its address.
@@ -204,7 +228,6 @@ def beside(open_):
 
 def judged(host, by, problems, opened=None):
     """What Monitor64 says about one host."""
-    from live import answer
     if host.get("paused"):
         return answer("unknown", says="Not watched", notes=["Monitoring is paused for it"], by=by)
     open_ = sorted((p for p in problems if p.get("host_id") == host["id"]), key=lambda p: (p["state"] != "crit", p.get("since") or "~"))
@@ -242,8 +265,6 @@ def judged(host, by, problems, opened=None):
 def silences(_, wanted, days):
     """When Monitor64 got no answer at all from a machine, for each one that it watches. Only what is over. Other problems are no silence."""
     import httpx
-    from live import pick
-    from reconcile import signals
     token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
     if not token or not ready():
         raise ValueError()
@@ -268,7 +289,6 @@ def overview(token):
     """Every host and every open problem, in one answer. Asked once when several items are opened in a row."""
     import hashlib
     import httpx
-    from live import recent
 
     def ask():
         with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
@@ -286,8 +306,6 @@ SMALL = 10**9
 def storage(_, want):
     """The disks of one machine, how full its storage is, and its folders. None if Monitor64 does not watch it."""
     import httpx
-    from live import pick
-    from reconcile import signals
     token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
     if not token or not ready():
         raise ValueError()
@@ -304,7 +322,6 @@ def storage(_, want):
 def drives(services, old=False):
     """The lines about disks and storage. Left out is what helps nobody: a virtual disk without a value of its own,
     empty places where a pool hangs, and tiny file systems that belong to the system."""
-    from storage import row
     rows, pools = [], {s["key"].partition(":")[2] for s in services if s.get("kind") == "zfs"}
     for s in services:
         group, told = GROUP.get(s.get("kind")), s.get("untrusted") or {}
@@ -343,8 +360,6 @@ def drives(services, old=False):
 def live(_, wanted):
     """What Monitor64 says about each item, from one overview."""
     import httpx
-    from live import answer, pick, recent
-    from reconcile import signals
     import hashlib
     token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN", "")
     if not token or not ready():

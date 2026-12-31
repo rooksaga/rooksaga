@@ -9,7 +9,7 @@ from pathlib import Path
 import os
 import re
 
-import vault
+from apps.kit import vault
 
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
 # A 403 with one of these limit sources is a spent budget, like a 402.

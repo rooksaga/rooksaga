@@ -141,7 +141,7 @@ def test(connect, caller, provider, connection):
         app = APPS[provider]
         try:
             if provider == "node64":
-                from discovery import discover
+                from apps.node64 import discover
                 rows, status = discover()
             else:
                 rows, status = app.discover(app.config(connection) if hasattr(app,"connections") else app.config())

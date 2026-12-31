@@ -9,6 +9,7 @@ import re
 import ssl
 from urllib.parse import urlsplit
 
+from apps.kit import accept, digest
 from apps.saved import Saved, Told
 
 ADDRESS = re.compile(r"https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]{0,80})?")
@@ -152,8 +153,6 @@ def listed(value):
 
 def record(label, alias, source, key, name, fields, rules):
     """One record in the form that every source uses."""
-    from attributes import accept
-    from discovery import digest
     if not text(key) or not text(name):
         raise ValueError()
     return dict(ref=digest([label,alias,source,text(key)]),provider=label,instance=alias,source=source,external=text(key),name=text(name),

@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+from apps.kit import answer, signals
 from apps.saved import Told
 from apps.web import Web, certificate, fingerprint, listed, record, text
 
@@ -83,8 +84,6 @@ def welcome(rows):
 
 def live(settings, wanted):
     """How each CI is, from the checks that ask its address or one of its names."""
-    from live import answer
-    from reconcile import signals
     told = [(signals("",{"address":c["host"]}) | signals("",{"hostname":c["host"]}),c) for c in checks(settings,timeout=6) if c["host"]]
     said = {}
     for key,want in wanted.items():

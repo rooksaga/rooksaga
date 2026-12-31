@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-import vault
+from apps.kit import vault
 
 
 class Told(ValueError):
