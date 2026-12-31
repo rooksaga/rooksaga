@@ -13,6 +13,7 @@ from urllib.parse import parse_qs
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from psycopg.types.json import Jsonb
+from rights import Principal
 
 PAGE, COOKIE, WHO = "/emergency", "__Host-rooksaga-emergency", "emergency"
 CODE, SESSION = "emergency code", "emergency session"
@@ -25,7 +26,6 @@ def tenant():
 
 def keep(connect, kind, seconds):
     import sessions
-    from auth import Principal
     return sessions.create(connect,Principal(tenant(),WHO,"Emergency access","administrator",time.time()+seconds),kind)
 
 

@@ -15,7 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps import devicecatalogue
 from attributes import maker as agreed_maker
-from integrations import current, manager
+from appstate import current
+from rights import manager
 
 log = logging.getLogger("rooksaga.catalogue")
 APP, FRESH, AGAIN, OFFERED = "devicecatalogue", timedelta(days=30), timedelta(hours=6), 6

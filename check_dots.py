@@ -12,7 +12,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"),("Kim","guest"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
 import dots
-import integrations
+import appstate
 import live
 from api import app, connect
 from apps import unifi
@@ -84,7 +84,7 @@ def linked(db, who):
     return state
 
 
-with patch.object(integrations,"REGISTRY",tools), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)), patch.object(inventory,"snapshot",linked):
+with patch.object(appstate,"REGISTRY",tools), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)), patch.object(inventory,"snapshot",linked):
     before = call("GET","/inventory")["revision"]
 
     def rows():
@@ -219,7 +219,7 @@ for n,host in ((40,quiet),(41,quiet),(42,split),(43,split)): save("relation",sub
 save("relation",subject=far,target=store,name="depends on")
 garden = Tool("Garden plan",dict(switches="is"),plug(32,"gate"),plug(33,"hub",mac(32)+"/10"),plug(34,"far",mac(32)+"/1"),plug(35,"store",mac(33)),
     plug(40,"a",mac(33)+"/4"),plug(41,"b",mac(33)+"/4"),plug(42,"c",mac(33)+"/5"),plug(43,"d",mac(33)+"/6"))
-with patch.object(integrations,"REGISTRY",dict(garden=garden)), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+with patch.object(appstate,"REGISTRY",dict(garden=garden)), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)):
     again = lambda:dots.refresh(connect,tenant)
     asks = lambda:{(c["subject"],c["target"]):c for c in call("GET","/inventory/connections")["connections"] if c["name"] == "depends-on"}
     answer = lambda pair,accept:call("POST","/inventory/connections",dict(pairs=[dict(subject=pair[0],target=pair[1],name="depends-on")],accept=accept))

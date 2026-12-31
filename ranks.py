@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from attributes import LIST, written
 from discovery import digest
-import integrations
-from integrations import manager
+import appstate
+from rights import manager
 from inventory import ALL_DEFAULTS, ALL_FEEDS, FEEDS, PROVIDERS, kept_of, parents, ranking, resolve, retired, snapshot, write
 import owned
 import named
@@ -106,7 +106,7 @@ def matching(state, on, lineage):
 def helpers(on):
     """Attribute to the apps that know an agreed name for it. Each says so in its manifest."""
     found = {}
-    for key,app in integrations.REGISTRY.items():
+    for key,app in appstate.REGISTRY.items():
         for field,text in app.manifest.get("normalizes",{}).items():
             found.setdefault(field,[]).append(dict(app=key,name=app.manifest["name"],on=on[key]["enabled"],says=text))
     return found
@@ -192,7 +192,7 @@ def register_ranks(app, identity, connect):
             state = snapshot(db,user.tenant)
             if category and category != ASSETS and category not in state["class"]:
                 raise HTTPException(404,"This class is gone. Choose another one.")
-            on = {k:integrations.current(db,user.tenant,k) for k in integrations.REGISTRY} if category else {}
+            on = {k:appstate.current(db,user.tenant,k) for k in appstate.REGISTRY} if category else {}
             facts = dots.open_to(dots.stored(db,user.tenant),manager(user)) if category else {}
         resolve(state)
         said = dict(manager=manager(user),revision=state["revision"],providers=PROVIDERS)

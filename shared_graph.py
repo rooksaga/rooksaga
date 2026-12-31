@@ -11,8 +11,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import editing
-from auth import recovery, role
-from integrations import manager
+from rights import recovery, role
+from rights import manager
 from reconcile import pairs
 from inventory import parents, snapshot, require, resolve, lifecycle, retired
 

@@ -10,9 +10,10 @@ from urllib.parse import urlsplit
 
 from psycopg.types.json import Jsonb
 
-from integrations import current
+from appstate import current
 from inventory import retired
 from reconcile import signals
+import appstate
 
 log = logging.getLogger("rooksaga.copied")
 AGAIN, QUIET = timedelta(minutes=55), timedelta(hours=48)
@@ -49,8 +50,7 @@ ALL = COPIES, JOBS, RUNS
 
 def sources(what=COPIES):
     """Apps that can name copies or jobs. Each says so in its manifest."""
-    from integrations import REGISTRY
-    return {k:a for k,a in REGISTRY.items() if what[0] in a.manifest.get("capabilities",())}
+    return {k:a for k,a in appstate.REGISTRY.items() if what[0] in a.manifest.get("capabilities",())}
 
 
 def servers(db, tenant, what=COPIES):

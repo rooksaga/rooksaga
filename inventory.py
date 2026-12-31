@@ -8,12 +8,13 @@ import httpx
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
-from integrations import full, manager, current
+from appstate import current
+from rights import full, manager
 import websites
 import wiring
 import written
 from discovery import DEFAULTS, digest, FEEDS
-from apps import ansible, openrouter, proxmox, unifi
+from apps import ansible, proxmox, unifi
 from apps.node64 import discover
 from apps.saved import Told
 from providers import APPS, LABELS, connections, feeders, leader
@@ -22,6 +23,7 @@ import care
 import editing
 import components
 from reconcile import LEARNED, LINK_ONLY, WRITTEN, candidates, index_inventory, plan_discovery, reviewed_part, state_fields, reported, steady
+import textmodel
 from usage import Meter
 import autopilot
 import runs
@@ -632,7 +634,7 @@ def register_inventory(app, identity, connect):
             state = snapshot(db, user.tenant)
             settings = {k:v for p in APPS for k,v in current(db,user.tenant,p)["settings"].items()}
             offered = feeders(db,user.tenant) if full(user) else []
-            ai = current(db,user.tenant,"openrouter")["enabled"] and openrouter.ready()
+            ai = textmodel.ready(db,user.tenant) is not None
             import questions
             said = questions.told(questions.read(db,user.tenant))
             resolve(state)
@@ -786,8 +788,8 @@ def register_inventory(app, identity, connect):
             raise HTTPException(403, "Administrator required")
         with connect() as db:
             state = snapshot(db,user.tenant)
-            provider = current(db,user.tenant,"openrouter")
-        require(provider["enabled"] and openrouter.ready(), "Enable OpenRouter first")
+            provider = textmodel.ready(db,user.tenant)
+        require(provider is not None, "Enable OpenRouter first")
         require(ref in state["item"] and "Service" in parents(state["class"],state["item"][ref]["category"]))
         # Only send predefined broad class labels. No names, values, evidence or custom labels.
         types = set()
@@ -802,7 +804,7 @@ def register_inventory(app, identity, connect):
                   for k,link in state["link"].items() if link["target"]==ref}-{""}
         meter = Meter(connect,user,"service_questions",linked.pop() if len(linked)==1 else None)
         try:
-            suggestion = openrouter.generate(provider["settings"],prompt,meter=meter)
+            suggestion = textmodel.generate(provider["settings"],prompt,meter=meter)
         except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError):
             raise HTTPException(502,meter.explain("Service questions unavailable. Review manually.")) from None
         return {"suggestion":suggestion,"cost":meter.note}

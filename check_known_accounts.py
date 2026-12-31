@@ -19,7 +19,7 @@ import known_accounts
 import people
 from api import app, connect
 from articles import directory
-from auth import Principal
+from rights import Principal
 from groups import latest_roles
 from tasks import signed_in
 

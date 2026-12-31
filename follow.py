@@ -15,9 +15,9 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+import textmodel
 import veil
-from apps import openrouter
-from integrations import manager
+from rights import manager
 from talk import SEAL, cover, plain, ready
 from usage import Meter
 
@@ -135,7 +135,7 @@ def register_follow(app, identity, connect):
             raise HTTPException(409,"Something changed after this was shown. Look at it again.")
         meter = Meter(connect,user,"answer_used")
         try:
-            result = usable(openrouter.generate(config["settings"],prompt,limit=1200,meter=meter),state,r,marks,back,known,kinds,RELATION_LABELS)
+            result = usable(textmodel.generate(config["settings"],prompt,limit=1200,meter=meter),state,r,marks,back,known,kinds,RELATION_LABELS)
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no useful answer. You can write an article or add a connection yourself.")) from None
         return dict(result,revision=state["revision"],question=r["text"],cost=meter.note)

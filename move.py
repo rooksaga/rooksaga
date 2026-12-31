@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from uuid import uuid4
 
-from integrations import manager
+from rights import manager
 from libraries import FIRST, libraries
 from told import HIDDEN, IPV4, private
 

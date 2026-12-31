@@ -9,14 +9,14 @@ from apps import node64, openrouter, ansible
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps import official_registry
-from auth import auth_apps, role
+from appstate import REGISTRY, current
+from auth import auth_apps
+from rights import manager
 from usage import Meter
 from reach import places, register_reach
 from several import register_several
 import vault
 
-REGISTRY = official_registry()
 SAMPLE = "Suggest one neutral question about looking after a fictional astronomy club telescope."
 
 
@@ -24,25 +24,6 @@ class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: int = Field(ge=0)
     settings: dict[str, str] = Field(default_factory=dict)
-
-
-def full(user):
-    """An administrator, and nobody else."""
-    # App credentials belong to one organization, so the role alone is not enough.
-    return user.tenant == os.getenv("APP_STORE_TENANT") and role(user) == "administrator"
-
-
-def manager(user):
-    """Who keeps the records: an administrator, or an editor at one of the addresses in editing.py."""
-    return full(user) or user.edits and user.tenant == os.getenv("APP_STORE_TENANT")
-
-
-def current(db, tenant, key):
-    return db.execute("""
-        SELECT id AS revision, installed, enabled, settings
-        FROM integration_event WHERE tenant=%s AND app_id=%s ORDER BY id DESC LIMIT 1
-    """, (tenant, key)).fetchone() or {
-        "revision": 0, "installed": False, "enabled": False, "settings": {}}
 
 
 def transition(app, state, action, settings):

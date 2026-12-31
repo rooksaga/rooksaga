@@ -10,8 +10,9 @@ import re
 import httpx
 from psycopg.types.json import Jsonb
 
-from integrations import current
+from appstate import current
 from live import SURE, about, machine, pick
+import appstate
 
 log = logging.getLogger("rooksaga.containers")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -33,8 +34,7 @@ PLAIN = frozenset("container image images official".split())
 
 def sources():
     """Apps that can name containers. Each says so in its manifest."""
-    from integrations import REGISTRY
-    return {k:a for k,a in REGISTRY.items() if "containers.read" in a.manifest.get("capabilities",())}
+    return {k:a for k,a in appstate.REGISTRY.items() if "containers.read" in a.manifest.get("capabilities",())}
 
 
 def wanted(db, tenant, key):

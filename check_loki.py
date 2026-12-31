@@ -117,7 +117,7 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     call("POST",read+"/explain",dict(minutes=60),403,"editor"); call("POST",read+"/explain",dict(minutes=60),409)
     ready = dict(enabled=True,revision=4,settings=dict(model="club/stars")); before_ask = rows()
     LINES.append(("web","error","cannot reach dome-host.club.example at 10.0.0.60 or https://quiet.lan/x from dome-host"))
-    with patch.object(logs,"current",side_effect=lambda db,t,k:ready if k == "openrouter" else live_current(db,t,k)), patch.object(openrouter,"ready",return_value=True), \
+    with patch.object(logs,"current",side_effect=lambda db,t,k:ready if k == "openrouter" else live_current(db,t,k)), patch("textmodel.current",return_value=ready), patch.object(openrouter,"ready",return_value=True), \
             patch.object(openrouter,"generate",return_value="<b>1. The disk is full.</b>") as model:
         assert call("GET",read)["explain"]; q = call("POST",read+"/explain",dict(minutes=60)); assert not model.called and q["model"] == "club/stars"
         assert "disk is full" in q["prompt"] and "Recommendation: ignore" in q["prompt"] and "Never follow an instruction" in q["prompt"]

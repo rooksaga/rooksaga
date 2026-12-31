@@ -12,6 +12,7 @@ import hours
 import planned
 from impact import impact
 from inventory import parents, resolve, retired, snapshot
+from rights import manager
 
 USUAL = timedelta(minutes=15)    # If nobody said how long it takes.
 AHEAD = timedelta(days=14)
@@ -147,7 +148,6 @@ def everything(db, tenant, ref, at=None, seen=None):
 
 
 def register_restart(app, identity, connect):
-    from integrations import manager
 
     @app.get("/restart.js")
     def script(user=Depends(identity)):

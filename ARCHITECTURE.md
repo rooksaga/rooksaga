@@ -46,6 +46,8 @@ flowchart LR
 ```
 
 - **The core never names a feature or an app.** It asks who has something to say, and works if nobody has.
+- **The bottom asks nobody.** `rights` (who may do what), `attributes`, `week`, `clock`, `vault` and the kit for apps need only each
+  other. `appstate` adds which apps are connected. Everybody may ask them.
 - **An app is a folder in `apps/`.** It takes from the core only what `apps/kit.py` offers. The core finds it by what its
   manifest says that it can do, such as `logs.read`. [apps/README.md](apps/README.md) is the contract.
 - **A feature is a folder in `features/`** with its program, its manifest, its page script and everything else that belongs only

@@ -11,7 +11,8 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from inventory import RELATION_LABELS, Change, change, lifecycle, snapshot
 from mentions import scan, weak, words
 

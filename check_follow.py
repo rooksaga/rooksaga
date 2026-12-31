@@ -11,7 +11,7 @@ tenant, login = uuid4().hex, uuid4().hex
 people = {n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Altair="reader").items()}
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:chair",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(people))
 import follow
-import talk
+import textmodel
 from api import app
 from apps import openrouter
 
@@ -64,7 +64,7 @@ def answer(said, covers, by="Robin"):
 call("POST",path,{},404)
 answer("The North camera keeps them on its own card and copies them to the picture shelf later. Robin saw it. Our cloud album gets them at night",[new])
 assert "No language model" in call("POST",path,{},409)["detail"] and call("GET","/questions/item/"+gallery)["ai"] is False and call("GET","/questions/item/"+gallery)["notes"][0]["question"] == key
-with patch.object(talk,"current",lambda db,t,k:ready), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
+with patch.object(textmodel,"current",lambda db,t,k:ready), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
     assert call("GET","/questions/item/"+gallery)["ai"] is True and call("GET","/questions/item/"+gallery,by="Robin")["ai"] is False
     call("POST",path,{},403,"Robin"); call("POST",path,{},403,"Altair")
     shown = call("POST",path,{})["prompt"]; marks = {n:shown[shown.index("Things:"):].split("\n")[i+1][:3] for i,n in enumerate(("gallery","new","old","shelf"))}

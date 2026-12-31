@@ -22,6 +22,7 @@ from api import app, connect
 from entitled import Who
 from impact import hanging, impact, layers
 from inventory import resolve, snapshot
+import week
 
 client = TestClient(app)
 now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -169,7 +170,7 @@ for seed in range(40):
     for n,a in enumerate(names):
         for b in dice.sample(names,dice.randint(0,3)):
             if a != b: links[f"{a}-{b}"] = dict(subject=a,target=b,name=dice.choice(["depends-on","depends-on","runs-on"]),label="",active=True,revision=1)
-    world = dict(s,item={n:dict(s["item"][box],name=n,resolved=dict(operating_times=dict(value=hours.ON_DEMAND)) if dice.random() < .15 else {}) for n in names},relation=links,windows=[],redundancy={})
+    world = dict(s,item={n:dict(s["item"][box],name=n,resolved=dict(operating_times=dict(value=week.ON_DEMAND)) if dice.random() < .15 else {}) for n in names},relation=links,windows=[],redundancy={})
     for a in names:
         below = [e["target"] for e in links.values() if e["subject"] == a and e["name"] == "depends-on"]
         if len(below) > 1: world["redundancy"][a] = dict(subject=a,members=below,enough=dice.randint(1,len(below)-1),by_itself=dice.random() < .6,article="",tried="",revision=1)

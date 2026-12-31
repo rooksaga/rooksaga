@@ -13,9 +13,10 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps import openrouter
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from inventory import parents, retired, snapshot
+import textmodel
 from usage import Meter
 
 APP = "article-links"   # Its own switch, so that the settings of the provider stay as they are.
@@ -273,15 +274,15 @@ def register_mentions(app, identity, connect):
             on = allowed(db,user.tenant)
             return dict(rows=named(snapshot(db,user.tenant),d.title,d.markdown,known(db,user,d),aliases(db,user.tenant)),on=on,
                         marks=[dict(name=m["name"],kind=m["kind"]) for m in marks(db,user.tenant,d.article)] if d.article else [],
-                        ai=on and current(db,user.tenant,"openrouter")["enabled"] and openrouter.ready())
+                        ai=on and textmodel.ready(db,user.tenant) is not None)
 
     @app.post("/knowledge/links/ask")
     def by_meaning(d:Ask,user=Depends(identity)):
         """First shows exactly what would be sent. The second call sends that and nothing else."""
         guard(user)
         with connect() as db:
-            config = current(db,user.tenant,"openrouter")
-            if not allowed(db,user.tenant) or not config["enabled"] or not openrouter.ready():
+            config = textmodel.ready(db,user.tenant)
+            if not allowed(db,user.tenant) or not config:
                 raise HTTPException(409,"No language model is available for this. Choose the records by hand.")
             rows = offered(snapshot(db,user.tenant),d.title,d.markdown,known(db,user,d))
         if not rows:
@@ -293,7 +294,7 @@ def register_mentions(app, identity, connect):
             raise HTTPException(409,"The text or the inventory changed. Look at the request again.")
         meter = Meter(connect,user,"article_links")
         try:
-            answer = openrouter.generate(config["settings"],prompt,limit=900,meter=meter)
+            answer = textmodel.generate(config["settings"],prompt,limit=900,meter=meter)
         except (ValueError,TypeError,KeyError,IndexError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no answer. Choose the records by hand.")) from None
         found, missing = understood(answer,rows,d.title,d.markdown)

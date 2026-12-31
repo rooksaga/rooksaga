@@ -2,7 +2,8 @@
 from fastapi import Depends, HTTPException
 
 import dots
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from inventory import lifecycle, parents, snapshot
 from leaving import watched
 from providers import WATCHED

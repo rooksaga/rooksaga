@@ -17,9 +17,9 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
-from auth import recovery, Principal
+from rights import recovery, Principal
 from groups import decide
-from integrations import manager
+from rights import manager
 from oidc_plugin import (FIELDS, account, configuration, current, https, make_client,
                          origin_url, role_groups, save, setting, store_path, stored)
 import vault

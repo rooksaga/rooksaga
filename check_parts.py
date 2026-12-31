@@ -10,7 +10,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
 import dots
-import integrations
+import appstate
 import live
 from api import app, connect
 from apps import proxmox
@@ -48,7 +48,7 @@ class Tool:
         return [dict(ref="m:"+k,provider="Tool",instance="x",source="machines",external=k,name="n",fields=dict(mac=macs[k])|({"uses_device":slots[k]} if slots.get(k) else {})) for k in macs], {}
 
 
-with patch.object(integrations,"REGISTRY",dict(room=Tool())), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+with patch.object(appstate,"REGISTRY",dict(room=Tool())), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)):
     def again():
         assert dots.refresh(connect,tenant)
 

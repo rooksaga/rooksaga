@@ -19,7 +19,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import editing
-from auth import Principal, role
+from rights import manager, Principal, role
+import appstate
 
 PREFIX = "omp_"
 # Where the key goes when the sign-in needs the usual place.
@@ -227,13 +228,12 @@ def register_personal(app, identity, connect):
     def show(user=Depends(identity)):
         from agents import switched_on
         from duties import looks_after
-        from integrations import current, manager
         from mcp_server import PATH, origin
         settings = switched_on(connect)
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
             mine = connections(db,user.tenant,settings,user.subject)
-            state, helps = current(db,user.tenant,"mcp"), looks_after(db,user)
+            state, helps = appstate.current(db,user.tenant,"mcp"), looks_after(db,user)
         every = said.get(("",""),dict(state="suggest",revision=0))
         for m in mine:
             row = said.get((m["way"],m["program"]),dict(state="suggest",revision=0))
@@ -250,7 +250,6 @@ def register_personal(app, identity, connect):
         """Only for the own assistants. It can take something away, and give back at most what the person has."""
         if c.state == "accept":
             from duties import looks_after
-            from integrations import manager
             with connect() as db:
                 helps = looks_after(db,user)
             if not manager(editing.assisted(user)) and not helps:
@@ -309,7 +308,6 @@ def register_personal(app, identity, connect):
         return {"ended":True}
 
     def administrator(user=Depends(identity)):
-        from integrations import manager
         if not manager(user):
             raise HTTPException(403,"Administrator required")
         return user
@@ -318,9 +316,8 @@ def register_personal(app, identity, connect):
     def everybody(user=Depends(administrator)):
         """Who connected what. Never a key, a question or an answer."""
         from agents import connected_provider
-        from integrations import current
         with connect() as db:
-            state = current(db,user.tenant,"mcp")
+            state = appstate.current(db,user.tenant,"mcp")
             return dict(installed=state["installed"],enabled=state["enabled"],revision=state["revision"],on=allowed(state["settings"]),days=days(state["settings"]),
                         choices=DAYS,
                         connections=connections(db,user.tenant,state["settings"]))
@@ -328,12 +325,11 @@ def register_personal(app, identity, connect):
     @app.post("/agents/personal")
     def rules(r:Rules,user=Depends(administrator)):
         """Allows personal agents, and says how long a connection lasts. Switching it off stops all of them at once."""
-        from integrations import current
         if r.days not in DAYS:
             raise HTTPException(422,"Choose one of the listed times.")
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('mcp'))",(user.tenant,))
-            state = current(db,user.tenant,"mcp")
+            state = appstate.current(db,user.tenant,"mcp")
             if not state["installed"] or state["revision"] != r.revision:
                 raise HTTPException(409,"Agent access changed, or is not installed in the App Store. Reload.")
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)

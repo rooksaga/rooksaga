@@ -89,7 +89,7 @@ with patch("inventory.discover",return_value=(rows,{})):
     assert "team" not in state()["item"][host]["resolved"]
     assert len(client.get("/inventory/history/link/"+p["ref"]).json())==2
 post("/inventory/service/"+service,{},422)
-with patch("inventory.current",return_value={"enabled":True,"settings":{}}), patch("inventory.openrouter.generate",return_value="What needs power?") as ask:
+with patch("inventory.current",return_value={"enabled":True,"settings":{}}), patch("textmodel.current",return_value={"enabled":True,"settings":{}}), patch("apps.openrouter.generate",return_value="What needs power?") as ask:
     assert post("/inventory/service/"+service,{})["suggestion"]
     assert "Moon" not in ask.call_args.args[1] and "Stargazing" not in ask.call_args.args[1]
 print("PASS inventory")

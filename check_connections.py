@@ -10,7 +10,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 import dots
-import integrations
+import appstate
 from api import app, connect
 from reconcile import steady
 
@@ -67,7 +67,7 @@ def decide(pairs, accept=True, code=200, by="guide"):
 
 
 tool = Tool()
-with patch.object(integrations,"REGISTRY",dict(cabinet=tool)), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+with patch.object(appstate,"REGISTRY",dict(cabinet=tool)), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)):
     dots.refresh(connect,tenant)
     assert waiting() == [("Gallery machine","runs on","Dome host",[]),("Weather machine","runs on","Dome host",[]),("Star page address","depends on","Gallery machine",[])], waiting()
     # It stands on both sides, and it is no relationship yet: nothing is affected.

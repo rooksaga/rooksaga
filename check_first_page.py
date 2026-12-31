@@ -17,7 +17,7 @@ import bring_back
 import clock
 import first_page
 from api import app, connect
-from auth import Principal
+from rights import Principal
 
 SAFE, H = "https://club.example.org", {"X-Rooksaga":"1"}
 

@@ -21,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 import bring_back
 import door
 import settings
+from rights import manager
 
 SETUP = "/setup"
 FRESH, BACK, WHO = SETUP+"/new", SETUP+"/backup", SETUP+"/person"
@@ -192,7 +193,6 @@ def to_name(db, user):
 def register_first_page(app, identity, connect):
     """Gives the function that says what the first address shows, or None for the application itself."""
     import os
-    from integrations import manager
 
     def page(user):
         if first.waits():

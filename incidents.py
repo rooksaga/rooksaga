@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 import people
-from auth import role
+from rights import manager, role
 from impact import impact
 from inventory import parents, resolve, retired, snapshot
 
@@ -172,7 +172,6 @@ class Desk:
 
     def helps(self, r):
         """Whether this person gives first help or repairs it. Whoever keeps the records may do both. An agent only gives first help."""
-        from integrations import manager
         from tasks import members
         if self.agent or not self.user:
             return bool(self.agent and self.one and self.one["kind"] == "agent" and self.one["id"] == self.agent and not r["closed"])
@@ -218,7 +217,6 @@ class Desk:
         """What can make it work again, the quickest first. Each names its source, and without a source there is none."""
         import owned
         from agent_read import documents
-        from integrations import manager
         from reading import visible
         key = r["cause"] or (self.likely(r) or [r["service_is"] or r["guess"]])[0]
         if key not in self.state["item"]:

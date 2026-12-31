@@ -50,7 +50,7 @@ import together
 import ways
 import words
 from agents import PROFILES, over, resolve, switched_on
-from auth import Principal
+from rights import Principal
 from inventory import snapshot
 
 log = logging.getLogger("rooksaga.mcp")

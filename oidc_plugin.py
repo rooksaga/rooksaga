@@ -21,7 +21,7 @@ import refused
 import sessions
 from groups import decide, remember
 from personal import end_keys
-from auth import Principal, recovery
+from rights import Principal, recovery
 import vault
 
 log = logging.getLogger("rooksaga.sign_in")

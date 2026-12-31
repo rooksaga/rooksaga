@@ -7,6 +7,7 @@ import care
 from impact import spreads
 from inventory import lifecycle, parents, resolve, retired
 from providers import WATCHED, NAMES, WEBSITES
+from rights import manager
 
 RUNNING = ("active","phasing-out")
 RESTS = {"dormant":"is switched off on purpose","archived":"exists only as a copy"}
@@ -142,7 +143,6 @@ def register_leaving(app, identity, connect):
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel, ConfigDict, Field
     import cards
-    from integrations import manager
     from inventory import snapshot
 
     class Gone(BaseModel):

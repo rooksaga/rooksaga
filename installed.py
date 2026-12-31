@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from integrations import manager
+from rights import manager
 from inventory import Change, change, parents, retired, snapshot
 
 SOURCE, CLASS = "ansible_hosts", "Application instance"

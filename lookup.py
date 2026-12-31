@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import owned
 from catalogue import called, chosen, fold, made
-from integrations import manager
+from rights import manager
 
 STATUS = {"full":"All updates","security":"Security updates only","ended":"No more updates"}
 NOTHING = {"not found":"Nothing reliable was found.","ask a person":"The maker does not want programs to read the page. Please open it yourself."}

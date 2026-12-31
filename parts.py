@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import dots
 from attributes import LIST
-from integrations import manager
+from rights import manager
 from inventory import Change, change, parents, resolve, retired, snapshot
 
 COMPONENT = "Hardware component"

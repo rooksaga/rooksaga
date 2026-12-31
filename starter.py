@@ -11,7 +11,8 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from model.validate import CATALOG
 
 _model = json.loads((Path(__file__).with_name("model") / "services.json").read_text(encoding="utf-8"))

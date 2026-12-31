@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import care
 import copied
 from copied import LATE, QUIET, Seen, often, span
-from auth import role
+from rights import full, role
 from inventory import parents, resolve, retired, snapshot
 
 # If the second one is lost, the first one is lost too. A cable or a network takes no data with it.
@@ -469,7 +469,6 @@ def for_agent(db, tenant, state, key):
 
 
 def register_backups(app, identity, connect):
-    from integrations import full
 
     def look(db, user):
         state = snapshot(db,user.tenant)

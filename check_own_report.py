@@ -11,7 +11,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="administrator")}))
 import dots
-import integrations
+import appstate
 from api import app, connect
 
 client = TestClient(app)
@@ -48,7 +48,7 @@ class Console:
 
 
 own = dict(maker="Micro-Star International Co., Ltd.",model="Cube 7",serial="SN-0042",processor="Quick 9",cpu_count=8,memory_bytes=8589934592,software="Dome OS",version="27.3",mac="02:00:00:00:00:01, 02-00-00-00-00-02")
-with patch.object(integrations,"REGISTRY",dict(plan=Console())), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)), patch.object(dots,"later",lambda c,t:dots.refresh(c,t)):
+with patch.object(appstate,"REGISTRY",dict(plan=Console())), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)), patch.object(dots,"later",lambda c,t:dots.refresh(c,t)):
     token = call("POST",f"/own-report/{mine}/token",{})["token"]
     r = report(token,own); assert r["news"] and set(r["saved"]) == set(own) and not r["refused"]
     f = facts(mine); assert f["maker"] == ("MSI","The computer itself") and f["model"][0] == "Cube 7" and f["card_maker"] == ("Dock Maker","Cable plan") and f["address"][0] == "192.0.2.8" and f["memory_bytes"][0] == 8589934592

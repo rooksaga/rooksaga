@@ -11,7 +11,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 import dots
-import integrations
+import appstate
 import public_names
 from api import app, connect
 
@@ -50,7 +50,7 @@ desk = Tool(route("1",many,"192.0.2.2"),route("2","music.example.org","192.0.2.3
 waiting = lambda:{(c["subject_name"],c["label"],c["target_name"]):c for c in call("GET","/inventory/connections")["connections"]}
 names = lambda:{n["name"]:n for n in call("GET","/inventory/names")["names"]}
 
-with patch.object(integrations,"REGISTRY",dict(desk=desk)), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+with patch.object(appstate,"REGISTRY",dict(desk=desk)), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)):
     again = lambda:dots.refresh(connect,tenant)
     again(); got = waiting()
     # One suggestion for each machine behind the proxy, none for the proxy itself, and the names are the evidence.

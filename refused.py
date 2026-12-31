@@ -11,7 +11,7 @@ import time
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 
-from integrations import manager
+from rights import manager
 
 log = logging.getLogger("uvicorn.error")
 WAYS = {

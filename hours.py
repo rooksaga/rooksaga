@@ -14,7 +14,7 @@ interruption on purpose, it belongs to one change and mostly has an end (planned
 silent inside of them is an outage, and it can be counted: the operating time that was missed."""
 from datetime import datetime, time, timedelta, timezone
 
-from attributes import DAY, DAYS, ON_DEMAND, joined, parse
+from week import DAY, ON_DEMAND, joined, parse
 
 NAME, STARTUP, WINDOW = "operating_times", "startup_seconds", "maintenance_window"
 GRACE = timedelta(minutes=20)    # Starting takes a while. This long at least, before anybody is called.

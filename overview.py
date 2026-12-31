@@ -14,7 +14,7 @@ import ends
 import dots
 import leaving
 import people
-from integrations import full, manager
+from rights import full, manager
 from inventory import lifecycle, parents, resolve, snapshot
 from quality import Guidance
 from tasks import Finder, members, recorded_owners, waiting

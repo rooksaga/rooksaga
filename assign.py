@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 from inventory import parents, resolve, retired, snapshot
+from rights import full
 
 REST = "Everything else"
 # When first help stops and gives it to the person who repairs. The same everywhere, so it is no setting.
@@ -106,7 +107,6 @@ def register_assign(app, identity, connect):
     from articles import directory
     from duties import finder_of, fits
     from impact import spots, whereabouts
-    from integrations import full
     from tasks import keep_fallback, members, signed_in
 
     def administrator(user=Depends(identity)):

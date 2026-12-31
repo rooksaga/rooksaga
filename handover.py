@@ -14,8 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import clock
 import people
-from auth import role
-from integrations import full, manager
+from rights import role
+from rights import full, manager
 from inventory import parents, retired, snapshot
 
 # After that it is back with the person who passed it on.

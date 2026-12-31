@@ -14,6 +14,7 @@ import runs
 import schedule
 from providers import APPS, LABELS, connections
 import vault
+import appstate
 
 PER_HOUR = 12
 MOST = 200
@@ -77,10 +78,9 @@ def stops(db, tenant, provider):
 
 
 def listing(db, tenant):
-    from integrations import current
     result = []
     for provider in APPS:
-        state = current(db,tenant,provider)
+        state = appstate.current(db,tenant,provider)
         stopped = stops(db,tenant,provider)
         for name in connections(provider) if state["installed"] else []:
             past = runs.history(db,tenant,provider,name,1)
@@ -122,10 +122,9 @@ def one_at_a_time(connect, tenant, provider, connection):
 
 
 def enabled(connect, tenant, provider):
-    from integrations import current
     from inventory import snapshot
     with connect() as db:
-        state, config = snapshot(db,tenant), current(db,tenant,provider)
+        state, config = snapshot(db,tenant), appstate.current(db,tenant,provider)
     if not config["enabled"]:
         raise HTTPException(409,"This integration is off. Only a person can switch it on.")
     return state, config
@@ -195,7 +194,6 @@ def past(db, tenant, provider, connection):
 
 
 def stop(connect, caller, provider, connection, reason):
-    from integrations import current
     if not reason.strip() or len(reason) > 500 or "\0" in reason:
         raise HTTPException(422,"Say in a sentence why it should stop.")
     connection = named(provider,connection)
@@ -203,7 +201,7 @@ def stop(connect, caller, provider, connection, reason):
     several = hasattr(app,"connections")
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(caller.tenant,provider))
-        state = current(db,caller.tenant,provider)
+        state = appstate.current(db,caller.tenant,provider)
         if not state["enabled"] or paused(provider,connection):
             raise HTTPException(409,"It is stopped already.")
         db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings,connection,reason)

@@ -166,15 +166,15 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     # A program that is not on the list: a person can ask the model. It gets the name of the program and nothing about this place.
     ask, book = lambda r,code=200,by="guide":call("POST","/inventory/applications/typical",dict(machine=r["machine"],software=r["software"]),code,by), by()["starbook"]
     assert book["typical"] is None and not book["private"] and show()["ai"] is None and "No language model" in ask(book,409)["detail"]
-    import talk
+    import textmodel
     from apps import openrouter
-    sent, script, current = [], [], talk.current
+    sent, script, current = [], [], textmodel.current
     def model(settings, prompt, limit, meter):
         sent.append(prompt); answer = script.pop(0)
         if isinstance(answer,Exception):
             raise answer
         return answer if isinstance(answer,str) else json.dumps(dict(words=[dict(dict(word=book["software"],product=True,name="StarBook"),**answer)]))
-    with patch.object(talk,"current",lambda db,t,k:dict(enabled=True,revision=3,settings=dict(model="club/owl"))), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
+    with patch.object(textmodel,"current",lambda db,t,k:dict(enabled=True,revision=3,settings=dict(model="club/owl"))), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
         had = count(); assert show()["ai"]["model"] == "club/owl" and not sent, "looking asks nobody"
         ask(book,403,"reader"); hidden = by()["hut-helper"]; assert hidden["private"]; assert "not sent" in ask(hidden,422)["detail"] and not sent
         script.append(dict(service="collaboration")); assert ask(book)["typical"]["here"] == "Club cloud"

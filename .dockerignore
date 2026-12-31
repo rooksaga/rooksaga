@@ -16,6 +16,10 @@
 
 !003.sql
 !integrations.py
+!textmodel.py
+!rights.py
+!appstate.py
+!week.py
 !apps/__init__.py
 !apps/openrouter/__init__.py
 !apps/openrouter/manifest.json

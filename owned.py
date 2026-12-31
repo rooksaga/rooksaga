@@ -18,7 +18,7 @@ import dots
 import catalogue
 from attributes import LIST, MAKERS, agreed
 from impact import impact
-from integrations import manager
+from rights import manager
 from inventory import Change, change, parents, resolve, retired, snapshot
 
 KINDS = ("Computer","Storage","Part","Network device","Phone or tablet","Screen or sound","Sensor or controller","Household device","Other")

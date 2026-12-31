@@ -1,5 +1,6 @@
 {
  "core": [
+  "appstate",
   "articles",
   "attributes",
   "auth",
@@ -41,6 +42,7 @@
   "reading",
   "reconcile",
   "refused",
+  "rights",
   "runs",
   "schedule",
   "sessions",
@@ -49,10 +51,12 @@
   "shared_graph",
   "sign_in_check",
   "tasks",
+  "textmodel",
   "usage",
   "vault",
   "veil",
   "websites",
+  "week",
   "wiring",
   "words",
   "written"
@@ -308,15 +312,8 @@
   "agents": [
    "mcp"
   ],
-  "api": [
-   "openrouter"
-  ],
   "applications": [
-   "appversions",
-   "openrouter"
-  ],
-  "articles": [
-   "openrouter"
+   "appversions"
   ],
   "autopilot": [
    "node64"
@@ -328,8 +325,7 @@
    "ansible"
   ],
   "components": [
-   "ansible",
-   "openrouter"
+   "ansible"
   ],
   "containers": [
    "appversions"
@@ -343,9 +339,6 @@
   "findings": [
    "node64"
   ],
-  "follow": [
-   "openrouter"
-  ],
   "integrations": [
    "ansible",
    "loki",
@@ -355,7 +348,6 @@
   "inventory": [
    "ansible",
    "node64",
-   "openrouter",
    "proxmox",
    "unifi"
   ],
@@ -363,11 +355,7 @@
    "loki"
   ],
   "logs": [
-   "loki",
-   "openrouter"
-  ],
-  "mentions": [
-   "openrouter"
+   "loki"
   ],
   "operate": [
    "node64"
@@ -390,20 +378,11 @@
   "public_names": [
    "publicnames"
   ],
-  "purpose": [
-   "openrouter"
-  ],
   "ranks": [
    "node64"
   ],
   "schedule": [
    "node64"
-  ],
-  "talk": [
-   "openrouter"
-  ],
-  "used": [
-   "openrouter"
   ],
   "versions": [
    "ansible"
@@ -413,6 +392,6 @@
   ]
  },
  "app_takes": {},
- "circle": 108,
- "hidden": 966
+ "circle": 97,
+ "hidden": 903
 }

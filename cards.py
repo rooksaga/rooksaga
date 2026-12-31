@@ -13,7 +13,8 @@ import findings
 import named
 import words
 from discovery import digest
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from providers import APPS, LABELS
 from reconcile import LINK_ONLY, index_inventory
 

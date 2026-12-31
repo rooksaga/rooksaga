@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import dots
 from discovery import digest
-from integrations import manager
+from rights import manager
 from inventory import Change, change, parents, resolve, retired, snapshot
 from locations import MOST, homeless
 

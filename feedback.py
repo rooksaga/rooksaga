@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import role
+from rights import role
 from inventory import snapshot
 
 PER_DAY = 30

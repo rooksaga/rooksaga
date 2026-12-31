@@ -2,6 +2,7 @@
 whether the services of the person work. Nothing is stored and no language model is asked."""
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
+from rights import manager, role
 
 MOST = 5
 
@@ -11,7 +12,6 @@ def need(db, user, text):
     from articles import directory
     from find import find
     from incidents import Desk, suggested
-    from integrations import manager
     from inventory import unused
     from reading import EMPTY, search, words
     desk, asked = Desk(db,user.tenant,user), set(words(text))
@@ -48,7 +48,6 @@ def services(db, user):
 
 
 def register_need(app, identity, connect):
-    from auth import role
 
     def member(user=Depends(identity)):
         if role(user) not in ("administrator","editor","reviewer","reader"):

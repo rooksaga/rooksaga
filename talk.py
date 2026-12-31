@@ -16,10 +16,9 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+import textmodel
 import veil
-from apps import openrouter
-from auth import role
-from integrations import current
+from rights import role
 from usage import Meter
 
 MOST = 4                  # Questions in one conversation. After that it is an interrogation.
@@ -121,8 +120,7 @@ def heard(answer, state, r, marks, back, turns):
 
 
 def ready(db, tenant):
-    config = current(db,tenant,"openrouter")
-    return config if config["enabled"] and openrouter.ready() else None
+    return textmodel.ready(db,tenant)
 
 
 def register_talk(app, identity, connect):
@@ -162,7 +160,7 @@ def register_talk(app, identity, connect):
             raise HTTPException(409,"Something changed after this was shown. Look at it again.")
         meter = Meter(connect,user,"interview")
         try:
-            result = heard(openrouter.generate(config["settings"],prompt,limit=400,meter=meter),state,r,marks,back,t.turns)
+            result = heard(textmodel.generate(config["settings"],prompt,limit=400,meter=meter),state,r,marks,back,t.turns)
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no useful answer. Your words are still here. Tick by yourself for what they are true.")) from None
         return dict(result,cost=meter.note)

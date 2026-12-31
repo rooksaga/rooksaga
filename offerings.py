@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 import backups
-from auth import role
+from rights import full, role
 from backups import ANSWERS, Strict, refuse, some
 from copied import LATE, QUIET, often, span
 from inventory import OUTSIDE, Change, change, parents, resolve, retired, snapshot, write
@@ -537,7 +537,6 @@ def for_agent(db, tenant, state, key):
 
 
 def register_offerings(app, identity, connect):
-    from integrations import full
 
     def look(db, user, service=""):
         state = snapshot(db,user.tenant)

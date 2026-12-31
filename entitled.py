@@ -17,11 +17,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 from impact import impact, spreads
-from integrations import REGISTRY, current, full, manager
+from appstate import REGISTRY, current
+from rights import full, manager
 from inventory import parents, retired, snapshot, unused
 from known_accounts import Switch, ask, chosen
 from signins import door
-from websites import host
+from attributes import host
 
 log = logging.getLogger("rooksaga.entitled")
 ASKED = {}

@@ -28,7 +28,9 @@ import planned
 from providers import NAMES, WATCHED
 from attributes import LIST, agreed, gate
 from reconcile import signals
-from websites import host
+from attributes import host
+import appstate
+from rights import manager
 
 log = logging.getLogger("rooksaga.dots")
 HOUR, AGAIN = timedelta(hours=1), timedelta(minutes=5)     # After a complete reading, and after a tool that did not answer.
@@ -57,11 +59,10 @@ def wrong(manifest):
 
 def feeds(db, tenant):
     """Every connected tool that declares something. A new app is found here by itself."""
-    from integrations import REGISTRY, current
     from providers import LABELS
     result = []
-    for provider,app in REGISTRY.items():
-        if app.manifest.get("dots") and current(db,tenant,provider)["enabled"]:
+    for provider,app in appstate.REGISTRY.items():
+        if app.manifest.get("dots") and appstate.current(db,tenant,provider)["enabled"]:
             names = app.connections() if hasattr(app,"connections") else {"":{}}
             result += [dict(provider=provider,connection=n,title=LABELS.get(provider,app.manifest["name"])+(" · "+n if n else ""),app=app)
                        for n,saved in names.items() if not saved.get("paused")]
@@ -634,7 +635,6 @@ def register_dots(app, identity, connect):
     def dots(ref: str, user=Depends(identity)):
         from inventory import resolve, snapshot
         from live import machine
-        from integrations import manager
         import versions
         with connect() as db:
             state = snapshot(db,user.tenant)
@@ -663,7 +663,6 @@ def register_dots(app, identity, connect):
     def reported_connections(user=Depends(identity)):
         """What waits for a decision, from the database. No tool is asked."""
         from inventory import resolve, snapshot
-        from integrations import manager
         with connect() as db:
             state = snapshot(db,user.tenant)
             resolve(state)
@@ -673,7 +672,6 @@ def register_dots(app, identity, connect):
     def decide(a: Answered, user=Depends(identity)):
         """Only what is reported right now can be confirmed or refused here. Each one is saved like any other relationship."""
         from inventory import resolve, snapshot
-        from integrations import manager
         if not manager(user):
             raise HTTPException(403,"Administrator required")
         with connect() as db:

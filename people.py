@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import personal
+from rights import manager
 
 
 def words(name):
@@ -79,7 +80,6 @@ def person_of(db, user):
 def keeper(db, user):
     """May manage people and ordinary groups. An administrator always may, others through a group with that purpose."""
     from articles import directory
-    from integrations import manager
     if manager(user):
         return True
     me = person_of(db,user) if user.role in ("reader","reviewer","editor") else None
@@ -114,7 +114,6 @@ def may_change(db, user, entry):
     """Refuses a change to users and groups that this person may not make. The caller saves in the same transaction."""
     from articles import directory
     from groups import RIGHTS, ready_made
-    from integrations import manager
     from owned import owning
     if manager(user):
         return
@@ -172,7 +171,6 @@ class Link(BaseModel):
 
 def register_people(app, identity, connect):
     from articles import Entry, directory, edit_entry
-    from integrations import manager
     from tasks import keep_fallback
 
     def administrator(user=Depends(identity)):

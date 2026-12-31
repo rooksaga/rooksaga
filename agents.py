@@ -27,10 +27,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import Principal
+from rights import Principal
 import personal
 import ways
-from integrations import current, manager
+from appstate import current
+from rights import manager
 
 log = logging.getLogger("rooksaga.agents")
 PREFIX = "omn_"
