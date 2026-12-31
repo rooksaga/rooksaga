@@ -38,6 +38,9 @@ def save(kind="item", by="Robin", code=200, **body):
 
 for name in ("chair","Robin","Altair"):
     call("GET","/auth/me",by=name)
+# An editor sees the page for import and export as before, although the file itself stays with administrators.
+assert set(call("GET","/knowledge/exchange")) == {"profiles","example"}; call("GET","/knowledge/exchange",code=403,by="Altair")
+call("POST","/knowledge/exchange",{},403)
 who = {e["name"]:k for k,e in call("GET","/knowledge/articles")["directory"].items()}
 
 # 1. The list names only addresses that exist. Everywhere else an editor is refused like a reviewer, or gets the same answer.

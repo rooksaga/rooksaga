@@ -27,10 +27,8 @@
 !inventory.py
 !websites.py
 !inventory_guide.json
-!exchange.py
 !knowledge.json
 !bridges.json
-!adapters/*.json
 !model/catalog.json
 !model/makers.json
 !model/services.json
@@ -314,3 +312,4 @@
 !features/*/*.py
 !features/*/*.json
 !features/*/*.js
+!features/*/*.md

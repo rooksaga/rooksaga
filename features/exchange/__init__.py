@@ -1,26 +1,21 @@
-"""Operator-reviewed portability. Vendor vocabulary lives only in file profiles."""
+"""Operator-reviewed portability: the inventory goes to a file and comes from one. Vendor vocabulary lives only in file profiles."""
 import csv
 import io
 import json
 from pathlib import Path
-import re
-import zipfile
 
-from fastapi import Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from model.validate import CATALOG, SCHEMA, validate, unique
+from model.validate import CATALOG, validate, unique
 from attributes import gate
 from apps.kit import digest
-from appstate import REGISTRY
 from rights import manager
 from reconcile import signals, index_inventory, candidates
-import lessons
-from inventory import CLASS_IDS, OUTSIDE, snapshot, write, resolve, require, change, Change, retired
+from inventory import CLASS_IDS, OUTSIDE, snapshot, resolve, require, change, Change, retired
+from lessons import EXAMPLE
 
-BASE = Path(__file__).parent
 VERSION = CATALOG["version"]
-PROFILES = {k:json.loads((BASE/"adapters"/(k+".json")).read_text()) for k in ("generic","table")}
-EXAMPLE = json.loads((BASE/"model/examples/astronomy.json").read_text())
+PROFILES = {k:json.loads((Path(__file__).parent/(k+".json")).read_text()) for k in ("generic","table")}
 
 
 def export(state, namespace):
@@ -178,29 +173,12 @@ def apply_review(db,user,state,plan,decision):
                   revision=state["revision"],reason=reason),row)
 
 
-KIT = ("README.md","SPECIFICATION.md","REFERENCES.md","GOVERNANCE.md","catalog.json",
-       "exchange.schema.json","examples/astronomy.json","validate.py","test_conformance.py",
-       "LICENSE-CC-BY-4.0.txt","LICENSE-APACHE-2.0.txt")
-
-
-def register_exchange(app,identity,connect):
-    @app.get("/knowledge/kit")
-    def kit(user=Depends(identity)):
-        output = io.BytesIO()
-        with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
-            for name in KIT:
-                archive.write(BASE/"model"/name,name)
-        return Response(output.getvalue(),media_type="application/zip",headers={
-            "Content-Disposition":f'attachment; filename="service-knowledge-{VERSION}.zip"'})
-
-    @app.get("/knowledge")
-    def knowledge(user=Depends(identity)):
-        with connect() as db:
-            library, editor, state = lessons.shown(db,user), lessons.may_write(db,user), snapshot(db,user.tenant)
-        return dict(lessons=[dict(l,editor=editor) for l in library],apps={k:REGISTRY[k].manifest["name"] for l in library for k in l.get("apps",())},about=[k for k,i in state["item"].items() if lessons.about(i) and not retired(state,k)],catalog=CATALOG,schema=SCHEMA,example=EXAMPLE,
-                    manager=manager(user),profiles=PROFILES,
-                    references=re.findall(r"^\| \[([^\]]+)\]\((https://[^)]+)\) \| (.+?) \|",
-                                          (BASE/"model/REFERENCES.md").read_text(),re.M))
+def register(app, identity, connect):
+    @app.get("/knowledge/exchange")
+    def offered(user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        return dict(profiles=PROFILES,example=EXAMPLE)
 
     def process(user, payload):
         try:

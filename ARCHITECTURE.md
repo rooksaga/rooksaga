@@ -76,6 +76,7 @@ A page of its own in the menu is `featurePages.push({area, group, name, draw(box
 | `first-question` | `root, title` | Today, once something is recorded: above all parts, with the title of the page |
 | `what-you-use` | `box` | Today, for who is not an administrator: a part of its own. Without a drawing there is none |
 | `follow-up` | `box, question, done` | A CI, under the latest answer, if a language model is connected. Without a drawing the button for an article stands there |
+| `import and export` | `box` | Settings, Import and export: below the articles from another system |
 
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.

@@ -3,22 +3,34 @@
 Only people in a group with this purpose may write one. The group is empty at first, so the product keeps the library
 up to date. Being an administrator is not enough, because an own version stops following the updates."""
 from hashlib import sha256
+import io
 import json
 from pathlib import Path
+import re
+import zipfile
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Response
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+from appstate import REGISTRY
+from inventory import snapshot, retired
+from model.validate import CATALOG, SCHEMA
 import people
-from rights import role
+from rights import role, manager
 
 PURPOSE = "lessons"
 LESSONS = json.loads((Path(__file__).parent/"knowledge.json").read_text())
 KNOWN = {l["id"]:l for l in LESSONS}
 if len(KNOWN) != len(LESSONS):
     raise RuntimeError("Every lesson needs its own id")
+MODEL = Path(__file__).parent/"model"
+VERSION = CATALOG["version"]
+EXAMPLE = json.loads((MODEL/"examples/astronomy.json").read_text())
+KIT = ("README.md","SPECIFICATION.md","REFERENCES.md","GOVERNANCE.md","catalog.json",
+       "exchange.schema.json","examples/astronomy.json","validate.py","test_conformance.py",
+       "LICENSE-CC-BY-4.0.txt","LICENSE-APACHE-2.0.txt")
 
 
 def mark(lesson):
@@ -86,6 +98,24 @@ def register_lessons(app, identity, connect):
     @app.get("/lessons.js")
     def script(user=Depends(identity)):
         return FileResponse("lessons.js",media_type="text/javascript")
+
+    @app.get("/knowledge/kit")
+    def kit(user=Depends(identity)):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
+            for name in KIT:
+                archive.write(MODEL/name,name)
+        return Response(output.getvalue(),media_type="application/zip",headers={
+            "Content-Disposition":f'attachment; filename="service-knowledge-{VERSION}.zip"'})
+
+    @app.get("/knowledge")
+    def knowledge(user=Depends(identity)):
+        with connect() as db:
+            library, editor, state = shown(db,user), may_write(db,user), snapshot(db,user.tenant)
+        return dict(lessons=[dict(l,editor=editor) for l in library],apps={k:REGISTRY[k].manifest["name"] for l in library for k in l.get("apps",())},about=[k for k,i in state["item"].items() if about(i) and not retired(state,k)],catalog=CATALOG,schema=SCHEMA,example=EXAMPLE,
+                    manager=manager(user),
+                    references=re.findall(r"^\| \[([^\]]+)\]\((https://[^)]+)\) \| (.+?) \|",
+                                          (MODEL/"REFERENCES.md").read_text(),re.M))
 
     @app.post("/knowledge/lessons/{key}")
     def save(key:str,o:Own,user=Depends(identity)):
