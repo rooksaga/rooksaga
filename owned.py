@@ -19,6 +19,7 @@ import catalogue
 from attributes import LIST, MAKERS, agreed
 from impact import impact
 from rights import manager
+from responsible import Finder, members, recorded
 from inventory import Change, change, parents, resolve, retired, snapshot
 
 KINDS = ("Computer","Storage","Part","Network device","Phone or tablet","Screen or sound","Sensor or controller","Household device","Other")
@@ -328,10 +329,9 @@ def owning(db, tenant):
 
 def prices(db, tenant, state, everything, used, entries, me, boss):
     """Whether this person sees the price of a record. It is the one right that owning something gives, and it is decided only here."""
-    from tasks import Finder, members, recorded_owners
     if boss or not me:
         return lambda r:boss
-    finder = Finder(state,entries,{},recorded_owners(db,tenant))
+    finder = Finder(state,entries,{},recorded(db,tenant,"owner"))
     mine = lambda parties:any(me in members(entries,p) for p in parties)
     def of(kind, ref):
         if kind == "asset":

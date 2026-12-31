@@ -17,7 +17,8 @@ import people
 from rights import full, manager
 from inventory import lifecycle, parents, resolve, snapshot
 from quality import Guidance
-from tasks import Finder, members, recorded_owners, waiting
+from responsible import Finder, members, recorded
+from tasks import waiting
 
 log = logging.getLogger("rooksaga.overview")
 MOST = 8
@@ -43,7 +44,7 @@ def relied_on(db, user, state):
     if not me:
         return []
     entries = directory(db,user.tenant)
-    finder = Finder(state,entries,scopes(db,user.tenant),recorded_owners(db,user.tenant))
+    finder = Finder(state,entries,scopes(db,user.tenant),recorded(db,user.tenant,"owner"))
     found = {k for k in state["item"] if lifecycle(state["item"][k]) != "retired" and any(str(me["id"]) in members(entries,p) for p in responsible(finder,k))}
     needs, queue = {}, list(found)
     for e in state["relation"].values():
@@ -71,7 +72,7 @@ class Page:
         self.state = snapshot(db,self.tenant)
         resolve(self.state)
         self.entries, self.scopes = directory(db,self.tenant), scopes(db,self.tenant)
-        self.finder = Finder(self.state,self.entries,self.scopes,recorded_owners(db,self.tenant))
+        self.finder = Finder(self.state,self.entries,self.scopes,recorded(db,self.tenant,"owner"))
         self.items = {k:i for k,i in self.state["item"].items() if lifecycle(i) != "retired"}
         self.who = {k:responsible(self.finder,k) for k in self.items}
         # The latest version of each article. A draft is for administrators, as everywhere.

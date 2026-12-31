@@ -104,7 +104,7 @@ def protected(db, tenant):
     from articles import directory
     from groups import RIGHTS
     from owned import owning
-    from tasks import members
+    from responsible import members
     entries = directory(db,tenant)
     return {m for p in owning(db,tenant) for m in members(entries,p)} | {str(r["person"]) for r in links(db,tenant).values() if r["state"] == "linked" and administers(db,tenant,r["account"])} | {
         str(m) for g in directory(db,tenant).values() if g["active"] and RIGHTS & set(g["purposes"]) for m in g["members"]}
@@ -171,7 +171,7 @@ class Link(BaseModel):
 
 def register_people(app, identity, connect):
     from articles import Entry, directory, edit_entry
-    from tasks import keep_fallback
+    from assign import keep_fallback
 
     def administrator(user=Depends(identity)):
         with connect() as db:

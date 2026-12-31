@@ -8,6 +8,8 @@ from typing import Literal, get_args, get_origin
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from responsible import members
+
 KINDS = {"support":"Support","licence":"Licence or subscription","other":"Other"}
 # Words for choices that do not explain themselves.
 WORDS = {"best effort":"Best effort: they help, without a promise","sla":"SLA: agreed times","phone":"Phone","email":"Email","portal":"Portal","chat":"Chat","forum":"Forum","other":"Other"}
@@ -149,7 +151,6 @@ def settled(entries, contract, before):
 
 def shown(contract, entries, me, boss):
     """What this person sees of the support, or None. me: the ID of their entry under People."""
-    from tasks import members
     support = contract["support"]
     if not support:
         return None

@@ -21,7 +21,7 @@ from api import app, connect
 from articles import directory
 from rights import Principal
 from groups import latest_roles
-from tasks import signed_in
+from responsible import signed_in
 
 client, token, HOME = TestClient(app), uuid4().hex, "https://login.example.org/application/o/club/"
 uid = lambda n:(n.encode().hex()+"0"*64)[:64]

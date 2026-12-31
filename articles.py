@@ -20,7 +20,7 @@ from rights import role
 from rights import full, manager
 from inventory import OUTSIDE, retired, snapshot, write
 from shared_graph import agent_access
-from tasks import keep_fallback
+from assign import keep_fallback
 from told import Mark, keep_marks
 import textmodel
 from usage import Meter

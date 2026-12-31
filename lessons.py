@@ -19,6 +19,7 @@ from inventory import snapshot, retired
 from model.validate import CATALOG, SCHEMA
 import people
 from rights import role, manager
+from responsible import members
 
 PURPOSE = "lessons"
 LESSONS = json.loads((Path(__file__).parent/"knowledge.json").read_text())
@@ -43,7 +44,6 @@ def versions(db, tenant):
 
 def editors(entries):
     """The groups that may write, and the people in them."""
-    from tasks import members
     groups = {k for k,e in entries.items() if e["kind"] == "group" and e["active"] and PURPOSE in e["purposes"]}
     return groups, set().union(*(members(entries,g) for g in groups)) if groups else set()
 

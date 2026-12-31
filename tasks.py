@@ -1,7 +1,7 @@
 """What waits for a person. A view of open reviews, not a second store: a task is gone when its reason is gone.
 
 Only what people did with a task is stored. A task alone gives no right (duties.py says what a responsibility allows). It says who gets it and why, and the
-closest recorded responsibility wins. Without one, the rules in assign.py say who it is, or the administrators get it."""
+closest recorded responsibility wins (responsible.py). Without one, the rules in assign.py say who it is, or the administrators get it."""
 from contextlib import contextmanager
 from datetime import date, timedelta
 from hashlib import sha256
@@ -14,7 +14,6 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import applications
-import assign
 import cards
 import clock
 import dots
@@ -41,165 +40,16 @@ import schedule
 import subscribed
 from rights import role
 from care import STATES
+from assign import fallback
 from duties import Rights, finder_of, held
-from impact import impact
+from responsible import NOBODY, members, signed_in
 from appstate import current
 from rights import full, manager
-from inventory import parents, resolve, retired, snapshot
+from inventory import parents, resolve, snapshot
 from providers import LABELS
 
 log = logging.getLogger("rooksaga.tasks")
 UNOPENED = timedelta(days=14)
-NOBODY = "Nobody is recorded for this"
-MANY = {"owner":"owners","support":"support teams","steward":"stewards"}
-
-
-def members(entries, party):
-    """Active users behind a user or group."""
-    row = entries.get(str(party))
-    if not row or not row["active"]:
-        return set()
-    ids = [party] if row["kind"] == "user" else row["members"]
-    return {str(i) for i in ids if entries[str(i)]["active"]}
-
-
-def signed_in(db, tenant):
-    return {str(r["person"]) for r in people.links(db,tenant).values() if r["state"] == "linked" and not r["chosen"]}
-
-
-def fallback(db, tenant):
-    """Who gets what no rule covers: the last line of the rules."""
-    from articles import directory
-    return assign.read(db,tenant,directory(db,tenant))["rest"]["party"]
-
-
-def keep_fallback(db, tenant):
-    """Called after a change to people. The last rule must never lose its last person."""
-    from articles import directory
-    group = fallback(db,tenant)
-    if group and not members(directory(db,tenant),group) & signed_in(db,tenant):
-        raise HTTPException(422,"The rule for everything else needs an active person who can sign in. "
-                                "Add someone else first, or choose another group or person under Settings, Assignment rules.")
-
-
-def recorded_owners(db, tenant):
-    from duties import recorded
-    return recorded(db,tenant,"owner")
-
-
-class Finder:
-    """Whose task is it. Returns the party and a sentence that says why."""
-    def __init__(self, state, entries, scopes, owners, helpers=None, rules=None):
-        self.state, self.entries, self.owners, self.helpers = state, entries, owners, helpers or {}
-        self.rules = rules
-        self.stewards = {}
-        for s in scopes.values():
-            key = UUID(str(s["id"])).hex if s["offering"] else s["service"]
-            self.stewards[key] = str(s["effective"]) if s["effective"] else None
-        self.cache = {}
-
-    def name(self, party):
-        return self.entries[party]["name"]
-
-    def at(self, duty, key):
-        """Who has this duty by a record on the item itself, if somebody active is behind it."""
-        found = [self.stewards.get(key)] if duty == "steward" else (self.owners if duty == "owner" else self.helpers).get(key,())
-        return {p for p in found if p and members(self.entries,p)}
-
-    def here(self, key):
-        """Recorded on the item itself: its owners, or else its knowledge steward."""
-        return self.at("owner",key) or self.at("steward",key)
-
-    def owners_of(self, key):
-        """Who owns it: its own owner, or else the one of its service, or else those of the nearest services that need it. Never a steward."""
-        own = lambda k:self.at("owner",k)
-        found = own(key) or own(self.state["item"][key].get("service"))
-        for a in [] if found else sorted(self.affected(key,later=True),key=lambda a:len(a["path"])):
-            if found and len(a["path"]) > near:
-                break
-            if more := own(a["item"]):
-                found, near = found | more, len(a["path"])
-        return found
-
-    def affected(self, key, later=False):
-        """The services that stop with it. later: with those that will need it, which says who answers for something planned."""
-        if (key,later) not in self.cache:
-            self.cache[key,later] = [a for a in impact(self.state,key,later)["affected"]
-                                     if "Service" in parents(self.state["class"],a["category"])]
-        return self.cache[key,later]
-
-    def duty(self, duty, key):
-        """Who has this duty for the item, or stands in for it. A rule only says who helps, never who owns it or keeps its articles."""
-        party, why = self.recorded(duty,key)
-        return (party,why) if party or duty != "support" else self.ruled(key,why)
-
-    def ruled(self, key, why):
-        return self.rules.party(key,why) if self.rules else (None,why)
-
-    def recorded(self, duty, key):
-        """Without a steward the support team, without that the owner.
-        What is recorded closer counts more, so the owner of a machine helps before the team of a service on it."""
-        from duties import DUTIES, NEXT
-        has = lambda k:next((d for d in NEXT[duty] if self.at(d,k)),None)
-        return self.closest(key,lambda k:self.at(has(k),k) if has(k) else set(),lambda k:DUTIES[has(k)][1],MANY[duty])
-
-    def facts(self, key):
-        """Who can say whether a value is right: who helps with it, or else who looks after it."""
-        party, why = self.chosen(key)
-        return (party,why) if party else self.ruled(key,why)
-
-    def chosen(self, key):
-        """The same, but only somebody who was chosen, and no rule."""
-        party, why = self.recorded("support",key)
-        return (party,why) if party else self.closest(key,self.here,lambda k:"looks after",MANY["owner"])
-
-    def item(self, key):
-        party, why = self.closest(key,self.here,lambda k:"looks after",MANY["owner"])
-        return (party,why) if party else self.ruled(key,why)
-
-    def closest(self, key, here, does, many):
-        items = self.state["item"]
-        found, at = here(key), key
-        if not found and items[key].get("service"):
-            at = items[key]["service"]
-            found = here(at)
-        if len(found) > 1:
-            return None, f"Several {many} are recorded for "+items[at]["name"]
-        if found:
-            party = found.pop()
-            return party, f"{self.name(party)} {does(at)} "+items[at]["name"]+("" if at == key else ", which "+items[key]["name"]+" belongs to")
-        near = {}
-        for a in self.affected(key,later=True):
-            service = a["item"]
-            who, by = here(service), service
-            if not who and items[service].get("service"):
-                by = items[service]["service"]
-                who = here(by)
-            if who:
-                near.setdefault(len(a["path"]),[]).append((items[service]["name"],who,does(by)))
-        if near:
-            closest = near[min(near)]
-            who = set.union(*(w for _,w,_ in closest))
-            names = ", ".join(sorted(n for n,_,_ in closest))
-            if len(who) == 1:
-                party = who.pop()
-                return party, f"{self.name(party)} {closest[0][2]} {names}, which relies on "+items[key]["name"]
-            return None, f"It supports services with different {many}: "+names
-        return None, NOBODY
-
-    def article(self, row, scopes, shelf=None):
-        """shelf: the library it is in. Its steward gets what nobody else looks after."""
-        party = str(scopes[str(row["scope"])]["effective"]) if row["scope"] else row["steward"]
-        if party and members(self.entries,party):
-            return party, self.name(party)+" keeps this article up to date"
-        for link in row["links"]:
-            if link["kind"] == "item" and link["ref"] in self.state["item"]:
-                party, why = self.duty("steward",link["ref"])
-                if party:
-                    return party, "The article has no active steward. "+why
-        if shelf and shelf["steward"] and members(self.entries,shelf["steward"]):
-            return shelf["steward"], "The article has no active steward. "+self.name(shelf["steward"])+" keeps the library "+shelf["name"]
-        return None, "The article has no active steward"
 
 
 def found(db, tenant, user):
