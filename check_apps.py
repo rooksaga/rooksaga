@@ -179,6 +179,40 @@ with patch.dict(os.environ,OPENROUTER_API_KEY=""), patch.object(httpx.HTTPTransp
     send("remove")
     assert not catalog()["openrouter"]["ready"]
 
+# Whatever is sent to a connect address, by whomever: no part of it comes back, and none stands in the log. This holds for each app, also a new one.
+import logging
+marked, noted = "marked"+uuid4().hex, []
+class Note(logging.Handler):
+    def emit(self, record):
+        noted.append(self.format(record))
+listening = Note(); logging.getLogger().addHandler(listening)
+doors = sorted({r.path for r in app.routes if r.path.startswith("/apps/") and r.path.endswith("/connect")} | {f"/apps/{k}/connect" for k,a in appstate.REGISTRY.items() if hasattr(a,"connections") or hasattr(a,"connect")})
+assert len(doors) > 10, doors
+filled = {k:marked for k in ("token","endpoint","password","user","name","cluster","alias","secret","code","client","repository","branch","folder","provider","certificate","fingerprint","community")}
+sent = [b'{"token":"'+marked.encode(),json.dumps([marked]).encode(),json.dumps(marked).encode(),json.dumps(filled).encode(),json.dumps(filled | {"revision":0}).encode(),
+        json.dumps(filled | {"revision":marked}).encode(),json.dumps({"token":{marked:[marked]},"revision":0}).encode(),b'{"token":"'+marked.encode()*2000+b'"}']
+with patch.object(httpx.HTTPTransport,"handle_request",offline):
+    for door in doors:
+        for who,codes in (("viewer",{403}),("guide",{404,409,413,422,502})):
+            client.auth = (who,token)
+            for body in sent:
+                r = client.post(door,headers={"X-Rooksaga":"1","Content-Type":"application/json"},content=body)
+                assert r.status_code in codes and marked not in r.text, (door,who,sent.index(body),r.status_code)
+# The same behind the door: the app is installed, the form is right, and its server repeats the key or is not there.
+client.auth = ("guide",token)
+forms = dict(node64=dict(endpoint="http://observatory.invalid/mcp"),ansible=dict(repository="https://forge.invalid/club/sky",branch="main",folder="",provider="forgejo"))
+def gone(*_):
+    raise httpx.ConnectError(marked)
+for key in [k for k,a in appstate.REGISTRY.items() if hasattr(a,"connect")]:
+    send("install",key=key,revision=catalog()[key]["revision"])
+    for wrong_token,server in ((marked+" ",gone),(marked,gone),(marked,lambda *_:httpx.Response(403,text=marked)),(marked,lambda *_:httpx.Response(200,json=dict(data=marked,error=marked))),(marked,lambda *_:httpx.Response(200,text=marked))):
+        with patch.object(httpx.HTTPTransport,"handle_request",server):
+            r = client.post(f"/apps/{key}/connect",headers={"X-Rooksaga":"1"},json=forms.get(key,{}) | dict(token=wrong_token,revision=catalog()[key]["revision"]))
+        assert r.status_code in (422,502) and marked not in r.text and marked not in str(catalog()), (key,r.status_code)
+    send("remove",key=key,revision=catalog()[key]["revision"])
+logging.getLogger().removeHandler(listening)
+assert not [n for n in noted if marked in n], "a key stands in the log"
+
 # Every app explains itself, and only with what it really does.
 from attributes import problems, unexplained
 from providers import APPS as SOURCES

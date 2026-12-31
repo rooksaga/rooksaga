@@ -9,7 +9,7 @@ import re
 import ssl
 from urllib.parse import quote, urlsplit
 
-from apps.kit import accept, digest, vault
+from apps.kit import ConnectError, accept, digest, vault
 from apps.saved import Told
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
@@ -274,6 +274,38 @@ def parsed(text,anchors=False):
 def test_connection(settings):
     result=inspect_repository(config())
     return f"Repository readable. {len(result['files'])} eligible files."
+
+
+def card():
+    """What an administrator sees of the connection. The token and the certificate never leave."""
+    cfg=config()
+    return {k:cfg[k] for k in ("provider","repository","branch","folder")}
+
+
+def connect(values):
+    """Reads the repository once with what was sent. Only then is it saved, with the branch that was found."""
+    import httpx
+    try:
+        settings=validate(values)
+    except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
+        raise ConnectError(422,"Check HTTPS repository URL, provider, branch, folder and token.") from None
+    unreadable="Check access, TLS and file selection. Encrypted, oversized and unsupported YAML files are skipped."
+    try:
+        inspect_repository(settings)
+    except GitLookupError as exc:
+        raise ConnectError(502,str(exc)) from None
+    except TooLarge:
+        raise ConnectError(422,"Repository tree was truncated. Partial results omitted.") from None
+    except httpx.HTTPStatusError as exc:
+        raise ConnectError(502,f"Git host returned HTTP {exc.response.status_code}. Check repository, branch and read permissions.") from None
+    except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError,AttributeError):
+        raise ConnectError(422,unreadable) from None
+    def keep():
+        try:
+            save_key(settings)
+        except (OSError,ValueError):
+            raise ConnectError(422,unreadable) from None
+    return "Connected read-only. Its hosts are now under Inventory, Discovery.",True,keep
 
 
 # What discovery reads: names of hosts and groups, the address of a host, and the names of roles.

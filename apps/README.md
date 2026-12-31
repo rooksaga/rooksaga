@@ -123,10 +123,20 @@ Beside the functions in the table it takes these from such an app:
 | `dates.read` | `LABEL` (who says it, in a sentence such as "says Dome Desk."), `PAGE` (the page of a product is `PAGE` and its name) |
 | `names.read` | `NAME`: the pattern of the names that it can be asked about |
 | `versions.read` | `VERSION`: the pattern of a version. `KNOWN`: the software it knows, spelled as people write it |
-| `repository.read` | `LABEL`, `ready`, `config`, `Changed`, `GitLookupError`, and `roles`, see below |
+| `repository.read` | `LABEL`, `ready`, `config`, `Changed` (the branch moved), `TooLarge`, `GitLookupError` (a `Told`), and `roles`, see below |
 
 `roles` reads what an automation installs: `names(settings)`, `read(settings, role)` gives `(commit, lists, tasks)`,
 `versions(settings, roles)` gives role to its version variables, and `Unreadable` is a failure with a sentence for a person.
+
+**The card and the key of an app without connections.** Two optional functions. No other function of an app has these names.
+
+- `card()`: a dict that is added to what an administrator sees of the app once it is `ready`, such as its `endpoint`. It
+  stands instead of the list of connections. Never a key in it: a saved key is only said as `has_key`, true or false.
+- `connect(values)`: the address `/apps/domedesk/connect`. `values` is the dict that was sent, or `None` if it was no JSON
+  object. Check them, ask the server with them, and give back `(message, enabled, keep)`: the sentence for the person,
+  whether the app is enabled afterwards, and what to call without arguments to save the key. If something is wrong, raise
+  `ConnectError(status, sentence)` with 422 or 502, and never repeat a part of what was sent. Who may do this, the size of
+  the form and the revision of the installation are checked by the core.
 
 **Several connections.** An app with a `connect` form, or a source of discovery with saved connections, has `ready`, `connections()`,
 `config(alias)`, `validate(values) -> settings` (with `endpoint` and `cluster`), `conflict(settings, replace)`,
@@ -142,6 +152,7 @@ with `fingerprint(pem)` for a tool with a certificate of its own. `key_path()` l
 - How it is now: `answer(state, ...)` with `STATES`; `pick(want, records, rows, kinds)` with `SURE`; `recent(key, fetch, seconds)`
   so that one list is asked once; `row(group, name, ...)` for disks; `CLOSER` (how many items may get a question of their own).
 - Secrets: `vault` with `text`, `read`, `write`, `remove`, `hide`.
+- A form that could not be saved: `ConnectError`, see `connect` above.
 
 `from apps.saved import Saved, Told, Closed`: `Saved(app, "DOMEDESK_PRIVATE_DIR")` keeps the connections, encrypted, and has
 most of the connection functions. Raise `Told("A sentence for a person.")` for a failure that a person can solve. It holds no

@@ -302,14 +302,7 @@
    "owned"
   ]
  },
- "names_app": {
-  "integrations": [
-   "ansible",
-   "loki",
-   "node64",
-   "openrouter"
-  ]
- },
+ "names_app": {},
  "app_takes": {},
  "circle": 95,
  "hidden": 894
