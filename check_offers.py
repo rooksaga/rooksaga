@@ -133,25 +133,5 @@ told = list(normalize("proxy_hosts",hosts,"https://node.invalid")); through(refu
 with swap("apps.node64.discover",lambda _:(copy_of(told),{})):
     assert all(x["silent"] == ["cdn_domains"] and "cdn_domains" not in x["fields"] for x in node64.dots(None))
 
-# A machine and the one that took its place: asked, never merged, and not asked again.
-from types import SimpleNamespace
-from api import connect
-from inventory import write
-from successor import stem
-assert stem("lens") == stem("lens01") == stem("Lens-2.example.org") == stem("lens-old") and stem("web") != stem("webcam") and not stem("a1") and not stem("192.0.2.1") and stem("lens-north") != stem("lens-south")
-def machine(name, power, category="Virtual machine"):
-    key, ref = item(name,category), digest(["pve",name])
-    with connect() as db:
-        user = SimpleNamespace(tenant=tenant,subject="guide")
-        write(db,user,"source",ref,dict(ref=ref,provider="Proxmox",instance="dome",source="pve_qemu",external=name,name=name,fields=dict(power_state=power),raw=dict(power_state=power),feed="Proxmox",category="virtual-machine",place="",proof="x"))
-        write(db,user,"link",ref,dict(target=key,action="link",reason="Checked"))
-    return key
-lens, lens1 = machine("lens","stopped"), machine("lens01","running")
-for n,p in (("node-1","running"),("node-2","running"),("node-3","stopped"),("mast-1","running"),("mast-2","stopped"),("cup","stopped"),("saucer","running"),("tripod","stopped"),("tripod2","stopped")): machine(n,p)
-call("POST","/inventory",dict(kind="relation",subject=site,target=lens,name="depends on",reason="Test",revision=state()["revision"]))
-pair, = call("GET","/inventory/successors")["pairs"]; assert pair == dict(old=lens,new=lens1,old_name="lens",new_name="lens01",needed_by=["gallery"])
-assert call("GET","/inventory/successors",by="helper")["manager"] is False and any(t["key"] == "same:old" for t in call("GET","/tasks")["tasks"]) and "same:old" not in json.dumps(call("GET","/tasks",by="helper"))
-both = dict(old=lens,new=lens1); call("POST","/inventory/successors",both,403,"helper"); call("POST","/inventory/successors",dict(old=lens1,new=lens),409)
-before = state()["revision"]; call("POST","/inventory/successors",both); assert call("GET","/inventory/successors")["pairs"] == [] and state()["revision"] == before; call("POST","/inventory/successors",both,409)
-print("PASS everything a source reports is decided in one list, websites lead to their machines, and replaced machines are asked about once")
+print("PASS everything a source reports is decided in one list, and websites lead to their machines")
 private.cleanup()

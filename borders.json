@@ -99,7 +99,6 @@
   "mentions",
   "move",
   "mypage",
-  "networks",
   "nightly",
   "noted",
   "offerings",
@@ -122,7 +121,6 @@
   "starter",
   "storage",
   "subscribed",
-  "successor",
   "talk",
   "targets",
   "together",
@@ -288,8 +286,7 @@
    "offerings",
    "owned",
    "questions",
-   "subscribed",
-   "successor"
+   "subscribed"
   ],
   "written": [
    "mentions",
@@ -298,6 +295,6 @@
  },
  "names_app": {},
  "app_takes": {},
- "circle": 94,
- "hidden": 866
+ "circle": 92,
+ "hidden": 864
 }

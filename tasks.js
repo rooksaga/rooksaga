@@ -41,7 +41,7 @@ function openTask(t,boss){
  if(t.page)return show(t.page)
 }
 // Tasks whose decision has a list of its own, by the key of the task. A feature adds the list of its task here.
-const taskLists={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:old':box=>successors(box),'same:twice':box=>doubles(box)}
+const taskLists={applications:box=>applicationsView(box),'same:evidence':async box=>{const pairs=await api('/identity');rows=await api('/observations');showMatches(box,rows,pairs)},'same:twice':box=>doubles(box)}
 async function tasksView(root,note='',choice={}){
  const message=add(root,'p',note,'good'),body=add(root,'section')
  message.setAttribute('role','status')

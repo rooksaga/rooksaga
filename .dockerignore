@@ -181,7 +181,6 @@
 !versions.py
 !logs.py
 !logs.js
-!successor.py
 !doubles.py
 !written.py
 !ranks.py
@@ -231,7 +230,6 @@
 !live.js
 !ci_page.js
 !ci_page.py
-!networks.py
 !appstore.js
 !attributes.py
 !people.py

@@ -435,11 +435,6 @@ def found(db, tenant, user):
 
     pairs = [p for p in collisions(db,tenant) if not p["history"] or p["history"][-1]["outcome"] == "undo"]
     graph = project(db,tenant,review=True)
-    from successor import open_pairs
-    old = len(open_pairs(db,tenant,state))
-    if old:
-        task("same:old",old,"identity","Replaced machines?",f"{old} {'machine is' if old == 1 else 'machines are'} switched off, and one with almost the same name runs. {'Is it' if old == 1 else 'Are they'} still needed?",
-             None,None,"Machines without a responsible person",count=old,page="Identity review",administrators=True)
     from doubles import open_pairs as doubles
     if twins := len(doubles(db,tenant,state)):
         task("same:twice",twins,"identity","Written down twice?",f"{twins} {'pair of CIs looks' if twins == 1 else 'pairs of CIs look'} like the same thing. Join them, or say that both are needed.",

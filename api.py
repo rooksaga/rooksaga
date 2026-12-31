@@ -20,7 +20,6 @@ from sign_in_check import register_check
 from integrations import register
 from inventory import register_inventory
 from ci_page import register_ci_page
-from networks import register_networks
 from impact import register_impact
 from attributes import register_attributes
 from findings import register_findings
@@ -47,7 +46,6 @@ from catalogue import register_catalogue
 from handover import register_handover
 from assign import register_assign
 from duties import register_duties
-from successor import register_successor
 from doubles import register_doubles
 from ranks import register_ranks
 from logs import register_logs
@@ -127,7 +125,6 @@ register(app, identity, connect)
 register_inventory(app, identity, connect)
 register_impact(app, identity, connect)
 register_ci_page(app, identity, connect)
-register_networks(app, identity, connect)
 register_schedule(app, identity, connect)
 register_findings(app, identity, connect)
 register_wiring(app, identity, connect)
@@ -145,7 +142,6 @@ register_used(app, identity, connect)
 register_handover(app, identity, connect)
 register_duties(app, identity, connect)
 register_assign(app, identity, connect)
-register_successor(app, identity, connect)
 register_doubles(app, identity, connect)
 register_ranks(app, identity, connect)
 register_mentions(app, identity, connect)

@@ -83,6 +83,10 @@ Without an area and a group it stands in no menu, and a button leads there with 
 | `import and export` | `box` | Settings, Import and export: below the articles from another system |
 | `ci-buttons` | `bar, d, id` | A CI, in the row of buttons below its name, before “More” |
 | `incident-ways` | `box, r` | An incident, at the top of the ways to get it working again |
+| `missing` | `line, row, done` | A CI, in each line of “Still missing”, before its button |
+| `locations` | `box, done` | Inventory, Locations, for administrators: above the tree |
+| `ci-page` | `box, ref` | A CI, between what it is connected to and the latest answers |
+| `duplicates` | `box, wait` | Decisions, Duplicates: below what was written down twice. `wait(promise)` while it loads, and `box.tell(n)` says how many are open |
 
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.

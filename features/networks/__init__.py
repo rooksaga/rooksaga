@@ -86,7 +86,16 @@ class Where(BaseModel):
     answer: str = Field(default="there",pattern="^(there|right)$")
 
 
-def register_networks(app, identity, connect):
+def still_missing(db, tenant, state, ref):
+    """The address says where it stands. This line takes the place of the one of the core."""
+    if not (said := next(iter(suggested(db,tenant,state,ref)),None)):
+        return []
+    says = f"Its address belongs to the network {said['network_name']}, and that is in {said['place_name']}" if said["kind"] == "new" else \
+        f"Recorded in {said['here']}, but its address belongs to the network {said['network_name']} in {said['place_name']}"
+    return [dict(what="place",title="Where it stands",says=says,where=said)]
+
+
+def register(app, identity, connect):
     @app.get("/inventory/where")
     def show(user=Depends(identity)):
         if not manager(user):
