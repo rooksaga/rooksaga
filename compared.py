@@ -2,7 +2,7 @@
 from fastapi import Depends, HTTPException
 
 import dots
-from appstate import current
+from appstate import current, having
 from rights import manager
 from inventory import lifecycle, parents, snapshot
 from leaving import watched
@@ -10,6 +10,8 @@ from providers import WATCHED
 
 RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","snmp_storage","snmp_network","snmp_devices"} | WATCHED
 USED = ("active","phasing-out")
+# The app that reads the repository of the automation.
+APP = next(iter(having("repository.read")))
 
 
 def compare(state, automation, waiting=(), told=()):
@@ -43,5 +45,5 @@ def register_compared(app, identity, connect):
             raise HTTPException(403,"Administrator required")
         from findings import waiting
         with connect() as db:
-            state, on = snapshot(db,user.tenant), current(db,user.tenant,"ansible")["enabled"]
-            return dict(parts=compare(state,on,waiting(db,user.tenant,state,"ansible","") if on else (),dots.having(dots.stored(db,user.tenant),"watched_as")))
+            state, on = snapshot(db,user.tenant), current(db,user.tenant,APP)["enabled"]
+            return dict(parts=compare(state,on,waiting(db,user.tenant,state,APP,"") if on else (),dots.having(dots.stored(db,user.tenant),"watched_as")))

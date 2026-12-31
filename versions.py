@@ -6,14 +6,14 @@ from datetime import datetime, timedelta, timezone
 import re
 from types import SimpleNamespace
 
-from apps import ansible
-from apps.ansible import roles
-from appstate import current
+from appstate import current, having
 from inventory import retired, snapshot
 
 SHOULD, DAY = "planned_version", timedelta(days=1)
 # How a fact says that this version really runs.
 TOLD, CONTAINER = "told by the application", "said by the container it runs in"
+# The app that reads the repository of the automation.
+APP, SOURCE = next(iter(having("repository.read").items()))
 
 
 def number(text):
@@ -87,14 +87,14 @@ def fits(variables, role, words, alone):
 
 def feed(db, tenant):
     """The planned versions in the form of every other source. None if no role belongs to an application with a CI."""
-    if not current(db,tenant,"ansible")["enabled"] or not ansible.ready():
+    if not current(db,tenant,APP)["enabled"] or not SOURCE.ready():
         return None
     rows = pairs(db,tenant,snapshot(db,tenant))
     if not rows:
         return None
 
     def discover(_):
-        found = roles.versions(ansible.config(),{role for _,role,_ in rows})
+        found = SOURCE.roles.versions(SOURCE.config(),{role for _,role,_ in rows})
         said = {}
         for key,role,words in rows:
             value = fits(found.get(role,{}),role,words,len({k for k,r,_ in rows if r == role}) == 1)
@@ -103,4 +103,4 @@ def feed(db, tenant):
         # Two machines, two roles, two versions: nobody can say which one is meant.
         return [dict(ref="planned:"+key,item=key,how="default of the role "+next(iter(v.values())),source="planned",external=key,name="",fields={SHOULD:next(iter(v))})
                 for key,v in said.items() if len(v) == 1], {}
-    return dict(provider="ansible",connection="",title=ansible.manifest["name"]+", roles",app=SimpleNamespace(manifest={"dots":{"planned":"is"}},discover=discover))
+    return dict(provider=APP,connection="",title=SOURCE.manifest["name"]+", roles",app=SimpleNamespace(manifest={"dots":{"planned":"is"}},discover=discover))

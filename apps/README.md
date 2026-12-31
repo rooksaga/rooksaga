@@ -68,7 +68,7 @@ In the other functions, `settings` is one saved connection, or `None` for an app
 | --- | --- | --- |
 | `inventory.read`, `discovery.read` | `discover(settings)` | `(records, status)`: records as below, status is label to number as text, or why not |
 | `health.read` | `live(settings, wanted)` | item to `answer(...)`. `wanted`: item to `dict(records=[[source,external]], signs=[[kind,value]])` |
-| `logs.read` | `hosts(settings)`, `match(settings, wanted)`, `lines(settings, host, minutes)` | names; item to host; `(rows, more)`, a row is `(time, where, level, text)` |
+| `logs.read` | `hosts(settings)`, `match(settings, wanted)`, `lines(settings, host, minutes)`, `live(settings, wanted)` | names; item to host; `(rows, more)`, a row is `(time, where, level, text)`; as under `health.read` |
 | `containers.read` | `containers(settings, start, end)` | `{machine: {container: [image, version]}}` |
 | `copies.read` | `copies(settings)` | `(copies, closed_places)`: `copy, store, guest_type, number, name, last, first, count, every, checked` |
 | `jobs.read` | `jobs(settings)`, optional `permit(settings) -> str` | `id, title, on, when, hours, everything, note, has, without, place`; the command that gives the right |
@@ -95,6 +95,22 @@ More functions that the core calls when an app has them:
 - `dots(settings)`: the records of `discover`, when there is more to know for connecting them. `silent=[attribute]` keeps what was known.
 - Flags: `WIDE = False` (not asked about many things at once), `ONE = True` (only about the CI that a person linked),
   `ALERTS = True` (it calls somebody, so it must know about planned rest), `LABEL` (name in records, else `name`).
+
+**What the core asks for by capability.** It names no app: `appstate.having("logs.read")` gives the apps that can do it.
+Where it expects one today (`agents.read`, `dates.read`, `logs.read`, `models.read`, `names.read`, `repository.read`,
+`versions.read`), it takes the first. Its `id` is in the records, and in the address of the form where the core has one.
+Beside the functions in the table it takes these from such an app:
+
+| Capability | Names |
+| --- | --- |
+| `logs.read` | `LABEL`, and of a `connect` form `ready`, `config`, `validate`, `save_key`, `WRONG` |
+| `dates.read` | `LABEL` (who says it, in a sentence such as "says Dome Desk."), `PAGE` (the page of a product is `PAGE` and its name) |
+| `names.read` | `NAME`: the pattern of the names that it can be asked about |
+| `versions.read` | `VERSION`: the pattern of a version. `KNOWN`: the software it knows, spelled as people write it |
+| `repository.read` | `LABEL`, `ready`, `config`, `Changed`, `GitLookupError`, and `roles`, see below |
+
+`roles` reads what an automation installs: `names(settings)`, `read(settings, role)` gives `(commit, lists, tasks)`,
+`versions(settings, roles)` gives role to its version variables, and `Unreadable` is a failure with a sentence for a person.
 
 **Several connections.** An app with a `connect` form, or a source of discovery with saved connections, has `ready`, `connections()`,
 `config(alias)`, `validate(values) -> settings` (with `endpoint` and `cluster`), `conflict(settings, replace)`,

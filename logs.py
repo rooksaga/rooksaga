@@ -14,8 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from apps import loki
-from appstate import current
+from appstate import current, having
 from rights import manager
 import reach
 import textmodel
@@ -23,6 +22,8 @@ from usage import Meter
 import veil
 
 log = logging.getLogger("rooksaga.logs")
+# The app of the log server. Its settings, addresses and records carry its id.
+APP, SOURCE = next(iter(having("logs.read").items()))
 SHOWN = 30
 SPANS = (60,360,1440,10080)
 EXPLAINED = SHOWN
@@ -79,16 +80,16 @@ def look(connect, tenant, ref, minutes, who):
         state = snapshot(db,tenant)
         if ref not in state["item"]:
             raise HTTPException(404,"Unknown CI")
-        if not any(s["provider"] == "loki" for s in live.sources(db,tenant,state,ref)):
+        if not any(s["provider"] == APP for s in live.sources(db,tenant,state,ref)):
             raise HTTPException(404,"No log server is connected.")
-        names, want = known(db,tenant), live.about(state,"loki","",ref)
+        names, want = known(db,tenant), live.about(state,APP,"",ref)
         own = [i["name"] for i in state["item"].values() if {"Compute","Network"} & set(parents(state["class"],i["category"]))]
     try:
-        settings = loki.config()
-        host = loki.match(settings,{ref:want}).get(ref)
+        settings = SOURCE.config()
+        host = SOURCE.match(settings,{ref:want}).get(ref)
         if not host:
             raise HTTPException(404,"The log server does not know this CI.")
-        rows, full = loki.lines(settings,host,minutes)
+        rows, full = SOURCE.lines(settings,host,minutes)
         result, more, hidden = together(rows,names)
     except HTTPException:
         raise
@@ -147,14 +148,14 @@ def register_logs(app, identity, connect):
                         messages=min(len(shown["rows"]),EXPLAINED),left=max(len(shown["rows"])-EXPLAINED,0)+shown["more"])
         if e.revision != config["revision"] or not hmac.compare_digest(e.seal,sealed(user,e.prompt)):
             raise HTTPException(409,"The connection to the model changed, or the text is too old. Look at it again.")
-        meter = Meter(connect,user,"log_explained","loki")
+        meter = Meter(connect,user,"log_explained",APP)
         try:
             answer = textmodel.generate(config["settings"],e.prompt,limit=900,meter=meter)
         except (ValueError,TypeError,KeyError,IndexError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no answer. Try again later.")) from None
         return dict(text=answer,cost=meter.note)
 
-    @app.post("/apps/loki/connect")
+    @app.post(f"/apps/{APP}/connect")
     async def add(request:Request,user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
@@ -166,10 +167,10 @@ def register_logs(app, identity, connect):
         values = None
         try:
             values = json.loads(raw)
-            settings, revision = loki.validate(values), int(values["revision"])
+            settings, revision = SOURCE.validate(values), int(values["revision"])
         except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
             here = re.fullmatch(r"\s*https?://(?:"+reach.HERE.pattern+r")(?::[0-9]+)?/?\s*",str(values.get("endpoint")),re.I) if isinstance(values,dict) else None
-            raise HTTPException(422,reach.LOCAL if here else loki.WRONG) from None
+            raise HTTPException(422,reach.LOCAL if here else SOURCE.WRONG) from None
         return await run_in_threadpool(save,user,revision,settings)
 
     class Containers(BaseModel):
@@ -177,22 +178,22 @@ def register_logs(app, identity, connect):
         on: bool
         revision: int = Field(ge=0)
 
-    @app.post("/apps/loki/containers")
+    @app.post(f"/apps/{APP}/containers")
     def find_containers(c:Containers,user=Depends(identity)):
         """The one checkmark: whether the names of the containers are read once a day."""
         import containers
         if not manager(user):
             raise HTTPException(403,"Administrator required")
         with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('loki'))",(user.tenant,))
-            state = current(db,user.tenant,"loki")
-            if not state["installed"] or not loki.ready() or state["revision"] != c.revision:
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,APP))
+            state = current(db,user.tenant,APP)
+            if not state["installed"] or not SOURCE.ready() or state["revision"] != c.revision:
                 raise HTTPException(409,"Connect the log server first, or refresh the App Store.")
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'loki',%s,'containers',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],Jsonb(state["settings"] | dict(containers=c.on))))
+                VALUES (%s,%s,%s,'containers',true,%s,%s)""",(user.tenant,APP,user.subject,state["enabled"],Jsonb(state["settings"] | dict(containers=c.on))))
         if not c.on or not state["enabled"]:
             return {"message":"Saved. Rooksaga looks for containers once the app is switched on." if c.on else "Saved. Containers are not read any more."}
-        containers.refresh(connect,user.tenant,"loki",loki,force=True)
+        containers.refresh(connect,user.tenant,APP,SOURCE,force=True)
         with connect() as db:
             if containers.trouble(db,user.tenant):
                 return {"message":"Saved, but the log server did not answer. It is asked again later."}
@@ -204,24 +205,24 @@ def register_logs(app, identity, connect):
         import httpx
 
         def check(db):
-            state = current(db,user.tenant,"loki")
+            state = current(db,user.tenant,APP)
             if not state["installed"] or state["revision"] != revision:
                 raise HTTPException(409,"Refresh the App Store.")
             return state
         with connect() as db:
             check(db)
         try:
-            count = len(loki.hosts(settings))
+            count = len(SOURCE.hosts(settings))
         except httpx.HTTPStatusError as exc:
             raise HTTPException(502,f"The log server answered with HTTP {exc.response.status_code}. Nothing was saved.") from None
         except (httpx.HTTPError,OSError):
-            raise HTTPException(502,reach.why(loki,settings,"The log server did not answer. Check the address and the firewall.")+" Nothing was saved.") from None
+            raise HTTPException(502,reach.why(SOURCE,settings,"The log server did not answer. Check the address and the firewall.")+" Nothing was saved.") from None
         except (ValueError,TypeError,KeyError,RecursionError):
-            raise HTTPException(502,"This address does not answer like a Loki log server. Nothing was saved.") from None
+            raise HTTPException(502,f"This address does not answer like a {SOURCE.LABEL} log server. Nothing was saved.") from None
         with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('loki'))",(user.tenant,))
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,APP))
             state = check(db)
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'loki',%s,'connect',true,true,%s)""",(user.tenant,user.subject,Jsonb(state["settings"])))
-            loki.save_key(settings)
+                VALUES (%s,%s,%s,'connect',true,true,%s)""",(user.tenant,APP,user.subject,Jsonb(state["settings"])))
+            SOURCE.save_key(settings)
         return {"message":f"Connected. {count} machines sent something in the last day. Open one of them to see its log."}

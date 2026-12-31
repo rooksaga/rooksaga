@@ -12,14 +12,15 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps import endoflife
-from appstate import current
+from appstate import current, having
 from rights import manager
 from inventory import lifecycle, parents, resolve, snapshot
 import versions
 
 log = logging.getLogger("rooksaga.ends")
-APP, ALL = "endoflife", "*"
+# The app that brings the public list.
+APP, SOURCE = next(iter(having("dates.read").items()))
+ALL = "*"
 FRESH, AGAIN, SOON, YEAR = timedelta(days=7), timedelta(hours=6), 90, 365
 
 
@@ -89,7 +90,7 @@ def read(db, tenant, state):
         rows.append(dict(item=key,name=state["item"][key]["name"],software=software,version=version,basis=basis,product=product,line=line["name"] if line else "",
             ends=ends,ended=ended,known=bool(line) and (bool(ends) or line["ended"] is not None),newest=line["newest"] if line else "",
             read_at=said["recorded_at"] if said else None,stale=bool(said) and last[product]["problem"] != "",
-            days=(ends-today).days if ends else None,link="https://endoflife.date/"+product if product else ""))
+            days=(ends-today).days if ends else None,link=SOURCE.PAGE+product if product else ""))
     return sorted(rows,key=lambda r:(not r["ended"],r["ends"] or date.max,r["software"].casefold(),r["name"].casefold()))
 
 
@@ -99,9 +100,9 @@ def warnings(rows):
     for r in rows:
         what = f"{r['software']} {r['line']}"
         if r["ended"]:
-            found[r["item"]] = [dict(level="gap",text=f"{what} gets no more security updates"+(f" since {r['ends']}" if r["ends"] else "")+", says endoflife.date.")]
+            found[r["item"]] = [dict(level="gap",text=f"{what} gets no more security updates"+(f" since {r['ends']}" if r["ends"] else "")+f", says {SOURCE.LABEL}.")]
         elif r["days"] is not None and r["days"] <= YEAR:
-            found[r["item"]] = [dict(level="gap" if r["days"] <= SOON else "note",text=f"{what} gets security updates until {r['ends']}, says endoflife.date.")]
+            found[r["item"]] = [dict(level="gap" if r["days"] <= SOON else "note",text=f"{what} gets security updates until {r['ends']}, says {SOURCE.LABEL}.")]
         if r["basis"] == "planned" and r["item"] in found:
             found[r["item"]][0]["text"] += " That is the version the automation asks for. Nobody knows which one is installed."
     return found
@@ -146,11 +147,11 @@ def refresh(connect, tenant, force=False):
     listed, asked = good[ALL]["body"] if ALL in good else [], 0
     if due(ALL):
         asked += 1
-        listed = ask(ALL,endoflife.products) or listed
+        listed = ask(ALL,SOURCE.products) or listed
     for product in sorted({p for p in (product_of(n,chosen,listed) for n in names) if p})[:50]:
         if due(product):
             asked += 1
-            ask(product,lambda product=product:endoflife.versions(product))
+            ask(product,lambda product=product:SOURCE.versions(product))
     return asked
 
 

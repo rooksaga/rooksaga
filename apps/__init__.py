@@ -6,7 +6,7 @@ from . import mcp, openrouter, node64, proxmox, ansible, unifi, endoflife, publi
 
 # What every app has, and what a capability promises on top. apps/README.md has the same table. A capability without a function has none to call.
 EVERY = ("ready","test_connection")
-NEEDS = {"inventory.read":("discover",), "discovery.read":("discover",), "health.read":("live",), "node.status":(), "logs.read":("hosts","match","lines"),
+NEEDS = {"inventory.read":("discover",), "discovery.read":("discover",), "health.read":("live",), "node.status":(), "logs.read":("hosts","match","lines","live"),
          "containers.read":("containers",), "copies.read":("copies",), "jobs.read":("jobs",), "runs.read":("runs",), "signins.read":("signins",), "accounts.read":("accounts",),
          "groups.read":("entitled",), "subscription.read":("subscription",), "text.generate":("generate",), "agents.read":(), "dates.read":("products","versions"),
          "names.read":("look",), "versions.read":("look",), "models.read":("names",), "repository.read":("inspect_repository",)}

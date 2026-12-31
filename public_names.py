@@ -17,14 +17,15 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import dots
-from apps import publicnames
-from appstate import current
+from appstate import current, having
 from rights import manager
 from inventory import lifecycle, snapshot
 from attributes import host
 
 log = logging.getLogger("rooksaga.public_names")
-APP, FRESH, AGAIN, MOST = "publicnames", timedelta(hours=23), timedelta(hours=3), 200
+# The app that asks where a public name leads.
+APP, SOURCE = next(iter(having("names.read").items()))
+FRESH, AGAIN, MOST = timedelta(hours=23), timedelta(hours=3), 200
 INSIDE = ("local","localdomain","lan","home","internal","intranet","corp","private","test","example","invalid","localhost","onion","arpa")
 
 # Only a person inside gets to these, also if the public name service names them.
@@ -57,7 +58,7 @@ def known(db, tenant, state):
             WHERE tenant=%s AND attribute='domains' ORDER BY item,source,value,id DESC""",(tenant,)).fetchall():
         for part in str(r["value"]).split(","):
             name = host(part)
-            if not name or "." not in name or name.rsplit(".",1)[1] in INSIDE or not publicnames.NAME.fullmatch(name) or r["item"] not in state["item"]:
+            if not name or "." not in name or name.rsplit(".",1)[1] in INSIDE or not SOURCE.NAME.fullmatch(name) or r["item"] not in state["item"]:
                 continue
             row = found.setdefault(name,dict(name=name,item=r["item"],source=r["source"],answers=False))
             if r["state"] != "gone":
@@ -71,7 +72,7 @@ def everywhere(db, tenant, state):
     for key,item in state["item"].items():
         for part in str(item["fields"].get("web_addresses") or "").split(","):
             name = host(urlsplit(part.strip() if "://" in part else "//"+part.strip()).hostname)
-            if name and "." in name and name.rsplit(".",1)[1] not in INSIDE and publicnames.NAME.fullmatch(name):
+            if name and "." in name and name.rsplit(".",1)[1] not in INSIDE and SOURCE.NAME.fullmatch(name):
                 found.setdefault(name,dict(name=name,item=key,source="a person",answers=True))
     return found
 
@@ -164,7 +165,7 @@ def refresh(connect, tenant, force=False):
     for asked,name in enumerate(due,1):
         body, problem = {}, ""
         try:
-            body = publicnames.look(name)
+            body = SOURCE.look(name)
         except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as exc:
             log.warning("Public name not read: %s",type(exc).__name__)
             problem, lost = "The public name service did not answer.", lost+1

@@ -4,6 +4,9 @@ from pathlib import Path
 import re
 
 manifest=json.loads((Path(__file__).parent/"manifest.json").read_text())
+# What people call the list, and where the page of a product is.
+LABEL="endoflife.date"
+PAGE="https://endoflife.date/"
 BASE="https://endoflife.date/api/v1/products/"
 NAME=re.compile(r"[a-z0-9][a-z0-9.+_-]{0,80}")
 DAY=re.compile(r"\d{4}-\d\d-\d\d")

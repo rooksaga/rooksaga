@@ -11,12 +11,14 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps import ansible
-from apps.ansible import roles
-from appstate import current
+from appstate import current, having
 from rights import manager
 import textmodel
 from usage import Meter
+
+# The app that reads the repository of the automation, and what one of its roles installs.
+APP, SOURCE = next(iter(having("repository.read").items()))
+roles = SOURCE.roles
 
 GONE = "The list is not in this role any more. The names below are from the last time it was there. Choose the list again."
 
@@ -63,10 +65,10 @@ def write(db, tenant, actor, r, **new):
 def refresh(connect, tenant, actor, item=None):
     """Read confirmed lists again. A row is only added when something is different. Returns how many changed."""
     with connect() as db:
-        if not current(db,tenant,"ansible")["enabled"] or not ansible.ready():
+        if not current(db,tenant,APP)["enabled"] or not SOURCE.ready():
             return 0
         rows = latest(db,tenant,item)
-    settings, read, changed = ansible.config(), {}, 0
+    settings, read, changed = SOURCE.config(), {}, 0
     for r in rows:
         if r["source"] != settings["repository"]:
             found = None
@@ -74,7 +76,7 @@ def refresh(connect, tenant, actor, item=None):
             if r["role"] not in read:
                 try:
                     read[r["role"]] = roles.read(settings,r["role"])[1]
-                except ansible.GitLookupError:
+                except SOURCE.GitLookupError:
                     raise
                 except roles.Unreadable:
                     read[r["role"]] = {}
@@ -91,10 +93,10 @@ def refresh(connect, tenant, actor, item=None):
 
 def after_run(connect, tenant, actor, provider):
     """Follows a reading of Ansible. A problem here never spoils the run itself."""
-    if provider == "ansible":
+    if provider == APP:
         try:
             refresh(connect,tenant,actor)
-        except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,RecursionError,ansible.Changed):
+        except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,RecursionError,SOURCE.Changed):
             pass
 
 
@@ -146,13 +148,13 @@ def register_components(app, identity, connect):
 
     def reading(user, work):
         with connect() as db:
-            if not current(db,user.tenant,"ansible")["enabled"] or not ansible.ready():
-                refuse(409,"Connect and enable Ansible in the App Store first.")
+            if not current(db,user.tenant,APP)["enabled"] or not SOURCE.ready():
+                refuse(409,f"Connect and enable {SOURCE.LABEL} in the App Store first.")
         try:
-            return work(ansible.config())
-        except (roles.Unreadable,ansible.GitLookupError) as exc:
+            return work(SOURCE.config())
+        except (roles.Unreadable,SOURCE.GitLookupError) as exc:
             refuse(502,str(exc))
-        except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,RecursionError,ansible.Changed):
+        except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,RecursionError,SOURCE.Changed):
             refuse(502,"The repository could not be read. Check the connection in the App Store.")
 
     def model(user):
@@ -166,8 +168,8 @@ def register_components(app, identity, connect):
     @app.get("/components/item/{ref}")
     def of_item(ref:str,user=Depends(identity)):
         with connect() as db:
-            on = current(db,user.tenant,"ansible")["enabled"]
-            return dict(sets=shown(db,user.tenant,ref),manager=manager(user),connected=bool(on and manager(user) and ansible.ready()))
+            on = current(db,user.tenant,APP)["enabled"]
+            return dict(sets=shown(db,user.tenant,ref),manager=manager(user),connected=bool(on and manager(user) and SOURCE.ready()))
 
     @app.get("/components/roles")
     def choose_role(user=Depends(administrator)):
@@ -197,7 +199,7 @@ def register_components(app, identity, connect):
         _, lists, tasks = reading(user,lambda s: roles.read(s,a.role))
         if question(a.role,lists,tasks) != a.prompt:
             refuse(409,"The role changed meanwhile. Open it again and look at the text.")
-        meter = Meter(connect,user,"component_list","ansible")
+        meter = Meter(connect,user,"component_list",APP)
         try:
             answer = textmodel.generate(ready["settings"],a.prompt,meter=meter)
         except (ValueError,KeyError,TypeError,IndexError,httpx.HTTPError):

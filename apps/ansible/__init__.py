@@ -452,3 +452,7 @@ def discover(settings):
     if unread:
         status["Playbooks that could not be read"]=str(unread)
     return rows,status
+
+
+# The reader of roles belongs to this app. It needs the functions above, so it comes last.
+from . import roles  # noqa: E402,F401

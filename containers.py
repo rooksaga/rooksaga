@@ -10,9 +10,8 @@ import re
 import httpx
 from psycopg.types.json import Jsonb
 
-from appstate import current
+from appstate import current, having
 from live import SURE, about, machine, pick
-import appstate
 
 log = logging.getLogger("rooksaga.containers")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -20,6 +19,8 @@ FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
 FIRST, SHOWN, QUIET = 7, timedelta(days=30), timedelta(hours=36)
 # Nobody is asked about something that was only tried out, or that is gone: it has to be heard on so many days, and once in the last week.
 DAYS, GONE = 3, timedelta(days=7)
+# The app that asks applications for their version also knows how their names are written.
+SOURCE = next(iter(having("versions.read").values()))
 VERSION = re.compile(r"[vV]?[0-9][0-9A-Za-z.~+-]{0,40}")
 NUMBER = re.compile(r"[-_][0-9]+$")
 # A second word that names a part of an application, not another application.
@@ -34,7 +35,7 @@ PLAIN = frozenset("container image images official".split())
 
 def sources():
     """Apps that can name containers. Each says so in its manifest."""
-    return {k:a for k,a in appstate.REGISTRY.items() if "containers.read" in a.manifest.get("capabilities",())}
+    return having("containers.read")
 
 
 def wanted(db, tenant, key):
@@ -86,10 +87,9 @@ def by_image(groups, images, apart=()):
 
 def spelled(word):
     """How people write it. An unknown name stays as it is, only with a capital letter if it is one plain word."""
-    from apps.appversions import KNOWN
     from starter import SPELLED
     short = re.sub(r"[^a-z0-9]","",word)
-    proper = {re.sub(r"[^a-z0-9]","",k.casefold()):k for k in KNOWN}
+    proper = {re.sub(r"[^a-z0-9]","",k.casefold()):k for k in SOURCE.KNOWN}
     return SPELLED.get(short) or proper.get(short) or (word.capitalize() if word.isalpha() else word)
 
 
