@@ -132,7 +132,10 @@ with tempfile.TemporaryDirectory() as d:
     open(d+"/k","w").write(key+"\n"); open(d+"/f","wb").write(Shed.files[made["name"]])
     plain = subprocess.run(["age","-d","-i",d+"/k",d+"/f"],capture_output=True)
 assert plain.returncode == 0 and tenant.encode() in plain.stdout
-assert "is there already" in call("POST","/settings/backup/target/now",{},422)["detail"] or len(Shed.files) == 2
+# A second one with the same name is refused. The name carries the minute, so it is held here: the next minute may begin in between.
+named = rescue.name_now; rescue.name_now = lambda *a,**k:(made["name"],named(*a,**k)[1])
+assert "is there already" in call("POST","/settings/backup/target/now",{},422)["detail"] and len(Shed.files) == 1
+rescue.name_now = named
 Shed.files.clear(); Shed.wrong = "liar"
 assert "came back changed" in call("POST","/settings/backup/target/now",{},422)["detail"] and not Shed.files
 # The target stops in the middle: its own reason is said and noted, and nothing half stays.
