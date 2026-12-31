@@ -10,6 +10,7 @@ import ssl
 from urllib.parse import quote, urlsplit
 
 from apps.kit import accept, digest, vault
+from apps.saved import Told
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
 LABEL = "Ansible"
@@ -71,7 +72,7 @@ def validate(values):
     return dict(provider=provider,repository=repo,branch=branch,folder=folder,token=token,ca=ca)
 
 
-class GitLookupError(ValueError):
+class GitLookupError(Told):
     """Only locally defined messages may reach the connection card."""
 
 
@@ -278,7 +279,6 @@ def test_connection(settings):
 # What discovery reads: names of hosts and groups, the address of a host, and the names of roles.
 # No other variable leaves this file, and variable folders are never requested.
 RULES=manifest["discovery"]
-LEADS=("automation_groups","automation_roles")
 HOST=re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,250}[A-Za-z0-9_])?")
 MOST_INVENTORIES,MOST_PLAYBOOKS=40,150
 ELSEWHERE={"roles","tasks","handlers","meta","molecule","tests","test","collections","library","plugins"}

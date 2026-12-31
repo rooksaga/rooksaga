@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Public information",
+  "order": 170,
   "capabilities": ["names.read"],
   "description": "Shows where the public names of your websites lead, and which ones are left over.",
   "access": "Asks the public name service of Cloudflare, once a day, only for names that your own tools reported. It sends the name and nothing else: no machine, no inside address. Names that are only for inside, such as those ending in .local, are never sent.",

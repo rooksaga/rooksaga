@@ -144,9 +144,8 @@ def answer(app, settings):
         if "CERTIFICATE" in str(e):
             return False, "The way is open, but the certificate is not trusted. It has ended, it belongs to another name, or the tool made it itself."
         return False, f"The way is open, but {label} ended the conversation. Check whether the address begins with http or https."
-    except Exception as e:
-        # An app may say in its own words what is wrong. Everything else is only that the answer was not understood.
-        return False, str(e) if type(e).__name__ == "GitLookupError" else f"Something answers there, but not as {label} does. Check the address and the version."
+    except Exception:
+        return False, f"Something answers there, but not as {label} does. Check the address and the version."
 
 
 def places(app):

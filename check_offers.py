@@ -11,7 +11,7 @@ tenant, login, private = uuid4().hex, uuid4().hex, tempfile.TemporaryDirectory()
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,UNIFI_PRIVATE_DIR=private.name,NODE64_PRIVATE_DIR=private.name,
                   NODE64_URL="https://node.invalid",ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("helper","reviewer"))}))
 from api import app
-from discovery import digest
+from apps.kit import digest
 
 client = TestClient(app)
 
@@ -43,7 +43,7 @@ node = [row("Node64","routes","gallery",domains="gallery.example.org, www.galler
         row("Node64","hosts","Star host",address="192.0.2.50"),row("Node64","hosts","Camera",address="192.0.2.77"),row("Node64","hosts","Lamp",address="192.0.2.61"),row("Node64","hosts","Sundial",address="192.0.2.88")]
 copy = lambda x:json.loads(json.dumps(x))
 patch("apps.unifi.read",lambda s:(copy(unifi),{"unifi_devices":"1","unifi_networks":"1"},[])).start()
-patch("inventory.discover",lambda:(copy(node),{"proxy_hosts":"3","dns64_config":"2","monitor64_overview":"4"})).start()
+patch("apps.node64.discover",lambda _:(copy(node),{"proxy_hosts":"3","dns64_config":"2","monitor64_overview":"4"})).start()
 for app_,more in (("unifi",dict(endpoint="https://gate.invalid",cluster="dome",secret="k"*40,replace=False)),("node64",None)):
     call("POST",f"/apps/{app_}/install",dict(revision=0))
     revision = next(a for a in call("GET","/apps")["apps"] if a["id"] == app_)["revision"]
@@ -125,12 +125,12 @@ told = list(normalize("proxy_hosts",hosts,"https://node.invalid")); through(lamb
 assert [x.get("behind") for x in told] == [None,"b.example.org",None]
 from unittest.mock import patch as swap
 from apps import node64
-with swap("apps.node64.discover",lambda:(copy_of(told),{})):
+with swap("apps.node64.discover",lambda _:(copy_of(told),{})):
     assert [x["fields"].get("cdn_domains") for x in node64.dots(None)] == [None,"b.example.org",None]
 assert [x["fields"].get("cdn") for x in told] == [None,"CDN64",None] and [x["fields"].get("redirects_to") for x in told] == [None,"a.example.org","a.example.org"] and "path" not in json.dumps(told)
 def refused(*a): raise ValueError()
 told = list(normalize("proxy_hosts",hosts,"https://node.invalid")); through(refused,hosts,told); assert all(x["unread"] and "cdn" not in x["fields"] for x in told)
-with swap("apps.node64.discover",lambda:(copy_of(told),{})):
+with swap("apps.node64.discover",lambda _:(copy_of(told),{})):
     assert all(x["silent"] == ["cdn_domains"] and "cdn_domains" not in x["fields"] for x in node64.dots(None))
 
 # A machine and the one that took its place: asked, never merged, and not asked again.

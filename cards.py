@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import findings
 import named
 import words
-from discovery import digest
+from apps.kit import digest
 from appstate import current
 from rights import manager
 from providers import APPS, LABELS

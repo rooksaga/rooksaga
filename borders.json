@@ -9,7 +9,6 @@
   "cards",
   "care",
   "clock",
-  "discovery",
   "door",
   "dots",
   "duties",
@@ -304,53 +303,14 @@
   ]
  },
  "names_app": {
-  "autopilot": [
-   "node64"
-  ],
-  "discovery": [
-   "node64"
-  ],
-  "findings": [
-   "node64"
-  ],
   "integrations": [
    "ansible",
    "loki",
    "node64",
    "openrouter"
-  ],
-  "inventory": [
-   "ansible",
-   "node64",
-   "proxmox",
-   "unifi"
-  ],
-  "operate": [
-   "node64"
-  ],
-  "providers": [
-   "adguard",
-   "ansible",
-   "node64",
-   "npm",
-   "pihole",
-   "proxmox",
-   "snmp",
-   "traefik",
-   "unifi",
-   "uptimekuma"
-  ],
-  "ranks": [
-   "node64"
-  ],
-  "schedule": [
-   "node64"
-  ],
-  "wiring": [
-   "unifi"
   ]
  },
  "app_takes": {},
  "circle": 95,
- "hidden": 898
+ "hidden": 894
 }

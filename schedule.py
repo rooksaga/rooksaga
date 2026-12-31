@@ -19,8 +19,8 @@ import dots
 import extensions
 import findings
 import runs
-from providers import APPS, connections
-from discovery import digest
+from providers import APPS, FIRST, connections
+from apps.kit import digest
 from appstate import current
 from rights import manager
 
@@ -263,7 +263,7 @@ def register_schedule(app, identity, connect):
         return connection
 
     @app.get("/inventory/schedule")
-    def show(provider:str="node64",connection:str="",user=Depends(identity)):
+    def show(provider:str=FIRST,connection:str="",user=Depends(identity)):
         connection = check(user,provider,connection)
         with connect() as db:
             return view(db,user.tenant,provider,connection)

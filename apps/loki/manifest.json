@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 130,
   "capabilities": ["logs.read", "containers.read"],
   "description": "Shows on a machine how many errors its log had in the last hour. Finds the applications that run in containers, if you want that. Administrators can read the messages, with private things taken out.",
   "access": "Reads counts and messages from the Loki log server that is set up here, at the moment somebody looks. No message is stored. If “Find applications in containers” is ticked, it reads the names of machines and containers once a day and keeps these names. If your log collector sends the name and version of an image, it reads and keeps them too. If an administrator asks for an explanation, the filtered messages go to the connected language model, after the exact text was shown.",

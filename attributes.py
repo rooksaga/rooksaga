@@ -109,6 +109,18 @@ def problems(manifest):
         for name in rule.get("state", []):
             if name not in rule["attributes"] or LIST.get(name, {}).get("kind") != "state":
                 found.append(f"{source}: {name} is not a reading")
+        if isinstance(rule.get("primary"),list) and not set(rule["primary"]) <= set(rule["attributes"]):
+            found.append(f"{source}: primary names an attribute that this kind does not report")
+        if on := rule.get("runs_on"):
+            if on["kind"] not in manifest["discovery"] or on["attribute"] not in rule["attributes"] or not on["why"]:
+                found.append(f"{source}: runs_on needs a kind of this app, an attribute that names the host, and why")
+    reported = {name for rule in manifest.get("discovery", {}).values() for name in rule["attributes"]}
+    for cls,names in manifest.get("leads", {}).items():
+        if cls != "*" and cls not in CATALOG["classes"]:
+            found.append(f"leads: class {cls} is not in the catalog")
+        found += [f"leads: {name} is not reported by this app" for name in names if name not in reported]
+    if "only_class" in manifest and manifest["only_class"] not in CATALOG["classes"]:
+        found.append(f"only_class: class {manifest['only_class']} is not in the catalog")
     for name in manifest.get("live", {}).get("attributes", []):
         if LIST.get(name, {}).get("kind") != "state":
             found.append(f"live: {name} is not a reading in the catalog")

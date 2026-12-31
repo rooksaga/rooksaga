@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 90,
   "fresh": "documented",
   "capabilities": ["copies.read"],
   "description": "When each machine was backed up last, and whether that copy was checked.",

@@ -11,8 +11,6 @@ from apps.saved import Closed,Saved
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
 RULES=manifest["discovery"]
-# An address can be set in several places, so a person keeps the last word on it.
-PRIMARY={k:"Proxmox" for rule in RULES.values() for k in rule["attributes"] if k!="address"}
 
 
 BUDGET=25  # Seconds for all network settings together.

@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Monitoring",
+  "order": 30,
   "fresh": true,
   "capabilities": ["health.read"],
   "description": "What Uptime Kuma watches, and whether it works right now.",

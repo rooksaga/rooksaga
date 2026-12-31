@@ -32,7 +32,7 @@ hosts = [dict(id="1",name="Star camera",address="192.0.2.8",group="Dome"),dict(i
 reads, behave = [], {}
 
 
-def source():
+def source(_=None):
     reads.append(time.time())
     if behave.get("slow"):
         time.sleep(behave["slow"])
@@ -87,7 +87,9 @@ def history():
     return client.get("/inventory/runs").json()["runs"]
 
 
-patch("inventory.discover",source).start()
+patch("apps.node64.discover",source).start()
+# The server is not there for the reading that connects the dots, so it neither counts as a read nor finds anything.
+patch("apps.node64.dots",side_effect=OSError()).start()
 no_model = patch.object(openrouter,"generate",side_effect=AssertionError("A schedule must not call a model")).start()
 
 app_action("install")

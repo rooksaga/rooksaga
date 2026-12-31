@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import care
 import doubles
 import starter
-from discovery import digest
+from apps.kit import digest
 from rights import manager
 from inventory import RELATION_LABELS, Change, change, lifecycle, parents, relation_key, snapshot
 

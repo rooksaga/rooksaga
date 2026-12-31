@@ -6,6 +6,8 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 110,
+  "leads": {"storage-system": ["maker", "model", "serial", "software", "version"], "connected-device": ["maker", "model", "serial", "software", "version"]},
   "capabilities": ["inventory.read"],
   "description": "Ask storage systems, printers, power supplies with a battery and switches of any maker what they are: maker, model, serial number and version.",
   "access": "Reads name, place, maker, model, serial number, version and network cards of the devices that you enter here, one connection for each. Asks no other address. Never writes to a device.",

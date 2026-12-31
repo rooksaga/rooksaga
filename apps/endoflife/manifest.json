@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Public information",
+  "order": 160,
   "capabilities": ["dates.read"],
   "description": "Shows until when the software you use gets security updates, from the free public list endoflife.date.",
   "access": "Asks endoflife.date for its list of products and for the ones you use. It sends the public name of a product and nothing else: no version, no machine, no address.",

@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Providers",
+  "order": 150,
   "fresh": "documented",
   "capabilities": ["subscription.read"],
   "description": "Licences and end date of your mailboxes, and whether each mail domain is still set up as it should be.",

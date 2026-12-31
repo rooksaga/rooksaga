@@ -154,7 +154,7 @@ a target design is complete.
   A build fails if an app does not say it.
 - **The word counts, not the tool.** What a record is about (`website`, `name`, `watched`) stands in the manifest of its
   app. `providers.py` collects it, and the rest of the application asks for the kind. A new proxy or a new monitoring tool
-  needs no line outside of its folder, except its name in the two lists of apps.
+  needs no line outside of its folder. What else is special about a source, its manifest says.
 - **The application cannot delete history.** It may only ask the database for a step (`forget_history`), and the step goes by the
   choice an administrator saved, never below 30 days for logs and one year for versions. What is old stands in one rule,
   `old_history`, for the look before and for the step. A new table that grows with time gets its line there.

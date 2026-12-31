@@ -16,7 +16,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
 import mcp_server
 import operate
 from api import app, connect
-from discovery import digest
+from apps.kit import digest
 
 web = TestClient(app)
 web.headers["X-Rooksaga"] = "1"

@@ -14,8 +14,6 @@ from apps.saved import Saved
 
 manifest=json.loads(Path(__file__).with_name("manifest.json").read_text())
 RULES=manifest["discovery"]
-LEADS=tuple(RULES["unifi_devices"]["attributes"])
-NETWORK=tuple(RULES["unifi_networks"]["attributes"])
 LABEL,THING="UniFi","console"
 LATER=("unifi_clients","unifi_wireless")
 WRONG="Check the HTTPS address, the short name and the API key."
@@ -185,7 +183,7 @@ def read(settings):
                 mac,key=plain(device["macAddress"]),str(UUID(device["id"]))
                 by_id[key]=add("unifi_devices",mac,text(device["name"]) or text(device["model"]) or mac,
                     (get(place+"/devices/"+key).get("uplink") or {}).get("deviceId"),
-                    accept(LEADS,dict(mac=mac,address=device.get("ipAddress"),maker="Ubiquiti",model=text(device["model"]),
+                    accept(RULES["unifi_devices"]["attributes"],dict(mac=mac,address=device.get("ipAddress"),maker="Ubiquiti",model=text(device["model"]),
                         kind=", ".join(KINDS[f] for f in KINDS if f in device["features"]),version=device.get("firmwareVersion"),
                         location=text(site["name"]),power_state=device["state"].lower().replace("_"," "))))
                 if "gateway" in device["features"]:
@@ -198,7 +196,7 @@ def read(settings):
                 # What hands out the addresses and leads to the other networks.
                 through=network.get("deviceId") or (gateways[0] if network["management"]=="GATEWAY" and len(gateways)==1 else None)
                 ref=add("unifi_networks",str(UUID(network["id"])),text(network["name"]) or "VLAN "+str(network["vlanId"]),through,
-                    accept(NETWORK,dict(vlan=network["vlanId"],address_range=str(area) if area else "",location=text(site["name"]))))
+                    accept(RULES["unifi_networks"]["attributes"],dict(vlan=network["vlanId"],address_range=str(area) if area else "",location=text(site["name"]))))
                 if area:
                     ranges.append((area,ref))
             ranges.sort(key=lambda r:-r[0].prefixlen)

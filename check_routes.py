@@ -97,6 +97,6 @@ with patch.object(appstate,"REGISTRY",dict(desk=desk)), patch.object(appstate,"c
 # What the app says about its own server, in its own form.
 from apps import node64
 found = [row("routes","1","a.example.org",domains="a.example.org",backend="192.0.2.2"),row("routes","2","b.example.org",domains="b.example.org",redirects_to="a.example.org"),row("records","1","a.example.org",type="A",value="192.0.2.1")]
-with patch("apps.node64.discover",lambda:(found,{})), patch.object(node64,"origin",lambda:"https://gate.example.org:8443"):
+with patch("apps.node64.discover",lambda _:(found,{})), patch.object(node64,"origin",lambda:"https://gate.example.org:8443"):
     one, two, three = (r["fields"] for r in node64.dots(None)); assert one["arrives_at"] == HERE and "arrives_at" not in two and "arrives_at" not in three
 print("PASS how each name reaches its machine, and what routes to what after a person accepted it")

@@ -12,8 +12,7 @@ from psycopg.types.json import Jsonb
 
 import runs
 import schedule
-from providers import APPS, LABELS, connections
-import vault
+from providers import APPS, LABELS, connections, settings_of
 import appstate
 
 PER_HOUR = 12
@@ -33,9 +32,8 @@ def private(provider):
         saved = app.connections().values() if hasattr(app,"connections") else [app.config()] if hasattr(app,"config") else []
         for row in saved:
             found |= {str(v) for k,v in row.items() if k in SECRET and v}
-        if provider == "node64":
-            found |= {app.origin(),app.origin().split("//")[-1]}
-            found |= {vault.text(app.key_path()) or ""}
+        if hasattr(app,"private"):
+            found |= app.private()
     except (OSError,ValueError,KeyError):
         pass
     found |= {part.split("=",1)[1] for part in list(found) if part.count("=") == 1}
@@ -137,13 +135,8 @@ def test(connect, caller, provider, connection):
         enabled(connect,caller.tenant,provider)
         if paused(provider,connection):
             raise HTTPException(409,"This connection is paused. Only a person can start it again.")
-        app = APPS[provider]
         try:
-            if provider == "node64":
-                from apps.node64 import discover
-                rows, status = discover()
-            else:
-                rows, status = app.discover(app.config(connection) if hasattr(app,"connections") else app.config())
+            rows, status = APPS[provider].discover(settings_of(provider,connection))
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
             return dict(works=False,why={401:"The credential was refused.",403:"The credential is valid, but a permission is missing."}.get(code,f"It answered with HTTP {code}."))
