@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 180,
   "capabilities": ["versions.read"],
   "description": "Finds which applications run on your machines, and which version. It knows Nextcloud, Immich and Jellyfin.",
   "access": "Asks names that your own tools reported for the one page on which such an application tells its version to everybody, over an encrypted connection. It needs no account and sends no key. It never follows to another address and keeps only the name of the software and its version.",

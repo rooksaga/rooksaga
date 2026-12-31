@@ -66,7 +66,7 @@ ref = {}
 
 def review():
     """A person links every record of the cluster to a CI of its own."""
-    from discovery import digest
+    from apps.kit import digest
     known = call("GET","/inventory")
     with connect() as db:
         from inventory import snapshot

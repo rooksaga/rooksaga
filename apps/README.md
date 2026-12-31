@@ -11,11 +11,8 @@ apps/domedesk/
   manifest.json    what the app is and what it can do
 ```
 
-More files may lie beside them, such as a data file or a second module. To ship the app:
-
-- add the package in `apps/__init__.py`, in the import and in `official_registry()`,
-- allow every file in `.dockerignore` (one `!apps/domedesk/...` line each),
-- if it reports records for the inventory, add it to `APPS` in `providers.py`.
+More files may lie beside them, such as a data file or a second module. A folder here with a manifest is an app. To ship it,
+allow every file in `.dockerignore` (one `!apps/domedesk/...` line each). An app with `discovery` is a source of the inventory by itself.
 
 The start of the program fails with a sentence if the manifest breaks a rule or a promised function is missing.
 
@@ -29,6 +26,7 @@ The start of the program fails with a sentence if the manifest breaks a rule or 
 | `publisher` | yes | `"Rooksaga"` |
 | `version` | yes | Version of the app |
 | `category` | yes | Heading in the store, such as "Monitoring" |
+| `order` | yes | Number. Where the app stands among the others. Sources of the inventory stand by category first, then by this |
 | `capabilities` | yes | What it can do, see the table below |
 | `description` | yes | One or two sentences for the store |
 | `access` | yes | What it reads, with which right, and where it sends something |
@@ -45,6 +43,12 @@ The start of the program fails with a sentence if the manifest breaks a rule or 
 | `accounts`, `entitled` | no | A reading that an administrator has to allow: `allow`, `about`, for accounts also `differs` |
 | `normalizes` | no | Attribute to a sentence: the app helps to write its values the same way |
 | `cli`, `storage_cli` | no | Commands a person runs once in the tool, shown with the form |
+| `leads` | no | Class (from `model/catalog.json`, or `*` for every class) to the attributes that this tool knows best. It counts first until somebody sets another order; the most exact class wins, then the app that stands first |
+| `only_class` | no | A class. Its records are linked only to CIs of this class or below it |
+| `one_record` | no | `true`: a CI has at most one record of this tool |
+| `feed_per_kind` | no | `true`: each kind of record counts as a source of its own, such as "Dome Desk / Telescopes". Else the app is one source |
+| `joins_websites` | no | `true`: its websites, names and watched addresses (`what`) are joined into the path of a website when it is read |
+| `wired` | no | `true`: the app has `read(settings)`, which also brings what is plugged in where. A person can add those devices |
 
 **about** has `group` ("sources" or "assistants"), `headline`, `answers` (questions it answers), `connects` (`first`, `how`,
 `second`, `note`; `how` is a relationship of the model), `examples` (`source`, `said`, `becomes`, `fields`), `never` (what it
@@ -57,12 +61,20 @@ An example may only show attributes that the app reports.
 says more about a CI that is there), `written_only` (may be personal; the words count what was left out), `may_change` and
 `may_add` (changes that are not a new thing). Every kind needs a mapping and an entry under `dots`.
 
+A kind may also say:
+
+- `may_create`: `true`, this tool is the one responsible for these things, so autopilot may make a new CI from such a record.
+- `runs_on`: it runs on a record of another kind of the same app: `kind` (of the host), `attribute` (of this record, it holds the
+  `external` of the host) and `why` (shown with the suggested connection).
+- `primary`: `true` or a list of its attributes. What the answer of the inventory lists under `primary_rules`.
+
 ## Capabilities and functions
 
 Every app has `ready() -> bool` (can it be used at all) and `test_connection(settings) -> str` (one sentence; raise if it
 does not work). `settings` there are those saved from `fields`.
 
-In the other functions, `settings` is one saved connection, or `None` for an app without connections.
+In the other functions, `settings` is one saved connection. An app without connections gets what its `config()` gives, or
+`None` if it has none.
 
 | Capability | Functions | They give back |
 | --- | --- | --- |
@@ -92,6 +104,9 @@ More functions that the core calls when an app has them:
 
 - `storage(settings, want)`: disks of one machine, `None` if unknown, else `dict(old=bool, rows=[row(...)])`. `want` is one entry of `wanted`.
 - `silences(settings, wanted, days)`: item to `dict(number, starts, ends)` for each time the tool got no answer.
+- `read(settings)`: with `wired`, `(records, status, cables)`. A record may carry `uplink` (the `ref` of what it is plugged
+  into) and `port`. A cable is `dict(name, mac, address, uplink, port, network)`, `network` the `ref` of the network record.
+- `private()`: addresses and keys that no answer to an agent may repeat, beside those of the saved connections.
 - `dots(settings)`: the records of `discover`, when there is more to know for connecting them. `silent=[attribute]` keeps what was known.
 - Flags: `WIDE = False` (not asked about many things at once), `ONE = True` (only about the CI that a person linked),
   `ALERTS = True` (it calls somebody, so it must know about planned rest), `LABEL` (name in records, else `name`).

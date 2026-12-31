@@ -101,8 +101,8 @@ recorded, and the server log has a line without any content.
 
 ## Add a bundled adapter
 
-Register a reviewed module in apps.official_registry with a unique ID distinct
-from authentication IDs. Supply a manifest like apps/openrouter/manifest.json,
+A reviewed module is a folder in apps/ with a manifest, and is found by that. Its
+unique ID must be distinct from authentication IDs. Supply a manifest like apps/openrouter/manifest.json,
 ready() and test_connection(settings). For text.generate implement
 generate(settings, prompt, *, meter) that hands every attempt to the meter
 (see usage.py and apps/openrouter). Only non-secret settings may appear in fields.

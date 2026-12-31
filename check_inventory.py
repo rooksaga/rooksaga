@@ -33,6 +33,8 @@ def save(kind, expected=200, **values):
     return post("/inventory",dict(revision=state()["revision"],kind=kind,**values),expected).get("ref")
 
 
+# Only discovery gets invented records. For the reading that connects the dots, the server is not there, so nothing changes these lists.
+patch("apps.node64.dots",side_effect=OSError()).start()
 site = save("place", name="Observatory")
 room = save("place", name="Dome",parent=site)
 save("place",422,name="Observatory",parent=room,ref=site)
@@ -63,7 +65,7 @@ rows = list(normalize("monitor64_overview",{"hosts":[{"id":"7","name":"Moon","ad
                                                      "group":"Sky","unreach":"excluded"}]},origin))
 assert "unreach" not in rows[0]["fields"]
 routes = list(normalize("proxy_hosts",{"hosts":[{"id":7,"names":["moon.invalid"],"target":"https://moon.invalid:443/path?q=x"}]},origin))
-with patch("inventory.discover",return_value=(routes+rows,{"proxy_hosts":"1","monitor64_overview":"1"})):
+with patch("apps.node64.discover",return_value=(routes+rows,{"proxy_hosts":"1","monitor64_overview":"1"})):
     result=post("/inventory/discover",{})
     site=result["websites"]["candidates"][0]
     assert site["name"]=="moon.invalid" and site["routes"][0]["port"]==443
@@ -72,7 +74,7 @@ with patch("inventory.discover",return_value=(routes+rows,{"proxy_hosts":"1","mo
 assert routes[0]["fields"]["port"]==443 and rows[0]["ref"]!=routes[0]["ref"]
 assert not list(normalize("dns64_config",{"records":[{"type":"TXT"}]},origin))
 save("mapping",ref="hosts",category=child,place=room,fields={"group":"team"})
-with patch("inventory.discover",return_value=(rows,{})):
+with patch("apps.node64.discover",return_value=(rows,{})):
     before=state()["revision"]
     p=post("/inventory/discover",{})["rows"][0]
     assert p["matches"]==[host] and p["place"]==room and state()["revision"]==before
@@ -112,7 +114,7 @@ save("mapping",ref="hosts",category="Host",fields={})
 stars=list(normalize("monitor64_overview",{"hosts":[
     {"id":"88","name":"Nebula","group":"Observers","address":"192.0.2.88"}]},origin))
 status={"monitor64_overview":"1"}
-with patch("inventory.discover",return_value=(stars,status)):
+with patch("apps.node64.discover",return_value=(stars,status)):
     ref=stars[0]["ref"]
     def simulation():
         return post("/inventory/discover",{})
@@ -169,7 +171,7 @@ save("relation",422,subject=rack,name="supports",target=gallery,reason="Too late
 save("item",ref=gallery,name="Gallery machine",category="Virtual machine",reason="Shows star photos",fields={"address":"192.0.2.50"})
 assert state()["item"][gallery]["life"]["state"]=="retired"
 twin=list(normalize("monitor64_overview",{"hosts":[{"id":"90","name":"Gallery machine","address":"192.0.2.50","group":"Observers"}]},origin))
-with patch("inventory.discover",return_value=(twin,{"monitor64_overview":"1"})):
+with patch("apps.node64.discover",return_value=(twin,{"monitor64_overview":"1"})):
     row=post("/inventory/discover",{})["rows"][0]
     assert row["matches"]==[gallery]
     save("link",ref=row["ref"],target=gallery,action="link",proof=row["proof"],reason="Same machine")
@@ -238,7 +240,7 @@ print("PASS lifecycle and care")
 # Relationship names: keys are stored, labels shown, older label rows behave the same.
 from types import SimpleNamespace
 from api import connect
-from discovery import digest
+from apps.kit import digest
 from inventory import write
 
 dome = save("item",name="Dome computer",category="Host",reason="Runs the club software")

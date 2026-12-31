@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 140,
   "fresh": true,
   "capabilities": ["signins.read", "accounts.read", "groups.read"],
   "description": "Which applications people sign in to with Authentik, and which of them nobody has described yet.",

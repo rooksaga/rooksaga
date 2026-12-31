@@ -26,6 +26,11 @@ def ready():
     return bool(origin())
 
 
+def private():
+    """What may never be repeated: the address of the server and the saved key."""
+    return {origin(),origin().split("//")[-1],vault.text(key_path()) or ""}
+
+
 def session(client, token):
     headers = {"Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream"}
 
@@ -117,7 +122,7 @@ def verify_key(value):
         return check_mcp(client, value)
 
 
-def discover():
+def discover(settings):
     """Read-only. Each tool that can be asked gives its records, the others say that they cannot."""
     import httpx
     token = vault.text(key_path()) or os.getenv("NODE64_MCP_TOKEN")
@@ -143,7 +148,7 @@ def discover():
 
 def dots(_):
     """The same records. A machine can have many names, so each name says for itself whether a content network is in front."""
-    rows, here = discover()[0], urlsplit(origin()).hostname
+    rows, here = discover(_)[0], urlsplit(origin()).hostname
     for row in rows:
         # The proxy is part of the server that was asked, so visitors arrive at its address.
         if row["source"] == "routes" and row["fields"].get("backend") and here:

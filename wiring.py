@@ -8,8 +8,9 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import findings
-from discovery import digest
+from apps.kit import digest
 from reconcile import LINK_ONLY, candidates, steady
+from providers import APPS
 import appstate
 from rights import manager
 
@@ -182,7 +183,6 @@ class Devices(BaseModel):
 
 def register_wiring(app, identity, connect):
     from inventory import Change, change, chosen as named, preview, require, snapshot
-    from providers import APPS
 
     @app.post("/inventory/apply-connections")
     def apply(c:Chosen,user=Depends(identity)):
@@ -228,7 +228,7 @@ def register_wiring(app, identity, connect):
         from reconcile import index_inventory
         if not manager(user):
             raise HTTPException(403,"Administrator required")
-        require(c.provider == "unifi" and c.reason.strip(),"Say how you know this.")
+        require(c.provider in APPS and APPS[c.provider].manifest.get("wired") and c.reason.strip(),"Say how you know this.")
         with connect() as db:
             state, config = snapshot(db,user.tenant), appstate.current(db,user.tenant,c.provider)
         got, connection = [], named(c.provider,c.connection)

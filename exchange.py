@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from model.validate import CATALOG, SCHEMA, validate, unique
 from attributes import gate
-from discovery import digest
+from apps.kit import digest
 from appstate import REGISTRY
 from rights import manager
 from reconcile import signals, index_inventory, candidates

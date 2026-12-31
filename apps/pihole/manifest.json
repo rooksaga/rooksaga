@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Network",
+  "order": 40,
   "fresh": true,
   "capabilities": ["discovery.read"],
   "description": "The names that Pi-hole gives at home, and the devices with a fixed address.",

@@ -187,6 +187,22 @@ for key,installed in appstate.REGISTRY.items():
     assert not problems(installed.manifest) + unexplained(installed.manifest) + dots.wrong(installed.manifest), key
     assert hasattr(installed,"live") == ("live" in installed.manifest), key
     assert (key in SOURCES) == ("discovery" in installed.manifest), key
+# The order in the App Store, and the order of the sources: by category, then as in the store. An app says both with its manifest.
+STORE = "openrouter node64 uptimekuma pihole adguard npm traefik proxmox proxmoxbackup unifi snmp ansible loki authentik zohomail endoflife publicnames appversions devicecatalogue mcp".split()
+FOUND = "node64 proxmox unifi snmp ansible uptimekuma pihole adguard npm traefik".split()
+assert [k for k in appstate.REGISTRY if k in STORE] == STORE, list(appstate.REGISTRY)
+assert [k for k in SOURCES if k in FOUND] == FOUND, list(SOURCES)
+# Who knows an attribute best: the most exact class counts first, a claim for every class last.
+from providers import feed_of, leader
+assert leader(["Storage system","Compute"],"model") == "SNMP" and leader(["Storage system","Compute"],"shared") == "Proxmox"
+assert leader(["Virtual machine","Compute"],"address") == "Manual" and leader(["Network device","Network"],"address") == "UniFi"
+assert leader(["Host","Compute"],"automation_roles") == "Ansible" and leader(["a class of our own"],"automation_roles") == "Ansible"
+assert feed_of("node64","hosts") == "Node64 / Monitor64" and feed_of("proxmox","pve_qemu") == "Proxmox"
+# What a manifest says about its records must be true.
+claims = json.loads(json.dumps(SOURCES["proxmox"].manifest))
+claims["leads"] = {"planet":["version"],"compute":["vlan"]}; claims["only_class"] = "planet"
+claims["discovery"]["pve_qemu"]["runs_on"]["kind"] = "pve_moons"; claims["discovery"]["pve_lxc"]["primary"] = ["vlan"]
+assert len(problems(claims)) == 5, problems(claims)
 # An icon for each app, no two alike, and nothing in it but one line.
 from attributes import icon_problems
 icons = client.get("/apps/icons").json(); assert set(icons) == set(appstate.REGISTRY)|{"local","basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())

@@ -209,7 +209,7 @@ assert "fixture-secret" not in Capture.messages[0]
 command("node64", "install")
 command("node64", "enable")
 count, before = len(rows()), len(calls)
-with patch("inventory.discover", return_value=([], {})):
+with patch("apps.node64.discover", return_value=([], {})):
     post("/inventory/discover", {})
 assert len(rows()) == count and len(calls) == before and not queue
 

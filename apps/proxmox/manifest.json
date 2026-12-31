@@ -6,6 +6,10 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 80,
+  "one_record": true,
+  "only_class": "compute",
+  "leads": {"compute": ["node_name", "software", "version", "cpu_count", "memory_bytes", "power_state", "pve_cluster", "guest_name", "mac", "uuid", "vmid", "virtualization_node", "disk_bytes", "guest_type", "template", "storage_id", "storage_type", "storage_nodes", "capacity_bytes", "shared"]},
   "capabilities": [
     "inventory.read",
     "jobs.read",
@@ -68,6 +72,7 @@
   "dots": {"pve_nodes": "is", "pve_qemu": "is", "pve_lxc": "is", "pve_storage": "own"},
   "discovery": {
     "pve_nodes": {
+      "primary": true,
       "feed": "Nodes",
       "class": "host",
       "attributes": [
@@ -85,6 +90,7 @@
       ]
     },
     "pve_qemu": {
+      "primary": true, "may_create": true, "runs_on": {"kind": "pve_nodes", "attribute": "virtualization_node", "why": "Reported by the cluster"},
       "feed": "Virtual machines",
       "class": "virtual-machine",
       "known_by": "number",
@@ -107,6 +113,7 @@
       ]
     },
     "pve_lxc": {
+      "primary": true, "may_create": true, "runs_on": {"kind": "pve_nodes", "attribute": "virtualization_node", "why": "Reported by the cluster"},
       "feed": "LXC containers",
       "class": "container",
       "known_by": "number",
@@ -129,6 +136,7 @@
       ]
     },
     "pve_storage": {
+      "primary": true,
       "feed": "Storage",
       "class": "storage-system",
       "attributes": [

@@ -8,13 +8,13 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from attributes import LIST, written
-from discovery import digest
+from apps.kit import digest
 import appstate
 from rights import manager
-from inventory import ALL_DEFAULTS, ALL_FEEDS, FEEDS, PROVIDERS, kept_of, parents, ranking, resolve, retired, snapshot, write
+from inventory import ALL_DEFAULTS, ALL_FEEDS, PROVIDERS, kept_of, parents, ranking, resolve, retired, snapshot, write
 import owned
 import named
-from providers import APPS, LABELS, leader
+from providers import APPS, feed_of, leader
 from reconcile import LINK_ONLY
 
 BY_HAND = "Manual"
@@ -85,7 +85,7 @@ def reports(state, on, lineage=None):
     found = set()
     for key,source,rule,mapped in kinds(state,on,lineage):
         names = mapped.get("fields",{})
-        found |= {(names.get(a,a),FEEDS[source] if key == "node64" else LABELS[key],on[key]["enabled"]) for a in rule["attributes"] if names.get(a) != "Skip"}
+        found |= {(names.get(a,a),feed_of(key,source),on[key]["enabled"]) for a in rule["attributes"] if names.get(a) != "Skip"}
     return found
 
 

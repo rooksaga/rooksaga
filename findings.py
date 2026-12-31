@@ -127,7 +127,7 @@ def sources(db, user, state):
                                 findings=waiting(db,user.tenant,state,provider,connection),
                                 missing=[dict(row,item_name=state["item"][row["item"]]["name"])
                                          for row in runs.absent(db,user.tenant,state,provider,connection)]))
-            if provider == "node64" and past:
+            if APPS[provider].manifest.get("joins_websites") and past:
                 # The waiting list is a subset, not a reconstruction of a complete run.
                 result[-1]["websites"] = websites.preview(result[-1]["findings"], False, state, waiting=True)
     return result

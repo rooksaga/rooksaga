@@ -10,10 +10,10 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from discovery import digest
+from apps.kit import digest
 from appstate import current
 from rights import manager
-from providers import LABELS
+from providers import APPS, FIRST, ONLY, connections
 from reconcile import signals
 
 WHO = "autopilot"
@@ -23,7 +23,8 @@ RULES = {
     "connection":"The source reports a connection between two accepted devices",
     "create":"A new machine or network from the source that is responsible for it",
 }
-CREATES = {"pve_qemu","pve_lxc","unifi_networks"}
+# Kinds of records from which a new CI may be made, because their tool is the one that is responsible for it.
+CREATES = {source for app in APPS.values() for source,rule in app.manifest["discovery"].items() if rule.get("may_create")}
 SAME = {"MAC","serial","uuid"}
 FEW, SHARE = 3, 5       # Up to three changes, or a fifth of what the source reports, in one run.
 UNDONE = 3              # So many taken back since it was turned on, and it stops.
@@ -100,8 +101,8 @@ def decide(state, result):
             known = names[target].get("resolved",{})
             against = any(differs(field,f["value"],v) for field,v in row["fields"].items() if field not in row["state"]
                           for f in known.get(field,{}).get("facts",[]))
-            fits = set(parents(state["class"],names[target]["category"])) & {"Compute","Network"} and \
-                (row["provider"] != "Proxmox" or "Compute" in parents(state["class"],names[target]["category"]))
+            lineage, only = set(parents(state["class"],names[target]["category"])), ONLY.get(row["provider"])
+            fits = lineage & {"Compute","Network"} and (not only or only in lineage)
             if len(row["matches"]) == 1 and same and alone(row,SAME) and fits and not other and not against and not retired(state,target) and target not in taken:
                 taken.add(target)
                 add("link",ref,row["name"]+" is "+names[target]["name"]+", by "+" and ".join(sorted(same)),ref=ref,item=target)
@@ -306,7 +307,6 @@ class Back(BaseModel):
 
 def register_autopilot(app, identity, connect):
     from inventory import chosen, snapshot
-    from providers import APPS, connections
 
     def check(user, provider, connection):
         if not manager(user):
@@ -327,7 +327,7 @@ def register_autopilot(app, identity, connect):
         return FileResponse("autopilot.js",media_type="text/javascript")
 
     @app.get("/inventory/autopilot")
-    def show(provider:str="node64",connection:str="",user=Depends(identity)):
+    def show(provider:str=FIRST,connection:str="",user=Depends(identity)):
         connection = check(user,provider,connection)
         with connect() as db:
             return view(db,user.tenant,provider,connection)

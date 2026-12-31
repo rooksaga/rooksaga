@@ -13,11 +13,9 @@ from rights import full, manager
 import websites
 import wiring
 import written
-from discovery import DEFAULTS, digest, FEEDS
-from apps import ansible, proxmox, unifi
-from apps.node64 import discover
+from apps.kit import digest
 from apps.saved import Told
-from providers import APPS, LABELS, connections, feeders, leader
+from providers import APPS, FIRST, LABELS, ONLY, SINGLE, connections, feed_of, feeders, leader, settings_of
 from attributes import LIST, agreed, gate, readable_as, renamed
 import care
 import editing
@@ -71,12 +69,15 @@ def read_relation(body):
     key = RELATION_KEYS.get(body["name"], body["name"])
     return dict(body, name=key, label=RELATION_LABELS.get(key, key))
 
-PROVIDERS = ["Manual", *(LABELS[k] for k in APPS if k != "node64"), *FEEDS.values()]
-PVE_CLASSES={k:CATALOG["classes"][v["class"]]["label"] for k,v in proxmox.RULES.items()}
-OTHERS=[(LABELS[p],k,rule) for p,app in APPS.items() if p!="node64" for k,rule in app.manifest["discovery"].items()]
-OF_SOURCE={k:p for p,app in APPS.items() for k in app.manifest["discovery"]}
-ALL_DEFAULTS={**DEFAULTS,**{k:CATALOG["classes"][rule["class"]]["label"] for _,k,rule in OTHERS}}
-ALL_FEEDS={**FEEDS,**{k:label+" / "+rule["feed"] for label,k,rule in OTHERS}}
+KINDS_OF = [(p,source,rule) for p,app in APPS.items() for source,rule in app.manifest["discovery"].items()]
+OF_SOURCE = {source:p for p,source,_ in KINDS_OF}
+# An app counts as one source, or with each of its kinds. Those with feeds of their own stand at the end.
+PROVIDERS = ["Manual", *(LABELS[p] for p,app in APPS.items() if not app.manifest.get("feed_per_kind")),
+             *(feed_of(p,source) for p,source,_ in KINDS_OF if APPS[p].manifest.get("feed_per_kind"))]
+ALL_DEFAULTS = {source:CATALOG["classes"][rule["class"]]["label"] for _,source,rule in KINDS_OF}
+ALL_FEEDS = {source:LABELS[p]+" / "+rule["feed"] for p,source,rule in KINDS_OF}
+# What the answer of the inventory lists as primary_rules.
+PRIMARY_RULES = {source:rule["attributes"] if rule["primary"] is True else rule["primary"] for _,source,rule in KINDS_OF if "primary" in rule}
 # What stays the same when only the state or the care of an item changes.
 KEPT = ("name", "category", "place", "fields", "reason", "service", "care", "corrected", "earlier", "own")
 KINDS = ["class", "place", "item", "relation", "source", "link", "policy", "mapping"]
@@ -113,7 +114,7 @@ class Change(BaseModel):
     fields: dict[str, str | int | bool] = Field(default_factory=dict, max_length=80)
     action: str = ""
     proof: str = ""
-    provider: str = "node64"
+    provider: str = FIRST
     connection: str = Field(default="", max_length=63)
     life: str = ""
     until: str = Field(default="", max_length=10)
@@ -304,7 +305,7 @@ def propose(state, appstate, provider, rows, index):
         fields = {names.get(k,k):v for k,v in raw.items() if names.get(k) != "Skip"}
         require(len(fields) == sum(names.get(k) != "Skip" for k in raw),
                 "Two fields map to the same attribute. Review mappings.")
-        mapped = dict(row,raw=raw,fields=fields,feed=FEEDS[key] if provider=="node64" else LABELS[provider],category=category,
+        mapped = dict(row,raw=raw,fields=fields,feed=feed_of(provider,key),category=category,
                       place=rule.get("place",""))
         reasons=candidates(index,row["name"],{**raw,**fields})
         if key in LINK_ONLY:
@@ -335,7 +336,27 @@ def propose(state, appstate, provider, rows, index):
     return proposals
 
 
-def preview(state, appstate,provider="node64",connection="",got=None):
+def hosted(state, rules, proposals):
+    """What runs where, for kinds of records that say under runs_on which other kind of this tool is their host."""
+    placements, hosts = [], {}
+    for row in proposals:
+        rule = rules[row["source"]].get("runs_on")
+        if not rule or not steady(state,row):
+            continue
+        if rule["kind"] not in hosts:
+            hosts[rule["kind"]] = {r["external"]:r["linked"] for r in proposals if r["source"]==rule["kind"] and steady(state,r)}
+        guest = row["linked"]
+        host = hosts[rule["kind"]].get(row["fields"].get(rule["attribute"]))
+        if not host or host==guest or retired(state,host) or retired(state,guest):
+            continue
+        active = [r["target"] for r in state["relation"].values() if r["active"] and
+                  r["subject"]==guest and r["name"]=="runs-on"]
+        if host not in active:
+            placements.append(dict(guest=guest,host=host,previous=active,name="runs on",ports=[],was=[],why=rule["why"],sure=True))
+    return placements
+
+
+def preview(state, appstate,provider=FIRST,connection="",got=None):
     """got: a list that keeps one reading, so that a step which looks twice asks the source once."""
     require(provider in APPS,"Unknown provider.")
     require(appstate["enabled"], "Connect and enable the provider first")
@@ -346,18 +367,16 @@ def preview(state, appstate,provider="node64",connection="",got=None):
     else:
         require(not connection,"This provider has a single connection.")
     wired=[]
+    app=APPS[provider]
     try:
-        if provider == "node64":
-            rows, status = discover()
-        elif provider == "unifi":
-            reading = got[0] if got else unifi.read(unifi.config(connection))
+        if app.manifest.get("wired"):
+            reading = got[0] if got else app.read(settings_of(provider,connection))
             if got == []:
                 got.append(reading)
             rows, status, wired = deepcopy(reading) if got else reading
         else:
-            app = APPS[provider]
-            rows, status = app.discover(app.config(connection) if hasattr(app,"connections") else app.config())
-    except (ansible.GitLookupError,Told) as exc:
+            rows, status = app.discover(settings_of(provider,connection))
+    except Told as exc:
         # These texts are written in the app and hold no address and no answer.
         raise HTTPException(502, str(exc)) from None
     except (ValueError, KeyError, TypeError, IndexError, OSError, OverflowError, RecursionError, httpx.HTTPError):
@@ -384,22 +403,9 @@ def preview(state, appstate,provider="node64",connection="",got=None):
     verdict=runs.judge(state,provider,connection,rows,status)
     import named
     proposals=named.successors(state,propose(state,appstate,provider,rows,index),verdict[2])
-    placements=[]
-    if provider=="proxmox":
-        hosts={r["external"]:r["linked"] for r in proposals if r["source"]=="pve_nodes" and steady(state,r)}
-        for row in proposals:
-            if row["source"] not in ("pve_qemu","pve_lxc") or not steady(state,row):
-                continue
-            guest=row["linked"]
-            host=hosts.get(row["fields"].get("virtualization_node"))
-            if not host or host==guest or retired(state,host) or retired(state,guest):
-                continue
-            active=[r["target"] for r in state["relation"].values() if r["active"] and
-                    r["subject"]==guest and r["name"]=="runs-on"]
-            if host not in active:
-                placements.append(dict(guest=guest,host=host,previous=active,name="runs on",ports=[],was=[],why="Reported by the cluster",sure=True))
+    placements=hosted(state,app.manifest["discovery"],proposals)
     more,plugged=wiring.suggest(state,index,proposals,uplinks,ports,wired)
-    if provider=="node64":
+    if app.manifest.get("joins_websites"):
         more+=websites.connect(state,index,proposals)
     placements,refused=wiring.wanted(state,wiring.mark(placements+more))
     return {"rows":proposals, "status":status, "revision":state["revision"],"placements":placements,"refused":refused,"judged":verdict,
@@ -537,9 +543,10 @@ def change(db, user, state, c, proposal, ports=None):
         ref = digest([c.category, name])
         body = dict(category=c.category, name=name, target=c.target, order=[c.target], out=[])
     elif kind == "mapping":
-        if ref in PVE_CLASSES:
-            require(c.category=="Skip" or (c.category in classes and "Compute" in parents(classes,c.category)
-                    and c.category!="service-offering"),"Choose a compute class for Proxmox.")
+        tool = LABELS.get(OF_SOURCE.get(ref))
+        if only := ONLY.get(tool):
+            require(c.category=="Skip" or (c.category in classes and only in parents(classes,c.category)
+                    and c.category!="service-offering"),f"Choose a {only.lower()} class for {tool}.")
         require(ref in ALL_DEFAULTS and (c.category in classes or c.category == "Skip"))
         require(not c.place or c.place in places)
         require(all(k and isinstance(v,str) and v.strip()==v and 0<len(v)<=64 for k,v in c.fields.items()))
@@ -574,9 +581,9 @@ def change(db, user, state, c, proposal, ports=None):
                 if gone and state["link"].get(gone,{}).get("target") == target:
                     write(db,user,"link",gone,dict(target="",action="moved",reason=c.reason))
                     state["link"][gone] = dict(state["link"][gone],target="",action="moved")
-                if proposal["provider"]=="Proxmox":
-                    require("Compute" in parents(classes,items[target]["category"]),"Link a compute CI.")
-                if proposal["provider"] in ("Proxmox","UniFi"):
+                if only := ONLY.get(proposal["provider"]):
+                    require(only in parents(classes,items[target]["category"]),f"Link a {only.lower()} CI.")
+                if proposal["provider"] in SINGLE:
                     require(not any(k!=ref and link["target"]==target and
                         state["source"][k].get("provider")==proposal["provider"] for k,link in state["link"].items()),
                         f"This CI already has a {proposal['provider']} identity. Review the existing link first.")
@@ -613,9 +620,9 @@ def simulate(state, config, provider, connection=""):
     plan = plan_discovery(rows, state, complete)
     for row in rows:
         if plan[row["ref"]][0] == "create" and (
-                row["category"] != PVE_CLASSES[row["source"]] or row["fields"] != row["raw"]):
+                row["category"] != ALL_DEFAULTS[row["source"]] or row["fields"] != row["raw"]):
             plan[row["ref"]] = ("review", "Custom mapping")
-    if provider == "node64":
+    if APPS[provider].manifest.get("joins_websites"):
         included = [r for r in rows if plan[r["ref"]][0] != "skipped"]
         result["websites"] = websites.preview(included, result["judged"][0] == "complete", state)
     result["plan"] = plan
@@ -667,7 +674,7 @@ def register_inventory(app, identity, connect):
         for item in state["item"].values():
             item["described"] = ci_page.described(item["reason"])
         return dict(state, products=products(state,facts), lead={k:ci_page.lead(state["class"],k) for k in state["class"]}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
-                    feeds=ALL_FEEDS, primary_rules={**{k:proxmox.RULES[k]["attributes"] for k in PVE_CLASSES},"unifi_devices":unifi.LEADS,"unifi_networks":unifi.NETWORK,"ansible_hosts":ansible.LEADS}, ai=ai and manager(user), full=full(user))
+                    feeds=ALL_FEEDS, primary_rules=PRIMARY_RULES, ai=ai and manager(user), full=full(user))
 
     @app.get("/inventory/history/{kind}/{ref}")
     def history(kind: str, ref: str, user=Depends(identity)):
@@ -700,7 +707,7 @@ def register_inventory(app, identity, connect):
             return change(db, user, state, c, proposal)
 
     @app.post("/inventory/discover")
-    def scan(user=Depends(identity),provider:str="node64",connection:str=""):
+    def scan(user=Depends(identity),provider:str=FIRST,connection:str=""):
         if not manager(user):
             raise HTTPException(403, "Administrator required")
         with connect() as db:
@@ -731,7 +738,7 @@ def register_inventory(app, identity, connect):
         return result
 
     @app.get("/inventory/runs")
-    def run_history(provider:str="node64",connection:str="",user=Depends(identity)):
+    def run_history(provider:str=FIRST,connection:str="",user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
         with connect() as db:

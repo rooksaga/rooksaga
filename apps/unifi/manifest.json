@@ -6,6 +6,10 @@
   "api_version": 1,
   "version": "0.3.1",
   "category": "Infrastructure",
+  "order": 100,
+  "wired": true,
+  "one_record": true,
+  "leads": {"network-device": ["mac", "address", "maker", "model", "kind", "version", "location", "power_state"], "network-segment": ["vlan", "address_range", "location"]},
   "capabilities": ["inventory.read"],
   "description": "Review switches, access points, gateways and networks before linking them to inventory. See which server is on which switch, port and VLAN.",
   "access": "Reads sites, network devices, networks and devices connected by cable from your console in the local network. For the port numbers it uses a list that also names Wi-Fi devices. Of those it keeps only the ones that you wrote down somewhere or named yourself. Never asks for WiFi passwords or firewall rules. No changes to UniFi.",
@@ -21,6 +25,7 @@
   "dots": {"unifi_devices": "is", "unifi_clients": "is", "unifi_wireless": "is", "unifi_networks": "own"},
   "discovery": {
     "unifi_devices": {
+      "primary": true,
       "feed": "Network devices",
       "class": "network-device",
       "known_by": "mac",
@@ -28,6 +33,7 @@
       "state": ["power_state"]
     },
     "unifi_networks": {
+      "primary": true, "may_create": true,
       "feed": "Networks",
       "class": "network-segment",
       "known_by": "id",

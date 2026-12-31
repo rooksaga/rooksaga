@@ -6,6 +6,9 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Infrastructure",
+  "order": 20,
+  "feed_per_kind": true,
+  "joins_websites": true,
   "capabilities": [
     "health.read",
     "node.status"

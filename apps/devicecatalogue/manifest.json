@@ -6,6 +6,7 @@
   "api_version": 1,
   "version": "0.1.0",
   "category": "Public information",
+  "order": 190,
   "capabilities": ["models.read"],
   "normalizes": {"model": "Offers the agreed name of a model while you type, and asks once when a name looks like one of its list. Your answer counts for every asset of this model."},
   "description": "Knows about 18,000 devices by name, so you do not have to type maker and model, and equal devices are recognised as equal.",

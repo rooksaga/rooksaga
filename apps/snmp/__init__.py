@@ -15,7 +15,6 @@ from apps.saved import Saved, Told
 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text())
 MAKERS = json.loads(Path(__file__).with_name("makers.json").read_text())
 RULES = manifest["discovery"]
-LEADS = ("maker","model","serial","software","version")
 LABEL, THING = "SNMP", "device"
 WRONG = "Check the address, the short name and the sign-in. Passwords for version 3 have at least 8 characters."
 REMOVED = "Remove the user in the device if nobody else needs it."

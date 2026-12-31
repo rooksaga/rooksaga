@@ -6,6 +6,8 @@
   "api_version": 1,
   "version": "0.2.0",
   "category": "Infrastructure",
+  "order": 120,
+  "leads": {"*": ["automation_groups", "automation_roles"]},
   "fields": [],
   "capabilities": [
     "repository.read",
@@ -30,6 +32,7 @@
   "dots": {"ansible_hosts": "is"},
   "discovery": {
     "ansible_hosts": {
+      "primary": ["automation_groups", "automation_roles"],
       "feed": "Hosts",
       "class": "host",
       "attributes": [

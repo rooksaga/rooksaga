@@ -14,7 +14,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
 import schedule
 from api import app, connect
 from apps import openrouter
-from discovery import digest
+from apps.kit import digest
 
 client = TestClient(app)
 DOME = dict(provider="unifi",connection="dome")

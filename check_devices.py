@@ -11,7 +11,7 @@ tenant, login, private = uuid4().hex, uuid4().hex, tempfile.TemporaryDirectory()
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,UNIFI_PRIVATE_DIR=private.name,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("helper","reviewer"))}))
 from api import app
-from discovery import digest
+from apps.kit import digest
 from wiring import plain_name
 
 client = TestClient(app)
