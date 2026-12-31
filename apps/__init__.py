@@ -9,7 +9,7 @@ EVERY = ("ready","test_connection")
 NEEDS = {"inventory.read":("discover",), "discovery.read":("discover",), "health.read":("live",), "node.status":(), "logs.read":("hosts","match","lines"),
          "containers.read":("containers",), "copies.read":("copies",), "jobs.read":("jobs",), "runs.read":("runs",), "signins.read":("signins",), "accounts.read":("accounts",),
          "groups.read":("entitled",), "subscription.read":("subscription",), "text.generate":("generate",), "agents.read":(), "dates.read":("products","versions"),
-         "names.read":("look",), "versions.read":("look",), "models.read":("names",)}
+         "names.read":("look",), "versions.read":("look",), "models.read":("names",), "repository.read":("inspect_repository",)}
 
 
 def missing(package):

@@ -82,6 +82,7 @@ In the other functions, `settings` is one saved connection, or `None` for an app
 | `names.read` | `look(name)` | `via` (names on the way) and `to` (addresses) |
 | `versions.read` | `look(name, first)` | `(software, version)`, two empty texts if unknown |
 | `models.read` | `names()` | `(maker, model)` pairs |
+| `repository.read` | `inspect_repository(settings, path, commit)` | the files of a repository, or what one of them holds |
 | `node.status`, `agents.read` | none | |
 
 A **record** is `dict(ref, provider, instance, source, external, name, fields)`. `ref` is `digest([...])` of what stays the
