@@ -188,6 +188,11 @@ def classes(look):
     return found
 
 
+def about(state, c):
+    """A proposed connection that is worth a look carries the same advice as one that exists."""
+    return next((r["says"] for r in advise(Look(state),c["subject"],relation_key(c["name"]),c["target"])[:1]),"")
+
+
 class Pair(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     subject: str = Field(max_length=128)

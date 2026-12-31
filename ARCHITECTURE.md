@@ -85,7 +85,24 @@ What waits is one row for each task, in the same form for everybody. The part sa
 | `note`, `cards` | The words of the person or assistant it came from. What has to be decided, one card for each |
 | `more` | What only the page script of the part needs |
 
-A part without a folder of its own gives the same form. `api.py` names those with `tasks.bring(…)`, and that list only gets shorter.
+A part without a folder of its own gives the same form. `api.py` names those with `tasks.bring(…)`, and that list only gets shorter. In the same place a part can say what still uses a CI (`still.MORE`).
+
+A suggestion that changes several records with one decision has a kind, which `api.py` brings with `proposals.bring(…)`, so that a new kind needs no change in the core. A kind has these names, and may leave out those from `base` on:
+
+| Name | What it says |
+| --- | --- |
+| `KIND` | Its word in the stored suggestion |
+| `involved(c)`, `title(state,c)`, `rows(state,c,responsible)`, `warnings(db,tenant,state,c)` | Which CIs it is about, its headline, what would be saved, and what a person should look at first |
+| `long(c)` | It holds more than fits on a card |
+| `apply(db,user,c,author,account,note)` | Saves it with the functions of the pages, all or nothing |
+| `base(state,c)` | Revisions of more records that must not have changed meanwhile |
+| `priced(c)` | It contains prices or serial numbers, so only administrators read and decide it |
+| `may(rights,c)` | Whether somebody who looks after what it is about may decide it |
+| `facts(c)` | It changes facts of a CI, so its support team is asked first |
+| `recorded(db,tenant,c)`, `overtaken(db,tenant,c)` | The suggestion with what was recorded meanwhile, and whether nothing is left to decide |
+| `leads(db,tenant,c)` | Pages where a person finds what they accepted: `page`, `id`, `name`, and `at` if it is not to stand after the first CI |
+
+Two lists are for others: `proposals.HINTS` holds what gives a text worth a look before a proposed change is accepted, and `proposals.AFTER` what is called when a decision was saved.
 
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
 with `ciCards.push({id, title, draw(box, ref)})`, and each kind of its tasks with `taskKinds.push({id, name, …})`:

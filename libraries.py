@@ -11,8 +11,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from rights import full, manager
-from inventory import parents, retired, snapshot
-from quality import USES
+from inventory import USES, parents, retired, snapshot
 
 # Every organization starts with this one. Articles that were never moved are in it.
 FIRST = "00000000-0000-4000-8000-000000000002"

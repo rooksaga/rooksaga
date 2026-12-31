@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import attributes
-import leaving
+import still
 import owned
 import redundancy
 from rights import manager
@@ -222,7 +222,7 @@ def keeps(db, user, state, goes, stays):
     """What no rule can move. While something is left, a person has to look at it first. page: where that is."""
     from shared_graph import latest, live, today
     free = dict(state,relation={k:e for k,e in state["relation"].items() if goes not in (e["subject"],e["target"])},link={k:l for k,l in state["link"].items() if l.get("target") != goes})
-    left = [dict(text=p["text"],page=p.get("page","")) for p in leaving.points(db,user.tenant,free,goes)]
+    left = [dict(text=p["text"],page=p.get("page","")) for p in still.points(db,user.tenant,free,goes)]
     twice = owned.written_twice(db,user.tenant,goes,stays)
     if twice and not twice["one"]:
         left.append(dict(text=f"Each has a device of its own, {twice['goes']['name']} and {twice['stays']['name']}, and what is written about them does not fit one device. End the use of one of them.",page="Assets"))

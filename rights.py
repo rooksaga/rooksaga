@@ -38,6 +38,11 @@ def full(user):
     return user.tenant == os.getenv("APP_STORE_TENANT") and role(user) == "administrator"
 
 
+def assistant(account):
+    """Who made a suggestion: the assistant of this account, not the person."""
+    return "assistant:"+account
+
+
 def manager(user):
     """Who keeps the records: an administrator, or an editor at one of the addresses in editing.py."""
     return full(user) or user.edits and user.tenant == os.getenv("APP_STORE_TENANT")

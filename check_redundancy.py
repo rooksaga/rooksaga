@@ -16,7 +16,6 @@ import extensions
 import hours
 import live
 import planned
-import proposals
 import redundancy
 from api import app, connect
 from entitled import Who
@@ -194,7 +193,7 @@ with connect() as db:
         told_ = restart.everything(db,tenant,first,seen=restart.others_now(connect,tenant,first)); page = call("GET","/restart/"+first); assert (told_["kept"],told_["now"]["verdict"],told_["now"]["why"]) == (page["kept"],"look",page["now"]["why"]), told_
 def suggest(code=200, members=None, **more):
     try:
-        made = proposals.propose_enough(connect,tenant,"sky","Desk",club,members or [first,second],more.get("enough",1),more.get("by_itself",True),more.get("tried"),None,"They do the same work","My person said so")
+        made = redundancy.propose(connect,tenant,"sky","Desk",club,members or [first,second],more.get("enough",1),more.get("by_itself",True),more.get("tried"),None,"They do the same work","My person said so")
         assert code == 200, made
         return str(made["proposal"])
     except HTTPException as e:

@@ -5,11 +5,8 @@ from fastapi import Depends
 
 import noted
 from autopilot import differs
-from inventory import parents, resolve, retired, snapshot
+from inventory import USES, parents, resolve, retired, snapshot
 from responsible import members
-
-USES = ("depends-on","runs-on")
-
 
 class Guidance:
     """Which published articles explain an item: directly, through its offering, or through its class or place."""

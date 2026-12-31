@@ -6,48 +6,13 @@ import backups
 import care
 from impact import spreads
 from inventory import lifecycle, parents, resolve, retired
-from providers import WATCHED, NAMES, WEBSITES
+from providers import WATCHED
 from rights import manager
+import still
+from still import edges, name
 
 RUNNING = ("active","phasing-out")
 RESTS = {"dormant":"is switched off on purpose","archived":"exists only as a copy"}
-# What a source says about an item that is still there. The rest of the sentence is its name there.
-STILL = {**dict.fromkeys(WATCHED,"Monitoring still has it in its list as"),**dict.fromkeys(WEBSITES,"The proxy still has the address"),**dict.fromkeys(NAMES,"The name server still has the name"),
-         "pve_qemu":"The machine still exists in Proxmox as","pve_lxc":"The container still exists in Proxmox as","pve_nodes":"The cluster still has the node",
-         "pve_storage":"Proxmox still has the storage","unifi_devices":"The network still has the device","snmp_storage":"The device still answers as","snmp_network":"The device still answers as","snmp_devices":"The device still answers as","ansible_hosts":"The automation still has the host"}
-
-
-def name(state, key):
-    return state["item"][key]["name"]
-
-
-def edges(state, key, side):
-    return [e for e in state["relation"].values() if e["active"] and e[side] == key]
-
-
-def gone(db, tenant, state):
-    """Source records that the last complete run did not return any more."""
-    return {ref for r in db.execute("""SELECT DISTINCT ON (provider,connection) missing FROM discovery_run
-        WHERE tenant=%s AND outcome='complete' AND trigger<>'agent' ORDER BY provider,connection,id DESC""",(tenant,)) for ref in r["missing"]}
-
-
-def points(db, tenant, state, key):
-    """Open points before the item can be retired: text, and the item to look at."""
-    found = []
-    for e in sorted(edges(state,key,"target"),key=lambda e:name(state,e["subject"]).casefold()):
-        if spreads(state,e) != "no" or e["name"] == "monitors":
-            found.append(dict(text=f"{name(state,e['subject'])} still {e['label']} it.",item=e["subject"]))
-    away = gone(db,tenant,state)
-    for ref,link in state["link"].items():
-        source = state["source"].get(ref)
-        if link.get("target") == key and source and ref not in away:
-            found.append(dict(text=f"{STILL.get(source['source'],source['provider']+' still reports')} “{source['name']}”.",item=""))
-    for h in backups.noted(db,tenant).values():
-        if key in (h["target"],h["store"]):
-            found.append(dict(text=f"A copy that somebody wrote down still uses it: {name(state,h['target'])} → {name(state,h['store'])}.",item="",page="Backups",record=h["record"]))
-    return found
-
-
 def after(db, tenant, state, key):
     """Good to do afterwards. It stops nobody."""
     from owned import for_item
@@ -176,5 +141,5 @@ def register_leaving(app, identity, connect):
             resolve(state)
             now = lifecycle(state["item"][ref])
             return dict(card=None if retired(state,ref) or not manager(user) else cards.of_gone(db,user.tenant,state,ref),
-                        points=[] if retired(state,ref) else points(db,user.tenant,state,ref),after=[] if retired(state,ref) else after(db,user.tenant,state,ref),
+                        points=[] if retired(state,ref) else still.points(db,user.tenant,state,ref),after=[] if retired(state,ref) else after(db,user.tenant,state,ref),
                         back=back(db,user.tenant,state,ref) if now in (*RESTS,"retired") else [])

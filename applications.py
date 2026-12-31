@@ -20,6 +20,7 @@ import mentions
 import public_names
 import signins
 from appstate import current, having
+from oidc_plugin import origin
 from rights import manager
 import starter
 import textmodel
@@ -41,7 +42,6 @@ HINT = {"dev":"development","development":"development","test":"test","staging":
 
 def own():
     """Rooksaga itself: (its name, its software and version). It asks nobody, because it knows."""
-    from mcp_server import origin
     version = os.getenv("BUILD_VERSION","")
     return websites.host(urlsplit(origin()).hostname), ("Rooksaga",version if SOURCE.VERSION.fullmatch(version) else "")
 

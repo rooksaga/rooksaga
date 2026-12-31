@@ -75,6 +75,13 @@ def noted(db, tenant, ended=False):
     return found
 
 
+def still_uses(db, tenant, state, key):
+    """Copies that somebody wrote down and that use this CI, as rows of still.points."""
+    name = lambda k:state["item"][k]["name"]
+    return [dict(text=f"A copy that somebody wrote down still uses it: {name(h['target'])} → {name(h['store'])}.",item="",page="Backups",record=h["record"])
+            for h in noted(db,tenant).values() if key in (h["target"],h["store"])]
+
+
 def tries(db, tenant):
     """Restores that somebody tried, the newest first."""
     return db.execute("SELECT * FROM backup_proof WHERE tenant=%s ORDER BY tested_on DESC,id DESC",(tenant,)).fetchall()

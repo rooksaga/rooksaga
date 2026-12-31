@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import clock
 import people
 from rights import role
-from rights import full, manager
+from rights import assistant, full, manager
 from inventory import parents, retired, snapshot
 from assign import fallback
 from responsible import LINKS, fits, members
@@ -234,7 +234,6 @@ def ask_other(connect, user, items, who, duty, said):
     """The person told their own assistant that somebody else should do it. Only that one can say yes, under My tasks."""
     from articles import directory
     from libraries import libraries
-    from personal import actor
     said, items = " ".join(said.split())[:300], list(dict.fromkeys(items))
     if not said or "\0" in said:
         refuse(422,"Give the words of the person.")
@@ -255,7 +254,7 @@ def ask_other(connect, user, items, who, duty, said):
         if not rest:
             return dict(status="known",note=f"{choice[found[0]]} does this already. Nothing to ask.")
         key = uuid4()
-        db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,found[0],me,said,actor(user.subject),duty))
+        db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,found[0],me,said,assistant(user.subject),duty))
         return dict(status="asked",**{k:v for k,v in shown(db,user.tenant,next(r for r in read(db,user.tenant) if r["id"] == key)).items() if k != "seen"},
                     note=f"{choice[found[0]]} was asked and answers under My tasks. Until then nothing changes.")
 
@@ -263,7 +262,6 @@ def ask_other(connect, user, items, who, duty, said):
 def offer_self(connect, user, items, said, duty="owner"):
     """The person told their own assistant that they look after something. It waits for their yes, like every handover."""
     from articles import directory
-    from personal import actor
     said, items = " ".join(said.split())[:300], list(dict.fromkeys(items))
     if not said or "\0" in said:
         refuse(422,"Give the words of the person.")
@@ -286,21 +284,20 @@ def offer_self(connect, user, items, said, duty="owner"):
             return dict(status="known",note="Your person "+CARE[duty][1]+" "+("it" if len(items) == 1 else "all of them")+" already. Nothing to decide.")
         rows = read(db,user.tenant)
         # The same request twice, for example after a lost answer, is one question.
-        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == actor(user.subject) and r["party"] == me and r["duty"] == duty and set(r["items"]) == set(rest)),None)
+        again = next((r for r in rows if r["open"] and not r["task"] and r["actor"] == assistant(user.subject) and r["party"] == me and r["duty"] == duty and set(r["items"]) == set(rest)),None)
         if not again:
             if any(r["duty"] == duty and set(i) & set(rest) for r,i in asks(rows,state,entries)):
                 refuse(409,"Somebody was asked already whether they look after one of these. It waits for their answer.")
             key = uuid4()
-            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,me,me,said,actor(user.subject),duty))
+            db.execute("INSERT INTO handover(id,tenant,items,party,person,note,actor,duty) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",(key,user.tenant,rest,me,me,said,assistant(user.subject),duty))
             again = next(r for r in read(db,user.tenant) if r["id"] == key)
         return dict(status="waiting",**shown(db,user.tenant,again))
 
 
 def exactly(connect, user, record, seen, answer, note):
     """An answer for what the own assistant asked, and only for exactly what was shown, on a card in a chat or behind its link."""
-    from personal import actor
     def same(db, r):
-        if r["actor"] != actor(user.subject) or r["person"] != r["party"]:
+        if r["actor"] != assistant(user.subject) or r["person"] != r["party"]:
             refuse(403,"This is decided on the page.")
         if shown(db,user.tenant,r)["seen"] != seen:
             refuse(409,"Something changed since this was shown. Look at it again, or decide it under My tasks.")

@@ -10,6 +10,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Vega="reviewer",Altair="reader").items()}))
 import amend
 import proposals
+import redundancy
 from api import app, connect
 
 web = TestClient(app)
@@ -51,7 +52,7 @@ def other(ref):
     """An assistant of the chair suggests another purpose."""
     global asked
     asked += 1
-    return proposals.propose_ci_change(connect,tenant,"chair","Desk",ref,inventory()["item"][ref]["revision"],amend.CI(purpose=f"Purpose number {asked}"),"Better words","The club evening")["proposal"]
+    return amend.propose_ci(connect,tenant,"chair","Desk",ref,inventory()["item"][ref]["revision"],amend.CI(purpose=f"Purpose number {asked}"),"Better words","The club evening")["proposal"]
 
 
 def link(a, b, name="depends on"):
@@ -91,6 +92,12 @@ fresh = proposals.propose(connect,tenant,None,"Desk","create_item","It is new","
 # Nobody takes a machine by connecting it to their own service.
 spare = item("Spare computer","Host"); key = link(photos,spare); assert not may(key,"Robin"); decide(key,"Robin",403)
 give("owner",robin,"Robin",spare); decide(key,"Robin")
+# That one of two is enough is said by whoever owns the service and both of them.
+pair = item("Reserve computer","Host"); give("owner",robin,"Robin",pair); needs(photos,pair); needs(booking,pair); needs(booking,spare)
+enough = lambda service,*members:redundancy.propose(connect,tenant,"chair","Desk",service,list(members),1,True,None,None,"They do the same work","The club evening")["proposal"]
+for key in (enough(booking,spare,pair),enough(photos,spare,shared)):
+    assert not may(key,"Robin"); decide(key,"Robin",403); decide(key,"chair",outcome="rejected")
+key = enough(photos,spare,pair); assert may(key,"Robin") and not may(key,"Kim"); decide(key,"Kim",403); decide(key,"Robin")
 
 # Articles: the steward writes, publishes and reads drafts of exactly their own.
 give("steward",vega,"Vega",photos)

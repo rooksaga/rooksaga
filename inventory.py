@@ -47,6 +47,8 @@ if set(GUIDE["relationships"]) != {r["label"] for r in CATALOG["relationships"].
 
 RELATION_LABELS = {k: r["label"] for k,r in CATALOG["relationships"].items()}
 RELATION_KEYS = {label: k for k,label in RELATION_LABELS.items()}
+# The relationships through which one CI needs another one to do its work.
+USES = ("depends-on","runs-on")
 # Classes a relationship cannot start or end at. Anything not listed is allowed.
 EXCLUDED = GUIDE["excluded_endpoints"]
 if not set(EXCLUDED) <= set(RELATION_LABELS) or not all(
@@ -446,8 +448,8 @@ def change(db, user, state, c, proposal, ports=None):
             missing = leaving.proof(db,user.tenant,state,ref)
             require(not missing, missing)
         if c.life == "retired":
-            import leaving
-            left = [p["text"] for p in leaving.points(db,user.tenant,state,ref)]
+            import still
+            left = [p["text"] for p in still.points(db,user.tenant,state,ref)]
             require(not left or c.anyway, "Not finished yet: "+" ".join(left[:3])+(f" And {len(left)-3} more." if len(left) > 3 else "")+
                     " Finish it, or say that it stays on purpose.")
             if left:

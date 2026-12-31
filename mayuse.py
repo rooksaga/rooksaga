@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import Field
 
+import proposals
 from entitled import HERE, MOST, Who, keep
 from together import Strict, refuse
 
@@ -85,3 +86,8 @@ def apply(db, user, c, author, account, note):
         groups.append(str(edit_entry(db,user,entry)["id"]))
     keep(db,user,snapshot(db,user.tenant),c["ref"],c["everyone"],groups,c["answer"])
     return c["ref"], None
+
+
+def propose(connect, tenant, person, caller, item, everyone, groups, new, reason, evidence):
+    """Who may use a service, with a new group if there is none yet."""
+    return proposals.propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:package(db,tenant,state,item,everyone,groups,new,why))

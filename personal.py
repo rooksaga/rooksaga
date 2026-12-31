@@ -6,8 +6,6 @@ An administrator allows this and says how long a connection lasts. The way in is
 an access provider is set up for assistants it takes both: the sign-in there says who the person is, the key says which
 assistant asks. The person can narrow each one. Nothing here can widen it."""
 from datetime import datetime, timedelta, timezone
-import json
-import os
 import secrets
 import time
 from typing import Literal
@@ -19,7 +17,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import editing
-from rights import manager, Principal, role
+import people
+from rights import manager, role
 import appstate
 
 PREFIX = "omp_"
@@ -68,13 +67,8 @@ def still_shown(tenant, account, key):
 
 def direct(settings):
     """Whether an assistant can connect with only the address (connecting.py). For that people sign in at an access provider."""
-    from mcp_server import origin
+    from oidc_plugin import origin
     return allowed(settings) and bool(origin())
-
-
-def actor(account):
-    """Who made a suggestion: the assistant of this account, not the person."""
-    return "assistant:"+account
 
 
 def caller(account):
@@ -116,32 +110,12 @@ def end_keys(db, tenant, account, by, name=None):
         dict(by=by,tenant=tenant,account=account,name=name)).rowcount
 
 
-def person_now(db, tenant, account, name):
-    """The person behind a key with their role of this moment, or None. With an access provider it is the role of the last sign-in."""
-    from agents import accounts, connected_provider
-    from articles import directory
-    from groups import HIGHEST, latest_roles
-    from people import links
-    from shared_graph import alias
-    if os.getenv("AUTH_PLUGIN","basic") == "oidc":
-        row = latest_roles(db,tenant).get(account) if account.startswith(connected_provider()+"#") else None
-    else:
-        row = json.loads(os.getenv("ACCOUNTS") or "{}").get(account)
-        row = row if row and row.get("tenant") == tenant else None
-    user = Principal(tenant,account,name,row and row.get("role"))
-    if role(user) not in HIGHEST or alias(user) is not None or accounts(db,tenant).get(account,{}).get("agent"):
-        return None
-    link = links(db,tenant).get(account)
-    entry = link and link["state"] == "linked" and directory(db,tenant).get(str(link["person"]))
-    return None if entry and not entry["active"] else Principal(tenant,account,name,role(user))
-
-
 def as_caller(db, row):
     """The assistant behind a key, with what its person has at this moment, or None."""
     from agents import Caller, tenant
     from duties import looks_after
     from reading import audience
-    user = person_now(db,tenant(),row["account"],row["name"]) if not row["over"] else None
+    user = people.person_now(db,tenant(),row["account"],row["name"]) if not row["over"] else None
     left = user and smaller(chosen(db,tenant(),user.subject),"key",row["program"])
     if not user or left == "off":
         return None
@@ -163,7 +137,7 @@ def by_key(connect, token, settings):
 
 def may_connect(db, user, settings, name):
     """Refuses with the reason when this person cannot connect one more assistant. One under the same name is replaced."""
-    if not person_now(db,user.tenant,user.subject,user.display_name):
+    if not people.person_now(db,user.tenant,user.subject,user.display_name):
         raise HTTPException(409,"Your role is not known here yet. Sign out and in again, then try again.")
     if chosen(db,user.tenant,user.subject).get(("",""),{}).get("state") == "off":
         raise HTTPException(409,"You chose “Nothing” for all of your assistants. Change that first.")
@@ -230,7 +204,8 @@ def register_personal(app, identity, connect):
     def show(user=Depends(identity)):
         from agents import switched_on
         from duties import looks_after
-        from mcp_server import PATH, origin
+        from mcp_server import PATH
+        from oidc_plugin import origin
         settings = switched_on(connect)
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
@@ -317,7 +292,6 @@ def register_personal(app, identity, connect):
     @app.get("/agents/personal")
     def everybody(user=Depends(administrator)):
         """Who connected what. Never a key, a question or an answer."""
-        from agents import connected_provider
         with connect() as db:
             state = appstate.current(db,user.tenant,APP)
             return dict(installed=state["installed"],enabled=state["enabled"],revision=state["revision"],on=allowed(state["settings"]),days=days(state["settings"]),

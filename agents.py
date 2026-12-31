@@ -27,10 +27,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from rights import Principal
+from rights import assistant, Principal
 import personal
 import ways
 from appstate import current, having
+from oidc_plugin import origin
 from rights import manager
 
 log = logging.getLogger("rooksaga.agents")
@@ -80,7 +81,7 @@ class Caller:
     @property
     def actor(self):
         """The name in a history."""
-        return personal.actor(self.subject) if self.person else "agent:"+self.agent
+        return assistant(self.subject) if self.person else "agent:"+self.agent
 
 
 def tenant():
@@ -380,7 +381,7 @@ def judge(status, headers):
 
 def reach(client=None):
     """Asks the own public address without any sign-in. Nothing a person types is requested."""
-    from mcp_server import METADATA, PATH, origin
+    from mcp_server import METADATA, PATH
     home = origin()
     if not home:
         return dict(address=None,state="unknown",text="The public address is known only when an access provider is connected.")
