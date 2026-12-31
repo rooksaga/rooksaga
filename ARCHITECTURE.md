@@ -64,7 +64,7 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 | `assistant` | `for_assistant(db, tenant, state, ref)` | What an assistant learns about a CI. The answer stands under the word in `answers` of the manifest |
 | `tools` | `tools()` | Tools for assistants, by name: `answer(connect, caller, …)`. Title and description stand under `tools` in the manifest. The door checks who asks and notes each call, and the connection only reads. What changes something stays a suggestion, and those are with the core |
 | `map` | `counts(db, tenant)` | One number for each CI on the map |
-| `tasks` | `waiting(db, tenant, state)` | What waits for a person because of it. The core decides who gets it. The key begins with the id of the feature. A task that is older than the folder keeps its name, under `old_tasks` in the manifest |
+| `tasks` | `waiting(db, tenant, state)` | What waits for a person because of it. The core decides who gets it. If it fails, the page names it by its `name` as missing, because a list that is not complete must not look as if all was done. The key begins with the id of the feature. A task that is older than the folder keeps its name, under `old_tasks` in the manifest |
 | `missing` | `still_missing(db, tenant, state, ref)` | What only a person can say about a CI, as lines for its page. A line takes the place of the one of the core with the same `what` |
 
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI

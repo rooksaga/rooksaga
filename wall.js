@@ -21,8 +21,8 @@ async function wallView(root){
   try{
    const d=await api('/tasks');if(!root.isConnected)return
    const open=d.tasks.filter(t=>!t.later),urgent=[...open].sort((a,b)=>!!b.overdue-!!a.overdue)
-   heading.textContent=!open.length?'Nothing needs anybody':spelled(open.length)+(open.length===1?' thing needs ':' things need ')+(d.manager?'somebody':'you')
-   left.replaceChildren();for(const t of urgent.slice(0,6)){const el=add(left,'article');add(el,'h2',t.title);add(el,'p',t.ask+(t.taken?' · '+(t.taken_name||'Somebody')+' works on it':''))}
+   heading.textContent=!open.length?d.missing.length?'Not everything could be read':'Nothing needs anybody':spelled(open.length)+(open.length===1?' thing needs ':' things need ')+(d.manager?'somebody':'you')
+   left.replaceChildren();incomplete(left,d.missing);for(const t of urgent.slice(0,6)){const el=add(left,'article');add(el,'h2',t.title);add(el,'p',t.ask+(t.taken?' · '+(t.taken_name||'Somebody')+' works on it':''))}
    if(open.length>6)add(left,'p','And '+(open.length-6)+' more.')
    right.replaceChildren();rightNow(right,'everything')
    read=new Date();told.textContent='Read '+date(read)+'. Escape leads back.';told.className=''

@@ -275,6 +275,14 @@ async function habits(b){
   await line.locator('button:text-is("About a week")').click();await p.locator('summary:has-text("all answered")').waitFor();if(chosenAnswer?.facts?.missing!=='week'||chosenAnswer.item!=='x')say('How long · '+kind,'saves '+JSON.stringify(chosenAnswer))
   await p.context().close()
  }
+ // A part of the tasks that cannot be read is named, and no page says that nothing waits.
+ {const lost={missing:['Incidents','Backups']},list={...await p.evaluate(()=>api('/tasks')),tasks:[],...lost},startPage=await p.evaluate(()=>api('/overview?view=mine'));Object.assign(startPage.for_you,{total:0,rows:[]},lost)
+ await p.route('**/tasks',r=>r.fulfill({json:list}));await p.route('**/overview?view=*',r=>r.fulfill({json:startPage}))
+ for(const [page,focus] of [['My tasks'],['My tasks',{one:true}],['Today'],['Wall']]){
+  await p.evaluate(([page,focus])=>show(page,focus),[page,focus]);const line=p.locator('p.tag:has-text("Missing here: Incidents, Backups.")').first();await line.waitFor({timeout:4000}).catch(()=>say(page,'does not name the parts that could not be read'))
+  const all=await p.evaluate(()=>document.querySelector('main').innerText);if(/Nothing waits for you|Nothing needs (you|anybody)/.test(all))say(page,'says that nothing waits, although a part could not be read')
+ }
+ await p.keyboard.press('Escape');await p.unroute('**/tasks');await p.unroute('**/overview?view=*')}
  await p.evaluate(()=>show('Overview'));await p.waitForTimeout(700);const number=await p.evaluate(async()=>({title:document.querySelector('main>h1').textContent,menu:document.querySelector('nav [data-area=Today]').dataset.count||'0',list:String((await api('/tasks')).tasks.filter(t=>t.mine&&!t.later).length)}))
  if(number.menu!==number.list||number.title!=='What do you need?')say('Overview','different numbers, or another title: '+JSON.stringify(number))
  // The box takes a sentence, shows what may help, and hands the words over to the report. A reader sees services and no empty parts.

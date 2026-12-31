@@ -51,8 +51,9 @@ async function overviewView(root,chosen){
  // First what does not work. An administrator who looks after nothing yet sees all of it.
  if(admin||d.look_after.total)rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
  if(d.repairs)whoRepairs(add(at(0,0,0,0),'section'))
- if(!visiting()&&(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||view!=='mine'&&admin))block('Waits for you',d.for_you,(box,b)=>{
-  if(!b.total)add(box,'p',b.person?'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
+ if(!visiting()&&(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||d.manager&&d.for_you.missing?.length||view!=='mine'&&admin))block('Waits for you',d.for_you,(box,b)=>{
+  incomplete(box,b.missing)
+  if(!b.total)add(box,'p',b.person?b.missing.length?'Nothing else needs you right now.':'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
   else{
    const list=add(box,'div','','panel')
    for(const t of b.rows.slice(0,3))row(list,t.title,t.ask,()=>openTask(t,d.manager),t.overdue?'due '+day(t.since):'')

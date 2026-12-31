@@ -66,7 +66,7 @@ class Page:
         from articles import COLUMNS, directory, scopes
         self.db, self.user, self.view, self.tenant = db, user, view, user.tenant
         self.boss = manager(user)
-        self.tasks, me = waiting(db,user)
+        self.tasks, me, self.missing = waiting(db,user)
         self.me = str(me["id"]) if me else None
         self.state = snapshot(db,self.tenant)
         resolve(self.state)
@@ -107,7 +107,7 @@ class Page:
     def for_you(self):
         own = [t for t in self.tasks if t["mine"] and not t["later"]]
         keep = ("key","kind","title","ask","overdue","since","article","revision","item","discovery","page")
-        return dict(cut([{k:t[k] for k in keep if k in t} for t in own],3),person=self.me is not None,
+        return dict(cut([{k:t[k] for k in keep if k in t} for t in own],3),person=self.me is not None,missing=self.missing,
                     others=sum(not t["mine"] for t in self.tasks) if self.boss else 0)
 
     def look_after(self):
