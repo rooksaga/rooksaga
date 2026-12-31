@@ -255,7 +255,8 @@ function pageRow(){
 
 // What features add to the page, each from its own script. A card on the page of a CI: {id,title,draw(box,ref)}.
 const ciCards=[]
-// A page of its own: {area,group,name,draw(box)}. It stands in the menu of that area, in the group with that name.
+// A page of its own: {area,group,name,draw(box,focus)}. It stands in the menu of that area, in the group with that name.
+// Without an area it stands in no menu, and a button leads there with show(name,focus).
 const featurePages=[]
 // A part on a page of the core. The page names the place with drawAt, a feature says with addAt what it draws there.
 const placed={}

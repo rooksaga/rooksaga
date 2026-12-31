@@ -2,12 +2,15 @@
 The model names the facts for each class. No class, no fact and no tool is named here."""
 from fastapi import Depends, HTTPException
 
+import extensions
 from inventory import CATALOG, carriers, parents, resolve, retired, snapshot
 from rights import full, manager
 
 MOST, LISTED = 6, CATALOG["attributes"]
 # How a CI is described that nobody has described yet.
 REPORTED, SHORT = "As reported by ", 8
+# What only a person can say about a CI, in this order on its page.
+LINES = ("purpose","owner","stands","place","copy")
 
 
 def checked(classes, attributes):
@@ -50,6 +53,14 @@ def foot(state, key):
     return key
 
 
+def joined(found, more):
+    """The lines of the core with those of the features. One that knows more takes the place of the core's, one that no page knows is left out."""
+    for rows in more.values():
+        said = [r["what"] for r in rows]
+        found = [r for r in found if r["what"] not in said]+[r for r in rows if r["what"] in LINES]
+    return sorted(found,key=lambda r:LINES.index(r["what"]))
+
+
 def missing(db, tenant, state, key):
     """What only a person can say about this CI. At most five lines, each closed at one place."""
     from articles import directory
@@ -83,7 +94,7 @@ def missing(db, tenant, state, key):
         e["active"] and e["name"] == "runs-on" and e["subject"] == key for e in state["relation"].values())
     if not carried and backups.for_agent(db,tenant,state,key)["status"] in ("gap","left out"):
         found.append(dict(what="copy",title="Its backup",says="No backup is known"))
-    return found
+    return joined(found,extensions.ask("missing",db,tenant,state,key))
 
 
 def register_ci_page(app, identity, connect):

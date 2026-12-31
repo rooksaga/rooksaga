@@ -381,7 +381,7 @@ function place(next,focus){
  // Either the name of a view, or an area and a view, which may live in another area by now.
  const named=AREAS.includes(next)&&next!==view?(areaOf(view)?view:''):areaOf(next)?next:'',area=named?areaOf(named):AREAS.includes(next)?next:''
  if(!area&&next==='Backups')return {area:'Inventory',focus:'Backups'}
- if(!area)return {area:['You','Personal access','Connect','One decision','Restart','Wall'].includes(next)?next:'Today',focus}
+ if(!area)return {area:['You','Personal access','Connect','One decision','Restart','Wall'].includes(next)||featurePages.some(p=>!p.area&&p.name===next)?next:'Today',focus}
  const more=typeof focus==='object'&&focus||{}
  if(area==='Inventory')return {area,focus:named||view||'Items'}
  if(area==='Map'||area==='Knowledge')return {area,focus:named?{...more,page:named}:focus}
@@ -474,6 +474,7 @@ function show(next,focus,filter){
  frame()
  if(sub==='Today')return overviewView(add(main,'div'))
  if(tab==='Wall')return wallView(add(main,'div'))
+ const alone=featurePages.find(p=>!p.area&&p.name===tab);if(alone)return alone.draw(add(main,'div'),focus)
  // Whoever has no account has no assistants either.
  if(tab==='You'||visiting()&&['Personal access','Connect'].includes(tab))return myPage(add(main,'div'))
  if(tab==='Personal access')return personalAccess(add(main,'div'))
@@ -492,7 +493,7 @@ function show(next,focus,filter){
  if(sub==='App Store')return appStore(typeof focus==='string'?focus:'')
  if(sub==='Usage')return usageView()
  if(sub==='Backup')return rescueView(add(main,'section'))
- const own=featurePages.find(p=>p.name===sub);if(own)return own.draw(add(main,'section'))
+ const own=featurePages.find(p=>p.area===tab&&p.name===sub);if(own)return own.draw(add(main,'section'),focus)
  if(sub==='Tasks'){assignView(add(main,'section'));return decidesBox(add(main,'section'))}
  if(['Agents','Activity','Organization'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
