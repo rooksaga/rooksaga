@@ -106,7 +106,7 @@ with connect() as db:
 call("GET","/inventory/leaving/none",code=404); life(old,"active"); assert "left" not in seen(old)["life"]
 
 # Which machines one kind of source knows and another does not. Unknown everywhere says nothing.
-import compared
+from features import compared
 def C(name,**v): return dict(dict(name=name,category="Host",place=None),**v)
 state = dict(item=dict(a=C("Both"),b=C("Only machine",care=dict(use="development")),c=C("Only plan"),d=C("Gone",life=dict(state="retired")),e=dict(name="Booking",category="Service",place=None)),relation={},
              link={"1":dict(target="a"),"2":dict(target="a"),"3":dict(target="b"),"4":dict(target="c"),"5":dict(target="d"),"6":dict()},

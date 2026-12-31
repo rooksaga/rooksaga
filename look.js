@@ -255,3 +255,17 @@ function pageRow(){
 
 // What features add to the page, each from its own script. A card on the page of a CI: {id,title,draw(box,ref)}.
 const ciCards=[]
+// A page of its own: {area,group,name,draw(box)}. It stands in the menu of that area, in the group with that name.
+const featurePages=[]
+// A part on a page of the core. The page names the place with drawAt, a feature says with addAt what it draws there.
+const placed={}
+const addAt=(place,draw)=>(placed[place]=placed[place]||[]).push(draw)
+// Says whether anybody drew something. A part that breaks is left out, and the page goes on.
+function drawAt(place,...args){
+ let drawn=false
+ for(const draw of placed[place]||[]){
+  const failed=e=>console.error('The part of a feature failed at '+place+': '+e.name)
+  try{const later=draw(...args);drawn=true;if(later&&later.catch)later.catch(failed)}catch(e){failed(e)}
+ }
+ return drawn
+}

@@ -44,6 +44,21 @@ new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\
  assert.equal(withPicture('',{end:0},pic),'![Lens](/x)\\n')
 `)(assert)
 
+// The places for features: each one draws, one that breaks is left out and named, and the page learns whether there was anything.
+{
+ const told=[],{addAt,drawAt}=new Function('console',source('look.js').match(/const placed=[\s\S]*?\n}\n/)[0]+';return {addAt,drawAt}')({error:x=>told.push(x)}),seen=[]
+ assert.equal(drawAt('shelf','a'),false)
+ addAt('shelf',()=>{throw TypeError('private words')});assert.equal(drawAt('shelf','a'),false)
+ addAt('shelf',(...x)=>seen.push(x));assert.equal(drawAt('shelf','a',2),true);assert.deepEqual(seen,[['a',2]])
+ assert.deepEqual(told,Array(2).fill('The part of a feature failed at shelf: TypeError'))
+ // The pages of features stand in their group, and nowhere for somebody who does not see that group.
+ const groupsOf=(role,pages)=>new Function('myRole','visiting','featurePages',source('dashboard.html').match(/function coreGroups[\s\S]*?\nconst EARLIER/)[0].replace('const EARLIER','')+';return groupsOf')(role,()=>false,pages)
+ const page=[{area:'Settings',group:'Rules',name:'Star rules'}]
+ assert.deepEqual(groupsOf('administrator',page)('Settings').find(([n])=>n==='Rules')[1],['Tasks','Star rules'])
+ for(const role of ['reviewer','reader'])assert.ok(!JSON.stringify(groupsOf(role,page)('Settings')).includes('Star rules'))
+ assert.ok(!JSON.stringify(groupsOf('administrator',page)('Inventory')).includes('Star rules'))
+}
+
 // The map as text. A name stays a name, whatever is in it.
 new Function('assert',source('takeaway.js')+`
  const rows=[{key:'a',name:'Star "party" [x] #1; end',kind:'Business service'},{key:'b',name:'1. Dome\\n click n0 "https://x.example"',kind:'Host'}]

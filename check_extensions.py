@@ -44,7 +44,7 @@ assert start() == [] and start(comet=GOOD) == ["comet"]
 for part,said in {"missing or is no JSON":None,"is no JSON":"{","unknown fields: colour":GOOD | dict(colour="red"),"lacks: name":{k:v for k,v in GOOD.items() if k != "name"},
                   "not the name of the folder":GOOD | dict(id="tail"),"api_version must be 1":GOOD | dict(api_version=2),"unknown points: tide":GOOD | dict(extends=["tide"]),
                   "needs the word under":GOOD | dict(extends=["assistant"]),"must be GET or POST":GOOD | dict(editors=["DELETE /comets"]),"page.js is missing":GOOD | dict(script="/comets.js"),
-                  "not there: moon":GOOD | dict(needs=["moon"]),"function tick belong together":GOOD | dict(extends=["background"])}.items():
+                  "needs a title and what it says":GOOD | dict(pages={"Comets":{"title":"Comets"}}),"not there: moon":GOOD | dict(needs=["moon"]),"function tick belong together":GOOD | dict(extends=["background"])}.items():
     told = start(comet=said); assert part in told and told.startswith("Feature comet: "), (part,told)
 assert "function counts belong together" in start(dict(comet=["counts"]),comet=GOOD)
 tail = dict(GOOD,id="tail",name="Tails")
@@ -53,6 +53,9 @@ assert start(comet=GOOD | dict(needs=["tail"]),tail=tail,aurora=dict(GOOD,id="au
 assert "in a circle" in start(comet=GOOD | dict(needs=["tail"]),tail=tail | dict(needs=["comet"]))
 answers = dict(extends=["assistant"],answers="seen")
 assert "belongs to the feature comet already" in start(dict(comet=["for_assistant"],tail=["for_assistant"]),comet=GOOD | answers,tail=tail | answers)
+
+page = dict(pages={"Sky":dict(title="Sky",says="What can be seen tonight.")})
+assert "the page “Sky” belongs to the feature comet already" in start(comet=GOOD | page,tail=tail | page)
 
 # Work in the background: one that breaks is named without its message, and the next one goes on.
 done = []

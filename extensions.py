@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 HERE = Path(__file__).parent
 POINTS = dict(addresses="register",background="tick",assistant="for_assistant",map="counts",tasks="waiting")
 NEEDED = {"id","name","description","api_version"}
-KNOWN = NEEDED | {"needs","extends","answers","editors","script"}
+KNOWN = NEEDED | {"needs","extends","answers","editors","script","pages"}
 MARKER = "<!-- features -->"
 log = logging.getLogger("rooksaga.extensions")
 
@@ -45,6 +45,8 @@ def read(folder):
         method, _, path = address.partition(" ")
         if method not in ("GET","POST") or not path.startswith("/"):
             refuse(key,f"“{address}” under “editors” must be GET or POST and an address.")
+    if not all(p.get("title") and p.get("says") for p in said.get("pages",{}).values()):
+        refuse(key,"each page under “pages” needs a title and what it says.")
     if "script" in said and not (folder/"page.js").is_file():
         refuse(key,"the manifest names a script, and page.js is missing.")
     return said
@@ -61,6 +63,9 @@ def manifests():
     for word,key in (words := [(m["answers"],k) for k,m in waiting.items() if "answers" in m]):
         if other := next((k for w,k in words if w == word and k < key),None):
             refuse(key,f"the word “{word}” under “answers” belongs to the feature {other} already.")
+    for name,key in (names := [(n,k) for k,m in waiting.items() for n in m.get("pages",{})]):
+        if other := next((k for n,k in names if n == name and k < key),None):
+            refuse(key,f"the page “{name}” belongs to the feature {other} already.")
     while waiting:
         key = next((k for k,m in waiting.items() if set(m.get("needs",())) <= set(ordered)),None) or refuse(next(iter(waiting)),"what it needs goes in a circle.")
         ordered[key] = waiting.pop(key)
@@ -116,6 +121,11 @@ def tick(connect):
 def editors():
     """The addresses of features that an editor may use, as pairs of method and address."""
     return [address.split(" ",1) for said in manifests().values() for address in said.get("editors",())]
+
+
+def pages():
+    """name → title and explanation of the pages that features bring."""
+    return {name:text for said in manifests().values() for name,text in said.get("pages",{}).items()}
 
 
 def send(app, identity, address, file):

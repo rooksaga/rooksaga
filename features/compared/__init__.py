@@ -38,7 +38,7 @@ def compare(state, automation, waiting=(), told=()):
     return [r for r in result if r["rows"]]
 
 
-def register_compared(app, identity, connect):
+def register(app, identity, connect):
     @app.get("/inventory/compared")
     def show(user=Depends(identity)):
         if not manager(user):
@@ -46,4 +46,4 @@ def register_compared(app, identity, connect):
         from findings import waiting
         with connect() as db:
             state, on = snapshot(db,user.tenant), current(db,user.tenant,APP)["enabled"]
-            return dict(parts=compare(state,on,waiting(db,user.tenant,state,APP,"") if on else (),dots.having(dots.stored(db,user.tenant),"watched_as")))
+            return dict(parts=compare(state,on,waiting(db,user.tenant,state,APP,"") if on else (),dots.having(dots.stored(db,user.tenant),"watched_as")),automation=APP)

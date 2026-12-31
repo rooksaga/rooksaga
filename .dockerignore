@@ -103,7 +103,6 @@
 !applications.js
 !advice.py
 !cards.py
-!keeping.py
 !rescue.py
 !named.py
 !nightly.py
@@ -123,7 +122,6 @@
 !rules.py
 !emergency.py
 !rescue.js
-!keeping.js
 !advice.js
 !cards.js
 !connect.js
@@ -224,7 +222,6 @@
 !ends.js
 !move.py
 !move.js
-!compared.py
 !autopilot.py
 !autopilot.js
 !starter.py

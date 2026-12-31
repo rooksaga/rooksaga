@@ -3,7 +3,6 @@ Without a choice nothing goes, except what always went: calls of assistants afte
 from typing import Literal
 
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
@@ -34,15 +33,11 @@ def would_go(db, tenant, logs, versions):
         "SELECT part,count(*) AS n,min(at) AS oldest FROM old_history(%s,%s,%s) GROUP BY part",(tenant,logs,versions)).fetchall()}
 
 
-def register_keeping(app, identity, connect):
+def register(app, identity, connect):
     def administrator(user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
         return user
-
-    @app.get("/keeping.js")
-    def script(user=Depends(identity)):
-        return FileResponse("keeping.js",media_type="text/javascript")
 
     @app.get("/settings/history")
     def show(user=Depends(administrator)):

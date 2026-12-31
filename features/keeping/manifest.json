@@ -1,0 +1,10 @@
+{
+  "id": "keeping",
+  "name": "How long history is kept",
+  "description": "An administrator chooses after how long logs and earlier versions go. Without a choice nothing goes.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses"],
+  "script": "/keeping.js",
+  "pages": {"History": {"title": "History", "says": "How long Rooksaga keeps what happened before. What is true now is never removed."}}
+}

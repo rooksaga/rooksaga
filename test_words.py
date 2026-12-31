@@ -8,6 +8,9 @@ import unittest
 
 HERE = pathlib.Path(__file__).parent
 WORDS = json.loads((HERE / "words.json").read_text())
+# A feature explains its pages in its own manifest.
+for said in HERE.glob("features/*/manifest.json"):
+    WORDS["pages"].update(json.loads(said.read_text()).get("pages", {}))
 PAGE = (HERE / "dashboard.html").read_text()
 SCRIPTS = {p.name: p.read_text() for p in HERE.glob("*.js") if not p.name.endswith(".test.js")} | {"dashboard.html": PAGE} | {str(p.relative_to(HERE)): p.read_text() for p in HERE.glob("features/*/page.js")}
 # Areas, and pages with more than one view. Each view has a title and an explanation of its own.
@@ -17,7 +20,8 @@ NO_PAGE = {"Inventory", "Map", "Knowledge", "People", "Settings", "Configuration
 def names():
     menu = PAGE[PAGE.index("const AREAS="):PAGE.index("const EARLIER=")]
     kinds = re.search(r"const KINDS=\{(.*?)\}", SCRIPTS["decide.js"])[1]   # The kinds of a decision explain themselves too.
-    return (set(re.findall(r"'([A-Z][^']*)'", menu)) - NO_PAGE) | {a or b for a,b in re.findall(r"(?:'([^']+)'|(\w+)):", kinds)}
+    features = {n for text in SCRIPTS.values() for n in re.findall(r"featurePages\.push\(\{[^\n]*?\bname:'([^']+)'", text)}
+    return (set(re.findall(r"'([A-Z][^']*)'", menu)) - NO_PAGE) | features | {a or b for a,b in re.findall(r"(?:'([^']+)'|(\w+)):", kinds)}
 
 
 def sentences():
