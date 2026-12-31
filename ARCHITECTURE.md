@@ -76,7 +76,7 @@ What waits is one row for each task, in the same form for everybody. The part sa
 | `item` | The CI it is about. Those who know its facts are asked |
 | `who` | Somebody else to ask: `("owner", CI)` who looks after it, `("facts", CI)` for a CI that is not shown at the task, `("article", ID)` who keeps the article |
 | `party`, `because` | A person or a group that was named for exactly this, and the rest of the sentence that says why, such as “is responsible for its contract”. If nobody is in it, the task goes to those above |
-| `party`, `why` | The same with a whole sentence, such as “you sent this”. It stays with this party in any case |
+| `party`, `why` | The same with a whole sentence, such as “you sent this”. It stays with this party in any case, and an empty one says that nobody has it |
 | `why` alone | The reason to show if nobody is found. Then the administrators get it |
 | `administrators`, `full` | Only administrators are asked. Only an administrator can do it, so an editor does not see it among the tasks of others |
 | `overdue`, `count`, `weight`, `page` | It is late. How many it stands for. How many services it touches, if `item` or `who` do not say it. The page where it is done |

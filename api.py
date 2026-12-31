@@ -6,12 +6,16 @@ import settings
 # Before anything else reads one of them.
 settings.fill()
 import vault
+import applications
 import doubles
 import extensions
+import feedback
 import known_accounts
 import lessons
 import lookup
 import nightly
+import offerings
+import owned
 import subscribed
 import tasks
 from auth import install_auth
@@ -182,7 +186,9 @@ register_redundancy(app, identity, connect)
 register_incidents(app, identity, connect)
 extensions.register(app, identity, connect)
 # What has no folder of its own yet says here what waits for a person because of it.
-for part in (("Mail domains","mail",subscribed.waiting,"mail:"),("Rooksaga library","lesson",lessons.waiting,"lesson:"),
+for part in (("Assets and contracts","owned",owned.waiting,"owned:"),("Feedback","feedback",feedback.waiting,"feedback:"),
+             ("Applications","connection",applications.waiting,"applications"),("Backups","copied",offerings.waiting,"copied:"),
+             ("Mail domains","mail",subscribed.waiting,"mail:"),("Rooksaga library","lesson",lessons.waiting,"lesson:"),
              ("Updates of devices","lookup",lookup.waiting,"lookup"),("Backup of Rooksaga","backup",nightly.waiting,"backup:"),
              ("Written down twice","identity",doubles.waiting,"same:twice"),("Switched-off accounts","sign-in",known_accounts.waiting,"away:")):
     tasks.bring(*part)

@@ -3,6 +3,7 @@
 A tool reports which name leads to which machine, and an app says what answers there and in which version. A log collector
 names the containers. Together that is a suggestion, and a person decides. After that the version is a reported fact of the CI, read again every day."""
 from datetime import timedelta
+from hashlib import sha256
 import logging
 import os
 from types import SimpleNamespace
@@ -216,7 +217,7 @@ def passing(r):
     return bool(r.get("brief")) and not r["names"]
 
 
-def waiting(state, found, left_out=(), decided=None, facts=None):
+def without_ci(state, found, left_out=(), decided=None, facts=None):
     """Applications without a CI, with the services that could depend on them."""
     have, name = recorded(state), lambda k:state["item"][k]["name"]
     needs, on = edges(state,"depends-on"), edges(state,"runs-on")
@@ -269,7 +270,16 @@ def open_ones(db, tenant, state):
     if not found:
         return []
     decided = {k:r["item"] for k,r in starter.decisions(db,tenant).items() if r["item"]}
-    return waiting(state,found,choices(db,tenant),decided,dots.stored(db,tenant))
+    return without_ci(state,found,choices(db,tenant),decided,dots.stored(db,tenant))
+
+
+def waiting(db, tenant, state):
+    """One task for all applications that run and have no CI."""
+    if apps := open_ones(db,tenant,state):
+        names = [f"{a['software']} on {a['machine_name']}" for a in apps]
+        yield dict(key="applications",version=sha256(repr(names).encode()).hexdigest()[:16],title=", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
+                   ask="You recorded it already. Only its machine is missing." if all(a["joins"] for a in apps) and len(apps) == 1 else "It runs there and has no CI yet. Say which service uses it." if len(apps) == 1 else "They run there, and no CI says so yet. Say which services use them.",
+                   since=db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"],why="New records belong to nobody yet",weight=0,page="Applications")
 
 
 def feed(db, tenant):
@@ -564,7 +574,7 @@ def register_applications(app, identity, connect):
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             state, out = snapshot(db,user.tenant), choices(db,user.tenant)
-            open_ = {(r["machine"],r["software"]) for r in waiting(state,running(db,user.tenant,state),out)}
+            open_ = {(r["machine"],r["software"]) for r in without_ci(state,running(db,user.tenant,state),out)}
             if (l.machine,l.software) not in (open_ if l.left_out else out):
                 raise HTTPException(409,"This was decided meanwhile. Look at it again.")
             db.execute("INSERT INTO app_choice(tenant,machine,software,left_out,actor) VALUES (%s,%s,%s,%s,%s)",(user.tenant,l.machine,l.software,l.left_out,user.subject))
