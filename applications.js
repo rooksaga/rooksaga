@@ -1,4 +1,5 @@
 // Applications that answer behind a proxy or run in containers. The app knows what runs and where, a person says what it is there for.
+taskLists.applications=box=>applicationsView(box)
 const serviceNames=p=>p.services.filter(s=>s.chosen).map(s=>s.name)
 function applicationSays(p){
  const says=[]

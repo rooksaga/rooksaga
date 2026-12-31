@@ -1,4 +1,5 @@
 // One question for many services: a line for each, and one press is one answer.
+taskKinds.push({id:'question',name:'Questions',apart:{title:'Some questions for you',draw:(box,tell)=>questionsBox(box,tell)}})
 async function howLongList(root){
  let d;try{d=await api('/questions/soon')}catch{return}
  if(!root.isConnected||!d.services.length)return

@@ -218,7 +218,7 @@ def waiting(db, tenant, state):
     """One task for all answers that a person can decide now."""
     if answers := ready(for_people(db,tenant)[0]):
         n = len(answers)
-        yield dict(key="lookup",version=max(r["seen"] for r in answers),title="How long devices get updates",count=n,page="Assets",full=True,
+        yield dict(key="lookup",version=max(r["seen"] for r in answers),title="How long devices get updates",count=n,page="Assets",full=True,stays=True,
                    ask=f"An assistant found {'an answer' if n == 1 else f'{n} answers'}. One look each is enough.",
                    since=clock.day_of(min(r["since"] for r in answers)),why="Only an administrator changes assets")
 

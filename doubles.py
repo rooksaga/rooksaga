@@ -132,7 +132,7 @@ def open_pairs(db, tenant, state):
 
 def waiting(db, tenant, state):
     if n := len(open_pairs(db,tenant,state)):
-        yield dict(key="same:twice",version=n,title="Written down twice?",why="Records that may be the same have no owner yet",count=n,page="Identity review",administrators=True,
+        yield dict(key="same:twice",version=n,title="Written down twice?",why="Records that may be the same have no owner yet",count=n,page="Identity review",administrators=True,stays=True,
                    ask=f"{n} {'pair of CIs looks' if n == 1 else 'pairs of CIs look'} like the same thing. Join them, or say that both are needed.")
 
 

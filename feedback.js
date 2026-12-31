@@ -1,4 +1,5 @@
 // Ideas, problems, questions and thanks about any record. Feedback changes no record.
+taskKinds.push({id:'feedback',name:'Feedback',button:'Open the feedback',anyone:true})
 const FEEDBACK={idea:'Idea',problem:'Problem',question:'Question',thanks:'Thanks'}
 // A button on a record. It opens a small form in the same place.
 function feedbackButton(parent,kind,ref,revision,{text:label='Ideas or thanks',only='',words=''}={}){

@@ -70,7 +70,7 @@ def parts(q):
 
 
 def task(by="Robin"):
-    return [t for t in call("GET","/tasks",by=by)["tasks"] if t["kind"] == "question" and t["mine"]]
+    return [t for t in call("GET","/tasks",by=by)["tasks"] if t["kind"] == "question" and t["stays"] and t["mine"]]
 
 
 # A question starts from an item or a connection, and says what it needs an answer for.

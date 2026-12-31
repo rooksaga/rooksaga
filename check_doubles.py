@@ -49,7 +49,7 @@ assert one["stays"]["runs_on"] == ["north01"] and one["left"] == [] and sorted(o
 assert show("reader") == [] and call("POST","/inventory/doubles/join",pair(one),403,"reader")
 # Both pages point to each other, so nobody misses what is written on the other one.
 assert call("GET",f"/inventory/dots/{plain}",by="reader")["twin"] == dict(item=here,name="Page Maker on north01") and call("GET",f"/inventory/dots/{here}")["twin"]["item"] == plain and call("GET",f"/inventory/dots/{north}")["twin"] is None
-assert any(t["key"] == "same:twice" and t["count"] == 1 for t in call("GET","/tasks")["tasks"])
+assert any(t["key"] == "same:twice" and t["stays"] and t["count"] == 1 for t in call("GET","/tasks")["tasks"])
 
 # What hangs on it moves along: the article, the contract, the device and the link of a tool. What no rule can move is named, and nothing is joined before.
 article = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Write a page",markdown="Press New.",steward=guide,links=[dict(kind="item",ref=plain)]))["article"]

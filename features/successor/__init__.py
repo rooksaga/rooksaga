@@ -76,7 +76,7 @@ def waiting(db, tenant, state):
         return []
     return [dict(key="same:old",version=old,kind="identity",title="Replaced machines?",
                  ask=f"{old} {'machine is' if old == 1 else 'machines are'} switched off, and one with almost the same name runs. {'Is it' if old == 1 else 'Are they'} still needed?",
-                 why="Machines without a responsible person",count=old,page="Identity review",administrators=True)]
+                 why="Machines without a responsible person",count=old,page="Identity review",administrators=True,stays=True)]
 
 
 def register(app, identity, connect):

@@ -79,6 +79,7 @@ What waits is one row for each task, in the same form for everybody. The part sa
 | `party`, `why` | The same with a whole sentence, such as “you sent this”. It stays with this party in any case, and an empty one says that nobody has it |
 | `why` alone | The reason to show if nobody is found. Then the administrators get it |
 | `administrators`, `full` | Only administrators are asked. Only an administrator can do it, so an editor does not see it among the tasks of others |
+| `stays` | It cannot be passed on |
 | `overdue`, `count`, `weight`, `page` | It is late. How many it stands for. How many services it touches, if `item` or `who` do not say it. The page where it is done |
 | `priority` | Only for something that does not work. “High” and “Normal” come before everything that can wait |
 | `note`, `cards` | The words of the person or assistant it came from. What has to be decided, one card for each |
@@ -87,7 +88,19 @@ What waits is one row for each task, in the same form for everybody. The part sa
 A part without a folder of its own gives the same form. `api.py` names those with `tasks.bring(…)`, and that list only gets shorter.
 
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
-with `ciCards.push({id, title, draw(box, ref)})`, and what stands in the row of its task with `taskKinds.push({id, name, row(row, t, act)})`.
+with `ciCards.push({id, title, draw(box, ref)})`, and each kind of its tasks with `taskKinds.push({id, name, …})`:
+
+| Field | What it says |
+| --- | --- |
+| `id`, `name` | The kind, and its name on the page |
+| `open(t,boss)` | Leads to where it is decided. Without it: the CI, or the page that the task names |
+| `button` | A text or `t=>text`: what stands on the button that opens it. Without it: “Open the CI” or “Decide” |
+| `anyone` | `true`: whoever sees the task may open it. `false`: only who keeps the records. Without it: everybody if the task names no find and no page, else who keeps the records |
+| `closed` | The sentence for those who may not open it. Without it “An administrator decides this.” |
+| `first(row,t,{act,said,again,boss,person})` | Buttons in place of the one that opens it. It returns `false` if it has nothing of its own for this task, and `'all'` if nothing else of a task follows |
+| `row(row,t,act,d)` | More buttons for who may do it (`d` is the answer of `/tasks`) |
+| `apart` | `{title, draw(box,tell)}`: these are answered in a form of their own on this page and get no card each. `title` is the heading when only those are left |
+
 A list that opens inside of its task is `taskLists[key] = box => …`.
 A page of its own in the menu is `featurePages.push({area, group, name, draw(box, focus)})`, and its title and explanation stand under `pages` in the manifest.
 Without an area and a group it stands in no menu, and a button leads there with `show(name, focus)`. A part on a page of the core is

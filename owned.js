@@ -1,4 +1,13 @@
 // Things we own, contracts we pay for, and what ends soon. The item stays when its device is replaced.
+// What waits because of an asset, a contract or a domain of a mail account that a contract pays for.
+taskKinds.push({id:'owned',name:'Assets and contracts',open:t=>show('Inventory',t.page,t.record),button:'Open it',anyone:true,first(row,t,{act,boss}){
+ if(!t.goes_on||!isAdmin())return false
+ button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
+ button(row,'Open it',()=>openTask(t,boss))
+}},{id:'mail',name:'Mail domains',
+ open:t=>t.item?show('Inventory','Items',t.item):t.record?show('Inventory','Contracts',t.record):show('App Store',t.source),
+ button:t=>t.item?'Open the CI':t.record?'Open the contract':'Open the app',
+ row(row,t,act){button(row,'This is intended',act('You are not asked about this again.',()=>api('/tasks/mail',{key:t.key,version:t.version})))}})
 const money=(cents,currency)=>cents==null?'':(cents/100).toLocaleString(measure.get().numbers||undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency
 // The same number in a field, written as this person writes numbers.
 const plain=cents=>cents==null?'':(cents/100).toLocaleString(measure.get().numbers||undefined,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})

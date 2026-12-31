@@ -1,4 +1,5 @@
 // Settings · Backup: one recovery key that only a person has, and one file with everything.
+taskKinds.push({id:'backup',name:'Backup of Rooksaga'})
 async function rescueView(root,note=''){
  const said=add(root,'p',note||'Loading…',note?'good':'');said.setAttribute('role','status')
  let d,t;try{[d,t]=await Promise.all([api('/settings/backup'),api('/settings/backup/target')])}catch(e){failed(said,e,()=>{root.replaceChildren();return rescueView(root)});return}

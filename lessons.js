@@ -1,4 +1,5 @@
 // An own version of a lesson, next to the original that comes with Rooksaga.
+taskKinds.push({id:'lesson',name:'Rooksaga library',open:t=>show('Knowledge',{library:'rooksaga',lesson:t.lesson})})
 function lessonTools(box,lesson,again){
  const own=lesson.own,said=add(box,'p');said.setAttribute('role','status')
  if(own){

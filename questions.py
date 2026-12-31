@@ -179,7 +179,7 @@ def waiting(db, tenant, state):
         if r["scope"] and r["paused"] and r["paused"] > today:
             continue
         row = dict(key="question:"+str(r["id"]),version=r["seen"],title=state["item"][r["item"]]["name"],ask=text,since=clock.day_of(r["recorded_at"]),
-                   who=("owner",r["item"]),note=r["why"],page="My tasks",more=dict(question=str(r["id"])))
+                   who=("owner",r["item"]),note=r["why"],page="My tasks",stays=True,more=dict(question=str(r["id"])))
         if to := interview.passed(r):
             row["party"], row["why"] = to
         yield row

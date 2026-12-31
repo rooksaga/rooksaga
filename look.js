@@ -258,6 +258,10 @@ const ciCards=[]
 // A page of its own: {area,group,name,draw(box,focus)}. It stands in the menu of that area, in the group with that name.
 // Without an area it stands in no menu, and a button leads there with show(name,focus).
 const featurePages=[]
+// A kind of task brings its name, its button and how it is opened: {id,name,open,button,anyone,closed,first,row,apart}. ARCHITECTURE.md explains each one.
+const taskKinds=[]
+// Tasks whose decision has a list of its own that opens inside of the task, by the key of the task: box=>…
+const taskLists={}
 // A part on a page of the core. The page names the place with drawAt, a feature says with addAt what it draws there.
 const placed={}
 const addAt=(place,draw)=>(placed[place]=placed[place]||[]).push(draw)

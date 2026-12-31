@@ -47,7 +47,7 @@ call("POST","/inventory",dict(kind="relation",subject=item("gallery","Business s
 pair, = call("GET","/inventory/successors")["pairs"]; assert pair == dict(old=lens,new=lens1,old_name="lens",new_name="lens01",needed_by=["gallery"])
 assert call("GET","/inventory/successors",by="helper")["manager"] is False and "same:old" not in json.dumps(call("GET","/tasks",by="helper"))
 # The task keeps the name under which people have put it aside, and stays one for administrators about no CI.
-task, = [t for t in call("GET","/tasks")["tasks"] if t["key"] == "same:old"]
+task, = [t for t in call("GET","/tasks")["tasks"] if t["key"] == "same:old" and t["stays"]]
 assert {k:task[k] for k in ("version","kind","title","ask","since","why","count","page","services")} == dict(version="1",kind="identity",title="Replaced machines?",
     ask="1 machine is switched off, and one with almost the same name runs. Is it still needed?",since=None,why="Machines without a responsible person",count=1,page="Identity review",services=0), task
 assert not task["urgent"] and "item" not in task, task

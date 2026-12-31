@@ -6,6 +6,7 @@ done off the list, and refuses if something new would come on it."""
 import ast
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -167,6 +168,50 @@ class Borders(unittest.TestCase):
 
     def test_every_file_of_the_core_is_there(self):
         self.assertEqual([n for n in self.old["core"] if n not in files()],[])
+
+
+def server_kinds(root=HERE):
+    """Every kind of task that the server can give. A part says it in api.py, a feature has its ID, and both may name another one for a task."""
+    known, kinds = files(root), set()
+    trees = {name:ast.parse(path.read_text(encoding="utf-8")) for name,path in known.items()}
+    said = lambda node:{node.value} if isinstance(node,ast.Constant) and isinstance(node.value,str) else set()
+    own = lambda tree:{kind for f in ast.walk(tree) if isinstance(f,ast.FunctionDef) and f.name == "waiting"
+                       for n in ast.walk(f) if isinstance(n,ast.keyword) and n.arg == "kind" for kind in said(n.value)}
+    for node in ast.walk(trees["tasks"]):
+        if isinstance(node,ast.Call) and getattr(node.func,"id","") == "task" and len(node.args) > 2:
+            kinds |= said(node.args[2])
+    for node in ast.walk(trees["api"]):
+        if isinstance(node,ast.Call) and getattr(node.func,"attr","") == "bring" and len(node.args) > 1:
+            kinds |= said(node.args[1])
+        elif isinstance(node,ast.For) and isinstance(node.iter,ast.Tuple):
+            kinds |= {kind for part in node.iter.elts if isinstance(part,ast.Tuple) and len(part.elts) == 4 for kind in said(part.elts[1])}
+    for tree in trees.values():
+        kinds |= own(tree)
+    for path in root.glob("features/*/manifest.json"):
+        # One that names the kind of its tasks itself has none of its own ID.
+        if "tasks" in json.loads(path.read_text(encoding="utf-8")).get("extends",()) and not own(trees["features."+path.parent.name]):
+            kinds.add(path.parent.name)
+    return kinds
+
+
+class Tasks(unittest.TestCase):
+    """Each kind of task says on the page its own name and way to open it (look.js, taskKinds)."""
+    def setUp(self):
+        self.scripts = {str(p.relative_to(HERE)):p.read_text(encoding="utf-8") for p in [*HERE.glob("*.js"),*HERE.glob("features/*/page.js")]}
+
+    def test_every_kind_is_brought_once(self):
+        brought = [kind for text in self.scripts.values() for kind in re.findall(r"\{id:'([\w-]+)',name:'",text)]
+        kinds = server_kinds()
+        self.assertGreater(len(kinds),15)
+        self.assertEqual({k:brought.count(k) for k in kinds if brought.count(k) != 1},{},"Each of these needs exactly one entry in taskKinds.")
+
+    def test_tasks_js_names_no_kind_of_another_script(self):
+        core = self.scripts.pop("tasks.js")
+        others = {name for text in self.scripts.values()
+                  for found in re.findall(r"\{id:'([\w-]+)',name:'|taskLists(?:\.(\w+)|\['([^']+)'\])=",text) for name in found if name}
+        self.assertGreater(len(others),10)
+        self.assertEqual(sorted(n for n in others if re.search(r"['\"`]"+re.escape(n)+r"['\"`]|taskLists\."+re.escape(n)+r"\b",core)),[],
+                         "The script that brings it says everything about it.")
 
 
 class Rules(unittest.TestCase):

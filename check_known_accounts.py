@@ -121,7 +121,7 @@ with patch("agents.accounts",lambda *_:{HOME+"#robot":dict(agent="x")}): ahead(r
 now["rows"] = [dict(ROWERS[0],is_active=False),*ROWERS[1:]]; call("POST","/people/known",{})
 assert next(a for a in seen()["accounts"] if a["person"] == sky)["active"] is False and arrives("Sky Miller")["id"] == sky
 # An administrator learns about it, once and with what is left to do. Nobody else sees it, and it never changes anything.
-def left(by="cox"): return {t["title"]:t["ask"] for t in call("GET","/tasks",by=by)["tasks"] if t["key"].startswith("away:")}
+def left(by="cox"): return {t["title"]:t["ask"] for t in call("GET","/tasks",by=by)["tasks"] if t["key"].startswith("away:") and t["stays"]}
 assert list(left()) == ["Sky Miller"] and "switched off" in left()["Sky Miller"] and "If this person has left" in left()["Sky Miller"], left()
 assert not left("writer") and not left("visitor")
 call("POST","/knowledge/articles",dict(revision=0,status="published",title="How to rig a boat",markdown="Oars last.",steward=sky,cadence=90,links=[]))
