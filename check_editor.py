@@ -12,6 +12,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:chair",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("chair","administrator"),("Robin","editor"),("Altair","reviewer"))} |
     {"elsewhere":dict(tenant="other",token=login,role="editor")}))
+import amend
 import editing
 import mcp_server
 import nightly
@@ -133,6 +134,14 @@ shown = call("GET","/waiting/"+one); assert shown["may"] is True
 call("POST","/proposals/"+one,dict(outcome="accepted"),403,"Altair"); call("POST","/waiting/"+one,dict(outcome="accepted",seen=shown["seen"]))
 assert "dome-pc" in {i["name"] for i in call("GET","/inventory")["item"].values()} and "guide-pc" not in {i["name"] for i in call("GET","/inventory")["item"].values()}
 call("POST","/proposals/"+two,dict(outcome="accepted"),by="chair")
+# The same for another price of an asset that is saved already.
+box = next(a for a in call("GET","/owned",by="chair")["assets"] if a["name"] == "Guide box")
+later = amend.propose(connect,tenant,"Robin","key","asset",box["record"],box["revision"],amend.Asset(price="8150"),"The receipt says more","A receipt")["proposal"]
+asked = next(p for p in call("GET","/proposals")["open"] if p["id"] == later); assert not asked["rows"] and not asked["may"] and "8150" not in json.dumps(asked), asked
+assert "proposal:"+later not in {t["key"] for t in call("GET","/tasks")["tasks"]} and "proposal:"+later in {t["key"] for t in call("GET","/tasks",by="chair")["tasks"]}
+shown = call("GET","/waiting/"+later); assert shown["may"] is False and "8150" not in json.dumps(shown)
+call("POST","/proposals/"+later,dict(outcome="accepted"),403); call("POST","/waiting/"+later,dict(outcome="accepted",seen=shown["seen"]),403)
+call("POST","/proposals/"+later,dict(outcome="accepted"),by="chair")
 print("PASS an editor decides suggestions, but nothing with an asset, a contract, a price or a responsible person")
 
 # 5. Tasks that only an administrator can do are not in the list of an editor.

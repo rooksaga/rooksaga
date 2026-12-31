@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Vega="reviewer").items()}))
+import locations
 import proposals
 from api import app, connect
 from inventory import Change, change, snapshot
@@ -103,6 +104,11 @@ try:
     assert not proposals.priced(dict(kind="plain")) and not proposals.facts(dict(kind="plain")) and not proposals.overtaken(None,tenant,dict(kind="plain"))
     way(key,mast,"chair",["Robin","Vega"],[])
     assert call("GET","/inventory")["item"][mast]["reason"] == "Measure the wind"
+
+    # A kind may put its page first: after new locations the list of them opens, and then what stands there.
+    key = locations.propose(connect,tenant,"chair","Desk",[locations.Location(name="Hill",type="Site")],[locations.There(ci=mast,location="Hill")],"It stands there","The club evening")["proposal"]
+    made = call("POST","/waiting/"+key,dict(outcome="accepted",seen=call("GET","/waiting/"+key)["seen"]))
+    assert made["opens"] == [dict(page="Locations",id=None,name="Locations"),dict(page="Items",id=mast,name="Weather mast")], made
 finally:
     proposals.AFTER.remove(follow)
     for word in set(proposals.KINDS)-set(before):
