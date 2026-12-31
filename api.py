@@ -74,7 +74,6 @@ from own_report import register_own_report
 from talk import register_talk
 from purpose import register_purpose
 from planned import register_planned
-from restart import register_restart
 from redundancy import register_redundancy
 from door import register_door
 from personal import register_personal
@@ -176,7 +175,6 @@ register_own_report(app, identity, connect)
 register_talk(app, identity, connect)
 register_purpose(app, identity, connect)
 register_planned(app, identity, connect)
-register_restart(app, identity, connect)
 register_redundancy(app, identity, connect)
 register_incidents(app, identity, connect)
 extensions.register(app, identity, connect)

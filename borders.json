@@ -116,7 +116,6 @@
   "ranks",
   "redundancy",
   "rescue",
-  "restart",
   "rules",
   "said",
   "signins",
@@ -299,6 +298,6 @@
  },
  "names_app": {},
  "app_takes": {},
- "circle": 95,
- "hidden": 874
+ "circle": 94,
+ "hidden": 866
 }

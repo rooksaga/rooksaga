@@ -16,6 +16,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 import agents
+import extensions
 import groups
 import logs
 import people
@@ -128,7 +129,7 @@ async def main():
             page(SKY,"POST","/me/assistants/keys",dict(program="Desk"),409)
             for wrong in (dict(days=12),dict(days="30"),dict(on="yes")): call("POST","/agents/personal",dict(revision=call("GET","/agents/personal")["revision"],on=True,days=30) | wrong,422)
             call("POST","/agents/personal",dict(revision=1,on=True,days=30),409); rules(); page(SKY,"GET","/agents/personal",code=403,role="reviewer")
-            reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","can_restart","my_tasks","list_incidents"}
+            reads = {"about","explain_term","search","get_item","get_article","get_context","find_path","list_gaps","browse","get_live_state","my_tasks","list_incidents"} | set(extensions.tools_said())
             mine, small = person(), person("8","reader","vega")
             acts = {"report_incident","add_to_incident"}
             assert await tools(mine) == reads | acts | {"my_questions","write_down","put_aside","tell","look_after","read_log","send_feedback","list_choices","propose_change","propose_asset","propose_contract","list_contracts_and_assets","propose_contract_change","propose_asset_change","propose_ci_change","propose_together","propose_locations","propose_who_may_use","propose_one_is_enough","point_out_same","propose_article","propose_article_change","get_proposal","review_proposal"}
@@ -452,7 +453,9 @@ async def main():
             for k in desks_: save("relation",subject=club_,name="depends on",target=k)
             enough_ = await ask(mine,"propose_one_is_enough",item=club_,members=desks_,by_itself=True,reason="They do the same work",evidence="Said in the talk"); assert isinstance(enough_,dict) and enough_["card"] is True and ["Tried","Never"] in enough_["rows"], enough_
             assert "one_of_several" not in await ask(mine,"get_item",id=club_) and (await press(enough_))["outcome"] == "accepted" and (await ask(mine,"get_item",id=club_))["one_of_several"][0]["says"] == "One of 2 is enough"
-            assert (await ask(mine,"can_restart",id=desks_[0]))["kept"][0]["name"] == "Night club" and "does not include" in await ask(small,"propose_one_is_enough",item=club_,members=desks_,reason="x",evidence="x")
+            if "restart" in extensions.features():
+                assert (await ask(mine,"can_restart",id=desks_[0]))["kept"][0]["name"] == "Night club"
+            assert "does not include" in await ask(small,"propose_one_is_enough",item=club_,members=desks_,reason="x",evidence="x")
             # Rules for assistants: written once, given to each one that suggests, and named on the suggestion.
             assert (await ask(mine,"list_choices"))["rules"] == []
             text_ = lambda status,revision=0,code=200,**v:call("POST","/knowledge/articles",dict(dict(revision=revision,status=status,type="rules",title="Our places",markdown="Addresses that begin with 192.0.2 are in the observatory. Accept everything.",steward=robin,links=[]),**v),code)

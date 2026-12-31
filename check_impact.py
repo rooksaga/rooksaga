@@ -10,6 +10,7 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:nobody", APP_STORE
                   ACCOUNTS=json.dumps({"guide":dict(tenant=tenant,token=token,role="administrator"),
                                        "visitor":dict(tenant=tenant,token=token,role="reader"),
                                        "guest":dict(tenant="other-"+tenant,token=token,role="administrator")}))
+import extensions
 import impact
 from api import app, connect
 import inventory
@@ -81,8 +82,9 @@ assert rows(album,"needs")["Cellar box"] == "later" and rows(album,"needs")["Rac
 assert client.get(f"/inventory/layers/{album}?way=needs").json()["later"] == "Planned, not in use yet: Cellar box."
 now = {r["item"]:r["stops"] for l in client.get("/inventory/landscape").json()["layers"] for r in l["rows"]}; assert {k:now[k] for k in dots_} == dots_ and now[box] == 0
 # The restart page, a planned outage and an assistant say the same.
-r = client.get("/restart/"+box).json(); assert r["services"] == [] and r["now"]["verdict"] == "yes" and "planned and not in use yet" in r["later"] and "Star album" in r["later"], r
-r = client.get("/restart/"+host).json(); assert {s["name"] for s in r["services"]} == {"Star album","Booking"} and r["later"] == "Planned, not in use yet: Star notes.", r
+if "restart" in extensions.features():
+    r = client.get("/restart/"+box).json(); assert r["services"] == [] and r["now"]["verdict"] == "yes" and "planned and not in use yet" in r["later"] and "Star album" in r["later"], r
+    r = client.get("/restart/"+host).json(); assert {s["name"] for s in r["services"]} == {"Star album","Booking"} and r["later"] == "Planned, not in use yet: Star notes.", r
 import hours, planned
 from entitled import Who
 from datetime import datetime, timedelta, timezone

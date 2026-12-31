@@ -11,8 +11,8 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="administrator")}))
 import hours
 import planned
-import restart
 from api import app, connect
+from features import restart
 from inventory import resolve, snapshot
 
 client = TestClient(app)

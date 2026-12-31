@@ -91,7 +91,6 @@
 <script src="/talk.js"></script>
 <script src="/purpose.js"></script>
 <script src="/planned.js"></script>
-<script src="/restart.js"></script>
 <script src="/redundancy.js"></script>
 <script src="/incidents.js"></script>
 <!-- features -->
@@ -381,7 +380,7 @@ function place(next,focus){
  // Either the name of a view, or an area and a view, which may live in another area by now.
  const named=AREAS.includes(next)&&next!==view?(areaOf(view)?view:''):areaOf(next)?next:'',area=named?areaOf(named):AREAS.includes(next)?next:''
  if(!area&&next==='Backups')return {area:'Inventory',focus:'Backups'}
- if(!area)return {area:['You','Personal access','Connect','One decision','Restart','Wall'].includes(next)||featurePages.some(p=>!p.area&&p.name===next)?next:'Today',focus}
+ if(!area)return {area:['You','Personal access','Connect','One decision','Wall'].includes(next)||featurePages.some(p=>!p.area&&p.name===next)?next:'Today',focus}
  const more=typeof focus==='object'&&focus||{}
  if(area==='Inventory')return {area,focus:named||view||'Items'}
  if(area==='Map'||area==='Knowledge')return {area,focus:named?{...more,page:named}:focus}
@@ -480,7 +479,6 @@ function show(next,focus,filter){
  if(tab==='Personal access')return personalAccess(add(main,'div'))
  if(tab==='Connect')return allowAssistant(add(main,'div'))
  if(tab==='One decision')return oneDecision(add(main,'div'),focus)
- if(tab==='Restart')return restartView(add(main,'div'),focus)
  if(sub==='Incidents')return incidentsView(add(main,'div'),focus)
  if(sub==='My tasks')return tasksView(add(main,'div'),'',focus?.one?{one:true}:{})
  if(tab==='Inventory')return inventoryView(focus||'Items','',filter)
@@ -1515,7 +1513,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
   if(admin)button(bar,'Change',()=>panel.open(),opens?'':'primary')
   else feedbackButton(bar,'item',id,o.revision,{text:'Ask for help',only:'question'})
   if(life(o)!=='retired'&&reportable(d,o)&&!visiting())button(bar,'It does not work',()=>show('Incidents',{report:id}))
-  if(life(o)!=='retired'&&restartable(d,o))button(bar,'Can I restart it?',()=>show('Restart',id))
+  drawAt('ci-buttons',bar,d,id)
   // One main button. What is needed now and then stands behind the last one.
   const more=add(head,'div','','tools'),rest_=button(bar,'More',()=>{more.hidden=!more.hidden;rest_.setAttribute('aria-expanded',String(!more.hidden))});more.hidden=true;rest_.setAttribute('aria-expanded','false')
   const onMap=()=>show('Graph',{key:'item:'+id});if(life(o)==='retired')button(more,'Show on the map',onMap)
