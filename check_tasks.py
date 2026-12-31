@@ -253,6 +253,26 @@ with patch.dict(os.environ,ACCOUNTS=json.dumps(accounts)):
 assert mine("chair")["sign-ins"]["count"] == 1 and "sign-ins" not in mine("Vega")
 assert not any("robin" in json.dumps(t).lower() for t in mine("chair").values())
 last(None)
+
+# A part that breaks in the middle of its work on the database is named, nothing half of it stays, and all the rest is there.
+import tasks
+whole = call("chair","GET","/tasks")
+assert whole["missing"] == [] and "sign-ins" in {t["key"] for t in whole["tasks"]}
+def half(db, *_):
+    yield dict(key="mail:half",version="1",title="Half a secret",ask="",since=now,item="",contract="",party=None,source="x")
+    db.execute("SELECT secret FROM no_such_table")
+def gone(*_):
+    raise KeyError("a secret name")
+with patch("subscribed.waiting",half), patch("known_accounts.away",gone), patch.object(tasks.log,"warning") as warned:
+    rest = call("chair","GET","/tasks")
+    assert rest["missing"] == ["Mail domains","Sign-ins"], rest["missing"]
+    assert [t["key"] for t in rest["tasks"]] == [t["key"] for t in whole["tasks"] if t["key"] != "sign-ins"] and "Half a secret" not in json.dumps(rest)
+    assert [c.args[0] % c.args[1:] for c in warned.call_args_list][:2] == [f"The tasks of the part “{n}” could not be read: {e}" for n,e in (("Mail domains","UndefinedTable"),("Sign-ins","KeyError"))]
+    # A task that is only not readable now is not called done, and the first page says it too.
+    held = dict(key="sign-ins",version="1",action="later",until=(today+timedelta(days=7)).isoformat())
+    assert "may still be open" in post("/tasks",held,409)["detail"]
+    assert call("chair","GET","/overview")["for_you"]["missing"] == ["Mail domains","Sign-ins"]
+assert call("chair","GET","/tasks") == whole
 with connect() as db:
     assert db.execute("SELECT count(*) AS n FROM task_event WHERE tenant=%s",(tenant,)).fetchone()["n"] == 7
 print("PASS tasks reach the closest responsible person, say why, and disappear with their reason")

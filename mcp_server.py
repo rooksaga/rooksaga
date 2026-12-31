@@ -323,13 +323,13 @@ def build(connect):
             return incidents.step(connect,c.tenant,user,UUID(agent_read.identifier(id,True)),s,"" if agent else c.program or "an assistant",agent)
         return await suggest(ctx,"add_to_incident",id[:64],work)
 
-    @tool("my_tasks","What waits for your person","The open tasks of the person you help, the most urgent first. You cannot do them. Give your person the link in page: they sign in and decide there.")
+    @tool("my_tasks","What waits for your person","The open tasks of the person you help, the most urgent first. If missing names something, that part could not be read just now: say so, and never that nothing waits. You cannot do them. Give your person the link in page: they sign in and decide there.")
     async def my_tasks(ctx:Context) -> dict:
         def work(db, c):
             import tasks
-            found, me = tasks.waiting(db,person(c))
+            found, me, missing = tasks.waiting(db,person(c))
             mine = [t for t in found if t["mine"]]
-            return dict(note=agent_read.NOTE,known=bool(me),open=len(mine),page=proposals.link("tasks"),
+            return dict(note=agent_read.NOTE,known=bool(me),open=len(mine),missing=missing,page=proposals.link("tasks"),
                         tasks=[{k:t.get(k) for k in ("kind","title","ask","why","since","overdue","later","shared","taken_name")} for t in mine[:50]])
         return await run(ctx,"my_tasks","",work)
 

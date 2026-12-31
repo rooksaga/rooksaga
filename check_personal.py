@@ -190,7 +190,7 @@ async def main():
             # The own tasks, found by the account of the web sign-in, and only those of this person.
             due = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Mirror care",markdown="Wipe it.",steward=sky,links=[],cadence=30))
             with patch("articles.may_be_steward",lambda e:True):
-                told = await ask(mine,"my_tasks"); assert told["known"] and all(set(t) <= {"kind","title","ask","why","since","overdue","later","shared","taken_name"} for t in told["tasks"])
+                told = await ask(mine,"my_tasks"); assert told["known"] and told["missing"] == [] and all(set(t) <= {"kind","title","ask","why","since","overdue","later","shared","taken_name"} for t in told["tasks"])
             seen_on_page = [t["title"] for t in page(SKY,"GET","/tasks")["tasks"] if t["mine"]]
             assert [t["title"] for t in told["tasks"]] == seen_on_page and not (await ask(small,"my_tasks"))["known"]
 

@@ -11,6 +11,8 @@ async function countTasks(list){
 // What a person has begun is never redrawn. Then a line offers the new list.
 // What features add, each from its own script. A kind of task: {id,name,row(row,t,act)}, its name and what stands in the row of its task.
 const taskKinds=[]
+// A part that could not be read is named. Without that, its tasks would look as if they were done.
+function incomplete(box,names){if(names?.length)return add(box,'p','Not everything could be read just now. Missing here: '+names.join(', ')+'.','tag')}
 const freshTasks={root:null,seen:'',draw:null,left:0,asking:false,answering:0}
 addEventListener('input',e=>{const r=freshTasks.root;if(r?.contains(e.target))r.dataset.begun='1'},true)
 async function tasksAgain(){
@@ -19,10 +21,10 @@ async function tasksAgain(){
  if(!f.root?.isConnected)return countTasks()
  f.asking=true
  try{
-  const drawn=f.draw,now=(await api('/tasks')).tasks,root=f.root
+  const drawn=f.draw,{tasks:now,missing}=await api('/tasks'),root=f.root
   // An answer that is on its way says itself what became of it. A new list now would take that away.
   // The same for a list that was asked for before the answer and arrives after it: the page is newer than that list.
-  if(!root?.isConnected||f.answering||f.draw!==drawn||JSON.stringify(now)===f.seen)return
+  if(!root?.isConnected||f.answering||f.draw!==drawn||JSON.stringify([now,missing])===f.seen)return
   countTasks(now)
   if(!root.dataset.begun&&!document.querySelector('dialog[open]')){const at=scrollY;await f.draw();scrollTo(0,at);return}
   if(!root.querySelector('.newer')){const line=document.createElement('p');line.className='newer tag';root.prepend(line);line.append('The list changed meanwhile. ');button(line,'Show the new list',()=>f.draw(),'quiet')}
@@ -54,7 +56,7 @@ async function tasksView(root,note='',choice={}){
  if(!root.isConnected)return
  countTasks(d.tasks)
  const again=(text,next=choice)=>{root.replaceChildren();return tasksView(root,text,next)}
- delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify(d.tasks),draw:()=>again('')})
+ delete root.dataset.begun;Object.assign(freshTasks,{root,seen:JSON.stringify([d.tasks,d.missing]),draw:()=>again('')})
  const day=t=>measure.day(t)
  const names={incident:'Incidents',source:'Connected tools',backup:'Backup of Rooksaga',question:'Questions',care:'Will you look after it',lesson:'Rooksaga library',copied:'Backups',...Object.fromEntries(taskKinds.map(k=>[k.id,k.name])),mail:'Mail domains',lookup:'Updates of devices',approve:'Drafts',owned:'Assets and contracts',feedback:'Feedback',proposal:'Proposals',review:'Articles to check',finding:'From your tools',connection:'Relationships',missing:'No longer returned',state:'Look again',identity:'Duplicates','sign-in':'Sign-ins'}
  const own=d.tasks.filter(t=>t.mine),pool=choice.everyone?d.tasks:own
@@ -63,6 +65,7 @@ async function tasksView(root,note='',choice={}){
  // Questions are answered in a form of their own on this page.
  const shown=now.filter(t=>t.kind!=='question'&&(!choice.kind||t.kind===choice.kind))
  if(!d.person)add(body,'p',d.manager?'Your sign-in is not connected to a user record yet, so you see only what administrators get.':'Your sign-in is not connected to a user record yet. An administrator does this on the People page. Until then no task can reach you.','guidance')
+ incomplete(body,d.missing)
  const tools=add(body,'div','','tools')
  if(shown.length>1)button(tools,'One after another',()=>again('',{one:true}))
  if(kinds.length>1){
@@ -78,7 +81,7 @@ async function tasksView(root,note='',choice={}){
   box.onchange=()=>again('',{everyone:box.checked})
  }
  questionsBox(add(body,'section'),text=>{message.textContent=text;return countTasks()})
- if(!shown.length)add(body,'p',later.length||now.some(t=>t.kind==='question')?'Nothing else waits for you right now.':'Nothing waits for you.')
+ if(!shown.length)add(body,'p',later.length||d.missing.length||now.some(t=>t.kind==='question')?'Nothing else waits for you right now.':'Nothing waits for you.')
  if(shown.length&&!d.can_write)add(body,'p','Your role can read. You can look at each task, but someone else has to save the decision.')
 
  function card(box,t){
@@ -214,7 +217,8 @@ async function tasksView(root,note='',choice={}){
   const steps=now.filter(t=>t.kind!=='question').flatMap(t=>t.cards?t.cards.map(c=>[t.key+'|'+c.id,{...t,cards:[c],title:c.question.replace(/ Is that right\?$/,'')}]):[[t.key,t]])
   const past=choice.past||[],left=steps.filter(([k])=>!past.includes(k)),asked=now.some(t=>t.kind==='question'),heading=$('main>h1')
   body.replaceChildren();body.className='oneway';for(const x of document.querySelectorAll('main>.about,main>.pages,main>.sides'))x.remove()
-  if(heading)heading.textContent=left.length?left.length===1?'The last one':left.length+' to go':past.length&&steps.length?'That was the last one':asked?'Some questions for you':'Nothing waits for you'
+  if(heading)heading.textContent=left.length?left.length===1?'The last one':left.length+' to go':past.length&&steps.length?'That was the last one':asked?'Some questions for you':d.missing.length?'Nothing else waits for you':'Nothing waits for you'
+  incomplete(body,d.missing)
   if(choice.saved)savedLine(add(body,'article'),choice.saved.text,choice.saved.answers,text=>again(text,{...choice,saved:null}),choice.saved.made)
   if(left.length){
    const [key,t]=left[0];card(body,t)

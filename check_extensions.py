@@ -76,11 +76,15 @@ from api import app
 import tasks
 given = [dict(key=key,version=1,title=title,ask="Look up.",since=date(2026,12,23),item=None) for key,title in (("comet:one","Comet seen"),("tail:one","Secret tail"))]
 comet = type("",(),dict(waiting=staticmethod(lambda db,tenant,state:given)))
-with patch.object(extensions,"having",lambda point:[("comet",comet)] if point == "tasks" else []), patch.object(tasks.log,"warning") as warned:
+with patch.object(extensions,"having",lambda point:[("comet",comet)] if point == "tasks" else []), patch.object(extensions,"manifests",lambda:dict(comet=GOOD)), patch.object(tasks.log,"warning") as warned:
     r = TestClient(app).get("/tasks",auth=("guide",login))
 assert r.status_code == 200, r.text[:300]
 assert [(t["key"],t["kind"],t["title"]) for t in r.json()["tasks"] if t["kind"] == "comet"] == [("comet:one","comet","Comet seen")]
 assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["A task of the feature comet is left out: its key does not begin with that name."]
+# One that breaks is named under the name that people know, and the page goes on.
+with patch.object(extensions,"having",lambda point:[("comet",type("",(),dict(waiting=staticmethod(lambda db,*_:db.execute("SELECT secret FROM no_such_table")))))] if point == "tasks" else []), patch.object(extensions,"manifests",lambda:dict(comet=GOOD)), patch.object(tasks.log,"warning") as warned:
+    r = TestClient(app).get("/tasks",auth=("guide",login))
+assert r.status_code == 200 and r.json()["missing"] == [GOOD["name"]] and warned.call_args.args[1:] == (GOOD["name"],"UndefinedTable")
 # A task from before the feature had its folder keeps its name, and says itself where it belongs.
 given = [dict(key="same:sky",version=1,kind="identity",title="Two skies?",ask="Look up.",why="Nobody owns the sky",count=2,page="Identity review",administrators=True)]
 for old,seen in ((["same:sky"],1),([],0)):
