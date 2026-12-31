@@ -73,6 +73,16 @@ with patch.object(extensions,"having",lambda point:[("comet",comet)] if point ==
 assert r.status_code == 200, r.text[:300]
 assert [(t["key"],t["kind"],t["title"]) for t in r.json()["tasks"] if t["kind"] == "comet"] == [("comet:one","comet","Comet seen")]
 assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["A task of the feature comet is left out: its key does not begin with that name."]
+# One that breaks in the middle of its work on the database is left out of the answer about a CI. The next one still finds the database usable.
+from clock import connect
+def spoiled(db, *_):
+    db.execute("SELECT secret FROM no_such_table")
+def fine(db, *_):
+    return db.execute("SELECT 7 AS n").fetchone()["n"]
+two = [("comet",type("",(),dict(for_assistant=staticmethod(spoiled),counts=staticmethod(spoiled)))),("tail",type("",(),dict(for_assistant=staticmethod(fine),counts=staticmethod(fine))))]
+with patch.object(extensions,"having",lambda point:two), patch.object(extensions.log,"warning") as warned, connect() as db:
+    assert extensions.ask("assistant",db,tenant,{},"x") == {"tail":7} == extensions.ask("map",db,tenant)
+assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == [f"Feature comet failed at {point}: UndefinedTable" for point in ("assistant","map")]
 # What is really there keeps the contract.
 for key in ("alerts","outages"):
     assert key in extensions.features() or not Path("features",key,"manifest.json").exists()

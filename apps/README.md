@@ -11,8 +11,9 @@ apps/domedesk/
   manifest.json    what the app is and what it can do
 ```
 
-More files may lie beside them, such as a data file or a second module. A folder here with a manifest is an app. To ship it,
-allow every file in `.dockerignore` (one `!apps/domedesk/...` line each). An app with `discovery` is a source of the inventory by itself.
+More files may lie beside them, such as a data file or a second module. A folder here with a manifest is an app. No other
+file of the program names it. `.py` and `.json` files reach the image, everything else is left out, so a key that lies there by mistake never does.
+An app with `discovery` is a source of the inventory by itself.
 
 The start of the program fails with a sentence if the manifest breaks a rule or a promised function is missing.
 
