@@ -176,7 +176,6 @@ def worker(connect):
         stop = threading.Event()
 
         def loop():
-            import alerts
             import applications
             import catalogue
             import clock
@@ -200,7 +199,6 @@ def worker(connect):
                     tick(connect)
                     ends.tick(connect)
                     used.tick(connect)
-                    alerts.tick(connect)
                     extensions.tick(connect)
                     public_names.tick(connect)
                     containers.tick(connect)

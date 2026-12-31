@@ -81,7 +81,6 @@ from purpose import register_purpose
 from planned import register_planned
 from restart import register_restart
 from redundancy import register_redundancy
-from alerts import register_alerts
 from door import register_door
 from personal import register_personal
 from connecting import OPEN, register_connecting
@@ -191,7 +190,6 @@ register_restart(app, identity, connect)
 register_redundancy(app, identity, connect)
 register_incidents(app, identity, connect)
 extensions.register(app, identity, connect)
-register_alerts(app, identity, connect)
 register_door(app)
 register_personal(app, identity, connect)
 register_connecting(app, identity, connect)

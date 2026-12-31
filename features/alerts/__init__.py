@@ -3,7 +3,7 @@
 Such an alert is shown as expected (hours.py, live.py). Here it becomes one task: enter the times in that tool. Nobody may be
 looking at night, so the tools are asked from time to time, but only about what rests right now. The answer itself is not kept,
 only that the tool did not fit the plan. A planned outage happens once and leads to no task. Nothing is ever changed in a tool."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import logging
 import os
 import time
@@ -121,7 +121,7 @@ def waiting(db, tenant, state):
         others = [state["item"][k]["name"] for k in r["along"] if k != key and k in state["item"]]
         ask = f"{title} does not know that it runs on demand. Stop the alert for “no answer” there." if times == week.ON_DEMAND else \
             f"{title} does not know that it rests, and raises an alert each time. Enter a maintenance there for the time outside of: {times}."
-        result.append(dict(key=f"alerts:{provider}:{connection}:{key}",item=key,name=state["item"][key]["name"],since=clock.day_of(r["recorded_at"]),
+        result.append(dict(key=f"alerts:{provider}:{connection}:{key}",version=1,item=key,title=state["item"][key]["name"],since=clock.day_of(r["recorded_at"]),
                            ask=ask+(" The same for "+", ".join(others[:5])+(f" and {len(others)-5} more" if len(others) > 5 else "")+"." if others else "")+
                                " This task goes away by itself when the tool knows it."))
     return result
@@ -132,7 +132,7 @@ class Leave(BaseModel):
     key: str = Field(min_length=1,max_length=300)
 
 
-def register_alerts(app, identity, connect):
+def register(app, identity, connect):
     import people
     import tasks
 

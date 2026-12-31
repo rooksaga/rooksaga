@@ -4,6 +4,7 @@ Only what people did with a task is stored. A task alone gives no right (duties.
 closest recorded responsibility wins. Without one, the rules in assign.py say who it is, or the administrators get it."""
 from datetime import date, timedelta
 from hashlib import sha256
+import logging
 from typing import Literal
 from uuid import UUID
 
@@ -11,7 +12,6 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import alerts
 import applications
 import assign
 import cards
@@ -26,6 +26,7 @@ import owned
 import backups
 import offerings
 import editing
+import extensions
 import handover
 import lessons
 import libraries
@@ -46,6 +47,7 @@ from rights import full, manager
 from inventory import parents, resolve, retired, snapshot
 from providers import LABELS
 
+log = logging.getLogger("rooksaga.tasks")
 UNOPENED = timedelta(days=14)
 NOBODY = "Nobody is recorded for this"
 MANY = {"owner":"owners","support":"support teams","steward":"stewards"}
@@ -396,9 +398,14 @@ def found(db, tenant, user):
         party, why = finder.facts(item) if item else (None,"Nobody said which CI holds the backups")
         task(key,version,"copied",title,ask,clock.day_of(since),party,why,overdue=True,page="Backups")
 
-    for a in alerts.waiting(db,tenant,state):
-        party, why = finder.facts(a["item"])
-        task(a["key"],1,"alerts",a["name"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])),item=a["item"])
+    for feature,rows in extensions.ask("tasks",db,tenant,state).items():
+        for a in rows:
+            # So no feature can take over the task of somebody else, with what was done to it.
+            if not a["key"].startswith(feature+":"):
+                log.warning("A task of the feature %s is left out: its key does not begin with that name.",feature)
+                continue
+            party, why = finder.facts(a["item"]) if a["item"] else (None,NOBODY)
+            task(a["key"],a["version"],feature,a["title"],a["ask"],a["since"],party,why,len(finder.affected(a["item"])) if a["item"] else 0,item=a["item"])
 
     for m in subscribed.waiting(db,tenant,state):
         party, why = (m["party"],finder.name(m["party"])+" is responsible for its contract") if members(entries,m["party"]) else finder.facts(m["item"]) if m["item"] else (None,"Nobody is recorded as responsible")

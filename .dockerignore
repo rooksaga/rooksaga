@@ -101,7 +101,6 @@
 !054.sql
 !planned.py
 !restart.py
-!alerts.py
 !clock.py
 !public_names.py
 !applications.py
@@ -362,6 +361,9 @@
 !first_provider.py
 !extensions.py
 !features/__init__.py
+!features/alerts/__init__.py
+!features/alerts/manifest.json
+!features/alerts/page.js
 !features/outages/__init__.py
 !features/outages/manifest.json
 !features/outages/page.js
