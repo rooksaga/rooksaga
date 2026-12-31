@@ -19,8 +19,8 @@ import proposals
 import together
 from agents import Caller
 from api import app, connect
-from auth import Principal
-from integrations import full, manager
+from rights import Principal
+from rights import full, manager
 
 client = TestClient(app)
 

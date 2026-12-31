@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 
 import dots
 from attributes import gate
-from integrations import manager
+from rights import manager
 
 log = logging.getLogger("rooksaga.own_report")
 TITLE, PREFIX = "The computer itself", "rkr_"

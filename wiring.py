@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 import findings
 from discovery import digest
 from reconcile import LINK_ONLY, candidates, steady
+import appstate
+from rights import manager
 
 # Only machines and network devices can sit on a port. A website or a service with the same address does not.
 ON_A_PORT = {"Compute", "Network"}
@@ -180,7 +182,6 @@ class Devices(BaseModel):
 
 def register_wiring(app, identity, connect):
     from inventory import Change, change, chosen as named, preview, require, snapshot
-    from integrations import current, manager
     from providers import APPS
 
     @app.post("/inventory/apply-connections")
@@ -190,7 +191,7 @@ def register_wiring(app, identity, connect):
             raise HTTPException(403,"Administrator required")
         require(c.provider in APPS and c.reason.strip(),"Say how you know this.")
         with connect() as db:
-            state, config = snapshot(db,user.tenant), current(db,user.tenant,c.provider)
+            state, config = snapshot(db,user.tenant), appstate.current(db,user.tenant,c.provider)
         result = preview(state,config,c.provider,named(c.provider,c.connection))
         found = {p["id"]:p for p in result["refused" if c.action == "ask again" else "placements"]}
         if not set(c.chosen) <= set(found):
@@ -198,7 +199,7 @@ def register_wiring(app, identity, connect):
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,c.provider))
-            if snapshot(db,user.tenant)["revision"] != state["revision"] or current(db,user.tenant,c.provider)["revision"] != config["revision"]:
+            if snapshot(db,user.tenant)["revision"] != state["revision"] or appstate.current(db,user.tenant,c.provider)["revision"] != config["revision"]:
                 raise HTTPException(409,"Inventory or connection changed. Preview again.")
 
             def save(p, target, **more):
@@ -229,7 +230,7 @@ def register_wiring(app, identity, connect):
             raise HTTPException(403,"Administrator required")
         require(c.provider == "unifi" and c.reason.strip(),"Say how you know this.")
         with connect() as db:
-            state, config = snapshot(db,user.tenant), current(db,user.tenant,c.provider)
+            state, config = snapshot(db,user.tenant), appstate.current(db,user.tenant,c.provider)
         got, connection = [], named(c.provider,c.connection)
         free = {o["id"] for o in preview(state,config,c.provider,connection,got).get("wired",{}).get("others",[]) if not o["unclear"]}
         asked, index, seen = [i for d in c.devices for i in d.ids], index_inventory(state), set()
@@ -246,7 +247,7 @@ def register_wiring(app, identity, connect):
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,c.provider))
-            if snapshot(db,user.tenant)["revision"] != state["revision"] or current(db,user.tenant,c.provider)["revision"] != config["revision"]:
+            if snapshot(db,user.tenant)["revision"] != state["revision"] or appstate.current(db,user.tenant,c.provider)["revision"] != config["revision"]:
                 raise HTTPException(409,"Inventory or connection changed. Preview again.")
             reason, made = c.reason.strip(), []
             for d in c.devices:

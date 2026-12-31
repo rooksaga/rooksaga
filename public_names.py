@@ -18,9 +18,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import dots
 from apps import publicnames
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from inventory import lifecycle, snapshot
-from websites import host
+from attributes import host
 
 log = logging.getLogger("rooksaga.public_names")
 APP, FRESH, AGAIN, MOST = "publicnames", timedelta(hours=23), timedelta(hours=3), 200

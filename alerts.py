@@ -16,6 +16,8 @@ import dots
 import hours
 import live
 import planned
+import week
+from rights import role
 
 log = logging.getLogger("rooksaga.alerts")
 EVERY = 1800      # Seconds between two looks.
@@ -117,7 +119,7 @@ def waiting(db, tenant, state):
             continue
         title, times = titles[provider,connection], hours.plan_of(state["item"][key])
         others = [state["item"][k]["name"] for k in r["along"] if k != key and k in state["item"]]
-        ask = f"{title} does not know that it runs on demand. Stop the alert for “no answer” there." if times == hours.ON_DEMAND else \
+        ask = f"{title} does not know that it runs on demand. Stop the alert for “no answer” there." if times == week.ON_DEMAND else \
             f"{title} does not know that it rests, and raises an alert each time. Enter a maintenance there for the time outside of: {times}."
         result.append(dict(key=f"alerts:{provider}:{connection}:{key}",item=key,name=state["item"][key]["name"],since=clock.day_of(r["recorded_at"]),
                            ask=ask+(" The same for "+", ".join(others[:5])+(f" and {len(others)-5} more" if len(others) > 5 else "")+"." if others else "")+
@@ -131,7 +133,6 @@ class Leave(BaseModel):
 
 
 def register_alerts(app, identity, connect):
-    from auth import role
     import people
     import tasks
 

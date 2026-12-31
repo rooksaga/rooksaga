@@ -15,6 +15,7 @@ import live
 import planned
 from api import app, connect
 from inventory import lifecycle, resolve, snapshot
+import week
 
 client = TestClient(app)
 now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -98,7 +99,7 @@ call("POST",f"/planned/{one['record']}/stop",dict(revision=2),409); call("POST",
 assert [w["state"] for w in call("GET","/planned/item/"+vault,by="visitor")["windows"]] == ["over"] and [w["state"] for w in call("GET","/planned/item/"+store)["windows"]] == ["called off"]
 
 # A maintenance window is a permission. All that need the thing have to agree, it warns and forbids nothing, and it changes no state.
-begin = (now+timedelta(days=2)).replace(hour=2,minute=0,second=0); day = hours.DAYS[begin.weekday()]; o = lambda h:(begin+timedelta(hours=h)-now)/timedelta(hours=1)
+begin = (now+timedelta(days=2)).replace(hour=2,minute=0,second=0); day = week.DAYS[begin.weekday()]; o = lambda h:(begin+timedelta(hours=h)-now)/timedelta(hours=1)
 look = lambda a,b,ref=store:call("POST","/planned/look",dict(starts=at(a),ends=at(b),items=[ref]))["allowed"]
 assert look(2,3) is None; save("item",422,name="x",category="Host",fields=dict(maintenance_window="at night"))
 save("item",ref=vault,name="Copy vault",category="Virtual machine",fields=dict(maintenance_window=f"{day} 02:00-06:00 (UTC)")); save("item",ref=album,name="Album",category="Business service",fields=dict(maintenance_window=f"{day} 04:00-08:00 (UTC)"))

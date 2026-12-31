@@ -109,7 +109,7 @@ post("/collections",dict(source="Garden",batch="1",rows=[dict(service_id="1",nam
 target=client.get("/observations").json()[0]["id"]
 review=dict(answer="Ask the bird club",proposal="Bird club",confirmed=True)
 decision=post(f"/observations/{target}/reviews",review)["id"]
-with patch("articles.current",return_value=dict(enabled=True,revision=7,settings={"model":"club/birds"})),patch("articles.openrouter.ready",return_value=True),patch("articles.openrouter.generate",return_value="## Review") as ai:
+with patch("textmodel.current",return_value=dict(enabled=True,revision=7,settings={"model":"club/birds"})),patch("apps.openrouter.ready",return_value=True),patch("apps.openrouter.generate",return_value="## Review") as ai:
     route="/knowledge/proposal"
     initial=post(route,{"decision_id":decision})
     assert not ai.called

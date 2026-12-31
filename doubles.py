@@ -11,7 +11,7 @@ import attributes
 import leaving
 import owned
 import redundancy
-from integrations import manager
+from rights import manager
 from inventory import RELATION_LABELS, Change, change, parents, retired, snapshot, write
 from reconcile import KNOWN, LINK_ONLY, index_inventory
 

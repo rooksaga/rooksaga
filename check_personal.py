@@ -21,7 +21,7 @@ import logs
 import people
 import personal
 from api import app, connect, identity
-from auth import Principal
+from rights import Principal
 
 web = TestClient(app)
 HOME, ISSUER = "https://login.example.org/application/o/web/", "https://login.example.org/application/o/agents/"

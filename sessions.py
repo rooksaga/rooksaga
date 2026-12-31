@@ -13,8 +13,8 @@ from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import Principal
-from integrations import manager
+from rights import Principal
+from rights import manager
 
 COOKIE = "__Host-rooksaga-session"
 

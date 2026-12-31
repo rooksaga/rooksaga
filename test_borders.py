@@ -14,6 +14,8 @@ HERE = Path(__file__).parent
 LIST = HERE/"borders.json"
 # What an app may use from its own folder of apps, beside its own files.
 SHARED = ("kit","saved","web")
+# What everybody may ask and what asks nobody but each other. Whatever stands here can never be part of a circle.
+BOTTOM = {"apps.kit","attributes","clock","rights","vault","week"}
 
 
 def files(root=HERE):
@@ -147,6 +149,12 @@ class Borders(unittest.TestCase):
     def test_the_list_only_holds_what_is_true(self):
         if over := done(self.now,self.old):
             self.fail("\n".join(["","This is done. Run “python3 test_borders.py write” to take it off the list.",*over]))
+
+    def test_the_bottom_asks_nobody(self):
+        known = files()
+        for name in sorted(BOTTOM):
+            others = {nearest(target,known) for target,_ in imported(name,known[name],ast.parse(known[name].read_text(encoding="utf-8")))}
+            self.assertEqual(sorted(others-BOTTOM-{""}),[],f"{name} stands at the bottom and needs something above it.")
 
     def test_every_file_of_the_core_is_there(self):
         self.assertEqual([n for n in self.old["core"] if n not in files()],[])

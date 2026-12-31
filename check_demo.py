@@ -14,6 +14,7 @@ os.environ.pop("ACCOUNTS",None)
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from rights import Principal
 
 said = io.StringIO()
 with redirect_stdout(said):
@@ -21,7 +22,7 @@ with redirect_stdout(said):
 import clock
 import emergency
 import rescue
-from auth import Principal, install_auth
+from auth import install_auth
 
 SITE, H, SAYS = "https://club.example.org", {"X-Rooksaga":"1"}, "This is a demo."
 

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from apps import ansible
 from apps.ansible import roles
-from integrations import current
+from appstate import current
 from inventory import retired, snapshot
 
 SHOULD, DAY = "planned_version", timedelta(days=1)

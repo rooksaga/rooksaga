@@ -18,9 +18,11 @@ import containers
 import mentions
 import public_names
 import signins
-from apps import appversions, openrouter
-from integrations import current, manager
+from apps import appversions
+from appstate import current
+from rights import manager
 import starter
+import textmodel
 import versions
 import websites
 from inventory import Care, Change, change, parents, retired, snapshot
@@ -519,7 +521,7 @@ def register_applications(app, identity, connect):
             raise HTTPException(409,"No language model is connected. Say yourself what it is there for.")
         meter = Meter(connect,user,"purpose")
         try:
-            found = purpose.usable(openrouter.generate(model["settings"],purpose.question([w.software]),limit=900,meter=meter),[w.software])["products"]
+            found = purpose.usable(textmodel.generate(model["settings"],purpose.question([w.software]),limit=900,meter=meter),[w.software])["products"]
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no useful answer. Say yourself what it is there for.")) from None
         p = found[0] if found else dict(service="",new="",purpose="")

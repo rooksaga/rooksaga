@@ -11,7 +11,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from discovery import digest
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from providers import LABELS
 from reconcile import signals
 

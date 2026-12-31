@@ -12,7 +12,8 @@ from psycopg.types.json import Jsonb
 import websites
 import runs
 from providers import APPS, connections
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from reconcile import STATE
 
 DONE = "Decided, or no longer reported"

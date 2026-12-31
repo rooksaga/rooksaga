@@ -30,7 +30,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import role
+from rights import role
 import personal
 import vault
 

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import impact
 import hours
-from integrations import manager
+from rights import manager
 
 KIND, MOST, SHOWN = "redundancy", 10, 3
 FIELDS = ("members","enough","by_itself","article","tried")

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 people = {n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Altair="reader").items()}
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(people))
-import talk
+import textmodel
 from api import app, connect
 from apps import openrouter
 
@@ -41,7 +41,7 @@ save("item",name="Kettle host",category="Host",fields=dict(address="192.0.2.9"))
 call("POST","/graph/records",dict(type="relationship",name="accountable for",source="directory:"+robin,target="item:"+gallery,evidence="Agreed",authority="Club",origin="declared"))
 key = call("POST","/interview",dict(item=gallery,text="What happens to pictures of the North camera during a restart?",why="Kim says to wait until dawn",parts=[new,old],request=str(uuid4())))["question"]
 path = f"/interview/{key}/think"
-off = talk.current
+off = textmodel.current
 ready = dict(enabled=True,settings=dict(model="club/moon"),revision=3)
 script, sent = [], []
 
@@ -68,7 +68,7 @@ before = [0]
 first = ("","They keep pictures locally. Robin tried it with the north camera at 192.0.2.9, mail robin@example.org, password is owl7")
 # Without a model the form works alone, and the page does not offer it.
 assert call("GET","/questions",by="Robin")["ai"] is False and "by yourself" in call("POST",path,dict(turns=[dict(said="x")]),409,"Robin")["detail"]
-with patch.object(talk,"current",lambda db,t,k:ready), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
+with patch.object(textmodel,"current",lambda db,t,k:ready), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
     assert call("GET","/questions",by="Robin")["ai"] is True
     script.append(dict(understood="Pictures stay on [A].",true_for=["A"],not_for=[],unclear=["B"],ask="Which cameras did you test? "))
     r = think([first])

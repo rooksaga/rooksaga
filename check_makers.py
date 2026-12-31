@@ -13,7 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 import attributes
 import dots
-import integrations
+import appstate
 from api import app, connect
 from apps import proxmox, unifi
 
@@ -61,7 +61,7 @@ class Tool:
         return [row(1,maker="HP Inc.",processor="Fast 9"),row(2,processor="Quick 5-1200H",card_maker="Ubiquiti Inc",serial="S-77")], {}
 
 
-with patch.object(integrations,"REGISTRY",dict(plan=Tool())), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+with patch.object(appstate,"REGISTRY",dict(plan=Tool())), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)):
     assert dots.refresh(connect,tenant)
     facts = {f["attribute"]:f for f in call("GET","/inventory/dots/"+box)["facts"]}
     assert facts["card_maker"]["value"] == "Ubiquiti" and facts["card_maker"]["said"] == "Ubiquiti Inc" and facts["processor"]["value"] == "Quick 5-1200H"

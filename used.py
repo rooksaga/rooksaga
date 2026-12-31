@@ -11,7 +11,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import owned
-from integrations import manager
+import textmodel
+from rights import manager
 
 # Less than a week says nothing about a month.
 ENOUGH = 7
@@ -87,7 +88,7 @@ class Usage:
         if self.own is None:
             from usage import report, window
             start, end, since, until = window(None,None,datetime.now(timezone.utc))
-            told = report(self.db,self.tenant,since,until,integration="openrouter")
+            told = report(self.db,self.tenant,since,until,integration=textmodel.key())
             rows = [dict(amount=m["amount"],currency=m["currency"],state=m["charge_state"]) for m in told["money"]]
             days, whole = (end-start).days+1, calendar.monthrange(end.year,end.month)[1]
             guess = [dict(amount=str(round(float(r["amount"])/days*whole,2)),currency=r["currency"]) for r in rows] if days >= ENOUGH and len(rows) == 1 else []
@@ -116,14 +117,12 @@ class Usage:
             yield dict(what="The balance may run out, by the use so far",on=end)
 
 
-BY_APP = "app:openrouter"
+BY_APP = "app:" + textmodel.key()
 tried = {}      # Contract to the day of the last try. A source that refuses is not asked again every few minutes.
 
 
 def app_ready(db, tenant):
-    from apps import openrouter
-    from integrations import current
-    return current(db,tenant,"openrouter")["enabled"] and openrouter.ready()
+    return textmodel.ready(db,tenant) is not None
 
 
 def keep_balance(db, tenant, record, cents, today):
@@ -148,9 +147,8 @@ def tick(connect):
         if not wanted or not app_ready(db,tenant):
             return 0
     tried.update({k:today for k in wanted})
-    from apps import openrouter
     # No transaction is open while the provider is asked.
-    cents = openrouter.balance()
+    cents = textmodel.balance()
     if cents is None:
         return 0
     with connect() as db:
@@ -230,7 +228,6 @@ def register_used(app, identity, connect):
     def ask(record:UUID,user=Depends(identity)):
         """The app reads the balance now, and from then on once a day."""
         import httpx
-        from apps import openrouter
 
         def fits(db):
             row = contract(db,user,record)
@@ -241,7 +238,7 @@ def register_used(app, identity, connect):
         with connect() as db:
             fits(db)
         try:
-            cents = openrouter.balance()
+            cents = textmodel.balance()
         except httpx.HTTPStatusError as e:
             if e.response.status_code in (401,403):
                 refuse(409,"This key may not read the balance. That needs a management key, or a key made by the owner of the account.")

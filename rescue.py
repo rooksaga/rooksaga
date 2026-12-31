@@ -32,6 +32,7 @@ from psycopg import sql
 
 from migrate import Stopped
 import vault
+from rights import manager
 
 FORMAT, PART = 1, 4*1024*1024
 # What an administrator can choose, and how the file ends then.
@@ -307,7 +308,6 @@ def register_rescue(app, identity, connect):
     from typing import Literal
     from pydantic import BaseModel, ConfigDict, Field
     import clock
-    from integrations import manager
 
     class Key(BaseModel):
         model_config = ConfigDict(extra="forbid",strict=True)

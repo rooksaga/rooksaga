@@ -22,6 +22,7 @@ import hours
 import rescue
 import targets
 import vault
+from rights import manager
 
 log = logging.getLogger("uvicorn.error")
 AGAIN, GIVE_UP, FIRST = timedelta(minutes=30), timedelta(hours=6), "02:00"
@@ -232,7 +233,6 @@ class Switch(BaseModel):
 
 def register_nightly(app, identity, connect):
     from fastapi import Depends, HTTPException
-    from integrations import manager
     from inventory import resolve, snapshot
 
     def administrator(user=Depends(identity)):

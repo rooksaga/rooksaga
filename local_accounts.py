@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from first_page import FRESH, SETUP, encrypted, form, name_place, protected, restoring, ways
+from rights import Principal
 
 LOGIN = "/auth/login"
 # The one account that the settings of the server name, see compose.yaml of the installation.
@@ -120,7 +121,6 @@ def local_plugin(app, connect):
     import first_provider
     import refused
     import sessions
-    from auth import Principal
     from door import sheet
     if not tenant() or os.getenv("APP_STORE_ADMIN") != "local:"+OWNER:
         raise RuntimeError(f"A local account needs APP_STORE_TENANT and APP_STORE_ADMIN=local:{OWNER}")

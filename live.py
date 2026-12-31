@@ -9,7 +9,7 @@ import time
 
 from fastapi import Depends, HTTPException
 
-from integrations import current
+from appstate import current
 from apps import loki
 # _lists is the cache of recent(). It stands here too, so that it can be emptied from here.
 from apps.kit import SURE, _lists, _lock, answer, digest, pick, recent, signals

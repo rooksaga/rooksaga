@@ -6,7 +6,8 @@ import settings
 # Before anything else reads one of them.
 settings.fill()
 import vault
-from auth import install_auth, role
+from auth import install_auth
+from rights import role
 from emergency import PAGE as EMERGENCY
 from local_accounts import LOGIN
 from first_page import FRESH, SETUP, WHO, register_first_page
@@ -97,7 +98,7 @@ from mcp_server import PATH as MCP, lifespan, register_mcp
 from schedule import register_schedule, worker
 from articles import register_articles
 from usage import register_usage
-from apps import openrouter
+from textmodel import BudgetExhausted
 from shared_graph import protected, register_graph
 
 import psycopg
@@ -209,7 +210,7 @@ register_articles(app, identity, connect)
 register_usage(app, identity, connect)
 
 
-@app.exception_handler(openrouter.BudgetExhausted)
+@app.exception_handler(BudgetExhausted)
 def budget_exhausted(request, exc):
     return JSONResponse({"detail": exc.message}, status_code=402)
 

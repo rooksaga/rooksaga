@@ -3,6 +3,7 @@ The model names the facts for each class. No class, no fact and no tool is named
 from fastapi import Depends, HTTPException
 
 from inventory import CATALOG, carriers, parents, resolve, retired, snapshot
+from rights import full, manager
 
 MOST, LISTED = 6, CATALOG["attributes"]
 # How a CI is described that nobody has described yet.
@@ -87,7 +88,6 @@ def missing(db, tenant, state, key):
 
 def register_ci_page(app, identity, connect):
     from fastapi.responses import FileResponse
-    from integrations import full, manager
 
     @app.get("/ci_page.js")
     def script(user=Depends(identity)):

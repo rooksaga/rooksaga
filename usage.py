@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import Depends, HTTPException
+from rights import manager
 
 FEATURES = {
     "sample": "App Store sample",
@@ -119,7 +120,6 @@ def report(db, tenant, since, until, model="", feature="", integration=""):
 
 
 def register_usage(app, identity, connect):
-    from integrations import manager
 
     @app.get("/usage")
     def view(start: date | None = None, end: date | None = None, model: str = "", feature: str = "",

@@ -6,6 +6,7 @@ The group fields of the sign-in app stay valid beside these groups. They keep an
 import os
 
 from fastapi import HTTPException
+from rights import manager
 
 PURPOSES = {
     "access": dict(label="Access",text="Gives its members a role."),
@@ -95,7 +96,6 @@ def sign_in_groups():
 
 def check(db, user, entry, previous, entries):
     """Fills in what an older client left out, and refuses what would be unsafe. Returns the four values to save."""
-    from integrations import manager
     old = previous or dict(purposes=[],level=None,role=None,external="")
     given = entry.model_fields_set
     purposes = list(entry.purposes) if "purposes" in given else list(old["purposes"])

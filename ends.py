@@ -13,7 +13,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps import endoflife
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from inventory import lifecycle, parents, resolve, snapshot
 import versions
 

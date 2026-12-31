@@ -13,6 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
                   ACCOUNTS=json.dumps(accounts),GRAPH_AGENTS=json.dumps({"camera":"basic:helper"}))
 from fastapi.testclient import TestClient
 from api import app, connect
+from rights import Principal
 
 client = TestClient(app)
 today, now = date.today(), datetime.now(timezone.utc)
@@ -248,7 +249,6 @@ assert "same:evidence" not in mine("Vega")
 accounts["robin.star"] = dict(tenant=tenant,token=token,role="reader")
 with patch.dict(os.environ,ACCOUNTS=json.dumps(accounts)):
     from people import arrive
-    from auth import Principal
     arrive(connect,Principal(tenant,"robin.star","robin.star","reader",None),"reader")
 assert mine("chair")["sign-ins"]["count"] == 1 and "sign-ins" not in mine("Vega")
 assert not any("robin" in json.dumps(t).lower() for t in mine("chair").values())

@@ -24,9 +24,9 @@ import redundancy
 import rules
 import together
 import words
-from auth import role
+from rights import role
 from duties import Rights
-from integrations import full, manager
+from rights import full, manager
 from inventory import RELATION_LABELS, Change, change, parents, relation_key, retired, snapshot
 
 MOST_OPEN = 30

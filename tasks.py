@@ -37,11 +37,12 @@ import interview
 import questions
 import schedule
 import subscribed
-from auth import role
+from rights import role
 from care import STATES
 from duties import Rights, finder_of, held
 from impact import impact
-from integrations import current, full, manager
+from appstate import current
+from rights import full, manager
 from inventory import parents, resolve, retired, snapshot
 from providers import LABELS
 

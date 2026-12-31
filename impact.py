@@ -6,6 +6,8 @@ from typing import Literal
 import hours
 from care import state_of
 from inventory import GUIDE, OUTSIDE, RELATION_LABELS, parents, retired, unused
+import week
+from rights import manager
 
 # yes: if the second item fails, the first one is affected. no: it is not. unclear: it depends, a person must check.
 SPREAD = GUIDE["failure"]["relationships"]
@@ -42,7 +44,7 @@ def resting(state, under):
     """What is not there all the time, by itself or because of something it needs. Nobody can count on it."""
     def rests(item):
         plan = hours.plan_of(item)
-        return state_of(item) in ("dormant","archived") or plan == hours.ON_DEMAND or bool(plan and hours.parse(plan)) and hours.weekly(plan) < WEEK
+        return state_of(item) in ("dormant","archived") or plan == week.ON_DEMAND or bool(plan and week.parse(plan)) and hours.weekly(plan) < WEEK
     found, over = [k for k,i in state["item"].items() if rests(i)], {}
     if found:
         for key,targets in under.items():
@@ -472,7 +474,6 @@ def layers(state, ref, way, outages=None, opens=None, devices=None, alone=(), cd
 
 def register_impact(app, identity, connect):
     from fastapi import Depends, HTTPException
-    from integrations import manager
     from inventory import snapshot
 
     def known(state, place):

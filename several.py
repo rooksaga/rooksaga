@@ -11,6 +11,8 @@ from starlette.concurrency import run_in_threadpool
 
 from apps.saved import Told
 import reach
+import appstate
+from rights import manager
 
 
 OPEN = "This address has no encryption. Everybody in the network between here and there could read the key."
@@ -37,17 +39,15 @@ def register_several(store, identity, connect):
     def script(user=Depends(identity)):
         return FileResponse("connect.js",media_type="text/javascript")
 
-    from integrations import REGISTRY
     from providers import APPS
     # Sources of discovery, and other apps with the same form for their connections.
-    for app in {**APPS,**{k:a for k,a in REGISTRY.items() if a.manifest.get("connect")}}.values():
+    for app in {**APPS,**{k:a for k,a in appstate.REGISTRY.items() if a.manifest.get("connect")}}.values():
         if not hasattr(app,"connections"):
             continue
         routes(store,identity,connect,app)
 
 
 def routes(store, identity, connect, app):
-    from integrations import current, manager
     key = app.manifest["id"]
 
     @store.post(f"/apps/{key}/connect",name=f"connect_{key}")
@@ -74,7 +74,7 @@ def routes(store, identity, connect, app):
 
     def save(user, revision, settings, replace, same, seen):
         def check(db):
-            state = current(db,user.tenant,key)
+            state = appstate.current(db,user.tenant,key)
             if not state["installed"] or state["revision"] != revision:
                 raise HTTPException(409,f"Refresh the {app.LABEL} installation.")
             problem = app.conflict(settings,replace)
@@ -146,7 +146,7 @@ def routes(store, identity, connect, app):
             raise HTTPException(403,"Administrator required")
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,key))
-            state = current(db,user.tenant,key)
+            state = appstate.current(db,user.tenant,key)
             if not state["installed"] or state["revision"] != body.revision:
                 raise HTTPException(409,f"Refresh the {app.LABEL} installation.")
             saved = app.connections()

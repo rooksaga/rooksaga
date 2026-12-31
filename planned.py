@@ -11,6 +11,8 @@ from fastapi.responses import FileResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 import hours
+import week
+from rights import manager
 
 NEVER = datetime(9999,1,1,tzinfo=timezone.utc)    # The end of an outage whose end nobody knows yet.
 LONGEST, FAR, BACK = timedelta(days=31), timedelta(days=366), timedelta(days=hours.LONG)
@@ -122,7 +124,7 @@ def allowed(state, items, starts, ends, now=None, down=()):
     from impact import impact
     now = now or datetime.now(timezone.utc)
     keys = list(dict.fromkeys([*items,*(a["item"] for k in items for a in impact(state,k,down={*items,*down,*out(state,starts,ends)})["affected"])]))
-    said = [(k,t) for k in keys if (t := hours.said(state["item"][k],hours.WINDOW)) and hours.parse(t)]
+    said = [(k,t) for k in keys if (t := hours.said(state["item"][k],hours.WINDOW)) and week.parse(t)]
     if not said:
         return None
     def common(start, days):
@@ -187,7 +189,6 @@ class Stop(BaseModel):
 def register_planned(app, identity, connect):
     from articles import directory
     from entitled import Who
-    from integrations import manager
     from inventory import resolve, retired, snapshot
 
     def administrator(user=Depends(identity)):
@@ -230,7 +231,7 @@ def register_planned(app, identity, connect):
         windows = [w for w in state["windows"] if not w["off"]]
         coming = [shown(state,w,now,who) for w in windows if state_of(w,now) in ("planned","running") and w["starts"] < now+timedelta(days=31)]
         inside = [w for w in windows if w["starts"] < end and w["ends"] > start]
-        own = {k for k,i in state["item"].items() if hours.plan_of(i) and hours.parse(hours.plan_of(i)) and not retired(state,k)}
+        own = {k for k,i in state["item"].items() if hours.plan_of(i) and week.parse(hours.plan_of(i)) and not retired(state,k)}
         from impact import ways
         lanes, way = [], ways(state)
         for key in own | {k for w in inside for k in w["items"] if k in state["item"]}:

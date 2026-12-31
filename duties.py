@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict
 import assign
 import editing
 import people
-from auth import role
+from rights import role
 from impact import impact
-from integrations import full
+from rights import full
 from inventory import parents, resolve, retired, snapshot
 
 # In the order of a question: what it is called, and what the person does.

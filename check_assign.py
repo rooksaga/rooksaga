@@ -9,6 +9,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Vega="reviewer",Kim="reviewer",Altair="reader").items()}))
 from api import app, connect
+from rights import Principal
 
 web = TestClient(app)
 web.headers["X-Rooksaga"] = "1"
@@ -83,7 +84,6 @@ news = item("Club news","Business service"); needs(show,loose); needs(news,loose
 choose("owner",kim,"Kim",news); assert second(loose) == "Robin"
 
 # A rule asks somebody. It lets nobody decide.
-from auth import Principal
 from duties import Rights
 with connect() as db:
     may = lambda who,key:Rights(db,Principal(tenant,who,who,"reviewer",None)).has("support",key)

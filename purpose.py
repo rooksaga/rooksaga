@@ -16,9 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 import dots
 import starter
+import textmodel
 import veil
-from apps import openrouter
-from integrations import manager
+from rights import manager
 from talk import SEAL, ready
 from usage import Meter
 
@@ -332,7 +332,7 @@ def register_purpose(app, identity, connect):
             raise HTTPException(409,"Something changed after this was shown. Look at it again.")
         meter = Meter(connect,user,"purpose")
         try:
-            result = usable(openrouter.generate(config["settings"],prompt,limit=900,meter=meter),words)
+            result = usable(textmodel.generate(config["settings"],prompt,limit=900,meter=meter),words)
         except (ValueError,TypeError,KeyError,IndexError,AttributeError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no useful answer. Say yourself what the word stands for.")) from None
         return dict(result,cost=meter.note)

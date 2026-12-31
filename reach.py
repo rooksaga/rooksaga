@@ -11,6 +11,8 @@ import socket
 from urllib.parse import urlsplit
 
 from apps.saved import Told
+import appstate
+from rights import manager
 
 STEPS = {"name":"The name","port":"The port","answer":"The answer"}
 PATIENCE, MOST = 4, 4
@@ -184,7 +186,6 @@ def register_reach(store, identity):
     from fastapi import Depends, HTTPException
     from fastapi.responses import FileResponse
     from pydantic import BaseModel, ConfigDict, Field
-    from integrations import REGISTRY, manager
 
     class Which(BaseModel):
         model_config = ConfigDict(extra="forbid",strict=True)
@@ -198,7 +199,7 @@ def register_reach(store, identity):
     def reach(key:str,body:Which,user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
-        steps = tried(REGISTRY[key],body.connection) if key in REGISTRY else None
+        steps = tried(appstate.REGISTRY[key],body.connection) if key in appstate.REGISTRY else None
         if steps is None:
             raise HTTPException(404,"This connection does not exist any more. Refresh the page.")
         return {"steps":steps,"reached":all(s["ok"] for s in steps)}

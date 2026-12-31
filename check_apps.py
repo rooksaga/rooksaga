@@ -17,6 +17,7 @@ accounts = {name: {"tenant": tenant if name != "guest" else "other", "token": to
 os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:guide", APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps(accounts), OPENROUTER_API_KEY="fixture-secret")
 from api import app
+import appstate
 
 client = TestClient(app)
 assert client.get("/apps").status_code == 401
@@ -182,14 +183,13 @@ with patch.dict(os.environ,OPENROUTER_API_KEY=""), patch.object(httpx.HTTPTransp
 from attributes import problems, unexplained
 from providers import APPS as SOURCES
 import dots
-import integrations
-for key,installed in integrations.REGISTRY.items():
+for key,installed in appstate.REGISTRY.items():
     assert not problems(installed.manifest) + unexplained(installed.manifest) + dots.wrong(installed.manifest), key
     assert hasattr(installed,"live") == ("live" in installed.manifest), key
     assert (key in SOURCES) == ("discovery" in installed.manifest), key
 # An icon for each app, no two alike, and nothing in it but one line.
 from attributes import icon_problems
-icons = client.get("/apps/icons").json(); assert set(icons) == set(integrations.REGISTRY)|{"local","basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())
+icons = client.get("/apps/icons").json(); assert set(icons) == set(appstate.REGISTRY)|{"local","basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())
 for bad in ("","M1 1","url(https://x.example)","M3 3h14<script>","M3 3h14\" fill=\"red","javascript:1","M3 3h140v20",7):
     assert icon_problems(dict(icon=bad)), bad
 assert not icon_problems({}), "without an icon the first letter stands there"

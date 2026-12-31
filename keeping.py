@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
-from integrations import manager
+from rights import manager
 
 LOGS, VERSIONS = (30,90,365), (365,730,1825)
 # What a person calls each part. The first group are logs, the last one is the history of the inventory.

@@ -8,8 +8,8 @@ from uuid import UUID
 from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 
-from auth import role
-from integrations import manager
+from rights import role
+from rights import manager
 from libraries import FIRST, homes, kept, libraries
 
 EVERY = "everyone"

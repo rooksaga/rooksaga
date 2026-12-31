@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
         said.append(prompt); return answer
     real_current = __import__("components").current
     with patch("components.current",side_effect=lambda db,t,k: dict(enabled=True,installed=True,revision=7,settings=dict(model="club/owl")) if k == "openrouter" else real_current(db,t,k)), \
-            patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=generate):
+            patch("textmodel.current",return_value=dict(enabled=True,installed=True,revision=7,settings=dict(model="club/owl"))), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=generate):
         model = lists()["model"]; text = model["prompt"]
         assert not said and model["name"] == "club/owl"
         assert "Install the declared add-ons [ansible.builtin.command] goes through groupware_addons" in text and "groupware_folders (2 entries)" in text

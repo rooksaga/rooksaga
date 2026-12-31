@@ -14,7 +14,7 @@ import care
 import doubles
 import starter
 from discovery import digest
-from integrations import manager
+from rights import manager
 from inventory import RELATION_LABELS, Change, change, lifecycle, parents, relation_key, snapshot
 
 RULES = json.loads((Path(__file__).with_name("model") / "advice.json").read_text(encoding="utf-8"))

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from fastapi import Depends, HTTPException
 
 from agent_read import lineage, published
-from integrations import manager
+from rights import manager
 from dots import open_to, readable, stored
 from inventory import lifecycle, resolve, snapshot
 from lessons import shown

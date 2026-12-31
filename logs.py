@@ -14,9 +14,11 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from apps import loki, openrouter
-from integrations import current, manager
+from apps import loki
+from appstate import current
+from rights import manager
 import reach
+import textmodel
 from usage import Meter
 import veil
 
@@ -109,8 +111,7 @@ class Explain(BaseModel):
 
 def register_logs(app, identity, connect):
     def model(db, user):
-        config = current(db,user.tenant,"openrouter")
-        return config if config["enabled"] and openrouter.ready() else None
+        return textmodel.ready(db,user.tenant)
 
     @app.get("/logs.js")
     def script(user=Depends(identity)):
@@ -148,7 +149,7 @@ def register_logs(app, identity, connect):
             raise HTTPException(409,"The connection to the model changed, or the text is too old. Look at it again.")
         meter = Meter(connect,user,"log_explained","loki")
         try:
-            answer = openrouter.generate(config["settings"],e.prompt,limit=900,meter=meter)
+            answer = textmodel.generate(config["settings"],e.prompt,limit=900,meter=meter)
         except (ValueError,TypeError,KeyError,IndexError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no answer. Try again later.")) from None
         return dict(text=answer,cost=meter.note)

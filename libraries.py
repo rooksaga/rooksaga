@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from integrations import full, manager
+from rights import full, manager
 from inventory import parents, retired, snapshot
 from quality import USES
 

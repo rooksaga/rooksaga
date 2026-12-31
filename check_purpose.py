@@ -11,10 +11,10 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 import dots
-import integrations
+import appstate
 import purpose
 import starter
-import talk
+import textmodel
 from api import app, connect
 from apps import openrouter
 
@@ -75,7 +75,7 @@ def model(settings, prompt, limit, meter):
     return answer if isinstance(answer,str) else json.dumps(answer)
 
 
-with patch.object(integrations,"REGISTRY",dict(setup=tool)), patch.object(integrations,"current",lambda db,t,p:dict(enabled=t == tenant)):
+with patch.object(appstate,"REGISTRY",dict(setup=tool)), patch.object(appstate,"current",lambda db,t,p:dict(enabled=t == tenant)):
     dots.refresh(connect,tenant); d = look(); by = {l["id"]:l for l in d["lines"]}
     # Service, software, machine, host, each with the tool as the reason. One service alone gets no capability.
     assert [l["id"] for l in d["lines"]] == ["service:media","software:jellyfin","machine","host:"+host], d["lines"]
@@ -111,7 +111,7 @@ with patch.object(integrations,"REGISTRY",dict(setup=tool)), patch.object(integr
     state = call("GET","/inventory"); diary = next(k for k,i in state["item"].items() if i["name"] == "Observation diary"); assert state["item"][diary]["reason"] == "Members write down what they saw" and [name(e["target"]) for e in state["relation"].values() if e["subject"] == diary] == ["room-7"]
     assert "No language model" in call("POST",f"/purpose/{room}/unknown",dict(words=["starbook"]),409)["detail"]
 
-    with patch.object(talk,"current",lambda db,t,k:ready), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
+    with patch.object(textmodel,"current",lambda db,t,k:ready), patch.object(openrouter,"ready",return_value=True), patch.object(openrouter,"generate",side_effect=model):
         def ask(words, code=200):
             q = call("POST",f"/purpose/{room}/unknown",dict(words=words)); return call("POST",f"/purpose/{room}/unknown",dict(words=words,prompt=q["prompt"],seal=q["seal"],revision=q["revision"]),code)
         assert look()["ai"]; shown = call("POST",f"/purpose/{room}/unknown",dict(words=["starbook"]))["prompt"]

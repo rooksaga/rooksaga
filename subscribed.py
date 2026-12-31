@@ -15,7 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from psycopg.types.json import Jsonb
 
 import clock
-from integrations import current, manager
+from appstate import current
+from rights import manager, role
+import appstate
 
 log = logging.getLogger("rooksaga.subscribed")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -29,8 +31,7 @@ RECORDS = {"mx":("MX","mail_arriving","Without MX no mail arrives."),
 
 def sources():
     """Apps that can say what is subscribed. Each says so in its manifest."""
-    from integrations import REGISTRY
-    return {k:a for k,a in REGISTRY.items() if "subscription.read" in a.manifest.get("capabilities",())}
+    return {k:a for k,a in appstate.REGISTRY.items() if "subscription.read" in a.manifest.get("capabilities",())}
 
 
 def mark(settings):
@@ -212,7 +213,6 @@ class Right(BaseModel):
 
 
 def register_subscribed(app, identity, connect):
-    from auth import role
     import cards
     import owned
     import tasks

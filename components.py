@@ -11,9 +11,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps import ansible, openrouter
+from apps import ansible
 from apps.ansible import roles
-from integrations import current, manager
+from appstate import current
+from rights import manager
+import textmodel
 from usage import Meter
 
 GONE = "The list is not in this role any more. The names below are from the last time it was there. Choose the list again."
@@ -155,8 +157,7 @@ def register_components(app, identity, connect):
 
     def model(user):
         with connect() as db:
-            state = current(db,user.tenant,"openrouter")
-        return state if state["enabled"] and openrouter.ready() else None
+            return textmodel.ready(db,user.tenant)
 
     @app.get("/components.js")
     def script(user=Depends(identity)):
@@ -198,7 +199,7 @@ def register_components(app, identity, connect):
             refuse(409,"The role changed meanwhile. Open it again and look at the text.")
         meter = Meter(connect,user,"component_list","ansible")
         try:
-            answer = openrouter.generate(ready["settings"],a.prompt,meter=meter)
+            answer = textmodel.generate(ready["settings"],a.prompt,meter=meter)
         except (ValueError,KeyError,TypeError,IndexError,httpx.HTTPError):
             raise HTTPException(502,meter.explain("The model gave no answer. Choose the list yourself.")) from None
         word = answer.strip().strip("`'\"*. \n")

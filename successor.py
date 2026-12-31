@@ -7,7 +7,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from integrations import manager
+from rights import manager
 from inventory import lifecycle, parents, snapshot
 
 OFF, ON = {"stopped","offline","off","shutdown"}, {"running","online","on"}

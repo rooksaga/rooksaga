@@ -6,7 +6,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from autopilot import SAME, differs
-from integrations import current, manager
+from appstate import current
+from rights import manager
 from providers import WEBSITES
 from reconcile import LINK_ONLY, index_inventory, signals
 import websites

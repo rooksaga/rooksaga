@@ -1,5 +1,6 @@
 """Every source that discovery can read. A new one is added here, and nowhere else by name."""
 from apps import adguard, ansible, node64, npm, pihole, proxmox, snmp, traefik, unifi, uptimekuma
+import appstate
 
 APPS = {app.manifest["id"]:app for app in (node64, proxmox, unifi, snmp, ansible, uptimekuma, pihole, adguard, npm, traefik)}
 LABELS = {key:getattr(app,"LABEL",app.manifest["name"]) for key,app in APPS.items()}
@@ -24,10 +25,9 @@ def connections(provider):
 
 def feeders(db, tenant):
     """What the Discovery page can offer, connected or not."""
-    from integrations import current
     result = []
     for key in APPS:
-        on = current(db,tenant,key)["enabled"]
+        on = appstate.current(db,tenant,key)["enabled"]
         names = [n for n,c in connections(key).items() if not c.get("paused")] if on else []
         result += [dict(provider=key,title=LABELS[key]+(" · "+n if n else ""),connection=n,ready=True) for n in names]
         if not names:

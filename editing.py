@@ -1,7 +1,7 @@
 """What an editor may do like an administrator: keep the records. Every address is named here, one by one.
 
 Whatever is not in this list stays with administrators, also an address that is added later. Within an address,
-integrations.full() still tells an administrator from an editor, where prices, serial numbers or settings are at stake."""
+rights.full() still tells an administrator from an editor, where prices, serial numbers or settings are at stake."""
 from dataclasses import replace
 
 ROLE = "editor"

@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import people
-from auth import role
+from rights import role
 
 PURPOSE = "lessons"
 LESSONS = json.loads((Path(__file__).parent/"knowledge.json").read_text())

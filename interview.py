@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import people
 import personal
 import veil
-from auth import role
+from rights import manager, role
 from inventory import RELATION_LABELS, relation_key, resolve, retired, snapshot
 
 # These say what happened to a question, not what the answer is.
@@ -93,7 +93,6 @@ def responsible(r, finder):
 
 def mine(db, user, rows, finder, entries):
     """Which of these questions this person may answer, and why."""
-    from integrations import manager
     from tasks import deliver
     today, found = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"], []
     for r in rows:
@@ -114,7 +113,6 @@ def draft_of(r, user):
 
 def view(r, state, user, you, entries):
     """One question for one person. Drafts of others are not even mentioned."""
-    from integrations import manager
     item = lambda ref:state["item"].get(ref)
     named = []
     for a in r["about"]:
@@ -142,7 +140,6 @@ def context(db, tenant):
 def listed(db, user):
     """For the page and for the own assistant: what waits for this person, and what became of their own questions."""
     from questions import waiting
-    from integrations import manager
     state, finder, entries, rows = context(db,user.tenant)
     wait = waiting(rows,state)
     own = mine(db,user,wait,finder,entries)
@@ -153,7 +150,6 @@ def listed(db, user):
 
 def found(db, user, key):
     """The question with what is needed to act on it. For anyone who may not, it does not exist."""
-    from integrations import manager
     state, finder, entries, rows = context(db,user.tenant)
     r = next((r for r in rows if r["id"] == key),None)
     you = mine(db,user,[r],finder,entries).get(str(key)) if r else None
@@ -299,7 +295,6 @@ def scope_of(state, item, parts):
 
 
 def register_interview(app, identity, connect):
-    from integrations import manager
     from questions import lock, waiting
 
     def writer(user=Depends(identity)):

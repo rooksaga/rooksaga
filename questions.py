@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import care
 import interview
 import talk
-from auth import role
+from rights import manager, role
 from inventory import parents, resolve, retired, snapshot
 
 SET = json.loads((Path(__file__).with_name("model")/"questions.json").read_text(encoding="utf-8"))["questions"]
@@ -91,7 +91,6 @@ def business(state, key):
 
 def mine(db, user, state, finder, entries, items):
     """Which of these items this person may answer for, and why."""
-    from integrations import manager
     from tasks import deliver
     import people
     today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
@@ -106,7 +105,6 @@ def mine(db, user, state, finder, entries, items):
 
 def unsaid(db, user, state, finder, entries):
     """The business services for which nobody said how long they can be missing, as far as this person may answer for them."""
-    from integrations import manager
     if role(user) in ("reader","guest"):
         return []
     rows = read(db,user.tenant)
@@ -292,7 +290,6 @@ class Answer(BaseModel):
 
 
 def register_questions(app, identity, connect):
-    from integrations import manager
 
     @app.get("/questions.js")
     def script(user=Depends(identity)):

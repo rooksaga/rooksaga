@@ -20,7 +20,8 @@ import findings
 import runs
 from providers import APPS, connections
 from discovery import digest
-from integrations import current, manager
+from appstate import current
+from rights import manager
 
 INTERVALS = (60, 360, 1440)
 TICK = 60

@@ -25,7 +25,7 @@ import groups
 import mcp_server
 import personal
 from api import app, connect, identity
-from auth import Principal
+from rights import Principal
 
 web = TestClient(app)
 HOME, OWN = "https://login.example.org/application/o/web/", "https://club.example.org"

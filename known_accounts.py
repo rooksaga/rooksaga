@@ -15,7 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 from apps.saved import Told
-from integrations import REGISTRY, current, full
+from appstate import REGISTRY, current
+from rights import full
 from signins import door
 
 log = logging.getLogger("rooksaga.accounts")

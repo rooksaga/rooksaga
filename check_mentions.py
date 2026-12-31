@@ -41,7 +41,7 @@ def names(title, text, **more):
 
 
 # Free, at once, best first. Whole words, the longest name, no accents, nothing retired, no common word in passing.
-with patch("mentions.openrouter.generate",side_effect=AssertionError("a model was asked")):
+with patch("apps.openrouter.generate",side_effect=AssertionError("a model was asked")):
     first = names("Start the telescope","Open the cover. Turn it on.")
     assert [(r["name"],r["why"]) for r in first] == [("Telescope","named in the title")]
     assert [r["name"] for r in names("Telescope booking","Choose a day.")] == ["Telescope booking"]
@@ -72,7 +72,7 @@ title, text = "Cleaning day","Wipe the big mirror with care. Take the path behin
 call("POST","/knowledge/links/ask",dict(title=title,markdown=text),409)      # No provider, but names still work.
 real = mentions.current
 on = lambda db,t,key: dict(enabled=True,revision=7,settings={"model":"club/birds"}) if key == "openrouter" else real(db,t,key)
-with patch("mentions.current",on), patch("mentions.openrouter.ready",return_value=True), patch("mentions.openrouter.generate") as ai:
+with patch("mentions.current",on), patch("textmodel.current",on), patch("apps.openrouter.ready",return_value=True), patch("apps.openrouter.generate") as ai:
     draft = dict(title=title,markdown=text)
     seen = call("POST","/knowledge/links/ask",draft); assert not ai.called and seen["model"] == "club/birds"
     listed = seen["prompt"].split("List:\n")[1].split("\n\nTitle:")[0].split("\n"); number = {l.split(". ",1)[1].rsplit(" (",1)[0]:int(l.split(".")[0]) for l in listed}

@@ -2,39 +2,10 @@
 import json
 import os
 import secrets
-from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBasic
-
-ROLES = ("guest", "reader", "reviewer", "editor", "administrator", "agent")
-
-
-@dataclass(frozen=True)
-class Principal:
-    tenant: str
-    subject: str
-    display_name: str
-    # Granted by the sign-in plugin. None means signed in without any access.
-    role: str | None = None
-    # When the session ends, in seconds since 1970. None if the plugin has no sessions.
-    until: float | None = None
-    # An editor, at an address that editing.py lists. Set by the check of every request and never by a sign-in.
-    edits: bool = False
-    # Somebody who only looks around in a demo, see demo_plugin(). No record of this person exists.
-    visitor: bool = False
-
-
-def recovery(user):
-    """The one account named in the server settings. It never depends on a group."""
-    # A Basic username must never inherit privileges from an OIDC subject.
-    return (user.tenant == os.getenv("APP_STORE_TENANT") and
-            os.getenv("AUTH_PLUGIN", "basic") + ":" + user.subject ==
-            os.getenv("APP_STORE_ADMIN"))
-
-
-def role(user):
-    return "administrator" if recovery(user) else user.role
+from rights import ROLES, Principal, role
 
 
 def basic_plugin(app, connect=None):
