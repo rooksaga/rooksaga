@@ -7,6 +7,8 @@ from pathlib import Path
 
 from fastapi import Depends
 
+import extensions
+
 WORDS = json.loads((Path(__file__).parent/"words.json").read_text())
 
 
@@ -35,4 +37,4 @@ def register_words(app, identity):
     @app.get("/words")
     def words(user=Depends(identity)):
         from providers import LABELS
-        return WORDS | {"tools":LABELS}
+        return WORDS | {"tools":LABELS,"pages":extensions.pages() | WORDS["pages"]}

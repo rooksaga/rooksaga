@@ -123,7 +123,7 @@ assert {r["name"] for r in call("GET","/outages/"+names)["rows"]} == {"First nam
 with connect() as db:
     db.execute("""INSERT INTO outage(tenant,provider,connection,number,item,starts,ends,seconds) VALUES (%s,'node64','','z',%s,now()-interval '40 days',now()-interval '39 days',600)""",(tenant,store))
 assert len(rows(store)) == 3
-import keeping
+from features import keeping
 with connect() as db:
     assert "outage" not in keeping.would_go(db,tenant,90,None) and keeping.would_go(db,tenant,30,None)["outage"]["count"] == 1
 call("POST","/settings/history",dict(logs=30,versions=None,revision=call("GET","/settings/history")["revision"]))

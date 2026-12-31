@@ -43,3 +43,4 @@ async function keepingView(root,note=''){
  if(d.choices.length){add(root,'h2','Who chose this');const list=add(root,'ul','','plain'),kept=n=>n?days(n):'forever';for(const c of d.choices)add(list,'li',date(c.at)+' · '+personName(c.actor)+' · logs '+kept(c.logs)+', history of CIs '+kept(c.versions))}
  add(root,'p','Decisions, articles, assets, answers of people and costs of the language model are not touched by this.','hint')
 }
+featurePages.push({area:'Settings',group:'Rules',name:'History',draw:keepingView})

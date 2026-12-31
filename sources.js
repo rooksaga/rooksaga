@@ -18,7 +18,7 @@ async function sourceFindings(box){
   box.replaceChildren();await sourceFindings(box);countTasks()
   const said=document.createElement('p');said.className=failed.length?'tag':'good';said.setAttribute('role','status');said.textContent=failed.length?failed.join(' '):'Everything was read just now.';box.prepend(said)
  },'primary')
- await compared(box)
+ drawAt('sources',box)
 }
 function sourceLine(list,s){
  const title=sourceName(s),line=add(list,'div','','source'),words=add(line,'div'),open=s.findings.length+s.missing.length
@@ -64,13 +64,4 @@ function regularBox(root,title,provider,connection){
   }catch(e){said.textContent=e.message}
  }
  plan()
-}
-async function compared(box){
- const {parts}=await api('/inventory/compared').catch(()=>({parts:[]}))
- if(!parts.length||!box.isConnected)return
- add(box,'h2','Do the sources know the same machines?')
- for(const p of parts){
-  const part=add(box,'details','','invbox');add(part,'summary',p.title+' · '+p.rows.length+(p.what==='only'?'':' of '+p.of));add(part,'p',p.text)
-  const line=add(part,'div','','tools');for(const r of p.rows)button(line,r.name+(r.use==='test'||r.use==='development'?' · '+r.use:''),()=>r.item?show('Inventory','Items',r.item):show('Inventory','Discovery',{provider:'ansible',connection:'',ref:r.ref}))
- }
 }

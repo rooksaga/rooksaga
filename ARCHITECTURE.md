@@ -67,6 +67,12 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 
 Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
 with `ciCards.push({id, title, draw(box, ref)})`, and what stands in the row of its task with `taskKinds.push({id, name, row(row, t, act)})`.
+A page of its own in the menu is `featurePages.push({area, group, name, draw(box)})`, and its title and explanation stand under `pages` in the manifest. A part on a page of the core is
+`addAt(place, draw)`: the page names the place with `drawAt(place, …)` and knows nothing about who draws there.
+
+| Place | Given to `draw` | Where it is |
+| --- | --- | --- |
+| `sources` | `box` | Settings, Sources: below the connected tools |
 
 A new point is added when a second feature needs it, not before. A feature that fails is left out of this one answer and named
 in the log, and the answer of the core is given. Work on the database is undone for that feature alone.

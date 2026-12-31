@@ -1,0 +1,9 @@
+{
+  "id": "compared",
+  "name": "Compared sources",
+  "description": "Which machines the automation, the monitoring or no other source knows. Shown, never corrected by itself.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses"],
+  "script": "/compared.js"
+}

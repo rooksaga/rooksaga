@@ -61,7 +61,6 @@
 <script src="/articles.js"></script>
 <script src="/people.js"></script>
 <script src="/cards.js"></script>
-<script src="/keeping.js"></script>
 <script src="/ranks.js"></script>
 <script src="/rescue.js"></script>
 <script src="/tasks.js"></script>
@@ -343,7 +342,7 @@ function catalogue(focus,filter){
 // Where everything lives: five areas, their pages, and the views of each page. Settings stand in the menu of the person, for administrators.
 const AREAS=['Today','Inventory','Map','Knowledge','People','Settings']
 // [name of the page, its views]. The first view opens. A person sees what their role can use.
-function groupsOf(area){
+function coreGroups(area){
  const admin=myRole==='administrator'
  // Nothing waits for a visitor.
  if(area==='Today')return [['Today',visiting()?['Today']:['Today','My tasks','Decisions']],['Incidents',['Incidents']]]
@@ -351,8 +350,14 @@ function groupsOf(area){
  if(area==='Map')return [['Map',['Explore','Relationships']]]
  if(area==='Knowledge')return [['Library',['Library','Articles','Quality']],['Words and classes',['Glossary','Class guide','Reference model']]]
  if(area==='People')return [['Users and groups',['Users and groups','Responsibilities','Organization']],['Feedback',['Feedback','From people',...(admin?[]:['Observations'])]]]
- if(area==='Settings'&&admin)return [['App Store',['App Store','Sources','Discovery','Observations']],['Agents',['Agents','Usage']],['Classes and sources',['Classes','Field sources']],['Rules',['Tasks','History']],['Backup and export',['Backup','Import and export']],['Activity',['Activity']]]
+ if(area==='Settings'&&admin)return [['App Store',['App Store','Sources','Discovery','Observations']],['Agents',['Agents','Usage']],['Classes and sources',['Classes','Field sources']],['Rules',['Tasks']],['Backup and export',['Backup','Import and export']],['Activity',['Activity']]]
  return []
+}
+// And the pages of features. A group that a person does not see has none of them either.
+function groupsOf(area){
+ const groups=coreGroups(area)
+ for(const p of featurePages){const group=p.area===area&&groups.find(([name])=>name===p.group);if(group)group[1].push(p.name)}
+ return groups
 }
 const EARLIER={Overview:'Today',Graph:'Map',Relationships:'Connections','Suggested relations':'Connections','Identity review':'Duplicates',Interviews:'Observations',Portfolio:'Services'}
 const MOVED={
@@ -489,7 +494,7 @@ function show(next,focus,filter){
  if(sub==='App Store')return appStore(typeof focus==='string'?focus:'')
  if(sub==='Usage')return usageView()
  if(sub==='Backup')return rescueView(add(main,'section'))
- if(sub==='History')return keepingView(add(main,'section'))
+ const own=featurePages.find(p=>p.name===sub);if(own)return own.draw(add(main,'section'))
  if(sub==='Tasks'){assignView(add(main,'section'));return decidesBox(add(main,'section'))}
  if(['Agents','Activity','Organization'].includes(sub))return graphView(add(main,'div'),{page:sub,bare:true})
  if(['Classes','Field sources','Discovery'].includes(sub))return inventoryView(sub,'',filter)
