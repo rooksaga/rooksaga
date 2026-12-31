@@ -54,7 +54,7 @@ And it says where every fact came from.</p>
 
 The last line shows a code. Open `http://<address of your server>:8080`, enter it and make your account. [The guide](install/README.md) goes on from there: https, your own sign-in, updates and the way back.
 
-Rooksaga is young. Version 0.4 is the first one that anybody can install, so make backups (Settings, Backup), and [tell us](https://github.com/rooksaga/rooksaga/issues) what does not work. To hear about new versions, choose Watch, Custom, Releases at the top of this page.
+Rooksaga is young. The first public version came out at the end of December 2026, so make backups (Settings, Backup), and [tell us](https://github.com/rooksaga/rooksaga/issues) what does not work. To hear about new versions, choose Watch, Custom, Releases at the top of this page.
 
 ## Why another list?
 
