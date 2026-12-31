@@ -92,6 +92,7 @@ assert care(shed)["name"] is None and care(shed)["fallback"] == "the administrat
 call("POST","/handover",dict(items=[shed],party=vega),403,"Robin"); call("POST","/handover",dict(items=[shed]),422); call("POST","/handover",dict(items=["gone"],party=vega),422); call("POST","/handover",dict(items=[shed],party=vega),403,"Altair")
 key = call("POST","/handover",dict(items=[shed,pump],party=vega,note="You have the key"))["id"]; call("POST","/handover",dict(items=[shed],party=kim),409)
 wish = mine("Vega")["Tool shed and Pump"]; assert wish["kind"] == "care" and wish["note"] == "You have the key" and care(shed)["waiting"][0]["to"] == "Vega" and care(shed)["name"] is None
+give(wish,422,"Vega",party=kim); assert "Tool shed and Pump" in mine("Vega"), "the question itself stays with the one who was asked"
 assert "Tool shed and Pump" not in mine("Robin"); answer(key,"yes",by="Vega"); assert care(shed)["name"] == care(pump)["name"] == "Vega" and "Tool shed and Pump" not in mine("Vega")
 no = call("POST","/handover",dict(items=[shed],party=kim),by="Vega")["id"]; answer(no,"no"); assert care(shed)["name"] == "Vega" and care(shed)["waiting"] == []
 # Who chooses themselves is not asked. It is saved with that one press, and no task is left behind.

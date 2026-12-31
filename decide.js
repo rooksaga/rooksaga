@@ -1,4 +1,5 @@
 // Everything that waits for a decision, in one list. Each kind keeps its own rules and rights, the server checks them.
+taskLists['same:twice']=box=>doubles(box)
 const KINDS={Connections:'Connections',Advice:'Worth a look',Components:'Components',Applications:'Applications',Proposals:'Proposals',Duplicates:'Reconciliation','From automation':'From automation','From articles':'From articles'}
 // A list tells the page around it how many entries are open, also after each decision.
 const openHere=(root,count)=>root.tell?.(count)

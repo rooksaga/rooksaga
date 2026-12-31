@@ -378,7 +378,7 @@ def register_handover(app, identity, connect):
                 t = next((t for t in tasks.waiting(db,user)[0] if t["key"] == n.task and t["mine"] and not t["offer"]),None)
                 if not t or t["version"] != n.version:
                     refuse(409,"This task changed or is already done. The list shows the current state.")
-                if t["kind"] in ("sign-in","identity","care","lookup","question","source") or t["passed"]:
+                if t.get("stays") or t["passed"]:
                     refuse(422,"This task cannot be passed on.")
                 if party == me:
                     refuse(422,"That is you. Choose somebody else.")

@@ -40,7 +40,7 @@ from providers import LABELS
 log = logging.getLogger("rooksaga.tasks")
 UNOPENED = timedelta(days=14)
 # What a part may say about a task, besides who gets it. ARCHITECTURE.md explains each one.
-FIELDS = "item", "count", "page", "overdue", "priority", "note", "cards", "administrators", "full"
+FIELDS = "item", "count", "page", "overdue", "priority", "note", "cards", "administrators", "full", "stays"
 # What has no folder of its own yet brings its tasks here. A feature does the same in its folder, and both give the same form.
 PARTS = []
 
@@ -164,7 +164,7 @@ def found(db, tenant, user):
                               "once":(" is only read when somebody asks for it","What changed there since the last reading is not known here. Should Rooksaga look by itself from now on? Reading changes nothing."),
                               "stopped":(" is not read by itself any more","Its connection or a mapping changed, so the regular reading stopped. Read it once, and it goes on. Reading changes nothing.")}[quiet["why"]]
                 task("source:"+s["provider"]+":"+s["connection"],quiet["mark"],"source",name+title,ask,
-                     clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,full=True,
+                     clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,full=True,stays=True,
                      source=dict(at,name=name,new=new,minutes=quiet["minutes"]))
             made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"],[m["ref"] for m in s["missing"]]) if s["findings"] else {}
             fresh, known, called = [], {}, {}
@@ -244,7 +244,7 @@ def found(db, tenant, user):
             task("care:"+str(r["id"]),1,"care"," and ".join(names) if len(names) < 3 else f"{names[0]} and {len(names)-1} more",
                  (f"You told your assistant that you {do} {them}. Is that right?" if r["person"] == r["party"] else f"{handover.name(entries,r['person'])} asks: will you {do} {them}?")+f" {gets} {them}.",
                  clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=n) for i,n in items.items()] if r["duty"] != "library" else [],
-                 care=str(r["id"]),yes=f"Yes, I {do} {them}",full=True)
+                 care=str(r["id"]),yes=f"Yes, I {do} {them}",full=True,stays=True)
 
     soon = {}
     for p in parts():
@@ -272,7 +272,7 @@ def found(db, tenant, user):
             if n:
                 task(key,n,"identity","Possible duplicates",(f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?" if key == "same:evidence" else
                      f"{n} {'pair' if n == 1 else 'pairs'} of people, teams or accounts {'has' if n == 1 else 'have'} the same name. Is it the same one?"),
-                     None,None,"Records that may be the same have no owner yet",count=n,page=page,full=True)
+                     None,None,"Records that may be the same have no owner yet",count=n,page=page,full=True,stays=True)
 
     with part("Sign-ins"):
         open_accounts = [r for r in people.links(db,tenant).values() if r["state"] == "waiting"]
@@ -281,7 +281,7 @@ def found(db, tenant, user):
             task("sign-ins",n,"sign-in","Sign-ins without a person",
                  f"{n} {'person has' if n == 1 else 'people have'} signed in and must be connected to a user record.",
                  clock.day_of(min(r["recorded_at"] for r in open_accounts)),None,"Only an administrator can connect a sign-in",
-                 count=n,page="People",administrators=True,full=True)
+                 count=n,page="People",administrators=True,full=True,stays=True)
 
     return result, entries, today, missing
 

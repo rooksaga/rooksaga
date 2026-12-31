@@ -150,7 +150,7 @@ def waiting(db, tenant, state):
     for person,how in left.items():
         if entries.get(person,{}).get("active"):
             n = much[person]
-            yield dict(key="away:"+person,version=how,title=entries[person]["name"],why="Only an administrator decides about users",weight=n,page="People",administrators=True,full=True,
+            yield dict(key="away:"+person,version=how,title=entries[person]["name"],why="Only an administrator decides about users",weight=n,page="People",administrators=True,full=True,stays=True,
                        ask=f"The account at the access provider {'is switched off' if how == 'off' else 'is not there any more'}. Nothing was changed here. "+
                        (f"{'One thing' if n == 1 else f'{n} things'} here still {'has' if n == 1 else 'have'} this person as responsible. Choose somebody else first, then make the user inactive." if n else "If this person has left, make the user inactive here too."))
 

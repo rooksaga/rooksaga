@@ -1,4 +1,5 @@
 // What does not work. There is no status to keep up to date: who has it now is the status. The server works out everything else.
+taskKinds.push({id:'incident',name:'Incidents',open:t=>show('Incidents',{record:t.record}),button:'Open the incident',anyone:true})
 const LEVEL=['','First help','Repairs it','Provider']
 const stepWords={joined:s=>'Reported it, too',service:s=>'Service: '+s.name,cause:s=>'The cause is '+s.name,maybe:s=>'It could be '+s.name,took:()=>'Took it',handed:()=>'Handed it over',said:()=>'Told who reported it',asked:()=>'Asked',answered:()=>'Answered',
  tried:s=>(s.name||'Something else')+(s.helped?'. It helped':'. It did not help'),reported:s=>'Reported to '+s.name,returned:()=>'The provider answered',works:()=>'It works again. The repair is still open',repaired:()=>'It is repaired',

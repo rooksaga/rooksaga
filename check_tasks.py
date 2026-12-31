@@ -242,7 +242,7 @@ assert not mine("Kim") and not mine("Vega")
 # Two records with one local ID, and a sign-in that needs a decision.
 for source in ("Club list","Door list"):
     post("/collections",dict(source=source,batch="1",rows=[dict(service_id="7",name="Gallery")]))
-assert mine("Vega")["same:evidence"]["count"] == 1
+assert mine("Vega")["same:evidence"]["count"] == 1 and mine("Vega")["same:evidence"]["stays"]
 pair = call("chair","GET","/identity")[0]
 post("/identity",dict(first=pair["first"],second=pair["second"],previous_id=0,outcome="separate"))
 assert "same:evidence" not in mine("Vega")
@@ -251,6 +251,9 @@ with patch.dict(os.environ,ACCOUNTS=json.dumps(accounts)):
     from people import arrive
     arrive(connect,Principal(tenant,"robin.star","robin.star","reader",None),"reader")
 assert mine("chair")["sign-ins"]["count"] == 1 and "sign-ins" not in mine("Vega")
+# What only administrators decide cannot be passed on. Everything else can.
+stay = mine("chair")["sign-ins"]; assert {t["kind"] for t in mine("chair").values() if t.get("stays")} == {"sign-in"}
+post("/handover",dict(task=stay["key"],version=stay["version"],party=people["Kim"]),422)
 assert not any("robin" in json.dumps(t).lower() for t in mine("chair").values())
 last(None)
 

@@ -1,4 +1,5 @@
 // How long do devices get updates? An assistant looks it up, a person confirms with one look.
+taskKinds.push({id:'lookup',name:'Updates of devices',open:t=>show('Inventory',t.page,t.record)})
 async function lookupBox(box,assets,again){
  let d;try{d=await api('/lookups')}catch{return}
  if(!box.isConnected||!d.rows)return

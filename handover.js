@@ -24,6 +24,13 @@ async function handoverForm(box,{task,item,duty='owner',done}){
  if(!task)pick.onchange=()=>{word.hidden=self();send.textContent=self()?'Save':'Ask'}
  pick.focus()
 }
+// Somebody was asked to look after something: the CIs in question, and the two answers. Nothing else is done with such a task.
+taskKinds.push({id:'care',name:'Will you look after it',first(row,t,{said,again,person}){
+ const all=t.items.length>3?add(row,'details'):row;if(all!==row)add(all,'summary','All '+t.items.length+' of them')
+ for(const i of t.items)button(all,'Look at '+i.name,()=>show('Inventory','Items',i.id))
+ if(t.mine&&person)handoverAnswer(add(row.parentElement,'div','','tools'),t.care,t.yes,again,said)
+ return 'all'
+}})
 // The answer of the one who was asked.
 function handoverAnswer(row,id,yes,done,said){
  const act=(answer,text,note='')=>async()=>{for(const b of row.querySelectorAll('button'))b.disabled=true;try{await api('/handover/'+id,{answer,note});await done(text)}catch(e){said.textContent=e.message;for(const b of row.querySelectorAll('button'))b.disabled=false}}

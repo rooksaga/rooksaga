@@ -1,5 +1,6 @@
 // The page of the backups: what is left if something goes wrong, what does not work, what is promised, and where the copies lie. See offerings.js.
 // What a tool itself reports as wrong. What has no copy at all stands in the picture already.
+taskKinds.push({id:'copied',name:'Backups'})
 const LOOKAT=['failed','late','left out']
 const OFTEN=[[24,'Every day'],[168,'Every week'],[720,'Every 30 days'],[12,'Twice a day'],[1,'Every hour']]
 const BACKUPSAYS={ok:['Backed up','good'],noted:['A copy is written down','tag'],waiting:['Waits for the next backup','tag'],failed:['The last backup failed','bad'],late:['The last backup is too old','bad'],weak:['Backed up, with a weakness','bad'],gap:['No backup known','bad'],'left out':['Not in the backup job','bad'],'on purpose':['No backup, on purpose',''],'not needed':['Needs none','']}

@@ -45,7 +45,7 @@ def seen(name):
 
 
 def tasks():
-    return [t for t in call("GET","/tasks")["tasks"] if t["kind"] == "lookup"]
+    return [t for t in call("GET","/tasks")["tasks"] if t["kind"] == "lookup" and t["stays"]]
 
 
 today = date.today()
