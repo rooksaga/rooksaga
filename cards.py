@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import findings
 import named
+import still
 import words
 from apps.kit import digest
 from appstate import current
@@ -160,9 +161,8 @@ def wanted(state, c):
 
 def of_gone(db, tenant, state, key, ref="", by="", missed=0, seen=None, others=0):
     """Is it gone? With the tool that no longer returns it, or without one if a person says so on the page of the CI."""
-    import leaving
     mark = seen.isoformat() if seen else "by hand"
-    points = [p["text"] for p in leaving.points(db,tenant,state,key)]
+    points = [p["text"] for p in still.points(db,tenant,state,key)]
     return dict(id="gone:"+(ref or key),version=digest([mark,points])[:24],mark=mark,what="gone",item=key,question=f"Is “{state['item'][key]['name']}” gone?",
                 says="If you retire it, its history and its connections stay, and you can restore it.",by=by,on=seen,
                 how=f"Missing in {counted(missed,'reading')} since" if by else "",points=points,values=[],sure=False,
@@ -383,7 +383,6 @@ def register_cards(app, identity, connect):
     @app.post("/tasks/undo")
     def undo(b:Back,user=Depends(administrator)):
         """Puts back what was there before. Refuses if somebody worked on it since, because that would be lost."""
-        import leaving
         with connect() as db:
             lock(db,user.tenant)
             rows = db.execute("""SELECT a.*,u.id AS undone FROM task_answer a LEFT JOIN task_answer u ON u.undoes=a.id
@@ -415,7 +414,7 @@ def register_cards(app, identity, connect):
                     elif kind == "item":
                         # Somebody may have built on it: then it is retired on its page, where the open points are shown.
                         if any(e["active"] and ref in (e["subject"],e["target"]) for e in state["relation"].values()) or any(
-                                k != (body["at"] or {}).get("ref") and link["target"] == ref for k,link in state["link"].items()) or [p for p in leaving.points(db,user.tenant,state,ref) if p.get("page")]:
+                                k != (body["at"] or {}).get("ref") and link["target"] == ref for k,link in state["link"].items()) or [p for p in still.points(db,user.tenant,state,ref) if p.get("page")]:
                             raise HTTPException(409,f"“{now['name']}” is used already. Retire it on its page instead.")
                         write(db,user,kind,ref,dict(now,withdrawn=True,life=dict(state="retired",reason="Added and taken back")))
                 if body["at"]:

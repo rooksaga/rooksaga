@@ -65,6 +65,11 @@ def current():
     return {name: os.getenv("OIDC_" + name, "").strip() for name in (*FIELDS, "TENANT", "GROUP")}
 
 
+def origin():
+    """The public address of this installation. It is known only while people sign in at an access provider."""
+    return current()["ORIGIN"].rstrip("/") if os.getenv("AUTH_PLUGIN","basic") == "oidc" else ""
+
+
 def setting(values, name):
     value = values.get(name, "")
     if not value:

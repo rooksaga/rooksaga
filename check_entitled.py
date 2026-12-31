@@ -176,12 +176,12 @@ offer = article("What you get: Photos","## What you get\n\nAll pictures of the d
 assert use(photos)["offers"] == [offer], (use(photos)["offers"],offer)
 
 # An assistant suggests it, with a new group if there is none yet. Before the yes nothing is saved, and one yes saves both.
-import mayuse, proposals
+import mayuse
 from articles import directory
 from fastapi import HTTPException
 def suggest(ref, everyone=False, groups=(), new=None, code=200, why="Told in the talk", text=""):
     try:
-        made = proposals.propose_may_use(connect,tenant,"sky","Desk",ref,everyone,list(groups),new and mayuse.Group(**new),why,"My person said so")
+        made = mayuse.propose(connect,tenant,"sky","Desk",ref,everyone,list(groups),new and mayuse.Group(**new),why,"My person said so")
     except HTTPException as exc:
         assert (exc.status_code,text in exc.detail) == (code,True), exc.detail; return None
     assert code == 200, made; return made["proposal"]

@@ -6,20 +6,29 @@ import settings
 # Before anything else reads one of them.
 settings.fill()
 import vault
+import advice
+import amend
 import applications
+import backups
 import doubles
 import extensions
 import feedback
 import incidents
 import known_accounts
 import lessons
+import locations
 import lookup
+import mayuse
 import nightly
 import offerings
 import owned
+import proposals
 import questions
+import redundancy
+import still
 import subscribed
 import tasks
+import together
 from auth import install_auth
 from rights import role
 from emergency import PAGE as EMERGENCY
@@ -195,6 +204,12 @@ for part in (("Incidents","incident",incidents.waiting,"incident:"),("Assets and
              ("Written down twice","identity",doubles.waiting,"same:twice"),("Switched-off accounts","sign-in",known_accounts.waiting,"away:")):
     tasks.bring(*part)
 tasks.bring("Questions","question",questions.waiting,"question:",soon=questions.soon)
+# The same for suggestions with several records, for what is worth a look at one, and for what follows a decision.
+for kind in (together,locations,amend,mayuse,redundancy):
+    proposals.bring(kind)
+proposals.HINTS.append(advice.about)
+proposals.AFTER.append(feedback.follow)
+still.MORE.append(backups.still_uses)
 register_door(app)
 register_personal(app, identity, connect)
 register_connecting(app, identity, connect)

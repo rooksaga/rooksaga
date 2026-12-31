@@ -194,11 +194,11 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     several([one(r)]); assert count() == had and ("Star-Log","runs-on","hut") in edges() and ("star-log","hut") not in found()
     save("relation",subject=twin,target=north,name="runs on"); assert ("Twin","north") not in found() and not found()["Twin","hut"]["joins"], "the name is enough on its own machine"
     # An assistant suggests such a program. What Rooksaga knows about its machine is on the suggestion, so one yes leaves no task.
-    import proposals, together
+    import together
     WROTE.update({("hut","tide-table"):range(9)}); containers.refresh(connect,tenant,"loki",loki,force=True); assert ("tide-table","hut") in found()
     kind = next(k for k,c in call("GET","/inventory")["class"].items() if c["name"] == "Application instance")
     with connect() as db: me = db.execute("SELECT actor FROM inventory_revision WHERE tenant=%s ORDER BY revision LIMIT 1",(tenant,)).fetchone()["actor"]
-    tell = lambda name:proposals.propose_together(connect,tenant,me,"helper","",0,together.NewCI(name=name,class_id=kind,purpose="Shows the tides"),None,[],None,"Asked for","Said in the talk")
+    tell = lambda name:together.propose(connect,tenant,me,"helper","",0,together.NewCI(name=name,class_id=kind,purpose="Shows the tides"),None,[],None,"Asked for","Said in the talk")
     seen_ = lambda made:call("GET","/waiting/"+str(made["proposal"]))
     told = tell("Tide-Table"); assert told["what"] == "New: Tide-Table, with CI and 1 relationship" and ["Relationship","Tide-Table runs on hut"] in seen_(told)["rows"], told
     call("POST","/waiting/"+str(told["proposal"]),dict(outcome="accepted",seen=seen_(told)["seen"])); assert ("Tide-Table","runs-on","hut") in edges() and ("tide-table","hut") not in found()

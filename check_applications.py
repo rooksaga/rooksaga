@@ -16,7 +16,6 @@ import agent_read
 import applications
 import dots
 import lessons
-import mcp_server
 from api import app, connect
 from apps import appversions
 
@@ -139,7 +138,7 @@ with patch.object(appversions,"KNOWN",rules), patch.object(appversions,"fetch",f
         press_ = save(name="Printing press",category="Application instance"); save("relation",name="runs-on",subject=press_,target=cabin); assert again(mill) == [] == again(press_)
         ROUTES.pop()
         # Rooksaga knows its own address and version. It asks nobody, and a new version shows with the next look.
-        with patch.object(mcp_server,"origin",lambda:"https://dev.club.example.org"), patch.dict(os.environ,BUILD_VERSION="0.0.7"):
+        with patch.object(applications,"origin",lambda:"https://dev.club.example.org"), patch.dict(os.environ,BUILD_VERSION="0.0.7"):
             ROUTES.append((desk,"dev.club.example.org")); dots.refresh(connect,tenant); asked.clear(); applications.tick(connect); assert not asked, (asked,applications.own())
             r = next(r for r in show()["applications"] if r["software"] == "Rooksaga"); assert (r["machine_name"],r["versions"],r["use"]) == ("north/desk",["0.0.7"],"development")
             call("POST","/inventory/applications",pick(r,use="holiday"),422); before = len(call("GET","/inventory")["item"])

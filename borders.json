@@ -46,6 +46,7 @@
   "refused",
   "responsible",
   "rights",
+  "rules",
   "runs",
   "schedule",
   "sessions",
@@ -53,6 +54,7 @@
   "several",
   "shared_graph",
   "sign_in_check",
+  "still",
   "tasks",
   "textmodel",
   "usage",
@@ -116,7 +118,6 @@
   "ranks",
   "redundancy",
   "rescue",
-  "rules",
   "said",
   "signins",
   "starter",
@@ -145,7 +146,6 @@
    "rescue"
   ],
   "cards": [
-   "leaving",
    "mentions",
    "offers"
   ],
@@ -171,9 +171,6 @@
   "groups": [
    "agents"
   ],
-  "handover": [
-   "personal"
-  ],
   "impact": [
    "applications",
    "offerings",
@@ -196,18 +193,12 @@
    "questions",
    "redundancy"
   ],
-  "libraries": [
-   "quality"
-  ],
   "live": [
    "agent_read",
    "inside",
    "offerings",
    "overview",
    "storage"
-  ],
-  "locations": [
-   "together"
   ],
   "migrate": [
    "copies"
@@ -221,27 +212,10 @@
    "agents",
    "entitled",
    "known_accounts",
-   "owned",
-   "personal"
+   "owned"
   ],
   "planned": [
    "entitled"
-  ],
-  "proposals": [
-   "advice",
-   "amend",
-   "applications",
-   "contracts",
-   "feedback",
-   "leaving",
-   "mayuse",
-   "mcp_server",
-   "owned",
-   "personal",
-   "quality",
-   "redundancy",
-   "rules",
-   "together"
   ],
   "reading": [
    "agent_read",
@@ -282,5 +256,5 @@
  "names_app": {},
  "app_takes": {},
  "circle": 93,
- "hidden": 817
+ "hidden": 796
 }

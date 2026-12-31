@@ -15,9 +15,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 import people
-import personal
 import veil
-from rights import manager, role
+from rights import assistant, manager, role
 from responsible import members
 from inventory import RELATION_LABELS, relation_key, resolve, retired, snapshot
 
@@ -110,7 +109,7 @@ def mine(db, user, rows, finder, entries):
 
 def draft_of(r, user):
     """What this person, or their assistant, wrote down and did not save yet."""
-    writers = (user.subject,personal.actor(user.subject))
+    writers = (user.subject,assistant(user.subject))
     last = next((e for e in reversed(r["moves"]) if e["action"] == "draft" and e["actor"] in writers),None)
     done = max((e["id"] for e in r["events"] if e["actor"] == user.subject),default=0)
     return dict(said=last["said"],covers=[ref for ref in last["covers"] if ref in r["scope"]],where=(last["facts"] or {}).get("where",""),via=last["via"],at=last["recorded_at"]) if last and last["id"] > done and last["said"] else None
@@ -204,7 +203,7 @@ def write_down(connect, user, via, key, seen, said, covers, where=""):
         refs = pick(r,state,covers)
         before = draft_of(r,user)
         if not before or (before["said"],before["covers"],before["where"]) != (said,refs,where):
-            add(db,key,"draft",personal.actor(user.subject),said,refs,facts=dict(where=where) if where else None,via=via)
+            add(db,key,"draft",assistant(user.subject),said,refs,facts=dict(where=where) if where else None,via=via)
     return dict(status="draft",question=str(key),note="Written down, not saved. Your person confirms it on the page, under My tasks.")
 
 
@@ -222,7 +221,7 @@ def put_aside(connect, user, via, key, seen, until):
         if not today < until <= today+timedelta(days=366):
             refuse(422,"Choose a date within the next year.")
         if r["paused"] != until:
-            add(db,key,"paused",personal.actor(user.subject),via=via,until=until)
+            add(db,key,"paused",assistant(user.subject),via=via,until=until)
     return dict(status="put aside",question=str(key),until=until.isoformat(),note="It comes back on that day. Your person finds it under My tasks, Put aside.")
 
 
@@ -255,7 +254,7 @@ def offer(connect, user, via, item, said, covers, where=""):
         db.execute("INSERT INTO question(id,tenant,item,item_revision,keys,text,why,asked_by,about,scope) VALUES (%s,%s,%s,%s,'{}',%s,%s,%s,%s,%s)",
                    (key,user.tenant,item,at,OFFERED,"You told it to your assistant. Is it right, and for all of these?",user.subject,Jsonb([dict(kind="item",ref=item,revision=at),dict(kind="offer",ref=item,revision=at)]),scope))
         add(db,key,"passed",user.subject,party=me["id"])
-        add(db,key,"draft",personal.actor(user.subject),said,scope,facts=dict(where=where) if where else None,via=via)
+        add(db,key,"draft",assistant(user.subject),said,scope,facts=dict(where=where) if where else None,via=via)
     return dict(status="draft",question=str(key),note="Written down, not saved. Your person confirms it on the page, under My tasks.")
 
 

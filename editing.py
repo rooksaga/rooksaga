@@ -44,8 +44,3 @@ def on(user, method, path):
 def assisted(user):
     """The person behind an assistant. Which tools it gets for an editor is decided in mcp_server.may()."""
     return replace(user,edits=True) if user.role == ROLE else user
-
-
-def priced(change):
-    """Whether a suggestion contains an asset or a contract. Only administrators see and decide these."""
-    return bool(change.get("asset") or change.get("contract") or change.get("what") in ("asset","contract"))

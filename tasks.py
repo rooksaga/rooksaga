@@ -20,7 +20,6 @@ import dots
 import findings
 import written
 from reconcile import WRITTEN
-import editing
 import extensions
 import handover
 import libraries
@@ -232,10 +231,10 @@ def found(db, tenant, user):
         for p in proposals.waiting(db,tenant):
             items = [k for k in proposals.involved(p["change"]) if k in state["item"]]
             # The support team knows the facts of a CI. The rest is for whoever answers for it.
-            facts = p["change"].get("what") == "CI" and items and "Service" not in parents(state["class"],state["item"][items[0]]["category"])
+            facts = proposals.facts(p["change"]) and items and "Service" not in parents(state["class"],state["item"][items[0]]["category"])
             party, why = (finder.facts if facts else finder.item)(items[0]) if items else (None,"New records belong to nobody yet")
             task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
-                 clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals",full=editing.priced(p["change"]))
+                 clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals",full=proposals.priced(p["change"]))
 
     with part("Will you look after it"):
         for r,items in handover.asks(handover.read(db,tenant),state,entries,shelves):

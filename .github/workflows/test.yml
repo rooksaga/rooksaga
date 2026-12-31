@@ -125,7 +125,7 @@ jobs:
           - inventory proxmox ansible ansible_hosts components installed unifi snmp proxmoxbackup uptimekuma pihole adguard reach proxies devices live loki starter autopilot
           - reading editor offers operate questions interview backups offerings lookup ends leaving used impact ci_page stands networks successor schedule attributes people
           - tasks mcp connect feedback contracts libraries keepers exchange mentions move usage dots applications doubles signins subscribed inside storage known_accounts entitled renamed keeping nightly containers own_report connections purpose alerts vault catalogue planned
-          - handover duties assign decides restart redundancy extensions outages incidents personal proposals owned prices groups overview articles told lessons find need routes advice ranks cards versions rescue emergency first_start first_provider demo first_page refused makers talk follow hours clock public_names card parts
+          - handover duties assign decides restart redundancy extensions outages incidents personal proposals owned prices groups overview articles told lessons find need routes advice kinds ranks cards versions rescue emergency first_start first_provider demo first_page refused makers talk follow hours clock public_names card parts
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build

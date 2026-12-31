@@ -573,7 +573,7 @@ async def main():
             rules(days=365); assert await use("short") != 401 and await use("old") == 401; rules()
             # Somebody who left has no assistants, whatever the last role was.
             with patch("people.links",lambda db,t:{SKY:dict(state="linked",person=sky)}), patch("articles.directory",lambda db,t:{sky:dict(active=False)}), connect() as db:
-                assert personal.person_now(db,tenant,SKY,"sky") is None
+                assert people.person_now(db,tenant,SKY,"sky") is None
 
             # A machine agent has the role of its group. Log messages are a right of their own, and off at first.
             group = call("POST","/agents/groups",dict(name="Night watch",profile="consult"))["group"]

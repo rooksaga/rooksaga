@@ -9,6 +9,8 @@ from pydantic import Field, create_model
 import attributes
 import contracts
 import owned
+import proposals
+import together
 from inventory import Change, change, resolve, retired
 from together import Deal, Device, Strict, cents, refuse
 
@@ -168,6 +170,23 @@ def fact(field, v):
     return "nothing" if v in (None,"") else attributes.readable(v,attributes.LIST.get(field,{}))
 
 
+def priced(c):
+    return c["what"] in ("asset","contract")
+
+
+def facts(c):
+    return c["what"] == "CI"
+
+
+def may(rights, c):
+    """The support team knows the facts of a CI, and the owner of a service."""
+    return c["what"] == "CI" and rights.has("owner" if rights.service(c["record"]) else "support",c["record"])
+
+
+def leads(db, tenant, c):
+    return together.leads(db,tenant,c)
+
+
 def involved(c):
     if c["what"] == "CI":
         return [c["ref"]]
@@ -250,3 +269,13 @@ def apply(db, user, c, author, account, note):
     record = save(**{k:row[k] for k in fields.model_fields}|c["new"],record=c["record"],revision=c["revision"])
     (owned.save_contract if c["what"] == "contract" else owned.save)(db,user,record)
     return None, None
+
+
+def propose(connect, tenant, person, caller, kind, record, revision, changes, reason, evidence):
+    """Other values for a contract or an asset that is saved already."""
+    return proposals.propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:package(db,tenant,state,kind,record,revision,changes,why))
+
+
+def propose_ci(connect, tenant, person, caller, item, revision, changes, reason, evidence, rule=""):
+    """Other values for a CI, such as the hours in which it runs."""
+    return proposals.propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:package_ci(state,item,revision,changes,why),rule)

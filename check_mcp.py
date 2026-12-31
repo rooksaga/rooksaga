@@ -214,7 +214,7 @@ async def main():
                         raise httpx.ConnectError("no")
                     return httpx.Response(first[0],headers=first[1])
                 return httpx.Response(notice[0],json=notice[1])
-            with patch.object(mcp_server,"origin",lambda:"https://club.example.org"):
+            with patch.object(agents,"origin",lambda:"https://club.example.org"):
                 result = agents.reach(httpx.Client(transport=httpx.MockTransport(answer)))
             assert all(u.startswith("https://club.example.org/") and a is None for _,u,a in seen_urls)
             return result["state"]

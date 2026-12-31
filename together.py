@@ -8,9 +8,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import applications
 import attributes
 import contracts
 import owned
+import proposals
 from inventory import RELATION_LABELS, Change, change, relation_key, retired, snapshot
 
 KIND = "together"
@@ -127,7 +129,7 @@ LACKS = dict(maker=("Maker",()),model=("Model",()),serial=("Serial number",()),b
 
 def recorded(db, tenant, c):
     """The suggestion, and what is known about its device by now. It can have been recorded since, so that only a part of it is news."""
-    if c["kind"] != KIND or not c["asset"] or not c["item"]:
+    if not c["asset"] or not c["item"]:
         return c
     row = owned.in_place(owned.records(db,tenant),owned.uses(db,tenant),c["item"])
     if not row:
@@ -144,6 +146,10 @@ def overtaken(db, tenant, c):
     """Everything in it is recorded already, so nobody has to decide anything."""
     d = recorded(db,tenant,c).get("device")
     return bool(d and d["same"] and not d["lacks"] and not d["other"] and not (c["links"] or c["article"] or c.get("contract")))
+
+
+def priced(c):
+    return bool(c.get("asset") or c.get("contract"))
 
 
 def involved(c):
@@ -231,6 +237,18 @@ def long(c):
     return False
 
 
+def leads(db, tenant, c):
+    """The page of the device and of the contract that a suggestion is about. amend.py asks it too."""
+    everything, found = owned.records(db,tenant), []
+    for kind,page in (("asset","Assets"),("contract","Contracts")):
+        name = (c.get(kind) or {}).get("name")
+        same = [k for k,r in everything.items() if r["type"] == kind and (str(k) == str(c.get("record")) or name and r["name"] == name)]
+        if same:
+            # Two with one name: the list shows both.
+            found.append(dict(page=page,id=str(same[0]) if len(same) == 1 else None,name=everything[same[0]]["name"] if len(same) == 1 else page))
+    return found
+
+
 def apply(db, user, c, author, account, note):
     """Saves every part, or raises and nothing is saved. author: the assistant. account: the person whose assistant it is."""
     import articles
@@ -283,3 +301,25 @@ def apply(db, user, c, author, account, note):
         if steward:
             articles.record(user,articles.Article(article=draft["article"],revision=1,status="published",steward=steward,note=note[:300],**text),here)
     return item, first
+
+
+def propose(connect, tenant, person, caller, item, revision, new, asset, links, article, reason, evidence, contract=None, rule=""):
+    """What a person told their assistant about one thing, as one suggestion."""
+    def suggested(db, state, why):
+        c = package(item,new,asset,links,article,why,contract)
+        # A program was often found on its machine already. Then the person says yes to both at once, and no task is left.
+        if c["new"] and not any(relation_key(l["name"]) == "runs-on" and not l["starts_there"] for l in c["links"]):
+            if found := applications.machine_of(db,tenant,state,c["new"]):
+                c["links"].append(dict(name="runs on",ci=found[0],starts_there=False))
+                c["new"]["fields"] = c["new"]["fields"] | dict(software=found[1])
+        if any(k not in state["item"] for k in involved(c)):
+            refuse(422,"Use the IDs from search.")
+        if item and revision != state["item"][item]["revision"]:
+            refuse(409,f"The CI is at revision {state['item'][item]['revision']} now. Read it again before you propose.")
+        if support := (c.get("contract") or {}).get("support"):
+            from articles import directory
+            entries = directory(db,tenant)
+            support["may_contact"] = contracts.people(entries,support["may_contact"])
+            c["people"] = {p:entries[p]["name"] for p in support["may_contact"]}
+        return c
+    return proposals.propose_pack(connect,tenant,person,caller,reason,evidence,suggested,rule)

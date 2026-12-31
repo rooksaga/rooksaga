@@ -284,6 +284,7 @@
 !bar.js
 !reconcile.py
 !providers.py
+!still.py
 !apps/saved.py
 !apps/kit.py
 !apps/web.py

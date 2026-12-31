@@ -15,7 +15,6 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:chair",APP_STORE_TE
 import editing
 import mcp_server
 import nightly
-import proposals
 import together
 from agents import Caller
 from api import app, connect
@@ -121,8 +120,8 @@ assert not can(by("Robin","editor",limited=True)) & mcp_server.SUGGESTS and "dec
 assert "suggests" in mcp_server.text_for(robin) and "suggests" not in mcp_server.text_for(altair)
 
 new = lambda name:together.NewCI(name=name,class_id="Host",purpose="Turns the dome")
-plain = proposals.propose_together(connect,tenant,"Robin","key","",0,new("dome-pc"),None,[],None,"New computer","Robin said so")
-dear = proposals.propose_together(connect,tenant,"Robin","key","",0,new("guide-pc"),together.Device(name="Guide box",kind="Computer",serial="S-0815-B",price="4711",currency="EUR"),[],None,"New computer","A receipt")
+plain = together.propose(connect,tenant,"Robin","key","",0,new("dome-pc"),None,[],None,"New computer","Robin said so")
+dear = together.propose(connect,tenant,"Robin","key","",0,new("guide-pc"),together.Device(name="Guide box",kind="Computer",serial="S-0815-B",price="4711",currency="EUR"),[],None,"New computer","A receipt")
 one, two = plain["proposal"], dear["proposal"]
 asked = {p["id"]:p for p in call("GET","/proposals")["open"]}
 assert asked[one]["rows"] and not asked[two]["rows"] and not spy(asked) and spy(call("GET","/proposals",by="chair"))

@@ -12,7 +12,6 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
 import assign
-import editing
 import people
 from rights import role
 from impact import impact
@@ -139,16 +138,9 @@ class Rights:
         return self.close[duty,key]
 
     def change(self, c):
-        """Whether this person may accept or reject a proposed change."""
-        if not self.me or editing.priced(c):
-            return False
+        """Whether this person may accept or reject a proposed connection, or the end of a CI."""
         if c["kind"] == "relation":
             return self.has("owner",c["subject"]) and self.has("owner",c["target"])
-        if c["kind"] == "redundancy":
-            return self.has("owner",c["ref"]) and all(self.has("owner",m) for m in c["group"]["members"])
-        if c["kind"] == "amend" and c.get("what") == "CI":
-            key = c["record"]
-            return self.has("owner" if self.service(key) else "support",key)
         return c["kind"] == "item" and c["action"] == "life" and self.has("owner",c["ref"])
 
     def service(self, key):

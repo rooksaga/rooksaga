@@ -51,6 +51,7 @@ import together
 import ways
 import words
 from agents import PROFILES, over, resolve, switched_on
+from oidc_plugin import origin
 from rights import Principal
 from inventory import snapshot
 
@@ -439,7 +440,7 @@ def build(connect):
         def work(c):
             if len(links) > 20:
                 raise HTTPException(422,"At most 20 relationships at once.")
-            return linked(c,"proposal",proposals.propose_together(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links,article,reason,evidence,contract,rule))
+            return linked(c,"proposal",together.propose(connect,c.tenant,c.subject,c.key,agent_read.identifier(ci,False) if ci else "",revision,new_ci,asset,links,article,reason,evidence,contract,rule))
         return await suggest(ctx,tool,ci[:64],work)
 
     @tool("propose_asset","Propose an asset",
@@ -466,13 +467,13 @@ def build(connect):
           "For a contract that is saved already: other dates, another price, what is included, what it pays for, how support is reached, or that it ended. id and revision: from list_contracts_and_assets. "
           "Give only the fields that change, all others stay. includes replaces the whole list. In support only the fields that you give change, and a list in it is replaced as a whole. One yes saves it. Never put a price, customer number, address or payment detail into a reason or evidence.",True,card=("model","app"))
     async def propose_contract_change(ctx:Context, id:str, revision:int, changes:amend.Contract, reason:str, evidence:str) -> dict:
-        return await suggest(ctx,"propose_contract_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"contract",id,revision,changes,reason,evidence)))
+        return await suggest(ctx,"propose_contract_change",id[:64],lambda c:linked(c,"proposal",amend.propose(connect,c.tenant,c.subject,c.key,"contract",id,revision,changes,reason,evidence)))
 
     @tool("propose_asset_change","Propose a change to an asset",
           "For an asset that is saved already: its name, maker, model, serial number, purchase, price or warranty. id and revision: from list_contracts_and_assets. "
           "Give only the fields that change, all others stay. Where it is used, a repair or its end is entered on the page. One yes saves it. Never put a price, serial number or address into a reason or evidence.",True,card=("model","app"))
     async def propose_asset_change(ctx:Context, id:str, revision:int, changes:amend.Asset, reason:str, evidence:str) -> dict:
-        return await suggest(ctx,"propose_asset_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_amend(connect,c.tenant,c.subject,c.key,"asset",id,revision,changes,reason,evidence)))
+        return await suggest(ctx,"propose_asset_change",id[:64],lambda c:linked(c,"proposal",amend.propose(connect,c.tenant,c.subject,c.key,"asset",id,revision,changes,reason,evidence)))
 
     @tool("propose_ci_change","Propose a change to a CI",
           "For a CI that is there already: its facts, name or purpose. id and revision: from get_item. Give only what changes, all else stays. One yes saves it. rule: the ID of the rule from list_choices that you followed, if one says so. "
@@ -480,7 +481,7 @@ def build(connect):
           "for example Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen), or Daily 07:00-01:00 (Europe/Copenhagen), or On demand. A picture mostly shows switching on and off as separate lines: "
           "join them, leave out what is not ticked, and ask if a day has no end or if you do not know the time zone.",True,card=("model","app"))
     async def propose_ci_change(ctx:Context, id:str, revision:int, changes:amend.CI, reason:str, evidence:str, rule:str="") -> dict:
-        return await suggest(ctx,"propose_ci_change",id[:64],lambda c:linked(c,"proposal",proposals.propose_ci_change(connect,c.tenant,c.subject,c.key,id,revision,changes,reason,evidence,rule)))
+        return await suggest(ctx,"propose_ci_change",id[:64],lambda c:linked(c,"proposal",amend.propose_ci(connect,c.tenant,c.subject,c.key,id,revision,changes,reason,evidence,rule)))
 
     @tool("propose_locations","Propose locations, and which CIs are there",
           "places: new locations, or the id of one that exists to rename or move it. there: which CIs are at a location. What runs on something else stands where that stands, so name only the host and never its virtual machines or programs. One yes saves all of it. "
@@ -489,7 +490,7 @@ def build(connect):
         def work(c):
             if len(places or []) > 30 or len(there or []) > locations.MOST:
                 raise HTTPException(422,f"At most 30 locations and {locations.MOST} CIs at once.")
-            return linked(c,"proposal",proposals.propose_locations(connect,c.tenant,c.subject,c.key,places or [],there or [],reason,evidence,rule))
+            return linked(c,"proposal",locations.propose(connect,c.tenant,c.subject,c.key,places or [],there or [],reason,evidence,rule))
         return await suggest(ctx,"propose_locations","",work)
 
     @tool("propose_who_may_use","Propose who may use a service",
@@ -497,7 +498,7 @@ def build(connect):
           "It replaces what a person wrote down before, so name all of them. get_item says under may_use what is known. What a sign-in says already is read from there, so leave it out. It gives nobody access. "
           "People have to be under Users and groups already. If a name is not there, ask your person. One yes saves the group and the answer.",True,card=("model","app"))
     async def propose_who_may_use(ctx:Context, item:str, reason:str, evidence:str, everyone:bool=False, groups:list[str]|None=None, new_group:mayuse.Group|None=None) -> dict:
-        return await suggest(ctx,"propose_who_may_use",item[:64],lambda c:linked(c,"proposal",proposals.propose_may_use(connect,c.tenant,c.subject,c.key,agent_read.identifier(item,False),everyone,groups or [],new_group,reason,evidence)))
+        return await suggest(ctx,"propose_who_may_use",item[:64],lambda c:linked(c,"proposal",mayuse.propose(connect,c.tenant,c.subject,c.key,agent_read.identifier(item,False),everyone,groups or [],new_group,reason,evidence)))
 
     @tool("propose_one_is_enough","Propose that one of several is enough",
           "For a CI that depends on several others which do the same work, such as two name servers, so that Rooksaga no longer says that everything stops when one of them does. Only if your person says so. Two of something are often no help. "
@@ -507,7 +508,7 @@ def build(connect):
         def work(c):
             if len(members) > redundancy.MOST:
                 raise HTTPException(422,f"At most {redundancy.MOST} CIs in one group.")
-            return linked(c,"proposal",proposals.propose_enough(connect,c.tenant,c.subject,c.key,agent_read.identifier(item,False),[agent_read.identifier(m,False) for m in members],enough,by_itself,tried,UUID(agent_read.identifier(article,True)) if article else None,reason,evidence))
+            return linked(c,"proposal",redundancy.propose(connect,c.tenant,c.subject,c.key,agent_read.identifier(item,False),[agent_read.identifier(m,False) for m in members],enough,by_itself,tried,UUID(agent_read.identifier(article,True)) if article else None,reason,evidence))
         return await suggest(ctx,"propose_one_is_enough",item[:64],work)
 
     @tool("point_out_same","Point out that two CIs are the same","Two CIs that describe one and the same thing under different names, such as “Picture album” and “Photo library”. one and other: their IDs. "
@@ -690,11 +691,6 @@ def lifespan(connect, inner):
                 finally:
                     app.state.agents = None
     return both
-
-
-def origin():
-    from oidc_plugin import current
-    return current()["ORIGIN"].rstrip("/") if os.getenv("AUTH_PLUGIN","basic") == "oidc" else ""
 
 
 class Endpoint:

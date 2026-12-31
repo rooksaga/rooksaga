@@ -51,7 +51,7 @@ def other(ref):
     """An assistant of the chair suggests another purpose."""
     global asked
     asked += 1
-    return proposals.propose_ci_change(connect,tenant,"chair","Desk",ref,inventory()["item"][ref]["revision"],amend.CI(purpose=f"Purpose number {asked}"),"Better words","The club evening")["proposal"]
+    return amend.propose_ci(connect,tenant,"chair","Desk",ref,inventory()["item"][ref]["revision"],amend.CI(purpose=f"Purpose number {asked}"),"Better words","The club evening")["proposal"]
 
 
 def link(a, b, name="depends on"):

@@ -31,6 +31,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from rights import role
+import people
 import personal
 import vault
 
@@ -67,8 +68,8 @@ class Later(Exception):
 
 
 def origin():
-    import mcp_server
-    return mcp_server.origin()
+    import oidc_plugin
+    return oidc_plugin.origin()
 
 
 def digest(text):
@@ -218,7 +219,7 @@ def exchange(connect, settings, form):
     if not code or not hmac.compare_digest(code["challenge"],proof) or code["client"] != form.get("client_id") or code["address"] != form.get("redirect_uri"):
         raise Refused("The code is not valid.")
     with connect() as db:
-        user = personal.person_now(db,tenant(),code["account"],code["shown"])
+        user = people.person_now(db,tenant(),code["account"],code["shown"])
         if not user:
             raise Refused("Sign in again.")
         try:

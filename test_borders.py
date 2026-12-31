@@ -157,6 +157,13 @@ class Borders(unittest.TestCase):
             others = {nearest(target,known) for target,_ in imported(name,known[name],ast.parse(known[name].read_text(encoding="utf-8")))}
             self.assertEqual(sorted(others-BOTTOM-{""}),[],f"{name} stands at the bottom and needs something above it.")
 
+    def test_the_core_knows_no_kind_of_suggestion(self):
+        known, kinds = files(), suggestion_kinds()
+        self.assertGreater(len(kinds),4)
+        for name in ("proposals","tasks","duties","editing"):
+            said = {n.value for n in ast.walk(ast.parse(known[name].read_text(encoding="utf-8"))) if isinstance(n,ast.Constant) and isinstance(n.value,str)}
+            self.assertEqual(sorted(said & kinds),[],f"{name}.py names a kind of suggestion. The kind says itself what belongs to it.")
+
     def test_every_folder_arrives_in_the_image(self):
         """Apps and features are found by their manifest. One that is missing, or kept out of the image, would be gone without a word."""
         allowed = [line[1:] for line in (HERE/".dockerignore").read_text().split() if line.startswith("!")]
@@ -168,6 +175,20 @@ class Borders(unittest.TestCase):
 
     def test_every_file_of_the_core_is_there(self):
         self.assertEqual([n for n in self.old["core"] if n not in files()],[])
+
+
+def suggestion_kinds(root=HERE):
+    """The words of the kinds of suggestions that api.py brings to the core."""
+    known, kinds = files(root), set()
+    for loop in ast.walk(ast.parse(known["api"].read_text(encoding="utf-8"))):
+        if isinstance(loop,ast.For) and any(getattr(n,"attr","") == "bring" and getattr(n.value,"id","") == "proposals" for n in ast.walk(loop)):
+            for module in loop.iter.elts:
+                for line in ast.parse(known[module.id].read_text(encoding="utf-8")).body:
+                    if isinstance(line,ast.Assign):
+                        names, values = line.targets[0], line.value
+                        pairs = zip(names.elts,values.elts) if isinstance(names,ast.Tuple) else [(names,values)]
+                        kinds |= {value.value for name,value in pairs if getattr(name,"id","") == "KIND"}
+    return kinds
 
 
 def server_kinds(root=HERE):

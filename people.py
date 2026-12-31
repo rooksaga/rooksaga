@@ -16,8 +16,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import personal
-from rights import manager
+from rights import assistant, manager, Principal, role
 
 
 def words(name):
@@ -75,6 +74,25 @@ def person_of(db, user):
     row = links(db,user.tenant).get(user.subject)
     entry = row and row["state"] == "linked" and directory(db,user.tenant).get(str(row["person"]))
     return entry if entry and entry["active"] else None
+
+
+def person_now(db, tenant, account, name):
+    """The person behind a key with their role of this moment, or None. With an access provider it is the role of the last sign-in."""
+    from agents import accounts, connected_provider
+    from articles import directory
+    from groups import HIGHEST, latest_roles
+    from shared_graph import alias
+    if os.getenv("AUTH_PLUGIN","basic") == "oidc":
+        row = latest_roles(db,tenant).get(account) if account.startswith(connected_provider()+"#") else None
+    else:
+        row = json.loads(os.getenv("ACCOUNTS") or "{}").get(account)
+        row = row if row and row.get("tenant") == tenant else None
+    user = Principal(tenant,account,name,row and row.get("role"))
+    if role(user) not in HIGHEST or alias(user) is not None or accounts(db,tenant).get(account,{}).get("agent"):
+        return None
+    link = links(db,tenant).get(account)
+    entry = link and link["state"] == "linked" and directory(db,tenant).get(str(link["person"]))
+    return None if entry and not entry["active"] else Principal(tenant,account,name,role(user))
 
 
 def keeper(db, user):
@@ -192,7 +210,7 @@ def register_people(app, identity, connect):
             entries = directory(db,user.tenant)
             said = {key:entries[str(row["person"])]["name"] if row["state"] == "linked" and str(row["person"]) in entries else row["name"]
                     for key,row in links(db,user.tenant).items()}
-            return said | {personal.actor(key):name+", through an assistant" for key,name in said.items()} | {"agent:"+key:a["name"] for key,a in every_agent(db,user.tenant).items()}
+            return said | {assistant(key):name+", through an assistant" for key,name in said.items()} | {"agent:"+key:a["name"] for key,a in every_agent(db,user.tenant).items()}
 
     @app.get("/people/accounts")
     def accounts(user=Depends(administrator)):

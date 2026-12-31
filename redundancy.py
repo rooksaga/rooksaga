@@ -152,6 +152,10 @@ def package(db, tenant, state, item, members, enough, by_itself, tried, article,
     return dict(kind=KIND,ref=item,action="",reason=reason,group=g.model_dump(mode="json"))
 
 
+def may(rights, c):
+    return rights.has("owner",c["ref"]) and all(rights.has("owner",m) for m in c["group"]["members"])
+
+
 def involved(c):
     return [c["ref"],*c["group"]["members"]]
 
@@ -184,6 +188,13 @@ def apply(db, user, c, author, account, note):
     from inventory import snapshot
     keep(db,user,snapshot(db,user.tenant),Group(**c["group"]))
     return c["ref"], None
+
+
+def propose(connect, tenant, person, caller, item, members, enough, by_itself, tried, article, reason, evidence):
+    """Which of the CIs that something needs do the same work, and how many of them have to run."""
+    # proposals.py reads the inventory, and the inventory reads this file.
+    from proposals import propose_pack
+    return propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:package(db,tenant,state,item,members,enough,by_itself,tried,article,why))
 
 
 def register_redundancy(app, identity, connect):

@@ -1,12 +1,21 @@
 """Where things are, suggested in a talk and decided once: new locations, changed ones, and the CIs that are there.
 Each is saved by the function that its page uses, all in one step."""
-from pydantic import ConfigDict, Field
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
+import proposals
 from inventory import Change, carriers, change, parents, retired, snapshot
-from together import Strict, refuse
 
 KIND = "locations"
 MOST, FITS_ON_CARD = 300, 8
+
+
+def refuse(status, text):
+    raise HTTPException(status,text)
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
 
 
 class Location(Strict):
@@ -130,6 +139,11 @@ def long(c):
     return len(c["items"]) > FITS_ON_CARD
 
 
+def leads(db, tenant, c):
+    """The list of locations, before the CIs that are there."""
+    return [dict(page="Locations",id=None,name="Locations",at=0)]
+
+
 def apply(db, user, c, author, account, note):
     """Saves every part, or raises and nothing is saved."""
     made, first = [], None
@@ -146,3 +160,8 @@ def apply(db, user, c, author, account, note):
         change(db,user,state,Change(revision=state["revision"],kind="item",ref=key,name=old["name"],category=old["category"],place=real(p),fields=old["fields"],reason=old["reason"]),None)
         first = first or key
     return first or made[0], made[0] if made else first
+
+
+def propose(connect, tenant, person, caller, places, there, reason, evidence, rule=""):
+    """Where things are, as one suggestion. Tried out now under all rules, and nothing of that stays."""
+    return proposals.propose_pack(connect,tenant,person,caller,reason,evidence,lambda db,state,why:package(state,places,there,why),rule)
