@@ -12,9 +12,11 @@ from uuid import UUID
 
 import httpx
 from fastapi import Depends, HTTPException
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from interview import CLOSED, context
+from inventory import RELATION_LABELS, retired
+from logs import known as people
 import textmodel
 import veil
 from rights import manager
@@ -101,17 +103,10 @@ def usable(answer, state, r, marks, back, known, kinds, labels):
     return dict(links=links[:MOST_LINKS],missing=missing[:MOST_NEW],article=article)
 
 
-def register_follow(app, identity, connect):
-    @app.get("/follow.js")
-    def script(user=Depends(identity)):
-        return FileResponse("follow.js",media_type="text/javascript")
-
+def register(app, identity, connect):
     @app.post("/interview/{question}/follow")
     def follow(question: UUID, f: Follow, user=Depends(identity)):
         """First shows exactly what would be sent. The second call sends that and nothing else. Nothing is saved."""
-        from interview import CLOSED, context
-        from inventory import RELATION_LABELS, retired
-        from logs import known as people
         if not manager(user):
             raise HTTPException(403,"Administrator required")
         with connect() as db:

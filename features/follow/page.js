@@ -1,3 +1,4 @@
+addAt('follow-up',whatFollows)
 // What follows from an answer: connections, missing things and a draft. Each one is decided on its own, and nothing is saved before that.
 function whatFollows(parent,question,done){
  const box=add(parent,'div'),start=button(box,'What follows from this?',()=>begin()),talk=add(box,'div','','talk');talk.hidden=true

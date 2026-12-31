@@ -10,10 +10,10 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 people = {n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Altair="reader").items()}
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:chair",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(people))
-import follow
 import textmodel
 from api import app
 from apps import openrouter
+from features import follow
 
 web = TestClient(app); web.headers["X-Rooksaga"] = "1"
 
