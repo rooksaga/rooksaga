@@ -44,6 +44,14 @@ new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\
  assert.equal(withPicture('',{end:0},pic),'![Lens](/x)\\n')
 `)(assert)
 
+// A feature draws only at a place that a page names, and the guide lists every one.
+{
+ const fs=require('fs'),core=fs.readdirSync('.').filter(n=>/\.(js|html)$/.test(n)&&n!=='look.js').map(source).join('\n'),own=fs.readdirSync('features').filter(n=>fs.existsSync('features/'+n+'/page.js')).map(n=>source('features/'+n+'/page.js')).join('\n')
+ const all=(text,word)=>[...new Set([...text.matchAll(new RegExp('\\b'+word+"\\('([^']+)'",'g'))].map(m=>m[1]))].sort(),guide=source('ARCHITECTURE.md')
+ assert.ok(all(own,'addAt').length);assert.deepEqual(all(own,'addAt').filter(x=>!all(core,'drawAt').includes(x)),[],'no page names this place')
+ assert.deepEqual(all(core,'drawAt').filter(x=>!guide.includes('| `'+x+'` |')),[],'the guide does not list this place')
+}
+
 // The places for features: each one draws, one that breaks is left out and named, and the page learns whether there was anything.
 {
  const told=[],{addAt,drawAt}=new Function('console',source('look.js').match(/const placed=[\s\S]*?\n}\n/)[0]+';return {addAt,drawAt}')({error:x=>told.push(x)}),seen=[]

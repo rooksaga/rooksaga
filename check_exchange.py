@@ -12,13 +12,13 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
                   ACCOUNTS=json.dumps({n:{"tenant":tenant if n!="guest" else "other","token":token,"role":"reviewer"}
                                       for n in ("guide","guest","viewer")}))
 from api import app
-from exchange import KIT
-from lessons import LESSONS
+from lessons import KIT, LESSONS
 from model.validate import validate
 
 client=TestClient(app)
 assert client.get("/knowledge").status_code==401
 assert client.get("/knowledge/kit").status_code==401
+assert client.get("/knowledge/exchange").status_code==401
 client.auth=("guide",token)
 knowledge=client.get("/knowledge").json()
 assert len(knowledge["references"])>=5
@@ -29,7 +29,10 @@ assert knowledge["apps"]=={k:apps[k] for l in LESSONS for k in l.get("apps",())}
 archive=zipfile.ZipFile(io.BytesIO(client.get("/knowledge/kit").content))
 assert set(archive.namelist())==set(KIT)
 assert token.encode() not in b"".join(archive.read(k) for k in KIT)
-example=knowledge["example"]
+offered=client.get("/knowledge/exchange").json()
+assert set(offered)=={"profiles","example"} and set(offered["profiles"])=={"generic","table"} and "profiles" not in knowledge
+example=offered["example"]
+assert example==knowledge["example"]
 request={"profile":"exchange","file":json.dumps(example)}
 
 
@@ -49,6 +52,7 @@ def accept(plan,index=0,expected=200):
 
 client.auth=("viewer",token)
 call(request,403)
+assert client.get("/knowledge/exchange").status_code==403
 assert not client.get("/knowledge").json()["manager"]
 client.auth=("guide",token)
 plan=call(request)

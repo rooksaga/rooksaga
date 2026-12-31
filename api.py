@@ -19,7 +19,6 @@ from policy import POLICY
 from sign_in_check import register_check
 from integrations import register
 from inventory import register_inventory
-from exchange import register_exchange
 from ci_page import register_ci_page
 from networks import register_networks
 from impact import register_impact
@@ -127,7 +126,6 @@ register_accounts(app, identity, connect)
 register_entitled(app, identity, connect)
 register(app, identity, connect)
 register_inventory(app, identity, connect)
-register_exchange(app, identity, connect)
 register_impact(app, identity, connect)
 register_ci_page(app, identity, connect)
 register_networks(app, identity, connect)

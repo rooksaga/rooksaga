@@ -557,7 +557,7 @@ file format has no lifecycle.
 
 ## Independent exchange profiles
 
-Node64's discovery defaults and allowed output attributes live in apps/node64/manifest.json. Existing inventory rules still take precedence. Vendor export suggestions live separately in adapters. The Knowledge module exposes a portable, versioned inventory snapshot and an administrator-only review workflow. It never uses an AI provider during migration. The offline specification kit excludes all tenant and application data.
+Node64's discovery defaults and allowed output attributes live in apps/node64/manifest.json. Existing inventory rules still take precedence. Vendor export suggestions live separately in features/exchange. The Knowledge module exposes a portable, versioned inventory snapshot and an administrator-only review workflow. It never uses an AI provider during migration. The offline specification kit excludes all tenant and application data.
 
 ## Knowledge articles
 

@@ -1,0 +1,10 @@
+{
+  "id": "exchange",
+  "name": "Import and export of the inventory",
+  "description": "An administrator reviews records from a file one by one, and takes the reviewed inventory out again.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["addresses"],
+  "editors": ["GET /knowledge/exchange"],
+  "script": "/exchange.js"
+}

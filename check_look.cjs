@@ -747,6 +747,9 @@ async function habits(b){
   if(!says.includes('\\\\store.example\\keep\\rooksaga')||!says.includes('02:00')||!says.includes('07:30 fits')||!says.includes('4 kept'))say('Backup','does not say where, when and what fits: '+says.slice(0,200))
   await wide('the running target');await shot('running');await p.unroute('**/settings/backup/target')
  }
+ // Import and export: three functions share the page, and a file is only looked at until somebody accepts a record.
+ await p.evaluate(()=>show('Settings','Import and export'));const files=p.locator('main button:text-is("Try astronomy example")');await files.waitFor().catch(()=>say('Import and export','has no place for a file'))
+ if(await files.count()){await files.click();await p.waitForSelector('main >> text=/Preview only/').catch(()=>say('Import and export','shows no preview'));const heard=(await p.locator('main').innerText()).replace(/\s+/g,' ');if(!/Import a collection.*Review a migration.*to review.*Export reviewed inventory/.test(heard))say('Import and export','another order: '+heard.slice(0,300))}
  // How long history is kept: what goes is said before it is saved, and only Continue is a yes.
  for(const [width,height] of [[1280,800],[390,844]]){
   await p.setViewportSize({width,height});const sent=[];await p.route('**/settings/history/would?*',r=>r.fulfill({json:{parts:r.request().url().includes('logs=90')?{agent_call:{count:1200,oldest:'2025-01-02T07:10:00Z'}}:{}}}));await p.route('**/settings/history',r=>r.request().method()==='POST'?(sent.push(r.request().postDataJSON()),r.fulfill({json:{said:'Saved. What is older goes during the next day.'}})):r.continue())
