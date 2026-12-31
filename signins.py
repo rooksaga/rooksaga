@@ -11,9 +11,8 @@ from urllib.parse import urlsplit
 import httpx
 from psycopg.types.json import Jsonb
 
-from appstate import current
+from appstate import current, having
 from attributes import host
-import appstate
 
 log = logging.getLogger("rooksaga.signins")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -23,7 +22,7 @@ ASKED = {}
 
 def sources():
     """Apps that can name what people sign in to. Each says so in its manifest."""
-    return {k:a for k,a in appstate.REGISTRY.items() if "signins.read" in a.manifest.get("capabilities",())}
+    return having("signins.read")
 
 
 def connected(db, tenant):

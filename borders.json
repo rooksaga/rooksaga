@@ -307,32 +307,11 @@
   ]
  },
  "names_app": {
-  "agents": [
-   "mcp"
-  ],
-  "applications": [
-   "appversions"
-  ],
   "autopilot": [
    "node64"
   ],
-  "catalogue": [
-   "devicecatalogue"
-  ],
-  "compared": [
-   "ansible"
-  ],
-  "components": [
-   "ansible"
-  ],
-  "containers": [
-   "appversions"
-  ],
   "discovery": [
    "node64"
-  ],
-  "ends": [
-   "endoflife"
   ],
   "findings": [
    "node64"
@@ -349,17 +328,8 @@
    "proxmox",
    "unifi"
   ],
-  "live": [
-   "loki"
-  ],
-  "logs": [
-   "loki"
-  ],
   "operate": [
    "node64"
-  ],
-  "personal": [
-   "mcp"
   ],
   "providers": [
    "adguard",
@@ -373,17 +343,11 @@
    "unifi",
    "uptimekuma"
   ],
-  "public_names": [
-   "publicnames"
-  ],
   "ranks": [
    "node64"
   ],
   "schedule": [
    "node64"
-  ],
-  "versions": [
-   "ansible"
   ],
   "wiring": [
    "unifi"
@@ -391,5 +355,5 @@
  },
  "app_takes": {},
  "circle": 96,
- "hidden": 900
+ "hidden": 899
 }

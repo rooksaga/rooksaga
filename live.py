@@ -9,8 +9,7 @@ import time
 
 from fastapi import Depends, HTTPException
 
-from appstate import current
-from apps import loki
+from appstate import current, having
 # _lists is the cache of recent(). It stands here too, so that it can be emptied from here.
 from apps.kit import SURE, _lists, _lock, answer, digest, pick, recent, signals
 from apps.saved import Told
@@ -22,7 +21,8 @@ from providers import APPS as SOURCES, LABELS as NAMES
 
 log = logging.getLogger("rooksaga.live")
 # A tool that can be asked but reports nothing for the inventory is only here.
-APPS, LABELS = SOURCES | {"loki":loki}, NAMES | {"loki":loki.LABEL}
+LOGS = having("logs.read")
+APPS, LABELS = SOURCES | LOGS, NAMES | {k:a.LABEL for k,a in LOGS.items()}
 SLOW = 4.0         # Seconds. A source that took longer waits for a click the next time.
 KEEP = 30          # Ten people looking at one machine ask once.
 NEAR = 40          # Direct neighbours in one answer.

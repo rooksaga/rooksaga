@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 from impact import impact, spreads
-from appstate import REGISTRY, current
+from appstate import current, having
 from rights import full, manager
 from inventory import parents, retired, snapshot, unused
 from known_accounts import Switch, ask, chosen
@@ -40,7 +40,7 @@ OFFER = re.compile(r"^## What you get\s*$",re.M)
 
 def sources():
     """Apps that can name these groups. Each says so in its manifest."""
-    return {k:a for k,a in REGISTRY.items() if "groups.read" in a.manifest.get("capabilities",())}
+    return having("groups.read")
 
 
 def wanted(db, tenant):

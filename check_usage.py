@@ -144,7 +144,7 @@ assert (rows()[-1]["feature"], rows()[-1]["integration"]) == ("service_questions
 import components
 real_current = components.current
 with patch("components.current", side_effect=lambda db, t, k: dict(enabled=True) if k == "ansible" else real_current(db, t, k)), \
-        patch("components.ansible.ready", return_value=True), patch("components.ansible.config", return_value={}), \
+        patch("apps.ansible.ready", return_value=True), patch("apps.ansible.config", return_value={}), \
         patch("components.roles.read", return_value=("c", dict(club_addons=["map"]), [])):
     offered = client.get("/components/lists?role=club").json()["model"]
     answer(text="club_addons", cost="0.125")

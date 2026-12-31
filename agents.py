@@ -30,10 +30,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from rights import Principal
 import personal
 import ways
-from appstate import current
+from appstate import current, having
 from rights import manager
 
 log = logging.getLogger("rooksaga.agents")
+# The app that switches agent access on. Settings and records carry its id.
+APP = next(iter(having("agents.read")))
 PREFIX = "omn_"
 PROFILES = {"guest": dict(label="Guest",text="Reads the articles that are open to chosen audiences. Nothing else."),
             "consult": dict(label="Read",text="Reads reviewed records and published articles. Changes nothing."),
@@ -90,7 +92,7 @@ def switched_on(connect):
     if not tenant():
         return None
     with connect() as db:
-        state = current(db,tenant(),"mcp")
+        state = current(db,tenant(),APP)
     return state["settings"] if state["enabled"] else None
 
 
@@ -409,7 +411,7 @@ def register_agents(app, identity, connect):
     def show(user=Depends(administrator)):
         with connect() as db:
             agents = active_agents(db,user.tenant)
-            state = current(db,user.tenant,"mcp")
+            state = current(db,user.tenant,APP)
             tokens = db.execute("""SELECT t.id,t.agent,t.device,t.expires_at,t.actor,t.recorded_at,t.expires_at<=now() AS expired,
                     e.recorded_at AS revoked_at,e.actor AS revoked_by,
                     (SELECT max(recorded_at) FROM agent_call c WHERE c.tenant=t.tenant AND c.caller='token:'||t.id) AS used_at
@@ -514,7 +516,7 @@ def register_agents(app, identity, connect):
             raise HTTPException(422,"This role is not available yet.")
         if g.profile == "operate" and g.active:
             with connect() as db:
-                if current(db,user.tenant,"mcp")["settings"].get("operate") != "on":
+                if current(db,user.tenant,APP)["settings"].get("operate") != "on":
                     raise HTTPException(422,"Allow testing by agents first.")
         with connect() as db:
             from reading import EVERY, audience_groups
@@ -585,21 +587,21 @@ def register_agents(app, identity, connect):
             except Exception:
                 raise HTTPException(502,"The provider did not answer as expected. Check the issuer, including the final slash. Nothing was saved.") from None
         with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('mcp'))",(user.tenant,))
-            state = current(db,user.tenant,"mcp")
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,APP))
+            state = current(db,user.tenant,APP)
             if not state["installed"] or state["revision"] != p.revision:
                 raise HTTPException(409,"Agent access changed, or is not installed in the App Store. Reload.")
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'mcp',%s,'connect',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],Jsonb(state["settings"] | wanted)))
+                VALUES (%s,%s,%s,'connect',true,%s,%s)""",(user.tenant,APP,user.subject,state["enabled"],Jsonb(state["settings"] | wanted)))
         return {"saved":True}
 
     @app.post("/agents/operate")
     def allow(o:Operate,user=Depends(administrator)):
         with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('mcp'))",(user.tenant,))
-            state = current(db,user.tenant,"mcp")
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,APP))
+            state = current(db,user.tenant,APP)
             if not state["installed"] or state["revision"] != o.revision:
                 raise HTTPException(409,"Agent access changed, or is not installed in the App Store. Reload.")
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'mcp',%s,'connect',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],Jsonb(state["settings"] | dict(operate="on" if o.on else "off"))))
+                VALUES (%s,%s,%s,'connect',true,%s,%s)""",(user.tenant,APP,user.subject,state["enabled"],Jsonb(state["settings"] | dict(operate="on" if o.on else "off"))))
         return {"saved":True}

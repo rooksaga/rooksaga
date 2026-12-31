@@ -13,13 +13,14 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps import devicecatalogue
 from attributes import maker as agreed_maker
-from appstate import current
+from appstate import current, having
 from rights import manager
 
 log = logging.getLogger("rooksaga.catalogue")
-APP, FRESH, AGAIN, OFFERED = "devicecatalogue", timedelta(days=30), timedelta(hours=6), 6
+# The app that brings the public list.
+APP, SOURCE = next(iter(having("models.read").items()))
+FRESH, AGAIN, OFFERED = timedelta(days=30), timedelta(hours=6), 6
 _held = {}
 
 
@@ -134,7 +135,7 @@ def refresh(connect, tenant):
             return False
     body, problem = None, ""
     try:
-        body = [list(r) for r in devicecatalogue.names()]
+        body = [list(r) for r in SOURCE.names()]
     except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as exc:
         log.warning("Device catalogue not read: %s",type(exc).__name__)
         problem = "The catalogue could not be read."

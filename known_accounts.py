@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import people
 from apps.saved import Told
-from appstate import REGISTRY, current
+from appstate import REGISTRY, current, having
 from rights import full
 from signins import door
 
@@ -27,7 +27,7 @@ ASKED = {}
 
 def sources():
     """Apps that can name accounts. Each says so in its manifest."""
-    return {k:a for k,a in REGISTRY.items() if "accounts.read" in a.manifest.get("capabilities",())}
+    return having("accounts.read")
 
 
 def wanted(db, tenant):

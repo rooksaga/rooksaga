@@ -23,6 +23,8 @@ from rights import manager, Principal, role
 import appstate
 
 PREFIX = "omp_"
+# The app that switches agent access on. Settings and records carry its id.
+APP = next(iter(appstate.having("agents.read")))
 # Where the key goes when the sign-in needs the usual place.
 ORDER = ("off","read","suggest","accept")
 KEYS = 10
@@ -233,7 +235,7 @@ def register_personal(app, identity, connect):
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
             mine = connections(db,user.tenant,settings,user.subject)
-            state, helps = appstate.current(db,user.tenant,"mcp"), looks_after(db,user)
+            state, helps = appstate.current(db,user.tenant,APP), looks_after(db,user)
         every = said.get(("",""),dict(state="suggest",revision=0))
         for m in mine:
             row = said.get((m["way"],m["program"]),dict(state="suggest",revision=0))
@@ -317,7 +319,7 @@ def register_personal(app, identity, connect):
         """Who connected what. Never a key, a question or an answer."""
         from agents import connected_provider
         with connect() as db:
-            state = appstate.current(db,user.tenant,"mcp")
+            state = appstate.current(db,user.tenant,APP)
             return dict(installed=state["installed"],enabled=state["enabled"],revision=state["revision"],on=allowed(state["settings"]),days=days(state["settings"]),
                         choices=DAYS,
                         connections=connections(db,user.tenant,state["settings"]))
@@ -328,12 +330,12 @@ def register_personal(app, identity, connect):
         if r.days not in DAYS:
             raise HTTPException(422,"Choose one of the listed times.")
         with connect() as db:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('mcp'))",(user.tenant,))
-            state = appstate.current(db,user.tenant,"mcp")
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",(user.tenant,APP))
+            state = appstate.current(db,user.tenant,APP)
             if not state["installed"] or state["revision"] != r.revision:
                 raise HTTPException(409,"Agent access changed, or is not installed in the App Store. Reload.")
             db.execute("""INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings)
-                VALUES (%s,'mcp',%s,'connect',true,%s,%s)""",(user.tenant,user.subject,state["enabled"],
+                VALUES (%s,%s,%s,'connect',true,%s,%s)""",(user.tenant,APP,user.subject,state["enabled"],
                 Jsonb(state["settings"] | dict(personal="on" if r.on else "off",personal_days=r.days))))
         return {"saved":True}
 

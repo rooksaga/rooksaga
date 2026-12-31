@@ -18,8 +18,7 @@ import containers
 import mentions
 import public_names
 import signins
-from apps import appversions
-from appstate import current
+from appstate import current, having
 from rights import manager
 import starter
 import textmodel
@@ -28,7 +27,9 @@ import websites
 from inventory import Care, Change, change, parents, retired, snapshot
 
 log = logging.getLogger("rooksaga.applications")
-APP, FRESH, SELDOM, AGAIN = "appversions", timedelta(hours=23), timedelta(days=7), timedelta(hours=3)
+# The app that asks an application what it is. Its answers and records carry its id.
+APP, SOURCE = next(iter(having("versions.read").items()))
+FRESH, SELDOM, AGAIN = timedelta(hours=23), timedelta(days=7), timedelta(hours=3)
 # At most this many names in one step, so that nobody waits long for anything else.
 MOST = 40
 CLASS, FAMILY = "Application instance", "Software"
@@ -41,7 +42,7 @@ def own():
     """Rooksaga itself: (its name, its software and version). It asks nobody, because it knows."""
     from mcp_server import origin
     version = os.getenv("BUILD_VERSION","")
-    return websites.host(urlsplit(origin()).hostname), ("Rooksaga",version if appversions.VERSION.fullmatch(version) else "")
+    return websites.host(urlsplit(origin()).hostname), ("Rooksaga",version if SOURCE.VERSION.fullmatch(version) else "")
 
 
 def answers(db, tenant):
@@ -300,7 +301,7 @@ def feed(db, tenant):
             say(*there,"the only application on this machine",web_addresses=", ".join(names))
     if not rows and not current(db,tenant,APP)["enabled"]:
         return None
-    return dict(provider=APP,connection="",title=appversions.manifest["name"],app=SimpleNamespace(manifest={"dots":{"application":"is"}},discover=lambda _:(rows,{})))
+    return dict(provider=APP,connection="",title=SOURCE.manifest["name"],app=SimpleNamespace(manifest={"dots":{"application":"is"}},discover=lambda _:(rows,{})))
 
 
 def refresh(connect, tenant, force=False):
@@ -319,7 +320,7 @@ def refresh(connect, tenant, force=False):
     for name in due:
         before, said, problem = good.get(name), ("",""), ""
         try:
-            said = self if name == here else appversions.look(name,before["software"] if before else "")
+            said = self if name == here else SOURCE.look(name,before["software"] if before else "")
         except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as exc:
             log.warning("Application not read: %s",type(exc).__name__)
             problem = "It did not answer."
