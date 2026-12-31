@@ -510,14 +510,15 @@ async function habits(b){
  const turn=n=>p.locator('details[open]:has(> summary:text-is('+JSON.stringify(n)+'))'),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)
  await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Save application'}).waitFor();if(await p.getByRole('button',{name:'Save application'}).count()!==1||await wide())say('Applications','does not open exactly the first of many')
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/turn-390.png',fullPage:true})
- await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Not needed'}).click();await turn('Old Clock runs on observatory/b2').getByRole('button',{name:'Not needed'}).waitFor()
  // The hard case on purpose: a list above grows in the same picture in which the page goes to the message.
  await p.evaluate(()=>{const real=Element.prototype.scrollIntoView;Element.prototype.scrollIntoView=function(...how){Element.prototype.scrollIntoView=real;for(const [where,height] of [['prepend','900px'],['append','3000px']]){const list=document.createElement('div');list.className='late-list';list.style.height=height;document.querySelector('.decide')[where](list)}return real.apply(this,how)}})
+ await turn('Night Radio runs on observatory/b1').getByRole('button',{name:'Not needed'}).click();await turn('Old Clock runs on observatory/b2').getByRole('button',{name:'Not needed'}).waitFor()
  const said=()=>p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect(),at=y=>document.elementFromPoint(r.left+20,y);return e.contains(at(r.top+2))&&e.contains(at(r.bottom-2))})
  const where=()=>p.getByText('Noted. It is not asked again.').evaluate(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+20,r.top+2);return 'the message is at '+Math.round(r.top)+' to '+Math.round(r.bottom)+' of '+innerHeight+', scrolled '+Math.round(scrollY)+', there is '+(h?h.outerHTML.slice(0,120):'nothing')})
  let seen=false;for(let i=0;i<15&&!(seen=await said());i++)await p.waitForTimeout(200);if(gone?.machine!=='b1'||!seen)say('Applications','does not lead to the next one: '+gone?.machine+', '+await where())
  await p.waitForFunction(()=>!document.querySelector('main p.wait:not([hidden])'));await p.waitForTimeout(200);if(!await said())say('Applications','loses the message when other lists arrive: '+await where())
  await p.unroute(late)
+ if(await p.locator('.late-list').count()!==2)say('Applications','the late list was not there, so nothing was tested');await p.evaluate(()=>{for(const x of document.querySelectorAll('.late-list'))x.remove()})
  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/next-390.png'})
  await p.setViewportSize(size);await p.unroute('**/inventory/applications/leave');apps.applications=kept;await p.evaluate(()=>{show('Decisions')})
  // The usual service is filled in. What is here already is one press away, and an unknown program can be asked about.
