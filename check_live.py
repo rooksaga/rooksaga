@@ -208,7 +208,7 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
     # With something critical on it, it still runs. That does not fit what is put away, and a planned outage can be the reason.
     hint = lambda:(live._kept.clear(),call("GET",f"/inventory/live/{camera}/proxmox?connection=dome"))[1]["hint"]
     with patch.dict(SAID["proxmox"],{camera:live.answer("problem",messages=["Disk: 95 % full"])}):
-        assert hint() == ""
+        assert hint() == ""; call("GET","/auth/me")
         save("item",ref=camera,action="life",life="dormant",until=str(date.today()+timedelta(days=60)),party=next(k for k,e in call("GET","/knowledge/articles")["directory"].items() if e["name"] == "guide"),reason="Put away"); assert hint().startswith("It runs, although the CI is marked as dormant"), hint()
         save("item",ref=camera,action="life",life="active",reason="Ready again")
         with connect() as db:
