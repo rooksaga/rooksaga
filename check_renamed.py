@@ -110,6 +110,10 @@ assert state()["source"][rows[0]["ref"]]["known_by"] == dict(by="its MAC address
 # A source that lost the name repeats the address. That is no new name, and nobody is asked. The name comes back without a question too.
 for lost in (rows[0]["fields"]["mac"],rows[0]["fields"]["mac"].upper()):
     rows[0]["name"] = lost; scan(); assert not cards() and state()["source"][rows[0]["ref"]]["name"] == "attic-ap", lost
+# A question that an earlier version stored about it is gone at once, and not only after the next reading.
+with patch("core.named.nameless",return_value=False):
+    scan(); assert cards()
+assert not cards() and call("GET","/inventory/findings")["sources"][0]["findings"]; scan(); assert not call("GET","/inventory/findings")["sources"][0]["findings"]
 rows[0]["name"] = "attic-ap"; scan(); assert not cards()
 # The search and an assistant know the earlier name.
 assert [r["name"] for r in call("GET","/find?text=north-ap")["items"]["rows"]] == ["attic-ap"]

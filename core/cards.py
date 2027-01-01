@@ -77,6 +77,9 @@ def of_findings(state, config, provider, connection, name, found, missing=()):
                 result[ref] = card | dict(what="look",question=f"“{title}” cannot be shown yet",says=trouble)
             continue
         reason = f["reason"].rstrip(".?")+("?" if ". Is " in f["reason"] else ".")
+        # It was stored by an earlier reading and says by now what is saved already. The next reading closes it.
+        if row["unchanged"]:
+            continue
         if key := row["linked"]:
             own, rows_ = state["item"][key]["name"], values(state,key,row)
             only_new = all(v["before"] is None and v["after"] is not None for v in rows_)
