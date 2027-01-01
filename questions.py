@@ -309,6 +309,12 @@ class Answer(BaseModel):
     action: str = Field(default="save",pattern="^(save|unknown|useless)$")
 
 
+def for_inventory(db, tenant, state, facts, where):
+    """Whether somebody said that it would be a loss if its data were gone. The plan of a CI needs that."""
+    said = told(read(db,tenant))
+    return (lambda key,item:dict(loss=said.get((key,"loss"),{}).get("value") == "yes")), {}
+
+
 def register_questions(app, identity, connect):
 
     @app.get("/questions.js")

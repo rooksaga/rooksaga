@@ -18,6 +18,9 @@ from impact import impact
 from rights import full
 from inventory import parents, resolve, retired, snapshot
 from responsible import DUTIES, FITS, LINKS, NEXT, Finder, fits, members, recorded
+# What api.py brings. PARTIES: (db, tenant) gives the people and groups that are responsible for something else, once for each thing.
+# HELPS: (db, tenant, state, ref) gives who helps from outside when a CI fails, as rows with name and why.
+PARTIES, HELPS = [], []
 
 
 def finder_of(db, tenant, state=None):
@@ -40,17 +43,14 @@ def owners_to_tell(finder, key):
 
 def on_failure(db, tenant, finder, key):
     """Who gets it when it fails, step by step. An empty step is left out, and a guess is never made."""
-    from agents import active_agents
-    from owned import for_item
+    from callers import active_agents
     entries, steps = finder.entries, []
     if first := finder.rules.first(active_agents(db,tenant)):
         steps.append(dict(first,level=1))
     party, why = finder.duty("support",key)
     if party:
         steps.append(dict(level=2,name=entries[party]["name"],why=why.removeprefix(entries[party]["name"]+" ")))
-    for c in for_item(db,tenant,finder.state,key,False)["contracts"]:
-        if c["helps"] and not c["over"]:
-            steps.append(dict(level=3,name=c["provider"] or c["name"],why="helps through the contract "+c["name"]))
+    steps += [dict(level=3,**row) for give in HELPS for row in give(db,tenant,finder.state,key)]
     return dict(steps=steps,unclear=None if party else why,fallback="the administrators",inform=owners_to_tell(finder,key),**(dict(hand_over_when=assign.HAND_OVER) if first else {}))
 
 
@@ -68,13 +68,17 @@ def holders(db, tenant):
     return found | {str(s["steward"]) for s in scopes(db,tenant).values() if s["steward"]} | {l["steward"] for l in libraries(db,tenant).values() if l["steward"]}
 
 
+def holding(db, tenant):
+    """Every person or group that looks after something, or is responsible for something that other parts know."""
+    return holders(db,tenant) | {party for give in PARTIES for party in give(db,tenant)}
+
+
 def held(db, tenant):
     """How much each person or group looks after in its own name: CIs, articles, services, libraries, assets and contracts."""
     from articles import scopes
     from libraries import libraries
-    from owned import records
     found = [p for d in LINKS for parties in recorded(db,tenant,d).values() for p in parties]
-    found += [s["steward"] for s in scopes(db,tenant).values()]+[l["steward"] for l in libraries(db,tenant).values() if l["active"]]+[r["party"] for r in records(db,tenant).values()]
+    found += [s["steward"] for s in scopes(db,tenant).values()]+[l["steward"] for l in libraries(db,tenant).values() if l["active"]]+[party for give in PARTIES for party in give(db,tenant)]
     found += [r["steward"] for r in db.execute("SELECT DISTINCT ON (article) steward,status FROM knowledge_revision WHERE tenant=%s ORDER BY article,revision DESC",(tenant,)) if r["status"] != "archived"]
     return Counter(str(p) for p in found if p)
 

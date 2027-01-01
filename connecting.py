@@ -26,7 +26,7 @@ import time
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -202,7 +202,7 @@ def held(db, tenant, token, kind, settings):
 
 def by_access(connect, token, settings):
     """The assistant that shows an access, as a Caller, or None."""
-    from agents import tenant
+    from callers import tenant
     if not personal.direct(settings):
         return None
     with connect() as db:
@@ -212,7 +212,7 @@ def by_access(connect, token, settings):
 
 def exchange(connect, settings, form):
     """A code for the first access. Only the program that started can do this, because it alone knows the verifier."""
-    from agents import tenant
+    from callers import tenant
     forget()
     code = _codes.pop(digest(form.get("code") or ""),None)
     proof = base64.urlsafe_b64encode(hashlib.sha256((form.get("code_verifier") or "").encode()).digest()).decode().rstrip("=")
@@ -238,7 +238,7 @@ def exchange(connect, settings, form):
 
 async def renewed(connect, settings, form, provider):
     """Asks the provider first, then renews. One after the other for each connection, because both renewals count once."""
-    from agents import tenant
+    from callers import tenant
     from starlette.concurrency import run_in_threadpool
     def look():
         with connect() as db:
@@ -276,7 +276,7 @@ def over(connect, key):
 
 
 def renew(connect, settings, form):
-    from agents import tenant
+    from callers import tenant
     token = form.get("refresh_token") or ""
     with connect() as db:
         row = held(db,tenant(),token,"renewal",settings) if token.startswith(RENEWAL) else None
@@ -309,8 +309,16 @@ class Allow(Asked):
 
 
 def register_connecting(app, identity, connect):
+    if provider := getattr(app.state,"provider",None):
+        provider.back = finish
+
+        @app.get(CONFIRM)
+        async def confirm(request: Request, ticket: str = Query(max_length=200)):
+            """The person pressed Allow for an assistant. The provider answers once more, for this connection."""
+            return await provider.begin(request,ticket)
+
     def settings_now():
-        from agents import switched_on
+        from callers import switched_on
         settings = switched_on(connect)
         if not personal.direct(settings):
             raise HTTPException(404,"Not Found")

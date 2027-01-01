@@ -91,6 +91,23 @@ What goes on by itself, `api.py` brings with `schedule.bring(name, tick)`. Every
 and decides itself whether there is something to do. One that fails is named in the log and never keeps the others from their work, so
 the nightly backup does not hang on anything else. What has failed for an hour stands in `schedule.stuck()`, and the feature `timed` makes a task of it. What another part does with a source that was just read stands in `runs.AFTER`.
 
+Where the core asks others for something, the place is a list in the file that asks, and a comment there says what it wants. The list is
+empty in that file. `api.py` names who answers, in one table and in this order, and without an answer the core goes on with less:
+
+| Place | What the core asks for |
+| --- | --- |
+| `inventory.ALSO` | More about each CI in the list, such as what does not fit together, and more for the whole answer |
+| `inventory.ARCHIVE` | The reason why a CI cannot be archived yet |
+| `dots.FEEDS`, `dots.BESIDE` | Facts from elsewhere in the form of a tool, and more for the page of one CI |
+| `impact.BOXES`, `impact.WAYS`, `impact.REMARKS` | Fields for the boxes on the map, how people get to a CI from outside, and a sentence for a CI that nothing depends on |
+| `live.WORK` | How a service is, if that does not follow from its machines |
+| `people.KNOWN_BY`, `people.OUTSIDE` | Whose account this is when it comes for the first time, and the groups that the access provider has |
+| `groups.DECIDED` | Nothing. It tells others that a sign-in was decided. None of them gives a right or keeps anybody out |
+| `duties.PARTIES`, `duties.HELPS` | Who is responsible for something else, and who helps from outside when a CI fails |
+| `planned.TOUCHED` | More about those whom an outage touches |
+| `written.CALLED` | The names under which people know their devices |
+| `several.CONNECTED` | What is read at once from an app that was just connected |
+
 A suggestion that changes several records with one decision has a kind, which `api.py` brings with `proposals.bring(…)`, so that a new kind needs no change in the core. A kind has these names, and may leave out those from `base` on:
 
 | Name | What it says |
@@ -534,7 +551,7 @@ Proof has three steps: a copy was seen, a copy was checked, something was restor
 speaks for the newer copies for 45 days, because tools check again about once a month. A person who opened a copy checked it, too.
 `offerings.py` compares promise and proof and works out what is left if a file, a device or a place is lost. It stores only what
 people decided, in the same table as the copies that somebody wrote down. What has a copy is protected by the service and never
-depends on it. The service itself does not work if no backup does: `live.py` asks `offerings.running` for that, and no machine turns red with it.
+depends on it. The service itself does not work if no backup does: `live.py` learns that from `offerings.running`, which `api.py` names in `live.WORK`, and no machine turns red with it.
 
 `copied.py` asks each tool once an hour for its jobs, its last runs and the copies it holds,
 and keeps only the last answer. `backups.py` works out the rest and stores none of it: whether a backup is too old, why it

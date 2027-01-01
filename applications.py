@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import care
 import containers
-import mentions
+import texts
 import public_names
 import signins
 from appstate import current, having
@@ -26,7 +26,7 @@ import starter
 import textmodel
 import versions
 import websites
-from inventory import Care, Change, change, parents, retired, snapshot
+from inventory import FAMILY, Care, Change, change, edges, parents, programs, retired, snapshot
 
 log = logging.getLogger("rooksaga.applications")
 # The app that asks an application what it is. Its answers and records carry its id.
@@ -34,7 +34,7 @@ APP, SOURCE = next(iter(having("versions.read").items()))
 FRESH, SELDOM, AGAIN = timedelta(hours=23), timedelta(days=7), timedelta(hours=3)
 # At most this many names in one step, so that nobody waits long for anything else.
 MOST = 40
-CLASS, FAMILY = "Application instance", "Software"
+CLASS = "Application instance"
 SERVICES = ("Business service","Technical service")
 # The first part of a name often says what a copy is for. It is only filled in, a person decides.
 HINT = {"dev":"development","development":"development","test":"test","staging":"test"}
@@ -126,14 +126,6 @@ def addressed(db, tenant):
     return result
 
 
-def programs(state):
-    return [k for k,i in state["item"].items() if i["category"] in state["class"] and FAMILY in parents(state["class"],i["category"]) and not retired(state,k)]
-
-
-def edges(state, name):
-    return [(e["subject"],e["target"]) for e in state["relation"].values() if e["active"] and e["name"] == name]
-
-
 def software_of(state, key):
     """What it is a copy of. Without a word about it the name counts: a program that a person recorded as Star Map is Star Map."""
     return str(state["item"][key]["fields"].get("software") or state["item"][key]["name"]).casefold()
@@ -164,6 +156,16 @@ def product(state, key, facts):
 
 def products(state, facts):
     return {k:said for k in programs(state) if (said := product(state,k,facts))}
+
+
+def for_inventory(db, tenant, state, facts, where):
+    """The product that each application is an instance of."""
+    return (lambda key,item:{}), dict(products=products(state,facts))
+
+
+def boxes(db, user, state, facts):
+    found = products(state,facts)
+    return dict(product=lambda key:found.get(key,""))
 
 
 def machine_of(db, tenant, state, new):
@@ -416,7 +418,7 @@ def save(db, user, n, row=None):
     row = row or next((r for r in open_ones(db,user.tenant,state) if (r["machine"],r["software"]) == (n.machine,n.software)),None)
     if not row or not set(n.services) <= {s["item"] for s in row["services"]} | usable(state):
         raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
-    if not set(n.articles) <= {a["article"] for a in mentions.naming(db,user.tenant,n.software)}:
+    if not set(n.articles) <= {a["article"] for a in texts.naming(db,user.tenant,n.software)}:
         raise HTTPException(409,"An article changed meanwhile. Look at it again.")
     if n.use and n.use not in care.USES:
         raise HTTPException(422,"Choose what it is used for from the list.")
@@ -456,9 +458,9 @@ def save(db, user, n, row=None):
         if (service,n.machine) in edges(state,"depends-on"):
             change(db,user,state,Change(revision=state["revision"],kind="relation",action="undo",subject=service,target=n.machine,name="depends-on",
                                         reason=f"Depends on {n.software}, which runs on it"),None)
-    fresh = [[str(a),item] for a in dict.fromkeys(n.articles) if not mentions.linked(db,user.tenant,a,item)]
+    fresh = [[str(a),item] for a in dict.fromkeys(n.articles) if not texts.linked(db,user.tenant,a,item)]
     for article in dict.fromkeys(n.articles):
-        mentions.attach(db,user,article,item,f"Linked to {n.software}, which the article names")
+        texts.attach(db,user,article,item,f"Linked to {n.software}, which the article names")
     if n.use and not n.item:
         state = snapshot(db,user.tenant)
         change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=n.purpose,care=Care(use=n.use)),None)
@@ -500,7 +502,7 @@ def register_applications(app, identity, connect):
                 usual = [typical(state,decided,k) for k in keys]
                 r["typical"] = next((u for u in usual if u["item"]),usual[0]) if usual and not any(s["chosen"] for s in r["services"]) else None
                 r["private"] = purpose.private(state,spoken,r["software"])
-                r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in mentions.naming(db,user.tenant,r["software"])]
+                r["articles"] = [dict(article=a["article"],title=a["title"],why=a["why"]) for a in texts.naming(db,user.tenant,r["software"])]
             lost = containers.running(db,user.tenant,state)[1] if boss else []
             have = recorded(state)
             brief = sorted((dict(software=s,machine_name=name(m),heard=r["heard"]) for (m,s),r in running(db,user.tenant,state).items() if passing(r) and (m,s.casefold()) not in have and (m,s) not in choices(db,user.tenant)),key=lambda r:(r["software"].casefold(),r["machine_name"])) if boss else []

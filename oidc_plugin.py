@@ -11,16 +11,15 @@ from types import SimpleNamespace
 from urllib.parse import urlencode, urlsplit
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
-from fastapi import HTTPException, Query, Request
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
-import connecting
 import refused
 import sessions
-from groups import decide, remember
-from personal import end_keys
+from groups import decide, decided, remember
+from callers import end_keys
 from rights import Principal, recovery
 import vault
 
@@ -197,11 +196,6 @@ def oidc_plugin(app, connect):
     async def login(request: Request):
         return await begin(request)
 
-    @app.get(connecting.CONFIRM)
-    async def confirm(request: Request, ticket: str = Query(max_length=200)):
-        """The person pressed Allow for an assistant. The provider answers once more, for this connection."""
-        return await begin(request, ticket)
-
     async def begin(request, ticket=None):
         request.session.clear()
         try:
@@ -227,8 +221,7 @@ def oidc_plugin(app, connect):
                 # Whoever does not get in any more has no assistants here either.
                 end_keys(db, cfg.tenant, user.subject, user.subject)
         # It is decided. This only says which services somebody sees first.
-        from entitled import belongs
-        belongs(connect, cfg.tenant, user.subject, claim if role not in (None, "agent") else None)
+        decided(connect, cfg.tenant, user.subject, claim if role not in (None, "agent") else None)
         return user
 
     async def still(renewal, subject):
@@ -251,8 +244,9 @@ def oidc_plugin(app, connect):
                 return None
         return token.get("refresh_token") or renewal
 
-    # What connecting.py needs from the provider that people sign in with.
-    app.state.provider = SimpleNamespace(asks=asks, still=still)
+    # What an assistant needs from the provider that people sign in with. Whoever connects assistants says in back what
+    # address a person returns to who began there with a ticket.
+    provider = app.state.provider = SimpleNamespace(asks=asks, still=still, begin=begin, back=None)
 
     @app.get("/auth/callback")
     async def callback(request: Request):
@@ -275,7 +269,7 @@ def oidc_plugin(app, connect):
             raise HTTPException(403, "Required group missing")
         key = await run_in_threadpool(sessions.create, connect, user, settings)
         # Back to the assistant only for the person who allowed it, and only to the address that was checked then.
-        back = connecting.finish(ticket, user, token.get("refresh_token")) if ticket else None
+        back = provider.back(ticket, user, token.get("refresh_token")) if ticket and provider.back else None
         response = RedirectResponse(back or "/", 303)
         response.set_cookie(sessions.COOKIE, key, max_age=900, path="/", secure=True,
                             httponly=True, samesite="lax")

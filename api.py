@@ -1,6 +1,7 @@
 """Private development API. Credentials identify an installation and reviewer."""
 import json
 import os
+from functools import partial
 from fastapi.responses import JSONResponse
 import settings
 # Before anything else reads one of them.
@@ -11,35 +12,51 @@ import amend
 import applications
 import backups
 import catalogue
+import ci_page
 import components
 import containers
 import copied
+import dots
 import doubles
+import duties
 import ends
 import entitled
 import extensions
 import feedback
+import groups
+import impact
 import incidents
+import inside
+import inventory
 import known_accounts
+import leaving
 import lessons
+import live
 import locations
 import lookup
 import mayuse
 import nightly
 import offerings
+import own_report
 import owned
+import people
+import planned
 import proposals
 import public_names
+import quality
 import questions
 import redundancy
 import runs
 import schedule
+import several
 import signins
 import still
 import subscribed
 import tasks
 import together
 import used
+import versions
+import written
 from auth import install_auth
 from rights import role
 from emergency import PAGE as EMERGENCY
@@ -228,6 +245,27 @@ for name,work in (("Reading the sources",schedule.tick),("Ends of support",ends.
                   ("Device catalogue",catalogue.tick),("Private files",lambda connect:vault.tick()),("Backup of Rooksaga",nightly.tick)):
     schedule.bring(name,work)
 runs.AFTER.append(components.after_run)
+# What the core asks others for, each place with those that answer there, in this order. The file with the place says what it wants.
+for place,parts in (
+        (inventory.ALSO,(questions.for_inventory,leaving.for_inventory,quality.for_inventory,ci_page.for_inventory,applications.for_inventory)),
+        (inventory.ARCHIVE,(leaving.proof,)),
+        (dots.FEEDS,(own_report.feed,applications.feed,signins.feed,subscribed.feed,inside.feed,versions.feed)),
+        (dots.BESIDE,(doubles.beside,versions.beside)),
+        (impact.BOXES,(owned.boxes,quality.boxes,applications.boxes)),
+        (impact.WAYS,(public_names.ways,)),
+        (impact.REMARKS,(offerings.without,)),
+        (live.WORK,(offerings.running,)),
+        (people.KNOWN_BY,(known_accounts.recognised,)),
+        (people.OUTSIDE,(entitled.named,)),
+        (groups.DECIDED,(entitled.belongs,)),
+        (duties.PARTIES,(owned.parties,)),
+        (duties.HELPS,(owned.helps,)),
+        (planned.TOUCHED,(entitled.touched,)),
+        (written.CALLED,(owned.called,)),
+        (several.CONNECTED,(("signins.read",partial(signins.refresh,force=True)),("groups.read",partial(entitled.refresh,force=True)),("copies.read",partial(copied.refresh,force=True)),
+                            ("jobs.read",partial(copied.refresh,force=True,what=copied.JOBS)),("runs.read",partial(copied.refresh,force=True,what=copied.RUNS)),
+                            ("subscription.read",partial(subscribed.refresh,force=True))))):
+    place.extend(parts)
 register_door(app)
 register_personal(app, identity, connect)
 register_connecting(app, identity, connect)

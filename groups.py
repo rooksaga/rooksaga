@@ -4,10 +4,12 @@ User to group, group to role: nobody gets a role directly. A group for access al
 connected access provider. Its members are never chosen here, so linking a sign-in to a person cannot give a right.
 The group fields of the sign-in app stay valid beside these groups. They keep an administrator in."""
 import os
+import logging
 
 from fastapi import HTTPException
 from rights import manager
 
+log = logging.getLogger("rooksaga.groups")
 PURPOSES = {
     "access": dict(label="Access",text="Gives its members a role."),
     "support": dict(label="Support",text="Helps when something fails."),
@@ -30,6 +32,8 @@ FROM_PROVIDER = {"access","audience"}
 READY = {f"00000000-0000-4000-8000-0000000001{n:02}":dict(name=name,purposes=[purpose],level=level) for n,(name,purpose,level) in enumerate((
     ("First-level support","support",1),("Knowledge keepers","knowledge",None),("Service owners","ownership",None),("Rooksaga library editors","lessons",None)),1)}
 HIGHEST = ("administrator","editor","reviewer","reader","guest")
+# What api.py brings: (connect, tenant, account, groups) is told after a sign-in was decided. It gives no right.
+DECIDED = []
 
 
 def ready_made(entries):
@@ -48,7 +52,7 @@ def access_groups(entries):
 
 def decide(db, tenant, claim, names):
     """Role, role from the sign-in app alone, and the groups for access that match this account."""
-    from agents import groups as agent_groups
+    from callers import groups as agent_groups
     from articles import directory
     from oidc_plugin import granted
     if not isinstance(claim,list) or not all(isinstance(name,str) for name in claim):
@@ -92,6 +96,15 @@ def sign_in_groups():
     """Role to provider group from the sign-in app, or None without a provider."""
     from oidc_plugin import current, role_groups
     return role_groups(current()) if os.getenv("AUTH_PLUGIN","basic") == "oidc" else None
+
+
+def decided(connect, tenant, account, claim):
+    """Tells others that somebody signed in, and with which groups. An error there never keeps anybody out."""
+    for tell in DECIDED:
+        try:
+            tell(connect,tenant,account,claim)
+        except Exception as exc:
+            log.warning("What follows a sign-in was not kept: %s",type(exc).__name__)
 
 
 def check(db, user, entry, previous, entries):
@@ -139,7 +152,7 @@ def check(db, user, entry, previous, entries):
             raise HTTPException(422,"Enter the group at the access provider." if "audience" in purposes else "Choose the role and enter the group at the access provider.")
         settings = sign_in_groups()
         if entry.active:
-            from agents import groups as agent_groups
+            from callers import groups as agent_groups
             if settings is None:
                 raise HTTPException(409,"Connect an access provider for the web sign-in first.")
             if external in settings.values():

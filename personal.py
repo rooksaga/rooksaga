@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import editing
 import people
+from callers import end_keys
 from rights import manager, role
 import appstate
 
@@ -104,15 +105,9 @@ def keys(db, tenant, settings, account=None):
                       dict(tenant=tenant,days=days(settings),account=account)).fetchall()
 
 
-def end_keys(db, tenant, account, by, name=None):
-    return db.execute("""INSERT INTO personal_key_end(key,actor) SELECT k.id,%(by)s FROM personal_key k WHERE k.tenant=%(tenant)s AND k.account=%(account)s
-        AND (%(name)s::text IS NULL OR k.program=%(name)s) AND NOT EXISTS (SELECT 1 FROM personal_key_end e WHERE e.key=k.id) ON CONFLICT DO NOTHING""",
-        dict(by=by,tenant=tenant,account=account,name=name)).rowcount
-
-
 def as_caller(db, row):
     """The assistant behind a key, with what its person has at this moment, or None."""
-    from agents import Caller, tenant
+    from callers import Caller, tenant
     from duties import looks_after
     from reading import audience
     user = people.person_now(db,tenant(),row["account"],row["name"]) if not row["over"] else None
@@ -127,7 +122,7 @@ def as_caller(db, row):
 
 def by_key(connect, token, settings):
     """The assistant that shows a personal key, as a Caller, or None."""
-    from agents import digest, tenant
+    from callers import digest, tenant
     if not allowed(settings):
         return None
     with connect() as db:
@@ -147,7 +142,7 @@ def may_connect(db, user, settings, name):
 
 def new_key(db, user, settings, name, token, client=None, asks=False, last=None):
     """Makes the key of one assistant. client is the address that got its access, when nobody ever sees the key itself."""
-    from agents import digest
+    from callers import digest
     from people import shown
     lock(db,user.tenant,user.subject)
     may_connect(db,user,settings,name)
@@ -202,7 +197,7 @@ def register_personal(app, identity, connect):
 
     @app.get("/me/assistants")
     def show(user=Depends(identity)):
-        from agents import switched_on
+        from callers import switched_on
         from duties import looks_after
         from mcp_server import PATH
         from oidc_plugin import origin
@@ -250,7 +245,7 @@ def register_personal(app, identity, connect):
     @app.post("/me/assistants/keys")
     def create(new:NewKey,user=Depends(identity)):
         """A key for one own assistant. A new one under the same name replaces the old one."""
-        from agents import switched_on
+        from callers import switched_on
         settings = switched_on(connect)
         if not allowed(settings):
             raise HTTPException(409,"An administrator has not allowed personal agents.")
@@ -267,7 +262,7 @@ def register_personal(app, identity, connect):
     @app.post("/me/assistants/keys/{token}/show")
     def once_more(token:int,user=Depends(identity)):
         """The same key again, while it is new. Afterwards nobody can read it, also not an administrator."""
-        from agents import switched_on
+        from callers import switched_on
         settings = switched_on(connect)
         with connect() as db:
             row = next((k for k in keys(db,user.tenant,settings,user.subject) if k["id"] == token and not k["over"]),None)

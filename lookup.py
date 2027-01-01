@@ -254,7 +254,7 @@ def register_lookup(app, identity, connect):
 
     @app.get("/lookups")
     def show(user=Depends(administrator)):
-        from agents import active_agents, allowed
+        from callers import active_agents, allowed
         with connect() as db:
             rows, missing = for_people(db,user.tenant)
             helpers = any("maintain" == allowed(db,user.tenant,a) for a in active_agents(db,user.tenant))

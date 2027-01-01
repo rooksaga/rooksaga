@@ -168,3 +168,36 @@ class Finder:
         if shelf and shelf["steward"] and members(self.entries,shelf["steward"]):
             return shelf["steward"], "The article has no active steward. "+self.name(shelf["steward"])+" keeps the library "+shelf["name"]
         return None, "The article has no active steward"
+
+
+def here(finder, key):
+    """Who is recorded for the item itself or for the service it belongs to. No guess from connections: a task
+    says that, with its reason."""
+    items = finder.state["item"]
+    for at in (key,items[key].get("service")):
+        found = finder.here(at) if at and at in items else set()
+        if found:
+            return found
+    return set()
+
+
+def relied_on(db, user, state):
+    """What the person looks after, and everything it stands on or needs."""
+    from articles import directory, scopes
+    from inventory import lifecycle
+    me = people.person_of(db,user)
+    if not me:
+        return []
+    entries = directory(db,user.tenant)
+    finder = Finder(state,entries,scopes(db,user.tenant),recorded(db,user.tenant,"owner"))
+    found = {k for k in state["item"] if lifecycle(state["item"][k]) != "retired" and any(str(me["id"]) in members(entries,p) for p in here(finder,k))}
+    needs, queue = {}, list(found)
+    for e in state["relation"].values():
+        if e["active"] and e["name"] in ("depends-on","runs-on"):
+            needs.setdefault(e["subject"],[]).append(e["target"])
+    while queue:
+        for k in needs.get(queue.pop(),()):
+            if k not in found:
+                found.add(k)
+                queue.append(k)
+    return sorted(found)

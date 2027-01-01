@@ -19,7 +19,7 @@ tenant, login = uuid4().hex, uuid4().hex
 private = tempfile.TemporaryDirectory(); os.environ["NODE64_PRIVATE_DIR"] = private.name
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
 from fastapi.testclient import TestClient
-import agents
+import callers
 import connecting
 import groups
 import mcp_server
@@ -232,8 +232,8 @@ async def main():
                 rules(False); assert await tools(d["access_token"]) == 401 and (await out.get(connecting.ABOUT)).status_code == (await out.post(connecting.TOKEN,data=fresh(d["refresh_token"]))).status_code == 404
                 rules(); assert "search" in await tools(d["access_token"])
                 # A client ID for machine agents at the provider changes nothing for people.
-                also = agents.switched_on(connect) | dict(client_id="agents",issuer="https://login.example.org/application/o/agents/")
-                with patch.object(agents,"switched_on",lambda c:also), patch.object(mcp_server,"switched_on",lambda c:also):
+                also = callers.switched_on(connect) | dict(client_id="agents",issuer="https://login.example.org/application/o/agents/")
+                with patch.object(callers,"switched_on",lambda c:also), patch.object(mcp_server,"switched_on",lambda c:also):
                     assert (await out.get(mcp_server.METADATA)).json()["authorization_servers"] == [OWN,also["issuer"]] and (await out.get(connecting.ABOUT)).status_code == 200 and "search" in await tools(d["access_token"])
 
 

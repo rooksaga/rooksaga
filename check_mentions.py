@@ -10,6 +10,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=n if n != "guide" else "administrator") for n in ("guide","reader")}))
 import mentions
+import texts
 from api import app, connect
 
 client = TestClient(app)
@@ -120,6 +121,6 @@ with connect() as db:
 # Large lists stay quick.
 import time
 state = dict(item={str(n):dict(name=f"Lamp {n} north",category="d",place=None) for n in range(5000)},place={},**{"class":{"d":dict(name="Device",parent=None)}})
-start = time.monotonic(); found = mentions.named(state,"Lamp 7 north","lamp 9 north "*6000); assert [r["ref"] for r in found] == ["7","9"] and time.monotonic()-start < 3
+start = time.monotonic(); found = texts.named(state,"Lamp 7 north","lamp 9 north "*6000); assert [r["ref"] for r in found] == ["7","9"] and time.monotonic()-start < 3
 assert len(mentions.offered(state,"x","lamp 4999 north",set())) == mentions.OFFERED
 print("PASS what an article is about is suggested, never decided")

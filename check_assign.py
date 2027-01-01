@@ -90,7 +90,7 @@ with connect() as db:
     assert may("Kim",clock) and not may("Robin",loose), "the rule asks Robin about the loose box"
 
 # First help is an agent, whatever product it is. It cannot repair, and switched off it is nobody.
-from agents import STARTER as crew
+from callers import STARTER as crew
 star = call("POST","/agents/new",dict(name="Star helper",party=vega,group=crew))["agent"]; robot = dict(kind="agent",id=star)
 rules(hill,rest=robin,first=robot); now = fails(camera); assert [(s["level"],s["name"]) for s in now["steps"]] == [(1,"Star helper"),(2,"Vega")] and now["steps"][0]["agent"] and "The person asks for a human" in now["hand_over_when"]
 assert [s["name"] for s in fails(clock)["steps"]] == ["Star helper","Kim"] == [s["name"] for s in fails(clock)["steps"]] and fails(show)["steps"][0]["name"] == "Star helper"

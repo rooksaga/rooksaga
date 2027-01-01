@@ -48,6 +48,11 @@ def explaining(db, tenant, state):
             for ref,docs in Guidance(state,rows).direct.items()}
 
 
+def boxes(db, user, state, facts):
+    found = explaining(db,user.tenant,state)
+    return dict(articles=lambda key:found.get(key,[]))
+
+
 def changed_since(state, uses, key, when, cache):
     """Names of what changed on the item or anything it relies on, after the article was approved."""
     if key not in cache:
@@ -135,6 +140,12 @@ def lacks(found, state, where):
             more = [says for says,gone in (("No location",not where[key]),("No purpose",not described(item["reason"]))) if gone]
             result[key] = result.get(key,[])+more
     return result
+
+
+def for_inventory(db, tenant, state, facts, where):
+    """What is missing at each CI in the list."""
+    found = lacks(gaps(db,tenant,state),state,where)
+    return (lambda key,item:dict(lacks=found.get(key,[]))), {}
 
 
 def register_quality(app, identity, connect):

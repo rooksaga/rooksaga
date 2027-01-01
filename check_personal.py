@@ -15,12 +15,13 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
-import agents
+import callers
 import extensions
 import groups
 import logs
 import people
 import personal
+
 from api import app, connect, identity
 from rights import Principal
 
@@ -79,7 +80,7 @@ def token_of(who, program="Claude-User/1.0"):
         groups.remember(db,Principal(tenant,account,name,role),role,[])
         if (account,label) not in connected:
             connected[account,label] = personal.PREFIX+uuid4().hex
-            db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at) VALUES (%s,%s,%s,%s,%s,now()+interval '300 days')",(tenant,agents.digest(connected[account,label]),account,name,label))
+            db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at) VALUES (%s,%s,%s,%s,%s,now()+interval '300 days')",(tenant,callers.digest(connected[account,label]),account,name,label))
     return connected[account,label]
 
 
@@ -516,7 +517,7 @@ async def main():
             # One that is older than its days gives nothing.
             old = personal.PREFIX+uuid4().hex
             with connect() as db:
-                db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at,recorded_at) SELECT tenant,%s,account,name,'Attic',now()+interval '10 days',now()-interval '40 days' FROM personal_key WHERE key_hash=%s",(agents.digest(old),agents.digest(key)))
+                db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at,recorded_at) SELECT tenant,%s,account,name,'Attic',now()+interval '10 days',now()-interval '40 days' FROM personal_key WHERE key_hash=%s",(callers.digest(old),callers.digest(key)))
             assert next(p for p in mine_page()["programs"] if p["program"] == "Attic")["over"] and await ask(old,"about") == 401
 
             # For ten minutes the same person can look at a new key again, and nobody else. Afterwards nobody can.
@@ -554,10 +555,10 @@ async def main():
             page(SKY,"POST","/agents/personal/end",dict(account=SKY),403,role="reviewer"); assert call("POST","/agents/personal/end",dict(account=SKY))["ended"] > 1 and await ask(new,"about") == 401 and await ask(mine,"about") == 401
             last = page(SKY,"POST","/me/assistants/keys",dict(program="Desk"))["token"]; assert (await ask(last,"about"))["you"] == "sky"
             with connect() as db:
-                assert personal.end_keys(db,tenant,SKY,SKY) == 1 and personal.end_keys(db,tenant,SKY,SKY) == 0
+                assert callers.end_keys(db,tenant,SKY,SKY) == 1 and callers.end_keys(db,tenant,SKY,SKY) == 0
             assert await ask(last,"about") == 401
             with connect() as db:
-                personal.end_keys(db,tenant,VEGA,VEGA)
+                callers.end_keys(db,tenant,VEGA,VEGA)
             for n in range(personal.KEYS): page(VEGA,"POST","/me/assistants/keys",dict(program=f"Lamp {n}"),role="administrator")
             page(VEGA,"POST","/me/assistants/keys",dict(program="One more"),409)
 
@@ -566,7 +567,7 @@ async def main():
                 now = db.execute("SELECT now() AS at").fetchone()["at"]
                 for name,age,left in (("old",31,30),("short",10,30),("long",10,365)):
                     db.execute("INSERT INTO personal_key(tenant,key_hash,account,name,program,expires_at,recorded_at) VALUES (%s,%s,%s,'sky',%s,%s,%s)",
-                               (tenant,agents.digest(personal.PREFIX+name+tenant),SKY,name,now+timedelta(days=left-age),now-timedelta(days=age)))
+                               (tenant,callers.digest(personal.PREFIX+name+tenant),SKY,name,now+timedelta(days=left-age),now-timedelta(days=age)))
             use = lambda n:ask(personal.PREFIX+n+tenant,"about")
             assert await use("old") == 401 and await use("short") != 401 and await use("long") != 401
             rules(days=7); assert await use("short") == 401 and await use("long") == 401

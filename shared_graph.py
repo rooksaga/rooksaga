@@ -313,7 +313,6 @@ def project(db,tenant,review=False):
                         observed=original["observed"])
         edge.setdefault("origin","derived" if edge.get("inherited") else "recorded")
         edge["basis"]=[source.get("revision"),nodes[edge["target"]].get("revision"),edge.get("revision")]
-    from entitled import written
     may=written(db,tenant)
     for ref,row in may.items():
         for party in row["parties"] if row["id"] else ():
@@ -430,3 +429,15 @@ def register_graph(app,identity,connect):
             raise HTTPException(403,"Administrator required")
         with connect() as db:
             return save(db,user,request)
+
+
+def written(db, tenant):
+    """What people wrote down, by service. The connections of a group from before there was a place for it count until somebody does."""
+    found, day = {}, today(db)
+    for r in latest(db,tenant).values():
+        if r["type"] == "relationship" and r["name"] == "may use" and r["source"].startswith("directory:") and live(r,day):
+            row = found.setdefault(r["target"].removeprefix("item:"),dict(id=0,everyone=False,parties=[],actor=r["actor"],recorded_at=r["verified"]))
+            row["parties"].append(r["source"].removeprefix("directory:"))
+    for r in db.execute("SELECT DISTINCT ON (item) id,item,everyone,parties,actor,recorded_at FROM may_use WHERE tenant=%s ORDER BY item,id DESC",(tenant,)):
+        found[r["item"]] = dict(r,parties=[str(p) for p in r["parties"]])
+    return found

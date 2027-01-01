@@ -331,12 +331,6 @@ def waiting(db, tenant, state):
                    page="Assets" if o["type"] == "asset" else "Contracts",full=True,more=dict(record=o["record"],goes_on=o["goes_on"],revision=o["revision"]))
 
 
-def owning(db, tenant):
-    """Every person or group that looks after something, or is responsible for something that has a price."""
-    from duties import holders
-    return holders(db,tenant) | {r["party"] for r in records(db,tenant).values() if r["party"]}
-
-
 def prices(db, tenant, state, everything, used, entries, me, boss):
     """Whether this person sees the price of a record. It is the one right that owning something gives, and it is decided only here."""
     if boss or not me:
@@ -394,6 +388,28 @@ def paid(everything, used, today, boss):
         for ref in {p["ref"] if p["kind"] == "item" else used[p["ref"]][-1]["item"] if used.get(p["ref"]) else None for p in c["pays_for"]}-{None}:
             result.setdefault(ref,[]).append(told)
     return {k:sorted(v,key=lambda c:(not c["due"],c["on"] or date.max,c["name"].casefold(),c["record"])) for k,v in result.items()}
+
+
+def boxes(db, user, state, facts):
+    """Which device stands behind each CI, and which contracts pay for it."""
+    everything, used = records(db,user.tenant), uses(db,user.tenant)
+    devices, contracts = behind(everything,used), paid(everything,used,today_of(db),manager(user))
+    return dict(devices=lambda key:devices.get(key,[]),contracts=lambda key:contracts.get(key,[]))
+
+
+def parties(db, tenant):
+    """Who is responsible for something that has a price, once for each of them."""
+    return [r["party"] for r in records(db,tenant).values() if r["party"]]
+
+
+def helps(db, tenant, state, key):
+    """The contracts whose provider helps when it fails."""
+    return [dict(name=c["provider"] or c["name"],why="helps through the contract "+c["name"]) for c in for_item(db,tenant,state,key,False)["contracts"] if c["helps"] and not c["over"]]
+
+
+def called(db, tenant):
+    """Under which names people know their devices: what they call them, the model, and the model with its maker. Each with the name of the record."""
+    return [((r["name"],r["model"],r["maker"]+" "+r["model"] if r["model"] else ""),r["name"]) for r in records(db,tenant).values() if r["type"] == "asset" and r["state"] not in GONE]
 
 
 # Things one can touch. A machine that runs on another one, a network or a program is not one of them.

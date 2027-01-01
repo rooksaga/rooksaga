@@ -17,45 +17,13 @@ import people
 from rights import full, manager
 from inventory import lifecycle, parents, resolve, snapshot
 from quality import Guidance
-from responsible import Finder, members, recorded
+from responsible import Finder, here, members, recorded
 from tasks import waiting
 
 log = logging.getLogger("rooksaga.overview")
 MOST = 8
 # Things that are not in use need no steward and no article.
 RESTING = ("retired", "planned", "archived")
-
-
-def responsible(finder, key):
-    """Who is recorded for the item itself or for the service it belongs to. No guess from connections: a task
-    says that, with its reason."""
-    items = finder.state["item"]
-    for at in (key,items[key].get("service")):
-        found = finder.here(at) if at and at in items else set()
-        if found:
-            return found
-    return set()
-
-
-def relied_on(db, user, state):
-    """What the person looks after, and everything it stands on or needs."""
-    from articles import directory, scopes
-    me = people.person_of(db,user)
-    if not me:
-        return []
-    entries = directory(db,user.tenant)
-    finder = Finder(state,entries,scopes(db,user.tenant),recorded(db,user.tenant,"owner"))
-    found = {k for k in state["item"] if lifecycle(state["item"][k]) != "retired" and any(str(me["id"]) in members(entries,p) for p in responsible(finder,k))}
-    needs, queue = {}, list(found)
-    for e in state["relation"].values():
-        if e["active"] and e["name"] in ("depends-on","runs-on"):
-            needs.setdefault(e["subject"],[]).append(e["target"])
-    while queue:
-        for k in needs.get(queue.pop(),()):
-            if k not in found:
-                found.add(k)
-                queue.append(k)
-    return sorted(found)
 
 
 def cut(rows, most=MOST):
@@ -74,7 +42,7 @@ class Page:
         self.entries, self.scopes = directory(db,self.tenant), scopes(db,self.tenant)
         self.finder = Finder(self.state,self.entries,self.scopes,recorded(db,self.tenant,"owner"))
         self.items = {k:i for k,i in self.state["item"].items() if lifecycle(i) != "retired"}
-        self.who = {k:responsible(self.finder,k) for k in self.items}
+        self.who = {k:here(self.finder,k) for k in self.items}
         # The latest version of each article. A draft is for administrators, as everywhere.
         self.articles = [r for r in db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
             WHERE tenant=%s ORDER BY article,revision DESC""",(self.tenant,)).fetchall()

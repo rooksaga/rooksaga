@@ -104,6 +104,14 @@ def warnings(state, more=None, told=()):
     return found
 
 
+def for_inventory(db, tenant, state, facts, where):
+    """What does not fit together, for each CI in the list."""
+    import dots
+    import ends
+    found = warnings(state,ends.noted(db,tenant,state),dots.having(facts,"watched_as"))
+    return (lambda key,item:dict(warnings=found.get(key,[]))), {}
+
+
 def register_leaving(app, identity, connect):
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel, ConfigDict, Field

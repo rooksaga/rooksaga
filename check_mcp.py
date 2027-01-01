@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 import agents
+import callers
 import extensions
 import mcp_server
 from api import app, connect
@@ -92,7 +93,7 @@ async def main():
         call("POST","/agents/tokens",dict(agent=codex["id"],device="x",days=1),422)
         start = call("GET","/agents/access")
         assert [g["name"] for g in start["groups"]] == ["Read agents"] and start["members"] == {}
-        put(codex,agents.STARTER,403,"Robin"); put(codex,str(uuid4()),422); put(codex,agents.STARTER); put(claude,agents.STARTER)
+        put(codex,callers.STARTER,403,"Robin"); put(codex,str(uuid4()),422); put(codex,callers.STARTER); put(claude,callers.STARTER)
         # Somebody is responsible for a machine agent, or it gets no token.
         call("POST","/agents/tokens",dict(agent=codex["id"],device="x",days=1),422)
         charge(codex,robin,403,"Robin"); charge(codex,str(uuid4()),422); charge(codex,crew); charge(claude,robin); charge(claude,robin); charge(codex,robin)
@@ -111,7 +112,7 @@ async def main():
                 assert {t.name for t in tools if not t.annotations.readOnlyHint} == {"send_feedback","add_to_incident"}
                 hello = json.loads((await session.call_tool("about",{})).content[0].text)
                 assert hello["you"] == "Codex · laptop" and hello["profile"] == "consult"
-        assert all(set(p) and set(p) <= agents.AVAILABLE | {"personal"} for p in mcp_server.TOOLS.values())
+        assert all(set(p) and set(p) <= callers.AVAILABLE | {"personal"} for p in mcp_server.TOOLS.values())
 
         # Everything else gets the same refusal.
         basic = httpx.BasicAuth("chair",token)
@@ -192,7 +193,7 @@ async def main():
         with connect() as db:
             short = agents.PREFIX+"expired"+tenant
             db.execute("""INSERT INTO agent_token(tenant,key_hash,agent,device,expires_at,actor)
-                VALUES (%s,%s,%s,'old',now()-interval '1 second','chair')""",(tenant,agents.digest(short),claude["id"]))
+                VALUES (%s,%s,%s,'old',now()-interval '1 second','chair')""",(tenant,callers.digest(short),claude["id"]))
         assert (await rpc(client,short,"tools/list")).status_code == 401
         seen = call("GET","/agents/access")
         stored = json.dumps(seen)
@@ -282,12 +283,12 @@ async def main():
             def link(account, who, code=200, by="chair"):
                 return call("POST","/agents/accounts",dict(account=account["account"],revision=account["revision"],agent=who and who["id"]),code,by)
             for person in ("Robin","Altair","elsewhere"):
-                link(one_account,comet,403,person); put(comet,agents.STARTER,403,person); call("POST","/agents/groups",dict(name="Mine",profile="consult"),403,person)
+                link(one_account,comet,403,person); put(comet,callers.STARTER,403,person); call("POST","/agents/groups",dict(name="Mine",profile="consult"),403,person)
             link(one_account,codex,422)
             link(one_account,comet); link(two_account,orbit); link(one_account,orbit,409)
             # Connected, but in no group yet.
             assert await me(first) == 401
-            put(comet,agents.STARTER); put(orbit,agents.STARTER)
+            put(comet,callers.STARTER); put(orbit,callers.STARTER)
             hello, other_hello = await me(first), await me(second)
             assert hello["you"] == "Comet · agent-comet" and other_hello["you"] == "Orbit · agent-orbit" and hello["acting_as"] == "agent"
             # The account stays an agent when somebody puts it into a group for people.
@@ -312,18 +313,18 @@ async def main():
             # Testing is not allowed any more: the role gives nothing. Moving the agent helps at once.
             testing(False)
             assert await me(first) == 401
-            put(comet,agents.STARTER)
+            put(comet,callers.STARTER)
             assert (await me(first))["profile"] == "consult" == (await me(token_of_comet["token"]))["profile"]
             # Names are labels. Renaming an agent and its group changes no access and no connection.
-            group(group=agents.STARTER,revision=0,name="Quiet readers",profile="consult")
+            group(group=callers.STARTER,revision=0,name="Quiet readers",profile="consult")
             call("POST","/graph/records",dict(type="entity",kind="Agent",name="Halley",evidence="New name",authority="Club",id=comet["id"],revision=1))
             assert (await me(first))["you"] == "Halley · agent-comet" and (await me(token_of_comet["token"]))["you"] == "Halley · desk"
             assert (await me(bearer(groups=["robots"],sub="21",preferred_username="renamed-there")))["you"].startswith("Halley")
-            reading = next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == agents.STARTER)
-            group(group=agents.STARTER,revision=reading,name="Read agents",profile="consult")
-            reading = next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == agents.STARTER)
+            reading = next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == callers.STARTER)
+            group(group=callers.STARTER,revision=reading,name="Read agents",profile="consult")
+            reading = next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == callers.STARTER)
             # Changing the group changes all of its agents. It closes only when it is empty.
-            group(409,group=agents.STARTER,revision=reading,name="Read agents",profile="consult",active=False)
+            group(409,group=callers.STARTER,revision=reading,name="Read agents",profile="consult",active=False)
             quiet = group(name="Quiet agents",profile="consult")
             at = next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == quiet)
             group(409,group=quiet,revision=at+1,name="Quiet",profile="consult"); group(group=quiet,revision=at,name="Quiet",profile="consult",active=False)
@@ -349,7 +350,7 @@ async def main():
             at = next(g["revision"] for g in call("GET","/agents/access")["groups"] if g["grp"] == nightly)
             group(group=nightly,revision=at,name="Night agents",profile="consult",external="night-robots",active=False)
             assert await me(night("robots","night-robots")) == 401
-            put(comet,agents.STARTER)
+            put(comet,callers.STARTER)
             assert (await me(first))["you"].startswith("Halley")
             link(listed("21"),None)
             assert await me(first) == 401 and (await me(second))["you"].startswith("Orbit") and listed("21")["agent"] is None

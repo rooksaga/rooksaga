@@ -63,7 +63,7 @@ def stays(db, user, subject, name):
 def switch(connect, user, result):
     """From the account with a password to the sign-in that was just tested. The values are saved already."""
     from local_accounts import SESSION
-    from personal import end_keys
+    from callers import end_keys
     with connect() as db:
         stays(db,user,result["subject"],result["name"])
         end_keys(db,user.tenant,user.subject,user.subject)

@@ -115,7 +115,7 @@ assert arrives("River Miller")["state"] == "waiting" and any(t["kind"] == "sign-
 # Somebody who waits can be connected by the key as well.
 ahead(river,uid("River Miller")); assert arrives("River Miller") == dict(state="linked",id=river,name="River Miller")
 # An account of an assistant is never a person.
-with patch("agents.accounts",lambda *_:{HOME+"#robot":dict(agent="x")}): ahead(river,"robot",422)
+with patch("callers.accounts",lambda *_:{HOME+"#robot":dict(agent="x")}): ahead(river,"robot",422)
 
 # Switched off there: it is marked, and nothing is removed. A failure keeps the list before it.
 now["rows"] = [dict(ROWERS[0],is_active=False),*ROWERS[1:]]; call("POST","/people/known",{})

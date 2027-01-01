@@ -11,7 +11,7 @@ accounts = {n:dict(tenant=tenant,token=token,role=r) for n,r in dict(chair="admi
 accounts["elsewhere"] = dict(tenant="other-"+tenant,token=token,role="administrator")
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(accounts))
 from fastapi.testclient import TestClient
-import agents
+import callers
 from api import app, connect
 
 web = TestClient(app)
@@ -83,7 +83,7 @@ async def main():
         app_store("install"); app_store("enable")
         crew = call("POST","/agents/groups",dict(name="Writers",profile="maintain"))
         crew = next(g["grp"] for g in call("GET","/agents/access")["groups"] if g["name"] == "Writers")
-        call("POST","/agents/members",dict(agent=helper["id"],group=crew)); call("POST","/agents/members",dict(agent=reader["id"],group=agents.STARTER))
+        call("POST","/agents/members",dict(agent=helper["id"],group=crew)); call("POST","/agents/members",dict(agent=reader["id"],group=callers.STARTER))
         for a in (helper,reader): call("POST","/agents/charge",dict(agent=a["id"],party=robin))
         key, small = (call("POST","/agents/tokens",dict(agent=a["id"],device="desk",days=3))["token"] for a in (helper,reader))
         def said(answer):
