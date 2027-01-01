@@ -28,7 +28,7 @@
    "Open Inventory, Contracts and choose the contract of your mailboxes. Licences, end date and mail domains stand on its page.",
    "If exactly one contract carries the name “Zoho Mail”, Rooksaga finds it by itself. Otherwise it asks you once under My tasks which contract pays for it.",
    "If it is the wrong one, choose “It does not belong to this contract” on its page. Then the right one offers “Show what Zoho Mail says”.",
-   "The mail domains also stand on every service that this contract pays for."
+   "The mail domains also stand on every service that this contract pays for. With the app “Public names” the page of this service compares them with public DNS."
   ]],
   ["Decide", [
    "If MX, SPF or DKIM of a domain was in order and no longer is, it appears under My tasks."

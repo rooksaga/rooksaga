@@ -41,6 +41,11 @@ def reachable(address):
     return not any(a.version == n.version and a in n for n in OWN)
 
 
+def outside(name):
+    """Whether this can be a name that the public name service may be asked about."""
+    return bool(name) and "." in name and name.rsplit(".",1)[1] not in INSIDE and bool(SOURCE.NAME.fullmatch(name))
+
+
 def right(db, tenant):
     """What a person called right: each name with the addresses it led to then. Another address asks again."""
     rows = db.execute("""SELECT DISTINCT ON (card) id,card,mark,answer FROM task_answer WHERE tenant=%s AND card LIKE 'name:%%' ORDER BY card,id DESC""",(tenant,)).fetchall()
@@ -58,7 +63,7 @@ def known(db, tenant, state):
             WHERE tenant=%s AND attribute='domains' ORDER BY item,source,value,id DESC""",(tenant,)).fetchall():
         for part in str(r["value"]).split(","):
             name = host(part)
-            if not name or "." not in name or name.rsplit(".",1)[1] in INSIDE or not SOURCE.NAME.fullmatch(name) or r["item"] not in state["item"]:
+            if not outside(name) or r["item"] not in state["item"]:
                 continue
             row = found.setdefault(name,dict(name=name,item=r["item"],source=r["source"],answers=False))
             if r["state"] != "gone":
@@ -72,7 +77,7 @@ def everywhere(db, tenant, state):
     for key,item in state["item"].items():
         for part in str(item["fields"].get("web_addresses") or "").split(","):
             name = host(urlsplit(part.strip() if "://" in part else "//"+part.strip()).hostname)
-            if name and "." in name and name.rsplit(".",1)[1] not in INSIDE and SOURCE.NAME.fullmatch(name):
+            if outside(name):
                 found.setdefault(name,dict(name=name,item=key,source="a person",answers=True))
     return found
 
@@ -159,12 +164,13 @@ def read(db, tenant, state):
     return sorted(rows,key=lambda r:(order.index(r["what"]),r["name"]))
 
 
-def refresh(connect, tenant, force=False):
-    """Asks for each name that is older than a day. A failure is noted, and the answer before it stays."""
+def refresh(connect, tenant, force=False, find=everywhere, look=SOURCE.look, kind=""):
+    """Asks for each name that is older than a day. A failure is noted, and the answer before it stays.
+    find: which names. look: what is asked about each. kind: what stands before the name of another kind of answer."""
     with connect() as db:
         if not current(db,tenant,APP)["enabled"]:
             return 0
-        names, (good, last) = everywhere(db,tenant,snapshot(db,tenant)), answers(db,tenant)
+        names, (good, last) = [kind+n for n in find(db,tenant,snapshot(db,tenant))], answers(db,tenant)
         now = db.execute("SELECT now() AS at").fetchone()["at"]
     due = [n for n in sorted(names,key=lambda n:(n in last,last[n]["recorded_at"] if n in last else now,n))
            if n not in last or force or now-last[n]["recorded_at"] > (AGAIN if last[n]["problem"] else FRESH)][:MOST]
@@ -172,7 +178,7 @@ def refresh(connect, tenant, force=False):
     for asked,name in enumerate(due,1):
         body, problem = {}, ""
         try:
-            body = SOURCE.look(name)
+            body = look(name.removeprefix(kind))
         except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError) as exc:
             log.warning("Public name not read: %s",type(exc).__name__)
             problem, lost = "The public name service did not answer.", lost+1

@@ -152,6 +152,17 @@ def broken(readings):
     return {name:lost for name,known in state.items() if (lost := {k:at for k,at in known.items() if at})}
 
 
+def says(db, tenant):
+    """What each connected account says about a mail domain: each record as True, False or, if it is not clear, None. lost: what it once called in order."""
+    found = {}
+    for a in accounts(db,tenant):
+        if good := last(db,tenant,a,"domains",True):
+            lost = broken(rows(db,tenant,a,"domains"))
+            for d in good["body"]["domains"]:
+                found.setdefault(d["name"],dict({k:d[k] for k in RECORDS},by=a["app"].manifest["name"],since=clock.day_of(good["recorded_at"]),lost=sorted(lost.get(d["name"],()))))
+    return found
+
+
 def differs(contract, ends, today):
     """What the contract says about its end, if it is something else. A day more or less is only the zone of the provider."""
     import owned
@@ -239,7 +250,7 @@ def waiting(db, tenant, state):
             yield dict(key=key,version=version,since=clock.day_of(since),item=used[0] if used else "",party=contracts[contract]["party"] if contract in contracts else None,
                        because="is responsible for its contract",why="Nobody is recorded as responsible",more=dict(record=contract if contract in contracts else "",source=a["source"]),title=f"{readable(name)}: {words} {'is' if len(what) == 1 else 'are'} no longer in order",
                        ask=f"{a['title']} says so. It was in order at an earlier reading. "+" ".join(RECORDS[k][2] for k in RECORDS if k in lost)+
-                           " Put it back where the domain is managed. This task goes away with the next daily reading.")
+                           " Put it back where the domain is managed. If it is still there, let the provider check again. This task goes away with the next daily reading.")
 
 
 class Account(BaseModel):
