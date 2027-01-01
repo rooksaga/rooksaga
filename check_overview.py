@@ -66,6 +66,7 @@ def names(block):
 first = page("chair")
 assert first["empty"] and first["manager"] and first["look_after"]["total"] == 0
 assert not page("Altair")["manager"]
+assert call("chair","GET","/tasks")["tasks"] == [], "an empty installation is asked something"
 for n in ("Robin","Kim"):
     call(n,"GET","/auth/me")
 people = {e["name"]:e["id"] for e in call("chair","GET","/knowledge/articles")["directory"].values() if e["revision"]}
@@ -139,10 +140,12 @@ assert all(c["kind"] == "article" or c["name"] in ("Photo gallery","Star host") 
 save("item",ref=lonely,name="Weather page",category="Technical service")
 assert page("chair","everything")["changes"]["rows"][0]["verb"] == "changed"
 
-# Who repairs is asked until the rules were saved once, and only of those who can save them.
-assert page("chair")["repairs"] and not page("Robin")["repairs"]
+# Who repairs is a task until the rules were saved once, and only of those who can save them. The first page has no form for it.
+asks = lambda name:[t for t in call(name,"GET","/tasks")["tasks"] if t["kind"] == "repairs"]
+mine = asks("chair"); assert len(mine) == 1 and mine[0]["mine"] and mine[0]["title"] == "Who repairs when nobody was chosen?" and asks("Robin") == asks("Altair") == []
+assert "repairs" not in page("chair") and "repairs" in [t["kind"] for t in page("chair")["for_you"]["rows"]]
 rules = call("chair","GET","/assign"); post("/assign",dict(revision=rules["revision"],first=None,lines=[],rest=dict(party=None)))
-assert not page("chair")["repairs"]
+assert asks("chair") == []
 # Many services without anybody are one line. The number of business services without “can be missing for” stands beside it.
 for n in ("Star chart","Night walk","Lens loan"):
     item(n,"Business service")

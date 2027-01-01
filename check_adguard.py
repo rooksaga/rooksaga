@@ -77,7 +77,7 @@ assert key not in "".join(open(os.path.join(private.name,f),"rb").read().decode(
 
 # A name belongs to the machine that it leads to, also over another name. It is no CI and no task.
 dome, hut = (save(name=n,category="Host",fields=dict(address=a)) for n,a in (("north","192.0.2.40"),("hut","192.0.2.41"))); items = len(call("GET","/inventory")["item"])
-first = rows(); assert set(first) == {"dome.example.org A","dome.example.org A 2","map.example.org CNAME","*.club.example.org A","star.example.org AAAA"} and not call("GET","/tasks")["tasks"], set(first)
+first = rows(); assert set(first) == {"dome.example.org A","dome.example.org A 2","map.example.org CNAME","*.club.example.org A","star.example.org AAAA"} and not [t for t in call("GET","/tasks")["tasks"] if t["kind"] != "repairs"], set(first)
 assert names(dome) == ["dome.example.org","map.example.org"] and names(hut) == ["*.club.example.org"], (names(dome),names(hut))
 
 # With another address it stays the same record. What was deleted or switched off there is gone here.

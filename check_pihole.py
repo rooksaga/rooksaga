@@ -93,12 +93,12 @@ assert key not in "".join(open(os.path.join(private.name,f),"rb").read().decode(
 
 # A name belongs to the machine that has its address, also over an alias. A fixed address belongs to the machine with the MAC address. None of it is a new CI or a task.
 dome, attic, camera, other = (save(name=n,category="Host",fields=f) for n,f in (("north",dict(address="192.0.2.40")),("attic",dict(address="192.0.2.41")),("eye",dict(mac="02:00:00:00:00:07")),("lonely",dict(address="192.0.2.90"))))
-tasks = len([t for t in call("GET","/tasks")["tasks"] if t["kind"] != "source"]); found = look(); rows = {r["external"]:r for r in found["rows"]}; items = len(call("GET","/inventory")["item"])
+tasks = len([t for t in call("GET","/tasks")["tasks"] if t["kind"] not in ("source","repairs")]); found = look(); rows = {r["external"]:r for r in found["rows"]}; items = len(call("GET","/inventory")["item"])
 assert rows["star.example.org AAAA"]["fields"] == dict(type="AAAA",value="2001:db8::7") and rows["b.example.org CNAME"]["fields"] == dict(type="CNAME",value="dome.example.org") and "nonsense" not in str(rows)
 assert {e for e in rows if e.startswith("02:")} == {"02:00:00:00:00:07"}, "a fixed address of an unknown device is not offered"
 direct = {r["external"]:r["name"] for r in pihole.discover(pihole.config("dome"))[0]}; assert direct["02:00:00:00:00:08"] == "lamp" and direct["02:00:00:00:00:09"] == "192.0.2.49", direct
 assert not any(o["sure"] for o in found["offers"].values()) or {r["ref"] for r in rows.values() if found["offers"].get(r["ref"],{}).get("sure")} <= {rows["02:00:00:00:00:07"]["ref"]}
-more = call("GET","/tasks")["tasks"]; assert not tasks and [t["title"] for t in more] == ["Is “camera” your “eye”?"], "a name is no question, only the device with the same MAC address is"
+more = [t for t in call("GET","/tasks")["tasks"] if t["kind"] != "repairs"]; assert not tasks and [t["title"] for t in more] == ["Is “camera” your “eye”?"], "a name is no question, only the device with the same MAC address is"
 assert names(dome) == sorted(["dome.example.org","dome","map.example.org","a.example.org","b.example.org"]), names(dome)
 assert names(attic) == ["archive.example.org","old-archive.example.org"] and names(other) == names(camera) == []
 with connect() as db: assert {f["value"] for f in dots.stored(db,tenant)[camera] if f["attribute"] == "address"} == {"192.0.2.47"}

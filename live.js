@@ -6,7 +6,7 @@ async function drivesOf(box,id){
  const {groups,tools}=await api('/inventory/storage/'+encodeURIComponent(id));if(!box.isConnected||!tools.length)return ''
  const line=(into,r)=>{
   const el=add(into,'li'),name=add(el,'span'),said=[r.used!=null&&r.group!=='disk'&&measure.shown('memory_percent',Math.round(r.used))+' full',r.says,r.degrees!=null&&!r.says.includes('°C')&&Math.round(r.degrees)+' °C',r.free!=null&&!r.says.includes(' free')&&decimal(r.free)+' free',r.full_in!=null&&'full in about '+r.full_in+(r.full_in===1?' day':' days')].filter(Boolean)
-  if(r.state==='problem'||r.state==='warning'){el.className=r.state;name.append(DOT[r.state]+' ')}
+  if(r.state==='problem'||r.state==='warning'){el.className=r.state;sign(name,r.state)}
   add(name,'strong',r.name);add(el,'small',said.join(' · ')||'No value')
   if(r.used!=null&&r.group!=='disk'){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 4');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');for(const [w,c] of [[100,'all'],[r.used,'used']]){const b=document.createElementNS('http://www.w3.org/2000/svg','rect');b.setAttribute('width',w);b.setAttribute('height',4);b.setAttribute('class',c);svg.append(b)}el.append(svg)}
  }
@@ -35,7 +35,6 @@ function poolOf(box,id,spaces){
   button(add(el,'div','','tools'),'Save',async()=>{try{need([name]);const {item}=await api('/backups/pool',{device:id,name:name.value,monitored_as:which.value,may_fail:fail.value===''?null:+fail.value});show('Inventory','Items',item)}catch(e){said.textContent=e.message}},'primary')
  });panel.open()
 }
-const DOT={working:'●',warning:'▲',problem:'■',off:'○',noted:'≡',unknown:'?'}
 // What tools reported and what stays the same for a while. It comes from the database, so it is there at once.
 // The tools are read again in the background if that was long ago, and then it is drawn once more.
 const staticFacts=(()=>{
@@ -80,7 +79,7 @@ function liveView(box,ref,neighbours=null){
  const card=add(head,'article'),state=add(card,'div'),list=add(card,'dl','','facts'),near=add(card,'div'),foot=add(card,'small');state.setAttribute('role','status')
  let probably=null,parts=[],wait=30,facts=[],meant=null,window_=null,demand=[],versions=[]
  const from=who=>[...new Set(who)].join(', ')
- const line=(a,name)=>[DOT[a.state]+' '+(name?name+' · ':'')+measure.words(a.says),a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
+ const line=(a,name)=>[(name?name+' · ':'')+measure.words(a.says),a.since&&'since '+date(a.since)].filter(Boolean).join(' ')
  function fact(what,value,who,into=list){const one=add(into,'div','',String(value).length>30?'long':'');add(one,'dt',what);const dd=add(one,'dd',value);add(dd,'small',who)}
  function draw(){
   if(!card.isConnected)return
@@ -91,15 +90,18 @@ function liveView(box,ref,neighbours=null){
   const lead=knows[0]
   if(neighbours){
    const best=knows.find(p=>HOW[p.answer.item.state])?.answer.item,rests=best?.state==='off'&&(best.planned||window_||meant&&!meant.on)
-   add(state,'p',best?(rests?'Resting':HOW[best.state]):probably?probably.says:waiting.length?'Asking…':'Not known','big '+(best?rests?'rests':best.state:probably?(probably.sure==='seen'?'':'inferred ')+probably.state:''))
+   const big=add(state,'p',best?(rests?'Resting':HOW[best.state]):probably?probably.says:waiting.length?'Asking…':'Not known','big')
+   sign(big,best?rests?'off':best.state:probably?.state||'unknown',!best&&probably&&probably.sure!=='seen')
   }
   // Nobody looked at it. What it needs says something, and that is marked as a conclusion. Or a tool looks at its containers.
-  if(probably&&!lead){if(!neighbours)add(state,'p',probably.says,'now '+probably.state);add(state,'p',inZone(probably.why)+(probably.since?' Since '+date(probably.since)+'.':''));for(const m of probably.messages||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',probably.tool)}if(probably.sure==='seen')sure(state,'observed',probably.tool);else sure(state,'inferred','Concluded')}
+  if(probably&&!lead){if(!neighbours)sign(add(state,'p',probably.says,'now '+probably.state),probably.state,probably.sure!=='seen');add(state,'p',inZone(probably.why)+(probably.since?' Since '+date(probably.since)+'.':''));for(const m of probably.messages||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',probably.tool)}if(probably.sure==='seen')sure(state,'observed',probably.tool);else sure(state,'inferred','Concluded')}
   if(lead){
    // Tools that agree share a line. The one that says how long comes first.
    const says=[];for(const p of [...knows].sort((a,b)=>!!b.answer.item.readings.uptime_seconds-!!a.answer.item.readings.uptime_seconds)){const a=p.answer.item,had=says.find(x=>x.state===a.state);if(had)had.who.push(p.source.title);else says.push({state:a.state,text:line(a),who:[p.source.title]})}
    says.sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state))
-   for(const x of says){const p=add(state,'p',x.text+' ','now '+x.state);add(p,'small',from(x.who))}
+   // The large sign above says it already, unless the tools do not agree.
+   const alone=neighbours&&says.length===1
+   for(const x of says){const p=add(state,'p',alone&&x.text===HOW[x.state]?'':x.text+' ','now '+x.state);if(!alone)sign(p,x.state);add(p,'small',from(x.who))}
    for(const p of knows)for(const m of p.answer.item.messages){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',p.source.title)}
    for(const p of knows)for(const m of p.answer.item.settled||[]){const q=add(state,'p','“'+inZone(m)+'” ');add(q,'small',p.source.title+' · acknowledged there')}
   }else if(!probably)add(state,'p',waiting.length?'Asking…':failed.length||held.length?'No answer yet about this CI.':parts.length?'No connected tool knows this CI. That does not mean that it works.':'No connected tool can answer for this CI.')
@@ -127,7 +129,7 @@ function liveView(box,ref,neighbours=null){
   neighbours?.(around)
   if(around.size){
    const all=[...around.values()].sort((a,b)=>WORST.indexOf(a.state)-WORST.indexOf(b.state)),bad=all.filter(n=>n.state!=='working').length,more=fold('around','Around it · '+(bad?bad+' of '+all.length+' need a look':all.length===1?all[0].name+' works':'all '+all.length+' work'))
-   for(const n of all)add(more,'p',line(n,n.name)+' · '+n.how+' · '+n.who)
+   for(const n of all)sign(add(more,'p',line(n,n.name)+' · '+n.how+' · '+n.who),n.state)
   }
   const guess=knows.filter(p=>p.answer.item.by);if(guess.length)add(near,'small',guess.map(p=>p.source.title+' recognized it by its '+({MAC:'MAC address','IP address':'IP address'}[p.answer.item.by]||'name')).join(' · ')+(guess.some(p=>p.answer.item.by==='name or hostname')?'. A name is a guess until the record is linked in Discovery.':''))
   const tools=add(near,'div','','tools')

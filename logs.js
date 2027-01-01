@@ -16,7 +16,7 @@ function logLines(parent,ref){
    let rest
    for(const [n,r] of d.rows.entries()){
     if(n===5&&d.rows.length>7){rest=add(list,'details');add(rest,'summary','Show '+(d.rows.length-5)+' more kinds of messages')}
-    const p=add(rest||list,'p');add(p,'strong',(r.level==='error'?'■ ':'▲ ')+(r.where||d.host),r.level==='error'?'bad':'');add(p,'span',' '+r.text+' ');add(p,'small',(r.count>1?r.count+' times · ':'')+'last '+date(r.last))
+    const p=add(rest||list,'p');const name=add(p,'strong','',r.level==='error'?'bad':'');add(name,'span',r.level==='error'?'Error in ':'Warning in ','unseen');name.append(r.where||d.host);sign(name,r.level==='error'?'problem':'warning');add(p,'span',' '+r.text+' ');add(p,'small',(r.count>1?r.count+' times · ':'')+'last '+date(r.last))
    }
    if(d.more)add(list,'p','And '+d.more+' more kinds of messages.')
    if(d.explain)explained(add(sum,'div'),span.value)

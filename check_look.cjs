@@ -260,10 +260,6 @@ async function habits(b){
  await p.evaluate(()=>show('Wall'));await p.waitForSelector('.wall h1');if(await p.locator('.wall button:visible').count())say('Wall','has something to press');await p.keyboard.press('Escape');await p.waitForTimeout(300);if(await p.evaluate(()=>document.body.classList.contains('wall')))say('Wall','Escape does not lead back')
  await p.setViewportSize({width:1280,height:860})
  // The same number in the menu and in the list, and one question as the title.
- // The question who repairs stands on Today until it was answered. How long a service can be missing is one press for each service.
- let rules=null;await p.route('**/overview?view=*',async r=>{const j=await (await r.fetch()).json();r.fulfill({json:{...j,repairs:!rules,soon:1}})});await p.route('**/assign',r=>r.request().method()==='POST'?(rules=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.fulfill({json:{revision:0,first:null,lines:[],rest:{category:null,place:null,party:null},parties:[{id:'1',name:'Robin',kind:'user'}]}}))
- await p.evaluate(()=>show('Overview'));const asks=p.locator('section:has(>h2:text-is("Who repairs when nobody was chosen?"))');await asks.locator('select').selectOption('nobody');await asks.locator('button:text-is("Save")').click();await p.locator('text=Saved. You find it under Settings, Rules.').waitFor()
- if(rules?.rest?.party!==null||!Array.isArray(rules.lines))say('Who repairs','saves something else: '+JSON.stringify(rules));await p.unroute('**/assign');await p.unroute('**/overview?view=*')
  // In real windows of each size.
  for(const kind of ['desk','phone','small']){
   const p=await open(b,kind),phone=kind!=='desk',width=p.viewportSize().width;let chosenAnswer=null
@@ -1006,7 +1002,7 @@ async function answers(b){
   await p.route('**/inventory/live/'+made.music,r=>r.fulfill({json:{sources:[{provider:'proxmox',connection:'',title:'Club machines',slow:0}],seconds:30}}))
   await p.route('**/inventory/live/'+made.music+'/proxmox*',r=>r.fulfill({json:{provider:'proxmox',connection:'',title:'Club machines',at:new Date().toISOString(),error:'',item:null,hint:'',around:rows}}))
   await p.route('**/inventory/concluded/'+made.music,r=>r.fulfill({json:{state,says,why:'What it stands on: Music box.',parts:[{item:made.box,name:'Music box'}],sure:'inferred'}}))
-  await visit(made.music);await p.locator('.answers .big.inferred:text-is('+JSON.stringify(says)+')').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
+  await visit(made.music);await p.locator('.answers .big:has(.sign[data-sure]):text-is('+JSON.stringify(says)+')').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
   const now=await p.locator('.answers .live').first().innerText().catch(()=>p.locator('.answers').innerText());want(now.includes('Concluded')&&now.includes('Music box')&&!/\bWorks\b/.test(now),'does not mark a conclusion: '+now.slice(0,160))
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/answers-'+state+'.png',fullPage:true})
   await p.unrouteAll()
@@ -1065,6 +1061,46 @@ async function joining(b){
  const got=await p.evaluate(async()=>Object.values((await api('/inventory')).item).find(i=>i.name==='Star diary on Join box').fields);want(got.version==='1'&&got.web_addresses==='diary.example.org'&&!got.domains,'loses a value: '+JSON.stringify(got))
  await p.context().close()
 }
+// The first page shows what needs somebody, and nothing else.
+async function firstPage(b){
+ const p=await open(b,'desk')
+ // The question who repairs is a task, and it is answered on its card. The first page has no form for it.
+ let rules=null;const other=t=>t.kind!=='repairs',asked={key:'repairs',version:'1',kind:'repairs',title:'Who repairs when nobody was chosen?',ask:'An incident goes there.',since:null,overdue:false,for:'Administrators',why:'Only an administrator can save the rules',mine:true,shared:false,services:0,stays:true,page:'My tasks',taken:null,later:null}
+ await p.route('**/tasks',async r=>{try{const d=await (await r.fetch()).json();d.tasks=[...d.tasks.filter(other),...(rules?[]:[asked])];await r.fulfill({json:d})}catch{/* The page counts tasks by itself, also when this part is over. */}})
+ await p.route('**/assign',r=>r.request().method()==='POST'?(rules=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.fulfill({json:{revision:0,first:null,lines:[],rest:{category:null,place:null,party:null},parties:[{id:'1',name:'Robin',kind:'user'}]}}))
+ await p.evaluate(()=>show('My tasks'));const asks=p.locator('main article:has(h2:text-is("Who repairs when nobody was chosen?"))'),answer=asks.locator('label:has-text("Who repairs") select');await answer.waitFor();if(!await asks.locator('button:text-is("Save")').isDisabled())say('Who repairs','can be saved without an answer')
+ await answer.selectOption('nobody');await asks.locator('button:text-is("Save")').click();await p.locator('text=Saved. You find it under Settings, Rules.').waitFor();if(await asks.count())say('Who repairs','asks again after the answer')
+ if(rules?.rest?.party!==null||!Array.isArray(rules.lines))say('Who repairs','saves something else: '+JSON.stringify(rules))
+ await p.evaluate(()=>show('Overview'));await p.locator('h2:text-is("Recent changes")').waitFor();if(await p.locator('main select').count())say('First page','asks a question that is a task');await p.unroute('**/assign');await p.unroute('**/tasks')
+ // Sources: what failed, was never read or waits for a decision stands there. All others are one closed line.
+ const app=(n,more={})=>({type:'app',provider:'node64',connection:'north '+n,at:'2026-12-20T09:23:00Z',outcome:'complete',problem:'',waiting:0,missing:0,added:0,...more}),list={type:'import',name:'Star club list',at:'2026-12-20T09:23:00Z',records:2}
+ for(const [rows,open,line] of [[[app(1),app(2,{outcome:'failed',problem:'No answer'}),...[3,4,5,6,7,8,9].map(n=>app(n)),list],['north 2'],'9 others are fine'],[[app(1,{at:null,outcome:null}),app(2,{missing:1}),app(3,{waiting:1}),app(4)],['north 1','north 2','north 3'],'1 other is fine'],[[app(1),app(2),list],[],'All 3 are fine'],[[app(1,{outcome:'failed',problem:'No answer'})],['north 1'],'']]){
+  await p.route('**/overview?view=*',async r=>{const d=await (await r.fetch()).json();r.fulfill({json:{...d,sources:{total:rows.length,rows}}})});await p.evaluate(()=>show('Overview'));const box=p.locator('section:has(>h2:text-is("Sources"))');await box.waitFor()
+  const seen=await box.locator('.item:visible').allInnerTexts(),closed=await box.locator('summary').allInnerTexts();if(seen.length!==open.length||!open.every((n,i)=>seen[i].includes(n))||closed.join()!==line)say('Sources on Today','shows '+JSON.stringify([seen,closed]))
+  if(line){await box.locator('summary').click();if(await box.locator('.item:visible').count()!==rows.length)say('Sources on Today','leaves one out')}
+  await p.unroute('**/overview?view=*')
+ }
+ await p.context().close()
+}
+// One sign for each state: the same shape and colour in a list, in a line of the legend, on a box of the map and in the chain of a CI.
+async function oneSign(b){
+ for(const kind of ['desk','night']){
+  const p=await open(b,kind),drawn=await p.evaluate(()=>{
+   const room=add(document.querySelector('main'),'div'),how={}
+   const of=(el,pseudo)=>{const s=getComputedStyle(el,pseudo),line=s.borderTopWidth!=='0px';return [s.borderTopLeftRadius,s.clipPath,line?s.borderTopStyle+' '+s.borderTopColor:'no line',line&&s.borderTopStyle==='dotted'||s.borderTopColor!==s.backgroundColor&&line?'open':s.backgroundImage==='none'?s.backgroundColor:'dashed'].join(' | ')}
+   for(const [state,sure] of [['working',0],['working',1],['warning',0],['warning',1],['problem',0],['problem',1],['off',0],['unknown',0],['unknown',1]]){
+    const put=c=>{const el=add(room,'div','',c);el.dataset.state=state;el.toggleAttribute('data-sure',!!sure);return el},line=add(room,'p','Word'),large=add(room,'p','Word','big');sign(line,state,sure);sign(large,state,sure);const hang=put('hang');add(hang,'i')
+    how[state+(sure?' concluded':'')]=[of(line.firstChild),of(large.firstChild),of(put('hop'),'::before'),of(put('box hop'),'::before'),of(hang.firstChild)]
+   }
+   const own=new Set(['working','warning','problem','off'].flatMap(state=>[0,1].map(sure=>{const el=add(room,'div','','hang me');el.dataset.state=state;el.toggleAttribute('data-sure',!!sure);return of(add(el,'i')).replace(/ (dotted|solid) /,' ')})));if(own.size!==1)how['the CI itself']=[...own]
+   room.remove();return how})
+  for(const [state,all] of Object.entries(drawn))if(new Set(all).size!==1)say('Signs · '+kind,state+' is drawn in different ways: '+[...new Set(all)].join(' and '))
+  const kinds=Object.entries(drawn).filter(([s])=>!s.startsWith('unknown')).map(([,all])=>all[0]);if(new Set(kinds).size!==kinds.length)say('Signs · '+kind,'two states look the same: '+JSON.stringify(drawn))
+  if(drawn['unknown concluded'][0]!==drawn.unknown[0])say('Signs · '+kind,'what is not known has a second sign that nothing explains')
+  const shape=s=>drawn[s][0].split(' | ').slice(0,2).join();if(new Set(['working','warning','problem'].map(shape)).size!==3)say('Signs · '+kind,'only the colour tells two states apart')
+  await p.context().close()
+ }
+}
 // The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
 async function walk(b){
  const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Map',text)};let read=0,wrote=0
@@ -1102,7 +1138,7 @@ async function walk(b){
  let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .box').first().waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
  await p.locator('.walk .hop:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .layer:has-text("Walk pictures") .box').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .hop:has-text("Walk dome")').innerText()).includes('4 stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .hop:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
  want(await p.locator('.walk .box[data-state]').evaluateAll(x=>x.length>0&&x.every(r=>r.querySelector('.is').innerText.length>4)),'has a sign without a word')
- await p.click('.walk .signs summary');want((await p.locator('.walk .signs .hop strong').allInnerTexts()).length===6&&/dotted one is a conclusion/.test(await p.locator('.walk .signs').innerText()),'does not explain the signs');for(const x of await p.evaluate(look))say('Map · signs',x);await shot('signs-390');await p.click('.walk .signs summary')
+ await p.click('.walk .signs summary');want((await p.locator('.walk .signs .hop strong').allInnerTexts()).length===7&&/dotted one is a conclusion/.test(await p.locator('.walk .signs').innerText()),'does not explain the signs');for(const x of await p.evaluate(look))say('Map · signs',x);await shot('signs-390');await p.click('.walk .signs summary')
  for(const x of await p.evaluate(look))say('Map · start',x);await shot('start-390')
  // One press walks, and what is above and below stands on the first screen.
  await p.click('.walk .hop:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
@@ -1657,7 +1693,7 @@ async function enough(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await firstPage(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

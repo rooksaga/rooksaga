@@ -1,3 +1,16 @@
+// Who repairs is asked once, on the card of its task, until the rules were saved for the first time.
+taskKinds.push({id:'repairs',name:'Assignment rules',first(row,t,{said,again}){
+ const form=add(row,'div','','tools')
+ api('/assign').then(d=>{
+  const pick=add(add(form,'label','Who repairs'),'select')
+  for(const [v,name] of [['','Choose …'],...d.parties.map(p=>[p.id,p.name+(p.me?' · you':p.kind==='group'?' · group':'')]),['nobody','The administrators, as now']])add(pick,'option',name).value=v
+  const save=button(form,'Save',async()=>{
+   save.disabled=true
+   try{await api('/assign',{revision:d.revision,first:d.first,lines:d.lines,rest:{...d.rest,party:pick.value==='nobody'?null:pick.value}});await again('Saved. You find it under Settings, Rules.')}
+   catch(e){said.textContent=e.message;save.disabled=false}
+  },'primary');save.disabled=true;pick.onchange=()=>save.disabled=!pick.value
+ }).catch(e=>said.textContent=e.message)
+}})
 // Settings: who gives first help, once for everything, and who repairs when nobody was chosen more closely. The first line that fits counts.
 async function assignView(root,note=''){
  let d;try{d=await api('/assign')}catch(e){return add(root,'p',e.message)}

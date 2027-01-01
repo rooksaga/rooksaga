@@ -19,7 +19,7 @@ from core.reconcile import WRITTEN
 from core import extensions, handover, libraries, people, proposals, schedule
 from core.rights import role
 from core.care import STATES
-from core.assign import fallback
+from core.assign import fallback, unsaid
 from core.duties import Rights, finder_of
 from core.responsible import NOBODY, members, signed_in
 from core.appstate import current
@@ -263,6 +263,11 @@ def found(db, tenant, user):
                 task(key,n,"identity","Possible duplicates",(f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?" if key == "same:evidence" else
                      f"{n} {'pair' if n == 1 else 'pairs'} of people, teams or accounts {'has' if n == 1 else 'have'} the same name. Is it the same one?"),
                      None,None,"Records that may be the same have no owner yet",count=n,page=page,full=True,stays=True)
+
+    with part("Assignment rules"):
+        if state["item"] and unsaid(db,tenant,entries):
+            task("repairs",1,"repairs","Who repairs when nobody was chosen?","An incident goes there. Somebody who was chosen for a service always comes first.",
+                 None,None,"Only an administrator can save the rules",page="My tasks",administrators=True,full=True,stays=True)
 
     with part("Sign-ins"):
         open_accounts = [r for r in people.links(db,tenant).values() if r["state"] == "waiting"]

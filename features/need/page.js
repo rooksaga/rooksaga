@@ -46,7 +46,7 @@ async function whatYouUse(box){
   list.replaceChildren();const rows=[...d.rows].sort((a,b)=>ill(b)-ill(a)),panel=add(list,'div','','panel')
   const line=(to,r)=>{
    const s=states[r.id],how=measure.words(r.now||(s?s.says:asked&&!r.since?'Not known':'')),b=button(to,'',()=>r.report?show('Incidents',{record:r.report}):show('Inventory','Services',r.id),'item now '+(ill(r)?s&&s.state!=='working'&&s.state!=='unknown'?s.state:'problem':s?.state||'unknown'))
-   add(b,'strong',(s&&!r.since?DOT[s.state]+' ':r.since?DOT[r.works?'working':'problem']+' ':'')+r.name)
+   const name=add(b,'strong',r.name);if(r.since)sign(name,r.works?'working':'problem');else if(s)sign(name,s.rests?'off':s.state,s.sure)
    add(b,'small',[r.since?(r.works?'Works again':'Somebody reported a problem')+' · since '+date(r.since):'',how].filter(Boolean).join(' · '))
   }
   for(const r of rows.slice(0,8))line(panel,r)

@@ -50,7 +50,6 @@ async function overviewView(root,chosen){
  if(!admin){const box=add(at(0,0,0,0),'section');if(!drawAt('what-you-use',box))box.remove()}
  // First what does not work. An administrator who looks after nothing yet sees all of it.
  if(admin||d.look_after.total)rightNow(add(at(0,1,0,0),'section'),view==='mine'&&!d.look_after.total?'everything':view)
- if(d.repairs)whoRepairs(add(at(0,0,0,0),'section'))
  if(!visiting()&&(d.for_you.failed||d.for_you.total||!d.for_you.person||d.for_you.others||d.manager&&d.for_you.missing?.length||view!=='mine'&&admin))block('Waits for you',d.for_you,(box,b)=>{
   incomplete(box,b.missing)
   if(!b.total)add(box,'p',b.person?b.missing.length?'Nothing else needs you right now.':'Nothing needs you right now.':d.manager?'Nothing waits for administrators. Your sign-in is not connected to a user record yet, so your own tasks are missing.':'Your sign-in is not connected to a user record yet. An administrator does that on the People page.')
@@ -88,8 +87,11 @@ async function overviewView(root,chosen){
  },at(0,1,2,2))
  if(d.sources)block('Sources',d.sources,(box,b)=>{
   if(!b.total){add(box,'p','Nothing is connected or imported yet.');return button(box,'Open App Store',()=>show('App Store'))}
-  const list=add(box,'div','','panel')
+  // Only what needs a look stands open. All others are one line, so that nobody reads through what is complete.
+  const calm=s=>s.type!=='app'||s.outcome==='complete'&&!s.waiting&&!s.missing,fine=b.rows.filter(calm).length
+  const open=fine<b.total?add(box,'div','','panel'):null,rest=fine?add(box,'details'):null;if(rest)add(rest,'summary',fine<b.total?fine+(fine===1?' other is fine':' others are fine'):fine===1?'It is fine':'All '+fine+' are fine')
   for(const s of b.rows){
+   const list=calm(s)?rest:open
    if(s.type==='app'){
     const open=s.waiting+s.missing
     row(list,sourceName(s),s.at?'Last read '+date(s.at)+' · '+s.outcome+(s.problem?' · '+s.problem:'')+(s.added?' · added '+s.added+' by itself this week':''):'Not read yet',()=>show('Sources'),open?open+' to decide':'')
@@ -106,20 +108,6 @@ async function overviewView(root,chosen){
   }
  },at(0,1,1,3))
  if(matchMedia(ROOMY).matches)button(add(root,'div','','tools'),'Show on the wall',()=>show('Wall'))
-}
-// Asked once, until the rules were saved for the first time. It can be changed under Assignment rules.
-async function whoRepairs(box){
- let d;try{d=await api('/assign')}catch{return}
- if(!box.isConnected||d.revision||d.rest.party)return
- add(box,'h2','Who repairs when nobody was chosen?')
- add(box,'p','An incident goes there. Somebody who was chosen for a service always comes first.')
- const pick=add(add(box,'label','Who repairs'),'select'),wrong=add(box,'p','','tag');wrong.setAttribute('role','alert');wrong.hidden=true
- for(const [v,t] of [['','Choose …'],...d.parties.map(p=>[p.id,p.name+(p.me?' · you':p.kind==='group'?' · group':'')]),['nobody','The administrators, as now']])add(pick,'option',t).value=v
- const save=button(add(box,'div','','tools'),'Save',async()=>{
-  save.disabled=true
-  try{await api('/assign',{revision:d.revision,first:d.first,lines:d.lines,rest:{...d.rest,party:pick.value==='nobody'?null:pick.value}});box.replaceChildren();add(box,'p','Saved. You find it under Settings, Rules.','good').setAttribute('role','status')}
-  catch(e){wrong.hidden=false;wrong.textContent=e.message;save.disabled=false}
- });save.disabled=true;pick.onchange=()=>save.disabled=!pick.value
 }
 // The latest thing a person said, in their words.
 async function newestWords(box){
@@ -144,7 +132,7 @@ async function rightNow(box,view){
   if(!r.known)return add(p.box,'p',r.title+' knows none of these machines.')
   add(p.box,'p',r.title+' · '+(bad.length?bad.length+(bad.length===1?' needs a look · ':' need a look · '):'')+r.working+' working',bad.length?'':'good')
   if(bad.length){const list=add(p.box,'div','','panel')
-   for(const x of bad){const b=button(list,'',()=>show('Inventory','Items',x.item),'item now '+x.state);add(b,'strong',DOT[x.state]+' '+x.name);add(b,'small',[measure.words(x.says),x.since&&!/ since \S+$/.test(x.says)&&'since '+date(x.since),x.work&&'somebody works on it: '+x.work,services(x),x.along?.length&&'takes along '+x.along.join(', '),...x.messages.map(m=>'“'+m+'”')].filter(Boolean).join(' · '))}}
+   for(const x of bad){const b=button(list,'',()=>show('Inventory','Items',x.item),'item now '+x.state);sign(add(b,'strong',x.name),x.state);add(b,'small',[measure.words(x.says),x.since&&!/ since \S+$/.test(x.says)&&'since '+date(x.since),x.work&&'somebody works on it: '+x.work,services(x),x.along?.length&&'takes along '+x.along.join(', '),...x.messages.map(m=>'“'+m+'”')].filter(Boolean).join(' · '))}}
   if(r.left)add(p.box,'small','And '+r.left+' more.')
   if(r.planned?.length){const calm=add(p.box,'details');calm.open=open;calm.dataset.calm='1';add(calm,'summary',r.expected+' expected, nothing to do');for(const x of r.planned){const b=button(calm,'',()=>show('Inventory','Items',x.item),'item');add(b,'strong',x.name);add(b,'small',measure.words(x.says))}}
   if(off.length){const more=add(p.box,'details');add(more,'summary',off.length+' switched off, although in use here');for(const x of off)button(more,x.name+(services(x)?' · '+services(x):''),()=>show('Inventory','Items',x.item),'item')}
