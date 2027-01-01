@@ -2,7 +2,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from evidence import Store
+from core.evidence import Store
 
 
 class EvidenceTests(unittest.TestCase):

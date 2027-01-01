@@ -17,7 +17,7 @@ accounts = {name: {"tenant": tenant if name != "guest" else "other", "token": to
 os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:guide", APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps(accounts), OPENROUTER_API_KEY="fixture-secret")
 from api import app
-import appstate
+from core import appstate
 
 client = TestClient(app)
 assert client.get("/apps").status_code == 401
@@ -214,9 +214,9 @@ logging.getLogger().removeHandler(listening)
 assert not [n for n in noted if marked in n], "a key stands in the log"
 
 # Every app explains itself, and only with what it really does.
-from attributes import problems, unexplained
-from providers import APPS as SOURCES
-import dots
+from core.attributes import problems, unexplained
+from core.providers import APPS as SOURCES
+from core import dots
 for key,installed in appstate.REGISTRY.items():
     assert not problems(installed.manifest) + unexplained(installed.manifest) + dots.wrong(installed.manifest), key
     assert hasattr(installed,"live") == ("live" in installed.manifest), key
@@ -227,7 +227,7 @@ FOUND = "node64 proxmox unifi snmp ansible uptimekuma pihole adguard npm traefik
 assert [k for k in appstate.REGISTRY if k in STORE] == STORE, list(appstate.REGISTRY)
 assert [k for k in SOURCES if k in FOUND] == FOUND, list(SOURCES)
 # Who knows an attribute best: the most exact class counts first, a claim for every class last.
-from providers import feed_of, leader
+from core.providers import feed_of, leader
 assert leader(["Storage system","Compute"],"model") == "SNMP" and leader(["Storage system","Compute"],"shared") == "Proxmox"
 assert leader(["Virtual machine","Compute"],"address") == "Manual" and leader(["Network device","Network"],"address") == "UniFi"
 assert leader(["Host","Compute"],"automation_roles") == "Ansible" and leader(["a class of our own"],"automation_roles") == "Ansible"
@@ -238,7 +238,7 @@ claims["leads"] = {"planet":["version"],"compute":["vlan"]}; claims["only_class"
 claims["discovery"]["pve_qemu"]["runs_on"]["kind"] = "pve_moons"; claims["discovery"]["pve_lxc"]["primary"] = ["vlan"]
 assert len(problems(claims)) == 5, problems(claims)
 # An icon for each app, no two alike, and nothing in it but one line.
-from attributes import icon_problems
+from core.attributes import icon_problems
 icons = client.get("/apps/icons").json(); assert set(icons) == set(appstate.REGISTRY)|{"local","basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())
 for bad in ("","M1 1","url(https://x.example)","M3 3h14<script>","M3 3h14\" fill=\"red","javascript:1","M3 3h140v20",7):
     assert icon_problems(dict(icon=bad)), bad

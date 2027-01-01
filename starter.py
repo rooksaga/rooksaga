@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from appstate import current
-from rights import manager
+from core.appstate import current
+from core.rights import manager
 from model.validate import CATALOG
 
 _model = json.loads((Path(__file__).with_name("model") / "services.json").read_text(encoding="utf-8"))
@@ -46,10 +46,10 @@ def telling(row):
 def evidence(db, tenant, state):
     """Everything that carries a telling name: items, their records, parts of applications, and what waits in Evidence."""
     from components import latest as parts, named as with_state
-    from findings import waiting
-    from inventory import parents, retired
-    from providers import APPS, connections
-    import dots
+    from core.findings import waiting
+    from core.inventory import parents, retired
+    from core.providers import APPS, connections
+    from core import dots
     rows, facts = [], dots.stored(db,tenant)
     for key,item in state["item"].items():
         if retired(state,key) or "Service" in parents(state["class"],item["category"]):
@@ -109,7 +109,7 @@ def settle(db, user, state, key, item, outcome):
 
 
 def propose(db, tenant, state):
-    from inventory import parents, retired
+    from core.inventory import parents, retired
     known, said = evidence(db,tenant,state), decisions(db,tenant)
     services = {k:i for k,i in state["item"].items() if "Service" in parents(state["class"],i["category"]) and not i.get("service")}
     result = []
@@ -155,7 +155,7 @@ class Choices(BaseModel):
 
 
 def register_starter(app, identity, connect):
-    from inventory import Change, change, snapshot
+    from core.inventory import Change, change, snapshot
 
     def administrator(user=Depends(identity)):
         if not manager(user):

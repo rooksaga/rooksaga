@@ -24,7 +24,7 @@ ask() { port=$1; shift; curl --max-time 30 -fsS -u "guide:$login" -H 'X-Rooksaga
 from up -d >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "it does not start"; }
 ready 8086
 # The key of a connected app makes the main key too.
-from exec -T app python -c 'import vault; vault.write(vault.folder()/"telescope.json","made up for the observatory")' || fail "a private file cannot be saved"
+from exec -T app python -c 'from core import vault; vault.write(vault.folder()/"telescope.json","made up for the observatory")' || fail "a private file cannot be saved"
 path=/settings/backup/key ask 8086 -d '{}' > "$work/answer"
 sed -E 's/.*(AGE-SECRET-KEY-1[A-Z0-9]+).*/\1/' "$work/answer" > "$work/key"
 path=/settings/backup/check ask 8086 -d "{\"key\":\"$(cat "$work/key")\"}" >/dev/null
@@ -45,7 +45,7 @@ to up -d >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "the new one does not
 ready 8087
 path=/settings/history ask 8087 | grep -q '"logs":90' || fail "what was saved is not there"
 # The new installation has the old main key, so it opens what the old one saved.
-said=$(to exec -T app python -c 'import vault; print(vault.text(vault.folder()/"telescope.json"))') || fail "the key of a connected app does not open"
+said=$(to exec -T app python -c 'from core import vault; print(vault.text(vault.folder()/"telescope.json"))') || fail "the key of a connected app does not open"
 [ "$said" = "made up for the observatory" ] || fail "the key of a connected app came back changed"
 main() { "$1" exec -T app sha256sum /var/lib/rooksaga-key/main; }
 old=$(main from) && new=$(main to) || fail "a main key is missing"
@@ -89,7 +89,7 @@ rows() { sed -n "s/$1/\1/p" "$work/log"; }
 to up -d >"$work/log" 2>&1 || { tail -20 "$work/log"; fail "it does not start after the bridge"; }
 ready 8087
 path=/settings/history ask 8087 | grep -q '"logs":90' || fail "what was saved is not there after the bridge"
-said=$(to exec -T app python -c 'import vault; print(vault.text(vault.folder()/"telescope.json"))') && [ "$said" = "made up for the observatory" ] || fail "the key of a connected app is lost on the bridge"
+said=$(to exec -T app python -c 'from core import vault; print(vault.text(vault.folder()/"telescope.json"))') && [ "$said" = "made up for the observatory" ] || fail "the key of a connected app is lost on the bridge"
 [ "$(to exec -T db psql -U postgres -Atc 'SELECT called FROM invented_star')" = Vega ] || fail "the major change did not arrive"
 [ -z "$(docker ps -aq --filter name=rooksaga-bridge)" ] || fail "the kept build still runs"
 echo "The way back works"

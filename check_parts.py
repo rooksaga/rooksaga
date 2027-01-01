@@ -9,9 +9,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
-import dots
-import appstate
-import live
+from core import dots, appstate, live
 from api import app, connect
 from apps import proxmox
 
@@ -119,7 +117,7 @@ with patch.object(appstate,"REGISTRY",dict(room=Tool())), patch.object(appstate,
     # Whoever names a part from now on has said where it sits, and is not asked a second time.
     late = named(ask("08:00"),name="Late card")["item"]; assert (late,north,True) in within() and late not in {w[0] for w in waits()}
 
-text = open("parts.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","pve_") if w in text]
+text = open("core/parts.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","pve_") if w in text]
 
 # The app asks for nothing new and keeps nothing else of the settings.
 import httpx

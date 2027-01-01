@@ -10,7 +10,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
 from api import app, connect
-from inventory import write
+from core.inventory import write
 
 client = TestClient(app)
 
@@ -126,7 +126,7 @@ own(north,"usual")
 said(north,names=(GATE,dict(address="192.0.2.150"))); order("Virtual machine",GATE,WATCH)
 v = value(north); assert v["value"] is None and v["conflict"] and not v["decided"], v
 # A class got another name. What was stored under the earlier one counts as before: the CI, its order of sources, and the class of a rule.
-from inventory import digest
+from core.inventory import digest
 old = uuid4().hex
 with connect() as db:
     user = SimpleNamespace(subject="guide",tenant=tenant)

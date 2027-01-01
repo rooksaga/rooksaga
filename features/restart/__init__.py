@@ -8,16 +8,12 @@ from fastapi import Depends, HTTPException
 from pydantic import AwareDatetime
 
 import agent_read
-import dots
-import hours
-import inside
-import live
-import planned
-from duties import finder_of, on_failure
+from core import dots, hours, inside, live, planned
+from core.duties import finder_of, on_failure
 from entitled import Who
-from impact import impact
-from inventory import parents, retired, snapshot
-from rights import manager
+from core.impact import impact
+from core.inventory import parents, retired, snapshot
+from core.rights import manager
 
 USUAL = timedelta(minutes=15)    # If nobody said how long it takes.
 AHEAD = timedelta(days=14)

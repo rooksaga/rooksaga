@@ -14,15 +14,13 @@ os.environ.pop("ACCOUNTS",None)
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from rights import Principal
+from core.rights import Principal
 
 said = io.StringIO()
 with redirect_stdout(said):
     from api import app, connect, identity
-import clock
-import emergency
-import rescue
-from auth import install_auth
+from core import clock, emergency, rescue
+from core.auth import install_auth
 
 SITE, H, SAYS = "https://club.example.org", {"X-Rooksaga":"1"}, "This is a demo."
 
@@ -90,7 +88,7 @@ def settings_of(**env):
 assert "AUTH_PLUGIN" not in settings_of() and settings_of(AUTH_PLUGIN="local")["AUTH_PLUGIN"] == "local"
 
 # The way back is the same line: the sign-in is there again, first with the code from the log, then with the account that was there before.
-from local_accounts import OWNER, checksum
+from core.local_accounts import OWNER, checksum
 with patch.dict(os.environ,AUTH_PLUGIN="local"):
     back = FastAPI()
     with redirect_stdout(io.StringIO()): install_auth(back,connect)

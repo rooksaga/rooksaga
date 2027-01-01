@@ -14,11 +14,11 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 import backups
-import clock
-from rights import full, role
+from core import clock
+from core.rights import full, role
 from backups import ANSWERS, Strict, refuse, some
 from copied import LATE, QUIET, often, span
-from inventory import OUTSIDE, Change, change, parents, resolve, retired, snapshot, write
+from core.inventory import OUTSIDE, Change, change, parents, resolve, retired, snapshot, write
 
 # What an offering can promise. Each one may be left out.
 KINDS = "device", "place", "hours", "days", "months"

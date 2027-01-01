@@ -14,12 +14,11 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from appstate import current, having
-from rights import manager
-import reach
-import textmodel
-from usage import Meter
-import veil
+from core.appstate import current, having
+from core.rights import manager
+from core import reach, textmodel
+from core.usage import Meter
+from core import veil
 
 log = logging.getLogger("rooksaga.logs")
 # The app of the log server. Its settings, addresses and records carry its id.
@@ -33,8 +32,8 @@ SEAL = secrets.token_bytes(32)
 
 def known(db, tenant):
     """Names of the people here, so that the filter finds them in any sentence."""
-    from articles import directory
-    from groups import latest_roles
+    from core.articles import directory
+    from core.groups import latest_roles
     return veil.people([e["name"] for e in directory(db,tenant).values() if e["kind"] == "user"]+[x for r in latest_roles(db,tenant).values() for x in (r["name"],r["account"])])
 
 
@@ -72,8 +71,8 @@ def sealed(user, prompt):
 def look(connect, tenant, ref, minutes, who):
     """The filtered messages of one machine, and the names of machines, for the explanation by a model, which gets none of them.
     Who may ask is decided by the caller: the page for administrators, or the rule for agents."""
-    from inventory import parents, snapshot
-    import live
+    from core.inventory import parents, snapshot
+    from core import live
     if minutes not in SPANS:
         raise HTTPException(422,"Choose one hour, six hours, one day or one week.")
     with connect() as db:

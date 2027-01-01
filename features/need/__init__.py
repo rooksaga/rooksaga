@@ -3,14 +3,14 @@ whether the services of the person work. Nothing is stored and no language model
 from fastapi import Depends, HTTPException
 
 from agent_read import lineage, published
-from articles import directory
+from core.articles import directory
 from entitled import Who
 from find import find
 from incidents import Desk, read, suggested
-from inventory import unused
-import planned
-from reading import EMPTY, search, words
-from rights import manager, role
+from core.inventory import unused
+from core import planned
+from core.reading import EMPTY, search, words
+from core.rights import manager, role
 
 MOST = 5
 

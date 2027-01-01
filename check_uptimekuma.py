@@ -15,7 +15,7 @@ tenant, login = uuid4().hex, uuid4().hex
 private = tempfile.TemporaryDirectory()
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,UPTIMEKUMA_PRIVATE_DIR=private.name,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
-import live
+from core import live
 from api import app, connect
 from apps import uptimekuma
 
@@ -94,7 +94,7 @@ assert {found["plan"][r["ref"]][0] for r in found["rows"]} == {"known"} and not 
 names = {r["external"]:(r["name"],r["ref"],r["fields"]) for r in found["rows"]}
 assert names["2"][0] == 'Star map "old", copy' and names["2"][2] == dict(backend="192.0.2.40",port=8080,protocol="http",watched_as='Star map "old" copy'), names["2"]
 assert len([t for t in call("GET","/tasks")["tasks"] if t["kind"] != "source"]) == tasks
-import dots
+from core import dots
 assert dots.refresh(connect,tenant)
 facts = lambda ref:{f["attribute"]:f["value"] for f in call("GET","/inventory/dots/"+ref)["facts"] if f["source"].startswith("Uptime Kuma")}
 with connect() as db: kept = {k:sorted(f["value"] for f in v if f["attribute"] == "watched_as") for k,v in dots.stored(db,tenant).items()}

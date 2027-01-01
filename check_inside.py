@@ -12,9 +12,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"guide":dict(tenant=tenant,token=login,role="administrator")}))
 from api import app, connect
 from apps import node64
-import dots
-import inside
-import live
+from core import dots, inside, live
 
 client = TestClient(app)
 

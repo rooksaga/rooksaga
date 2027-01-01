@@ -12,11 +12,11 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from uuid import uuid4
 
-from rights import manager
-from articles import moved
-from libraries import FIRST, libraries
+from core.rights import manager
+from core.articles import moved
+from core.libraries import FIRST, libraries
 from told import IPV4, private
-from texts import HIDDEN
+from core.texts import HIDDEN
 
 PICTURE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 LINE = r"^[^\x00-\x1f]*$"
@@ -83,7 +83,7 @@ def look(a, open_):
 
 
 def register_move(app, identity, connect):
-    from articles import Article, record
+    from core.articles import Article, record
 
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -117,7 +117,7 @@ def register_move(app, identity, connect):
         return await run_in_threadpool(plan,user,await body(request,Batch))
 
     def plan(user, b):
-        from reading import EVERY, audience_groups
+        from core.reading import EVERY, audience_groups
         if len({a.id for a in b.articles}) != len(b.articles):
             raise HTTPException(422,"Two articles in the file have the same id.")
         with connect() as db:

@@ -19,13 +19,13 @@ tenant, login = uuid4().hex, uuid4().hex
 private = tempfile.TemporaryDirectory(); os.environ["NODE64_PRIVATE_DIR"] = private.name
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
 from fastapi.testclient import TestClient
-import callers
+from core import callers
 import connecting
-import groups
+from core import groups
 import mcp_server
 import personal
 from api import app, connect, identity
-from rights import Principal
+from core.rights import Principal
 
 web = TestClient(app)
 HOME, OWN = "https://login.example.org/application/o/web/", "https://club.example.org"

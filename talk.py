@@ -16,10 +16,9 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import textmodel
-import veil
-from rights import role
-from usage import Meter
+from core import textmodel, veil
+from core.rights import role
+from core.usage import Meter
 
 MOST = 4                  # Questions in one conversation. After that it is an interrogation.
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -80,7 +79,7 @@ def cover(state, parts, known, machines):
 
 def words_for(state, r, marks, out, turns):
     """The whole text for the model. A person reads it before anything is sent."""
-    from inventory import parents
+    from core.inventory import parents
     things = "\n".join(f"{marks[ref]} {state['class'][state['item'][ref]['category']]['name']}" for ref in marks)
     talk = "\n".join((f"Asked back: {out(t.asked)}\n" if t.asked else "")+f"Answer: {out(t.said)}" for t in turns)
     return ("You help a person to answer one question exactly. The person knows something that nobody wrote down.\n"
@@ -132,7 +131,7 @@ def register_talk(app, identity, connect):
     def think(question: UUID, t: Think, user=Depends(identity)):
         """First shows exactly what would be sent. The second call sends that and nothing else. Nothing is saved."""
         from interview import CLOSED, found
-        from inventory import parents, retired
+        from core.inventory import parents, retired
         from logs import known
         if role(user) in ("reader","guest"):
             raise HTTPException(403,"Reviewer role required")

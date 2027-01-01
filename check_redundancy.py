@@ -12,15 +12,11 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("keeper","editor"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="administrator")}))
 import agent_read
-import extensions
-import hours
-import live
-import planned
-import redundancy
+from core import extensions, hours, live, planned, redundancy
 from api import app, connect
-from impact import hanging, impact, layers
-from inventory import resolve, snapshot
-import week
+from core.impact import hanging, impact, layers
+from core.inventory import resolve, snapshot
+from core import week
 # What a restart says about a group is only checked where that feature is there.
 if RESTART := "restart" in extensions.features():
     from features import restart
@@ -124,7 +120,7 @@ assert how(a="working",b="working")["says"] == "Should work" and how(a="off",b="
 r = how(a="off",b="working"); assert (r["state"],r["says"]) == ("warning","Should work, without a reserve") and "First name server" in r["why"], r
 
 # The cause of a fault: both together, never one of them while the other one runs. Whoever reports a fault can still choose one of them.
-import impact as rules
+from core import impact as rules
 import incidents
 s = state(); why = lambda *failing:rules.reasons(s,rules.ways(s),club,{club,*failing})
 assert why(first) == [] and why(second) == [] and set(why(first,second)) == {first,second}

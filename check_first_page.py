@@ -13,11 +13,9 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_TENANT=tenant,APP_STORE_ADMIN="b
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
-import bring_back
-import clock
-import first_page
+from core import bring_back, clock, first_page
 from api import app, connect
-from rights import Principal
+from core.rights import Principal
 
 SAFE, H = "https://club.example.org", {"X-Rooksaga":"1"}
 
@@ -54,8 +52,8 @@ with empty:
     assert all(b.get("/auth/me").json()["person"] is None for b in (admin,editor,reader)) and counts() == before
     # What the sign-in of an access provider writes does not count as use either.
     from entitled import belongs
-    from groups import decide, remember
-    import sessions
+    from core.groups import decide, remember
+    from core import sessions
     who = Principal(tenant,"https://login.example.org/o/club/#7","Sky Miller","administrator",9e9)
     with connect() as db:
         _, base, matching = decide(db,tenant,["board"],{"administrator":"board"}); remember(db,who,base,matching)
@@ -85,8 +83,8 @@ with empty:
 
 # After a restore with a sign-in of its own: the people are there, the accounts are new.
 with connect() as db:
-    from articles import Entry, edit_entry
-    from people import write
+    from core.articles import Entry, edit_entry
+    from core.people import write
     ids = {n:str(edit_entry(db,Principal(tenant,"guide","guide"),Entry(kind="user",name=n))["id"]) for n in ("Sky Miller","North Star","Rain <b>")}
     write(db,tenant,"south#7","sky","linked",ids["Sky Miller"],"guide")
 assert admin.get("/").status_code == 200, "without a restore nobody is asked"
@@ -94,7 +92,7 @@ with connect() as db:
     db.execute("INSERT INTO integration_event(tenant,app_id,actor,action,installed,enabled,settings) VALUES (%s,'setup','restore','change',true,true,%s)",(tenant,Jsonb(dict(what=bring_back.OWN_SIGN_IN))))
 assert admin.get("/").headers["location"] == "/setup/person" and "location" not in editor.get("/").headers and editor.get("/setup/person").status_code == 404
 import known_accounts
-with patch("people.KNOWN_BY",[lambda db,t,account:ids["Sky Miller"]]):
+with patch("core.people.KNOWN_BY",[lambda db,t,account:ids["Sky Miller"]]):
     assert "location" not in admin.get("/").headers and admin.get("/setup/person").status_code == 404, "whoever the provider knows is not asked"
 page = admin.get("/setup/person").text
 assert re.search(r"selected>Sky Miller<",page), "the same number at the provider is the best hint"

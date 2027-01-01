@@ -9,7 +9,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Vega="reviewer",Kim="reviewer",Altair="reader").items()}))
 from api import app, connect
-from rights import Principal
+from core.rights import Principal
 
 web = TestClient(app)
 web.headers["X-Rooksaga"] = "1"
@@ -84,13 +84,13 @@ news = item("Club news","Business service"); needs(show,loose); needs(news,loose
 choose("owner",kim,"Kim",news); assert second(loose) == "Robin"
 
 # A rule asks somebody. It lets nobody decide.
-from duties import Rights
+from core.duties import Rights
 with connect() as db:
     may = lambda who,key:Rights(db,Principal(tenant,who,who,"reviewer",None)).has("support",key)
     assert may("Kim",clock) and not may("Robin",loose), "the rule asks Robin about the loose box"
 
 # First help is an agent, whatever product it is. It cannot repair, and switched off it is nobody.
-from callers import STARTER as crew
+from core.callers import STARTER as crew
 star = call("POST","/agents/new",dict(name="Star helper",party=vega,group=crew))["agent"]; robot = dict(kind="agent",id=star)
 rules(hill,rest=robin,first=robot); now = fails(camera); assert [(s["level"],s["name"]) for s in now["steps"]] == [(1,"Star helper"),(2,"Vega")] and now["steps"][0]["agent"] and "The person asks for a human" in now["hand_over_when"]
 assert [s["name"] for s in fails(clock)["steps"]] == ["Star helper","Kim"] == [s["name"] for s in fails(clock)["steps"]] and fails(show)["steps"][0]["name"] == "Star helper"

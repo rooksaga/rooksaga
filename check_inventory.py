@@ -91,7 +91,7 @@ with patch("apps.node64.discover",return_value=(rows,{})):
     assert "team" not in state()["item"][host]["resolved"]
     assert len(client.get("/inventory/history/link/"+p["ref"]).json())==2
 post("/inventory/service/"+service,{},422)
-with patch("inventory.current",return_value={"enabled":True,"settings":{}}), patch("textmodel.current",return_value={"enabled":True,"settings":{}}), patch("apps.openrouter.generate",return_value="What needs power?") as ask:
+with patch("core.inventory.current",return_value={"enabled":True,"settings":{}}), patch("core.textmodel.current",return_value={"enabled":True,"settings":{}}), patch("apps.openrouter.generate",return_value="What needs power?") as ask:
     assert post("/inventory/service/"+service,{})["suggestion"]
     assert "Moon" not in ask.call_args.args[1] and "Stargazing" not in ask.call_args.args[1]
 print("PASS inventory")
@@ -216,7 +216,7 @@ look(gallery,use="development")
 assert state()["item"][gallery]["life"]["until"]==later and state()["item"][gallery]["fields"]=={"address":"192.0.2.50"}
 assert plan(gallery)["backup"]=="optional"
 # A cable or a camera holds no data. A person can still say that a copy is needed.
-import care
+from core import care
 assert [care.holds(k) for k in (["Host","Compute"],["Connected device","Compute"],["Network device","Network"],["Business service","Service"])] == [True,False,False,False]
 quiet=dict(care=dict(use="production")); assert [next(p["value"] for p in care.plan(i,data=False) if p["part"]=="backup") for i in (quiet,dict(care=dict(unique=True)))] == ["optional","yes"]
 life(gallery,"active")
@@ -241,7 +241,7 @@ print("PASS lifecycle and care")
 from types import SimpleNamespace
 from api import connect
 from apps.kit import digest
-from inventory import write
+from core.inventory import write
 
 dome = save("item",name="Dome computer",category="Host",reason="Runs the club software")
 roster = save("item",name="Observer roster",category="Application instance",reason="Lists members")

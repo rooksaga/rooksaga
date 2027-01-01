@@ -69,7 +69,7 @@ def review():
     from apps.kit import digest
     known = call("GET","/inventory")
     with connect() as db:
-        from inventory import snapshot
+        from core.inventory import snapshot
         body = snapshot(db,tenant)
         for g in GUESTS:
             if g["name"] in ref: continue
@@ -79,7 +79,8 @@ def review():
 
 # Discovery itself is checked in check_proxmox.py. Here the reviewed links are given.
 links = {}
-import agent_read, backups, inventory, tasks
+import agent_read, backups
+from core import inventory, tasks
 real = inventory.snapshot
 
 

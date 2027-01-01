@@ -13,12 +13,12 @@ from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import people
+from core import people
 from apps.saved import Told
-from appstate import REGISTRY, current, having
-from articles import directory
-from duties import held
-from rights import full
+from core.appstate import REGISTRY, current, having
+from core.articles import directory
+from core.duties import held
+from core.rights import full
 from signins import door
 
 log = logging.getLogger("rooksaga.accounts")
@@ -82,7 +82,7 @@ def tick(connect):
 
 
 def home():
-    from callers import connected_provider
+    from core.callers import connected_provider
     return connected_provider()
 
 
@@ -199,7 +199,7 @@ def register_accounts(app, identity, connect):
     @app.post("/people/ahead")
     def ahead(c: Ahead, user=Depends(administrator)):
         """Connects a person to an account that may never have signed in."""
-        from callers import accounts
+        from core.callers import accounts
         if not home():
             raise HTTPException(422,"No access provider is connected. People sign in with a local account.")
         account = home()+"#"+c.key

@@ -5,11 +5,11 @@ import ipaddress
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-import dots
+from core import dots
 from apps.kit import digest
-from rights import manager
-from inventory import Change, change, parents, resolve, retired, snapshot
-from locations import MOST, homeless
+from core.rights import manager
+from core.inventory import Change, change, parents, resolve, retired, snapshot
+from core.locations import MOST, homeless
 
 NETWORK = "Network segment"
 

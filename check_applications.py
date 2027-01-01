@@ -14,7 +14,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
 import agent_read
 import applications
-import dots
+from core import dots
 import lessons
 from api import app, connect
 from apps import appversions

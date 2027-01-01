@@ -84,7 +84,7 @@ p, = show(); assert p["why"] == ["the same serial number"] and {p["goes"]["item"
 call("POST","/inventory/doubles/apart",pair(p),403,"reader"); call("POST","/inventory/doubles/apart",pair(p)); assert show() == []
 
 # One tool that lists both says that they are two, also when one is a copy of the other. Two connections of it can see the same thing, but its name alone is no sign.
-from inventory import snapshot
+from core.inventory import snapshot
 import copy, doubles
 one, two = save(name="Moon desk",category="Virtual machine",fields=dict(uuid="0a0a0a0a-1111-4222-8333-444444444444")), save(name="moon-desk",category="Virtual machine")
 with connect() as db:

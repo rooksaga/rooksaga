@@ -16,9 +16,9 @@ os.environ.update({k+"_PRIVATE_DIR":folder.name for k in ("NODE64","ANSIBLE","PR
 from fastapi.testclient import TestClient
 
 import nightly
-import rescue
+from core import rescue
 import targets
-import vault
+from core import vault
 from api import app, connect
 
 client, UTC = TestClient(app), timezone.utc
@@ -161,7 +161,7 @@ def due(when):
 
 
 def waiting(when, state=None):
-    from inventory import resolve, snapshot
+    from core.inventory import resolve, snapshot
     with connect() as db:
         state = snapshot(db,tenant); resolve(state)
         return {t[0]:t[3] for t in nightly.open_tasks(db,tenant,state,when)}

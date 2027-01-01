@@ -9,10 +9,9 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import clock
-import people
-from rights import role
-from inventory import snapshot
+from core import clock, people
+from core.rights import role
+from core.inventory import snapshot
 
 PER_DAY = 30
 NO_ANSWER = timedelta(days=30)
@@ -28,7 +27,7 @@ def team(user):
 
 def open_articles(db, user):
     """For a guest the articles that are open to them and the libraries these are in, for everybody else None."""
-    from reading import of
+    from core.reading import of
     if role(user) != "guest":
         return None
     rows = of(db,user)
@@ -42,7 +41,7 @@ def refuse(status, text):
 def current(db, tenant, state, kind, ref):
     """Name and revision of a record that every reader can see, or None. A draft does not exist here."""
     if kind == "article":
-        from articles import PUBLIC
+        from core.articles import PUBLIC
         try:
             key = UUID(ref)
         except ValueError:
@@ -50,7 +49,7 @@ def current(db, tenant, state, kind, ref):
         row = db.execute(f"SELECT title,revision FROM ({PUBLIC}) a WHERE status='published' AND article=%s",(tenant,key)).fetchone()
         return row and (row["title"],row["revision"])
     if kind == "library":
-        from libraries import libraries
+        from core.libraries import libraries
         row = libraries(db,tenant).get(ref)
         return (row["name"],row["revision"]) if row and row["active"] else None
     row = state[kind].get(ref)
@@ -198,13 +197,13 @@ def by_agents(db, tenant):
 
 def for_agent(connect, caller):
     """Open feedback that a delegation lets this agent handle. Never its own, and none about its own article."""
-    from proposals import delegations, reach
+    from core.proposals import delegations, reach
     with connect() as db:
         state, given = snapshot(db,caller.tenant), delegations(db,caller.tenant,caller.agent,"Handle feedback")
         if not given:
             refuse(403,"No current delegation lets you handle feedback. Ask the administrator for one.")
         part, own = reach(state,given), {d["target"][8:] for d in given if d["target"].startswith("article:")}
-        from articles import PUBLIC
+        from core.articles import PUBLIC
         about = {str(a["article"]):(a["author"],[x["ref"] for x in a["links"] if x["kind"] == "item"]) for a in
                  db.execute(f"SELECT article,author,links FROM ({PUBLIC}) a WHERE status='published'",(caller.tenant,))}
         result = {}
@@ -223,7 +222,7 @@ def for_agent(connect, caller):
 
 def agent_step(connect, caller, key, seen, stage, said, because):
     """An agent closes something only if there is a published text or an accepted change that a person approved."""
-    from articles import PUBLIC
+    from core.articles import PUBLIC
     if key not in for_agent(connect,caller):
         refuse(404,"Unknown feedback, or not part of your delegation. Use list_feedback.")
     try:
@@ -298,7 +297,7 @@ def register_feedback(app, identity, connect):
                                    statement=dict(words=m["words"],item=m["item"],name=state["item"].get(m["item"],{}).get("name","")) if (m := says.get(r["id"])) else None))
             offers = []
             if all_of_it:
-                from proposals import waiting as undecided
+                from core.proposals import waiting as undecided
                 for p in undecided(db,user.tenant):
                     c = p["change"]
                     offers.append(dict(id=p["id"],title=" · ".join(x for x in (c.get("name") or state["item"].get(c.get("ref"),{}).get("name"),p["reason"][:80]) if x)))

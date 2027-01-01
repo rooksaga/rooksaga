@@ -13,7 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
                   ACCOUNTS=json.dumps(accounts),GRAPH_AGENTS=json.dumps({"camera":"basic:helper"}))
 from fastapi.testclient import TestClient
 from api import app, connect
-from rights import Principal
+from core.rights import Principal
 
 client = TestClient(app)
 today, now = date.today(), datetime.now(timezone.utc)
@@ -172,7 +172,7 @@ link(machine,"runs on",server); needs = link(booking,"depends on",machine)
 reported = [dict(provider="proxmox",connection="dome",run=None,findings=[],
                  missing=[dict(ref="r1",item=server,item_name="Dome server",missed=2,last_seen=now-timedelta(days=1))])]
 first = owner(people["Robin"],booking)
-with patch("findings.sources",return_value=reported):
+with patch("core.findings.sources",return_value=reported):
     assert not mine("Vega") and "Robin looks after Telescope booking, which relies on Dome server" in mine("Robin")["missing:r1"]["why"]
     assert mine("Robin")["missing:r1"]["services"] == 1
     # A suggestion is not an owner. A confirmed owner of the item itself comes first.
@@ -204,8 +204,8 @@ with patch("findings.sources",return_value=reported):
     fresh = mine("Vega")
     assert len(fresh) == 1 and next(iter(fresh.values()))["count"] == 24 == len({c["question"] for c in next(iter(fresh.values()))["cards"]})
     # New details of machines that are known already are one decision too, and it says what is new.
-    import findings
-    from inventory import snapshot as plain
+    from core import findings
+    from core.inventory import snapshot as plain
     def linked(db, who):
         state = plain(db,who)
         if who == tenant:
@@ -213,7 +213,7 @@ with patch("findings.sources",return_value=reported):
                 state["source"][f"k{i}"] = dict(raw=dict(cpu_count=2,power_state="running"),fields=dict(cpu_count=2),feed="Proxmox",provider="Proxmox",name="x",source="pve_qemu",actor="guide",observed=now-timedelta(days=9)); state["link"][f"k{i}"] = dict(target=ref,action="link")
         return state
     known = lambda i,action="refresh",reason="New details of a CI that you know",**f: dict(ref=f"k{i}",name="x",source="pve_qemu",external=str(i),action=action,reason=reason,fields=dict(cpu_count=2)|f,first_seen=now-timedelta(days=9),changed=now)
-    with patch("tasks.snapshot",linked):
+    with patch("core.tasks.snapshot",linked):
         reported[0]["findings"] = [known(0,mac="02:00:00:00:00:01"),known(1,mac="02:00:00:00:00:02")]
         one, = [t for t in every("chair") if t["kind"] == "finding"]
         assert one["title"].startswith("Update 2 CIs with what Proxmox") and one["count"] == 2 and "same as before" in one["ask"] or "more than your inventory" in one["ask"] and one["since"] == today.isoformat(), one
@@ -248,7 +248,7 @@ post("/identity",dict(first=pair["first"],second=pair["second"],previous_id=0,ou
 assert "same:evidence" not in mine("Vega")
 accounts["robin.star"] = dict(tenant=tenant,token=token,role="reader")
 with patch.dict(os.environ,ACCOUNTS=json.dumps(accounts)):
-    from people import arrive
+    from core.people import arrive
     arrive(connect,Principal(tenant,"robin.star","robin.star","reader",None),"reader")
 assert mine("chair")["sign-ins"]["count"] == 1 and "sign-ins" not in mine("Vega")
 # What only administrators decide cannot be passed on. Everything else can.
@@ -258,7 +258,7 @@ assert not any("robin" in json.dumps(t).lower() for t in mine("chair").values())
 last(None)
 
 # A part that breaks in the middle of its work on the database is named, nothing half of it stays, and all the rest is there.
-import tasks
+from core import tasks
 whole = call("chair","GET","/tasks")
 assert whole["missing"] == [] and "sign-ins" in {t["key"] for t in whole["tasks"]}
 def half(db, *_):
@@ -268,7 +268,7 @@ def gone(*_):
     raise KeyError("a secret name")
 def bad(name, waits):
     return [p._replace(waits=waits) if p.name == name else p for p in tasks.PARTS]
-with patch.object(tasks,"PARTS",bad("Mail domains",half)), patch("reconcile.collisions",gone), patch.object(tasks.log,"warning") as warned:
+with patch.object(tasks,"PARTS",bad("Mail domains",half)), patch("core.reconcile.collisions",gone), patch.object(tasks.log,"warning") as warned:
     rest = call("chair","GET","/tasks")
     assert rest["missing"] == ["Mail domains","Duplicates"], rest["missing"]
     assert rest["tasks"] == whole["tasks"] and "Half a secret" not in json.dumps(rest)

@@ -92,7 +92,7 @@ assert len(fresh) == 2 and not any(r["subject"] in fresh for r in state["relatio
 # Retiring an added service is a decision too.
 save("item",ref=made["Photos"][0],action="life",life="retired",anyway=True,reason="Nobody used it"); assert "photos" not in offered()
 # Software that only a tool reports counts as well, although nobody accepted that record. A name that sounds alike is only a hint.
-import dots
+from core import dots
 screen = item("room-7"); item("Media cable",category="Network device")
 assert not any(b["id"] == screen for p in offered().values() for b in p["because"])
 # A switch called "Media" serves the screen in that room. It is part of the network and no sign of a service with films.

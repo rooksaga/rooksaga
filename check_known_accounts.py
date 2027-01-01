@@ -16,12 +16,12 @@ os.mkdir(private.name+"/authentik",0o700)
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:cox",APP_STORE_TENANT=tenant,AUTHENTIK_PRIVATE_DIR=private.name+"/authentik",ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("cox","administrator"),("visitor","reader"),("writer","reviewer"))}))
 import known_accounts
-import people
+from core import people
 from api import app, connect
-from articles import directory
-from rights import Principal
-from groups import latest_roles
-from responsible import signed_in
+from core.articles import directory
+from core.rights import Principal
+from core.groups import latest_roles
+from core.responsible import signed_in
 
 client, token, HOME = TestClient(app), uuid4().hex, "https://login.example.org/application/o/club/"
 uid = lambda n:(n.encode().hex()+"0"*64)[:64]
@@ -115,7 +115,7 @@ assert arrives("River Miller")["state"] == "waiting" and any(t["kind"] == "sign-
 # Somebody who waits can be connected by the key as well.
 ahead(river,uid("River Miller")); assert arrives("River Miller") == dict(state="linked",id=river,name="River Miller")
 # An account of an assistant is never a person.
-with patch("callers.accounts",lambda *_:{HOME+"#robot":dict(agent="x")}): ahead(river,"robot",422)
+with patch("core.callers.accounts",lambda *_:{HOME+"#robot":dict(agent="x")}): ahead(river,"robot",422)
 
 # Switched off there: it is marked, and nothing is removed. A failure keeps the list before it.
 now["rows"] = [dict(ROWERS[0],is_active=False),*ROWERS[1:]]; call("POST","/people/known",{})

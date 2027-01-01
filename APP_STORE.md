@@ -105,7 +105,7 @@ A reviewed module is a folder in apps/ with a manifest, and is found by that. It
 unique ID must be distinct from authentication IDs. Supply a manifest like apps/openrouter/manifest.json,
 ready() and test_connection(settings). For text.generate implement
 generate(settings, prompt, *, meter) that hands every attempt to the meter
-(see usage.py and apps/openrouter). Only non-secret settings may appear in fields.
+(see core/usage.py and apps/openrouter). Only non-secret settings may appear in fields.
 The core validates settings and stores each installation by tenant and ID.
 The adapter receives no database handle. Version updates ship with the image.
 Bundled code runs in process without sandboxing. Remote packages, arbitrary
@@ -770,7 +770,7 @@ and about what is directly around it:
 
 An app lists its live questions under `live` in its manifest. To add them to an
 app, write a function `live(settings, wanted)` that only reads, and return the
-form of `answer` in `live.py`.
+form of `answer` in `core/live.py`.
 An app says `silent=True` if the thing did not answer at all. Then it is compared
 with the operating times of the CI, and `since` counts the operating time that was
 missed.
@@ -852,7 +852,7 @@ machine and the last reading is older than an hour. A tool that does not answer
 changes nothing. The inventory itself is not changed: what should be recorded is
 accepted in Discovery, as always.
 
-Nothing else is needed. `dots.py` joins the records of all connected apps, and
+Nothing else is needed. `core/dots.py` joins the records of all connected apps, and
 the box "Right now" shows the result with source and reason. An app that knows
 more than its discovery list can offer `dots(settings)`, which returns the same
 kind of records. A build fails if a mapping does not fit the model.
@@ -1232,7 +1232,7 @@ and [GitHub trees](https://docs.github.com/en/rest/git/trees).
 ## Encrypted keys
 
 Everything in the private folder is encrypted: the keys of connected apps, the
-sign-in, and what Rooksaga needs to ask the access provider. `vault.py` is the
+sign-in, and what Rooksaga needs to ask the access provider. `core/vault.py` is the
 one place that reads and writes these files.
 
 - **How:** AES-256-GCM with one main key. The name of the file is part of the check, so a changed file or one that was swapped with another is refused. A temporary file holds the same encrypted bytes.

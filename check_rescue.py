@@ -15,8 +15,7 @@ os.environ.update({k+"_PRIVATE_DIR":folder.name for k in ("NODE64","ANSIBLE","PR
     {n:dict(tenant=t,token=login,role=r) for n,t,r in (("guide",tenant,"administrator"),("helper",tenant,"reviewer"),("visitor",tenant,"reader"),("stranger",uuid4().hex,"administrator"))}))
 from fastapi.testclient import TestClient
 
-import rescue
-import vault
+from core import rescue, vault
 from api import app, connect
 
 client = TestClient(app)

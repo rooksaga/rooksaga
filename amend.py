@@ -6,12 +6,12 @@ from uuid import UUID
 
 from pydantic import Field, create_model
 
-import attributes
+from core import attributes
 import contracts
 import owned
-import proposals
+from core import proposals
 import together
-from inventory import Change, change, resolve, retired
+from core.inventory import Change, change, resolve, retired
 from together import Deal, Device, Strict, cents, refuse
 
 KIND = "amend"
@@ -55,7 +55,7 @@ MODELS = dict(contract=(owned.Contract,owned.SaveContract),asset=(owned.Asset,ow
 
 def listed(db, tenant, state, kind, words):
     """What is saved, with the ID and revision that a change needs. Numbers of customers and contracts, links to documents and notes stay on the page."""
-    from articles import directory
+    from core.articles import directory
     entries = directory(db,tenant)
     everything, used, said = owned.records(db,tenant), owned.uses(db,tenant), words.casefold().split()
     found = []
@@ -116,7 +116,7 @@ def package(db, tenant, state, kind, key, revision, changes, reason):
         new["lines"] = [contracts.Line(**line).model_dump() for line in new["lines"]]
     if new.get("support"):
         # Only what was named changes. A list is replaced as a whole.
-        from articles import directory
+        from core.articles import directory
         entries, was = directory(db,tenant), row["support"] or {}
         new["support"] = contracts.Support(**(was | new["support"])).model_dump(mode="json")
         new["support"]["may_contact"] = contracts.people(entries,new["support"]["may_contact"],was.get("may_contact",()))
@@ -251,7 +251,7 @@ def long(c):
 def apply(db, user, c, author, account, note):
     """All other fields stay as they are."""
     if c["what"] == "CI":
-        from inventory import snapshot
+        from core.inventory import snapshot
         state = snapshot(db,user.tenant)
         item = state["item"].get(c["ref"])
         if not item or item["revision"] != c["revision"]:

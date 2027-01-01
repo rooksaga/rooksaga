@@ -20,9 +20,9 @@ from fastapi.testclient import TestClient
 log = io.StringIO()
 with redirect_stdout(log):
     from api import app, connect
-import local_accounts
-from auth import install_auth
-from own_keys import make
+from core import local_accounts
+from core.auth import install_auth
+from core.own_keys import make
 
 HOME, SAFE = "http://192.0.2.7:8080", "https://club.example.org"
 SECRET, OTHER = "seven quiet beehives", "the gate by the pond"
@@ -51,7 +51,7 @@ ways = one.get("/setup").text; assert "Start fresh" in ways and "Restore a backu
 page = one.get("/setup/new"); assert page.status_code == 200 and code not in page.text and "What do you call this place?" in page.text and "<script" not in page.text
 assert "is not encrypted" in page.text and "is not encrypted" not in browser().get("/setup/new").text+browser("http://localhost:8080").get("/setup/new").text
 # A backup: no form without encryption, and none if the helper is not there. check_install.sh restores one for real.
-import bring_back
+from core import bring_back
 H = {"X-Rooksaga":"1"}
 assert "<form" not in one.get("/setup/backup").text and "read your recovery key" in one.get("/setup/backup").text
 with patch.object(bring_back,"FOLDER",Path(tempfile.mkdtemp())):
@@ -75,7 +75,7 @@ assert one.post("/setup",data=full,headers={"sec-fetch-site":"cross-site"}).stat
 for n in range(4): assert form(one,"/setup",**full|dict(code=f"AAAA-BBBB-CCC{n}")).status_code == 403
 assert form(one,"/setup",**full).status_code == 429, "after five wrong codes the right one waits as well"
 assert rows("SELECT settings->>'way' AS w FROM integration_event WHERE tenant=%s AND app_id='refused'",tenant)[0]["w"] == "setup" and not rows("SELECT 1 FROM local_account WHERE tenant=%s",tenant)
-with patch("local_accounts.time.monotonic",return_value=local_accounts.time.monotonic()+61):
+with patch("core.local_accounts.time.monotonic",return_value=local_accounts.time.monotonic()+61):
     # The code may be typed in small letters and without the lines.
     r = form(one,"/setup",**full|dict(code=code.replace("-"," ").lower()))
 assert r.status_code == 303 and r.headers["location"] == "/" and "Secure" not in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"]

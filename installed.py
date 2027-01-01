@@ -9,8 +9,8 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from rights import manager
-from inventory import Change, change, parents, retired, snapshot
+from core.rights import manager
+from core.inventory import Change, change, parents, retired, snapshot
 
 SOURCE, CLASS = "ansible_hosts", "Application instance"
 CUT = re.compile(r" and \d+ more$")

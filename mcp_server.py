@@ -27,35 +27,31 @@ from starlette.routing import Route
 import agent_read
 
 import amend
-import clock
+from core import clock
 import doubles
-import editing
-import extensions
+from core import editing, extensions
 import mypage
 import feedback
-import handover
+from core import handover
 import incidents
 import interview
 import noted
 import operate
 import questions
-import reading
-import refused
-import live
+from core import reading, refused, live
 import lookup
 import personal
-import proposals
-import locations
+from core import proposals, locations
 import mayuse
-import redundancy
+from core import redundancy
 import together
 import ways
-import words
+from core import words
 from agents import over, resolve
-from callers import PROFILES, switched_on
-from oidc_plugin import origin
-from rights import Principal
-from inventory import snapshot
+from core.callers import PROFILES, switched_on
+from core.oidc_plugin import origin
+from core.rights import Principal
+from core.inventory import snapshot
 
 log = logging.getLogger("rooksaga.mcp")
 PATH = "/mcp"
@@ -165,7 +161,7 @@ class Server(FastMCP):
 
 
 def build(connect):
-    from articles import AgentDraft, Article, record, suggest_change
+    from core.articles import AgentDraft, Article, record, suggest_change
     # Every request carries its own token, so sessions and the check of host names add nothing here.
     server = Server("Rooksaga",instructions=INSTRUCTIONS,icons=[ICON],stateless_http=True,json_response=True,log_level="WARNING",
                      max_request_body_size=64*1024,transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
@@ -329,7 +325,7 @@ def build(connect):
     @tool("my_tasks","What waits for your person","The open tasks of the person you help, the most urgent first. If missing names something, that part could not be read just now: say so, and never that nothing waits. You cannot do them. Give your person the link in page: they sign in and decide there.")
     async def my_tasks(ctx:Context) -> dict:
         def work(db, c):
-            import tasks
+            from core import tasks
             found, me, missing = tasks.waiting(db,person(c))
             mine = [t for t in found if t["mine"]]
             return dict(note=reading.NOTE,known=bool(me),open=len(mine),missing=missing,page=proposals.link("tasks"),

@@ -8,11 +8,11 @@ The first release should reduce repeated interviews and make every support answe
 
 ## Implemented boundary
 
-Rooksaga.html remains the standalone demo. Its shared-ID grouping is suitable only for curated examples. It has no connection to evidence.py.
+Rooksaga.html remains the standalone demo. Its shared-ID grouping is suitable only for curated examples. It has no connection to core/evidence.py.
 
 The Python reference store uses SQLite to exercise ingestion and review semantics without a server. Run python3 -B -m unittest -v and node test.cjs. Use temporary files and synthetic observations only. Reviewer names are supplied labels, not authenticated identities. No enforcement against direct database edits.
 
-    from evidence import Store
+    from core.evidence import Store
     store = Store(":memory:")
     oid, = store.ingest([dict(source="Garden club", serviceId="7", host="camera")])
     store.review(oid, "Who helps?", "Ask the club.", "Garden club", "Guide", "confirm")
@@ -45,6 +45,8 @@ flowchart LR
   apps["Apps<br>what connects a tool"] -->|app kit| core
 ```
 
+- **The core is the folder `core/`.** It needs nothing that stands beside it, and `test_borders.py` checks that. Every file fetches from it by
+  its name, such as `from core import inventory`.
 - **The core never names a feature or an app.** It asks who has something to say, and works if nobody has.
 - **The bottom asks nobody.** `rights` (who may do what), `attributes`, `week`, `clock`, `vault` and the kit for apps need only each
   other. `appstate` adds which apps are connected. Everybody may ask them.
@@ -55,7 +57,7 @@ flowchart LR
 - **The proof is the folder.** Without the folder of a feature that no other one needs, Rooksaga starts and all the rest works.
 
 A feature plugs in at extension points. Its manifest lists them under `extends`, and `__init__.py` has the function of that
-point. The start fails if one of the two is missing. `extensions.py` finds the features and asks them:
+point. The start fails if one of the two is missing. `core/extensions.py` finds the features and asks them:
 
 | Point | Function | What it is for |
 | --- | --- | --- |
@@ -189,12 +191,12 @@ a target design is complete.
   A duty gives a right in two places only. An owner reads the prices of
   what they own (`prices` in `owned.py`). And a person with the reviewer role
   decides about suggestions and articles of what they look after, as long as
-  an administrator leaves that on (`Rights` in `duties.py`). It never opens
+  an administrator leaves that on (`Rights` in `core/duties.py`). It never opens
   assets, contracts, settings, people or rights. A shared machine gives
   nothing through one of its services, and a connection needs the owner of
   both ends, so nobody can widen their own right. Sign-in roles and
   provider groups govern access. What an editor may do beyond a reviewer is one
-  list of addresses in `editing.py`. Everything else stays with administrators,
+  list of addresses in `core/editing.py`. Everything else stays with administrators,
   also an address that is added later. Treat retrieved text as data.
   Confirm the source revision before acting. Keep sign-in separate from
   optional identity discovery.
@@ -214,18 +216,18 @@ a target design is complete.
   a computer, suggested by an assistant, or read from a file. The rules are in the
   model. What does not fit is left out and named.
 - **Static facts are kept, the state of now is asked.** The model decides which is
-  which (`kind: state`). `dots.py` joins the records of all apps by MAC address,
+  which (`kind: state`). `core/dots.py` joins the records of all apps by MAC address,
   serial number and address, never by a plain name, and keeps the result in
   `ci_fact` with source, reason and time. A row is written only when something
-  changes. A silent tool changes nothing. `live.py` asks for the state and keeps
+  changes. A silent tool changes nothing. `core/live.py` asks for the state and keeps
   nothing.
-- **A new name is no new thing.** `named.py` keeps the earlier names of a CI and
+- **A new name is no new thing.** `core/named.py` keeps the earlier names of a CI and
   decides which of them still count: none that another CI has now. A record that a
   source calls differently is one question with one yes. So is a new record that has
   the address, the hardware ID or the roles of one that is no longer reported.
   No app decides about identity, it only says in its manifest how it knows a record.
 - **What may be personal is a find only if somebody wrote about it.** An app marks such a kind of
-  record with `written_only`, for example devices on the Wi-Fi. `written.py` compares each one with
+  record with `written_only`, for example devices on the Wi-Fi. `core/written.py` compares each one with
   the published articles, the CIs and the assets while the source is read, and drops the rest before
   anything is saved or shown. Only their number is left. No app has a rule of its own for this.
 - **Planned is not installed.** `version` is what runs, `planned_version` is what the
@@ -243,13 +245,13 @@ a target design is complete.
   a `part` of the tool. Names and parts are evidence. They make no task and wait for nobody.
   A build fails if an app does not say it.
 - **The word counts, not the tool.** What a record is about (`website`, `name`, `watched`) stands in the manifest of its
-  app. `providers.py` collects it, and the rest of the application asks for the kind. A new proxy or a new monitoring tool
+  app. `core/providers.py` collects it, and the rest of the application asks for the kind. A new proxy or a new monitoring tool
   needs no line outside of its folder. What else is special about a source, its manifest says.
 - **The application cannot delete history.** It may only ask the database for a step (`forget_history`), and the step goes by the
   choice an administrator saved, never below 30 days for logs and one year for versions. What is old stands in one rule,
   `old_history`, for the look before and for the step. A new table that grows with time gets its line there.
-- **One decision, one card.** `cards.py` turns what waits into a question with the values now and afterwards.
-  "Afterwards" is worked out by the same rules that show a CI (`judged` in `inventory.py`), so the card and the inventory
+- **One decision, one card.** `core/cards.py` turns what waits into a question with the values now and afterwards.
+  "Afterwards" is worked out by the same rules that show a CI (`judged` in `core/inventory.py`), so the card and the inventory
   cannot disagree. An answer reads the source again and saves only what the person saw. `task_answer` keeps which records
   an answer wrote, so Undo can put back what was there, as long as nobody worked on it since. What a person corrects on a
   card is their own statement (`corrected`) and wins for this CI. The value of the source stays beside it.
@@ -275,7 +277,7 @@ a target design is complete.
   outage is a record of its own (`outage_window`), only added to, with an ID that a
   change can refer to later. If its end is not known, it runs until somebody ends
   it, and on a chosen day it becomes a task.
-- **Planned is not in use yet.** The connections of a planned CI can be recorded early. `impact.py` and
+- **Planned is not in use yet.** The connections of a planned CI can be recorded early. `core/impact.py` and
   `hours.beneath` leave them out of every answer about today and name the CI under `later`. Who decides about a
   planned CI still follows from the services that will need it.
 - **Meant to run, may be interrupted, is interrupted.** Three times that are never
@@ -290,7 +292,7 @@ a target design is complete.
   its zone, or 17:00 would become 18:00 in summer. A day without a time, such as
   the end of a warranty, is the same day everywhere.
 - **Today is the day of the person who asks.** The page sends its zone, and
-  `clock.py` gives it to the database connection of that request. So `CURRENT_DATE`
+  `core/clock.py` gives it to the database connection of that request. So `CURRENT_DATE`
   is right in every query. Work that nobody asks for has the zone of the
   installation, the variable `TZ`. Moments still arrive in UTC.
 - **Names are asked for, not collected.** `public_names.py` takes the names that a
@@ -325,7 +327,7 @@ a target design is complete.
   shows there lies encrypted in the private folder and never in the database. If the provider cannot be
   asked, a connection lasts seven days at most. A sign-in gate has to let `/mcp`, `/assistants/token`, `/assistants/register` and
   `/.well-known/oauth-*` through. `/assistants/authorize` can stay behind it.
-- **Backups of Rooksaga itself.** `rescue.py` alone makes and restores them. A backup is
+- **Backups of Rooksaga itself.** `core/rescue.py` alone makes and restores them. A backup is
   encrypted for the public half of a recovery key. The other half is shown once and is with a person only,
   so the server can open no backup, and the file may hold the main key. An administrator can choose
   an open file instead: without the main key, the private files and the secret settings, or with them. The rows go out as they are, with
@@ -337,45 +339,45 @@ a target design is complete.
 - **Versions.** `RELEASE` and `version.sh` number them. A server can follow releases only, see DEPLOY.md. The server keeps the build of each release, and `step-back.sh`
   goes back to one on the same records. That works because steps only add, and it stops at one that did more.
 - **The automatic backup.** `nightly.py` decides when, `targets.py` alone writes to a share, by SMB
-  or NFS, and `rescue.py` makes the file as for a download. An administrator chooses the target in the settings, and it is tested
+  or NFS, and `core/rescue.py` makes the file as for a download. An administrator chooses the target in the settings, and it is tested
   before it is saved. The password lies with the private files. Each file is read back and compared, and
   only files that this installation made are ever removed. The operating times of the CI with the
   address of the target say whether it runs at that hour. A restored copy does not write until a person turns it on.
-- **Emergency access.** `emergency.py` is the only way in beside the chosen sign-in. A command on
+- **Emergency access.** `core/emergency.py` is the only way in beside the chosen sign-in. A command on
   the server opens it with a code for one use, and one browser is an administrator for an hour. It works
   without any sign-in service. Code and session are kept as checksums and are in no backup. Every
   administrator sees for seven days that it was used. Without accounts or provider settings the
   application starts and lets nobody in. Wrong settings stop the start.
-- **What a page may run.** `policy.py` tells the browser: files of this application and the few lines
+- **What a page may run.** `core/policy.py` tells the browser: files of this application and the few lines
   that stand in the pages themselves, named by their checksum. So a script that got into a text does not
   run. Nothing in a page may carry a script or a style in a tag. Every page in `check_look.cjs` is opened under this rule.
 - **The first start.** `install/compose.yaml` is the one file for a new installation, and nothing in it has to be filled in.
-  `own_keys.py` makes the passwords of the database once, each in a volume that only the containers have that need it.
-  With `AUTH_PLUGIN=local` there is one account in the database, with a slow checksum of its password (`local_accounts.py`). The page
+  `core/own_keys.py` makes the passwords of the database once, each in a volume that only the containers have that need it.
+  With `AUTH_PLUGIN=local` there is one account in the database, with a slow checksum of its password (`core/local_accounts.py`). The page
   `/setup` makes it. It exists only as long as there is no account and asks for a code that only the log of the container shows.
-  No backup holds the account. With another `AUTH_PLUGIN` in `.env` no code is needed (`first_page.py`): an administrator who
+  No backup holds the account. With another `AUTH_PLUGIN` in `.env` no code is needed (`core/first_page.py`): an administrator who
   signed in chooses how it begins, and everybody else is told to wait. Until then a sign-in writes no person down, so the
   installation counts as empty. So a program can install everything, and a person only chooses.
-- **The sign-in at an access provider, chosen in the browser.** `first_provider.py` offers it on the first page, and later in the App
+- **The sign-in at an access provider, chosen in the browser.** `core/first_provider.py` offers it on the first page, and later in the App
   Store for whoever began with a password. The values stay in memory until a person came back from the provider as an administrator
-  through the group. `sign_in_check.py` holds that test for both places, because the provider sends everybody to one address. Then
-  `settings.py` keeps the values encrypted and the program starts again. What stands in `.env` counts first, so with `AUTH_PLUGIN`
+  through the group. `core/sign_in_check.py` holds that test for both places, because the provider sends everybody to one address. Then
+  `core/settings.py` keeps the values encrypted and the program starts again. What stands in `.env` counts first, so with `AUTH_PLUGIN`
   there nobody can choose here. A restore keeps the sign-in that was chosen before it.
-- **The way to a tool.** `reach.py` tries the name, the port and the answer of a saved connection, one after the other. The sentences belong to the container and not to a tool, so no app writes them again. The forms use them as well when a connection cannot be saved.
-- **An update that converts.** `migrate.py` takes all missing steps in one transaction. Before the first one `copies.py` lets PostgreSQL
+- **The way to a tool.** `core/reach.py` tries the name, the port and the answer of a saved connection, one after the other. The sentences belong to the container and not to a tool, so no app writes them again. The forms use them as well when a connection cannot be saved.
+- **An update that converts.** `core/migrate.py` takes all missing steps in one transaction. Before the first one `core/copies.py` lets PostgreSQL
   copy the database into a second one beside it, which the application may not open. The last three stay, and a copy goes back by
   exchanging the names. The comment of the database says which version it had last and which step was the last one that did more than
   add. So an older version knows by itself whether it can still read everything. `check_copies.sh` tries all of this in every build.
 - **A backup on the first page.** The application may not write a whole database, so the service `helper` of the one file does it
-  (`bring_back.py`). Only the helper has the password of the owner. It starts with the installation, waits as long as the
+  (`core/bring_back.py`). Only the helper has the password of the owner. It starts with the installation, waits as long as the
   installation is empty, and ends for good afterwards. It listens on no network: the two meet at a socket in a volume of their
   own. The file waits there as it came, and the recovery key goes through the memory of both only. The rows, the files and the
   new tables come in one step, by the same `rescue.restore`. The settings of the backup lie encrypted in the private folder
-  (`settings.py`), and what stands in `.env` goes first.
+  (`core/settings.py`), and what stands in `.env` goes first.
   If `.env` brings a sign-in, the one of the backup is left out, also what was saved for it in the App Store. The accounts are
   new then. If the provider is the same and lists its accounts to Rooksaga, the key of a person leads to the same person
   (`recognised` in `known_accounts.py`). Otherwise an administrator says once which person they are. Then the application ends, and Docker starts it with them.
-- **Refused sign-ins.** `refused.py` writes down the first, the 10th, the 100th try of each kind within ten
+- **Refused sign-ins.** `core/refused.py` writes down the first, the 10th, the 100th try of each kind within ten
   minutes, for administrators. It never keeps what was entered. Ten or more are shown on every page for a day.
 - **Who may use a service.** `entitled.py` answers it for every page and every assistant, and also who may be affected
   when something stops. It has two sources. An app with the capability `groups.read` has `entitled(settings)` and lists for
@@ -385,14 +387,14 @@ a target design is complete.
   writes it down (`may_use`, rows are only added), or accepts it as a suggestion of an assistant (`mayuse.py`, a new group in it is always a team). From a business service it follows confirmed relationships to its applications and
   stops there: what stands behind a technical service or another application serves that one. A name or an address of a person is never kept, and nothing says that somebody used something.
 - **One of several is enough.** A person puts some of the "depends on" of a CI into a group and says how many have to run
-  (`redundancy.py`, table `redundancy`, rows are only added). It is no class and no kind of relationship. `impact.stopping` alone
+  (`core/redundancy.py`, table `redundancy`, rows are only added). It is no class and no kind of relationship. `impact.stopping` alone
   decides what follows from it, for the pages, the map, planned outages, the live state and assistants: with a group a member that
   stops ends nothing as long as enough others are left. `hours.needed` is the same question from the other side, what a CI cannot do without, and
   `hours.reached` is everything it is connected to. Without a group both are the same. An older version does not read the table and counts every member as needed.
 - **Which of these groups somebody is in** is taken from the sign-in (`entitled.belongs`), after it was decided and in a
   transaction of its own. Kept are only groups that open an application here, only the latest answer, and 30 days at most.
   It puts services first in the form for an incident, only that person sees it, and no right may ever be read from it.
-- **Private files.** `vault.py` alone reads and writes them, encrypted with a main key that
+- **Private files.** `core/vault.py` alone reads and writes them, encrypted with a main key that
   lies in a volume of its own. The database, exports and logs never hold a key or a private
   file. Whoever prints the settings of a connection sees "hidden" instead of the key. APP_STORE.md, "Encrypted keys", has the states and the way back.
 - **A card in the chat.** `/mcp` serves one page, `card.html`, by the open extension "MCP
@@ -407,7 +409,7 @@ a target design is complete.
   asset is never changed: `called` is worked out when it is read, and what groups
   equal devices uses it. The list is always downloaded as a whole.
 - **Rest, planned outage, outage.** Operating times and the time to start are
-  facts like every other (`hours.py`). Outside of them something rests. A
+  facts like every other (`core/hours.py`). Outside of them something rests. A
   maintenance belongs to one change and is a planned outage. Silence inside of the
   operating times is an outage and is counted. What needs something else follows
   it, by the relationships that count for impact. "On demand" instead of a week
@@ -462,21 +464,21 @@ The words are kept as they were said. An answer changes no record and makes nobo
 
 ## Passing on
 
-"Not me" in My tasks passes a task to a person or a group, for this once or from now on. `handover.py` keeps the
+"Not me" in My tasks passes a task to a person or a group, for this once or from now on. `core/handover.py` keeps the
 question and the answer. Until there is a yes, the task stays with the person who had it, and after seven days without
 an answer it is back in their list. A yes for longer replaces the record of that duty, so one place
-says who looks after it. `duties.py` has the three duties of a service: owner, support team and Knowledge steward. A CI
+says who looks after it. `core/duties.py` has the three duties of a service: owner, support team and Knowledge steward. A CI
 takes them from its service, an empty one is answered by the next, and the closest record wins. Nothing new is stored for
 them: two are links in the graph, the steward is the knowledge assignment of the service, and a library has a steward in
-its own record. `responsible.py` reads these records and says whose something is, and why. If nobody was chosen, `assign.py`
+its own record. `core/responsible.py` reads these records and says whose something is, and why. If nobody was chosen, `core/assign.py`
 reads one ordered list of rules by class and location. A rule says who is asked and never gives a right. A new process, such
-as incidents, gets who it is from `finder_of` in `duties.py`. It never adds a field to a CI. Only an administrator or the
+as incidents, gets who it is from `finder_of` in `core/duties.py`. It never adds a field to a CI. Only an administrator or the
 person who looks after an item can pass it on for longer.
 
 ## What does not work
 
 `incidents.py` keeps one report per row and steps that are only added. There is no status field: `stand()` reads from the
-steps whether it works, whether it is repaired and what is waited for, and `Desk` works out who has it (`duties.py`, `assign.py`),
+steps whether it works, whether it is repaired and what is waited for, and `Desk` works out who has it (`core/duties.py`, `core/assign.py`),
 the priority from how soon the service is missed, and the ways to repair it from articles, assets and contracts. None of that is
 stored. What the tools said at the start is kept once, in the step `seen`, as evidence of that moment. An assistant only has the
 kinds in `ASSISTANT`: it never confirms a service or a cause, and it never ends a record.
@@ -497,16 +499,16 @@ record that was in order in one reading and is not in a later one is a task, wor
 
 ## Watched inside a machine
 
-`inside.py` says that an application is watched because a tool looks at its containers. The tool reports their names as the
+`core/inside.py` says that an application is watched because a tool looks at its containers. The tool reports their names as the
 fact `watched_containers` of the machine. A container belongs to the application on that machine whose name it begins with,
 word by word, and to nobody if two fit equally well. How it is right now is read from the open problems of the machine, which
-`live.py` asks anyway. A problem that names the container is a problem of its application, one that names only containers of
+`core/live.py` asks anyway. A problem that names the container is a problem of its application, one that names only containers of
 others is not, and one that names none stays what it is: a conclusion. The answer says that the containers run, never that
 people can use the application.
 
 ## Disks and storage
 
-`storage.py` shows the disks of a machine, how full its storage is and which folders it has. It asks when somebody opens the
+`core/storage.py` shows the disks of a machine, how full its storage is and which folders it has. It asks when somebody opens the
 page and stores nothing. An app that can tell offers `storage(settings, want)` and makes each line with `storage.row`, which
 checks the values. If the machine does not answer, the last known values are shown and called that. Folder names are shown as
 the tool says them, because they often tell what a storage system keeps, such as the copies of another machine. Nothing is
@@ -551,7 +553,7 @@ Proof has three steps: a copy was seen, a copy was checked, something was restor
 speaks for the newer copies for 45 days, because tools check again about once a month. A person who opened a copy checked it, too.
 `offerings.py` compares promise and proof and works out what is left if a file, a device or a place is lost. It stores only what
 people decided, in the same table as the copies that somebody wrote down. What has a copy is protected by the service and never
-depends on it. The service itself does not work if no backup does: `live.py` learns that from `offerings.running`, which `api.py` names in `live.WORK`, and no machine turns red with it.
+depends on it. The service itself does not work if no backup does: `core/live.py` learns that from `offerings.running`, which `api.py` names in `live.WORK`, and no machine turns red with it.
 
 `copied.py` asks each tool once an hour for its jobs, its last runs and the copies it holds,
 and keeps only the last answer. `backups.py` works out the rest and stores none of it: whether a backup is too old, why it
@@ -564,7 +566,7 @@ that was tried. There are no plans to maintain. Rooksaga makes, checks and delet
 
 ## Autopilot
 
-`autopilot.py` adds clear findings of one connection by itself. It is off without
+`core/autopilot.py` adds clear findings of one connection by itself. It is off without
 a row in `autopilot_setting`, and it works only after a regular check. Four rules
 are fixed in code: a new detail from the source that leads on it, a record that
 fits exactly one item by MAC address or serial number, a connection between two
@@ -608,7 +610,7 @@ follows a group at the access provider. A library names its audiences: all guest
 or certain groups. Without one it is for the team only, and the team reads all
 libraries. An article can stay with the team although its library is open.
 
-`reading.py` holds the one function that decides, for the page, search, pictures,
+`core/reading.py` holds the one function that decides, for the page, search, pictures,
 feedback and agents. `ROUTES` lists the few addresses a guest may use. Every other
 address refuses, also one that is added later, and a test calls all of them. A
 hidden record gives the same answer as an unknown one.

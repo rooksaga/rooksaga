@@ -18,7 +18,7 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:owner", APP_STORE_
                   GRAPH_AGENTS=json.dumps({"camera": "basic:helper", "night": "basic:mixed"}))
 os.environ.pop("KNOWLEDGE_AGENT", None)
 from api import app
-from auth import basic_plugin
+from core.auth import basic_plugin
 
 client = TestClient(app)
 # A computer that reports has no person: /report asks for the token of this one computer (check_own_report.py), and the program itself is a fixed text without a secret.

@@ -9,11 +9,10 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="administrator")}))
-import hours
-import planned
+from core import hours, planned
 from api import app, connect
 from features import restart
-from inventory import resolve, snapshot
+from core.inventory import resolve, snapshot
 
 client = TestClient(app)
 now = datetime.now(timezone.utc).replace(microsecond=0)

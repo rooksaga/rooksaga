@@ -1,6 +1,6 @@
 """Monitoring that does not know the plan. Something rests as it is meant to, and a tool raises an alert about it every time.
 
-Such an alert is shown as expected (hours.py, live.py). Here it becomes one task: enter the times in that tool. Nobody may be
+Such an alert is shown as expected (core/hours.py, core/live.py). Here it becomes one task: enter the times in that tool. Nobody may be
 looking at night, so the tools are asked from time to time, but only about what rests right now. The answer itself is not kept,
 only that the tool did not fit the plan. A planned outage happens once and leads to no task. Nothing is ever changed in a tool."""
 from datetime import datetime, timezone
@@ -11,13 +11,8 @@ import time
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-import clock
-import dots
-import hours
-import live
-import planned
-import week
-from rights import role
+from core import clock, dots, hours, live, planned, week
+from core.rights import role
 
 log = logging.getLogger("rooksaga.alerts")
 EVERY = 1800      # Seconds between two looks.
@@ -83,7 +78,7 @@ def keep(db, tenant, source, found, asked, known):
 
 def look(connect, tenant, now=None):
     """Asks every tool that raises alerts about what rests right now."""
-    from inventory import snapshot
+    from core.inventory import snapshot
     now = now or datetime.now(timezone.utc)
     with connect() as db:
         state = snapshot(db,tenant)
@@ -133,8 +128,7 @@ class Leave(BaseModel):
 
 
 def register(app, identity, connect):
-    import people
-    import tasks
+    from core import people, tasks
 
     @app.post("/tasks/alerts")
     def leave(l: Leave, user=Depends(identity)):

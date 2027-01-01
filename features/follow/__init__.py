@@ -15,13 +15,12 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from interview import CLOSED, context
-from inventory import RELATION_LABELS, retired
+from core.inventory import RELATION_LABELS, retired
 from logs import known as people
-import textmodel
-import veil
-from rights import manager
+from core import textmodel, veil
+from core.rights import manager
 from talk import SEAL, cover, plain, ready
-from usage import Meter
+from core.usage import Meter
 
 NEAR, MOST_LINKS, MOST_NEW, LONGEST = 20, 5, 3, 4000
 

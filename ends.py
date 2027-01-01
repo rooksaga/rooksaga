@@ -12,9 +12,9 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from appstate import current, having
-from rights import manager
-from inventory import lifecycle, parents, resolve, snapshot
+from core.appstate import current, having
+from core.rights import manager
+from core.inventory import lifecycle, parents, resolve, snapshot
 import versions
 
 log = logging.getLogger("rooksaga.ends")
@@ -72,7 +72,7 @@ def read(db, tenant, state):
     """Rows by item, or nothing if the app is off."""
     if not current(db,tenant,APP)["enabled"]:
         return []
-    import dots
+    from core import dots
     # What an application says about itself today is newer than what somebody wrote down.
     # What the automation asks for only counts where nobody knows what is installed.
     told = {k:versions.of(rows) for k,rows in dots.stored(db,tenant).items()}
@@ -110,7 +110,7 @@ def warnings(rows):
 
 def noted(db, tenant, state):
     """All that is worth knowing about the software of each item."""
-    import dots
+    from core import dots
     found = warnings(read(db,tenant,state))
     for key,rows in versions.warnings(dots.stored(db,tenant)).items():
         found.setdefault(key,[]).extend(rows)
@@ -179,7 +179,7 @@ def register_ends(app, identity, connect):
 
     @app.get("/inventory/ends")
     def show(user=Depends(identity)):
-        from impact import impact
+        from core.impact import impact
         with connect() as db:
             state = snapshot(db,user.tenant)
             resolve(state)

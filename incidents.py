@@ -2,7 +2,7 @@
 
 A record is one report and steps that are only added. There is no status that somebody keeps up to date: who has it now
 follows from the steps. Everything else is worked out when somebody looks: the priority from the service, who repairs from
-the same rules as everywhere (duties.py, assign.py), and the ways to repair from articles, assets and contracts.
+the same rules as everywhere (core/duties.py, core/assign.py), and the ways to repair from articles, assets and contracts.
 
 An assistant reports, asks, tries and suggests. The service, the cause and the end are always said by a person."""
 from datetime import datetime, timedelta, timezone
@@ -16,13 +16,12 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-import clock
-import people
-from duties import finder_of
-from rights import manager, role
-from responsible import members
-from impact import impact
-from inventory import parents, resolve, retired, snapshot
+from core import clock, people
+from core.duties import finder_of
+from core.rights import manager, role
+from core.responsible import members
+from core.impact import impact
+from core.inventory import parents, resolve, retired, snapshot
 
 log = logging.getLogger("rooksaga.incidents")
 FAR, PER_DAY = timedelta(days=366), 30
@@ -111,7 +110,7 @@ class Desk:
     """Everything that is worked out about records, for one state of the inventory."""
     def __init__(self, db, tenant, user=None, agent="", finder=None):
         import questions
-        from callers import active_agents
+        from core.callers import active_agents
         self.db, self.tenant, self.finder = db, tenant, finder or finder_of(db,tenant)
         self.user, self.agent, self.known = user, agent, {}
         self.state, self.entries, self.agents = self.finder.state, self.finder.entries, active_agents(db,tenant)
@@ -203,13 +202,13 @@ class Desk:
 
     def needed(self, r):
         """What the cause can be: everything that the service needs, and the service itself."""
-        import hours
+        from core import hours
         key = r["service_is"] or r["guess"]
         return [k for k in hours.reached(self.state,key) if not retired(self.state,k)] if key in self.state["item"] else []
 
     def likely(self, r):
         """What was silent at the start, without what stood still because of it."""
-        from impact import reasons, ways
+        from core.impact import reasons, ways
         way = ways(self.state)
         bad = [x["item"] for x in (r["seen"] or {}).get("rows",()) if x["state"] in ("problem","off") and not x["planned"] and x["item"] in self.state["item"]]
         return [k for k in dict.fromkeys(bad) if not reasons(self.state,way,k,bad)]
@@ -218,7 +217,7 @@ class Desk:
         """What can make it work again, the quickest first. Each names its source, and without a source there is none."""
         import owned
         from agent_read import documents
-        from reading import visible
+        from core.reading import visible
         key = r["cause"] or (self.likely(r) or [r["service_is"] or r["guess"]])[0]
         if key not in self.state["item"]:
             return []
@@ -294,10 +293,9 @@ def lock(db, tenant):
 
 def look(connect, tenant, key, service):
     """What the tools say at the start and what was changed in the last seven days. Kept once, as evidence of that moment."""
-    import dots
-    import live
+    from core import dots, live
     from agent_read import changed
-    from hours import reached
+    from core.hours import reached
     seen = dict(rows=[],changed=[],asked=[],failed=[])
     try:
         with connect() as db:
@@ -480,8 +478,8 @@ class Lesson(BaseModel):
 def suggested(desk, said):
     """The business service that the sentence is about. A word of its own name counts before its purpose and what it needs.
     None if nothing fits, or if two names fit equally well: then a person chooses."""
-    import hours
-    from reading import EMPTY, close, search, words
+    from core import hours
+    from core.reading import EMPTY, close, search, words
     if not said.strip():
         return None
     rows = {k:dict(title=i["name"],markdown=" ".join([i["reason"],*(f"\n# {desk.named(n)}\n" for n in hours.reached(desk.state,k)[1:])])) for k,i in desk.state["item"].items() if desk.is_service(k) and not retired(desk.state,k)}

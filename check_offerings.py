@@ -16,7 +16,7 @@ from api import app, connect
 import agent_read
 import backups
 from apps import proxmoxbackup
-from inventory import resolve, snapshot
+from core.inventory import resolve, snapshot
 from offerings import Kept
 
 client = TestClient(app)

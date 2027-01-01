@@ -9,8 +9,8 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:nobody", APP_STORE
 from fastapi.testclient import TestClient
 from api import app
 from apps import official_registry
-from providers import APPS
-from attributes import LIST, accept, problems
+from core.providers import APPS
+from core.attributes import LIST, accept, problems
 
 for package in APPS.values():
     assert not problems(package.manifest)
@@ -45,7 +45,7 @@ save(ref=item,fields=dict(memory_bytes=17179869184))
 assert client.get("/inventory").json()["item"][item]["fields"] == dict(memory_bytes=17179869184)
 
 # A replaced name: old records are read under the new one, a new app is refused, and two different values both stay.
-from attributes import renamed
+from core.attributes import renamed
 LIST["ram_bytes"] = dict(LIST["memory_bytes"],label="Old memory",aliases=[],replaced_by="memory_bytes")
 try:
     assert renamed(dict(ram_bytes=5,colour="Blue")) == dict(memory_bytes=5,colour="Blue")

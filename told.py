@@ -11,10 +11,10 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from appstate import current
-from rights import manager
-from inventory import RELATION_LABELS, Change, change, lifecycle, snapshot
-from texts import HIDDEN, RANDOM, key_of, marks, scan, weak, words
+from core.appstate import current
+from core.rights import manager
+from core.inventory import RELATION_LABELS, Change, change, lifecycle, snapshot
+from core.texts import HIDDEN, RANDOM, key_of, marks, scan, weak, words
 
 MOST, PER_ARTICLE = 200, 50
 HOST = re.compile(r"\b(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*[a-z]\b",re.I)
@@ -87,7 +87,7 @@ def known_addresses(state):
 
 
 def read(db, tenant, pending=()):
-    from articles import PUBLIC
+    from core.articles import PUBLIC
     state = snapshot(db,tenant)
     chosen, addresses = choices(db,tenant), known_addresses(state)
     docs = db.execute(f"""SELECT article,revision,title,markdown,links,recorded_at,coalesce(expires<=CURRENT_DATE,false) AS expired
@@ -201,8 +201,8 @@ def read(db, tenant, pending=()):
 
 def reported(db, tenant):
     """Names that connected sources reported and nobody has decided, so that both are decided once."""
-    from findings import waiting
-    from providers import APPS, connections
+    from core.findings import waiting
+    from core.providers import APPS, connections
     state, result = snapshot(db,tenant), []
     for provider in APPS:
         if current(db,tenant,provider)["enabled"]:

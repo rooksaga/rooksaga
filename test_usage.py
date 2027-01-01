@@ -32,9 +32,9 @@ def unmetered(name, source):
 
 class MeteringTests(unittest.TestCase):
     def test_every_model_call_is_metered(self):
-        files = [p for pattern in ("*.py", "apps/**/*.py", "*.js", "*.html", "*.sh") for p in ROOT.glob(pattern)
+        files = [p for pattern in ("*.py", "core/*.py", "apps/**/*.py", "*.js", "*.html", "*.sh") for p in ROOT.glob(pattern)
                  if not p.name.startswith(("check_", "test"))]
-        self.assertIn(ROOT / "articles.py", files)
+        self.assertIn(ROOT / "core/articles.py", files)
         for path in files:
             name = path.relative_to(ROOT).as_posix()
             self.assertEqual(unmetered(name, path.read_text(encoding="utf-8")), [], name)

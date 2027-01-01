@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 import jwt
 
 import agents
-import refused
+from core import refused
 from api import app, connect
 
 client = TestClient(app,base_url="https://dome.example.org",follow_redirects=False)

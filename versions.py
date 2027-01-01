@@ -6,8 +6,8 @@ from datetime import datetime, timedelta, timezone
 import re
 from types import SimpleNamespace
 
-from appstate import current, having
-from inventory import retired, snapshot
+from core.appstate import current, having
+from core.inventory import retired, snapshot
 
 SHOULD, DAY = "planned_version", timedelta(days=1)
 # How a fact says that this version really runs.
@@ -60,8 +60,7 @@ def warnings(facts, now=None):
 def pairs(db, tenant, state):
     """Program to its words, and the role that installs it on its machine."""
     import applications
-    import inventory
-    import dots
+    from core import inventory, dots
     import installed
     import starter
     facts, said, found = dots.stored(db,tenant), installed.choices(db,tenant), []

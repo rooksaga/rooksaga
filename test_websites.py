@@ -1,5 +1,5 @@
 import unittest
-from websites import candidates, host
+from core.websites import candidates, host
 
 
 def row(source, name, **fields):

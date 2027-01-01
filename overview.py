@@ -8,17 +8,16 @@ from typing import Literal
 from fastapi import Depends
 from fastapi.responses import FileResponse
 
-import care
-import planned
+from core import care, planned
 import ends
-import dots
+from core import dots
 import leaving
-import people
-from rights import full, manager
-from inventory import lifecycle, parents, resolve, snapshot
+from core import people
+from core.rights import full, manager
+from core.inventory import lifecycle, parents, resolve, snapshot
 from quality import Guidance
-from responsible import Finder, here, members, recorded
-from tasks import waiting
+from core.responsible import Finder, here, members, recorded
+from core.tasks import waiting
 
 log = logging.getLogger("rooksaga.overview")
 MOST = 8
@@ -32,7 +31,7 @@ def cut(rows, most=MOST):
 
 class Page:
     def __init__(self, db, user, view):
-        from articles import COLUMNS, directory, scopes
+        from core.articles import COLUMNS, directory, scopes
         self.db, self.user, self.view, self.tenant = db, user, view, user.tenant
         self.boss = manager(user)
         self.tasks, me, self.missing = waiting(db,user)
@@ -127,7 +126,7 @@ class Page:
 
     def to_ask(self):
         """Two answers that decide where an incident goes: who repairs when nobody was chosen, and how many services lack “can be missing for”."""
-        import assign
+        from core import assign
         import questions
         if not self.items:
             return dict(repairs=False,soon=0)
@@ -140,8 +139,8 @@ class Page:
         """Everything records come from. Only for administrators, because only they can decide about it."""
         if not full(self.user) or self.view == "services":
             return None
-        from findings import sources
-        import autopilot
+        from core.findings import sources
+        from core import autopilot
         # A short note about the last week. Nobody has to confirm it.
         own = {(r["provider"],r["connection"]):r["changes"] for r in autopilot.added(self.db,self.tenant)}
         rows = [dict(type="app",provider=s["provider"],connection=s["connection"],at=s["run"]["finished_at"] if s["run"] else None,

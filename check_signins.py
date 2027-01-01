@@ -18,7 +18,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
 from api import app, connect
 from apps import authentik
 import applications
-import dots
+from core import dots
 import public_names
 import signins
 

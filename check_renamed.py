@@ -10,8 +10,7 @@ from fastapi.testclient import TestClient
 tenant, login, private = uuid4().hex, uuid4().hex, tempfile.TemporaryDirectory()
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,UNIFI_PRIVATE_DIR=private.name,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("helper","reviewer"),("visitor","reader"))}))
-import autopilot
-import schedule
+from core import autopilot, schedule
 from api import app, connect
 from apps.kit import digest
 
@@ -128,11 +127,11 @@ assert item("arch-ap")["earlier"] == ["gate-ap","door-ap"] and not [c for c in c
 
 # A log server that still sends the earlier name is understood.
 import containers
-import live
+from core import live
 roof = item("roof-ap")["id"]; pi = save("item",name="roof-pi",category="Virtual machine",fields={}); old = state()["item"][pi]
 save("item",ref=pi,name="tower-pi",category="Virtual machine",fields={})
 def heard(*names):
-    from inventory import snapshot
+    from core.inventory import snapshot
     with connect() as db:
         return containers.machines(snapshot(db,tenant),list(names),"loki")
 assert heard("roof-pi") == {"roof-pi":pi}
@@ -147,9 +146,9 @@ assert heard("roof-pi") == {}
 # Back to an earlier name: it is the name again and no earlier one.
 save("item",ref=pi,name="roof-pi",category="Virtual machine",fields={}); assert state()["item"][pi]["earlier"] == ["tower-pi"]
 # A place in the source that holds another machine now says nothing about the old one, also not in the facts that are read by themselves.
-import dots
+from core import dots
 from apps import unifi
-from inventory import snapshot
+from core.inventory import snapshot
 with connect() as db:
     s = snapshot(db,tenant)
 ref, first, second = rows[0]["ref"], *("0b5c7d1e-1111-4222-8333-00000000000"+n for n in "12"); s["source"][ref]["raw"] = dict(s["source"][ref]["raw"],uuid=first)
@@ -164,7 +163,7 @@ rows[0]["name"] = "north-ap"; scan(); say(card("north-ap"),code=403,by="helper")
 private.cleanup()
 
 # Afterwards: the tools agree on another name than the CI has. Two of them are needed, and a domain makes no other name.
-import named
+from core import named
 def told(own, *said):
     return named.elsewhere(dict(item={"m":dict(name=own,category="Host")},link={str(i):dict(target="m") for i in range(len(said))},source={str(i):dict(name=n,feed=f) for i,(f,n) in enumerate(said)}))
 assert told("dome",("Gate","north-dome"),("Watch","north-dome"),("Plan","dome"),("Plan","north-dome")) == {"m":dict(name="north-dome",by=["Gate","Plan","Watch"])}

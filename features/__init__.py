@@ -1,4 +1,4 @@
-"""One folder for each feature. extensions.py finds them."""
+"""One folder for each feature. core/extensions.py finds them."""
 
 
 def load_tests(loader, tests, pattern):

@@ -9,11 +9,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 import applications
-import attributes
+from core import attributes
 import contracts
 import owned
-import proposals
-from inventory import RELATION_LABELS, Change, change, relation_key, retired, snapshot
+from core import proposals
+from core.inventory import RELATION_LABELS, Change, change, relation_key, retired, snapshot
 
 KIND = "together"
 
@@ -172,7 +172,7 @@ def title(state, c):
 
 def rows(state, c, responsible=True):
     """Everything that would be saved, as lines for a person. Prices and serial numbers are among them, so only administrators get these."""
-    from attributes import readable
+    from core.attributes import readable
     day = lambda text:f"{date.fromisoformat(text):%-d %B %Y}" if text else ""
     label, new, a, me = lambda kind,key:state[kind].get(key,{}).get("name","is gone"), c["new"], c["asset"], name_of(state,c)
     result = [("New CI",f"{new['name']} · {label('class',new['category'])}"),("Purpose",new["reason"]),("Place",new["place"] and label("place",new["place"]))] if new else [("CI",me)] if c["item"] else []
@@ -251,8 +251,8 @@ def leads(db, tenant, c):
 
 def apply(db, user, c, author, account, note):
     """Saves every part, or raises and nothing is saved. author: the assistant. account: the person whose assistant it is."""
-    import articles
-    from proposals import steward_of
+    from core import articles
+    from core.proposals import steward_of
     state, first, device = snapshot(db,user.tenant), None, None
     item = c["item"]
     if item and retired(state,item):
@@ -317,7 +317,7 @@ def propose(connect, tenant, person, caller, item, revision, new, asset, links, 
         if item and revision != state["item"][item]["revision"]:
             refuse(409,f"The CI is at revision {state['item'][item]['revision']} now. Read it again before you propose.")
         if support := (c.get("contract") or {}).get("support"):
-            from articles import directory
+            from core.articles import directory
             entries = directory(db,tenant)
             support["may_contact"] = contracts.people(entries,support["may_contact"])
             c["people"] = {p:entries[p]["name"] for p in support["may_contact"]}

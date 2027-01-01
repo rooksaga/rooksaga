@@ -20,7 +20,7 @@ from pysnmp.hlapi.v3arch import asyncio as hlapi
 from pysnmp.proto import rfc1902, rfc1905
 from pysnmp.smi.instrum import AbstractMibInstrumController
 
-import live
+from core import live
 from api import app, connect
 from apps import snmp
 
@@ -192,7 +192,7 @@ assert now["item"]["state"] == "working" and now["item"]["readings"] == dict(upt
 # A new version is a detail of a CI that is known. A new serial number is another device.
 archive.values.rows |= Values(own("QNAP","QuTS hero",version="h5.3.0")).rows
 r = scan("archive"); assert r["rows"][0]["linked"] == known and not r["rows"][0]["unchanged"]
-from reconcile import plan_discovery
+from core.reconcile import plan_discovery
 assert plan_discovery(r["rows"],state(),True)[r["rows"][0]["ref"]][0] == "refresh"
 archive.values.rows |= Values(own("QNAP","QuTS hero",serial="STAR0009")).rows
 r = scan("archive"); assert plan_discovery(r["rows"],state(),True)[r["rows"][0]["ref"]][0] == "review"

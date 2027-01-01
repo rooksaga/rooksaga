@@ -13,10 +13,10 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Vega="reviewer",Altair="reader",Mira="reader").items()}))
 import incidents
-import live
+from core import live
 import mcp_server
 import questions
-from callers import Caller
+from core.callers import Caller
 from api import app, connect
 
 web = TestClient(app)

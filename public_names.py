@@ -16,11 +16,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import dots
-from appstate import current, having
-from rights import manager
-from inventory import lifecycle, snapshot
-from attributes import host
+from core import dots
+from core.appstate import current, having
+from core.rights import manager
+from core.inventory import lifecycle, snapshot
+from core.attributes import host
 
 log = logging.getLogger("rooksaga.public_names")
 # The app that asks where a public name leads.
@@ -222,7 +222,7 @@ def register_public_names(app, identity, connect):
     @app.post("/inventory/names/right")
     def agree(a:Agreed,user=Depends(administrator)):
         """A person says that this name leads where it should. It is asked again only if it leads somewhere else."""
-        import cards
+        from core import cards
         with connect() as db:
             state = snapshot(db,user.tenant)
             row = next((r for r in read(db,user.tenant,state) if r["name"] == a.name and r["what"] in ("other","left") and sorted(r["to"]) == sorted(a.to)),None)

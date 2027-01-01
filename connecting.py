@@ -30,10 +30,10 @@ from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from rights import role
-import people
+from core.rights import role
+from core import people
 import personal
-import vault
+from core import vault
 
 log = logging.getLogger("uvicorn.error")
 ACCESS, RENEWAL = "oma_", "omr_"
@@ -68,7 +68,7 @@ class Later(Exception):
 
 
 def origin():
-    import oidc_plugin
+    from core import oidc_plugin
     return oidc_plugin.origin()
 
 
@@ -202,7 +202,7 @@ def held(db, tenant, token, kind, settings):
 
 def by_access(connect, token, settings):
     """The assistant that shows an access, as a Caller, or None."""
-    from callers import tenant
+    from core.callers import tenant
     if not personal.direct(settings):
         return None
     with connect() as db:
@@ -212,7 +212,7 @@ def by_access(connect, token, settings):
 
 def exchange(connect, settings, form):
     """A code for the first access. Only the program that started can do this, because it alone knows the verifier."""
-    from callers import tenant
+    from core.callers import tenant
     forget()
     code = _codes.pop(digest(form.get("code") or ""),None)
     proof = base64.urlsafe_b64encode(hashlib.sha256((form.get("code_verifier") or "").encode()).digest()).decode().rstrip("=")
@@ -238,7 +238,7 @@ def exchange(connect, settings, form):
 
 async def renewed(connect, settings, form, provider):
     """Asks the provider first, then renews. One after the other for each connection, because both renewals count once."""
-    from callers import tenant
+    from core.callers import tenant
     from starlette.concurrency import run_in_threadpool
     def look():
         with connect() as db:
@@ -276,7 +276,7 @@ def over(connect, key):
 
 
 def renew(connect, settings, form):
-    from callers import tenant
+    from core.callers import tenant
     token = form.get("refresh_token") or ""
     with connect() as db:
         row = held(db,tenant(),token,"renewal",settings) if token.startswith(RENEWAL) else None
@@ -318,7 +318,7 @@ def register_connecting(app, identity, connect):
             return await provider.begin(request,ticket)
 
     def settings_now():
-        from callers import switched_on
+        from core.callers import switched_on
         settings = switched_on(connect)
         if not personal.direct(settings):
             raise HTTPException(404,"Not Found")
@@ -411,7 +411,7 @@ def register_connecting(app, identity, connect):
         return await run_in_threadpool(asking,a,user,bool(provider) and await provider.asks())
 
     def asking(a, user, asks):
-        from duties import looks_after
+        from core.duties import looks_after
         settings = settings_now()
         q = read(a.query)
         with connect() as db:

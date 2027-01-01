@@ -13,7 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Kim="administrator",Robin="reviewer").items()}))
 import mcp_server
 from api import app, connect
-from rights import Principal
+from core.rights import Principal
 
 web = TestClient(app)
 web.headers["X-Rooksaga"] = "1"
@@ -110,7 +110,7 @@ async def main():
         assert await press(other,"no","Kim") == {"saved":True} and owner(dome) == "Sky Bright" and not owner(gate) and not tasks("Kim")
         late = await use("look_after","Kim",items=[gate],said="The gate"); assert len(tasks("Kim")) == 1
         with patch.dict(os.environ,{}):
-            from shared_graph import Record, save
+            from core.shared_graph import Record, save
             with connect() as db:
                 me = str(next(a for a in call("GET","/people/accounts") if a["account"] == "chair")["person"])
                 save(db,Principal(tenant,"chair","chair","administrator"),Record(type="relationship",name="accountable for",source="directory:"+me,target="item:"+gate,evidence="Agreed",authority="Club"))

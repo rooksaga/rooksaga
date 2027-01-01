@@ -16,10 +16,10 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:sky",APP_STORE_TENA
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("sky","administrator"),("visitor","reader"),("passerby","guest"))}))
 import agent_read
 import entitled
-import extensions
+from core import extensions
 from api import app, connect
 from apps.authentik import lets_in
-from inventory import resolve, snapshot
+from core.inventory import resolve, snapshot
 from psycopg.types.json import Jsonb
 
 client, token, asked = TestClient(app), uuid4().hex, []
@@ -147,7 +147,7 @@ with connect() as db: db.execute("INSERT INTO account_link(tenant,account,name,s
 seen = call("POST","/incidents/look",dict(said=""),by="visitor")["services"]; assert {s["name"]:s["mine"] for s in seen} == {"Photos":False,"Friday evening":False,"Club room screen":True}, seen
 
 # With the groups from the sign-in, the services behind them come first as well. Nobody else gets anything by it.
-import groups
+from core import groups
 from entitled import belongs
 order = lambda by:{s["name"] for s in call("POST","/incidents/look",dict(said=""),by=by)["services"] if s["mine"]}
 with patch("known_accounts.home",lambda:"http://127.0.0.1/application/o/club/"):
@@ -181,7 +181,7 @@ assert use(photos)["offers"] == [offer], (use(photos)["offers"],offer)
 
 # An assistant suggests it, with a new group if there is none yet. Before the yes nothing is saved, and one yes saves both.
 import mayuse
-from articles import directory
+from core.articles import directory
 from fastapi import HTTPException
 def suggest(ref, everyone=False, groups=(), new=None, code=200, why="Told in the talk", text=""):
     try:

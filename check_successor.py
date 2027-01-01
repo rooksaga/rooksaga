@@ -12,7 +12,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
 from api import app, connect
 from apps.kit import digest
 from features.successor import stem
-from inventory import write
+from core.inventory import write
 
 client = TestClient(app)
 

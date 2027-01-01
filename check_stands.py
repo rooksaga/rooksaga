@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
-import inventory
+from core import inventory
 from api import app, connect
 
 web = TestClient(app)

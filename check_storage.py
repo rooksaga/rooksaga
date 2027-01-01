@@ -11,8 +11,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
 from api import app, connect
 from apps import node64
-import live
-import storage
+from core import live, storage
 
 client = TestClient(app)
 

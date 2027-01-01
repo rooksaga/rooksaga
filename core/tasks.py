@@ -1,0 +1,423 @@
+"""What waits for a person. A view of open reviews, not a second store: a task is gone when its reason is gone.
+
+Only what people did with a task is stored. A task alone gives no right (duties.py says what a responsibility allows). It says who gets it and why, and the
+closest recorded responsibility wins (responsible.py). Without one, the rules in assign.py say who it is, or the administrators get it."""
+from contextlib import contextmanager
+from datetime import date, timedelta
+from functools import partial
+from hashlib import sha256
+import logging
+from typing import Callable, Literal, NamedTuple
+from uuid import UUID
+
+from fastapi import Depends, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from core import cards, clock, dots, findings, written
+from core.reconcile import WRITTEN
+from core import extensions, handover, libraries, people, proposals, schedule
+from core.rights import role
+from core.care import STATES
+from core.assign import fallback
+from core.duties import Rights, finder_of
+from core.responsible import NOBODY, members, signed_in
+from core.appstate import current
+from core.rights import full, manager
+from core.inventory import parents, resolve, snapshot
+from core.providers import LABELS
+
+log = logging.getLogger("rooksaga.tasks")
+UNOPENED = timedelta(days=14)
+# What a part may say about a task, besides who gets it. ARCHITECTURE.md explains each one.
+FIELDS = "item", "count", "page", "overdue", "priority", "note", "cards", "administrators", "full", "stays"
+# What has no folder of its own yet brings its tasks here. A feature does the same in its folder, and both give the same form.
+PARTS = []
+
+
+class Part(NamedTuple):
+    # The name for the page, if it cannot be read.
+    name: str
+    # The kind of its tasks.
+    kind: str
+    # (db, tenant, state): what waits for a person, in the common form.
+    waits: Callable
+    # Whether the key of a task is one of its own.
+    owns: Callable
+    # (db, tenant): CIs that hurt soon when they are missing, each with a number. The highest comes first in the list.
+    soon: Callable = lambda db,tenant:{}
+
+
+def bring(name, kind, waits, *begins, **more):
+    """begins: how the keys of its tasks begin."""
+    PARTS.append(Part(name,kind,waits,lambda key:key.startswith(begins),**more))
+
+
+def parts():
+    for key,module in extensions.having("tasks"):
+        yield Part(extensions.manifests()[key]["name"],key,module.waiting,partial(extensions.owns,key))
+    yield from PARTS
+
+
+def found(db, tenant, user):
+    """Every open task with the party that should get it, and the names of the parts that could not be read. Nothing here depends on who is looking."""
+    from core.articles import COLUMNS, PUBLIC, directory, scopes as read_scopes
+    from core.findings import sources
+    from core.reconcile import collisions
+    from core.shared_graph import project
+    state = snapshot(db,tenant)
+    resolve(state)
+    entries, scopes = directory(db,tenant), read_scopes(db,tenant)
+    finder = finder_of(db,tenant,state)
+    shelves, homes = libraries.libraries(db,tenant), libraries.homes(db,tenant)
+    shelf = lambda key:shelves[homes.get(str(key),libraries.FIRST)]
+    today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+    result, missing = [], []
+
+    def task(key, version, kind, title, ask, since, party, why, weight=0, **more):
+        result.append(dict(key=key,version=str(version),kind=kind,title=title,ask=ask,since=since,party=party,why=why,
+                           weight=weight,overdue=False)|more)
+
+    @contextmanager
+    def part(name):
+        """What breaks in one part is named instead, and nothing half of it stays. The rest of the list goes on."""
+        so_far = len(result)
+        try:
+            with db.transaction():
+                yield
+        except Exception as exc:
+            del result[so_far:]
+            missing.append(name)
+            # Only the type. A message can repeat private values.
+            log.warning("The tasks of the part “%s” could not be read: %s",name,type(exc).__name__)
+
+    def whose(a):
+        """Who gets it and why: whoever was named for exactly this, or else who is recorded for what it is about."""
+        party, (duty,key) = a.get("party"), a.get("who",("facts",a.get("item")))
+        if "party" in a and "because" not in a:
+            return party, a["why"]
+        if members(entries,party):
+            return party, finder.name(party)+" "+a["because"]
+        if not key:
+            return None, a.get("why",NOBODY)
+        if duty == "article":
+            return finder.article(next(r for r in published if str(r["article"]) == key),scopes,shelf(key))
+        return (finder.item if duty == "owner" else finder.facts)(key)
+
+    published = db.execute(f"SELECT {COLUMNS} FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
+    for row in db.execute(f"""SELECT DISTINCT ON (article) {COLUMNS} FROM knowledge_revision
+                              WHERE tenant=%s ORDER BY article,revision DESC""",(tenant,)).fetchall():
+        party, why = finder.article(row,scopes,shelf(row["article"])) if row["status"] != "archived" else (None,"")
+        items = [x["ref"] for x in row["links"] if x["kind"] == "item" and x["ref"] in state["item"]]
+        more = dict(article=str(row["article"]),revision=row["revision"],
+                    weight=max((len(finder.affected(i)) for i in items),default=0))
+        key = "article:"+str(row["article"])
+        if row["status"] == "draft":
+            task(key,row["revision"],"approve",row["title"],"Read this draft, then publish or change it.",
+                 clock.day_of(row["recorded_at"]),party,why,note=row["note"],**more)
+        elif row["status"] == "published" and (row["overdue"] or row["expired"]):
+            due = min(d for d in (row["review_on"],row["expires"]) if d)
+            task(key,row["revision"],"review",row["title"],
+                 "This article has expired. Change or archive it." if row["expired"] else "Is this article still correct?",
+                 due,party,why,overdue=True,expired=row["expired"],cadence=row["cadence"],**more)
+
+    for key,item in state["item"].items():
+        life = item.get("life",{})
+        if life.get("until") and date.fromisoformat(life["until"]) <= today:
+            label = STATES[life["state"]]["label"]
+            party, why = life["party"], "chosen to look again"
+            if members(entries,party):
+                why = finder.name(party)+" was "+why
+            else:
+                party, why = finder.item(key)
+            task("state:"+key,item["revision"],"state",item["name"],
+                 f"{label} until now: {life['reason']}. Keep it with a new date, bring it back, or go on to the next state?",
+                 date.fromisoformat(life["until"]),party,why,len(finder.affected(key)),overdue=True,item=key)
+
+    for w in state.get("windows",()):
+        # Its end was not known. Now somebody looks whether it is done.
+        if w["open"] and not w["off"] and clock.day_of(w["look"]) <= today:
+            names = [state["item"][k]["name"] for k in w["items"] if k in state["item"]]
+            task("outage:"+w["record"],w["revision"],"state",", ".join(names[:3])+(f" and {len(names)-3} more" if len(names) > 3 else ""),
+                 f"In maintenance: {w['why']}. Is it done, or when do you look again?",clock.day_of(w["look"]),w["party"],"chosen to look again",overdue=True,page="Planned")
+
+    with part("Connected tools"):
+        still = cards.refused(db,tenant)
+        for s in sources(db,user,state):
+            feed = LABELS[s["provider"]]
+            name = feed+(" · "+s["connection"] if s["connection"] else "")
+            at = dict(provider=s["provider"],connection=s["connection"])
+            quiet = schedule.silent(db,tenant,state,s["provider"],s["connection"],s["run"])
+            if quiet:
+                new = quiet["why"] == "new"
+                title, ask = {"new":(" was not read yet","It is connected, and nothing of it is here yet. Reading changes nothing. You decide about each find afterwards."),
+                              "once":(" is only read when somebody asks for it","What changed there since the last reading is not known here. Should Rooksaga look by itself from now on? Reading changes nothing."),
+                              "stopped":(" is not read by itself any more","Its connection or a mapping changed, so the regular reading stopped. Read it once, and it goes on. Reading changes nothing.")}[quiet["why"]]
+                task("source:"+s["provider"]+":"+s["connection"],quiet["mark"],"source",name+title,ask,
+                     clock.day_of(quiet["since"]) if quiet["since"] else None,None,"Only an administrator starts a reading",administrators=True,full=True,stays=True,
+                     source=dict(at,name=name,new=new,minutes=quiet["minutes"]))
+            made = cards.of_findings(state,current(db,tenant,s["provider"]),s["provider"],s["connection"],name,s["findings"],[m["ref"] for m in s["missing"]]) if s["findings"] else {}
+            fresh, known, called = [], {}, {}
+            for f in s["findings"]:
+                card = made.get(f["ref"])
+                if not card:
+                    continue
+                target = card.get("item")
+                if not target:
+                    if f["source"] in WRITTEN:
+                        written.explain(db,tenant,card,feed)
+                    fresh.append((f,card))
+                    continue
+                party, why = finder.facts(target)
+                if card["what"] == "renamed":
+                    called.setdefault(party,[]).append((f,card,why))
+                    continue
+                if f.get("action") == "refresh":
+                    known.setdefault(party,[]).append((f,card,why))
+                    continue
+                task("finding:"+f["ref"],f["changed"].isoformat(),"finding",card["question"],name+" reports something different.",clock.day_of(f["changed"]),party,why,
+                     len(finder.affected(target)),item=target,discovery=dict(at,ref=f["ref"]),cards=[card])
+            for party,rows in called.items():
+                n = len(rows)
+                task("names:"+s["provider"]+":"+s["connection"]+":"+str(party or ""),sha256(repr([c["version"] for _,c,_ in rows]).encode()).hexdigest()[:32],"finding",
+                     rows[0][1]["question"] if n == 1 else f"{n} things have a new name in {name}. Take the new names?",
+                     "Each one stays the same CI. Only its name changes, and the old name still finds it.",
+                     clock.day_of(min(f["changed"] for f,_,_ in rows)),party,rows[0][2],max(len(finder.affected(c["item"])) for _,c,_ in rows),
+                     count=n,discovery=dict(at,ref=rows[0][0]["ref"]),cards=[c for _,c,_ in rows])
+            # The same machine as before, only with new details. However many there are, that is one decision for one person.
+            for party,rows in known.items():
+                n = len(rows)
+                only_more = all(v["before"] is None for _,c,_ in rows for v in c["values"])
+                task("details:"+s["provider"]+":"+s["connection"]+":"+str(party or ""),findings.mark([f for f,_,_ in rows]),"finding",
+                     rows[0][1]["question"] if n == 1 else f"Update {n} CIs with what {name} says now?",
+                     name+(" says more than your inventory has." if only_more else " reports new values. The machines are the same as before."),
+                     clock.day_of(min(f["changed"] for f,_,_ in rows)),party,rows[0][2],max(len(finder.affected(c["item"])) for _,c,_ in rows),
+                     count=n,discovery=dict(at,ref=rows[0][0]["ref"]),cards=[c for _,c,_ in rows])
+            if fresh:
+                n = len(fresh)
+                task("new:"+s["provider"]+":"+s["connection"],findings.mark([f for f,_ in fresh]),"finding",fresh[0][1]["question"] if n == 1 else f"{n} new things from {name}",
+                     name+" reports it, and it is not decided yet." if n == 1 else "Say for each one whether you want it in your inventory. Nothing is saved before you accept.",
+                     clock.day_of(min(f["first_seen"] for f,_ in fresh)),None,"New records belong to nobody yet",
+                     count=n,discovery=dict(at,ref=fresh[0][0]["ref"]),cards=[c for _,c in fresh])
+            # A card asks already whether this one only has a new name.
+            moved = {c["target"] for _,c in fresh if c["what"] == "moved"}
+            for m in s["missing"]:
+                # Or a person said already that this one is still there.
+                if m["item"] in moved or ("gone:"+m["ref"],m["last_seen"].isoformat()) in still:
+                    continue
+                card = cards.of_gone(db,tenant,state,m["item"],m["ref"],name,m["missed"],m["last_seen"],len(s["missing"])-1)
+                party, why = finder.item(m["item"])
+                task("missing:"+m["ref"],m["missed"],"missing",card["question"],
+                     name+" no longer returns it.",clock.day_of(m["last_seen"]),party,why,
+                     len(finder.affected(m["item"])),item=m["item"],cards=[card])
+
+    with part("Relationships"):
+        if waits := dots.connections(state,dots.stored(db,tenant)):
+            n, says, made = len(waits), sorted({c["source"] for c in waits}), cards.of_connections(waits)
+            task("connections",sha256(repr(sorted((c["subject"],c["name"],c["target"]) for c in waits)).encode()).hexdigest()[:16],"connection",made[0]["question"] if n == 1 else f"{n} suggested relationships",
+                 ", ".join(says)+(" reports" if len(says) == 1 else " report")+(" how two CIs belong together." if n == 1 else " how your CIs belong together. Accept them all at once, or one by one."),
+                 today,None,"New records belong to nobody yet",count=n,page="Connections",cards=made)
+
+    with part("Proposals"):
+        for p in proposals.waiting(db,tenant):
+            items = [k for k in proposals.involved(p["change"]) if k in state["item"]]
+            # The support team knows the facts of a CI. The rest is for whoever answers for it.
+            facts = proposals.facts(p["change"]) and items and "Service" not in parents(state["class"],state["item"][items[0]]["category"])
+            party, why = (finder.facts if facts else finder.item)(items[0]) if items else (None,"New records belong to nobody yet")
+            task("proposal:"+str(p["id"]),1,"proposal",proposals.title(state,p["change"]),"An agent proposes this. Accept or reject it.",
+                 clock.day_of(p["recorded_at"]),party,why,max((len(finder.affected(k)) for k in items),default=0),note="" if p["change"].get("asset") else p["reason"],page="Proposals",full=proposals.priced(p["change"]))
+
+    with part("Will you look after it"):
+        for r,items in handover.asks(handover.read(db,tenant),state,entries,shelves):
+            names, (_,do,gets) = list(items.values()), handover.CARE[r["duty"]]
+            them = "it" if len(names) == 1 else "them"
+            task("care:"+str(r["id"]),1,"care"," and ".join(names) if len(names) < 3 else f"{names[0]} and {len(names)-1} more",
+                 (f"You told your assistant that you {do} {them}. Is that right?" if r["person"] == r["party"] else f"{handover.name(entries,r['person'])} asks: will you {do} {them}?")+f" {gets} {them}.",
+                 clock.day_of(r["recorded_at"]),r["party"],"you were asked",note=r["note"],page="My tasks",items=[dict(id=i,name=n) for i,n in items.items()] if r["duty"] != "library" else [],
+                 care=str(r["id"]),yes=f"Yes, I {do} {them}",full=True,stays=True)
+
+    soon = {}
+    for p in parts():
+        with part(p.name):
+            for a in p.waits(db,tenant,state):
+                # So nobody can take over the task of somebody else, with what was done to it.
+                if not p.owns(a["key"]):
+                    log.warning("A task of the part “%s” is left out: its key does not begin as agreed.",p.name)
+                    continue
+                key = a.get("item") or a.get("who",("",""))[1]
+                weight = a["weight"] if "weight" in a else len(finder.affected(key)) if key in state["item"] else 0
+                task(a["key"],a["version"],a.get("kind",p.kind),a["title"],a["ask"],a.get("since"),*whose(a),weight,
+                     **a.get("more",{}) | {k:a[k] for k in FIELDS if k in a})
+            soon |= p.soon(db,tenant)
+
+    # What hurts soon comes first, as the parts say it.
+    for t in result:
+        near = [t["item"],*(a["item"] for a in finder.affected(t["item"]))] if soon and t.get("item") in state["item"] else []
+        t["urgent"] = max((soon.get(i,0) for i in near),default=0)
+
+    with part("Duplicates"):
+        pairs = [p for p in collisions(db,tenant) if not p["history"] or p["history"][-1]["outcome"] == "undo"]
+        graph = project(db,tenant,review=True)
+        for key,n,page in (("same:evidence",len(pairs),"Identity review"),("same:graph",len(graph["candidates"]),"Graph")):
+            if n:
+                task(key,n,"identity","Possible duplicates",(f"{n} {'pair looks' if n == 1 else 'pairs look'} alike. Same thing or not?" if key == "same:evidence" else
+                     f"{n} {'pair' if n == 1 else 'pairs'} of people, teams or accounts {'has' if n == 1 else 'have'} the same name. Is it the same one?"),
+                     None,None,"Records that may be the same have no owner yet",count=n,page=page,full=True,stays=True)
+
+    with part("Sign-ins"):
+        open_accounts = [r for r in people.links(db,tenant).values() if r["state"] == "waiting"]
+        if open_accounts:
+            n = len(open_accounts)
+            task("sign-ins",n,"sign-in","Sign-ins without a person",
+                 f"{n} {'person has' if n == 1 else 'people have'} signed in and must be connected to a user record.",
+                 clock.day_of(min(r["recorded_at"] for r in open_accounts)),None,"Only an administrator can connect a sign-in",
+                 count=n,page="People",administrators=True,full=True,stays=True)
+
+    return result, entries, today, missing
+
+
+def deliver(db, tenant, tasks, entries, today):
+    """Turn the responsible party into people who can really see the task."""
+    linked, group = signed_in(db,tenant), fallback(db,tenant)
+    backup = members(entries,group) & linked if group else set()
+    history = {}
+    for row in db.execute("SELECT * FROM task_event WHERE tenant=%s ORDER BY id",(tenant,)):
+        history.setdefault(row["task"],[]).append(row)
+    for t in tasks:
+        events = [e for e in history.get(t["key"],[]) if e["version"] == t["version"]]
+        who = members(entries,t["party"]) & linked if t["party"] else set()
+        t["for"] = entries[t["party"]]["name"] if t["party"] else None
+        agreed = next((e for e in reversed(events) if e["action"] == "agree"),None)
+        admins, extra = False, ""
+        if t.get("administrators"):
+            admins = True
+        elif agreed:
+            admins, who = True, set()
+            extra = entries[str(agreed["person"])]["name"]+" checked it and says it is still correct. An administrator saves that"
+        elif not who or t["since"] and today-t["since"] > UNOPENED and not any(str(e["person"]) in who for e in events):
+            if t["party"]:
+                extra = "Open for more than two weeks" if who else t["for"]+" cannot sign in here"
+            who |= backup
+            admins = not backup
+        if extra:
+            t["why"] += ". "+extra
+        t["people"], t["admins"] = who, admins
+        if not t["party"] and not t.get("administrators"):
+            t["for"] = entries[group]["name"] if backup else "Administrators"
+        taken = next((e for e in reversed(events) if e["action"] in ("take","release")),None)
+        t["taken"] = taken["person"] if taken and taken["action"] == "take" and entries[str(taken["person"])]["active"] else None
+        t["taken_name"] = entries[str(t["taken"])]["name"] if t["taken"] else None
+        t["postponed"] = {}
+        for e in events:
+            if e["action"] == "later":
+                t["postponed"][str(e["person"])] = e["until"]
+    handover.apply(tasks,handover.read(db,tenant),entries,linked,backup)
+
+
+def waiting(db, user):
+    """Tasks this person may see, their own first. Whoever keeps the records also sees those of others.
+    Then the person, and the names of the parts that could not be read: the list says nothing about those."""
+    tasks, entries, today, missing = found(db,user.tenant,user)
+    deliver(db,user.tenant,tasks,entries,today)
+    me = people.person_of(db,user)
+    mine, keeps, rights = str(me["id"]) if me else None, manager(user), Rights(db,user)
+    result = []
+    for t in tasks:
+        # An editor does not get what can only be done on a page for administrators, or with a price in sight.
+        boss = keeps and (full(user) or not t.get("full"))
+        own = mine in t["people"] or t["admins"] and boss
+        asked = mine in t["offered"] and not own
+        own = own or asked
+        if not own and not boss:
+            continue
+        until = t["postponed"].get(mine)
+        given = t["passed"] if t["passed"] and t["passed"]["by"] == mine else None
+        if given:
+            until = max(until or today,given["until"])
+        shared = len(t["people"]) > 1 or t["admins"]
+        result.append({k:v for k,v in t.items() if k not in ("people","admins","postponed","party","administrators","weight","offered","full")} |
+                      ({} if full(user) or "cards" not in t else dict(cards=[c | dict(values=[v for v in c.get("values",[]) if v["attribute"] not in dots.PRIVATE]) for c in t["cards"]])) |
+                      dict(mine=bool(own),keeps=keeps or t["kind"] in ("approve","review") and bool(rights.article(t["article"])),shared=shared,you_took=bool(mine) and str(t["taken"]) == mine,services=t["weight"],
+                           later=until if until and until > today else None,offer=t["offer"] if asked else None,passed=given))
+    # Something that does not work comes before everything that can wait.
+    result.sort(key=lambda t:(t.get("priority") not in ("High","Normal"),not t["overdue"],-t.get("urgent",0),-t["services"],t["since"] or today,t["title"].casefold(),t["key"]))
+    return result, me, missing
+
+
+class Event(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(min_length=1,max_length=300)
+    version: str = Field(min_length=1,max_length=100)
+    action: Literal["later","take","release","agree"]
+    until: date | None = None
+
+
+class Correct(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    article: UUID
+    revision: int = Field(gt=0)
+    review_on: date | None = None
+
+
+def register_tasks(app, identity, connect):
+    from core.articles import Article, directory, record, scopes
+
+    def administrator(user=Depends(identity)):
+        if not manager(user):
+            raise HTTPException(403,"Administrator required")
+        return user
+
+    @app.get("/tasks.js")
+    def script(user=Depends(identity)):
+        return FileResponse("tasks.js",media_type="text/javascript")
+
+    @app.get("/tasks")
+    def show(user=Depends(identity)):
+        with connect() as db:
+            tasks, me, missing = waiting(db,user)
+            return dict(tasks=tasks,missing=missing,person=me and me["name"],manager=manager(user),can_write=role(user) != "reader",
+                        fallback=fallback(db,user.tenant),lately=cards.lately(db,user.tenant) if manager(user) else [])
+
+    @app.post("/tasks")
+    def act(e:Event,user=Depends(identity)):
+        with connect() as db:
+            people.lock(db,user.tenant)
+            tasks, me, missing = waiting(db,user)
+            if not me:
+                raise HTTPException(409,"Your sign-in is not connected to a user record yet. An administrator does this on the People page.")
+            t = next((t for t in tasks if t["key"] == e.key and t["mine"]),None)
+            if not t and missing:
+                raise HTTPException(409,"Not everything could be read just now, so this task may still be open. Try again later. Missing: "+", ".join(missing)+".")
+            if not t or t["version"] != e.version:
+                raise HTTPException(409,"This task changed or is already done. The list shows the current state.")
+            today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
+            if (e.action == "later") != bool(e.until) or e.until and not today < e.until <= today+timedelta(days=366):
+                raise HTTPException(422,"Choose a date within the next year.")
+            if e.action == "agree" and (t["kind"] != "review" or t["expired"]):
+                raise HTTPException(422,"Only a due article can be confirmed.")
+            if e.action == "take" and t["taken"] and not t["you_took"]:
+                raise HTTPException(409,t["taken_name"]+" already works on this.")
+            if e.action == "release" and not t["taken"]:
+                raise HTTPException(409,"Nobody works on this.")
+            db.execute("""INSERT INTO task_event(tenant,task,version,action,until,person,actor)
+                          VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                       (user.tenant,e.key,e.version,e.action,e.until,me["id"],user.subject))
+        return {"saved":True}
+
+    @app.post("/tasks/still-correct")
+    def correct(c:Correct,user=Depends(identity)):
+        """Confirm exactly the revision that was shown. The text stays the same, the next date is set."""
+        with connect() as db:
+            if not manager(user) and not Rights(db,user).article(c.article):
+                raise HTTPException(403,"Whoever keeps this article, an editor or an administrator confirms it.")
+            row = db.execute("""SELECT *,CURRENT_DATE AS today FROM knowledge_revision WHERE tenant=%s AND article=%s
+                                ORDER BY revision DESC LIMIT 1""",(user.tenant,c.article)).fetchone()
+            follows = scopes(db,user.tenant).get(str(row["scope"])) if row and row["scope"] else None
+        if not row or row["revision"] != c.revision or row["status"] != "published":
+            raise HTTPException(409,"The article changed. Read the current version first.")
+        if not row["cadence"] and (not c.review_on or c.review_on <= row["today"]):
+            raise HTTPException(422,"Choose the next review date.")
+        fields = {k:row[k] for k in ("article","revision","title","markdown","links","decision_id","scope","cadence","expires")}
+        return record(user,Article(**fields,status="published",note="Checked, still correct",
+                                   steward=str(follows["effective"]) if follows else row["steward"],
+                                   review_on=c.review_on),connect)

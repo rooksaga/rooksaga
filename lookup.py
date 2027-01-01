@@ -13,10 +13,10 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import clock
+from core import clock
 import owned
 from catalogue import called, chosen, fold, made
-from rights import manager
+from core.rights import manager
 
 STATUS = {"full":"All updates","security":"Security updates only","ended":"No more updates"}
 NOTHING = {"not found":"Nothing reliable was found.","ask a person":"The maker does not want programs to read the page. Please open it yourself."}
@@ -165,7 +165,7 @@ class Found(BaseModel):
 
 
 def answer(connect, c, key, f):
-    from proposals import actor
+    from core.proposals import actor
     with connect() as db:
         lock(db,c.tenant)
         row = read(db,c.tenant).get(str(key))
@@ -254,7 +254,7 @@ def register_lookup(app, identity, connect):
 
     @app.get("/lookups")
     def show(user=Depends(administrator)):
-        from callers import active_agents, allowed
+        from core.callers import active_agents, allowed
         with connect() as db:
             rows, missing = for_people(db,user.tenant)
             helpers = any("maintain" == allowed(db,user.tenant,a) for a in active_agents(db,user.tenant))

@@ -11,12 +11,12 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from appstate import current
-from rights import manager
-from inventory import snapshot
-import textmodel
-from texts import MOST, PICTURE, marks, named, targets, words
-from usage import Meter
+from core.appstate import current
+from core.rights import manager
+from core.inventory import snapshot
+from core import textmodel
+from core.texts import MOST, PICTURE, marks, named, targets, words
+from core.usage import Meter
 
 APP = "article-links"   # Its own switch, so that the settings of the provider stay as they are.
 OFFERED, TEXT = 200, 12000

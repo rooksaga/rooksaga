@@ -10,8 +10,8 @@ import re
 import httpx
 from psycopg.types.json import Jsonb
 
-from appstate import current, having
-from live import SURE, about, machine, pick
+from core.appstate import current, having
+from core.live import SURE, about, machine, pick
 
 log = logging.getLogger("rooksaga.containers")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -113,7 +113,7 @@ def split(db, tenant):
 
 def machines(state, names, provider):
     """Name of a machine to its CI. A name that fits several CIs, or none, stays out."""
-    from reconcile import signals
+    from core.reconcile import signals
     wants, found = {k:dict(about(state,provider,"",k),records=[]) for k in state["item"] if machine(state,k)}, {}
     # Each name by itself: a machine that was renamed reports under both for a while. What it is called now comes before an earlier name.
     for n in names:

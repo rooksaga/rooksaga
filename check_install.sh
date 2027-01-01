@@ -70,8 +70,8 @@ code=$(dc logs --no-log-prefix app | sed -n 's/.*enter this code: //p' | tail -1
 [ "$(status -H "Host: rooksaga.example.org" "$at/setup/backup")" = 200 ] && ! grep -q "<form" "$work/page" || fail "it asks for the key on an address that is not encrypted"
 [ "$(opens AAAA-AAAA-AAAA)" = 403 ] || fail "a wrong code opens the restore"
 [ "$(sends --data-binary '{"ticket":"no","key":""}' "$at/setup/backup")" = 422 ] || fail "it takes something that is no backup"
-dc run --rm --no-deps -T app python -c 'import rescue; print(*rescue.new_key())' > "$work/keys"
-read -r key public < "$work/keys"; wrong=$(dc run --rm --no-deps -T app python -c 'import rescue; print(rescue.new_key()[0])')
+dc run --rm --no-deps -T app python -c 'from core import rescue; print(*rescue.new_key())' > "$work/keys"
+read -r key public < "$work/keys"; wrong=$(dc run --rm --no-deps -T app python -c 'from core import rescue; print(rescue.new_key()[0])')
 # The backup from before, with the settings of an access provider, encrypted for this key.
 python3 - "$work/open.tar.gz" "$work/with.tar" <<'P'
 import io, json, sys, tarfile
@@ -106,14 +106,14 @@ dc down >/dev/null 2>&1; up; signs "after a new start"; ended "it is in use"
 # and the chosen sign-in stays, although the backup brings another one and a main key of its own.
 dc down -v >/dev/null 2>&1; up
 runs() { docker compose -p rooksaga-install -f "$work/compose.yaml" exec -T app "$@"; }
-runs python -c 'import settings; settings.fill(); settings.choose(dict(ISSUER="https://login.example.org/o/new/",ORIGIN="https://club.example.org",CLIENT_ID="chosen",CLIENT_SECRET="chosen-and-never-used",ADMIN_GROUP="board"))' </dev/null
+runs python -c 'from core import settings; settings.fill(); settings.choose(dict(ISSUER="https://login.example.org/o/new/",ORIGIN="https://club.example.org",CLIENT_ID="chosen",CLIENT_SECRET="chosen-and-never-used",ADMIN_GROUP="board"))' </dev/null
 again() { dc restart app >/dev/null 2>&1; for _ in $(seq 40); do curl --max-time 3 -fsS "$at/ready" >/dev/null 2>&1 && return; sleep 1; done; fail "it does not come back"; }
 again; signs "after it was chosen"; [ "$(helper)" = "running 0" ] || fail "the chosen sign-in counts as use"
 runs sh -c 'cat > /var/lib/rooksaga-handover/backup' < "$work/new.tar.age"
-printf '%s' "$key" | runs python -c 'import sys,settings,bring_back; settings.fill(); print(bring_back.ask(dict(restore=True,key=sys.stdin.read(),own=bool(settings.chosen())),None))' > "$work/log"
+printf '%s' "$key" | runs python -c 'import sys; from core import settings,bring_back; settings.fill(); print(bring_back.ask(dict(restore=True,key=sys.stdin.read(),own=bool(settings.chosen())),None))' > "$work/log"
 grep -q "'done'" "$work/log" || { cat "$work/log"; fail "the backup does not come back beside a chosen sign-in"; }
 again; signs "that was chosen"; [ "$(places)" = "$had" ] || fail "something is missing after the restore beside a chosen sign-in"
-[ "$(runs python -c 'import settings; c=settings.chosen(); print(c["OIDC_CLIENT_ID"],c["OIDC_CLIENT_SECRET"])' </dev/null)" = "chosen chosen-and-never-used" ] || fail "the backup replaced the chosen sign-in"
+[ "$(runs python -c 'from core import settings; c=settings.chosen(); print(c["OIDC_CLIENT_ID"],c["OIDC_CLIENT_SECRET"])' </dev/null)" = "chosen chosen-and-never-used" ] || fail "the backup replaced the chosen sign-in"
 ended "a backup came back"
 # As a program such as Ansible installs it: the sign-in stands in .env, and an administrator chooses the backup in the browser.
 # The sign-in of the new installation stays, although the backup brings another one.

@@ -12,7 +12,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("helper","reviewer"))}))
 from api import app
 from apps.kit import digest
-from wiring import plain_name
+from core.wiring import plain_name
 
 client = TestClient(app)
 

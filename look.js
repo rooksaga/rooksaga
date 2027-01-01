@@ -209,7 +209,7 @@ function meaning(parent,term){
  add(add(parent,'p'),'strong','Example').after(' '+term.example)
  if(term.also.length)add(parent,'small','Also called '+term.also.join(', '))
 }
-// What a connection means between these two, in plain words, and what happens if one fails. The same sentences as in words.py.
+// What a connection means between these two, in plain words, and what happens if one fails. The same sentences as in core/words.py.
 function inWords(parent,label,a,b,names=''){
  const said=WORDS.links[label];if(!said)return
  const told={a,b,names},fill=text=>text.replace(/\{(a|b|names)\}/g,(_,k)=>told[k])

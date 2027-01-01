@@ -116,7 +116,7 @@ assert names(robin["look_after"])[0] == "Gallery guide" and robin["look_after"][
 post("/collections",dict(source="Star party list",batch="spring",rows=[dict(service_id="1",name="Dome light"),dict(service_id="2",name="Heater")]))
 rows = page("chair")["sources"]["rows"]
 assert [(r["type"],r.get("name"),r["records"]) for r in rows] == [("import","Star party list",2),("hand",None,5)]
-import findings
+from core import findings
 def fake(db, user, state):
     return [dict(provider="proxmox",connection="club",run=dict(finished_at=now,outcome="complete",problem="",missed=0),findings=[],missing=[])]
 with patch.object(findings,"sources",fake):

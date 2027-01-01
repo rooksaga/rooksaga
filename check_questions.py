@@ -103,7 +103,7 @@ assert backup(water) == "yes" and seen()["useful"] == []
 graph = [e for e in call("GET","/graph")["edges"] if e["relation"] in ("accountable for","supports")]; assert "Sam" not in json.dumps(graph) and {e["source"] for e in graph} == {"directory:"+robin}
 # Time passes: a saved answer is asked again, "not known" is not.
 with connect() as db:
-    rows = questions.read(db,tenant); from inventory import resolve, snapshot
+    rows = questions.read(db,tenant); from core.inventory import resolve, snapshot
     now = snapshot(db,tenant); resolve(now); finder, _ = questions.finder_for(db,tenant,now)
     from datetime import datetime, timedelta, timezone
     later = questions.missing(now,rows,finder,datetime.now(timezone.utc)+timedelta(days=400))

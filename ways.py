@@ -54,7 +54,7 @@ def words(key, what=""):
 
 def balance(db, tenant, agent):
     """How the latest proposals of an agent were decided, for the person who judges whether it helps."""
-    from proposals import actor, own
+    from core.proposals import actor, own
     said = [r["status"] for r in own(db,tenant,actor(agent),None)]
     yes, no = sum(s.startswith("accepted") for s in said), said.count("rejected")
     return dict(accepted=yes,rejected=no,waiting=len(said)-yes-no)

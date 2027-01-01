@@ -2,7 +2,7 @@
 from importlib import import_module
 from pathlib import Path
 
-from attributes import icon_problems, problems
+from core.attributes import icon_problems, problems
 
 # An app is a folder here with a manifest. order in it says where the app stands among the others.
 PACKAGES = sorted((import_module(__name__+"."+path.parent.name) for path in Path(__file__).parent.glob("*/manifest.json")),

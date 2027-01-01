@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from veil import hide, people
+from core.veil import hide, people
 
 KEY = "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9v"
 GONE = ("Hunter2","vega","Vega","Lyra","lyra",KEY,"203.0.113.9","2001:db8","02:00:00","4512345678","Letter","comets")

@@ -10,10 +10,9 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:nobody", APP_STORE
                   ACCOUNTS=json.dumps({"guide":dict(tenant=tenant,token=token,role="administrator"),
                                        "visitor":dict(tenant=tenant,token=token,role="reader"),
                                        "guest":dict(tenant="other-"+tenant,token=token,role="administrator")}))
-import extensions
-import impact
+from core import extensions, impact
 from api import app, connect
-import inventory
+from core import inventory
 client = TestClient(app)
 client.auth = ("guide",token)
 
@@ -85,7 +84,7 @@ now = {r["item"]:r["stops"] for l in client.get("/inventory/landscape").json()["
 if "restart" in extensions.features():
     r = client.get("/restart/"+box).json(); assert r["services"] == [] and r["now"]["verdict"] == "yes" and "planned and not in use yet" in r["later"] and "Star album" in r["later"], r
     r = client.get("/restart/"+host).json(); assert {s["name"] for s in r["services"]} == {"Star album","Booking"} and r["later"] == "Planned, not in use yet: Star notes.", r
-import hours, planned
+from core import hours, planned
 from datetime import datetime, timedelta, timezone
 with connect() as db:
     state = inventory.snapshot(db,tenant); inventory.resolve(state); who = planned.told(db,tenant,state)
@@ -135,7 +134,7 @@ where = {r["name"]:l["name"] for l in every for r in l["rows"]}; assert where["G
 assert all(r["stops"] == len(ask(r["item"])["affected"]) for r in boxes.values()) and boxes["Rack host"]["stops"] == 3 and not boxes["Rack host"].get("outages")
 around(host,"sideways",422); around("unknown","needs",404)
 # Where people open something stands with the application, written the way people know it. What no tool sees any more is left out.
-import dots
+from core import dots
 opens = dots.opened(dict(item={"a":dict(fields=dict(web_addresses="b.example.org, xn--mne-ula.example.org")),"b":dict(fields={})}),
                     {"a":[dict(attribute="web_addresses",value=v,state=s) for v,s in (("b.example.org","seen"),("a.example.org","seen"),("old.example.org","unseen"))]+[dict(attribute="domains",value="c.example.org",state="seen")]})
 assert opens == {"a":["a.example.org","b.example.org","måne.example.org"]}, opens

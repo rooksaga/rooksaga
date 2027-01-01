@@ -3,10 +3,12 @@ import json
 import os
 from functools import partial
 from fastapi.responses import JSONResponse
-import settings
+from core import settings
 # Before anything else reads one of them.
 settings.fill()
-import vault
+from core import (
+    dots, duties, extensions, groups, impact, inside, inventory, live, locations, people, planned, proposals, redundancy, runs,
+    schedule, several, still, tasks, vault, written)
 import advice
 import amend
 import applications
@@ -16,69 +18,50 @@ import ci_page
 import components
 import containers
 import copied
-import dots
 import doubles
-import duties
 import ends
 import entitled
-import extensions
 import feedback
-import groups
-import impact
 import incidents
-import inside
-import inventory
 import known_accounts
 import leaving
 import lessons
-import live
-import locations
 import lookup
 import mayuse
 import nightly
 import offerings
 import own_report
 import owned
-import people
-import planned
-import proposals
 import public_names
 import quality
 import questions
-import redundancy
-import runs
-import schedule
-import several
 import signins
-import still
 import subscribed
-import tasks
 import together
 import used
 import versions
-import written
-from auth import install_auth
-from rights import role
-from emergency import PAGE as EMERGENCY
-from local_accounts import LOGIN
-from first_page import FRESH, SETUP, WHO, register_first_page
-from first_provider import PROVIDER
-from sessions import register_sessions
-from refused import register_refused
-from policy import POLICY
-from sign_in_check import register_check
-from integrations import register
-from inventory import register_inventory
+from core.auth import install_auth
+from core.rights import role
+from core.emergency import PAGE as EMERGENCY
+from core.local_accounts import LOGIN
+from core.first_page import FRESH, SETUP, WHO, register_first_page
+from core.first_provider import PROVIDER
+from core.sessions import register_sessions
+from core.refused import register_refused
+from core.policy import POLICY
+from core.sign_in_check import register_check
+from core.integrations import register
+from core.inventory import register_inventory
 from ci_page import register_ci_page
-from impact import register_impact
-from attributes import register_attributes
-from findings import register_findings
-from wiring import register_wiring
-from live import register_live
+from core.impact import register_impact
+from core.attributes import register_attributes
+from core.findings import register_findings
+from core.wiring import register_wiring
+from core.live import register_live
 from starter import register_starter
-from autopilot import register_autopilot
-from reading import register_reading
-from offers import register_offers
+from core.autopilot import register_autopilot
+from core.reading import register_reading
+from core.offers import register_offers
 from questions import register_questions
 from backups import register_backups
 from offerings import register_offerings
@@ -87,15 +70,15 @@ from leaving import register_leaving
 from used import register_used
 from ends import register_ends
 from advice import register_advice
-from cards import register_cards
-from rescue import register_rescue
+from core.cards import register_cards
+from core.rescue import register_rescue
 from nightly import register_nightly
 from applications import register_applications
 from public_names import register_public_names
 from catalogue import register_catalogue
-from handover import register_handover
-from assign import register_assign
-from duties import register_duties
+from core.handover import register_handover
+from core.assign import register_assign
+from core.duties import register_duties
 from doubles import register_doubles
 from ranks import register_ranks
 from logs import register_logs
@@ -108,48 +91,48 @@ from incidents import register_incidents
 from entitled import register_entitled
 from known_accounts import register_accounts
 from subscribed import register_subscribed
-from people import register_people
-from reconcile import collisions
-from tasks import register_tasks
+from core.people import register_people
+from core.reconcile import collisions
+from core.tasks import register_tasks
 from overview import register_overview
 from look import register_look
 from mypage import register_mypage
-from words import register_words
+from core.words import register_words
 from find import register_find
-from dots import register_dots
-from parts import register_parts
+from core.dots import register_dots
+from core.parts import register_parts
 from own_report import register_own_report
 from talk import register_talk
 from purpose import register_purpose
-from planned import register_planned
-from redundancy import register_redundancy
-from door import register_door
+from core.planned import register_planned
+from core.redundancy import register_redundancy
+from core.door import register_door
 from personal import register_personal
 from connecting import OPEN, register_connecting
 from interview import register_interview
 from quality import register_quality
-from proposals import register_proposals
+from core.proposals import register_proposals
 from feedback import register_feedback
 from owned import register_owned
-from libraries import register_libraries
+from core.libraries import register_libraries
 from components import register_components
 from installed import register_installed
 from agents import register_agents
 from mcp_server import PATH as MCP, lifespan, register_mcp
-from schedule import register_schedule, worker
-from articles import register_articles
-from usage import register_usage
-from textmodel import BudgetExhausted
-from shared_graph import protected, register_graph
+from core.schedule import register_schedule, worker
+from core.articles import register_articles
+from core.usage import register_usage
+from core.textmodel import BudgetExhausted
+from core.shared_graph import protected, register_graph
 
 import psycopg
-from clock import Zone, connect
+from core.clock import Zone, connect
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from evidence import required
+from core.evidence import required
 
 # The generated API pages would answer without a sign-in.
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan(connect, worker(connect)))

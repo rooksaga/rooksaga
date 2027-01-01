@@ -19,7 +19,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 from api import app, connect
 from apps import zohomail
-import dots
+from core import dots
 import subscribed
 
 client, asked, lines = TestClient(app), [], []

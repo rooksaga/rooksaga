@@ -15,15 +15,21 @@ HERE = Path(__file__).parent
 LIST = HERE/"borders.json"
 # What an app may use from its own folder of apps, beside its own files.
 SHARED = ("kit","saved","web")
+FOLDERS = ("core","apps","features")
 # What everybody may ask and what asks nobody but each other. Whatever stands here can never be part of a circle.
-BOTTOM = {"apps.kit","attributes","clock","rights","vault","week"}
+BOTTOM = {"apps.kit","core","core.attributes","core.clock","core.rights","core.vault","core.week"}
+
+
+def commands(root=HERE):
+    """What a person types or a container starts, such as "python migrate.py". The work is done in the core, in the file with the same name."""
+    return {p.stem for p in root.glob("*.py") if f'runpy.run_module("core.{p.stem}",' in p.read_text(encoding="utf-8")}
 
 
 def files(root=HERE):
     """Every file of the program by its name for an import. No test, no check, and not the model, which stands alone."""
-    found = {}
-    for path in [*root.glob("*.py"),*root.glob("apps/**/*.py"),*root.glob("features/**/*.py")]:
-        if path.name.startswith(("test_","check")):
+    found, starts = {}, commands(root)
+    for path in [*root.glob("*.py"),*(p for folder in FOLDERS for p in root.glob(folder+"/**/*.py"))]:
+        if path.name.startswith(("test_","check")) or path.parent == root and path.stem in starts:
             continue
         parts = path.relative_to(root).with_suffix("").parts
         found[".".join(parts[:-1] if parts[-1] == "__init__" else parts)] = path
@@ -42,6 +48,11 @@ def imported(name, path, tree):
             base = ".".join([*package[:len(package)-node.level+1],*filter(None,[node.module])]) if node.level else node.module
             for each in node.names:
                 yield base+"."+each.name, id(node) in top
+
+
+def called(word, known):
+    """The name of the file that api.py calls so, in the core or beside it."""
+    return "core."+word if "core."+word in known else word
 
 
 def nearest(name, known):
@@ -74,8 +85,9 @@ def circle(needs):
     return most if most > 1 else 0
 
 
-def measure(core, root=HERE):
+def measure(root=HERE):
     known = files(root)
+    core = [n for n in known if n.startswith("core.")]
     apps = {p.parent.name for p in root.glob("apps/*/manifest.json")}
     needs, hidden, says = {}, 0, {}
     for name,path in known.items():
@@ -89,10 +101,10 @@ def measure(core, root=HERE):
             words = {n.value for n in ast.walk(tree) if isinstance(n,ast.Constant) and isinstance(n.value,str)}
             says[name] = apps & (words | {o.split(".")[1] for o in needs[name] if o.startswith("apps.")})
     part = lambda n:n.split(".")[1] if "." in n else ""
-    loose = {n for n in known if "." not in n and n not in ("apps","features")}
+    loose = {n for n in known if "." not in n and n not in FOLDERS}
     return dict(
-        loose=sorted(loose-set(core)),
-        core_needs={n:sorted(o for o in needs[n] if o in loose-set(core)) for n in sorted(core) if n in known},
+        loose=sorted(loose),
+        core_needs={n:sorted(o for o in needs[n] if o in loose) for n in sorted(core)},
         names_app={n:sorted(v) for n,v in sorted(says.items())},
         app_takes={n:sorted(o for o in needs[n] if not o.startswith("apps") ) for n in sorted(known) if n.startswith("apps.") and part(n) != "kit"},
         names_feature={n:sorted({part(o) for o in needs[n] if o.startswith("features.") and part(o) != part(n)}) for n in sorted(known)},
@@ -141,7 +153,7 @@ def done(now, old):
 class Borders(unittest.TestCase):
     def setUp(self):
         self.old = said()
-        self.now = tidy(measure(self.old["core"]))
+        self.now = tidy(measure())
 
     def test_nothing_new_crosses_a_border(self):
         if wrong := grown(self.now,self.old,declared()):
@@ -161,7 +173,7 @@ class Borders(unittest.TestCase):
         known, kinds = files(), suggestion_kinds()
         self.assertGreater(len(kinds),4)
         for name in ("proposals","tasks","duties","editing"):
-            said = {n.value for n in ast.walk(ast.parse(known[name].read_text(encoding="utf-8"))) if isinstance(n,ast.Constant) and isinstance(n.value,str)}
+            said = {n.value for n in ast.walk(ast.parse(known["core."+name].read_text(encoding="utf-8"))) if isinstance(n,ast.Constant) and isinstance(n.value,str)}
             self.assertEqual(sorted(said & kinds),[],f"{name}.py names a kind of suggestion. The kind says itself what belongs to it.")
 
     def test_every_folder_arrives_in_the_image(self):
@@ -173,8 +185,14 @@ class Borders(unittest.TestCase):
             for file in (f.relative_to(HERE) for f in program.parent.iterdir() if f.is_file()):
                 self.assertTrue(any(file.match(kind) for kind in allowed),f"{file} never reaches the image. Add its kind to .dockerignore.")
 
-    def test_every_file_of_the_core_is_there(self):
-        self.assertEqual([n for n in self.old["core"] if n not in files()],[])
+    def test_a_command_only_starts_the_core(self):
+        """A file beside the core with the name of one inside would be loaded a second time, with lists and locks of its own."""
+        inside, starts = {p.stem for p in HERE.glob("core/*.py")}, commands()
+        self.assertGreater(len(starts),5)
+        self.assertEqual(sorted(p.name for p in HERE.glob("*.py") if p.stem in inside-starts),[],"Take another name, or start it with runpy.")
+        for path in {*HERE.glob("*.py"),*files().values()}:
+            used = {target.split(".")[0] for target,_ in imported("",path,ast.parse(path.read_text(encoding="utf-8")))}
+            self.assertEqual(sorted(used & inside),[],f"{path.name} asks for these beside the core. They are in it: from core import …")
 
 
 def suggestion_kinds(root=HERE):
@@ -183,7 +201,7 @@ def suggestion_kinds(root=HERE):
     for loop in ast.walk(ast.parse(known["api"].read_text(encoding="utf-8"))):
         if isinstance(loop,ast.For) and any(getattr(n,"attr","") == "bring" and getattr(n.value,"id","") == "proposals" for n in ast.walk(loop)):
             for module in loop.iter.elts:
-                for line in ast.parse(known[module.id].read_text(encoding="utf-8")).body:
+                for line in ast.parse(known[called(module.id,known)].read_text(encoding="utf-8")).body:
                     if isinstance(line,ast.Assign):
                         names, values = line.targets[0], line.value
                         pairs = zip(names.elts,values.elts) if isinstance(names,ast.Tuple) else [(names,values)]
@@ -205,7 +223,7 @@ def server_kinds(root=HERE):
     said = lambda node:{node.value} if isinstance(node,ast.Constant) and isinstance(node.value,str) else set()
     own = lambda tree:{kind for f in ast.walk(tree) if isinstance(f,ast.FunctionDef) and f.name == "waiting"
                        for n in ast.walk(f) if isinstance(n,ast.keyword) and n.arg == "kind" for kind in said(n.value)}
-    for node in ast.walk(trees["tasks"]):
+    for node in ast.walk(trees["core.tasks"]):
         if isinstance(node,ast.Call) and getattr(node.func,"id","") == "task" and len(node.args) > 2:
             kinds |= said(node.args[2])
     for node in ast.walk(trees["api"]):
@@ -226,7 +244,7 @@ class Timed(unittest.TestCase):
     """What goes on by itself is brought to the schedule by api.py, and none of it is forgotten."""
     def test_every_part_with_a_tick_is_brought_once(self):
         known = files()
-        having = sorted(name for name,path in known.items() if "." not in name
+        having = sorted(name.removeprefix("core.") for name,path in known.items() if "." not in name.removeprefix("core.")
                         and any(isinstance(n,ast.FunctionDef) and n.name == "tick" for n in ast.parse(path.read_text(encoding="utf-8")).body))
         self.assertGreater(len(having),10)
         self.assertEqual(sorted(brought("schedule")),having,"Each part with a tick needs its line with schedule.bring in api.py, and only one.")
@@ -248,7 +266,7 @@ def places(text):
 class Places(unittest.TestCase):
     """Where the core asks others for something, api.py names who answers. A place that nobody fills would be silent."""
     def setUp(self):
-        self.asked = {f"{name}.{place}" for name,path in files().items() if "." not in name for place in places(path.read_text(encoding="utf-8"))}
+        self.asked = {f"{name.removeprefix('core.')}.{place}" for name,path in files().items() if name.startswith("core.") for place in places(path.read_text(encoding="utf-8"))}
 
     def test_every_place_has_an_answer(self):
         rows = [row for node in ast.walk(ast.parse((HERE/"api.py").read_text(encoding="utf-8")))
@@ -258,8 +276,9 @@ class Places(unittest.TestCase):
         self.assertEqual(sorted(answered),sorted(self.asked),"Each place needs one line with its answers in the table of api.py.")
 
     def test_no_place_takes_a_name_that_the_file_has_already(self):
+        known = files()
         for file,place in (p.split(".") for p in self.asked):
-            made = [n for node in ast.parse(files()[file].read_text(encoding="utf-8")).body for t in (node.targets if isinstance(node,ast.Assign) else ())
+            made = [n for node in ast.parse(known["core."+file].read_text(encoding="utf-8")).body for t in (node.targets if isinstance(node,ast.Assign) else ())
                     for n in ast.walk(t) if isinstance(n,ast.Name) and n.id == place]
             self.assertEqual(len(made),1,f"{file}.{place} is given twice.")
 
@@ -290,7 +309,7 @@ class Tasks(unittest.TestCase):
 
 class Rules(unittest.TestCase):
     """The same rules on a small invented program, so that a mistake in this file is seen too."""
-    START = {"apps/dome/manifest.json":"{}","apps/dome/__init__.py":"","apps/__init__.py":"","apps/kit.py":"","stars.py":""}
+    START = {"apps/dome/manifest.json":"{}","apps/dome/__init__.py":"","apps/__init__.py":"","apps/kit.py":"","core/__init__.py":"","core/stars.py":""}
 
     def small(self, text):
         folder = tempfile.TemporaryDirectory()
@@ -301,17 +320,17 @@ class Rules(unittest.TestCase):
             path.write_text(body,encoding="utf-8")
         return Path(folder.name)
 
-    def found(self, text, core=("stars",)):
-        old, root = tidy(measure(core,self.small({}))), self.small(text)
-        return grown(tidy(measure(core,root)),old,declared(root))
+    def found(self, text):
+        old, root = tidy(measure(self.small({}))), self.small(text)
+        return grown(tidy(measure(root)),old,declared(root))
 
     def test_each_border(self):
         self.assertEqual(self.found({}),[])
-        for says,text in {"“moon”. The core":{"moon.py":"","stars.py":"import moon"},
-                          "“dome”. Nobody":{"stars.py":"KEY = 'dome'"},
-                          "stars now has “dome”":{"stars.py":"def f():\n    from apps import dome"},
-                          "An app takes":{"apps/dome/__init__.py":"import stars"},
-                          "Only features may":{"stars.py":"from features import comet","features/comet/__init__.py":""},
+        for says,text in {"“moon”. The core":{"moon.py":"","core/stars.py":"import moon"},
+                          "“dome”. Nobody":{"core/stars.py":"KEY = 'dome'"},
+                          "stars now has “dome”":{"core/stars.py":"def f():\n    from apps import dome"},
+                          "An app takes":{"apps/dome/__init__.py":"from core import stars"},
+                          "Only features may":{"core/stars.py":"from features import comet","features/comet/__init__.py":""},
                           "moon.py is new":{"moon.py":""}}.items():
             with self.subTest(says):
                 self.assertTrue(any(says in p for p in self.found(text)),self.found(text))
@@ -328,11 +347,11 @@ class Rules(unittest.TestCase):
 
 def write():
     old = said()
-    now = tidy(measure(old["core"]))
+    now = tidy(measure())
     if wrong := grown(now,old,declared()):
         sys.exit("\n".join(["Nothing was written.",*wrong]))
     now.pop("names_feature")
-    lines = json.dumps(dict(core=sorted(old["core"]),**now),indent=1,ensure_ascii=False)
+    lines = json.dumps(now,indent=1,ensure_ascii=False)
     LIST.write_text(lines+"\n",encoding="utf-8")
 
 
@@ -340,7 +359,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["write"]:
         write()
     if sys.argv[1:] in ([],["write"]):
-        now = tidy(measure(said()["core"]))
+        now = tidy(measure())
         for what,number in (("Files of the program",len(files())),("in the largest circle",now["circle"]),("beside the core, not in a folder yet",len(now["loose"])),
                             ("places where the core needs a feature",sum(map(len,now["core_needs"].values()))),("places outside of apps/ that name an app",sum(map(len,now["names_app"].values()))),
                             ("things an app takes from the core past the kit",sum(map(len,now["app_takes"].values()))),("imports hidden inside of a function",now["hidden"])):

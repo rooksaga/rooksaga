@@ -26,12 +26,8 @@ from fastapi.testclient import TestClient
 log = io.StringIO()
 with redirect_stdout(log):
     from api import app, connect
-import bring_back
-import first_page
-import first_provider
-import people
-import settings
-from auth import install_auth
+from core import bring_back, first_page, first_provider, people, settings
+from core.auth import install_auth
 
 ISSUER, SAFE, H = "https://login.example.org/application/o/club/", "https://club.example.org", {"X-Rooksaga":"1"}
 SECRET, OTHER, PASSWORD = "s3cret-of-the-club", "another-s3cret", "seven quiet beehives"
@@ -137,7 +133,7 @@ with patch.object(httpx.AsyncClient,"send",respond), again:
     env = dict(os.environ)
     for name in ("AUTH_PLUGIN","APP_STORE_ADMIN",*(n for n in env if n.startswith("OIDC_"))): os.environ.pop(name,None)
     settings.GIVEN.clear(); settings.fill(); assert os.environ["AUTH_PLUGIN"] == "oidc" and os.environ["OIDC_TENANT"] == tenant
-    from first_page import register_first_page
+    from core.first_page import register_first_page
     said = io.StringIO()
     with redirect_stdout(said):
         later = FastAPI(); identity = install_auth(later,connect); page = register_first_page(later,identity,connect)

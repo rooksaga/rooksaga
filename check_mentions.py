@@ -10,7 +10,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=n if n != "guide" else "administrator") for n in ("guide","reader")}))
 import mentions
-import texts
+from core import texts
 from api import app, connect
 
 client = TestClient(app)
@@ -73,7 +73,7 @@ title, text = "Cleaning day","Wipe the big mirror with care. Take the path behin
 call("POST","/knowledge/links/ask",dict(title=title,markdown=text),409)      # No provider, but names still work.
 real = mentions.current
 on = lambda db,t,key: dict(enabled=True,revision=7,settings={"model":"club/birds"}) if key == "openrouter" else real(db,t,key)
-with patch("mentions.current",on), patch("textmodel.current",on), patch("apps.openrouter.ready",return_value=True), patch("apps.openrouter.generate") as ai:
+with patch("mentions.current",on), patch("core.textmodel.current",on), patch("apps.openrouter.ready",return_value=True), patch("apps.openrouter.generate") as ai:
     draft = dict(title=title,markdown=text)
     seen = call("POST","/knowledge/links/ask",draft); assert not ai.called and seen["model"] == "club/birds"
     listed = seen["prompt"].split("List:\n")[1].split("\n\nTitle:")[0].split("\n"); number = {l.split(". ",1)[1].rsplit(" (",1)[0]:int(l.split(".")[0]) for l in listed}

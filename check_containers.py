@@ -16,7 +16,7 @@ folder = tempfile.TemporaryDirectory()
 os.environ.update(LOKI_PRIVATE_DIR=folder.name,AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
 import containers
-import dots
+from core import dots
 import starter
 from api import app, connect
 
@@ -166,7 +166,7 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     # A program that is not on the list: a person can ask the model. It gets the name of the program and nothing about this place.
     ask, book = lambda r,code=200,by="guide":call("POST","/inventory/applications/typical",dict(machine=r["machine"],software=r["software"]),code,by), by()["starbook"]
     assert book["typical"] is None and not book["private"] and show()["ai"] is None and "No language model" in ask(book,409)["detail"]
-    import textmodel
+    from core import textmodel
     from apps import openrouter
     sent, script, current = [], [], textmodel.current
     def model(settings, prompt, limit, meter):

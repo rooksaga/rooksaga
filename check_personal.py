@@ -15,15 +15,13 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps({"chair":dict(tenant=tenant,token=login,role="administrator")}))
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
-import callers
-import extensions
-import groups
+from core import callers, extensions, groups
 import logs
-import people
+from core import people
 import personal
 
 from api import app, connect, identity
-from rights import Principal
+from core.rights import Principal
 
 web = TestClient(app)
 HOME, ISSUER = "https://login.example.org/application/o/web/", "https://login.example.org/application/o/agents/"
@@ -144,7 +142,8 @@ async def main():
             assert not any(w in t for t in await tools(mine) for w in ("accept","decide","publish","grant","token","key","answer"))
 
             # It has the day of the zone that this person chose, and the next caller has not.
-            import clock, mypage
+            import mypage
+            from core import clock
             zones = []
             with patch.object(mypage,"zone_of",lambda c,t,account:"Pacific/Kiritimati" if account == SKY else None), patch.object(clock,"offset",lambda now=None:zones.append(str(clock.zone())) or "UTC"):
                 await ask(mine,"list_gaps"); assert zones[-1] == "Pacific/Kiritimati"; await ask(small,"list_gaps"); assert zones[-1] == "UTC", zones
@@ -190,7 +189,7 @@ async def main():
 
             # The own tasks, found by the account of the web sign-in, and only those of this person.
             due = call("POST","/knowledge/articles",dict(revision=0,status="published",title="Mirror care",markdown="Wipe it.",steward=sky,links=[],cadence=30))
-            with patch("articles.may_be_steward",lambda e:True):
+            with patch("core.articles.may_be_steward",lambda e:True):
                 told = await ask(mine,"my_tasks"); assert told["known"] and told["missing"] == [] and all(set(t) <= {"kind","title","ask","why","since","overdue","later","shared","taken_name"} for t in told["tasks"])
             seen_on_page = [t["title"] for t in page(SKY,"GET","/tasks")["tasks"] if t["mine"]]
             assert [t["title"] for t in told["tasks"]] == seen_on_page and not (await ask(small,"my_tasks"))["known"]
@@ -483,7 +482,7 @@ async def main():
             text_("published",2,article=places_,type=None,markdown="Addresses that begin with 192.0.2 are in the dome.",links=[dict(kind="item",ref=eye)]); assert next(r for r in (await ask(mine,"list_choices"))["rules"] if r["id"] == places_)["version"] == 3
             assert call("GET","/knowledge/articles/"+warm)["type"] == "article" and eye in {g["item"] for g in call("GET","/knowledge/gaps")["missing"]}, "rules explain nothing to people"
             page(VEGA,"POST","/knowledge/articles",dict(revision=0,status="published",type="rules",title="Mine",markdown="x",steward=robin,links=[]),403,role="reviewer")
-            import articles; from types import SimpleNamespace
+            from core import articles; from types import SimpleNamespace
             try: articles.record(SimpleNamespace(tenant=tenant,subject=VEGA,role="reviewer"),articles.Article(article=places_,revision=3,status="published",title="Our places",markdown="x",steward=robin),connect); raise SystemExit("a reviewer published rules")
             except articles.HTTPException as no: assert no.status_code == 403 and "Only an administrator" in no.detail
             assert "does not include" in await ask(small,"list_choices")
@@ -573,7 +572,7 @@ async def main():
             rules(days=7); assert await use("short") == 401 and await use("long") == 401
             rules(days=365); assert await use("short") != 401 and await use("old") == 401; rules()
             # Somebody who left has no assistants, whatever the last role was.
-            with patch("people.links",lambda db,t:{SKY:dict(state="linked",person=sky)}), patch("articles.directory",lambda db,t:{sky:dict(active=False)}), connect() as db:
+            with patch("core.people.links",lambda db,t:{SKY:dict(state="linked",person=sky)}), patch("core.articles.directory",lambda db,t:{sky:dict(active=False)}), connect() as db:
                 assert people.person_now(db,tenant,SKY,"sky") is None
 
             # A machine agent has the role of its group. Log messages are a right of their own, and off at first.

@@ -14,13 +14,12 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-import dots
+from core import dots
 import starter
-import textmodel
-import veil
-from rights import manager
+from core import textmodel, veil
+from core.rights import manager
 from talk import SEAL, ready
-from usage import Meter
+from core.usage import Meter
 
 SOFTWARE, CAPABILITY = "Application instance", "Capability"
 ENOUGH = 2                # Services that belong together, before a capability is worth a record.
@@ -105,7 +104,7 @@ def private(state, people, word):
 
 def chain(db, tenant, state, ref, products=(), typed=()):
     """The lines from top to bottom. state is resolved. typed: programs that a person names, beside what the tools report."""
-    from inventory import parents, retired
+    from core.inventory import parents, retired
     items, facts, decided = state["item"], dots.stored(db,tenant), starter.decisions(db,tenant)
     live = {k:i for k,i in items.items() if not retired(state,k)}
     kind = lambda k:set(parents(state["class"],items[k]["category"]))
@@ -198,7 +197,7 @@ def chain(db, tenant, state, ref, products=(), typed=()):
 
 def save(db, user, state, ref, lines, ticked):
     """Saves the ticked lines and the connections between them, like typed changes. Without the software, the service leans on the machine."""
-    from inventory import Change, change
+    from core.inventory import Change, change
     by, made = {l["id"]:l for l in lines}, {l["id"]:l["item"] for l in lines if l["item"]}
     on = {id_ for id_ in ticked} | {l["id"] for l in lines if l["done"]}
     joined = {(e["subject"],e["name"],e["target"]) for e in state["relation"].values() if e["active"]}
@@ -268,7 +267,7 @@ def usable(answer, words):
 
 
 def register_purpose(app, identity, connect):
-    from inventory import parents, resolve, retired, snapshot
+    from core.inventory import parents, resolve, retired, snapshot
     from logs import known as people
 
     def administrator(user=Depends(identity)):

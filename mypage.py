@@ -9,10 +9,10 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-import people
-from people import chosen
-from responsible import members
-import sessions
+from core import people
+from core.people import chosen
+from core.responsible import members
+from core import sessions
 
 
 class Choices(BaseModel):
@@ -50,9 +50,9 @@ def register_mypage(app, identity, connect):
 
     @app.get("/me")
     def show(request:Request,user=Depends(identity)):
-        from articles import directory
+        from core.articles import directory
         from entitled import own_groups
-        from groups import latest_roles
+        from core.groups import latest_roles
         mode = os.getenv("AUTH_PLUGIN","basic")
         provider = mode == "oidc"
         with connect() as db:
@@ -64,7 +64,7 @@ def register_mypage(app, identity, connect):
             own = sessions.of_person(db,user,sessions.key_of(request)) if provider or mode == "local" else []
         host = None
         if provider:
-            from oidc_plugin import current
+            from core.oidc_plugin import current
             host = urlsplit(current()["ISSUER"]).hostname
         return dict(provider=host,local=mode == "local",account=user.display_name,since=link and link["recorded_at"],
                     person=me and dict(id=me["id"],name=me["name"]),

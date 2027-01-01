@@ -14,7 +14,7 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 os.environ.pop("TZ",None)
-import clock
+from core import clock
 import mypage
 from api import app, connect
 
@@ -68,7 +68,7 @@ with connect() as db:
     assert mypage.zone_of(connect,tenant,"nobody") is None
 call("POST","/me/preferences",dict(zone="Asia/Kolkata")); assert mypage.zone_of(connect,tenant,"guide") == "Asia/Kolkata"
 # Nobody works out a day in another way, and nobody opens a connection of their own.
-for f in sorted([*Path(".").glob("*.py"),*Path(".").glob("features/**/*.py")]):
+for f in sorted([*Path(".").glob("*.py"),*Path(".").glob("core/*.py"),*Path(".").glob("features/**/*.py")]):
     if f.name.startswith(("check_","test_","._")) or f.name in ("clock.py","migrate.py"):
         continue
     text = f.read_text(); wrong = re.findall(r"date\.today\(\)|datetime\.now\(\)|utcnow\(|datetime\.now\([^)]*\)\.date\(\)|psycopg\.connect\(",text); assert not wrong, (f.name,wrong)

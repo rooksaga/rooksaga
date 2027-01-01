@@ -14,19 +14,19 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import care
+from core import care
 import containers
-import texts
+from core import texts
 import public_names
 import signins
-from appstate import current, having
-from oidc_plugin import origin
-from rights import manager
+from core.appstate import current, having
+from core.oidc_plugin import origin
+from core.rights import manager
 import starter
-import textmodel
+from core import textmodel
 import versions
-import websites
-from inventory import FAMILY, Care, Change, change, edges, parents, programs, retired, snapshot
+from core import websites
+from core.inventory import FAMILY, Care, Change, change, edges, parents, programs, retired, snapshot
 
 log = logging.getLogger("rooksaga.applications")
 # The app that asks an application what it is. Its answers and records carry its id.
@@ -267,7 +267,7 @@ def clear(state, rows):
 
 
 def open_ones(db, tenant, state):
-    import dots
+    from core import dots
     found = running(db,tenant,state)
     if not found:
         return []
@@ -340,7 +340,7 @@ def refresh(connect, tenant, force=False):
             db.execute("INSERT INTO app_answer(tenant,name,software,version,problem) VALUES (%s,%s,%s,%s,%s)",(tenant,name,*said,problem))
         changed |= not problem and (before is None or (before["software"],before["version"]) != said)
     if changed:
-        import dots
+        from core import dots
         dots.later(connect,tenant)
     return len(due)
 
@@ -464,7 +464,7 @@ def save(db, user, n, row=None):
     if n.use and not n.item:
         state = snapshot(db,user.tenant)
         change(db,user,state,Change(revision=state["revision"],kind="item",action="care",ref=item,reason=n.purpose,care=Care(use=n.use)),None)
-    import cards
+    from core import cards
     text = f"{state['item'][item]['name']} runs on {state['item'][n.machine]['name']} · saved."
     answer = cards.keep(db,user,"application:"+item,"1","accept",text,start,articles=fresh)
     return dict(item=item,services=len(services),articles=len(set(n.articles)),answers=[answer])
@@ -474,7 +474,7 @@ def register_applications(app, identity, connect):
     import purpose
     from logs import known as names_of_people
     from talk import ready
-    from usage import Meter
+    from core.usage import Meter
 
     def administrator(user=Depends(identity)):
         if not manager(user):
@@ -516,7 +516,7 @@ def register_applications(app, identity, connect):
         with connect() as db:
             db.execute("SELECT pg_advisory_xact_lock(hashtext(%s), 4004)",(user.tenant,))
             made = save(db,user,n)
-        import dots
+        from core import dots
         dots.later(connect,user.tenant)
         return made
 
@@ -555,7 +555,7 @@ def register_applications(app, identity, connect):
                     raise HTTPException(409,"This was decided meanwhile, or something changed. Look at it again.")
                 made = save(db,user,Named(machine=o.machine,software=o.software,item=row["joins"],name=row["name"],purpose=row["purpose"],services=o.services,articles=o.articles,use=row["use"]),row)
                 answers += made["answers"]
-        import dots
+        from core import dots
         dots.later(connect,user.tenant)
         return dict(saved=len(m.applications),answers=answers)
 
