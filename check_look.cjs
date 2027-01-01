@@ -1002,7 +1002,7 @@ async function answers(b){
   await p.route('**/inventory/live/'+made.music,r=>r.fulfill({json:{sources:[{provider:'proxmox',connection:'',title:'Club machines',slow:0}],seconds:30}}))
   await p.route('**/inventory/live/'+made.music+'/proxmox*',r=>r.fulfill({json:{provider:'proxmox',connection:'',title:'Club machines',at:new Date().toISOString(),error:'',item:null,hint:'',around:rows}}))
   await p.route('**/inventory/concluded/'+made.music,r=>r.fulfill({json:{state,says,why:'What it stands on: Music box.',parts:[{item:made.box,name:'Music box'}],sure:'inferred'}}))
-  await visit(made.music);await p.locator('.answers .big.inferred:text-is('+JSON.stringify(says)+')').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
+  await visit(made.music);await p.locator('.answers .big:has(.sign[data-sure]):text-is('+JSON.stringify(says)+')').waitFor({timeout:8000}).catch(()=>want(false,'does not say “'+says+'”'))
   const now=await p.locator('.answers .live').first().innerText().catch(()=>p.locator('.answers').innerText());want(now.includes('Concluded')&&now.includes('Music box')&&!/\bWorks\b/.test(now),'does not mark a conclusion: '+now.slice(0,160))
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/answers-'+state+'.png',fullPage:true})
   await p.unrouteAll()
@@ -1138,7 +1138,7 @@ async function walk(b){
  let free;hold=new Promise(r=>free=r);await p.evaluate(()=>{mapState=null;show('Map')});await p.locator('.walk .box').first().waitFor();want(!await p.locator('.walk .is').count(),'shows a state before anybody was asked');free();hold=null
  await p.locator('.walk .hop:has-text("Walk pictures") .is').waitFor();want((await p.locator('.walk .layer:has-text("Walk pictures") .box').first().innerText()).includes('Walk pictures'),'does not put first what does not work');want((await p.locator('.walk .hop:has-text("Walk dome")').innerText()).includes('4 stop with it'),'does not say what most hangs on');want(!/\bWorks\b/.test(await p.locator('.walk .hop:has-text("Walk pictures")').innerText()),'claims that a service works that nobody watches')
  want(await p.locator('.walk .box[data-state]').evaluateAll(x=>x.length>0&&x.every(r=>r.querySelector('.is').innerText.length>4)),'has a sign without a word')
- await p.click('.walk .signs summary');want((await p.locator('.walk .signs .hop strong').allInnerTexts()).length===6&&/dotted one is a conclusion/.test(await p.locator('.walk .signs').innerText()),'does not explain the signs');for(const x of await p.evaluate(look))say('Map · signs',x);await shot('signs-390');await p.click('.walk .signs summary')
+ await p.click('.walk .signs summary');want((await p.locator('.walk .signs .hop strong').allInnerTexts()).length===7&&/dotted one is a conclusion/.test(await p.locator('.walk .signs').innerText()),'does not explain the signs');for(const x of await p.evaluate(look))say('Map · signs',x);await shot('signs-390');await p.click('.walk .signs summary')
  for(const x of await p.evaluate(look))say('Map · start',x);await shot('start-390')
  // One press walks, and what is above and below stands on the first screen.
  await p.click('.walk .hop:has-text("Walk pictures")');await p.locator('.walk .hang.me').waitFor();await p.locator('.walk .hang button:text-is("Walk album")').click();await p.waitForFunction(()=>document.querySelector('.walk .hang.me strong')?.textContent==='Walk album');await p.locator('.walk .fault:visible').waitFor()
