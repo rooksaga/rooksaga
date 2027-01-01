@@ -260,22 +260,6 @@ async function habits(b){
  await p.evaluate(()=>show('Wall'));await p.waitForSelector('.wall h1');if(await p.locator('.wall button:visible').count())say('Wall','has something to press');await p.keyboard.press('Escape');await p.waitForTimeout(300);if(await p.evaluate(()=>document.body.classList.contains('wall')))say('Wall','Escape does not lead back')
  await p.setViewportSize({width:1280,height:860})
  // The same number in the menu and in the list, and one question as the title.
- // The question who repairs is a task, and it is answered on its card. The first page has no form for it.
- {let rules=null;const other=t=>t.kind!=='repairs',asked={key:'repairs',version:'1',kind:'repairs',title:'Who repairs when nobody was chosen?',ask:'An incident goes there.',since:null,overdue:false,for:'Administrators',why:'Only an administrator can save the rules',mine:true,shared:false,services:0,stays:true,page:'My tasks',taken:null,later:null}
- await p.route('**/tasks',async r=>{try{const d=await (await r.fetch()).json();d.tasks=[...d.tasks.filter(other),...(rules?[]:[asked])];await r.fulfill({json:d})}catch{/* The page counts tasks by itself, also when this part is over. */}})
- await p.route('**/assign',r=>r.request().method()==='POST'?(rules=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.fulfill({json:{revision:0,first:null,lines:[],rest:{category:null,place:null,party:null},parties:[{id:'1',name:'Robin',kind:'user'}]}}))
- await p.evaluate(()=>show('My tasks'));const asks=p.locator('main article:has(h2:text-is("Who repairs when nobody was chosen?"))'),answer=asks.locator('label:has-text("Who repairs") select');await answer.waitFor();if(!await asks.locator('button:text-is("Save")').isDisabled())say('Who repairs','can be saved without an answer')
- await answer.selectOption('nobody');await asks.locator('button:text-is("Save")').click();await p.locator('text=Saved. You find it under Settings, Rules.').waitFor();if(await asks.count())say('Who repairs','asks again after the answer')
- if(rules?.rest?.party!==null||!Array.isArray(rules.lines))say('Who repairs','saves something else: '+JSON.stringify(rules))
- await p.evaluate(()=>show('Overview'));await p.locator('h2:text-is("Recent changes")').waitFor();if(await p.locator('main select').count())say('First page','asks a question that is a task');await p.unroute('**/assign');await p.unroute('**/tasks')
- // Sources: what failed, was never read or waits for a decision stands there. All others are one closed line.
- const app=(n,more={})=>({type:'app',provider:'node64',connection:'north '+n,at:'2026-12-20T09:23:00Z',outcome:'complete',problem:'',waiting:0,missing:0,added:0,...more}),list={type:'import',name:'Star club list',at:'2026-12-20T09:23:00Z',records:2}
- for(const [rows,open,line] of [[[app(1),app(2,{outcome:'failed',problem:'No answer'}),...[3,4,5,6,7,8,9].map(n=>app(n)),list],['north 2'],'9 others are fine'],[[app(1,{at:null,outcome:null}),app(2,{missing:1}),app(3,{waiting:1}),app(4)],['north 1','north 2','north 3'],'1 other is fine'],[[app(1),app(2),list],[],'All 3 are fine'],[[app(1,{outcome:'failed',problem:'No answer'})],['north 1'],'']]){
-  await p.route('**/overview?view=*',async r=>{const d=await (await r.fetch()).json();r.fulfill({json:{...d,sources:{total:rows.length,rows}}})});await p.evaluate(()=>show('Overview'));const box=p.locator('section:has(>h2:text-is("Sources"))');await box.waitFor()
-  const seen=await box.locator('.item:visible').allInnerTexts(),closed=await box.locator('summary').allInnerTexts();if(seen.length!==open.length||!open.every((n,i)=>seen[i].includes(n))||closed.join()!==line)say('Sources on Today','shows '+JSON.stringify([seen,closed]))
-  if(line){await box.locator('summary').click();if(await box.locator('.item:visible').count()!==rows.length)say('Sources on Today','leaves one out')}
-  await p.unroute('**/overview?view=*')
- }}
  // In real windows of each size.
  for(const kind of ['desk','phone','small']){
   const p=await open(b,kind),phone=kind!=='desk',width=p.viewportSize().width;let chosenAnswer=null
@@ -1077,7 +1061,27 @@ async function joining(b){
  const got=await p.evaluate(async()=>Object.values((await api('/inventory')).item).find(i=>i.name==='Star diary on Join box').fields);want(got.version==='1'&&got.web_addresses==='diary.example.org'&&!got.domains,'loses a value: '+JSON.stringify(got))
  await p.context().close()
 }
-// The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
+// The first page shows what needs somebody, and nothing else.
+async function firstPage(b){
+ const p=await open(b,'desk')
+ // The question who repairs is a task, and it is answered on its card. The first page has no form for it.
+ let rules=null;const other=t=>t.kind!=='repairs',asked={key:'repairs',version:'1',kind:'repairs',title:'Who repairs when nobody was chosen?',ask:'An incident goes there.',since:null,overdue:false,for:'Administrators',why:'Only an administrator can save the rules',mine:true,shared:false,services:0,stays:true,page:'My tasks',taken:null,later:null}
+ await p.route('**/tasks',async r=>{try{const d=await (await r.fetch()).json();d.tasks=[...d.tasks.filter(other),...(rules?[]:[asked])];await r.fulfill({json:d})}catch{/* The page counts tasks by itself, also when this part is over. */}})
+ await p.route('**/assign',r=>r.request().method()==='POST'?(rules=r.request().postDataJSON(),r.fulfill({json:{saved:true}})):r.fulfill({json:{revision:0,first:null,lines:[],rest:{category:null,place:null,party:null},parties:[{id:'1',name:'Robin',kind:'user'}]}}))
+ await p.evaluate(()=>show('My tasks'));const asks=p.locator('main article:has(h2:text-is("Who repairs when nobody was chosen?"))'),answer=asks.locator('label:has-text("Who repairs") select');await answer.waitFor();if(!await asks.locator('button:text-is("Save")').isDisabled())say('Who repairs','can be saved without an answer')
+ await answer.selectOption('nobody');await asks.locator('button:text-is("Save")').click();await p.locator('text=Saved. You find it under Settings, Rules.').waitFor();if(await asks.count())say('Who repairs','asks again after the answer')
+ if(rules?.rest?.party!==null||!Array.isArray(rules.lines))say('Who repairs','saves something else: '+JSON.stringify(rules))
+ await p.evaluate(()=>show('Overview'));await p.locator('h2:text-is("Recent changes")').waitFor();if(await p.locator('main select').count())say('First page','asks a question that is a task');await p.unroute('**/assign');await p.unroute('**/tasks')
+ // Sources: what failed, was never read or waits for a decision stands there. All others are one closed line.
+ const app=(n,more={})=>({type:'app',provider:'node64',connection:'north '+n,at:'2026-12-20T09:23:00Z',outcome:'complete',problem:'',waiting:0,missing:0,added:0,...more}),list={type:'import',name:'Star club list',at:'2026-12-20T09:23:00Z',records:2}
+ for(const [rows,open,line] of [[[app(1),app(2,{outcome:'failed',problem:'No answer'}),...[3,4,5,6,7,8,9].map(n=>app(n)),list],['north 2'],'9 others are fine'],[[app(1,{at:null,outcome:null}),app(2,{missing:1}),app(3,{waiting:1}),app(4)],['north 1','north 2','north 3'],'1 other is fine'],[[app(1),app(2),list],[],'All 3 are fine'],[[app(1,{outcome:'failed',problem:'No answer'})],['north 1'],'']]){
+  await p.route('**/overview?view=*',async r=>{const d=await (await r.fetch()).json();r.fulfill({json:{...d,sources:{total:rows.length,rows}}})});await p.evaluate(()=>show('Overview'));const box=p.locator('section:has(>h2:text-is("Sources"))');await box.waitFor()
+  const seen=await box.locator('.item:visible').allInnerTexts(),closed=await box.locator('summary').allInnerTexts();if(seen.length!==open.length||!open.every((n,i)=>seen[i].includes(n))||closed.join()!==line)say('Sources on Today','shows '+JSON.stringify([seen,closed]))
+  if(line){await box.locator('summary').click();if(await box.locator('.item:visible').count()!==rows.length)say('Sources on Today','leaves one out')}
+  await p.unroute('**/overview?view=*')
+ }
+ await p.context().close()
+}
 // One sign for each state: the same shape and colour in a list, in a line of the legend, on a box of the map and in the chain of a CI.
 async function oneSign(b){
  for(const kind of ['desk','night']){
@@ -1097,6 +1101,7 @@ async function oneSign(b){
   await p.context().close()
  }
 }
+// The map starts with what matters, is a line on a phone and a drawing on a wide desk, and says how things are.
 async function walk(b){
  const p=await open(b,'phone'),want=(ok,text)=>{if(!ok)say('Map',text)};let read=0,wrote=0
  const id=await p.evaluate(async()=>{
@@ -1688,7 +1693,7 @@ async function enough(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await firstPage(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')
