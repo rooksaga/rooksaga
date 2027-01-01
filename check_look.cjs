@@ -1007,6 +1007,12 @@ async function answers(b){
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/answers-'+state+'.png',fullPage:true})
   await p.unrouteAll()
  }
+ // A tool that does not answer says so, and the button beside it stands apart and asks again.
+ let asked=0;await p.route('**/inventory/live/'+made.music,r=>r.fulfill({json:{sources:[{provider:'proxmox',connection:'',title:'Club machines',slow:0}],seconds:30}}))
+ await p.route('**/inventory/live/'+made.music+'/proxmox*',r=>{asked++;return r.fulfill({json:{provider:'proxmox',connection:'',title:'Club machines',at:new Date().toISOString(),error:'Club machines · No answer.',item:null,hint:'',around:[]}})})
+ await visit(made.music);const broken=p.locator('.live .failed'),again=broken.locator('button:text-is("Try again")');await again.waitFor({timeout:8000}).catch(()=>want(false,'does not say that a tool gave no answer'))
+ const space=await broken.evaluate(el=>{const [a,b]=[...el.children].map(x=>x.getBoundingClientRect());return Math.max(b.left-a.right,b.top-a.bottom)});want(space>=8,'“Try again” is glued to its sentence: '+space);const before=asked;await again.click();await p.waitForTimeout(300);want(asked===before+1,'“Try again” does not ask again')
+ if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/try-again.png'});await p.unrouteAll()
  await visit(made.hub)
  // Nothing is lost: what stood on the page is one press away.
  for(const [title,inside] of [['All facts','Address'],['Relationships','Nothing is connected yet'],['Knowledge',''],['Assets and contracts','Components'],['Lifecycle and care','production'],['Backups',''],['Sources and history','']]){const f=p.locator('.folds>details:has(>summary:has-text('+JSON.stringify(title)+'))');await f.locator('summary').first().click();want(await f.count()===1&&(await f.innerText()).includes(inside),title+' is missing or empty')}

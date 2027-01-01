@@ -136,7 +136,7 @@ function liveView(box,ref,neighbours=null){
   if(knows.some(p=>p.source.messages)&&myRole==='administrator')button(tools,'Read the messages',()=>{for(const old of head.querySelectorAll('.logs'))old.remove();logLines(add(head,'div','','logs'),ref)})
   for(const p of held)button(tools,'Ask '+p.source.title+(p.source.slow?' · took '+p.source.slow+' seconds':''),()=>start(p))
   for(const p of knows)if(p.slow)button(tools,'Ask '+p.source.title+' again',()=>start(p))
-  for(const p of failed){const f=add(near,'p',p.failed||p.answer.error,'tag');button(f,'Try again',()=>start(p))}
+  for(const p of failed){const f=add(near,'p','','failed');add(f,'span',p.failed||p.answer.error);button(f,'Try again',()=>start(p))}
   tools.hidden=!tools.children.length
   const silent=answers.filter(p=>!p.answer.error&&!p.answer.item&&!facts.some(f=>f.source===p.source.title)).map(p=>p.source.title),times=answers.map(p=>p.answer.at).sort()
   foot.textContent=[times.length&&'State read '+date(times[0]),waiting.length&&lead&&'Still asking '+waiting.map(p=>p.source.title).join(', '),silent.length&&'Not known to '+silent.join(', ')].filter(Boolean).join(' · ')
