@@ -93,9 +93,7 @@ function documentationFor(data,docs,kind,ref){
 }
 function contextDocs(box,data,docs,kind,ref){
  for(const {doc,origins} of documentationFor(data,docs,kind,ref)){
-  const b=button(box,'',()=>show('Knowledge',{article:doc.article}),'item')
-  add(b,'small',origins.join(' · ')+(doc.overdue?' · Review due':''),'good')
-  add(b,'strong',doc.title)
+  articleHere(box,{title:doc.title,article:doc.article,note:[...origins.filter(o=>o!=='Direct'),doc.overdue&&'Review due'].filter(Boolean).join(' · ')})
  }
  ownLibrary(box,kind,ref)
 }

@@ -100,20 +100,6 @@
       "Which machine is behind this website address?",
       "Which machine do the requests pass on their way?"
     ],
-    "steps": [
-      [
-        "Switch on the API",
-        "The dashboard of Traefik uses the same. If you see the dashboard in your browser, it is on already"
-      ],
-      [
-        "Connect it here",
-        "Enter the address under which you see the dashboard, and a short name. Several are possible"
-      ],
-      [
-        "Open a CI",
-        "The websites stand on the machine that gets the requests. Rooksaga suggests the connection from the proxy to it"
-      ]
-    ],
     "connects": [],
     "examples": [
       {

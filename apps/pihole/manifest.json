@@ -41,11 +41,6 @@
     "group": "sources",
     "headline": "Adds the names at home and the fixed addresses to the machines you already have.",
     "answers": ["Under which names is this machine reached at home?", "Which machine has this address for good?", "Which name leads to nothing any more?"],
-    "steps": [
-      ["Create a password", "In Pi-hole 6 open Settings, Web interface / API, switch to Expert and choose Configure app password. Your normal password works too"],
-      ["Connect it here", "Enter the address of Pi-hole, a short name and the password. Several are possible"],
-      ["Open a CI", "The names stand on the machine that they lead to. You do not have to connect anything by hand"]
-    ],
     "connects": [],
     "examples": [
       {"source": "pihole_names", "said": "192.0.2.40 dome.example.org", "becomes": "A fact on the machine with this address", "fields": {"type": "A", "value": "192.0.2.40"}},

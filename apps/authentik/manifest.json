@@ -32,50 +32,6 @@
     "group": "sources",
     "headline": "An extra: shows what people can no longer open if the sign-in fails.",
     "answers": ["Which applications stop letting people in if the sign-in fails?", "Which applications do people use that nobody has described here?", "Which groups may use a service, and are affected when it stops?"],
-    "steps": [
-      ["Decide whether you need it", [
-        "This connection is an extra. Without it Rooksaga works the same, and you connect each application with the sign-in yourself.",
-        "With it, Rooksaga suggests these connections and finds applications that nobody has described.",
-        "You need five minutes, an administrator of Authentik, and version 2026.11 or newer."
-      ]],
-      ["Create a role that may only look", [
-        "In Authentik open the admin interface, then Directory, Roles.",
-        "Choose New Role, enter “Rooksaga view only” as the name and save.",
-        "Open the new role, then Permissions, Assigned global permissions.",
-        "Choose Assign permission and search for “application”.",
-        "Add “Can view Application” and nothing else. Then choose Assign."
-      ]],
-      ["Create an account for Rooksaga", [
-        "Open Directory, Users and choose New User, then Service Account.",
-        "Enter “rooksaga” as the username.",
-        "Switch off Create group and Expiring, and choose Next.",
-        "Authentik shows a password. You do not need it, so close the window.",
-        "Open the new account, then Roles, Add to existing role, and choose “Rooksaga view only”."
-      ]],
-      ["Create its token", [
-        "Open Directory, Tokens and App passwords and choose Create.",
-        "Enter “rooksaga-view” as the identifier.",
-        "Choose the account “rooksaga” as the user and API Token as the intent.",
-        "Switch off Expiring. Otherwise Authentik gives the token a new key one day, and Rooksaga can no longer read.",
-        "Save. Then copy the key with the copy button in the list."
-      ]],
-      ["Connect it here", [
-        "Choose Install on this page if you have not done it yet.",
-        "Enter the address that people see when they sign in, a short name of your choice, and the key as API token.",
-        "Choose Connect. Rooksaga tests it at once and says how many applications it sees."
-      ]],
-      ["Connect people before their first sign-in, if you want", [
-        "In Authentik open the role “Rooksaga view only”, then Permissions, Assign permission, and add “Can view User”.",
-        "Switch on “Let me choose the account of a person before the first sign-in” on this page.",
-        "Open a person under Users and groups and choose their account. At the first sign-in they are connected without a question."
-      ]],
-      ["Show who may use a service, if you want", [
-        "In Authentik open the role “Rooksaga view only”, then Permissions, Assign permission, and add “Can view Policy Binding”.",
-        "Switch on “Read which groups may open an application” on this page.",
-        "Open a business service that needs one of these applications. The groups stand under “Who may use it”."
-      ]],
-      ["Decide", "Missing applications appear under My tasks, Applications. For the others you are asked whether they depend on the sign-in"]
-    ],
     "connects": [],
     "examples": [],
     "never": ["Changes anything in Authentik", "Reads passwords, or people and groups if you did not switch it on", "Shows the name of a person who may open an application, or says that somebody used it", "Has a part in signing in. With or without this app, that works the same", "Says that something depends on the sign-in without asking you"]

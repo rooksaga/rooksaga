@@ -98,20 +98,6 @@
       "Which machine is behind this website address?",
       "Which machine do the requests pass on their way?"
     ],
-    "steps": [
-      [
-        "Create a user",
-        "In Nginx Proxy Manager open Users and add one. Under Permissions choose All Items, View Only for Proxy Hosts, Redirection Hosts and Streams, and Hidden for the rest"
-      ],
-      [
-        "Connect it here",
-        "Enter the address of its settings, usually with port 81, a short name and the sign-in of this user. Several are possible"
-      ],
-      [
-        "Open a CI",
-        "The websites stand on the machine that gets the requests. Rooksaga suggests the connection from the proxy to it"
-      ]
-    ],
     "connects": [],
     "examples": [
       {

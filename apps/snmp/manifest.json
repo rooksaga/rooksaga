@@ -29,12 +29,6 @@
     "group": "sources",
     "headline": "Devices say themselves what they are, whoever made them.",
     "answers": ["Which model is this, and what is its serial number?", "Which system version runs on it?", "Is newer firmware available?"],
-    "steps": [
-      ["Switch on SNMP in the device", "Choose version 3 with SHA and AES, and create a user that may only read"],
-      ["Open the way", "If a firewall stands between Rooksaga and the device, allow UDP port 161 from Rooksaga to this one address"],
-      ["Connect it here", "Each device is a connection of its own. Add as many as you like"],
-      ["Confirm it in Discovery", "The device is recognized by its MAC address or serial number if you have it already"]
-    ],
     "connects": [],
     "examples": [
       {

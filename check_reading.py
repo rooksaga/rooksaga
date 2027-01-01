@@ -207,6 +207,7 @@ with TestClient(app) as live:
         return text if r.get("isError") else json.loads(text)
     assert {t["name"] for t in rpc("tools/list")["tools"]} == {"about","explain_term","search","get_article","send_feedback"}
     assert [r["name"] for r in ask("search",text="it is cold")["results"]] == ["Turn on the heater"] and "red button" in ask("get_article",id=heater)["article_text"]["markdown"]
+    assert "rooksaga_library" not in ask("search",text="How do I connect Authentik?")
     none = ask("search",text="which networks exist here, router address"); assert none["results"] == [] and "do not guess" in none["answer"] and none["contacts"][0]["contact"] == "Call Robin at the shed"
     for key_ in (secret,opening,inner,strange):
         assert ask("get_article",id=key_) == ask("get_article",id=strange)

@@ -34,6 +34,11 @@ def sentences():
     for name in ("knowledge.json", "inventory_guide.json"):
         for said in re.findall(r'"([^"\n]*)"', (HERE / name).read_text()):
             yield name, said
+    # A command is no sentence.
+    for file in sorted(HERE.glob("apps/*/guide.json")):
+        guide = json.loads(file.read_text())
+        for said in [guide["title"], guide["intro"], *(s for title, lines in guide["sections"] for s in (title, *(l for l in lines if isinstance(l, str))))]:
+            yield str(file.relative_to(HERE)), said
 
 
 class Words(unittest.TestCase):
@@ -70,7 +75,8 @@ class Words(unittest.TestCase):
                     self.assertTrue("{a}" in text and "{b}" in text and text.endswith(".") and len(text) <= 120, text)
 
     def test_old_words_are_gone(self):
-        old = re.compile(r"(?<!onfiguration )\bitems?\b", re.I)
+        # “All Items” is how Nginx Proxy Manager calls it.
+        old = re.compile(r"(?<!onfiguration )(?<!All )\bitems?\b", re.I)
         for where, said in sentences():
             if " " in said and not re.match(r"[a-z]+ [a-z ]+$", said) and not re.search(r"item:|#item|/item", said):
                 self.assertIsNone(old.search(said), f"{where} says item instead of CI: {said[:90]}")

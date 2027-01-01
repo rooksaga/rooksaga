@@ -33,7 +33,7 @@ async function oneIsEnough(box,id,name,docs,again){
  function facts(card,g){
   const line=text=>add(card,'small',text,'block'),how=article(g.article)
   if(g.by_itself)line('Another one takes over by itself.')
-  else{line('Somebody has to switch.'+(how?'':' No article says how.'));if(how)button(card,how.title,()=>show('Knowledge',{article:g.article}),'quiet')}
+  else{line('Somebody has to switch.'+(how?'':' No article says how.'));if(how)articleHere(card,{title:how.title,article:g.article})}
   line(g.tried?'Seen to work on '+measure.day(g.tried)+'.':'Never tried.')
   for(const m of g.members)if(m.out)line(m.name+' '+m.out+', so it does not count.')
   if(!g.holds)add(card,'p','There is no reserve now. All that are left are needed.','tag')

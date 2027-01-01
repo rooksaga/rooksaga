@@ -1,0 +1,22 @@
+{
+ "title": "Connect AdGuard Home",
+ "intro": "AdGuard Home knows which name leads to which machine in your network. Rooksaga reads these names and shows them on the machines. It changes nothing in AdGuard Home.",
+ "sections": [
+  ["Decide which sign-in you use", [
+   "AdGuard Home has no account that may only look.",
+   "Use the name and the password with which you open its settings. Rooksaga keeps them on the server and only reads with them."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address of AdGuard Home, a short name of your choice, and the sign-in.",
+   "Choose Connect. Rooksaga tests it at once.",
+   "You can connect several of them."
+  ]],
+  ["Open a CI", [
+   "The names stand on the machine that they lead to. You do not have to connect anything by hand."
+  ]]
+ ],
+ "solves": {
+  "does not accept this sign-in": "Decide which sign-in you use",
+  "does not accept the sign-in": "Decide which sign-in you use"
+ }
+}

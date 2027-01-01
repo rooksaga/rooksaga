@@ -155,5 +155,5 @@ pays(on=False); assert page()["accounts"]["said"] == []; pays()
 with connect() as db: everything = json.dumps([db.execute(f"SELECT to_jsonb(x) AS b FROM {t} x WHERE tenant=%s",(tenant,)).fetchall() for t in ("provider_reading","provider_contract","ci_fact","task_answer","integration_event")],default=str)
 for never in (person,"quince@example.org",secret,code,lasting,"4711004711","STARS"): assert never not in everything and not any(never in line for line in lines), never
 store("connection",cluster="club",action="disconnect"); assert zohomail.connections() == {} and page().get("accounts") is None and not tasks()
-assert "price" in " ".join(zohomail.manifest["about"]["never"]).lower() and all(w in json.dumps(zohomail.manifest) for w in ("Self Client","ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ"))
+assert "price" in " ".join(zohomail.manifest["about"]["never"]).lower() and all(w in open("apps/zohomail/guide.json").read() for w in ("Self Client","ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ"))
 server.shutdown(); print("PASS subscribed")

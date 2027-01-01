@@ -160,8 +160,12 @@ async def main():
                 assert (told["title"],told["library"],told["contact"]) == ("Turn on the heater","Club guide","Call Robin at the shed") and "Add no step" in told["how"] and told["page"] == "https://club.example.org/open/"+warm, told
                 # Without an article it says so and names whom to ask, also if a CI fits.
                 none = await ask(small,"search",text="How do I bake bread?"); assert none["results"] == [] and "do not guess" in none["answer"] and none["contacts"] == [dict(library="Club guide",contact="Call Robin at the shed")]
+                # The library about Rooksaga itself stands apart from what the club knows, and only when it is about the question.
+                assert "rooksaga_library" not in none; way = await ask(small,"search",text="How do I connect Authentik?"); assert way["rooksaga_library"]["results"][0]["id"] == "connect-authentik" and "connect-authentik" not in [r["id"] for r in way["results"]] and "rooksaga_library" in way["answer"]
+                read_ = await ask(small,"get_article",id="connect-authentik"); assert "## Create its token" in read_["article_text"]["markdown"] and "comes with Rooksaga" in read_["from_whom"] and "Use the ID from a search result" in str(await ask(small,"get_article",id="connect-nothing"))
+                assert "what-rooksaga-remembers" in [r["id"] for r in (await ask(small,"search",text="What does Rooksaga remember?"))["rooksaga_library"]["results"]]
                 spare = save("item",name="Telescope mount",category="Host"); bare = await ask(small,"search",text="How do I use the telescope?")
-                assert [r["id"] for r in bare["results"]] == [spare] and "No article explains this" in bare["answer"] and bare["contacts"]
+                assert [r["id"] for r in bare["results"]] == [spare] and "No article explains this" in bare["answer"] and bare["contacts"] and "rooksaga_library" not in bare
                 # Only published articles, and a serial number only for the assistant of an administrator.
                 call("POST","/knowledge/articles",dict(revision=0,status="draft",title="Secret kettle",markdown="Not checked.",steward=robin,links=[]))
                 assert (await ask(small,"search",text="kettle"))["results"] == []

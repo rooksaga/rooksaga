@@ -63,7 +63,7 @@ async function personalAccess(root,note='',fresh=null){
   step('Ask it something, such as “What do you find in Rooksaga?”. Then come back here: under “Connected” you see that it asked, and choose what it may do.')
   add(box,'h3','Later');add(box,'p','The key is valid for '+d.days+' days. Then you create a new one here and enter it in place of the old one.')
  }
- const article=box=>button(add(box,'div','','tools'),'Read how it works',()=>show('Knowledge',{page:'Library',lesson:'connect-your-assistant'}))
+ const article=box=>articleHere(box,{title:'How it works',lesson:'connect-your-assistant'})
  if(fresh){
   const kind=ASSISTANTS[fresh.kind]||ASSISTANTS.other,card=part('Connect '+fresh.program),step=steps(card)
   step('Your key is there. It works like a password for everything you can see here, so never put it in a message or a shared file. You can look at it again until '+measure.clock(fresh.shown_until)+', under “Connected”.')

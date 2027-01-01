@@ -340,7 +340,7 @@ async function habits(b){
   if((await cmd.inputValue()).includes('example-key'))say('Personal access','puts the key into the command, where the terminal keeps it')
   await p.click('button:text-is("Done")');await kind.waitFor();if(await p.locator('input[aria-label="Key"]').count())say('Personal access','shows the key a second time')
  }
- await p.unroute('**/me/assistants/keys');await p.click('button:text-is("Read how it works")');await p.locator('h2:text-is("Connect your assistant"),h1:text-is("Connect your assistant")').first().waitFor();await p.evaluate(()=>show('Inventory','Assets'));await p.waitForLoadState('networkidle')
+ await p.unroute('**/me/assistants/keys');const how=p.locator('main details.article:has(summary:has-text("How it works"))').first();await how.locator('summary').click();const full=how.locator('button:text-is("Open full article")');await full.waitFor();if(await how.locator('h3').count()<2)say('Personal access','does not say in place how it works');await full.click();await p.locator('h2:text-is("Connect your assistant"),h1:text-is("Connect your assistant")').first().waitFor();await p.evaluate(()=>show('Inventory','Assets'));await p.waitForLoadState('networkidle')
  // A device without a CI gets one from its own line, with the name and a fitting class filled in.
  const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is('+JSON.stringify(card)+')')
  await p.click('main button:text-is("Create its CI")');if(await form.locator('input').first().inputValue()!==card||await form.locator('label:has-text("Class") select').inputValue()!=='Hardware component')say('Assets','the CI of a part does not start with its name and class')
@@ -745,6 +745,40 @@ if(!(await p.locator('main').innerText()).includes('Update “north”'))say('On
   }
   await p.unroute('**/apps')
  }
+ // A guide stands beside the form of its app, and a message opens the step that solves it. An article opens where somebody needs it.
+ {
+  const all=await p.evaluate(()=>api('/apps')),library=await p.evaluate(()=>api('/knowledge'));let connected=false,own=false
+  const message='This account sees no application. In Authentik give it a role with the permission “Can view Application”.'
+  await p.route('**/apps',r=>r.fulfill({json:{...all,apps:all.apps.map(a=>a.id==='authentik'?{...a,installed:true,enabled:connected,ready:connected,connections:connected?[{cluster:'dome',endpoint:'https://login.example.org'}]:[],reach:[],backups:[]}:a)}}))
+  await p.route('**/knowledge',r=>r.fulfill({json:{...library,lessons:library.lessons.map(l=>own&&l.id==='connect-authentik'?{...l,title:'Our way',sections:[['Ask Robin','Robin does it.']],own:{at:'2026-01-02T07:10:00Z',changed:false,original:{title:l.title,intro:l.intro,sections:l.sections}}}:l)}}))
+  await p.route('**/apps/authentik/connect',r=>r.fulfill({status:502,json:{detail:message}}))
+  for(const [width,height] of [[1700,900],[1280,800],[390,844]]){
+   const wrong=what=>say('Guide',what+' at '+width),main=p.locator('main'),steps=main.locator('article:has(h3:text-is("Connect Authentik")) .invbox'),open=()=>steps.evaluateAll(l=>l.map(d=>+d.open).join('')),show1=async()=>{await p.evaluate(()=>{show('App Store','authentik')});await main.locator('h3:text-is("Connection and settings")').waitFor()}
+   connected=own=false;await p.setViewportSize({width,height});await show1();if(!/^1{8}$/.test(await open()))wrong('does not show its steps to somebody who connects it: '+await open())
+   const at=await main.locator('.cockpit article').evaluateAll(l=>Object.fromEntries(l.map(a=>[a.querySelector('h3').textContent,a.getBoundingClientRect()]).map(([t,r])=>[t,[r.left,r.top]]))),form=at['Connection and settings'],guide=at['Connect Authentik'],first=at['What it helps you to answer']
+   if(width>=1700?!(first[0]<form[0]&&form[0]<guide[0]&&form[1]===guide[1]):width>=1280?!(guide[0]<form[0]&&form[1]===first[1]):!(first[1]<form[1]&&form[1]<guide[1]))wrong('stands in the wrong place: '+JSON.stringify(at))
+   const connect=async()=>{for(const [name,value] of [['Address of Authentik','https://login.example.org'],['Short name','dome'],['API token','0000']])await main.locator('label:has-text("'+name+'") input').first().fill(value);await main.locator('button:text-is("Connect")').click();await main.locator('text=sees no application').first().waitFor()}
+   await connect();const help=main.locator('button:text-is("Show me step 2")');await help.click({timeout:4000}).catch(()=>wrong('has no button to the step that solves a message'))
+   if(await open()!=='01000000'||await main.locator('text=This step solves the message').evaluateAll(l=>l.filter(x=>x.checkVisibility()).length)!==1||!await steps.nth(1).evaluate(d=>{const r=d.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0}))wrong('does not open exactly the step that solves it, in sight')
+   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/guide-'+width+'.png',fullPage:true});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))wrong('scrolls sideways')
+   await p.evaluate(()=>{document.querySelector('main [role=status].way').textContent='It answers.'});await p.waitForTimeout(100);if(await help.count())wrong('offers help without a message')
+   connected=true;await show1();if(await open()!=='00000000')wrong('does not fold its steps when it is connected')
+   // An own version with other steps: the whole guide is the answer, never a wrong number.
+   connected=false;own=true;await show1();await connect();await main.locator('button:text-is("Read the guide")').click({timeout:4000}).catch(()=>wrong('does not know what to do with an own version'));if(await main.locator('button:has-text("Show me step")').count())wrong('names a step that an own version does not have')
+  }
+  await p.unroute('**/apps');await p.unroute('**/apps/authentik/connect');own=false
+  // The same commands in the library, each block with its own button.
+  await p.evaluate(()=>{show('Knowledge',{library:'rooksaga',lesson:'connect-proxmox'})});const code=p.locator('.reading pre.commands');await code.first().waitFor().catch(()=>say('Library','shows no commands'));if(await code.count()!==2||await p.locator('.reading button:text-is("Copy")').count()!==2||!/^\(\n {2}set -e\n/.test(await code.first().textContent()))say('Library','does not show the commands as they have to be typed')
+  // On the page of a CI and on the restart page. What goes wrong is said, and the next try asks again.
+  const ref=await p.evaluate(async()=>{const d=await api('/inventory');return Object.entries(d.item).find(([,i])=>i.category==='Host'&&i.life?.state!=='retired')?.[0]}),key='0c1de5a0-0000-4000-8000-000000000001',doc={article:key,title:'Restart the dome computer',revision:3,status:'published',links:[{kind:'item',ref}],recorded_at:'2026-01-02T07:10:00Z',flags:[]};let asked=0
+  await p.route('**/knowledge/articles',async r=>{const got=await r.fetch().catch(()=>null);if(!got)return;const d=await got.json();await r.fulfill({response:got,json:{...d,published:[...d.published,doc]}}).catch(()=>{})});await p.route('**/knowledge/articles/'+key,r=>++asked%2?r.fulfill({status:503,json:{detail:'Not now.'}}):r.fulfill({json:{...doc,html:'<p>Close the dome first.</p>'}}))
+  for(const [page,go] of [['CI',r=>show('Inventory','Items',r)],['Restart',r=>show('Restart',r)]]){
+   await p.evaluate(go,ref);const line=p.locator('details.article:has-text("Restart the dome computer")').first();await line.waitFor({state:'attached'}).catch(()=>say(page,'does not show the article in place'));if(!await line.count())continue
+   await line.evaluate(d=>{for(let e=d.parentElement;e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true});const press=line.locator('summary');await press.click();await line.locator('text=Not now.').waitFor().catch(()=>say(page,'does not say why an article cannot be read'));await press.click();await press.click()
+   await line.locator('text=Close the dome first.').waitFor().catch(()=>say(page,'does not open the article in place'));if(await line.locator('button:text-is("Open full article")').count()!==1)say(page,'has no way to the full article');const n=asked;await press.click();await press.click();await p.waitForTimeout(150);if(asked!==n)say(page,'reads the same article again')
+  }
+  await p.unroute('**/knowledge/articles/'+key);await p.unroute('**/knowledge/articles',{behavior:'ignoreErrors'}).catch(()=>{});await p.unroute('**/knowledge')
+ }
  // A sign-in in front of Rooksaga has ended: it answers every question with a way to its own page. The page loads again by itself, once.
  {
   const gone=r=>r.fulfill({status:302,headers:{location:'http://127.0.0.1:9/sign-in'}}),back=()=>p.waitForFunction(()=>!window.same,null,{timeout:15000}),items=()=>p.waitForSelector('main .items li, main .items button',{timeout:15000})
@@ -821,9 +855,10 @@ if(!(await p.locator('main').innerText()).includes('Update “north”'))say('On
  // The page of an app names the articles about it, and such an article leads back to the app.
  for(const [w,h] of [[1280,900],[390,844]]){
   await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('App Store','loki'))
-  const link=p.getByRole('button',{name:'See which version a container runs'});await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','is not named on the page of the app'))
+  const link=p.locator('main article:has(h3:text-is("Articles about this app")) details.article:has-text("See which version a container runs")');await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','is not named on the page of the app'))
+  await link.locator('summary').click();const full=link.locator('button:text-is("Open full article")');await full.waitFor()
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/app-article-'+w+'.png',fullPage:true})
-  await link.click();await p.waitForSelector('article h2:text("See which version a container runs")')
+  await full.click();await p.waitForSelector('article h2:text("See which version a container runs")')
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Article of an app','scrolls sideways at '+w)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/article-'+w+'.png',fullPage:true})
   await p.getByRole('button',{name:/^Open the app/}).click();await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','does not lead back to the app'))
@@ -1520,7 +1555,9 @@ async function brokenThings(b){
   const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Incidents · '+kind,text)}
   const id=await p.evaluate(async()=>{
    const d=await api('/inventory');const save=async body=>(await api('/inventory',{revision:(await api('/inventory')).revision,reason:'Members hear the sky talk',...body})).ref
-   return Object.entries(d.item).find(([,o])=>o.name==='Sky radio')?.[0]||await save({kind:'item',name:'Sky radio',category:'Business service'})
+   const old=Object.entries(d.item).find(([,o])=>o.name==='Sky radio')?.[0];if(old)return old
+   const ref=await save({kind:'item',name:'Sky radio',category:'Business service'}),steward=Object.keys((await api('/knowledge/articles')).directory)[0]
+   await api('/knowledge/articles',{revision:0,status:'published',title:'Wake the sky radio',markdown:'Look at the light.\n\n## Wake it\n\n1. Press the button.\n2. Wait a minute.',steward,links:[{kind:'item',ref,inherit:false}],note:'Checked'});return ref
   })
   await p.evaluate(()=>show('Incidents',{report:''}));const said=p.getByLabel('Say it in your own words');await said.waitFor()
   for(const x of await p.evaluate(look))say('Incidents · '+kind,x)
@@ -1533,6 +1570,8 @@ async function brokenThings(b){
   for(const x of await p.evaluate(look))say('One incident · '+kind,x)
   const text=await p.innerText('main');want(['Level 1','Level 2','What is known','How it went','assumed'].every(t=>text.toLowerCase().includes(t.toLowerCase())),'leaves something out: '+text.slice(0,200))
   want(await p.locator('main .levels [aria-current]').count()===1,'does not say who has it now')
+  const way=p.locator('main .fixes details.article').first();want(await way.count()===1,'does not offer the article in place')
+  if(await way.count()){await way.locator('summary').click();await way.locator('.markdown li').first().waitFor();const seen=await way.evaluate(d=>({number:getComputedStyle(d.querySelector('.markdown li')).display,wide:d.getBoundingClientRect().width/d.closest('li').getBoundingClientRect().width}));want(seen.number==='list-item'&&seen.wide>.95,'squeezes an article or takes its numbers: '+JSON.stringify(seen));for(const x of await p.evaluate(look))say('An article at an incident · '+kind,x)}
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/incident-'+kind+'.png',fullPage:true})
   // With the keyboard only: what helped, and whether it is repaired.
   await p.locator('button:text-is("Something else helped")').focus();await p.keyboard.press('Enter');await p.keyboard.type('Turned the aerial');await p.locator('button:text-is("Next")').focus();await p.keyboard.press('Enter')

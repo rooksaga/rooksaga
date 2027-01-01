@@ -1,0 +1,23 @@
+{
+ "title": "Connect Pi-hole",
+ "intro": "Pi-hole knows which name leads to which machine in your network. Rooksaga reads these names and shows them on the machines. It needs Pi-hole 6.",
+ "sections": [
+  ["Create a password", [
+   "In Pi-hole 6 open Settings, Web interface / API, and switch to Expert.",
+   "Choose Configure app password and copy it.",
+   "Your normal password works too, if you have no second factor."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address of Pi-hole, a short name of your choice, and the password.",
+   "Choose Connect. Rooksaga tests it at once.",
+   "You can connect several of them."
+  ]],
+  ["Open a CI", [
+   "The names stand on the machine that they lead to. You do not have to connect anything by hand."
+  ]]
+ ],
+ "solves": {
+  "does not accept this sign-in": "Create a password",
+  "does not accept the sign-in": "Create a password"
+ }
+}

@@ -48,6 +48,7 @@ assert names("picture gallery")["items"] == ["Picture gallery"] == names("PICTUR
 assert names("button")["articles"] == ["Open the gallery"] and not any(names("comet").values())
 assert not any(names("gallery","elsewhere").values()), "another organization finds nothing"
 assert works("restart it")[0] == "may-i-restart-it" and "plan-an-outage" in works("maintenance window") and works("recovery key")[0] == "back-up-rooksaga-itself" == works("recovery key","elsewhere")[0]
+assert works("connect uptime kuma")[0] == "connect-uptimekuma" and works("privsep")[0] == "connect-proxmox", "the article of an app is found like every other"
 call("Kim","GET","/find?text=gallery",code=403); call("chair","GET","/find?text=",code=422); call("chair","GET","/find?text="+"x"*101,code=422)
 
 # Many CIs do not make it slow. Only the reading from the database is left out here.

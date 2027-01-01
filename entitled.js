@@ -29,7 +29,7 @@ async function mayUse(box,id,name,docs){
  if(read.length)add(box,'p',[...new Set(read.map(r=>r.source))].join(', ')+' was read '+date(read.map(r=>r.at).sort()[0])+'.'+(m.problem?' It did not work since then: '+m.problem:''),'hint')
  // The article that says what people get stands here, too. The page of the article checks who may read it.
  const offers=docs.filter(a=>m.offers.includes(a.article))
- for(const a of offers){const b=button(box,'',()=>show('Knowledge',{article:a.article}),'item');add(b,'strong',a.title);add(b,'small','What you get and how you get it','block')}
+ for(const a of offers)articleHere(box,{title:a.title,article:a.article,note:'What you get and how you get it'})
  if(!m.manager)return
  const bar=add(box,'div','','tools'),panel=sidePanel(box,'Who may use '+name,form=>{
   add(form,'p','Only for what no sign-in says. It gives nobody access.')

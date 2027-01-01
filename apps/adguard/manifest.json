@@ -67,16 +67,6 @@
       "Under which names is this machine reached at home?",
       "Which name leads to nothing any more?"
     ],
-    "steps": [
-      [
-        "Connect it here",
-        "Enter the address of AdGuard Home, a short name, and the sign-in you use there. Several are possible"
-      ],
-      [
-        "Open a CI",
-        "The names stand on the machine that they lead to. You do not have to connect anything by hand"
-      ]
-    ],
     "connects": [],
     "examples": [
       {

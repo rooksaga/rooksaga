@@ -60,7 +60,7 @@ function appList(view,data,refresh){
  search.oninput=draw;draw()
  if(data.keys)keysLine(view,data.keys,refresh)
 }
-function appPage(view,a,data,settings){
+function appPage(view,a,data,settings,lessons,again){
  document.body.classList.add('wide')
  button(view,'← All apps',()=>show('App Store'),'quiet crumb')
  const head=add(view,'div','','apphead'),[state,look]=appState(a)
@@ -71,15 +71,23 @@ function appPage(view,a,data,settings){
  const chips=add(top,'div','','chips')
  if(data.manager||a.managed)chip(chips,state,look)
  chip(chips,'By '+(a.publisher||'Rooksaga'));chip(chips,a.managed?'Comes with the server':'Version '+a.version)
- const grid=add(view,'div','','cockpit'),columns=[1,2,3].slice(0,innerWidth>=1650?3:2).map(()=>add(grid,'div'))
- const card=(n,title)=>{const c=add(columns[Math.min(n,columns.length-1)],'article');add(c,'h3',title);return c}
+ // The guide stands beside the form. Without room for two columns the order is: what for, the form, the guide, and then the rest.
+ const guide=lessons.find(l=>l.id==='connect-'+a.id),others=lessons.filter(l=>l!==guide),grid=add(view,'div','','cockpit')
+ const places=view.clientWidth<758?[0,0,0,0]:innerWidth>=1650&&(guide||others.length)?[0,1,2,0]:[0,1,0,1],columns=places.slice(0,1+Math.max(...places)).map(()=>add(grid,'div'))
+ const WHY=0,FORM=1,READ=2,REST=3,card=(place,title)=>{const c=add(columns[places[place]],'article');add(c,'h3',title);return c}
  const list=(box,rows)=>{const ul=add(box,'ul','','plain');for(const x of rows)add(ul,'li',x)}
- if(a.about){
-  const what=card(0,'What it helps you to answer');list(what,a.about.answers);appLessons(add(what,'div'),a.id)
-  if(a.about.steps){const way=card(0,'How it works, step by step');const steps=add(way,'ol','','steps');for(const [title,text] of a.about.steps){const one=add(steps,'li');add(one,'strong',title);if(Array.isArray(text))list(one,text);else add(one,'p',text)}}
+ if(a.about)list(card(WHY,'What it helps you to answer'),a.about.answers)
+ // Whoever connects it needs the steps. Later they are there to look something up.
+ const form=data.manager||a.managed?card(FORM,a.managed?'How to change it':a.installed?'Connection and settings':'Install'):null
+ if(form)settings(form)
+ if(data.manager&&!a.managed&&a.discovery&&a.enabled)broughtSoFar(card(FORM,'What it has brought so far'),a)
+ if(guide){
+  const box=card(READ,guide.title),steps=guideHere(box,guide,{open:data.manager&&!a.enabled,again})
+  if(form)for(const place of form.querySelectorAll('[role=status],.reach ol'))solvedBy(place,steps)
  }
+ if(others.length){const box=card(READ,'Articles about this app');for(const l of others)articleHere(box,{title:l.title,lesson:l.id})}
  if(a.discovery){
-  const maps=card(0,'What it finds, and what that becomes here')
+  const maps=card(REST,'What it finds, and what that becomes here')
   add(maps,'p','A person agrees before a record becomes a CI. A detail that changes later is a proposal as well.')
   const table=add(add(maps,'table','','maps'),'tbody')
   for(const m of a.mappings){
@@ -102,33 +110,28 @@ function appPage(view,a,data,settings){
   }
  }
  if(a.about?.connects?.length){
-  const links=card(0,'Connections it suggests')
+  const links=card(REST,'Connections it suggests')
   for(const c of a.about.connects){const p=add(links,'p');add(p,'strong',c.first);add(p,'span',' '+c.how+' ','arrow');add(p,'strong',c.second);add(links,'small',c.note)}
  }
- // An app that is not connected yet starts with that.
- const setup=()=>{if(data.manager||a.managed)settings(card(2,a.managed?'How to change it':a.installed?'Connection and settings':'Install'))}
- if(!a.enabled)setup()
  if(a.discovery||a.live){
-  const now=card(1,'Live answers')
+  const now=card(REST,'Live answers')
   if(a.live){
    add(now,'p',a.live.about+' You see them on the page of a CI, under “Right now”. Nothing of it is stored.')
    list(now,[...a.live.answers,...a.live.attributes.map(measure.label)])
   }else add(now,'p','None. It knows what should be there, not how it is right now.')
  }
- const safe=card(1,'What it never does')
+ const safe=card(REST,'What it never does')
  if(a.about)list(safe,a.about.never)
  add(safe,'small',a.access)
- if(data.manager&&!a.managed&&a.discovery&&a.enabled){
-  const use=card(1,'What it has brought so far')
-  const text=add(use,'p','Loading…')
-  api('/apps/'+a.id+'/use').then(u=>{
-   text.textContent=u.linked?u.linked+(u.linked===1?' CI of your inventory uses':' CIs of your inventory use')+' it.':'No CI uses it yet.'
-   for(const x of a.stopped||[])add(use,'p',(x.connection?x.connection+' · ':'')+'stopped by '+x.by+' on '+date(x.at)+': '+x.reason,'tag')
-   for(const c of u.connections)add(use,'p',(c.connection?c.connection+' · ':'')+(c.last?'last read '+date(c.last)+' · '+c.outcome:'not read yet')+(c.waiting?' · '+c.waiting+' to decide':''))
-   const row=add(use,'div','','tools')
-   button(row,'Open Discovery',()=>show('Inventory','Discovery'),'primary')
-   if(u.connections.some(c=>c.waiting))button(row,'What is waiting',()=>show('Sources'))
-  }).catch(e=>{text.textContent=e.message})
- }
- if(a.enabled)setup()
+}
+function broughtSoFar(use,a){
+ const text=add(use,'p','Loading…')
+ api('/apps/'+a.id+'/use').then(u=>{
+  text.textContent=u.linked?u.linked+(u.linked===1?' CI of your inventory uses':' CIs of your inventory use')+' it.':'No CI uses it yet.'
+  for(const x of a.stopped||[])add(use,'p',(x.connection?x.connection+' · ':'')+'stopped by '+x.by+' on '+date(x.at)+': '+x.reason,'tag')
+  for(const c of u.connections)add(use,'p',(c.connection?c.connection+' · ':'')+(c.last?'last read '+date(c.last)+' · '+c.outcome:'not read yet')+(c.waiting?' · '+c.waiting+' to decide':''))
+  const row=add(use,'div','','tools')
+  button(row,'Open Discovery',()=>show('Inventory','Discovery'),'primary')
+  if(u.connections.some(c=>c.waiting))button(row,'What is waiting',()=>show('Sources'))
+ }).catch(e=>{text.textContent=e.message})
 }

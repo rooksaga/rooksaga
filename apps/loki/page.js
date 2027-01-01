@@ -10,8 +10,7 @@ connectForms.loki=(card,a,page)=>{
    try{const d=await api('/apps/'+a.id+'/containers',{on:tick.checked,revision:a.revision});await page.refresh();page.status.textContent=d.message}
    catch(e){page.result.textContent=e.message;tick.checked=!tick.checked;tick.disabled=false}
   }
-  const more=add(card,'div','','tools');if(a.enabled&&tick.checked)button(more,'Open the applications',()=>show('Applications'))
-  button(more,'How to get the versions as well',()=>show('Knowledge',{page:'Library',lesson:'see-which-version-a-container-runs'}))
+  if(a.enabled&&tick.checked)button(add(card,'div','','tools'),'Open the applications',()=>show('Applications'))
  }
  const at=add(add(card,'label','Address of the log server'),'input');at.type='url';at.placeholder='http://192.0.2.60:3100';at.value=a.endpoint||'';at.autocomplete='off'
  const go=button(card,a.endpoint?'Save this address':'Connect',async()=>{

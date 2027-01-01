@@ -51,10 +51,10 @@ async function restartView(root,id){
  add(list,'p','Loading…','wait')
  api(docsURL).then(x=>{
   if(!list.isConnected)return
-  for(const [ref,how] of guides){const a=x.published.find(a=>a.article===ref);if(a)button(how,a.title,()=>show('Knowledge',{article:ref}),'quiet')}
+  for(const [ref,how] of guides){const a=x.published.find(a=>a.article===ref);if(a)articleHere(how,{title:a.title,article:ref})}
   list.replaceChildren();const found=x.published.filter(a=>a.links.some(l=>l.kind==='item'&&l.ref===id))
   if(!found.length){add(list,'p','No article says how to restart it.');if(d.manager)button(add(list,'div','','tools'),'Write one',()=>show('Knowledge',{page:'Articles',about:id}))}
-  for(const a of found.slice(0,5))line(list,a.title,'Article',()=>show('Knowledge',{article:a.article}))
+  for(const a of found.slice(0,5))articleHere(list,{title:a.title,article:a.article})
  }).catch(e=>{list.replaceChildren();add(list,'p',e.message,'tag')})
  const who=add(right,'div','','next');add(who,'h2','Who should know')
  if(!d.tell.length)add(who,'p',d.services.length?'No service that stops with it has an owner.':'Nobody, as far as recorded.')

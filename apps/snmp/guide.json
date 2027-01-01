@@ -1,0 +1,26 @@
+{
+ "title": "Connect a device by SNMP",
+ "intro": "Many switches, printers, storage boxes and power supplies can say by SNMP who they are and how they are. Rooksaga asks only the addresses that you enter.",
+ "sections": [
+  ["Switch on SNMP in the device", [
+   "Open the settings of the device and look for SNMP.",
+   "Choose version 3 with SHA and AES, and create a user that may only read.",
+   "If the device only knows version 2, its password goes through your network without protection. Use it only inside your own network."
+  ]],
+  ["Open the way", [
+   "If a firewall stands between Rooksaga and the device, allow UDP port 161 from Rooksaga to this one address."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address of the device, a short name of your choice, and the user.",
+   "Each device is a connection of its own. Add as many as you like."
+  ]],
+  ["Confirm it in Discovery", [
+   "Open Inventory, Discovery. The device is recognized by its MAC address or serial number if you have it already."
+  ]]
+ ],
+ "solves": {
+  "refused the sign-in": "Switch on SNMP in the device",
+  "this user may not read": "Switch on SNMP in the device",
+  "does not answer. Check the address": "Open the way"
+ }
+}

@@ -49,6 +49,7 @@
       ["Resting is no trouble","Some services run only at certain hours. Outside of them they rest, and the page says until when."],
       ["Read the page of a CI","A configuration item (CI) is anything you keep track of because something depends on it. Its page answers first: how it is right now, what stops with it, its key facts and who looks after it. What explains these answers stands below."],
       ["Where a fact comes from","Each fact names its source: a connected tool, a person or an article. If two sources disagree, you see both."],
+      ["Read without leaving","Where an article helps with what you are doing, it opens right there: on the page of a CI, when you connect a tool, restart a machine or repair something. Nothing that you typed is lost. “Open full article” takes you to the library."],
       ["Ask or say something","The page of a CI and every article have a button for a question, a problem, an idea or thanks. It counts as what somebody said, not as a checked fact. You see each step of the answer."]
     ]
   },
@@ -115,8 +116,7 @@
     "title": "Bring in what your tools know",
     "intro": "Many facts stand already in the tools you use. Connect them, so nobody has to type them again. A person decides what becomes a record.",
     "sections": [
-      ["Connect a tool","Open Settings, App Store. Each app says what it reads, what becomes of it and what it never does. Give it a key that can only read."],
-      ["If it does not answer","Press the button under “Can Rooksaga reach it?”. It tries the name, the port and the answer one after the other, and says which one does not work."],
+      ["Connect a tool","Open Settings, App Store. Each app says what it reads, what becomes of it and what it never does. How it is done stands in the article “Connect a tool”, and each tool has its own."],
       ["Decide once","What is found waits on Today, under My tasks. A matching name or address does not prove that two things are the same, so you confirm it the first time. After that Rooksaga recognizes it."],
       ["Let clear cases pass","An administrator can turn on Autopilot for a source that is read regularly. It adds only what is clear: a detail for a CI that is linked already, a match by MAC address or serial number that nothing contradicts, a reported connection between two accepted devices, and new machines and networks from the source that is responsible for them. It never adds a service or a person who is responsible, and never retires anything. You can take each step back."],
       ["When two tools disagree","An administrator puts the sources in an order. The first one that says something is shown, and the ones below fill gaps. What a person corrected on a CI counts more than the sources."],
@@ -145,7 +145,6 @@
       ["Review before linking","Compare the serial number, location and purpose. Link two observations to one CI only after review. Undoing a link keeps the CI and history. A repeated file does not create another copy of an already accepted record."],
       ["Choose authority by field","A virtualization platform may know allocated memory. The monitoring system may see memory in use. These are different fields. Under Settings → Authoritative sources put the sources of each field in an order."],
       ["Review a possible match","Today → All suggestions, Reconciliation shows two CIs side by side that have the same name, serial number, MAC address or uuid. Join them, or say that both are needed. Two that one tool lists as separate things are not asked about. History stays. Rules cannot see that two different names mean one thing. Ask your assistant: “Which of my applications are written down twice?” It can point out a pair, and you decide on the page."],
-      ["Connect Proxmox VE","Install Proxmox VE in App Store and expand the permission guide. Use the same cluster alias after moving to another API node. Preview it under Settings → Tools, Discovery. A guest ID is stable across a move but can be reused after deletion. Review a changed name before accepting."],
       ["Put the sources of a field in an order","Proxmox leads on compute capacity, guest IDs, placement and power state. Manual entries lead on purpose and ownership. Settings → Authoritative sources shows every field that two tools report. Choose a class there to see all its attributes: who can fill each one, who does, and how a value is written. Drag a source up or down, or use the arrows. The first one that says something is shown. The ones below fill a gap and never overwrite it. “Leave out” means that a source is not used for this field. What it says stays recorded. The order counts for every CI of the class and of the classes below it, unless one of them has its own."],
       ["Read provisional values carefully","Manual data normally takes priority. Node64 is secondary unless a field rule gives it priority. Missing primaries leave provisional values. Equally ranked conflicting values remain unresolved. Expand a field to inspect the observations."],
       ["Make one CI an exception","Open the CI and expand the sources of the value. Let another source come first there, or lock the value as it is, and say why. The value is marked as an exception on the CI and in the settings. It stays when the order of the class changes, until somebody ends it."]
@@ -218,6 +217,21 @@
       ["Command on the machine of the container", "docker inspect my-container --format \\\n  '{{index .Config.Labels \"org.opencontainers.image.title\"}}\n   {{index .Config.Labels \"org.opencontainers.image.version\"}}'"],
       ["What can be missing or wrong", "Some images have no such labels. Some only carry those of the system they are built on, so a version counts only if the image also names an application. On the day of an update two versions are heard, and the new one appears with the next look."],
       ["If you build images yourself", "Give them the labels org.opencontainers.image.title and org.opencontainers.image.version. Rooksaga’s own image has both."]
+    ]
+  },
+  {
+    "topic": "Connect your tools",
+    "id": "connect-a-tool",
+    "title": "Connect a tool",
+    "intro": "Each tool is connected on its own page in the App Store. Its guide stands beside the form, so you can read and type at the same time.",
+    "sections": [
+      ["Open its page","Open Settings, App Store and choose the tool. The page says what it helps you to answer, what it finds and what it never does. Only an administrator can connect it."],
+      ["Follow its guide","The guide says what to do in the tool first, such as creating a key that can only read, and what to enter in Rooksaga. Each tool brings its own guide. It stands in this library and in the search, too."],
+      ["If a tool refuses","Rooksaga says what went wrong. If the guide has a step for it, a button beside the message opens exactly this step."],
+      ["If it does not answer","Press the button under “Can Rooksaga reach it?”. It tries the name, the port and the answer one after the other, and says which one does not work."],
+      ["What is connected","Every connection stands first on the page, with its address and whether it is connected, paused or switched off. Many tools can be connected several times. The short name always stands for the same one."],
+      ["Pause or forget","Pause stops the reading and keeps the address and the key. Forget deletes both. What is in your inventory stays either way."],
+      ["A guide of your own","People in the group for the Rooksaga library can write their own version of a guide, for example with the names you use at home. It then stands beside the form instead."]
     ]
   },
   {

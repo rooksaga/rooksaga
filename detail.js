@@ -267,18 +267,8 @@ function detailPanel(parent,g,actions){
    for(const [id,{origin,doc,direct}] of known){
     const article=g.nodes[id]
     if(above&&title!==direct){title=direct;add(into,'h3',direct?'About this record':'Applies from above')}
-    const section=add(into,'details','','invbox')
-    add(section,'summary',article.name)
-    add(section,'small',[origin,'v'+article.revision,doc?.review_on&&'review by '+doc.review_on,...(article.flags||[]),doc?.overdue&&!article.flags?.length&&'review due'].filter(Boolean).join(' · '))
+    const section=articleHere(into,{title:article.name,article:id.slice(8),note:[origin,'v'+article.revision,doc?.review_on&&'review by '+doc.review_on,...(article.flags||[]),doc?.overdue&&!article.flags?.length&&'review due'].filter(Boolean).join(' · ')})
     if(key!==id)button(section,'Locate on map',()=>actions.select({type:'node',id}))
-    section.ontoggle=()=>{
-     if(!section.open||section.dataset.loaded)return
-     section.dataset.loaded='yes'
-     later(section,docsURL+'/'+encodeURIComponent(id.slice(8)),doc=>{
-      if(doc.revision!==article.revision)return add(section,'p','Article changed. Reopen the map.')
-      markdownView(section,doc.html)
-     })
-    }
    }
    if(!into.querySelector('details'))add(into,'p','No published knowledge linked here.')
   }

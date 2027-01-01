@@ -168,7 +168,8 @@ in the log, and the answer of the core is given. Work on the database is undone 
 The database stays one, with numbered steps: the tables of a feature are made by these steps and stand in the core's list of
 what is kept, also without its folder.
 
-An app is special only in its folder, on the page as well: its form in the App Store is `apps/<id>/page.js`, and what is special about a
+An app is special only in its folder, on the page as well: its form in the App Store is `apps/<id>/page.js`, the article that
+says how to connect it is `guide.json`, which the library collects, and what is special about a
 kind of record stands under `discovery` in its manifest, such as what may change without being another thing. [apps/README.md](apps/README.md)
 has both. A page or a file of the core that needs something asks for the ability, such as `logs.read`, and never for an app.
 

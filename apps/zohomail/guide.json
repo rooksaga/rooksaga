@@ -1,0 +1,42 @@
+{
+ "title": "Connect Zoho Mail",
+ "intro": "Zoho Mail knows how many mailboxes you pay for, until when, and whether the entries of your mail domains are in order. Rooksaga reads only that, no mail.",
+ "sections": [
+  ["Find your organization ID", [
+   "Sign in to the Admin Console of Zoho Mail as an administrator.",
+   "Choose Organization on the left. The organization ID is a number there.",
+   "Copy it into the form on the page of the app."
+  ]],
+  ["Create a client at Zoho", [
+   "Open the API console of your data centre. If your mailbox is at mail.zoho.eu, it is api-console.zoho.eu.",
+   "Choose Self Client, then Create Now, and confirm.",
+   "Open Client Secret and copy the client ID and the client secret into the form."
+  ]],
+  ["Generate the code", [
+   "At Zoho open Generate Code.",
+   "Enter this as the scope, in one line.",
+   ["ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ"],
+   "Choose 10 minutes and write “Rooksaga” as the description. Then choose Create.",
+   "If Zoho asks for a portal or an organization, choose the one with your mailboxes."
+  ]],
+  ["Connect it in Rooksaga", [
+   "Enter the address of your mailbox, such as https://mail.zoho.eu, and a short name of your choice.",
+   "Copy the code into the form and choose Connect at once. The code works only once.",
+   "Rooksaga tries both readings and says for each one whether it works."
+  ]],
+  ["Say which contract pays for it", [
+   "Open Inventory, Contracts and choose the contract of your mailboxes.",
+   "Choose “Show what Zoho Mail says”. Licences and end date then stand on its page.",
+   "The mail domains stand on every service that this contract pays for."
+  ]],
+  ["Decide", [
+   "If MX, SPF or DKIM of a domain was in order and no longer is, it appears under My tasks."
+  ]]
+ ],
+ "solves": {
+  "does not know this client": "Create a client at Zoho",
+  "gave no lasting access": "Create a client at Zoho",
+  "does not accept this code": "Generate the code",
+  "code is used up": "Generate the code"
+ }
+}

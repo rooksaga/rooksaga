@@ -9,6 +9,7 @@ The example here is **Dome Desk**, an invented program that an astronomy club us
 apps/domedesk/
   __init__.py      the functions that the core calls
   manifest.json    what the app is and what it can do
+  guide.json       how to connect it, as an article, see below
   page.js          only if its form in the App Store is special, see “The form”
 ```
 
@@ -71,7 +72,6 @@ A page that needs something asks for the ability, `show('App Store','logs.read')
 | `live` | with `live()` | `about`, `answers` (sentences) and `attributes` (readings of the model) |
 | `accounts`, `entitled` | no | A reading that an administrator has to allow: `allow`, `about`, for accounts also `differs` |
 | `normalizes` | no | Attribute to a sentence: the app helps to write its values the same way |
-| `cli`, `storage_cli` | no | Commands a person runs once in the tool, shown with the form |
 | `leads` | no | Class (from `model/catalog.json`, or `*` for every class) to the attributes that this tool knows best. It counts first until somebody sets another order; the most exact class wins, then the app that stands first |
 | `only_class` | no | A class. Its records are linked only to CIs of this class or below it |
 | `one_record` | no | `true`: a CI has at most one record of this tool |
@@ -80,9 +80,14 @@ A page that needs something asks for the ability, `show('App Store','logs.read')
 | `wired` | no | `true`: the app has `read(settings)`, which also brings what is plugged in where. A person can add those devices |
 
 **about** has `group` ("sources" or "assistants"), `headline`, `answers` (questions it answers), `connects` (`first`, `how`,
-`second`, `note`; `how` is a relationship of the model), `examples` (`source`, `said`, `becomes`, `fields`), `never` (what it
-never does) and, if wanted, `steps` (title and text, or a list of lines). `group`, `headline`, `answers` and `never` are required.
-An example may only show attributes that the app reports.
+`second`, `note`; `how` is a relationship of the model), `examples` (`source`, `said`, `becomes`, `fields`) and `never` (what it
+never does). `group`, `headline`, `answers` and `never` are required. An example may only show attributes that the app reports.
+
+**guide.json** is the article that says how to connect the app. It stands beside the form, in the library and in the search, also
+in the one of an assistant. It is gone with the folder of the app. `title`, `intro`, `sections` (heading and a list: a text is
+one thing to do, a list of texts is a command, line by line, with a button that copies it) and, if wanted, `solves`: words of a
+message of this app to the heading of the step that solves it. While the message stands on the page, a button opens that step.
+Write whole sentences. Say “on the page of the app” and not “here”, because people read it in the library, too.
 
 **discovery** maps a kind of record, such as `dome_telescopes`, to: `feed` (its name for people), `class` and `attributes`
 (both from `model/catalog.json`, an app translates and never names), and as needed `state` (attributes that are readings),

@@ -102,7 +102,8 @@ recorded, and the server log has a line without any content.
 ## Add a bundled adapter
 
 A reviewed module is a folder in apps/ with a manifest, and is found by that. Its
-unique ID must be distinct from authentication IDs. Supply a manifest like apps/openrouter/manifest.json,
+unique ID must be distinct from authentication IDs. Its article for people who
+connect it is guide.json in the same folder, see apps/README.md. Supply a manifest like apps/openrouter/manifest.json,
 ready() and test_connection(settings). For text.generate implement
 generate(settings, prompt, *, meter) that hands every attempt to the meter
 (see core/usage.py and apps/openrouter). Only non-secret settings may appear in fields.
@@ -646,8 +647,8 @@ and request review. Never retry by silently changing the base revision.
 
 ## Proxmox VE
 
-Install the app and expand Permissions and copyable Proxmox setup. The first
-block creates a dedicated user, custom roles and a privilege-separated token.
+Install the app. The guide beside the form has the commands, and it is an article
+of the library as well (apps/proxmox/guide.json). The first block creates a dedicated user, custom roles and a privilege-separated token.
 Run once in a private administrator shell on one node. The token value is
 shown once. Both the user and token need matching grants. Adjust the ACL paths
 if you only want a subset of resources. Sys.Audit on /nodes covers nodes,

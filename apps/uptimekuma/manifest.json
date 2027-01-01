@@ -39,11 +39,6 @@
     "group": "sources",
     "headline": "Shows on each machine whether Uptime Kuma can reach it, and what nobody watches yet.",
     "answers": ["Does it work right now, and which check fails?", "Which machines does nobody watch?", "Which certificate ends soon?"],
-    "steps": [
-      ["Create a key", "In Uptime Kuma open Settings, API Keys, and add one. From then on its page for other tools asks for a key"],
-      ["Connect it here", "Enter the address of Uptime Kuma, a short name and the key. Several are possible"],
-      ["Open a CI", "A check belongs to the CI that has its address or its name. You do not have to connect anything by hand"]
-    ],
     "connects": [],
     "examples": [
       {"source": "kuma_checks", "said": "Star map, http, http://192.0.2.40:8080/map", "becomes": "A fact on the machine with this address", "fields": {"backend": "192.0.2.40", "port": 8080, "protocol": "http", "watched_as": "Star map"}}

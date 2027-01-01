@@ -74,6 +74,7 @@
 <script src="/installed.js"></script>
 <script src="/overview.js"></script>
 <script src="/mentions.js"></script>
+<script src="/preview.js"></script>
 <script src="/lessons.js"></script>
 <script src="/told.js"></script>
 <script src="/said.js"></script>
@@ -688,16 +689,17 @@ async function usageView(){
 async function appStore(open=''){
  const root=add(main,'section'),view=add(root,'div'),status=add(root,'p')
  status.setAttribute('role','status')
- let data
+ let data,library
  const page={pending:false,status,refresh}
  async function refresh(){
-  data=await api('/apps')
+  // An app opens together with the articles of the library about it.
+  ;[data,library]=await Promise.all([api('/apps'),open?api('/knowledge').catch(()=>null):null])
   draw()
  }
  function draw(){
   view.replaceChildren()
   const a=data.apps.find(a=>a.id===open)||data.apps.find(a=>a.capabilities.includes(open))
-  if(a)appPage(view,a,data,card=>settings(card,a))
+  if(a)appPage(view,a,data,card=>settings(card,a),(library?.lessons||[]).filter(l=>l.apps?.includes(a.id)),refresh)
   else appList(view,data,refresh)
  }
  // Everything an administrator can set. What the app does is explained in appstore.js.
@@ -1526,12 +1528,7 @@ async function knowledgeView(focus){
   function open(lesson){
    read.replaceChildren()
    add(read,'small',lesson.topic,'good')
-   add(read,'h2',lesson.title)
-   add(read,'p',lesson.intro,'lead')
-   for(const [title,paragraph] of lesson.sections){
-    add(read,'h3',title)
-    add(read,/\n {2}/.test(paragraph)?'pre':'p',paragraph)
-   }
+   lessonText(read,lesson)
    lessonTools(add(read,'div'),lesson,async id=>{Object.assign(k,await api('/knowledge'));filter(id)})
    const next=add(read,'div','','row')
    for(const app of lesson.apps||[])button(next,'Open the app “'+k.apps[app]+'”',()=>show('App Store',app))

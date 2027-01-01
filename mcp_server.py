@@ -35,6 +35,7 @@ import feedback
 from core import handover
 import incidents
 import interview
+import lessons
 import noted
 import operate
 import questions
@@ -385,7 +386,7 @@ def build(connect):
         return await run(ctx,"find_path",start[:64],lambda db,c:agent_read.path(db,c.tenant,agent_read.identifier(start,False),agent_read.identifier(end,False)))
 
     @tool("search","Search","Use this when your person asks what something of theirs is, how it works, what to do or whom to ask, or names Rooksaga. Look here before the web. "
-          "Takes a name or a whole question in everyday words. Finds CIs and published articles, and returns IDs for the other tools. "
+          "Takes a name or a whole question in everyday words. Finds CIs, published articles and the library about Rooksaga itself, and returns IDs for the other tools. "
           "Texts are not translated: if nothing fits, try once more in another language that is used there. Do not use it for general knowledge.")
     async def search(ctx:Context, text:str, limit:int=10) -> dict:
         return await run(ctx,"search","",lambda db,c:reading.agent_search(db,c,text,limit) if c.profile == "guest" else agent_read.search(db,c.tenant,text,limit,c.role in ("administrator",editing.ROLE)))
@@ -394,10 +395,10 @@ def build(connect):
     async def get_item(ctx:Context, id:str) -> dict:
         return await run(ctx,"get_item",id[:64],lambda db,c:agent_read.item(db,c.tenant,agent_read.identifier(id,False)))
 
-    @tool("get_article","Read an article","Use this when search found an article about the question. Its text with the steps, whom to ask, a link for your person, revision and review date.")
+    @tool("get_article","Read an article","Use this when search found an article about the question, also one in rooksaga_library. Its text with the steps, whom to ask, a link for your person, revision and review date.")
     async def get_article(ctx:Context, id:str) -> dict:
         return await run(ctx,"get_article",id[:64],lambda db,c:reading.agent_article(db,c,agent_read.identifier(id,True)) if c.profile == "guest" else
-                         agent_read.article(db,c.tenant,agent_read.identifier(id,True)))
+                         agent_read.lesson(db,c.tenant,id) if id in lessons.KNOWN else agent_read.article(db,c.tenant,agent_read.identifier(id,True)))
 
     @tool("get_context","Everything about one item","For a problem or a planned change: all of get_item, how each affected item is reached, and the text of its articles.")
     async def get_context(ctx:Context, id:str) -> dict:
