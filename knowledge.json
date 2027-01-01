@@ -362,6 +362,19 @@
   },
   {
     "topic": "Run Rooksaga",
+    "id": "when-work-by-itself-fails",
+    "title": "When something that runs by itself fails",
+    "intro": "Rooksaga does many things without being asked. If one of them fails for an hour, administrators get a task.",
+    "sections": [
+      ["What runs by itself","Every minute Rooksaga looks what is due, for example reading the sources, looking up when support ends, or its own backup. One that fails is tried again and does not stop the others."],
+      ["When you hear about it","When every try has failed for an hour, or when something began an hour ago and does not end. However many it are, it is one task under My tasks. It goes by itself as soon as the work succeeds again."],
+      ["What you can do","Look whether the disk of the server is full. Then run docker compose restart in the folder of the installation. If the task comes back after an hour, install the newest version."],
+      ["If it stays","Report it at github.com/rooksaga/rooksaga/issues. Write down what does not work, the kind of error that stands in the task, and the version from the menu with your name. The task never shows the text of an error, because it can hold an address or a name."],
+      ["What does not count","A tool or a machine that does not answer, for example because it is off at night. Whether a source could be read stands under Settings, App Store, Sources."]
+    ]
+  },
+  {
+    "topic": "Run Rooksaga",
     "id": "how-the-keys-of-your-apps-are-kept",
     "title": "How the keys of your apps are kept",
     "intro": "Rooksaga needs a key for each system that you connect. It keeps these keys encrypted, so that a copied disk or a backup alone gives nobody the way into your systems.",

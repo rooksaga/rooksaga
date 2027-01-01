@@ -1,0 +1,9 @@
+{
+  "id": "timed",
+  "name": "What runs by itself",
+  "description": "Something that Rooksaga does by itself has failed for an hour, or does not end. That becomes one task for the administrators.",
+  "api_version": 1,
+  "needs": [],
+  "extends": ["tasks"],
+  "script": "/timed.js"
+}

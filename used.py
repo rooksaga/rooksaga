@@ -146,17 +146,16 @@ def tick(connect):
         wanted = [k for k,on in daily(db,tenant).items() if on < today and tried.get(k) != today and rows.get(k,{}).get("counts") == "ai" and rows[k]["currency"] == "USD"]
         if not wanted or not app_ready(db,tenant):
             return 0
-    tried.update({k:today for k in wanted})
     # No transaction is open while the provider is asked.
     cents = textmodel.balance()
-    if cents is None:
-        return 0
-    with connect() as db:
-        for key in wanted:
-            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('owned'))",(tenant,))
-            if key in daily(db,tenant):
-                keep_balance(db,tenant,key,cents,today)
-    return len(wanted)
+    if cents is not None:
+        with connect() as db:
+            for key in wanted:
+                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s),hashtext('owned'))",(tenant,))
+                if key in daily(db,tenant):
+                    keep_balance(db,tenant,key,cents,today)
+    tried.update({k:today for k in wanted})
+    return 0 if cents is None else len(wanted)
 
 
 class Seat(BaseModel):

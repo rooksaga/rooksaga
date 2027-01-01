@@ -60,7 +60,7 @@ point. The start fails if one of the two is missing. `extensions.py` finds the f
 | Point | Function | What it is for |
 | --- | --- | --- |
 | `addresses` | `register(app, identity, connect)` | Its addresses. Those that an editor may use to change something stand in the manifest under `editors` |
-| `background` | `tick(connect)` | Work that goes on by itself, asked for once a minute |
+| `background` | `tick(connect)` | Work that goes on by itself, asked for once a minute. What failed has to stay due, so that it is tried again |
 | `assistant` | `for_assistant(db, tenant, state, ref)` | What an assistant learns about a CI. The answer stands under the word in `answers` of the manifest |
 | `tools` | `tools()` | Tools for assistants, by name: `answer(connect, caller, …)`. Title and description stand under `tools` in the manifest. The door checks who asks and notes each call, and the connection only reads. What changes something stays a suggestion, and those are with the core |
 | `map` | `counts(db, tenant)` | One number for each CI on the map |
@@ -89,7 +89,7 @@ A part without a folder of its own gives the same form. `api.py` names those wit
 
 What goes on by itself, `api.py` brings with `schedule.bring(name, tick)`. Every minute each one is asked, one after the other in the order of that list,
 and decides itself whether there is something to do. One that fails is named in the log and never keeps the others from their work, so
-the nightly backup does not hang on anything else. What another part does with a source that was just read stands in `runs.AFTER`.
+the nightly backup does not hang on anything else. What has failed for an hour stands in `schedule.stuck()`, and the feature `timed` makes a task of it. What another part does with a source that was just read stands in `runs.AFTER`.
 
 A suggestion that changes several records with one decision has a kind, which `api.py` brings with `proposals.bring(…)`, so that a new kind needs no change in the core. A kind has these names, and may leave out those from `base` on:
 

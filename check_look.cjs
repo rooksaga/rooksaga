@@ -581,6 +581,16 @@ async function habits(b){
  await rest.locator('summary').click();if(!/Picture store\s*Off as planned, starts/.test(await rest.innerText())||/T16:00Z/.test(await rest.innerText()))say('Overview','does not say when it starts again')
  await p.evaluate(()=>show('My tasks'));await p.locator('button:text-is("Leave it so")').click();await p.waitForSelector('text=You are not asked about this again.');if(left?.key!=='alerts:node64::b')say('My tasks','does not say which alert is left so')
  await p.waitForLoadState('networkidle');for(const at of ['**/live/now','**/live/now/node64*','**/tasks','**/tasks/alerts'])await p.unroute(at)
+ // Something that runs by itself keeps failing. Its button opens what the library says about it.
+ {const failing=async r=>{try{const d=await (await r.fetch()).json();d.tasks=[{key:'timed:stuck',version:'1',kind:'timed',title:'3 things that run by themselves do not work',ask:'Ends of support (OperationalError), Outages (OperationalError), Reading Node64 · dome (does not end). Rooksaga goes on trying.',since:'2026-12-23',overdue:false,for:'Administrators',why:'Only an administrator looks after the server',mine:true,shared:true,services:0,count:3,priority:'Normal',taken:null,later:null}];d.person=d.person||'Mira';await r.fulfill({json:d})}catch{/* The page counts tasks by itself. */}}
+ await p.route('**/tasks',failing)
+ for(const width of [390,1440]){
+  await p.setViewportSize({width,height:844});await p.evaluate(()=>show('My tasks'));const go=p.locator('button:text-is("What you can do")');await go.waitFor();for(const x of await p.evaluate(look))say('My tasks, work that fails '+width,x)
+  if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/timed-'+width+'.png'})
+  await go.click();await p.locator('h1:text-is("When something that runs by itself fails"),h2:text-is("When something that runs by itself fails")').first().waitFor({timeout:15000}).catch(()=>say('My tasks','does not open what to do'))
+  if(process.env.LOOK_SHOTS){await p.waitForLoadState('networkidle');await p.screenshot({path:process.env.LOOK_SHOTS+'/timed-article-'+width+'.png'})}
+ }
+ await p.waitForLoadState('networkidle');await p.unroute('**/tasks')}
  // A name that is left over stands first and open. What fits stays closed.
  const named=(name,what,to,more={})=>({name,what,to,via:[],why:'',item:'a',item_name:'Web hut',source:'Club gate',read_at:new Date().toISOString(),stale:false,...more})
  await p.route('**/inventory/names',r=>r.fulfill({json:{on:true,rows:[named('old.example.org','left',['192.0.2.7'],{why:'Club gate no longer answers for it.'}),named('shop.example.org','other',['198.51.100.4'],{via:['shops.example.com'],item_name:'Shop desk'}),named('inside.example.org','inside',[]),named('club.example.org','usual',['192.0.2.7']),named('stars.example.org','usual',['192.0.2.7'])],inside:[{name:'club.example.org',items:[{id:'g',name:'north/gate'}]},{name:'gate.example.org',items:[{id:'g',name:'north/gate'}]}],names:[{name:'club.example.org',item:'a',item_name:'Web hut',source:'Gate',cdn:'yes',inside:['north/gate'],to:null},{name:'stars.example.org',item:'a',item_name:'Web hut',source:'Gate',cdn:'no',inside:[],to:['192.0.2.7']},{name:'a-very-long-name-of-a-website.observatory.example.org',item:'a',item_name:'Web hut of the observatory',source:'Gate',cdn:'no',inside:[],to:['192.0.2.7']}]}}))
