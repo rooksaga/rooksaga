@@ -9,6 +9,10 @@ LABELS = {key:getattr(app,"LABEL",app.manifest["name"]) for key,app in APPS.item
 # What a record is about, in the words of its app. The application goes by this word and not by the name of a source.
 KINDS = ("website","name","watched")
 ABOUT = {source:rule["what"] for app in APPS.values() for source,rule in app.manifest["discovery"].items() if "what" in rule}
+# A machine with such a record runs: the source sees the machine itself and not only something written about it.
+RUNS = frozenset(s for app in APPS.values() for s,rule in app.manifest["discovery"].items() if rule.get("runs"))
+# What is written down about machines in the repository of an automation.
+AUTOMATED = frozenset(s for app in APPS.values() if "repository.read" in app.manifest["capabilities"] for s in app.manifest["discovery"])
 WEBSITES, NAMES, WATCHED = (frozenset(s for s,what in ABOUT.items() if what == kind) for kind in KINDS)
 
 
@@ -54,12 +58,12 @@ def settings_of(provider, connection):
 
 
 def feeders(db, tenant):
-    """What the Discovery page can offer, connected or not."""
+    """What the Discovery page can offer, connected or not. first: it knows the machines themselves, so it is read before what only points to them."""
     result = []
     for key in APPS:
-        on = appstate.current(db,tenant,key)["enabled"]
+        on, first = appstate.current(db,tenant,key)["enabled"], "inventory.read" in APPS[key].manifest["capabilities"]
         names = [n for n,c in connections(key).items() if not c.get("paused")] if on else []
-        result += [dict(provider=key,title=LABELS[key]+(" · "+n if n else ""),connection=n,ready=True) for n in names]
+        result += [dict(provider=key,title=LABELS[key]+(" · "+n if n else ""),connection=n,ready=True,first=first) for n in names]
         if not names:
-            result.append(dict(provider=key,title=LABELS[key],connection="",ready=False))
+            result.append(dict(provider=key,title=LABELS[key],connection="",ready=False,first=first))
     return result

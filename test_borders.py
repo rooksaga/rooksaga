@@ -85,10 +85,42 @@ def circle(needs):
     return most if most > 1 else 0
 
 
+def names_of_apps(root=HERE):
+    """Every word that means one app: word to app. Its id, the name its records carry, and the kinds of its records."""
+    found = {}
+    for path in sorted(root.glob("apps/*/manifest.json")):
+        key, says, program = path.parent.name, json.loads(path.read_text(encoding="utf-8")), path.parent/"__init__.py"
+        found[key] = key
+        for node in ast.parse(program.read_text(encoding="utf-8")).body if program.is_file() else ():
+            if isinstance(node,ast.Assign):
+                for target,value in zip(getattr(node.targets[0],"elts",node.targets[:1]),getattr(node.value,"elts",[node.value])):
+                    if getattr(target,"id","") == "LABEL" and isinstance(value,ast.Constant) and "." not in value.value:
+                        found[value.value] = key
+        found |= {kind:key for kind in says.get("discovery",{})}
+    return found
+
+
+# Such a word alone in quotes names an app. “node” or “routes” are ordinary words too: they count where somebody asks for the source.
+QUOTED = re.compile(r"""(['"`])([\w .-]+)\1""")
+ASKED = re.compile(r"""(?:\bsource|\bprovider|\.id)(?:["']\])?\s*[!=]==?\s*(['"`])([\w .-]+)\1""")
+ORDINARY = lambda word:"_" not in word and word.islower()
+
+
+def apps_named(text, words, ids):
+    quoted = {m[2] for m in QUOTED.finditer(text)}
+    return {words[w] for w in quoted & words.keys() if w in ids or not ORDINARY(w)} | {words[m[2]] for m in ASKED.finditer(text) if m[2] in words}
+
+
+def scripts(root=HERE):
+    """The pages and what runs in them, without the parts that stand in the folder of an app."""
+    return [p for p in [*root.glob("*.js"),*root.glob("*.html"),*root.glob("features/*/page.js")] if ".test." not in p.name]
+
+
 def measure(root=HERE):
     known = files(root)
     core = [n for n in known if n.startswith("core.")]
     apps = {p.parent.name for p in root.glob("apps/*/manifest.json")}
+    meant = names_of_apps(root)
     needs, hidden, says = {}, 0, {}
     for name,path in known.items():
         tree, needs[name] = ast.parse(path.read_text(encoding="utf-8")), set()
@@ -98,8 +130,9 @@ def measure(root=HERE):
                 needs[name].add(other)
                 hidden += not early
         if name.split(".")[0] != "apps":
-            words = {n.value for n in ast.walk(tree) if isinstance(n,ast.Constant) and isinstance(n.value,str)}
-            says[name] = apps & (words | {o.split(".")[1] for o in needs[name] if o.startswith("apps.")})
+            says[name] = apps_named(path.read_text(encoding="utf-8"),meant,apps) | apps & {o.split(".")[1] for o in needs[name] if o.startswith("apps.")}
+    for path in scripts(root):
+        says[path.relative_to(root).as_posix()] = apps_named(path.read_text(encoding="utf-8"),meant,apps)
     part = lambda n:n.split(".")[1] if "." in n else ""
     loose = {n for n in known if "." not in n and n not in FOLDERS}
     return dict(
@@ -127,7 +160,7 @@ def declared(root=HERE):
 
 WAY = dict(
     core_needs="The core does not know a feature. Use an extension point, or give the core what it needs in a core file.",
-    names_app="Nobody outside of apps/ names a single app. Ask the registry for what an app can do.",
+    names_app="Nobody outside of apps/ names a single app or a kind of its records, also no page. Ask for what an app can do, or let its folder say it.",
     app_takes="An app takes from the core only what apps/kit.py offers.")
 
 
@@ -135,7 +168,7 @@ def grown(now, old, needs):
     """What is new, as sentences for the person who made it."""
     problems = [f"{n}.py is new beside the core. A new function is a folder in features/, a tool is a folder in apps/." for n in now["loose"] if n not in old["loose"]]
     for kind,way in WAY.items():
-        problems += [f"{n.replace('.','/')} now has “{o}”. {way}" for n,row in now[kind].items() for o in row if o not in old[kind].get(n,())]
+        problems += [f"{n if n.endswith(('.js','.html')) else n.replace('.','/')} now has “{o}”. {way}" for n,row in now[kind].items() for o in row if o not in old[kind].get(n,())]
     problems += [f"{n.replace('.','/')} uses the feature “{o}”. "+("Name it under “needs” in the manifest." if n.startswith("features.") else "Only features may use each other.")
                  for n,row in now["names_feature"].items() for o in row if not (n.startswith("features.") and o in needs.get(n.split(".")[1],()))]
     if now["circle"] > old["circle"]:
@@ -309,7 +342,7 @@ class Tasks(unittest.TestCase):
 
 class Rules(unittest.TestCase):
     """The same rules on a small invented program, so that a mistake in this file is seen too."""
-    START = {"apps/dome/manifest.json":"{}","apps/dome/__init__.py":"","apps/__init__.py":"","apps/kit.py":"","core/__init__.py":"","core/stars.py":""}
+    START = {"apps/dome/manifest.json":'{"discovery":{"dome_lamps":{},"stars":{}}}',"apps/dome/__init__.py":"LABEL,THING = \"Dome\",\"roof\"","apps/__init__.py":"","apps/kit.py":"","core/__init__.py":"","core/stars.py":""}
 
     def small(self, text):
         folder = tempfile.TemporaryDirectory()
@@ -329,11 +362,16 @@ class Rules(unittest.TestCase):
         for says,text in {"“moon”. The core":{"moon.py":"","core/stars.py":"import moon"},
                           "“dome”. Nobody":{"core/stars.py":"KEY = 'dome'"},
                           "stars now has “dome”":{"core/stars.py":"def f():\n    from apps import dome"},
+                          "pages.js now has “dome”":{"pages.js":"if(a.id==='dome')draw()"},
+                          "desk.html now has “dome”":{"desk.html":"<script>show('dome')</script>"},
+                          "features/comet/page.js now has “dome”":{"features/comet/page.js":"if(row.source==='stars')draw()"},
+                          "stars now has “dome” ":{"core/stars.py":"KINDS = {'dome_lamps'}"},
+                          "stars now has “dome”  ":{"core/stars.py":"def f(row):\n    return row['provider'] == 'Dome'"},
                           "An app takes":{"apps/dome/__init__.py":"from core import stars"},
                           "Only features may":{"core/stars.py":"from features import comet","features/comet/__init__.py":""},
                           "moon.py is new":{"moon.py":""}}.items():
             with self.subTest(says):
-                self.assertTrue(any(says in p for p in self.found(text)),self.found(text))
+                self.assertTrue(any(says.strip() in p for p in self.found(text)),self.found(text))
 
     def test_a_feature_names_what_it_needs(self):
         text = {"features/__init__.py":"","features/tail/__init__.py":"","features/comet/__init__.py":"from features import tail"}

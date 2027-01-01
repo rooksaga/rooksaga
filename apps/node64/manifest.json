@@ -104,6 +104,7 @@
       ]
     },
     "hosts": {
+      "may_change": ["group"],
       "feed": "Monitor64",
       "what": "watched",
       "class": "host",
@@ -115,6 +116,7 @@
       ]
     },
     "routes": {
+      "may_change": ["cdn", "redirects_to"], "may_add": ["cdn"],
       "feed": "PROXY64",
       "what": "website",
       "class": "proxy-route",

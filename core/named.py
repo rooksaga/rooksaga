@@ -12,6 +12,11 @@ MOST = 20
 BY = {"mac":"its MAC address","number":"its machine number","id":"its ID in that system","connection":"the connection to it","name":"its name only"}
 
 
+def nameless(row):
+    """Whether a source has no name for a device and repeats its address instead. That is never a new name."""
+    return clean(row["name"]) in {clean(str(row["fields"][k])) for k in ("mac","address") if row["fields"].get(k)}
+
+
 def tokens(name):
     return {value for kind,value in signals(name,{}) if kind in NAMES}
 

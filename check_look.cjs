@@ -809,6 +809,19 @@ if(!(await p.locator('main').innerText()).includes('Update “north”'))say('On
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/article-'+w+'.png',fullPage:true})
   await p.getByRole('button',{name:/^Open the app/}).click();await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','does not lead back to the app'))
  }
+ // What is special about an app comes from its folder, and a page that asks for an ability lands at the app that has it.
+ {const all=await p.evaluate(()=>api('/apps'));for(const a of all.apps)Object.assign(a,{installed:true,enabled:true,ready:true,endpoint:a.endpoint||'https://dome.example.org'})
+  await p.route('**/apps',r=>r.fulfill({json:all}))
+  for(const [w,h] of [[1280,900],[390,844]]){
+   await p.setViewportSize({width:w,height:h})
+   for(const [ask,title,field] of [['proxmox','Proxmox VE','Token secret'],['unifi','UniFi Network','Address of the console'],['snmp','','SNMP version'],['ansible','','repository'],['openrouter','OpenRouter','OpenRouter API key'],['node64','Node64','MCP key'],['logs.read','Loki','Address of the log server'],['dates.read','End dates of software',''],['names.read','Public names','']]){
+    await p.evaluate(a=>show('App Store',a),ask);const main=p.locator('main'),there=await p.waitForFunction(([title,field])=>{const t=document.querySelector('main').innerText;return t.includes('Connection and settings')&&t.includes(title)&&t.toLowerCase().includes(field.toLowerCase())},[title,field],{timeout:8000}).catch(()=>null)
+    if(!there)say('App Store','“'+ask+'” does not show '+(title||'the app')+' with '+(field||'its page')+' at '+w+': '+(await main.innerText()).slice(0,120))
+    if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('App Store','“'+ask+'” scrolls sideways at '+w)
+    const tight=await main.locator('.tools').evaluateAll(rows=>rows.some(row=>{const b=[...row.children].filter(e=>e.checkVisibility()).map(e=>e.getBoundingClientRect());return b.some((x,i)=>b.slice(i+1).some(y=>x.right>y.left-4&&y.right>x.left-4&&x.bottom>y.top-4&&y.bottom>x.top-4))}));if(tight)say('App Store','the buttons of “'+ask+'” touch each other at '+w)
+   }
+  }
+  await p.unroute('**/apps')}
  // Questions about a new name: two answers, and the old name is on the second one.
  for(const [w,h] of [[1280,900],[390,844]]){
   await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('My tasks'));await p.waitForSelector('h1')

@@ -277,7 +277,7 @@ main:has(.filling){overflow-anchor:none}
 :is(.folds,.tree,.branch)>details>summary{display:flex;align-items:center}:is(.folds,.tree,.branch)>details>summary .inside{margin-left:auto;font-weight:400;text-align:right}a.press{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1.5px solid var(--act);border-radius:10px;background:var(--act);color:var(--on-act);font-weight:600;text-decoration:none}
 @media(max-width:900px){.answers{grid-template:none/minmax(0,1fr);gap:28px}.answers>.hit{grid-area:auto}}
 /* One answer in large words, and why. */
-.verdict{margin:22px 0 6px}.verdict .answer{margin-bottom:6px;font-size:var(--title);font-weight:700;line-height:1.1;letter-spacing:-.02em}.answer.good{color:var(--act)}.answer.bad{color:var(--bad)}.answer.care{color:var(--care)}.verdict+.answers{margin-top:34px}.answers .next{margin-top:28px}.answers small.block{display:block}
+.answers .next{margin-top:28px}.answers small.block{display:block}
 /* An incident: who has it now, what comes next, and how it went. */
 .levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0;padding:0;list-style:none}.levels li{display:grid;align-content:start;gap:2px;padding:12px 16px;border:2px solid var(--rule);border-radius:12px;overflow-wrap:anywhere}.levels .here{border-color:var(--act)}
 .next{margin:22px 0}.next h2{margin-bottom:6px}.write{margin:12px 0}.write textarea,.report textarea{width:100%;font:inherit}.report{max-width:640px}.report fieldset{margin:0 0 16px;padding:0;border:0}.report legend{padding:0;font-weight:600}
@@ -332,7 +332,6 @@ main:has(.filling){overflow-anchor:none}
 /* The way to a tool in three steps. The words say how it went, so the colour is only a help. */
 .reach{margin:18px 0;padding-top:14px;border-top:1px solid var(--rule)}.reach h4{margin:0 0 4px}.reach>div+div{margin-top:14px}.reach div>small{display:block;margin:4px 0;overflow-wrap:anywhere}.reach ol{margin:0;padding-left:22px;color:var(--soft)}.reach li{margin:0 0 8px;overflow-wrap:anywhere}.reach li strong{display:block;color:var(--soft)}.reach .works strong{color:var(--ink)}.reach .fails strong{color:var(--bad)}.reach .fails span{color:var(--ink)}.reach [role=status]{margin:4px 0;font-weight:600;color:var(--ink)}
 /* The box at the top of the first page. */
-.need{max-width:760px;margin:0 0 28px}.need input{width:100%;min-height:56px;padding:12px 18px;font-size:var(--lead);border-radius:14px}.need h2{margin:18px 0 6px;font-size:var(--text)}.need .tools{margin-top:12px}.need>p:empty{display:none}
 /* What is left if something goes wrong: a line for what lives and is copied the same way. How the line is drawn says how sure the copy is. */
 .verdictline{min-height:2.4em;margin:0 0 14px;font-size:var(--head);font-weight:700;line-height:1.25;letter-spacing:-.01em;color:var(--ink);max-width:52ch;text-wrap:balance}.answerrow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.howlong .answerrow{margin:0}.answerrow [aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
 .goes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.goes [aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}

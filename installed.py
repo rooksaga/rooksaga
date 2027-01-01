@@ -9,10 +9,11 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from core.providers import AUTOMATED
 from core.rights import manager
 from core.inventory import Change, change, parents, retired, snapshot
 
-SOURCE, CLASS = "ansible_hosts", "Application instance"
+CLASS = "Application instance"
 CUT = re.compile(r" and \d+ more$")
 
 
@@ -35,7 +36,7 @@ def given(state):
     found = {}
     for ref,link in state["link"].items():
         source, item = state["source"].get(ref,{}), link.get("target","")
-        if source.get("source") == SOURCE and item in state["item"] and not retired(state,item):
+        if source.get("source") in AUTOMATED and item in state["item"] and not retired(state,item):
             text = str(source.get("raw",{}).get("automation_roles",""))
             roles, whole = found.get(item,(set(),True))
             found[item] = (roles | {r for r in CUT.sub("",text).split(", ") if r},whole and not CUT.search(text))

@@ -5,6 +5,7 @@
 <title>Rooksaga</title>
 <script id="early">try{const l=localStorage.getItem('look');if(l)document.documentElement.dataset.look=l}catch{}</script>
 <link rel="stylesheet" href="/look.css">
+<!-- styles of features -->
 <div class="app">
 <header class="side">
 <div class="brand"><svg viewBox="0 0 124 120" aria-hidden="true"><path class="rook" d="M8 120C4 88 9 58 23 38C33 23 48 14 61 16C71 17.5 78 24 81 35L83 60C79 70 74 74 75 84C76 97 83 107 91 120Z"/><path class="bill" d="M78 27C93 30 107 41 116 58C103 59 91 62 80 67C75 58 73 40 78 27Z"/></svg><span>Rooksaga</span></div>
@@ -93,7 +94,7 @@
 <script src="/planned.js"></script>
 <script src="/redundancy.js"></script>
 <script src="/incidents.js"></script>
-<!-- features -->
+<!-- features and apps -->
 <script>
 const $=s=>document.querySelector(s)
 $('#fresh button').onclick=()=>location.reload()
@@ -683,17 +684,19 @@ async function usageView(){
  button(tools,'This month',()=>{for(const f of Object.values(filters))f.value='';refresh()})
  await refresh()
 }
+// open: an app, or what it can do. A page that needs something asks for the ability and does not know which app has it.
 async function appStore(open=''){
  const root=add(main,'section'),view=add(root,'div'),status=add(root,'p')
  status.setAttribute('role','status')
- let data, pending=false
+ let data
+ const page={pending:false,status,refresh}
  async function refresh(){
   data=await api('/apps')
   draw()
  }
  function draw(){
   view.replaceChildren()
-  const a=data.apps.find(a=>a.id===open)
+  const a=data.apps.find(a=>a.id===open)||data.apps.find(a=>a.capabilities.includes(open))
   if(a)appPage(view,a,data,card=>settings(card,a))
   else appList(view,data,refresh)
  }
@@ -709,17 +712,18 @@ async function appStore(open=''){
    result.setAttribute('role','status')
    result.className='way'
    async function run(action,settings={},extra={}){
-    if(pending)return
-    pending=true
+    if(page.pending)return
+    page.pending=true
     result.textContent='Working…'
     try{
      const response=await api('/apps/'+a.id+'/'+action,{revision:a.revision,settings,...extra})
      if(['sample','test'].includes(action))result.textContent=response.message+(response.cost?'\n'+response.cost:'')
      else{await refresh();status.textContent=a.name+' · '+response.message}
     }catch(e){result.textContent=e.message}
-    finally{pending=false}
+    finally{page.pending=false}
    }
    const recovery=add(card,'details')
+   Object.assign(page,{result,recovery})
    add(recovery,'summary','Local backups · '+a.backups.length)
    add(recovery,'p','Settings only, saved in the local database. Credentials stay on the server. Restored apps start disabled.')
    if(a.installed)button(recovery,'Back up settings',()=>run('backup'))
@@ -731,247 +735,10 @@ async function appStore(open=''){
     })
    }
    if(!a.installed){button(card,'Install',()=>run('install'),'primary');return}
-   if(a.id==='ansible'){
-    function entry(parent,label,value='',type='text'){
-     const x=add(add(parent,'label',label),'input')
-     x.type=type;x.value=value;x.autocomplete=type==='password'?'new-password':'off'
-     x.spellcheck=false
-     return x
-    }
-    const repo=entry(card,'Repository HTTPS URL',a.repository||'','url')
-    repo.placeholder='https://github.com/owner/repository'
-    repo.required=true
-    const token=entry(card,'Read-only access token (optional)','','password')
-    const help=add(card,'p')
-    const advanced=add(card,'details','','invbox')
-    add(advanced,'summary','Branch, folder and certificate')
-    const branch=entry(advanced,'Branch',a.branch||'')
-    branch.placeholder='Use the default branch'
-    const folder=entry(advanced,'Ansible folder',a.folder||'')
-    folder.placeholder='Entire repository'
-    const cert=add(add(advanced,'label','Trusted Forgejo CA certificate (PEM)'),'textarea')
-    cert.rows=2;cert.placeholder='Optional public certificate only'
-    function destination(){
-     const url=repo.value.trim()
-     if(!/^https:\/\/[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+\/?$/.test(url))return null
-     try{
-      const parsed=new URL(url)
-      if(parsed.pathname.split('/').filter(Boolean).length!==2)return null
-      return parsed
-     }catch{return null}
-    }
-    function explain(){
-     const dest=destination(),github=dest?.hostname==='github.com'
-     help.textContent=!dest?'Paste a GitHub or Forgejo repository link. Public repositories can leave the token blank.':
-      (github?'GitHub · Private repositories need Contents read access.':'Forgejo · Private repositories need read:repository access.')
-     cert.parentElement.hidden=!dest||github
-    }
-    repo.oninput=()=>{
-     token.value=cert.value=result.textContent=''
-     if(a.repository&&repo.value!==a.repository)branch.value=folder.value=''
-     explain()
-    }
-    explain()
-    const connect=button(card,a.ready?'Replace read-only connection':'Connect read-only',async()=>{
-     if(pending)return
-     const dest=destination()
-     if(!dest){
-      result.textContent='Enter the HTTPS repository URL ending in owner/repository. Leave out credentials, branch and file paths.'
-      repo.focus();return
-     }
-     const github=dest.hostname==='github.com'
-     const recipient=github?'api.github.com':dest.host
-     if(!await askFirst('Verify '+dest.origin+dest.pathname+' and enable read-only access?'+(token.value.trim()?' The token will be sent to '+recipient+'.':'')))return
-     pending=true;connect.disabled=true
-     result.textContent='Checking read access…'
-     try{
-      const answer=await api('/apps/ansible/connect',{provider:github?'github':'forgejo',repository:repo.value.trim(),branch:branch.value.trim(),folder:folder.value.trim(),token:token.value,ca:github?'':cert.value,revision:a.revision})
-      await refresh();status.textContent=answer.message
-      status.scrollIntoView({block:'nearest'})
-     }catch(e){
-      result.textContent=e.message+(token.value?' Re-enter the token before retrying.':'')
-     }finally{token.value='';pending=false;connect.disabled=false}
-    },'primary')
-    card.append(result,recovery)
-    if(a.enabled){
-     button(card,'Review Ansible hosts',()=>show('Inventory','Discovery'))
-     add(card,'small','Discovery takes the name, address, groups and roles of each host. Variable folders, secret paths and links are never read. To see how a single file is understood, list the files. Only counts are shown.')
-     const files=add(card,'section')
-     const listFiles=button(card,'List Ansible files',async()=>{
-      files.replaceChildren();listFiles.disabled=true
-      try{
-       const route='/apps/ansible/files?revision='+a.revision
-       const tree=await api(route)
-       add(files,'p',tree.files.length+' eligible files · commit '+tree.commit.slice(0,12))
-       if(!tree.files.length)return
-       const file=add(add(files,'label','Ansible file'),'select')
-       file.setAttribute('aria-label','Ansible file')
-       for(const name of tree.files)add(file,'option',name).value=name
-       const report=add(files,'div')
-       file.onchange=()=>report.replaceChildren()
-       const read=button(files,'Fetch and inspect',async()=>{
-        report.replaceChildren();read.disabled=true;file.disabled=true
-        try{
-         const r=await api(route+'&commit='+tree.commit+'&path='+encodeURIComponent(file.value))
-         add(report,'strong',r.path)
-         add(report,'p','Blob '+r.blob.slice(0,12))
-         for(const [name,count] of Object.entries(r.summary))add(report,'p',name+' · '+count)
-        }catch(e){report.textContent=e.message}
-        finally{read.disabled=false;file.disabled=false}
-       })
-      }catch(e){files.textContent=e.message}
-      finally{listFiles.disabled=false}
-     })
-    }
-   }
-   if(['proxmox','unifi'].includes(a.id)){
-    const uni=a.id==='unifi',label=uni?'UniFi':'Proxmox'
-    if(!uni){
-    const guide=add(card,'details')
-    add(guide,'summary','Permissions and copyable Proxmox setup')
-    add(guide,'p','Run once in a private administrator shell on one Proxmox VE node. Uses a new user and privilege-separated token. Both need the relevant ACL. Stop if any names already exist.')
-    add(guide,'p','Sys.Audit on /nodes reads node status and capacity. VM.Audit on /vms reads VM and LXC inventory. PVEAuditor on / alone, without the paths below it, reads the backup jobs. Permissions propagate to all nodes and guests. These audit privileges may expose more configuration than this app reads. No power, console or configuration privileges are required.')
-    add(guide,'strong','The first block prints a token secret once. Save it privately and enter it only in the password field.')
-    function example(title,code){
-     add(guide,'h4',title)
-     add(guide,'pre',code)
-     const copy=button(guide,'Copy '+title,async()=>{
-      try{await navigator.clipboard.writeText(code);copy.textContent='Copied'}catch{copy.textContent='Select the commands and copy manually'}
-     })
-    }
-    example('node and guest commands',a.cli)
-    add(guide,'p','Optional Datastore.Audit on /storage reads storage visibility and capacity. Omit these commands to exclude storage.')
-    example('storage commands',a.storage_cli)
-    add(card,'small','Add one connection for each cluster or standalone server. An alias always stands for the same cluster, so keep it when changing the API node. Use a URL whose hostname matches its TLS certificate.')
-    }else{
-     add(card,'p','Create an API key in the UniFi Network application, under Integrations in its settings. Rooksaga only reads with it.')
-     add(add(card,'div'),'p','UniFi does not say that a key can be limited to reading. Treat it like a password for your network, and remove it in UniFi if you stop using this app.','tag')
-     add(card,'small','Add one connection for each console. The short name always stands for the same console.')
-    }
-    const entry=(caption,value='',type='text')=>{
-     const x=add(add(card,'label',caption),'input')
-     x.type=type;x.value=value;x.autocomplete=type==='password'?'new-password':'off'
-     return x
-    }
-    const saved=a.connections||[]
-    const pick=add(add(card,'label','Connection'),'select')
-    pick.setAttribute('aria-label','Connection')
-    add(pick,'option','Add a new connection').value=''
-    for(const c of saved)add(pick,'option',c.cluster+' · '+c.endpoint+(c.paused?' · paused':'')).value=c.cluster
-    pick.parentElement.hidden=!saved.length
-    const endpoint=entry(uni?'Address of the console':'Proxmox HTTPS address','','url')
-    endpoint.placeholder=uni?'https://192.0.2.1':'https://node.example.org:8006'
-    const cluster=entry(uni?'Short name':'Stable cluster alias','')
-    cluster.placeholder='Example: observatory';keepShort(cluster)
-    const token=entry('Token ID','rooksaga@pve!inventory')
-    const secret=entry(uni?'API key':'Token secret','','password')
-    token.parentElement.hidden=uni
-    const cert=add(add(card,'label','Optional trusted CA certificate (PEM)'),'textarea')
-    cert.rows=2;cert.placeholder='Public CA certificate only. Never paste a private key.'
-    cert.parentElement.hidden=uni
-    const connect=button(card,'Connect '+label,async()=>{
-     if(pending)return
-     const empty=(uni?[['the address of the console',endpoint],['a short name',cluster],['the API key',secret]]:[['the Proxmox HTTPS address',endpoint],['a cluster alias',cluster],['the token ID',token],['the token secret',secret]]).filter(([,field])=>!field.value.trim())
-     if(empty.length){result.textContent='Still missing: '+empty.map(([name])=>name).join(', ')+'.';empty[0][1].focus();return}
-     if(!await askFirst('Verify the '+(uni?'key':'token')+' with '+endpoint.value+' and enable this read-only connection?'))return
-     pending=true;connect.disabled=true
-     try{
-      const more={same_cluster:false}
-      const send=()=>api('/apps/'+a.id+'/connect',{...more,endpoint:endpoint.value,cluster:cluster.value,secret:secret.value,replace:!!pick.value,revision:a.revision,...(uni?{}:{token_id:token.value,ca:cert.value})})
-      let answer
-      for(;;){
-       try{answer=await send();break}catch(e){
-        const seen=uni&&!more.fingerprint&&e.message.match(/SHA-256 fingerprint: ([0-9A-F]{64})$/)?.[1]
-        if(seen){
-         if(!await askFirst('This console uses its own certificate, which is normal for UniFi. Your key was not sent yet.\n\nFingerprint: '+seen.match(/.{2}/g).join(':')+'\n\nTrust exactly this certificate? You can compare it with the one your browser shows for this address.'))throw Error('Not connected. Nothing was saved.')
-         more.fingerprint=seen
-        }else if(!more.same_cluster&&e.message.startsWith('None of the reviewed records')&&await askFirst(e.message+' Is this really the same '+(uni?'console':'cluster')+' as before?'))more.same_cluster=true
-        else throw e
-       }
-      }
-      await refresh();status.textContent=answer.message
-     }catch(e){result.textContent=e.message}
-     finally{pending=false;secret.value='';connect.disabled=false}
-    },'primary');connect.before(result)
-    const forget=button(card,'Remove this connection',async()=>{
-     if(pending||!await askFirst('Forget the address and '+(uni?'key':'token')+' of '+pick.value+'? CIs in the inventory stay. Do not use this alias for another cluster later.'))return
-     pending=true;forget.disabled=true
-     try{
-      const answer=await api('/apps/'+a.id+'/connection',{cluster:pick.value,action:'disconnect',revision:a.revision})
-      await refresh();status.textContent=answer.message
-     }catch(e){result.textContent=e.message}
-     finally{pending=false;forget.disabled=false}
-    })
-    const pause=button(card,'Pause this connection',async()=>{
-     if(pending)return
-     pending=true;pause.disabled=true
-     try{
-      const answer=await api('/apps/'+a.id+'/connection',{cluster:pick.value,action:saved.find(c=>c.cluster===pick.value).paused?'resume':'pause',revision:a.revision})
-      await refresh();status.textContent=answer.message
-     }catch(e){result.textContent=e.message}
-     finally{pending=false;pause.disabled=false}
-    })
-    pick.onchange=()=>{
-     const c=saved.find(c=>c.cluster===pick.value)
-     endpoint.value=c?.endpoint||'';cluster.value=c?.cluster||'';cluster.disabled=!!c
-     secret.value=cert.value=result.textContent='';forget.hidden=pause.hidden=!c
-     pause.textContent=c?.paused?'Resume this connection':'Pause this connection'
-     connect.textContent=c?'Replace address and '+(uni?'key':'token'):'Connect '+(saved.length?'another ':'')+label
-    }
-    pick.onchange()
-    if(a.enabled)button(card,uni?'Review network devices':'Review Proxmox inventory',()=>show('Inventory','Discovery'))
-   }
-   if(a.id==='loki')logForm(card,a,result,refresh,status)
-   if(a.id==='snmp')deviceForm(card,a,result,refresh,status)
-   if(a.connect)toolForm(card,a,result,refresh,status)
-   if(a.id==='mcp')agentAccess(add(card,'section'),'',null,async said=>{await refresh();status.textContent=said})
-   if(a.id==='openrouter'){
-    const secret=add(add(card,'label','OpenRouter API key'),'input')
-    secret.type='password'
-    secret.autocomplete='new-password'
-    secret.placeholder=a.ready?'Replace key':'Paste a limited API key'
-    add(card,'small','Checks the key without sending a prompt. Saving disables generation until you enable it.')
-    const saveKey=button(card,'Verify and save key',async()=>{
-     if(pending)return
-     if(!secret.value.trim()){result.textContent='Enter your OpenRouter key.';return}
-     pending=true;saveKey.disabled=true
-     try{
-      const answer=await api('/apps/openrouter/connect',{token:secret.value.trim(),revision:a.revision})
-      secret.value=''
-      await refresh()
-      status.textContent=answer.message
-     }catch(e){result.textContent=e.message}
-     finally{secret.value='';pending=false;saveKey.disabled=false}
-    })
-   }
-   if(a.id==='node64'&&a.endpoint){
-    const address=add(add(card,'label','MCP address'),'input')
-    address.type='url'
-    address.value=a.endpoint
-    const key=add(add(card,'label','MCP key'),'input')
-    key.type='password'
-    key.autocomplete='new-password'
-    key.placeholder=a.has_key?'Replace saved key':'Paste a Node read key'
-    add(card,'small','Uses HTTPS even if you paste http://. Only Node read access is needed.')
-    const feedback=add(card,'p')
-    feedback.setAttribute('role','status')
-    const connect=button(card,'Connect',async()=>{
-     if(pending)return
-     if(!key.value.trim()){feedback.textContent='Enter an MCP key.';return}
-     pending=true
-     connect.disabled=true
-     feedback.textContent='Checking Node64…'
-     try{
-      const answer=await api('/apps/node64/connect',{endpoint:address.value.trim(),token:key.value.trim(),revision:a.revision})
-      key.value=''
-      await refresh()
-      status.textContent=answer.message
-      status.scrollIntoView({block:'nearest'})
-     }catch(e){feedback.textContent=e.message}
-     finally{key.value='';pending=false;connect.disabled=false}
-    },'primary')
-    if(a.has_key)add(card,'p','MCP key saved. Remove this app to forget it.','good')
-   }else if(!a.connect&&!['proxmox','unifi','snmp','ansible','loki'].includes(a.id))add(card,'p',a.ready?(a.id==='node64'?'Server address configured':'Server credential present'):(a.id==='openrouter'?'Enter and verify your key.':a.setup),a.ready?'good':'tag')
+   // What is special about one app stands in its folder (apps/…/page.js). Every other one has the common form, or none.
+   const own=connectForms[a.id],special=own?.(card,a,page)||{}
+   if(!own&&a.connect)toolForm(card,a,page)
+   else if(!own)readyLine(card,a)
    if(a.mappings?.length){
     const mapping=add(card,'details')
     add(mapping,'summary','Class mapping · '+(Object.keys(a.settings).length?'Saved':'Suggested'))
@@ -1001,13 +768,13 @@ async function appStore(open=''){
    if(a.fields.length)button(actions,a.enabled?'Save and disable':'Save configuration',()=>{
     run('configure',Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()])))
    })
-   if(a.id!=='ansible'||a.ready){
+   if(special.usable!==false){
     button(actions,'Test connection',()=>run('test')).disabled=!a.ready
     button(actions,a.enabled?'Disable':'Enable',()=>run(a.enabled?'disable':'enable'),'primary').disabled=
      !a.enabled&&(!a.ready||a.fields.some(f=>!a.settings[f.name]))
    }
    button(actions,'Remove',async()=>{
-    if(await askFirst(a.id==='node64'?'Remove Node64 and forget its saved MCP key? History will remain.':'Remove '+a.name+'? The saved app key will be forgotten. History and environment settings remain.'))run('remove')
+    if(await askFirst(special.remove||'Remove '+a.name+'? The saved app key will be forgotten. History and environment settings remain.'))run('remove')
    })
    if(a.enabled&&a.capabilities.includes('text.generate')){
     add(card,'p',data.sample,'decision')
@@ -1632,7 +1399,7 @@ async function inventoryView(page='Items',notice='',opened='',parent=main){
    if(d.ai){
     const answer=add(box,'p'), cost=add(box,'small')
     button(box,'Suggest questions with AI',async()=>{
-     if(!await askFirst('Send broad dependency categories only to OpenRouter? Charges may apply.'))return
+     if(!await askFirst('Send broad dependency categories only to '+d.ai+'? Charges may apply.'))return
      cost.textContent=''
      try{const r=await api('/inventory/service/'+id,{});answer.textContent=r.suggestion;cost.textContent=r.cost||''}
      catch(e){answer.textContent=e.message}

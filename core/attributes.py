@@ -111,6 +111,8 @@ def problems(manifest):
                 found.append(f"{source}: {name} is not a reading")
         if isinstance(rule.get("primary"),list) and not set(rule["primary"]) <= set(rule["attributes"]):
             found.append(f"{source}: primary names an attribute that this kind does not report")
+        for what in ("may_change","may_add"):
+            found += [f"{source}: {what} names {name}, which this kind does not report" for name in rule.get(what,()) if name not in rule["attributes"]]
         if on := rule.get("runs_on"):
             if on["kind"] not in manifest["discovery"] or on["attribute"] not in rule["attributes"] or not on["why"]:
                 found.append(f"{source}: runs_on needs a kind of this app, an attribute that names the host, and why")

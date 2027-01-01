@@ -13,8 +13,11 @@ from core import HERE
 
 POINTS = dict(addresses="register",background="tick",assistant="for_assistant",tools="tools",map="counts",tasks="waiting",missing="still_missing")
 NEEDED = {"id","name","description","api_version"}
-KNOWN = NEEDED | {"needs","extends","answers","editors","script","pages","tools","old_tasks"}
-MARKER = "<!-- features -->"
+KNOWN = NEEDED | {"needs","extends","answers","editors","script","styles","pages","tools","old_tasks"}
+MARKER, STYLES = "<!-- features and apps -->", "<!-- styles of features -->"
+# What a feature brings for the page: field of the manifest with the address, and the file behind it.
+FILES = {"script":"page.js","styles":"page.css"}
+MEDIA = {".js":"text/javascript",".css":"text/css"}
 log = logging.getLogger("rooksaga.extensions")
 
 
@@ -49,8 +52,9 @@ def read(folder):
         refuse(key,"each page under “pages” needs a title and what it says.")
     if not all(t.get("title") and t.get("says") for t in said.get("tools",{}).values()) or ("tools" in said.get("extends",())) != bool(said.get("tools")):
         refuse(key,"each tool for assistants needs a title and what it says under “tools”, and the point “tools”.")
-    if "script" in said and not (folder/"page.js").is_file():
-        refuse(key,"the manifest names a script, and page.js is missing.")
+    for field,file in FILES.items():
+        if (field in said) != (folder/file).is_file():
+            refuse(key,f"“{field}” in the manifest and the file {file} belong together, and one of them is missing.")
     return said
 
 
@@ -151,20 +155,25 @@ def pages():
 
 def send(app, identity, address, file):
     @app.get(address)
-    def script(user=Depends(identity)):
-        return FileResponse(file,media_type="text/javascript")
+    def part(user=Depends(identity)):
+        return FileResponse(file,media_type=MEDIA[file.suffix])
 
 
 def register(app, identity, connect):
     for key,module in features().items():
         said = manifests()[key]
-        if "script" in said:
-            send(app,identity,said["script"],HERE/"features"/key/"page.js")
+        for field,file in FILES.items():
+            if field in said:
+                send(app,identity,said[field],HERE/"features"/key/file)
         if "addresses" in said.get("extends",()):
             module.register(app,identity,connect)
 
 
-def page(file):
-    """A page with the scripts of all features at its marker."""
-    scripts = "\n".join(f'<script src="{said["script"]}"></script>' for said in manifests().values() if "script" in said)
-    return HTMLResponse((HERE/file).read_bytes().decode().replace(MARKER,scripts,1))
+def page(file, more=()):
+    """A page with the styles and the scripts of all features at its markers. more: addresses of further scripts.
+
+    Each is a file of its own, so that one with a mistake stops no other."""
+    of = lambda field: [said[field] for said in manifests().values() if field in said]
+    scripts = "\n".join(f'<script src="{at}"></script>' for at in (*of("script"),*more))
+    styles = "\n".join(f'<link rel="stylesheet" href="{at}">' for at in of("styles"))
+    return HTMLResponse((HERE/file).read_bytes().decode().replace(MARKER,scripts,1).replace(STYLES,styles,1))

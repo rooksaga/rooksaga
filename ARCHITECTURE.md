@@ -127,7 +127,9 @@ A suggestion that changes several records with one decision has a kind, which `a
 
 Two lists are for others: `proposals.HINTS` holds what gives a text worth a look before a proposed change is accepted, and `proposals.AFTER` what is called when a decision was saved.
 
-Its page script is `page.js`, loaded from the address under `script` in the manifest. There it adds a card to the page of a CI
+Its page script is `page.js`, loaded from the address under `script` in the manifest. Styles that it alone needs are `page.css`, from the
+address under `styles`: they use the names of `look.css` and touch nothing that every page has. Each file is loaded for itself, so that one
+with a mistake stops no other. In the script it adds a card to the page of a CI
 with `ciCards.push({id, title, draw(box, ref)})`, and each kind of its tasks with `taskKinds.push({id, name, …})`:
 
 | Field | What it says |
@@ -165,6 +167,10 @@ in the log, and the answer of the core is given. Work on the database is undone 
 
 The database stays one, with numbered steps: the tables of a feature are made by these steps and stand in the core's list of
 what is kept, also without its folder.
+
+An app is special only in its folder, on the page as well: its form in the App Store is `apps/<id>/page.js`, and what is special about a
+kind of record stands under `discovery` in its manifest, such as what may change without being another thing. [apps/README.md](apps/README.md)
+has both. A page or a file of the core that needs something asks for the ability, such as `logs.read`, and never for an app.
 
 `test_borders.py` holds these rules. `borders.json` lists what still crosses a border from the time before. That list may only
 get shorter: a change that adds something fails and says what to do instead. `python3 test_borders.py` shows the numbers.

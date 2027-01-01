@@ -493,9 +493,9 @@ async function articleSpace(parent,page,focus){
     const decision_id=Number(source.value)
     const p=await api('/knowledge/proposal',{decision_id})
     request.replaceChildren()
-    add(request,'p','OpenRouter · '+p.model+' · Review the exact text below. Do not send sensitive information. Provider charges may apply.')
+    add(request,'p',p.app+' · '+p.model+' · Review the exact text below. Do not send sensitive information. Provider charges may apply.')
     add(request,'pre',p.prompt)
-    const send=button(request,'Send to OpenRouter',run(async()=>{
+    const send=button(request,'Send to '+p.app,run(async()=>{
      if(!await askFirst('Send this exact prompt and append the proposal to your unsaved draft?'))return
      send.disabled=true
      try{
@@ -619,7 +619,7 @@ async function articleSpace(parent,page,focus){
  function assess(){
   if(!data.manager||!docs.published.length)return
   const box=panel(content,'AI review · questions and potential contradictions')
-  if(!data.ai){add(box,'p','Enable OpenRouter to use optional analysis.');return}
+  if(!data.ai){add(box,'p','Connect a language model in the App Store to use optional analysis.');return}
   add(box,'p','Use one article for gap questions or two for comparison. Check the exact text before sharing with the configured provider. Only the first 10,000 characters per article are considered.')
   const choices=docs.published.map(a=>[a.article,a.title+' · v'+a.revision])
   const first=select(box,'Article',choices),second=select(box,'Compare with',[['','Ask about gaps'],...choices])

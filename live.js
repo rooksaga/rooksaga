@@ -131,7 +131,7 @@ function liveView(box,ref,neighbours=null){
   }
   const guess=knows.filter(p=>p.answer.item.by);if(guess.length)add(near,'small',guess.map(p=>p.source.title+' recognized it by its '+({MAC:'MAC address','IP address':'IP address'}[p.answer.item.by]||'name')).join(' · ')+(guess.some(p=>p.answer.item.by==='name or hostname')?'. A name is a guess until the record is linked in Discovery.':''))
   const tools=add(near,'div','','tools')
-  if(knows.some(p=>p.source.provider==='loki')&&myRole==='administrator')button(tools,'Read the messages',()=>{for(const old of head.querySelectorAll('.logs'))old.remove();logLines(add(head,'div','','logs'),ref)})
+  if(knows.some(p=>p.source.messages)&&myRole==='administrator')button(tools,'Read the messages',()=>{for(const old of head.querySelectorAll('.logs'))old.remove();logLines(add(head,'div','','logs'),ref)})
   for(const p of held)button(tools,'Ask '+p.source.title+(p.source.slow?' · took '+p.source.slow+' seconds':''),()=>start(p))
   for(const p of knows)if(p.slow)button(tools,'Ask '+p.source.title+' again',()=>start(p))
   for(const p of failed){const f=add(near,'p',p.failed||p.answer.error,'tag');button(f,'Try again',()=>start(p))}

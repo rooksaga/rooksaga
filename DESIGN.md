@@ -1,7 +1,8 @@
 # How Rooksaga looks
 
 The look says what matters: what something is, how sure we are, and what to do next.
-`look.css` holds all of it, `look.js` the menu and the lines. No other file names a colour or a size.
+`look.css` holds all of it, `look.js` the menu and the lines. No other file names a colour or a size. What one feature alone needs
+stands in `features/<id>/page.css` and uses the names from here.
 
 ## Rules
 

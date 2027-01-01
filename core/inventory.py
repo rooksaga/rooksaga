@@ -9,7 +9,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from core.appstate import current
 from core.rights import full, manager
-from core import HERE, websites, wiring, written
+from core import HERE, named, websites, wiring, written
 from apps.kit import digest
 from apps.saved import Told
 from core.providers import APPS, FIRST, LABELS, ONLY, SINGLE, connections, feed_of, feeders, leader, settings_of
@@ -164,7 +164,7 @@ def snapshot(db, tenant):
         edge["suspended"] = edge["active"] and any(retired(state,edge[k]) for k in ("subject","target"))
         edge["active"] = edge["active"] and not edge["suspended"]
     stands(state)
-    from core import named, planned, redundancy
+    from core import planned, redundancy
     state["redundancy"] = redundancy.read(db,tenant)
     return planned.attach(named.attach(state),planned.read(db,tenant))
 
@@ -308,6 +308,9 @@ def propose(state, appstate, provider, rows, index):
         if category == "Skip":
             continue
         names = rule.get("fields", {})
+        old = state["source"].get(row["ref"], {})
+        if old and named.nameless(row):
+            row = dict(row,name=old["name"])
         raw = row["fields"]
         fields = {names.get(k,k):v for k,v in raw.items() if names.get(k) != "Skip"}
         require(len(fields) == sum(names.get(k) != "Skip" for k in raw),
@@ -322,7 +325,6 @@ def propose(state, appstate, provider, rows, index):
                 continue
         if key in WRITTEN and not reasons and not state["link"].get(row["ref"]):
             reasons = {k:[written.LONGER] for k in written.meant(state,row)}
-        old = state["source"].get(row["ref"], {})
         if key in WRITTEN and not mapped["place"]:
             mapped["place"] = old.get("place","") if old else written.stands(state,row)
         part = reviewed_part(mapped,names)
@@ -408,7 +410,6 @@ def preview(state, appstate,provider=FIRST,connection="",got=None):
             before = state["source"].get(row["ref"],{}).get("raw",{})
             row["fields"].update({k:before[k] for k in LEARNED.get(row["source"],()) if k in before})
     verdict=runs.judge(state,provider,connection,rows,status)
-    from core import named
     proposals=named.successors(state,propose(state,appstate,provider,rows,index),verdict[2])
     placements=hosted(state,app.manifest["discovery"],proposals)
     more,plugged=wiring.suggest(state,index,proposals,uplinks,ports,wired)
@@ -494,7 +495,6 @@ def change(db, user, state, c, proposal, ports=None):
         require(inherits or not through or through not in carriers(state,ref,("runs-on",)),
                 f"It runs on {items[through]['name'] if through else ''}, so it stands where that stands. Change the location there.")
         body = dict(name=name, category=c.category, place="" if inherits else c.place, fields=renamed(kept|good))
-        from core import named
         if existing and (had := named.before(existing,name)):
             body["earlier"]=had
         if stands := sorted({k for k in (*existing.get("corrected",()),*c.corrected) if k in body["fields"]}):
@@ -647,7 +647,7 @@ def register_inventory(app, identity, connect):
             state = snapshot(db, user.tenant)
             settings = {k:v for p in APPS for k,v in current(db,user.tenant,p)["settings"].items()}
             offered = feeders(db,user.tenant) if full(user) else []
-            ai = textmodel.ready(db,user.tenant) is not None
+            ai = textmodel.name() if manager(user) and textmodel.ready(db,user.tenant) else ""
             resolve(state)
             from core import dots, impact
             facts = dots.open_to(dots.stored(db,user.tenant),full(user))
@@ -657,7 +657,6 @@ def register_inventory(app, identity, connect):
             more = {k:v for each,_ in given for k,v in each(key,item).items()}
             item["plan"] = care.plan(item,more.pop("loss",False),care.holds(parents(state["class"],item["category"])))
             item.update(more,stops=stops.get(key,0),where=where[key])
-        from core import named
         for ref,link in state["link"].items():
             if link["target"]:
                 state["source"][ref]["known_by"] = named.recognised(state["source"][ref],APPS[k].manifest["discovery"] if (k := OF_SOURCE.get(state["source"][ref]["source"])) else {})
@@ -667,7 +666,7 @@ def register_inventory(app, identity, connect):
         said_by_tools = {key:[[f["attribute"],dots.readable(f["value"]) if isinstance(f["value"],str) else f["value"]] for f in rows] for key,rows in facts.items()}
         from core import planned
         return dict(state, **{k:v for _,whole in given for k,v in whole.items()}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
-                    feeds=ALL_FEEDS, primary_rules=PRIMARY_RULES, ai=ai and manager(user), full=full(user))
+                    feeds=ALL_FEEDS, primary_rules=PRIMARY_RULES, ai=ai, full=full(user))
 
     @app.get("/inventory/history/{kind}/{ref}")
     def history(kind: str, ref: str, user=Depends(identity)):
@@ -789,7 +788,7 @@ def register_inventory(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
             provider = textmodel.ready(db,user.tenant)
-        require(provider is not None, "Enable OpenRouter first")
+        require(provider is not None, f"Enable {textmodel.name()} first")
         require(ref in state["item"] and "Service" in parents(state["class"],state["item"][ref]["category"]))
         # Only send predefined broad class labels. No names, values, evidence or custom labels.
         types = set()

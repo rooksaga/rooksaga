@@ -107,6 +107,10 @@ assert c["what"] == "renamed" and c["question"] == "UniFi · dome calls “north
 start = world(); a = say(c); it = item("attic-ap"); assert a["said"] == "“north-ap” is called “attic-ap” now." and len(living()) == count and it["earlier"] == ["north-ap"] and not item("north-ap")
 undo(a); assert world() == start and item("north-ap"); a = called("attic-ap"); scan(); assert not cards()
 assert state()["source"][rows[0]["ref"]]["known_by"] == dict(by="its MAC address",weak=False)
+# A source that lost the name repeats the address. That is no new name, and nobody is asked. The name comes back without a question too.
+for lost in (rows[0]["fields"]["mac"],rows[0]["fields"]["mac"].upper()):
+    rows[0]["name"] = lost; scan(); assert not cards() and state()["source"][rows[0]["ref"]]["name"] == "attic-ap", lost
+rows[0]["name"] = "attic-ap"; scan(); assert not cards()
 # The search and an assistant know the earlier name.
 assert [r["name"] for r in call("GET","/find?text=north-ap")["items"]["rows"]] == ["attic-ap"]
 import agent_read

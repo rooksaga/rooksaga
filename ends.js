@@ -5,7 +5,7 @@ async function endsBox(box){
  add(box,'h2','Software')
  if(!d.on){
   add(box,'p','A free public list can say until when your software gets security updates. It learns only the public name of a product, never a version or a machine.')
-  if(d.manager)button(box,'Open “End dates of software” in the App Store',()=>show('App Store','endoflife'))
+  if(d.manager)button(box,'Open “End dates of software” in the App Store',()=>show('App Store','dates.read'))
   return
  }
  const said=add(box,'p');said.setAttribute('role','status')

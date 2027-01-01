@@ -50,7 +50,7 @@ async function personalAccess(root,note='',fresh=null){
   if(d.on)return
   const said=alertIn(how),row=add(how,'div','','tools')
   if(!d.rules)said.textContent='An administrator has to allow personal agents first, under Settings, Agents. What you need for the connection stands below.'
-  else if(!d.rules.ready){said.textContent='First install and enable “Agent access” in the App Store. Then come back here.';button(row,'Open Agent access',()=>show('App Store','mcp'),'primary')}
+  else if(!d.rules.ready){said.textContent='First install and enable “Agent access” in the App Store. Then come back here.';button(row,'Open Agent access',()=>show('App Store','agents.read'),'primary')}
   else{
    said.textContent='One step before: personal agents are not allowed yet. This counts for everybody here, and each assistant has only the rights of its person.'
    button(row,'Allow personal agents',async()=>{try{await api('/agents/personal',{revision:d.rules.revision,on:true,days:d.rules.days});await again('Allowed. Now choose your assistant.')}catch(e){said.textContent=e.message}},'primary')
@@ -198,7 +198,7 @@ async function personalAgents(root,note=''){
  const box=add(root,'section','','invbox');add(box,'h2','Personal agents')
  add(box,'p','People connect their own assistant, such as Claude or ChatGPT, in their profile. It has the rights of its person, never more, and only suggests.')
  if(!d.installed||!d.enabled){
-  add(box,'p','First '+(d.installed?'enable':'install and enable')+' “Agent access” in the App Store.','tag');button(box,'Open Agent access',()=>show('App Store','mcp'))
+  add(box,'p','First '+(d.installed?'enable':'install and enable')+' “Agent access” in the App Store.','tag');button(box,'Open Agent access',()=>show('App Store','agents.read'))
  }
  if(d.installed){
   add(box,'p',d.on?'Allowed.':'Not allowed. Nobody can connect an assistant, and existing connections do not work.',d.on?'good':'tag')
@@ -227,5 +227,5 @@ async function personalAgents(root,note=''){
  }
  const machine=add(root,'section','','invbox');add(machine,'h2','Machine agents')
  add(machine,'p','They work on their own, without a person behind them, with the rights of their group. They are set up in the settings of the app “Agent access”: who they are, who is responsible, their group and their token.')
- button(machine,'Set up machine agents',()=>show('App Store','mcp'))
+ button(machine,'Set up machine agents',()=>show('App Store','agents.read'))
 }

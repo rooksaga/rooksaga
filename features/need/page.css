@@ -1,0 +1,6 @@
+/* The field on the front page. Colours and sizes have their names in look.css. */
+.need{max-width:760px;margin:0 0 28px}
+.need input{width:100%;min-height:56px;padding:12px 18px;font-size:var(--lead);border-radius:14px}
+.need h2{margin:18px 0 6px;font-size:var(--text)}
+.need .tools{margin-top:12px}
+.need>p:empty{display:none}

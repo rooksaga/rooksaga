@@ -1,12 +1,12 @@
-"""Keeps the look in one place. DESIGN.md says why, look.css is where."""
+"""Keeps the look in one place. DESIGN.md says why, look.css is where. What one feature alone needs stands in its page.css."""
 import pathlib
 import re
 import unittest
 
 HERE = pathlib.Path(__file__).parent
-CSS = (HERE / "look.css").read_text()
+CSS = "\n".join(p.read_text() for p in (HERE / "look.css", *sorted(HERE.glob("features/*/page.css"))))
 PAGES = [HERE / "dashboard.html", HERE / "read.html"]
-SCRIPTS = [p for p in HERE.glob("*.js") if not p.name.endswith(".test.js")] + [*HERE.glob("features/*/page.js")]
+SCRIPTS = [p for p in HERE.glob("*.js") if not p.name.endswith(".test.js")] + [*HERE.glob("features/*/page.js"), *HERE.glob("apps/*/page.js")]
 COLOUR = re.compile(r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b(?![-\w])|\b(?:rgb|hsl|oklch)a?\(", re.I)
 
 
@@ -37,6 +37,16 @@ class Design(unittest.TestCase):
         for path in PAGES + SCRIPTS:
             for n, line in enumerate(path.read_text().splitlines(), 1):
                 self.assertIsNone(COLOUR.search(line), f"{path.name}:{n} names a colour")
+
+    def test_a_feature_names_no_new_look(self):
+        """Its own styles use the names of look.css. They define none and touch nothing that every page has."""
+        for path in HERE.glob("features/*/page.css"):
+            with self.subTest(path.parent.name):
+                text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+                self.assertNotRegex(text, r"--[\w-]+:|@import|url\(|!important")
+                for chosen in re.findall(r"([^{}]+)\{", re.sub(r"@media[^{]*\{", "", text)):
+                    for one in chosen.split(","):
+                        self.assertIn(".", one, f"“{one.strip()}” would change every page")
 
     def test_names_exist(self):
         known = set(re.findall(r"--([\w-]+):", CSS))

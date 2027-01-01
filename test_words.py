@@ -12,7 +12,7 @@ WORDS = json.loads((HERE / "words.json").read_text())
 for said in HERE.glob("features/*/manifest.json"):
     WORDS["pages"].update(json.loads(said.read_text()).get("pages", {}))
 PAGE = (HERE / "dashboard.html").read_text()
-SCRIPTS = {p.name: p.read_text() for p in HERE.glob("*.js") if not p.name.endswith(".test.js")} | {"dashboard.html": PAGE} | {str(p.relative_to(HERE)): p.read_text() for p in HERE.glob("features/*/page.js")}
+SCRIPTS = {p.name: p.read_text() for p in HERE.glob("*.js") if not p.name.endswith(".test.js")} | {"dashboard.html": PAGE} | {str(p.relative_to(HERE)): p.read_text() for p in [*HERE.glob("features/*/page.js"), *HERE.glob("apps/*/page.js")]}
 # Areas, and pages with more than one view. Each view has a title and an explanation of its own.
 NO_PAGE = {"Inventory", "Map", "Knowledge", "People", "Settings", "Configuration items", "Calendar", "Words and classes", "Classes and sources", "Rules", "Backup and export"}
 

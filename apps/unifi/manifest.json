@@ -23,8 +23,32 @@
   ],
   "live": {"about": "Asks the console when somebody opens a machine or a network device.", "answers": ["Online or offline", "How many ports are in use", "Whether newer firmware is available", "Whether a machine or a device is on a cable or on the Wi-Fi right now, and since when"], "attributes": ["cpu_percent", "memory_percent", "uptime_seconds"]},
   "dots": {"unifi_devices": "is", "unifi_clients": "is", "unifi_wireless": "is", "unifi_networks": "own"},
+  "connect": {
+    "example": "https://192.0.2.1",
+    "address": "Address of the console",
+    "name_says": "",
+    "needs": [
+      "the address of the console",
+      "a short name"
+    ],
+    "thing": "console",
+    "ask": "Verify the key with {} and enable this read-only connection?",
+    "go": "Connect UniFi",
+    "another": "Connect another UniFi",
+    "replace": "Replace address and key",
+    "own": "This console uses its own certificate, which is normal for UniFi. Your key was not sent yet.",
+    "forget": "Forget the address and key of {}? CIs in the inventory stay. Do not use this alias for another cluster later.",
+    "fields": [
+      {
+        "key": "secret",
+        "label": "API key",
+        "secret": true
+      }
+    ]
+  },
   "discovery": {
     "unifi_devices": {
+      "may_change": ["version"], "sure_when_new": true, "still": "The network still has the device",
       "primary": true,
       "feed": "Network devices",
       "class": "network-device",
@@ -33,6 +57,7 @@
       "state": ["power_state"]
     },
     "unifi_networks": {
+      "sure_when_new": true,
       "primary": true, "may_create": true,
       "feed": "Networks",
       "class": "network-segment",
@@ -40,6 +65,7 @@
       "attributes": ["vlan", "address_range", "location"]
     },
     "unifi_clients": {
+      "may_change": ["address"], "runs": true,
       "feed": "Machines on a cable",
       "class": "compute",
       "known_by": "mac",

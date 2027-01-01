@@ -83,7 +83,8 @@ def able(db, tenant, wide=False):
     for provider,app in APPS.items():
         if hasattr(app,"live") and (not wide or getattr(app,"WIDE",True)) and current(db,tenant,provider)["enabled"]:
             result += [dict(provider=provider,connection=name,title=LABELS[provider]+(" · "+name if name else ""),
-                            slow=round(took) if (took:=_took.get((tenant,provider,name),0)) > SLOW else 0)
+                            slow=round(took) if (took:=_took.get((tenant,provider,name),0)) > SLOW else 0,
+                            messages="logs.read" in app.manifest["capabilities"])
                        for name,saved in connections(provider).items() if not saved.get("paused")]
     return result
 
