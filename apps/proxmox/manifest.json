@@ -73,11 +73,11 @@
   "connect": {
     "example": "https://node.example.org:8006",
     "address": "Proxmox HTTPS address",
-    "name": "Stable cluster alias",
-    "name_says": "",
+    "name": "Short name of the cluster",
+    "name_says": "It always stands for the same cluster, also when you use another server of it later.",
     "needs": [
       "the Proxmox HTTPS address",
-      "a cluster alias"
+      "a short name"
     ],
     "thing": "cluster",
     "ask": "Verify the token with {} and enable this read-only connection?",
@@ -188,8 +188,6 @@
       ]
     }
   },
-  "cli": "(\n  set -e\n  pveum user add rooksaga@pve -comment 'Rooksaga inventory reader'\n  pveum role add RooksagaNodes -privs 'Sys.Audit'\n  pveum role add RooksagaGuests -privs 'VM.Audit'\n  pveum acl modify /nodes -user rooksaga@pve -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -user rooksaga@pve -role RooksagaGuests -propagate 1\n  pveum user token add rooksaga@pve inventory -privsep 1\n  pveum acl modify /nodes -token 'rooksaga@pve!inventory' -role RooksagaNodes -propagate 1\n  pveum acl modify /vms -token 'rooksaga@pve!inventory' -role RooksagaGuests -propagate 1\n  pveum acl modify / -user rooksaga@pve -role PVEAuditor -propagate 0\n  pveum acl modify / -token 'rooksaga@pve!inventory' -role PVEAuditor -propagate 0\n  pveum user token permissions rooksaga@pve inventory\n)\n",
-  "storage_cli": "(\n  set -e\n  pveum role add RooksagaStorage -privs 'Datastore.Audit'\n  pveum acl modify /storage -user rooksaga@pve -role RooksagaStorage -propagate 1\n  pveum acl modify /storage -token 'rooksaga@pve!inventory' -role RooksagaStorage -propagate 1\n  pveum user token permissions rooksaga@pve inventory\n)\n",
   "about": {
     "group": "sources",
     "headline": "Finds servers, virtual machines, containers and storage, and what runs where.",
@@ -234,7 +232,7 @@
       "Starts, stops or changes a machine",
       "Runs a command inside a machine",
       "Makes, starts or changes a backup job",
-      "Creates an item for a template"
+      "Creates a CI for a template"
     ]
   }
 }

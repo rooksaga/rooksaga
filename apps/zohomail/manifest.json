@@ -26,35 +26,6 @@
     "group": "sources",
     "headline": "Shows how many mailboxes you pay for, and tells you when a mail domain is no longer set up as it should be.",
     "answers": ["How many mailboxes do we pay for, and how many are free?", "When does the subscription end or renew?", "Which domains does our mail use, and is one of them broken?"],
-    "steps": [
-      ["Find your organization ID", [
-        "Sign in to the Admin Console of Zoho Mail as an administrator.",
-        "Choose Organization on the left. The organization ID is a number there.",
-        "Copy it into the form on this page."
-      ]],
-      ["Create a client at Zoho", [
-        "Open the API console of your data centre. If your mailbox is at mail.zoho.eu, it is api-console.zoho.eu.",
-        "Choose Self Client, then Create Now, and confirm.",
-        "Open Client Secret and copy the client ID and the client secret into the form."
-      ]],
-      ["Generate the code", [
-        "At Zoho open Generate Code.",
-        "Enter this as the scope, in one line: ZohoMail.organization.subscriptions.READ,ZohoMail.organization.domains.READ",
-        "Choose 10 minutes and write “Rooksaga” as the description. Then choose Create.",
-        "If Zoho asks for a portal or an organization, choose the one with your mailboxes."
-      ]],
-      ["Connect it here", [
-        "Enter the address of your mailbox, such as https://mail.zoho.eu, and a short name of your choice.",
-        "Copy the code into the form and choose Connect at once. The code works only once.",
-        "Rooksaga tries both readings and says for each one whether it works."
-      ]],
-      ["Say which contract pays for it", [
-        "Open Inventory, Contracts and choose the contract of your mailboxes.",
-        "Choose “Show what Zoho Mail says”. Licences and end date then stand on its page.",
-        "The mail domains stand on every service that this contract pays for."
-      ]],
-      ["Decide", "If MX, SPF or DKIM of a domain was in order and no longer is, it appears under My tasks"]
-    ],
     "connects": [],
     "examples": [],
     "never": ["Changes anything at Zoho", "Asks for people, mailboxes or messages", "Changes a contract. It only says where the two differ", "Shows a price. Zoho does not tell it, so you enter it yourself"]

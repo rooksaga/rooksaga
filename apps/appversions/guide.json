@@ -1,0 +1,21 @@
+{
+ "title": "How applications are found",
+ "intro": "A proxy says which machine a name leads to, but not which application answers there. This app asks the application itself, and suggests what it is.",
+ "sections": [
+  ["A tool knows the way", [
+   "Your proxy, for example, told Rooksaga that the name album.example.org leads to the machine “north”. What runs on north, nobody has said yet."
+  ]],
+  ["This app asks at the end of it", [
+   "It opens album.example.org like a browser, on the one page where such an application shows its version to everybody. If the answer is the one of Nextcloud, it must be Nextcloud."
+  ]],
+  ["Rooksaga suggests", [
+   "“Nextcloud runs on north. Does the service Shared files depend on it?” It stands under My tasks."
+  ]],
+  ["You decide", [
+   "After your yes, Rooksaga knows that Shared files needs Nextcloud, and Nextcloud needs north. If north fails, it can say that Shared files fails too."
+  ]],
+  ["It looks again every day", [
+   "A new version appears on the CI by itself. An application that does not answer changes nothing."
+  ]]
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "title": "Connect Proxmox Backup Server",
+ "intro": "The backup server knows which machines have a copy, how old it is and whether it was checked. Rooksaga reads that with a token that may only look.",
+ "sections": [
+  ["Create a user that may only read", [
+   "In Proxmox Backup Server open Configuration, Access Control, and add a user.",
+   "Under API Token add a token for this user.",
+   "Copy the secret. It is shown once."
+  ]],
+  ["Let both see the copies", [
+   "Under Permissions add the role Audit for the path /datastore, for the user.",
+   "Add the same once more for the token. A token can never do more than its user, and it still needs its own permission."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address with the port 8007, a short name of your choice, the token ID and the secret.",
+   "If the server made its own certificate, Rooksaga shows its fingerprint. Compare it before you agree."
+  ]],
+  ["Say how often a copy should be made", [
+   "Open Inventory, Backups. Rooksaga suggests a plan from what it sees. From then on it tells you when a copy is late."
+  ]]
+ ],
+ "solves": {
+  "does not accept this sign-in": "Create a user that may only read",
+  "does not accept the sign-in": "Create a user that may only read",
+  "may see no datastore": "Let both see the copies"
+ }
+}

@@ -133,7 +133,8 @@ async function incidentView(root,id,note='',tries=0){
   if(!r.ways.length)add(box,'p','No article, spare device or contract is recorded for it.')
   const list=add(box,'ol','','fixes');if(!r.ways.length)list.remove()
   for(const w of r.ways){const li=add(list,'li'),text=add(li,'div');add(text,'strong',w.says);if(w.note)add(text,'small',w.note)
-   button(text,w.name,()=>w.kind==='article'?show('Knowledge',{article:w.ref}):show('Inventory',w.kind==='asset'?'Assets':'Contracts',w.ref),'quiet')
+   if(w.kind==='article')articleHere(text,{title:w.name,article:w.ref})
+   else button(text,w.name,()=>show('Inventory',w.kind==='asset'?'Assets':'Contracts',w.ref),'quiet')
    if(w.tried)add(li,'span',w.helped?'It helped':'Tried, did not help',w.helped?'good':'')
    else{const bar=add(li,'div','','tools');if(w.kind==='contract'){if(!r.provider&&r.has.level!==3)button(bar,'I reported it',()=>step('reported',{way:w.key},'Saved. '+w.provider+' has it now.'))}else button(bar,'It helped',()=>repairedToo(li,{way:w.key}));if(w.kind!=='contract')button(bar,'It did not help',()=>step('tried',{way:w.key}))}}
   const bar=add(box,'div','','tools'),place=add(box,'div')

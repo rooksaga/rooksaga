@@ -24,12 +24,6 @@
     "group": "sources",
     "headline": "Shows on each machine when it was backed up last, and tells you when a copy is missing.",
     "answers": ["When was the last copy made?", "Was a copy checked, and was it readable?", "Which machine has no copy, or an old one?"],
-    "steps": [
-      ["Create a user that may only read", "In Proxmox Backup Server open Configuration, Access Control, and add a user. Under API Token add a token for it. Copy the secret, it is shown once"],
-      ["Let both see the copies", "Under Permissions add the role Audit for the path /datastore, once for the user and once for the token"],
-      ["Connect it here", "Enter the address with the port 8007, a short name, the token ID and the secret. If the server made its own certificate, compare the fingerprint"],
-      ["Say how often a copy should be made", "Open Inventory, Backups. Rooksaga suggests a plan from what it sees. From then on it tells you when a copy is late"]
-    ],
     "connects": [],
     "examples": [],
     "never": ["Starts, deletes or restores a copy", "Changes a job", "Opens a copy or reads a file in it", "Calls a machine safe because a copy was checked. Only a restore that somebody tried proves it"]

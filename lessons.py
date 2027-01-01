@@ -4,6 +4,7 @@ Only people in a group with this purpose may write one. The group is empty at fi
 up to date. Being an administrator is not enough, because an own version stops following the updates."""
 from hashlib import sha256
 import io
+from itertools import groupby
 import json
 from pathlib import Path
 import re
@@ -24,7 +25,35 @@ from core.rights import role, manager
 from core.responsible import members
 
 PURPOSE = "lessons"
-LESSONS = json.loads((Path(__file__).parent/"knowledge.json").read_text())
+TOPIC = "Connect your tools"
+
+
+def written(lines):
+    """A step has one line for each thing to do. A list among them is a command. It stands apart and indented, so a page can offer to copy it."""
+    parts = []
+    for command, some in groupby(lines,lambda l:isinstance(l,list)):
+        parts += ["\n".join("  "+c for c in l) for l in some] if command else ["\n".join(some)]
+    return "\n\n".join(parts)
+
+
+def brought():
+    """The article of each app about itself, apps/<id>/guide.json. Without the folder of the app it is gone."""
+    for key, app in REGISTRY.items():
+        file = Path(app.__file__).with_name("guide.json")
+        if file.exists():
+            guide = json.loads(file.read_text())
+            yield dict(topic=TOPIC,id="connect-"+key,title=guide["title"],intro=guide["intro"],sections=[[t,written(l)] for t,l in guide["sections"]],
+                       apps=[key],solves=guide.get("solves",{}))
+
+
+def library():
+    """The articles of Rooksaga, and those of its apps where their topic stands."""
+    own = json.loads((Path(__file__).parent/"knowledge.json").read_text())
+    after = 1+max(n for n,l in enumerate(own) if l["topic"] == TOPIC)
+    return own[:after]+sorted(brought(),key=lambda l:l["title"].casefold())+own[after:]
+
+
+LESSONS = library()
 KNOWN = {l["id"]:l for l in LESSONS}
 if len(KNOWN) != len(LESSONS):
     raise RuntimeError("Every lesson needs its own id")
@@ -66,6 +95,22 @@ def shown(db, user):
                 own=dict(at=r["recorded_at"],changed=r["original"] != mark(lesson),original={k:lesson[k] for k in ("title","intro","sections")}))
         result.append(lesson | extra | dict(original=mark(lesson)))
     return result
+
+
+def parts(text):
+    """(kind, lines) of each paragraph, by the same rule as preview.js: an indented one is a command, several lines are a list."""
+    for part in text.split("\n\n"):
+        lines = part.split("\n")
+        if any(l.startswith("  ") for l in lines[len(lines) > 1:]):
+            yield "command", [l.removeprefix("  ") for l in lines] if lines[0].startswith("  ") else lines
+        elif part.strip():
+            yield "list" if len(lines) > 1 else "text", [l for l in lines if l.strip()]
+
+
+def markdown(lesson):
+    """The whole text for somebody who reads no page, such as an assistant."""
+    form = dict(command=lambda l:"```\n"+"\n".join(l)+"\n```",list=lambda l:"\n".join("- "+x for x in l),text=lambda l:l[0])
+    return "\n\n".join([lesson["intro"],*(said for title,text in lesson["sections"] for said in ("## "+title,*(form[k](l) for k,l in parts(text))))])
 
 
 def about(item):
@@ -111,6 +156,10 @@ def register_lessons(app, identity, connect):
     @app.get("/lessons.js")
     def script(user=Depends(identity)):
         return FileResponse("lessons.js",media_type="text/javascript")
+
+    @app.get("/preview.js")
+    def preview(user=Depends(identity)):
+        return FileResponse("preview.js",media_type="text/javascript")
 
     @app.get("/knowledge/kit")
     def kit(user=Depends(identity)):

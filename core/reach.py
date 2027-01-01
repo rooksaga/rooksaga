@@ -123,6 +123,13 @@ def why(app, settings, otherwise):
     return f"{otherwise} {LOCAL}" if HERE.fullmatch(host) else otherwise
 
 
+def refused(app, code):
+    """What the number means with which a tool refuses. The guides of the apps know these sentences, see guide.json."""
+    label = getattr(app,"LABEL",app.manifest["name"])
+    return {401:f"{label} answers, but does not accept the sign-in. Create a new key there and enter it here.",
+            403:f"{label} accepts the sign-in, but it may not read. A permission is missing there."}.get(code,f"{label} answers with the error {code}.")
+
+
 def answer(app, settings):
     """(ok, sentence). The same question that Discovery asks, or the test of the app if it has no records."""
     import httpx
@@ -135,9 +142,7 @@ def answer(app, settings):
     except Told as e:
         return False, str(e)
     except httpx.HTTPStatusError as e:
-        code = e.response.status_code
-        return False, {401:f"{label} answers, but does not accept the sign-in. Create a new key there and enter it here.",
-                       403:f"{label} accepts the sign-in, but it may not read. A permission is missing there."}.get(code,f"{label} answers with the error {code}.")
+        return False, refused(app,e.response.status_code)
     except httpx.TimeoutException:
         return False, f"The way is open, but {label} did not answer in time. Try again, or look whether the machine is busy."
     except httpx.ConnectError as e:

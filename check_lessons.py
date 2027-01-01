@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -69,4 +70,14 @@ with patch.object(lessons,"LESSONS",after), patch.object(lessons,"KNOWN",{l["id"
     save(lesson("Altair"),403,**text); assert lesson("Altair")["title"] == "Who waters?"
     call("POST","/directory",dict(id=ready,revision=2,kind="group",name="Lesson friends",purposes=["lessons"],members=[robin]))
     save(lesson("Robin"),by="Robin",own=False); back = lesson("Robin"); assert back["own"] is None and back["title"] == first["title"] and back["intro"] == "New words from the makers"
+
+# Each app brings its own article. Without the folder of an app, its article is gone and the rest stays.
+library = call("GET","/knowledge")["lessons"]; guides = {p.parent.name:json.loads(p.read_text()) for p in Path("apps").glob("*/guide.json")}
+brought = [l for l in library if l["id"].startswith("connect-") and l["id"][8:] in guides]; assert len(brought) == len(guides) >= 12 and all(l["apps"] == [l["id"][8:]] and l["topic"] == lessons.TOPIC for l in brought)
+topics = [l["topic"] for l in library]; assert [t for n,t in enumerate(topics) if t != (topics[n-1] if n else "")] == list(dict.fromkeys(topics)), "a topic stands twice"
+with patch.dict(lessons.REGISTRY): del lessons.REGISTRY["authentik"]; less = lessons.library()
+assert {l["id"] for l in library}-{l["id"] for l in less} == {"connect-authentik"}
+# A command stands apart and keeps its form. Lines are things to do, one after the other.
+px = next(l for l in library if l["id"] == "connect-proxmox"); first_ = px["sections"][0][1]; assert first_.startswith("Open a shell") and "\n\n  (\n    set -e\n" in first_
+plain = lessons.markdown(px); assert "```\n(\n  set -e\n" in plain and "\n- It makes the user" in plain and "## Keep the secret" in plain
 print("PASS lessons keep their original, and only their editors write beside it")

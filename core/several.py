@@ -107,7 +107,7 @@ def routes(store, identity, connect, app):
         except Told as exc:
             raise HTTPException(502,reach.why(app,settings,str(exc))) from None
         except httpx.HTTPStatusError as exc:
-            raise HTTPException(502,f"{app.LABEL} HTTP {exc.response.status_code}. Check token permissions and address.") from None
+            raise HTTPException(502,reach.refused(app,exc.response.status_code)) from None
         except httpx.ConnectError as exc:
             if "CERTIFICATE_VERIFY_FAILED" not in str(exc):
                 raise HTTPException(502,reach.why(app,settings,f"Cannot reach {app.LABEL}. Check DNS, port and network access.")) from None

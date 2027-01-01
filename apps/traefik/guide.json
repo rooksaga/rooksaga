@@ -1,0 +1,21 @@
+{
+ "title": "Connect Traefik",
+ "intro": "Traefik knows which website leads to which machine. Rooksaga reads that from the same place as the dashboard of Traefik.",
+ "sections": [
+  ["Switch on the API", [
+   "The dashboard of Traefik uses the same. If you see the dashboard in your browser, it is on already.",
+   "If not, switch on the API and the dashboard in the settings of Traefik, and protect them with a sign-in."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address under which you see the dashboard, and a short name of your choice.",
+   "Choose Connect. Rooksaga tests it at once.",
+   "You can connect several of them."
+  ]],
+  ["Open a CI", [
+   "The websites stand on the machine that gets the requests. Rooksaga suggests the connection from the proxy to it."
+  ]]
+ ],
+ "solves": {
+  "but not as Traefik does": "Switch on the API"
+ }
+}

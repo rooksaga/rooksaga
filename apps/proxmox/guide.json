@@ -1,0 +1,59 @@
+{
+ "title": "Connect Proxmox VE",
+ "intro": "Proxmox VE knows your servers, virtual machines and containers, and what runs where. Rooksaga reads that with a token that may only look. You need five minutes and an administrator of Proxmox.",
+ "sections": [
+  ["Create a user that may only look", [
+   "Open a shell on one server of the cluster, as root. Run this once.",
+   [
+    "(",
+    "  set -e",
+    "  pveum user add rooksaga@pve -comment 'Rooksaga inventory reader'",
+    "  pveum role add RooksagaNodes -privs 'Sys.Audit'",
+    "  pveum role add RooksagaGuests -privs 'VM.Audit'",
+    "  pveum acl modify /nodes -user rooksaga@pve -role RooksagaNodes -propagate 1",
+    "  pveum acl modify /vms -user rooksaga@pve -role RooksagaGuests -propagate 1",
+    "  pveum user token add rooksaga@pve inventory -privsep 1",
+    "  pveum acl modify /nodes -token 'rooksaga@pve!inventory' -role RooksagaNodes -propagate 1",
+    "  pveum acl modify /vms -token 'rooksaga@pve!inventory' -role RooksagaGuests -propagate 1",
+    "  pveum acl modify / -user rooksaga@pve -role PVEAuditor -propagate 0",
+    "  pveum acl modify / -token 'rooksaga@pve!inventory' -role PVEAuditor -propagate 0",
+    "  pveum user token permissions rooksaga@pve inventory",
+    ")"
+   ],
+   "It makes the user rooksaga@pve and the token inventory. Both get the same rights, because a token can never do more than its user.",
+   "These rights only show: servers, virtual machines, containers and the backup jobs. Nothing can be started, stopped or changed with them. They may show more settings than Rooksaga reads.",
+   "If it stops because a name exists already, look first who made it."
+  ]],
+  ["Keep the secret", [
+   "The commands print the secret of the token once. Copy it into your password safe, and from there only into the form of the app."
+  ]],
+  ["Show the storage, if you want", [
+   "Run this as well if Rooksaga should see which storage there is and how big it is.",
+   [
+    "(",
+    "  set -e",
+    "  pveum role add RooksagaStorage -privs 'Datastore.Audit'",
+    "  pveum acl modify /storage -user rooksaga@pve -role RooksagaStorage -propagate 1",
+    "  pveum acl modify /storage -token 'rooksaga@pve!inventory' -role RooksagaStorage -propagate 1",
+    "  pveum user token permissions rooksaga@pve inventory",
+    ")"
+   ],
+   "Without it everything else works the same."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address with the port 8006. Use a name that the certificate of the server belongs to, not its IP address.",
+   "Enter a short name for the cluster. It always stands for the same cluster, also when you use another server of it later.",
+   "Enter the token ID rooksaga@pve!inventory and the secret, and choose Connect Proxmox.",
+   "Add one connection for each cluster, or for each server that stands alone."
+  ]],
+  ["Look at what it found", [
+   "Open Inventory, Discovery. Nothing gets into your inventory before you agree.",
+   "Proxmox gives the number of a deleted machine to a new one later. Rooksaga notices that and asks whether it is another machine."
+  ]]
+ ],
+ "solves": {
+  "does not accept the sign-in": "Create a user that may only look",
+  "accepts the sign-in, but it may not read": "Create a user that may only look",
+  "may not read the backup jobs yet": "Create a user that may only look"
+ }
+}

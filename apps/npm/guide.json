@@ -1,0 +1,25 @@
+{
+ "title": "Connect Nginx Proxy Manager",
+ "intro": "The proxy knows which website leads to which machine. Rooksaga reads that with a user that may only look.",
+ "sections": [
+  ["Create a user", [
+   "In Nginx Proxy Manager open Users and add one, such as “rooksaga”. Give it a password of its own and no second factor.",
+   "Under Permissions choose All Items.",
+   "Choose View Only for Proxy Hosts, Redirection Hosts and Streams, and Hidden for the rest."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address of its settings, usually with port 81, a short name of your choice, and the sign-in of this user.",
+   "Choose Connect. Rooksaga tests it at once.",
+   "You can connect several of them."
+  ]],
+  ["Open a CI", [
+   "The websites stand on the machine that gets the requests. Rooksaga suggests the connection from the proxy to it."
+  ]]
+ ],
+ "solves": {
+  "does not accept this sign-in": "Create a user",
+  "does not accept the sign-in": "Create a user",
+  "has a second factor": "Create a user",
+  "may not see the proxy hosts": "Create a user"
+ }
+}

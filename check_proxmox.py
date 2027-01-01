@@ -89,6 +89,9 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert not seen
     with patch("apps.proxmox.resources",return_value=[]):
         post(url+"connect",request,502)
+    for code,words in ((401,"does not accept the sign-in"),(403,"accepts the sign-in, but it may not read")):
+        with patch("apps.proxmox.resources",side_effect=httpx.HTTPStatusError("no",request=httpx.Request("GET","https://x.invalid"),response=httpx.Response(code))):
+            assert words in post(url+"connect",request,502)["detail"] and words in json.load(open("apps/proxmox/guide.json"))["solves"]
     assert not proxmox.ready()
     post(url+"connect",request)
     assert store()["enabled"] and proxmox.key_path().stat().st_mode & 0o077==0

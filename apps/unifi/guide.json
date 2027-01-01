@@ -1,0 +1,24 @@
+{
+ "title": "Connect UniFi Network",
+ "intro": "Your UniFi console knows the network devices, the networks, and which machine is plugged in where. Rooksaga only reads it, in your own network.",
+ "sections": [
+  ["Create a key", [
+   "In the UniFi Network application open Settings, Control Plane, Integrations. In another version the page can have another name.",
+   "Create an API key and copy it. It may be shown only once.",
+   "UniFi does not say that a key can be limited to reading. Treat it like a password for your network, and delete it there if you stop using this app."
+  ]],
+  ["Connect it in Rooksaga", [
+   "On the page of the app in Rooksaga enter the address of the console, a short name of your choice, and the key.",
+   "A console usually made its own certificate. Rooksaga shows its fingerprint and asks once. Your key is sent only after you agreed.",
+   "Add one connection for each console. The short name always stands for the same console."
+  ]],
+  ["Accept the switches first", [
+   "Open Inventory, Discovery and accept the switches, access points and gateways.",
+   "Then Rooksaga compares everything on a cable with your inventory and suggests which machine is on which port."
+  ]]
+ ],
+ "solves": {
+  "does not accept the sign-in": "Create a key",
+  "accepts the sign-in, but it may not read": "Create a key"
+ }
+}
