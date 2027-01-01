@@ -16,6 +16,5 @@ connectForms.proxmox=(card,a,page)=>{
  add(guide,'p','Optional Datastore.Audit on /storage reads storage visibility and capacity. Omit these commands to exclude storage.')
  example('storage commands',a.storage_cli)
  add(card,'small','Add one connection for each cluster or standalone server. An alias always stands for the same cluster, so keep it when changing the API node. Use a URL whose hostname matches its TLS certificate.')
- const row=toolForm(card,a,page)
- if(a.enabled)button(row,'Review Proxmox inventory',()=>show('Inventory','Discovery'))
+ toolForm(card,a,page)
 }

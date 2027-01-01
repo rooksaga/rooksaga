@@ -726,6 +726,25 @@ if(!(await p.locator('main').innerText()).includes('Update “north”'))say('On
   if(!sent[1]?.open||sent[1].secret!=='invented'||await p.locator('main input[type=password]:visible').first().inputValue())say('Uptime Kuma','the key was not sent once, or it stays in the field')
   await p.unroute('**/apps/uptimekuma/connect')
  }
+ // What is connected stands first, with its state. The form opens for a change or for another one, and an answer is never hidden in it.
+ {
+  const all=await p.evaluate(()=>api('/apps')),two=[{cluster:'dome',endpoint:'https://watch.example.org',paused:false},{cluster:'harbour',endpoint:'https://harbour.example.org',paused:true}]
+  const answer={...all,apps:all.apps.map(a=>['uptimekuma','snmp'].includes(a.id)?{...a,installed:true,enabled:true,ready:true,connections:two,reach:[],backups:[]}:a)};await p.route('**/apps',r=>r.fulfill({json:answer}))
+  for(const [width,height] of [[1280,800],[390,844]])for(const id of ['uptimekuma','snmp']){
+   const wrong=what=>say('App Store',id+' '+what+' at '+width),sent=[],main=p.locator('main'),press=t=>main.locator('button:text-is('+JSON.stringify(t)+')').first().click(),name=main.locator('label:has-text("Short name") input')
+   const told=(t,what)=>main.locator('text='+t).first().waitFor({timeout:4000}).catch(()=>wrong(what))
+   await p.route('**/apps/'+id+'/connection',r=>{sent.push(r.request().postDataJSON());r.fulfill({status:409,json:{detail:'Somebody else changed it.'}})});await p.route('**/apps/'+id+'/test',r=>r.fulfill({json:{message:'It answers.'}}))
+   await p.setViewportSize({width,height});await p.evaluate(a=>show('App Store',a),id);await main.locator('text=harbour.example.org').first().waitFor();const text=await main.innerText()
+   if(!/dome\s+https:\/\/watch\.example\.org\s+Connected/.test(text)||!/harbour\s+https:\/\/harbour\.example\.org\s+Paused/.test(text)||await name.isVisible())wrong('does not show first what is connected, or shows an empty form')
+   await press('Change');if(!await name.isVisible()||await name.inputValue()!=='dome'||!await name.isDisabled()||!(await main.innerText()).includes('Change “dome”'))wrong('does not open the connection that somebody wants to change')
+   await press('Change');if(await name.isVisible())wrong('does not close the form again');await press('Test connection');await told('It answers.','hides the answer of a test')
+   await press('Connect another one');if(!await name.isVisible()||await name.inputValue()||await name.isDisabled())wrong('has no empty form for another one')
+   await press('Pause');await told('Somebody else changed it.','hides why a connection was not paused');await press('Resume');await p.waitForTimeout(200)
+   if(JSON.stringify(sent.map(s=>[s.cluster,s.action]))!=='[["dome","pause"],["harbour","resume"]]')wrong('pauses or resumes another one: '+JSON.stringify(sent))
+   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))wrong('scrolls sideways');await p.unroute('**/apps/'+id+'/connection');await p.unroute('**/apps/'+id+'/test')
+  }
+  await p.unroute('**/apps')
+ }
  // A sign-in in front of Rooksaga has ended: it answers every question with a way to its own page. The page loads again by itself, once.
  {
   const gone=r=>r.fulfill({status:302,headers:{location:'http://127.0.0.1:9/sign-in'}}),back=()=>p.waitForFunction(()=>!window.same,null,{timeout:15000}),items=()=>p.waitForSelector('main .items li, main .items button',{timeout:15000})
