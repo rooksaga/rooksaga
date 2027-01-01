@@ -649,7 +649,7 @@ def register_owned(app, identity, connect):
             models = catalogue.questions(db,user.tenant,[r for r in everything.values() if r["type"] == "asset" and r["state"] not in GONE]) if boss else []
             more = {r["maker"] for r in catalogue.listed(db,user.tenant).values()} if boss else set()
             compared = {k:usage.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss else {}
-            told = Shown(db,user.tenant,today) if boss else None
+            told = Shown(db,user.tenant,today,everything) if boss else None
             accounts = {k:told.of(k,r) for k,r in everything.items() if r["type"] == "contract"} if boss and told.known else {}
             may = prices(db,user.tenant,state,everything,used,entries,me,boss)
         rows = {"asset":[],"contract":[]}

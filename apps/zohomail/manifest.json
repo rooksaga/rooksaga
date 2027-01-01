@@ -7,7 +7,7 @@
   "version": "0.1.0",
   "category": "Providers",
   "order": 150,
-  "fresh": "documented",
+  "fresh": true,
   "capabilities": ["subscription.read"],
   "description": "Licences and end date of your mailboxes, and whether each mail domain is still set up as it should be.",
   "access": "Reads two things once a day: the subscription (plan, licences, end date) and the mail domains with their MX, SPF and DKIM. Zoho does not tell the price. Names of people, mailboxes and messages are never asked for.",

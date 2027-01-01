@@ -270,7 +270,7 @@ main:has(>.rail){position:relative;padding-left:400px}.rail{position:absolute;in
 /* decide.js keeps the place itself while lists arrive. The browser must not move it a second time. */
 main:has(.filling){overflow-anchor:none}
 /* The page of a CI: answers first, folds below. */
-.answers{display:grid;grid-template:auto auto 1fr/repeat(2,minmax(0,1fr));gap:26px 44px;margin:20px 0 26px;align-items:start}.answers>section{min-width:0;grid-column:1}.answers>.hit{grid-area:1/2/span 3}.answers h2{margin:0 0 12px}.answers .hit h3{margin:22px 0 8px}.answers .live{margin:0}.answers .big{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-size:var(--head);font-weight:700;color:var(--ink)}
+.answers{display:grid;grid-template:auto auto 1fr/repeat(2,minmax(0,1fr));gap:26px 44px;margin:20px 0 26px;align-items:start}.answers>section{min-width:0;grid-column:1}.answers>.hit{grid-area:1/2/span 3}.answers h2{margin:0 0 12px}.seats h3{margin:22px 0 8px}.answers .hit h3{margin:22px 0 8px}.answers .live{margin:0}.answers .big{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-size:var(--head);font-weight:700;color:var(--ink)}
 /* How something is: one sign for each state, on every page. The shape says it and the colour repeats it. Full: a tool measured it. Dotted: a conclusion. */
 .sign,.hop::before,.hang>i{box-sizing:border-box;width:16px;height:16px;border:3px solid var(--edge);border-radius:50%}.hang>i{background:var(--ground)}.sign{display:inline-block;flex:none;width:.85em;height:.85em;margin-right:.45em;vertical-align:-.06em}.big>.sign{width:22px;height:22px;margin:0;border-width:4px}
 .sign[data-state=working],.hop[data-state=working]::before,.hang[data-state=working]>i{border-color:var(--line);background:var(--line)}
