@@ -24,10 +24,11 @@
    "Copy the code into the form and choose Connect at once. The code works only once.",
    "Rooksaga tries both readings and says for each one whether it works."
   ]],
-  ["Say which contract pays for it", [
-   "Open Inventory, Contracts and choose the contract of your mailboxes.",
-   "Choose “Show what Zoho Mail says”. Licences and end date then stand on its page.",
-   "The mail domains stand on every service that this contract pays for."
+  ["See what it says", [
+   "Open Inventory, Contracts and choose the contract of your mailboxes. Licences, end date and mail domains stand on its page.",
+   "If exactly one contract carries the name “Zoho Mail”, Rooksaga finds it by itself. Otherwise it asks you once under My tasks which contract pays for it.",
+   "If it is the wrong one, choose “It does not belong to this contract” on its page. Then the right one offers “Show what Zoho Mail says”.",
+   "The mail domains also stand on every service that this contract pays for."
   ]],
   ["Decide", [
    "If MX, SPF or DKIM of a domain was in order and no longer is, it appears under My tasks."

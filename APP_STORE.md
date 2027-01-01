@@ -1036,8 +1036,8 @@ without your answer. An entry without a provider is only a link and is left out.
 Reads the subscription and the mail domains once a day. It never asks for people, mailboxes or
 messages. This connection is an extra: without it you enter licences and dates by hand.
 
-It was built from the documentation of Zoho and not tried with a real account yet. Zoho says that
-what it offers depends on the plan, so the connection check names each reading that does not work.
+It was tried with a real account on a small paid plan. Zoho says that what it offers depends on the
+plan, so the connection check names each reading that does not work.
 
 1. **Organization ID.** In the Admin Console of Zoho Mail choose Organization. It is a number.
 2. **A client.** Open the API console of your data centre, such as `api-console.zoho.eu`, and
@@ -1047,7 +1047,9 @@ what it offers depends on the plan, so the connection check names each reading t
 4. **Connect it** with the address of your mailbox. The data centre follows from it. The code is
    valid for a few minutes and only once. Rooksaga exchanges it for a lasting access, which it
    keeps encrypted, and forgets the code.
-5. **Choose the contract** that pays for it, under Inventory, Contracts.
+
+Exactly one contract with the name “Zoho Mail” is found by itself. Otherwise one task asks an
+administrator which contract pays for it. What a person said always counts, also that it is none.
 
 The page of the contract then shows plan, licences and the end date as Zoho says them, with the
 day of the reading. Zoho calls the date the expiry. Whether it renews then is not said, so it is

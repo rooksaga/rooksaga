@@ -16,7 +16,7 @@ tenant, login = uuid4().hex, uuid4().hex
 private = tempfile.TemporaryDirectory()
 os.mkdir(private.name+"/zohomail",0o700)
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ZOHOMAIL_PRIVATE_DIR=private.name+"/zohomail",ACCOUNTS=json.dumps(
-    {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
+    {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"),("keeper","editor"))}))
 from api import app, connect
 from apps import zohomail
 from core import dots
@@ -25,7 +25,7 @@ import subscribed
 client, asked, lines = TestClient(app), [], []
 secret, code, lasting, person = "s"+uuid4().hex, "1000."+uuid4().hex, "1000."+uuid4().hex, "Quasar Quince"
 ends = datetime(2031,3,14,22,30,tzinfo=timezone.utc)
-domain = lambda name,**v:dict(dict(domainName=name,verificationStatus=True,mxstatus="verified",spfstatus=True,dkimstatus=True,isExpired=False,primary=False,verifiedBy=person,adminEmail="quince@example.org"),**v)
+domain = lambda name,**v:dict(dict(domainName=name,verificationStatus=True,mxstatus="enabled",spfstatus=True,dkimstatus=True,isExpired=False,primary=False,verifiedBy=person,adminEmail="quince@example.org"),**v)
 plan = dict(currencyType="STARS",expiryTime=str(int(ends.timestamp()*1000)),subscriptionType=1,addOns=[dict(PLANNAME="Star Lite",PROPVALUE="10",ALLOTEDUSER=7,planCategory="mail"),dict(ADDONNAME="More space",PROPVALUE=5)])
 now = dict(token={},plan=(200,plan),domains=(200,[domain("Stars.example.org"),domain("moon.example.org",mxstatus="something new")]))
 DENIED = (401,dict(errorCode="INVALID_OAUTHSCOPE",moreInfo=person))
@@ -105,9 +105,28 @@ made = call("POST","/owned/contracts",dict(name="Mailboxes",provider="Zoho",rene
 other = call("POST","/owned/contracts",dict(name="Dome insurance",provider="Orbit",renews_on="2031-01-31",renew_months=12))["record"]
 page = lambda record=made,by="guide":next(c for c in call("GET","/owned",by=by)["contracts"] if c["record"] == record)
 before = {k:v for k,v in page().items() if k != "accounts"}
+# Which contract pays is asked once, only of an administrator, and the one with the name of the maker is chosen already.
+asks = lambda by="guide":[t for t in call("GET","/tasks",by=by)["tasks"] if "contracts" in t]
+q, = asks(); assert q["title"] == "Which contract pays for Zoho Mail · club?" and [(c["record"],c["fits"]) for c in q["contracts"]] == [(made,True),(other,False)] and q["stays"] and not asks("visitor") and not asks("keeper"), q
+# One contract with the whole name of the product needs no question, and nothing is saved about it. A second one is a question again, so is a second account.
+def contract(name, **more):
+    return call("POST","/owned/contracts",dict(dict(name=name,provider="Quasar Post",renews_on="2031-01-31",renew_months=12,pays_for=[dict(kind="item",ref=mail)]),**more))["record"]
+def end(record):
+    c = page(record); contract(c["name"],record=record,revision=c["revision"],state="ended",end="2030-12-31")
+joined = lambda record:[(a["connection"],a["found"]) for a in page(record)["accounts"]["said"]]
+sure = contract("Zoho-Mail for the club"); assert joined(sure) == [("club",True)] and joined(made) == [] and page(made)["accounts"]["free"] == [] and not asks() and many("provider_contract") == 0
+with patch.object(zohomail,"connections",lambda c=zohomail.connections():c|{"dome":dict(c["club"],endpoint="https://mail.zoho.eu/organization/4711004712")}): assert joined(sure) == []
+twin = contract("Zoho Mail of the dome"); q, = asks(); assert joined(sure) == joined(twin) == [] and not any(c["fits"] for c in q["contracts"])
+near = contract("Zoho Mailing lists"); end(twin); assert joined(sure) == [("club",True)], "only the whole word is the name, and a contract that ended pays for nothing"
+# What a person said comes first: after a no it is not joined again.
+with patch.object(zohomail,"connections",lambda c=zohomail.connections():{"club":dict(c["club"],endpoint="https://mail.zoho.eu/organization/4711004713")}):
+    assert joined(sure) == [("club",True)]; call("POST",f"/owned/contracts/{sure}/account",dict(source="zohomail",connection="club",on=False))
+    assert joined(sure) == [] and page(sure)["accounts"]["free"][0]["fits"]
+for x in (sure,near): end(x)
+q, = asks(); none = dict(key=q["key"],version=q["version"]); call("POST","/tasks/mail",none,403,"visitor"); call("POST","/tasks/mail",none); assert not asks() and call("GET","/tasks")["lately"][0]["said"] == "No contract pays for Zoho Mail · club."
 assert [a["fits"] for a in page()["accounts"]["free"]] == [True] and [a["fits"] for a in page(other)["accounts"]["free"]] == [False]
 pays = lambda status=200,record=made,on=True,by="guide",connection="club":call("POST",f"/owned/contracts/{record}/account",dict(source="zohomail",connection=connection,on=on),status,by)
-pays(403,by="visitor"); pays(409,connection="none"); pays(404,record=str(uuid4())); pays(409,on=False); pays(); pays(409); assert "Take it back there first" in pays(409,record=other)["detail"]
+pays(403,by="visitor"); pays(409,connection="none"); pays(404,record=str(uuid4())); pays(409,on=False); pays(); pays(409); assert joined(made) == [("club",False)] and "Take it back there first" in pays(409,record=other)["detail"]
 told = page()["accounts"]["said"][0]
 assert told["plan"]["plans"] == [dict(name="Star Lite",paid=10,used=7)] and told["plan"]["ends"] == "2031-03-14" and told["differs"] == dict(own="2031-01-31") and told["plan"]["on"] and page(other)["accounts"] == dict(said=[],free=[]), told
 assert told["domains"]["domains"] == [] and "Not allowed" in told["domains"]["problem"] and {k:v for k,v in page().items() if k != "accounts"} == before
@@ -124,6 +143,10 @@ row, = feed["app"].discover({})[0]; assert row["item"] == mail and row["fields"]
 dots.refresh(connect,tenant); facts = {}
 for f in call("GET","/inventory/dots/"+mail,by="visitor")["facts"]: facts.setdefault(f["attribute"],[]).append(f["value"])
 assert "stars.example.org" in str(facts["mail_domains"]) and {"mail_arriving","mail_senders","mail_signed"} <= set(facts), facts
+
+# A name with other letters is shown as people write it.
+before = now["domains"]; now["domains"] = (200,[domain("xn--strne-hra.example.org")]); read(); assert [(d["name"],d["shown"]) for d in page()["accounts"]["said"][0]["domains"]["domains"]] == [("xn--strne-hra.example.org","stärne.example.org")]
+now["domains"] = before; read()
 
 # A record that was in order is gone: one task, and a second reading makes no second one. One that never was in order makes none.
 tasks = lambda:[t for t in call("GET","/tasks")["tasks"] if t["kind"] == "mail"]
@@ -150,7 +173,7 @@ store("connection",cluster="club",action="resume"); assert "Licences and end dat
 # Another organization under the same short name has numbers of its own, and belongs to no contract yet.
 real = zohomail.connections
 with patch.object(zohomail,"connections",lambda:{"club":dict(real()["club"],endpoint="https://mail.zoho.eu/organization/4711004712")}): assert page()["accounts"]["said"] == [] and len(page()["accounts"]["free"]) == 1
-pays(on=False); assert page()["accounts"]["said"] == []; pays()
+pays(on=False); assert page()["accounts"]["said"] == [] and not asks(), "a no is asked again"; pays()
 # Nothing of a person and no secret is kept anywhere. After removing it, nothing is shown and the access is gone.
 with connect() as db: everything = json.dumps([db.execute(f"SELECT to_jsonb(x) AS b FROM {t} x WHERE tenant=%s",(tenant,)).fetchall() for t in ("provider_reading","provider_contract","ci_fact","task_answer","integration_event")],default=str)
 for never in (person,"quince@example.org",secret,code,lasting,"4711004711","STARS"): assert never not in everything and not any(never in line for line in lines), never

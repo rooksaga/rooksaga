@@ -26,7 +26,7 @@ ODD = "Zoho answered in another way than it documents."
 # An access is valid for an hour, and Zoho gives out only a few at a time.
 OPEN, HOUR = {}, 3000
 # Zoho documents one value for MX only. Whatever is not known here says nothing.
-MX = {"verified":True,"valid":True,"active":True,"success":True,"true":True,"expired":False,"failed":False,"invalid":False,"false":False}
+MX = {"enabled":True,"verified":True,"valid":True,"active":True,"success":True,"true":True,"disabled":False,"expired":False,"failed":False,"invalid":False,"false":False}
 
 own = Saved("zohomail","ZOHOMAIL_PRIVATE_DIR")
 key_path, ready, connections, config = own.key_path, own.ready, own.connections, own.config
@@ -181,7 +181,7 @@ def discover(settings):
 
 
 def welcome(rows):
-    return "Connected. "+" ".join(r["name"] for r in rows)+" Now open the contract that pays for it, under Inventory, Contracts, and choose this account there."
+    return "Connected. "+" ".join(r["name"] for r in rows)+" You see it on the page of the contract that pays for it, under Inventory, Contracts. If that contract is not clear, you are asked under My tasks."
 
 
 def test_connection(settings):

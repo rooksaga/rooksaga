@@ -5,9 +5,17 @@ taskKinds.push({id:'owned',name:'Assets and contracts',open:t=>show('Inventory',
  button(row,t.goes_on,act('“'+t.title+'” goes on. Nothing was renewed or paid from here.',()=>api('/owned/contracts/'+t.record+'/keep',{revision:t.revision})),'primary')
  button(row,'Open it',()=>openTask(t,boss))
 }},{id:'mail',name:'Mail domains',
- open:t=>t.item?show('Inventory','Items',t.item):t.record?show('Inventory','Contracts',t.record):show('App Store',t.source),
- button:t=>t.item?'Open the CI':t.record?'Open the contract':'Open the app',
- row(row,t,act){button(row,'This is intended',act('You are not asked about this again.',()=>api('/tasks/mail',{key:t.key,version:t.version})))}})
+ // An account that is connected, and it is not clear by itself which contract pays for it.
+ first(row,t,{act}){
+  if(!t.contracts?.length)return false
+  const pick=add(add(row,'label','Contract'),'select');for(const [v,name] of [['','Choose …'],...t.contracts.map(c=>[c.record,c.name])])add(pick,'option',name).value=v
+  pick.value=t.contracts.find(c=>c.fits)?.record||''
+  const save=button(row,'Save',act('Saved. Its page shows what '+t.account+' says.',()=>api('/owned/contracts/'+pick.value+'/account',{source:t.source,connection:t.connection,on:true})),'primary')
+  save.disabled=!pick.value;pick.onchange=()=>save.disabled=!pick.value
+ },
+ open:t=>t.contracts?show('Inventory','Contracts'):t.item?show('Inventory','Items',t.item):t.record?show('Inventory','Contracts',t.record):show('App Store',t.source),
+ button:t=>t.contracts?'Write down the contract':t.item?'Open the CI':t.record?'Open the contract':'Open the app',
+ row(row,t,act){button(row,t.contracts?'No contract pays for it':'This is intended',act('You are not asked about this again.',()=>api('/tasks/mail',{key:t.key,version:t.version})))}})
 const money=(cents,currency)=>cents==null?'':(cents/100).toLocaleString(measure.get().numbers||undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency
 // The same number in a field, written as this person writes numbers.
 const plain=cents=>cents==null?'':(cents/100).toLocaleString(measure.get().numbers||undefined,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})
@@ -278,7 +286,7 @@ async function ownedView(root,page,inventory,opened='',note=''){
  function accountOf(box,c){
   const said=alertIn(box),send=(a,on)=>api('/owned/contracts/'+c.record+'/account',{source:a.source,connection:a.connection,on})
   for(const a of c.accounts.said){
-   const el=add(box,'div','','seats'),p=a.plan,m=a.domains;add(el,'h3','What '+a.provider+' says')
+   const el=add(box,'div','','seats'),p=a.plan,m=a.domains;add(el,'h3','What '+a.provider+' says');if(a.found)add(el,'p','It stands here because this contract carries its name.','hint')
    for(const l of p.plans||[])add(el,'p',l.paid+' × '+l.name+(l.used==null?'':' · '+l.used+' in use · '+(l.paid-l.used)+' free'))
    if(p.ends)add(el,'p','Ends or renews · '+day(p.ends))
    if(a.differs)add(el,'p',a.differs.own?'This contract says '+day(a.differs.own)+'. Check which one is right. Nothing was changed.':'This contract has no date for it yet.','tag')
@@ -286,8 +294,8 @@ async function ownedView(root,page,inventory,opened='',note=''){
    if(p.problem)add(el,'p','Licences and end date · '+p.problem,'tag')
    if(m.domains.length){add(el,'h3','Mail domains');for(const x of m.domains){
     const state=[['MX',x.mx],['SPF',x.spf],['DKIM',x.dkim]],good=state.filter(([,v])=>v).map(([k])=>k),bad=state.filter(([k,v])=>v===false&&!x.lost[k]).map(([k])=>k)
-    add(el,'p',x.name+(x.verified?'':' · not confirmed there yet')+(good.length?' · '+good.join(', ')+' in order':'')+(bad.length?' · without '+bad.join(', '):''))
-    for(const [k,on] of Object.entries(x.lost))add(el,'p',k+' of '+x.name+' was in order once. Missing or wrong since '+day(on)+'.','tag')
+    add(el,'p',x.shown+(x.verified?'':' · not confirmed there yet')+(good.length?' · '+good.join(', ')+' in order':'')+(bad.length?' · without '+bad.join(', '):''))
+    for(const [k,on] of Object.entries(x.lost))add(el,'p',k+' of '+x.shown+' was in order once. Missing or wrong since '+day(on)+'.','tag')
    }if(m.on)add(el,'small','Last read · '+day(m.on))}
    if(m.problem)add(el,'p','Mail domains · '+m.problem,'tag')
    button(add(el,'div','','tools'),'It does not belong to this contract',run(el,said,async()=>{await send(a,false);await again('Taken back. The contract itself did not change.',c.record)}),'quiet')

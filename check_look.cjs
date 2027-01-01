@@ -1082,6 +1082,20 @@ async function firstPage(b){
  }
  await p.context().close()
 }
+// An account is connected, and its contract is not clear: one question on a card, with the likely one chosen.
+async function whichContract(b){
+ const p=await open(b,'phone');let sent=[],waits=true
+ const asked=contracts=>({key:'mail:zohomail:club',version:'1',kind:'mail',title:'Which contract pays for Zoho Mail · club?',ask:'It then stands on its page.',since:null,overdue:false,for:'Administrators',why:'Only an administrator sees what is paid',mine:true,shared:true,services:0,stays:true,taken:null,later:null,source:'zohomail',connection:'club',account:'Zoho Mail · club',contracts})
+ const card=async contracts=>{waits=true;sent=[];await p.unroute('**/tasks').catch(()=>{});await p.route('**/tasks',async r=>{try{const d=await (await r.fetch()).json();d.tasks=waits?[asked(contracts)]:[];await r.fulfill({json:d})}catch{/* The page counts by itself. */}});await p.evaluate(()=>show('My tasks'));const c=p.locator('main article:has(h2:has-text("Which contract pays"))');await c.waitFor();return c}
+ for(const path of ['**/owned/contracts/*/account','**/tasks/mail'])await p.route(path,r=>{sent.push([new URL(r.request().url()).pathname,r.request().postDataJSON()]);waits=false;r.fulfill({json:{saved:true}})})
+ const two=[{record:'r1',name:'Mailboxes',fits:true},{record:'r2',name:'Dome insurance',fits:false}]
+ let c=await card(two);if(await c.locator('select').first().inputValue()!=='r1')say('Which contract','does not choose the likely one');for(const x of await p.evaluate(look))say('Which contract',x)
+ await c.locator('button:text-is("Save")').click();await p.locator('text=Its page shows what Zoho Mail · club says.').waitFor();if(JSON.stringify(sent)!==JSON.stringify([['/owned/contracts/r1/account',{source:'zohomail',connection:'club',on:true}]]))say('Which contract','saves something else: '+JSON.stringify(sent))
+ c=await card(two.map(x=>({...x,fits:false})));if(!await c.locator('button:text-is("Save")').isDisabled())say('Which contract','can be saved without a choice');await c.locator('select').first().selectOption('r2');if(await c.locator('button:text-is("Save")').isDisabled())say('Which contract','a choice cannot be saved')
+ await c.locator('button:text-is("No contract pays for it")').click();await p.locator('text=You are not asked about this again.').waitFor();if(sent[0]?.[0]!=='/tasks/mail'||sent[0][1].key!=='mail:zohomail:club')say('Which contract','a no goes elsewhere: '+JSON.stringify(sent))
+ c=await card([]);if(!await c.locator('button:text-is("Write down the contract")').count()||await c.locator('button:text-is("Save")').count())say('Which contract','offers a choice without a contract')
+ await p.context().close()
+}
 // One sign for each state: the same shape and colour in a list, in a line of the legend, on a box of the map and in the chain of a CI.
 async function oneSign(b){
  for(const kind of ['desk','night']){
@@ -1693,7 +1707,7 @@ async function enough(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await firstPage(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await firstPage(b);await whichContract(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

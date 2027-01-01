@@ -1,11 +1,13 @@
 """What a provider says about an account that somebody pays for: licences, the end date and the mail domains.
 
-An app reads it (capability "subscription.read"), and a person says once which contract pays for the account. The contract is never
-changed from here. Where the two differ, its page says so. A mail record that was in order and no longer is becomes one task."""
+An app reads it (capability "subscription.read"). The contract that pays for the account is found by its name if only one is possible.
+Otherwise a person is asked once, and what a person said always counts. The contract is never changed from here. Where the two differ,
+its page says so. A mail record that was in order and no longer is becomes one task."""
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import logging
 import os
+import re
 from types import SimpleNamespace
 from typing import Literal
 from uuid import UUID
@@ -16,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from core import clock
 from core.appstate import current, having
+from core.dots import readable
 from core.rights import manager, role
 
 log = logging.getLogger("rooksaga.subscribed")
@@ -95,10 +98,43 @@ def tick(connect):
     return refresh(connect,tenant) if tenant else 0
 
 
-def paid_by(db, tenant):
-    """Which contract pays for which account, as a person said it."""
-    return {(r["source"],r["connection"],r["account"]):str(r["contract"]) for r in db.execute("""SELECT DISTINCT ON (source,connection,account) * FROM provider_contract
-        WHERE tenant=%s ORDER BY source,connection,account,id DESC""",(tenant,)).fetchall() if r["contract"]}
+def called(a, contract):
+    """2 if the contract carries the whole name of the product, 1 if only the name of its maker stands somewhere in it, else 0."""
+    plain = lambda text:" ".join(re.findall(r"\w+",text.casefold()))
+    product = plain(a["app"].manifest["name"])
+    if f" {product} " in f" {plain(contract['name'])} ":
+        return 2
+    return int(product.split()[0] in plain(contract["name"]+" "+contract["provider"]))
+
+
+def number(a):
+    return a["source"], a["connection"], a["account"]
+
+
+def active(contracts):
+    return {k:c for k,c in contracts.items() if c["type"] == "contract" and c["state"] == "active"}
+
+
+def paid_by(db, tenant, known, contracts):
+    """Which contract pays for which account, and whether a person said so. An account that is not in it is a question.
+
+    Nobody is asked what can only be one way: one contract carries the whole name of the product, and one account of it is connected.
+    That is never saved, so it follows the contracts. What a person said comes first, also that it is none."""
+    said = {(r["source"],r["connection"],r["account"]):r["contract"] and str(r["contract"]) for r in db.execute("""SELECT DISTINCT ON (source,connection,account) *
+        FROM provider_contract WHERE tenant=%s ORDER BY source,connection,account,id DESC""",(tenant,)).fetchall()}
+    found = {}
+    for a in known:
+        if number(a) in said:
+            found[number(a)] = (said[number(a)],True)
+            continue
+        same = [k for k,c in active(contracts).items() if called(a,c) == 2]
+        if len(same) == 1 and sum(b["source"] == a["source"] for b in known) == 1:
+            found[number(a)] = (same[0],False)
+    return found
+
+
+def payer(links, a):
+    return links.get(number(a),(None,False))[0]
 
 
 def broken(readings):
@@ -127,8 +163,9 @@ def differs(contract, ends, today):
 
 class Shown:
     """For the page of each contract. Administrators only, as everything about what is paid."""
-    def __init__(self, db, tenant, today):
-        self.db, self.tenant, self.today, self.known, self.links = db, tenant, today, accounts(db,tenant), paid_by(db,tenant)
+    def __init__(self, db, tenant, today, contracts):
+        self.db, self.tenant, self.today, self.known = db, tenant, today, accounts(db,tenant)
+        self.links = paid_by(db,tenant,self.known,contracts)
 
     def reading(self, a, part):
         now, good = last(self.db,self.tenant,a,part), last(self.db,self.tenant,a,part,True)
@@ -139,18 +176,17 @@ class Shown:
         """What the provider says, and the accounts that nobody assigned to a contract yet."""
         said, free = [], []
         for a in self.known:
-            at = self.links.get((a["source"],a["connection"],a["account"]))
+            at = payer(self.links,a)
             name = dict(source=a["source"],connection=a["connection"],title=a["title"],provider=a["app"].manifest["name"])
             if at == record:
                 plan = self.reading(a,"plan")
                 lost = broken(rows(self.db,self.tenant,a,"domains"))
                 domains = self.reading(a,"domains")
-                domains["domains"] = [dict(d,lost={RECORDS[k][0]:clock.day_of(at) for k,at in lost.get(d["name"],{}).items()}) for d in domains.get("domains",[])]
-                said.append(name|dict(plan=plan,differs=differs(contract,plan.get("ends"),self.today),domains=domains))
+                domains["domains"] = [dict(d,shown=readable(d["name"]),lost={RECORDS[k][0]:clock.day_of(at) for k,at in lost.get(d["name"],{}).items()}) for d in domains.get("domains",[])]
+                said.append(name|dict(found=not self.links[number(a)][1],plan=plan,differs=differs(contract,plan.get("ends"),self.today),domains=domains))
             elif not at and contract["state"] == "active":
-                # The first word of the product is enough to offer it openly on the right contract.
-                word = name["provider"].split()[0].casefold()
-                free.append(name|dict(fits=word in (contract["name"]+" "+contract["provider"]).casefold()))
+                # The name of the maker is enough to offer it openly on the right contract.
+                free.append(name|dict(fits=called(a,contract) > 0))
         return dict(said=said,free=free)
 
 
@@ -160,9 +196,10 @@ def feed(db, tenant):
     known = accounts(db,tenant)
     if not known:
         return None
-    links, contracts, found = paid_by(db,tenant), owned.records(db,tenant), []
+    contracts, found = owned.records(db,tenant), []
+    links = paid_by(db,tenant,known,contracts)
     for a in known:
-        contract, good = contracts.get(links.get((a["source"],a["connection"],a["account"]))), last(db,tenant,a,"domains",True)
+        contract, good = contracts.get(payer(links,a)), last(db,tenant,a,"domains",True)
         if not contract or contract["state"] != "active" or not good:
             continue
         listed = [d for d in good["body"]["domains"] if d["verified"]]
@@ -174,15 +211,23 @@ def feed(db, tenant):
 
 
 def waiting(db, tenant, state):
-    """One task for each domain that lost a record. It is gone when the record is back, or when a person says that it is intended."""
+    """Which contract pays for an account, if that is not clear by itself, and one task for each domain that lost a record.
+    That one is gone when the record is back, or when a person says that it is intended."""
     from core import cards
     import owned
     known = accounts(db,tenant)
     if not known:
         return
-    links, contracts, right = paid_by(db,tenant), owned.records(db,tenant), cards.refused(db,tenant)
+    contracts, right = owned.records(db,tenant), cards.refused(db,tenant)
+    links = paid_by(db,tenant,known,contracts)
     for a in known:
-        contract = links.get((a["source"],a["connection"],a["account"]))
+        contract, ask, good = payer(links,a), (f"mail:{a['source']}:{a['connection']}",a["account"]), [r for p in PARTS if (r := last(db,tenant,a,p,True))]
+        if number(a) not in links and ask not in right and good:
+            near = sorted(active(contracts).values(),key=lambda c:(-called(a,c),c["name"].casefold()))
+            yield dict(key=ask[0],version=ask[1],since=None,party=None,administrators=True,full=True,stays=True,why="Only an administrator sees what is paid",
+                       title=f"Which contract pays for {a['title']}?",more=dict(source=a["source"],connection=a["connection"],account=a["title"],contracts=[dict(
+                           record=c["record"],name=c["name"],fits=called(a,c) > 0 and sum(called(a,o) > 0 for o in near) == 1) for c in near]),
+                       ask="What it says about licences, the end date and the mail domains then stands on the page of that contract. Nothing in the contract changes.")
         used = [p["ref"] for p in contracts[contract]["pays_for"] if p["kind"] == "item" and p["ref"] in state["item"]] if contract in contracts else []
         for name,lost in sorted(broken(rows(db,tenant,a,"domains")).items()):
             what = [RECORDS[k][0] for k in RECORDS if k in lost]
@@ -192,7 +237,7 @@ def waiting(db, tenant, state):
                 continue
             words = what[0] if len(what) == 1 else ", ".join(what[:-1])+" and "+what[-1]
             yield dict(key=key,version=version,since=clock.day_of(since),item=used[0] if used else "",party=contracts[contract]["party"] if contract in contracts else None,
-                       because="is responsible for its contract",why="Nobody is recorded as responsible",more=dict(record=contract if contract in contracts else "",source=a["source"]),title=f"{name}: {words} {'is' if len(what) == 1 else 'are'} no longer in order",
+                       because="is responsible for its contract",why="Nobody is recorded as responsible",more=dict(record=contract if contract in contracts else "",source=a["source"]),title=f"{readable(name)}: {words} {'is' if len(what) == 1 else 'are'} no longer in order",
                        ask=f"{a['title']} says so. It was in order at an earlier reading. "+" ".join(RECORDS[k][2] for k in RECORDS if k in lost)+
                            " Put it back where the domain is managed. This task goes away with the next daily reading.")
 
@@ -229,7 +274,7 @@ def register_subscribed(app, identity, connect):
             a = next((a for a in accounts(db,user.tenant) if (a["source"],a["connection"]) == (b.source,b.connection)),None)
             if not a:
                 raise HTTPException(409,"This account is not connected any more. Look at the App Store.")
-            now = paid_by(db,user.tenant).get((a["source"],a["connection"],a["account"]))
+            now = payer(paid_by(db,user.tenant,accounts(db,user.tenant),owned.records(db,user.tenant)),a)
             if b.on == (now == str(record)):
                 raise HTTPException(409,"This is recorded already.")
             if now and now != str(record):
@@ -252,5 +297,5 @@ def register_subscribed(app, identity, connect):
             t = next((t for t in tasks.waiting(db,user)[0] if t["key"] == r.key and t["mine"] and t["kind"] == "mail"),None)
             if not t or t["version"] != r.version:
                 raise HTTPException(409,"This task changed or is already done. The list shows the current state.")
-            cards.keep(db,user,r.key,r.version,"no",f"“{t['title']}” is intended.",cards.newest(db,user.tenant))
+            cards.keep(db,user,r.key,r.version,"no",f"No contract pays for {t['account']}." if "contracts" in t else f"“{t['title']}” is intended.",cards.newest(db,user.tenant))
         return dict(saved=True)
