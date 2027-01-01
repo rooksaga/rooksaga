@@ -262,7 +262,7 @@ function detailPanel(parent,g,actions){
   const kind=g.nodes[key].kind,ref=key.slice(key.indexOf(':')+1)
   function render(matches){
    const links=new Map()
-   for(const {doc,origins} of matches)links.set('article:'+doc.article,{origin:origins.join(' · '),doc,direct:origins.some(o=>o==='Direct'||o==='Offering')})
+   for(const {doc,origins} of matches)links.set('article:'+doc.article,{origin:origins.filter(o=>o!=='Direct').join(' · '),doc,direct:origins.some(o=>o==='Direct'||o==='Offering')})
    for(const e of g.edges){
     const other=e.target===key?e.source:e.source===key?e.target:null
     if(other&&g.nodes[other]?.kind==='article'&&!links.has(other))links.set(other,{origin:e.relation,direct:true})

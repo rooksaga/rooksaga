@@ -4,6 +4,7 @@ import os
 import threading
 import time
 from contextlib import contextmanager
+from datetime import date, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -208,7 +209,7 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
     hint = lambda:(live._kept.clear(),call("GET",f"/inventory/live/{camera}/proxmox?connection=dome"))[1]["hint"]
     with patch.dict(SAID["proxmox"],{camera:live.answer("problem",messages=["Disk: 95 % full"])}):
         assert hint() == ""
-        save("item",ref=camera,action="life",life="dormant",reason="Put away"); assert hint().startswith("It runs, although the CI is marked as dormant"), hint()
+        save("item",ref=camera,action="life",life="dormant",until=str(date.today()+timedelta(days=60)),party=next(k for k,e in call("GET","/knowledge/articles")["directory"].items() if e["name"] == "guide"),reason="Put away"); assert hint().startswith("It runs, although the CI is marked as dormant"), hint()
         save("item",ref=camera,action="life",life="active",reason="Ready again")
         with connect() as db:
             db.execute("INSERT INTO outage_window(tenant,record,revision,starts,ends,why,items,actor) VALUES (%s,%s,1,now()-interval '1 hour',now()+interval '1 hour','New disk',%s,'guide')",(tenant,uuid4(),[camera]))

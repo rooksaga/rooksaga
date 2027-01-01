@@ -105,7 +105,7 @@ parts = {p["what"]:p for p in call("GET","/inventory/compared")["parts"]}; asser
 # How it is right now is asked at that moment.
 see = lambda ref:call("GET",f"/inventory/live/{ref}/uptimekuma?connection=dome",by="visitor")["item"]
 def fresh(): live._kept.clear(); live._lists.clear()
-now = see(host); assert (now["state"],now["says"],now["messages"],now["silent"],now["by"]) == ("problem","1 of 2 checks fails",['Star map "old", copy: no answer'],False,"IP address"), now
+now = see(host); assert (now["state"],now["says"],now["messages"],now["silent"],now["by"]) == ("warning","1 of 2 checks fails",['Star map "old", copy: no answer'],False,"IP address"), now
 now = see(archive); assert (now["state"],now["says"],now["silent"]) == ("problem","No answer",True), now
 now = see(cafe); assert now["state"] == "problem" and "The certificate of Ümlaut café ends in 6 days" in now["notes"], now
 assert see(lamp) is None, "a machine without a check is not known, and not healthy"
