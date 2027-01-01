@@ -85,6 +85,16 @@ said_at = datetime.now(timezone.utc)-timedelta(hours=3)
 first = report("The club radio is silent",radio,since=said_at.isoformat()); r = see(first)
 assert datetime.fromisoformat(r["since"]) == said_at and r["seen"]["rows"][0]["since"].startswith("2026-01-02T18:40") and r["cause"] is None
 assert [x["id"] for x in r["likely"]] == [power], "what only stands still because of it is no cause"
+# What stands still comes first. A machine that runs with something critical on it can be behind it as well, so it is named after that.
+with connect() as db:
+    desk = incidents.Desk(db,tenant); row = lambda k,state,**v:dict(item=k,state=state,planned=False)|v
+    guess = lambda *rows:desk.likely(dict(seen=dict(rows=list(rows))))
+    assert guess(row(power,"warning",severe=True),row(stream,"off")) == [stream,power] and guess(row(power,"warning",severe=True)) == [power]
+    # What a tool calls critical is kept with the report, and not worked out again later.
+    with patch.dict(SAID[0],around=[dict(SAID[0]["around"][0],state="warning",says="Needs a look",severe=True)]), patch.object(incidents,"add") as kept:
+        incidents.look(connect,tenant,first,radio)
+    assert [(r["item"],r["state"],r["severe"]) for r in kept.call_args.kwargs["rows"]] == [(power,"warning",True)], kept.call_args
+    assert guess(row(power,"warning"),row(stream,"working")) == [] and guess(row(power,"problem"),row(stream,"problem"),row(page,"warning",severe=True)) == [power,page]
 assert r["seen"]["asked"] == ["Watcher"] and {c["name"] for c in r["seen"]["changed"]} >= {"Club radio","Shelf power supply"}
 # Without first help it goes to who repairs the service. That is found by the usual rules.
 assert r["has"]["level"] == 2 and "Robin" == r["has"]["name"] and "The club radio is silent" in tasks("Robin") and not tasks("Kim") and not tasks("Altair")

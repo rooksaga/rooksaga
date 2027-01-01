@@ -60,10 +60,10 @@ def judged(state, checks, key, said):
         # The words of the tool stay apart. They are data, for people and for assistants.
         row = lambda s,says,why,words=():dict(state=s,says=says,why=f"{check['tool']} looks at the {where}{why}",messages=list(words),parts=[dict(item=machine,name=state["item"][machine]["name"])],sure="seen",tool=check["tool"])
         if hit := [m for m in a["messages"] if about(m,own)]:
-            return row("warning","Needs a look"," and reports something.",hit) if a["state"] == "warning" else row("problem","Problem"," and reports a problem.",hit)
+            return row("warning","Needs a look"," and reports something.",hit) if a["state"] == "warning" and not a.get("severe") else row("problem","Problem"," and reports a problem.",hit)
         if hit := [m for m in a["settled"] if about(m,own)]:
             return row("off","Acknowledged",". Somebody acknowledged there what it reports.",hit)
-        if len(a["messages"]) >= MOST or a["state"] == "problem" and not elsewhere(a,check):
+        if len(a["messages"]) >= MOST or a.get("severe") and not elsewhere(a,check):
             return None
         return row("working","Works"," and has nothing to report.")
     return None

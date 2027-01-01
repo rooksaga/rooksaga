@@ -11,7 +11,7 @@ from fastapi import Depends, HTTPException
 
 from core.appstate import current, having
 # _lists is the cache of recent(). It stands here too, so that it can be emptied from here.
-from apps.kit import SURE, _lists, _lock, answer, digest, pick, recent, signals
+from apps.kit import STATES, SURE, _lists, _lock, answer, digest, pick, recent, signals
 from apps.saved import Told
 from core import dots, hours, inside, storage
 from core.providers import APPS as SOURCES, LABELS as NAMES
@@ -89,6 +89,12 @@ def able(db, tenant, wide=False):
     return result
 
 
+def standing(a):
+    """Who still answers runs. So what a tool reports about it is a warning, however bad it is. "Does not work" needs no answer at all.
+    severe: the tool calls it critical."""
+    return dict(a,state="warning",severe=True,says=STATES["warning"] if a["says"] == STATES["problem"] else a["says"]) if a["state"] == "problem" and not a.get("silent") else a
+
+
 def question(tenant, source, wanted):
     """Asks one tool once. Returns when it was asked, what it said by item, and a sentence if it failed. Never raises."""
     import httpx
@@ -103,7 +109,7 @@ def question(tenant, source, wanted):
         return kept[1], kept[2], ""
     try:
         app = APPS[provider]
-        said = app.live(app.config(connection) if hasattr(app,"connections") else None,wanted)
+        said = {k:standing(a) for k,a in app.live(app.config(connection) if hasattr(app,"connections") else None,wanted).items()}
         with _lock:
             _kept[mark] = (now,at,said)
         _took[tenant,provider,connection] = time.monotonic()-now
@@ -141,13 +147,13 @@ def ask(tenant, state, ref, source, more=None):
         above = [n["name"] for n in result["around"] if n["needed"] and n["state"] == "problem"]
         if own.get("planned"):
             pass
-        elif bad and state["item"][ref].get("window"):
+        elif (bad or own.get("severe")) and state["item"][ref].get("window"):
             result["hint"] = "Somebody works on it. This can belong to the planned outage."
         elif bad and life in ("planned","dormant","archived"):
             result["hint"] = f"That fits. The CI is marked as {life}."
         elif own["state"] == "problem" and above:
             result["hint"] = "There is a problem with "+", ".join(above)+" as well, and this CI needs it. Look there first."
-        elif own["state"] == "working" and life in ("dormant","archived","retired"):
+        elif own["state"] in ("working","warning") and life in ("dormant","archived","retired"):
             result["hint"] = f"It runs, although the CI is marked as {life}. Which of the two is right?"
         elif own["state"] == "off":
             result["hint"] = "It is switched off, but the inventory says that it is in use."
@@ -178,8 +184,9 @@ def concluded(state, ref, told, checks=None, way=None):
     stands = lambda k:[n for n in said.get(k,[]) if n["state"] == "off" or n.get("silent")]
     looked = {k:a for k in (ref,*needs) if k not in machines and (a := inside.judged(state,checks,k,said))}
     # A problem of a container is one of its application, and that is in the list itself.
-    hurt = [k for k in needs if k in looked and looked[k]["state"] == "problem"]+[k for k in machines if k in said and not stands(k) and any(
-        n["state"] == "problem" and not (k in checks and n.get("tool") == checks[k]["tool"] and inside.elsewhere(n,checks[k])) for n in said[k])]
+    hurt = [k for k in needs if k in looked and looked[k]["state"] == "problem"]
+    # What a tool reports about a machine that runs is said there. Here it is only named.
+    marked = [k for k in machines if any(n.get("severe") and not (k in checks and n.get("tool") == checks[k]["tool"] and inside.elsewhere(n,checks[k])) for n in said.get(k,()))]
     down = sorted((k for k in machines if any(not n.get("planned") for n in stands(k))),key=lambda k:k not in only)
     rests = [k for k in machines if stands(k) and k not in down]
     silent = [k for k in machines if k not in said]
@@ -203,7 +210,7 @@ def concluded(state, ref, told, checks=None, way=None):
         return row("warning","May not work",f"There is a problem with {listed(hurt)}, and it needs that.",hurt)
     if weak:
         return row("warning","Should work, without a reserve",f"Enough others do the same work, but there is a problem with {listed(weak)}.",weak)
-    return row("working","Should work",f"What it stands on works: {listed([k for k in needs if k in looked]+machines)}. {unseen}",machines)
+    return row("working","Should work",f"What it stands on works: {listed([k for k in needs if k in looked]+machines)}. "+(f"A tool reports something about {listed(marked)}. " if marked else "")+unseen,machines)
 
 
 def together(work, probably):
@@ -269,7 +276,7 @@ def states(tenant, state, asked, more=None, checks=None, work=None, only=None):
                         said.setdefault(k,[]).append(dict(hours.compared(state,k,a,runs=hours.awake(answers)),tool=source["title"]))
     # The worst answer leads, as on the page of the CI.
     lead = {k:min(rows,key=lambda a:("problem","warning","off","working").index(a["state"])) for k,rows in said.items()}
-    result = {k:dict(state=a["state"],says=a["says"],rests=bool(a["state"] == "off" and a.get("planned") or a["state"] in ("off","problem") and still(k))) for k,a in lead.items()}
+    result = {k:dict(state=a["state"],says=a["says"],rests=bool(a["state"] == "off" and a.get("planned") or a["state"] in ("off","problem") and still(k)),**({"why":a["messages"][0]} if a["state"] in ("problem","warning") and a["messages"] else {})) for k,a in lead.items()}
     from core.impact import ways
     way = ways(state)
     for ref in only or state["item"]:
@@ -277,7 +284,7 @@ def states(tenant, state, asked, more=None, checks=None, work=None, only=None):
         found = together((work or {}).get(ref),concluded(state,ref,[dict(item=None,around=[dict(a,item=k,needed=True) for k in needs for a in said.get(k,())])],checks,way) if needs else None)
         if found:
             # Without "sure" a tool looked at it itself.
-            result[ref] = dict(state=found["state"],says=found["says"],rests=found["state"] == "off",**({"sure":found["sure"]} if found["sure"] == "inferred" else {}),parts=[p["item"] for p in found["parts"][:3]])
+            result[ref] = dict(state=found["state"],says=found["says"],why=found["why"],rests=found["state"] == "off",**({"sure":found["sure"]} if found["sure"] == "inferred" else {}),parts=[p["item"] for p in found["parts"][:3]])
     return dict(at=at,states=result,failed=failed)
 
 
