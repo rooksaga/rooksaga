@@ -362,6 +362,17 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     # The same machine after all, such as one that was restored with a new number.
     a=say(target=old); assert "It is still" in a["said"] and state()["link"][vm["ref"]]["target"]==old and len([i for i in state()["item"].values() if not i.get("withdrawn")])==len([i for i in known["item"].values() if not i.get("withdrawn")])
     post("/tasks/undo",dict(answers=a["answers"])); resources[1]["name"]=called; wires[place]=dict(good[place],smbios1=f"uuid={mine}"); assert post(scan,{})["rows"][1]["unchanged"]
+    # More memory is a new detail of the same machine. Before somebody retires it, Proxmox is one of those who still have it.
+    memory=resources[1]["maxmem"]; resources[1]["maxmem"]=4096; assert post(scan,{})["plan"][vm["ref"]][0]=="refresh"; resources[1]["maxmem"]=memory
+    assert f"The machine still exists in Proxmox as “{called}”." in [p["text"] for p in client.get("/inventory/leaving/"+old).json()["points"]]
+    # Its records are machines. A service with the same name is not offered for one, and nobody can make a service of one.
+    foghorn=save("item",name="Foghorn",category="Business service",reason="Warns ships",fields={})
+    two=[dict(type="qemu",node="sky",name=n,vmid=v,maxcpu=1,status="running") for n,v in (("Foghorn",151),("Buoy",152))]; resources+=two; result=post(scan,{})
+    horn=next(r for r in result["rows"] if r["name"]=="Foghorn"); assert horn["matches"]==[foghorn] and horn["ref"] not in result["offers"]
+    key,c=next((t["key"],c) for t in client.get("/tasks").json()["tasks"] for c in t.get("cards",()) if "Buoy" in c["question"])
+    buoy=lambda category,code:post("/tasks/answer",dict(task=key,replies=[dict(card=c["id"],version=c["version"],answer="accept",category=category)]),code)
+    buoy("Business service",422); a=buoy("Host",200); post("/tasks/undo",dict(answers=a["answers"]))
+    for r in two: resources.remove(r)
     # A person can say that a record is not needed. Nothing is created, and it stays away until it changes.
     pattern=dict(type="qemu",node="sky",name="Lamp pattern",vmid=9000,maxcpu=2,status="stopped",template=1)
     resources.append(pattern)

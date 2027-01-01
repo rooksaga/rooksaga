@@ -95,6 +95,8 @@ with patch("httpx.Client",side_effect=lambda **k:real(transport=httpx.MockTransp
     ask = lambda ref,by="visitor":call("GET",f"/inventory/live/{ref}/loki",by=by)
     a = ask(host)["item"]; assert (a["state"],a["says"],a["notes"]) == ("noted","3 errors in the last hour",["1 warning","100 lines","Found by the name dome-host"]) and a["messages"] == []
     assert ask(quiet)["item"]["says"] == "Nothing arrived in the last hour" and ask(stranger)["item"] is None and ask(host)["around"] == []
+    # Only an app that reads logs says that it has messages. The page offers a look at them there, and nowhere else.
+    assert {s["provider"]:s["messages"] for s in call("GET","/inventory/live/"+host,by="visitor")["sources"]} == dict(loki=True)
     # It is not asked for the first page, and an assistant gets the counts only.
     assert call("GET","/live/now")["sources"] == []; call("GET","/live/now/loki",code=404)
     said = json.dumps(live.for_agent(connect,tenant,"Comet",host),default=str); assert "3 errors" in said and "disk" not in said and "tool_messages" not in said

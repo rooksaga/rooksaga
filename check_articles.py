@@ -112,7 +112,7 @@ decision=post(f"/observations/{target}/reviews",review)["id"]
 with patch("core.textmodel.current",return_value=dict(enabled=True,revision=7,settings={"model":"club/birds"})),patch("apps.openrouter.ready",return_value=True),patch("apps.openrouter.generate",return_value="## Review") as ai:
     route="/knowledge/proposal"
     initial=post(route,{"decision_id":decision})
-    assert not ai.called
+    assert not ai.called and initial["app"]==client.get("/inventory").json()["ai"]=="OpenRouter", "people are told who reads what they send"
     args=dict(decision_id=decision,confirmed=True,revision=7,prompt=initial["prompt"])
     post(route,dict(args,prompt="edited"),409)
     assert post(route,args)["markdown"]=="## Review"

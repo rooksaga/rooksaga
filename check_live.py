@@ -81,6 +81,7 @@ with patch.object(live,"current",lambda db,t,p:dict(enabled=t == tenant and p in
     before = rows()
     found = call("GET","/inventory/live/"+host,by="visitor")["sources"]
     assert [(s["provider"],s["connection"],s["slow"]) for s in found] == [("node64","",0),("proxmox","dome",0),("unifi","dome",0)]
+    assert not any(s["messages"] for s in found), "none of these reads logs"
 
     # What it needs and what needs it come with the same question.
     n = call("GET",f"/inventory/live/{host}/node64",by="visitor")
