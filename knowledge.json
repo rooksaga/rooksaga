@@ -167,6 +167,21 @@
   },
   {
     "topic": "Inventory",
+    "id": "check-the-mail-records",
+    "title": "Check whether your mail is set up right",
+    "intro": "Broken mail is silent: nothing arrives, and no error says why. Rooksaga looks at the public records of your mail domains once a day.",
+    "apps": ["publicnames"],
+    "sections": [
+      ["What the records do", "MX says where mail arrives. SPF names the servers that may send it. DKIM signs it. DMARC tells other mail servers what to do with a mail that only pretends to come from you. All of them stand in the public name service (DNS) of your domain, where everybody can read them."],
+      ["Switch it on", "Enable “Public names” in the App Store. It needs no account. The domains come from a connected mail provider, such as Zoho Mail. With any other provider, write them on the service for your mail under “Mail domains”."],
+      ["Read the card", "The page of this service has the card “Mail records”. It shows what public DNS has, and beside it what the provider says. After a repair choose “Check again”, then you need not wait a day."],
+      ["If the two do not agree", "Public DNS has the record and the provider does not accept it: the provider has probably not looked again. Let it check there. The provider calls it in order and public DNS does not have it: put the record back where the domain is managed."],
+      ["Begin with DMARC", "A record with “p=none” changes nothing for your mail. With an address behind “rua=mailto:” other servers also send you reports about who writes in your name. Once all your own mail passes, “p=reject” stops the forged one."],
+      ["What it does not do", "It changes no record, sends no mail and reads none. It does not look up DKIM, because only the provider knows the name of that record. It shows what the provider says about it."]
+    ]
+  },
+  {
+    "topic": "Inventory",
     "id": "say-where-things-are",
     "title": "Say where things are",
     "intro": "A location is a site, a building, a room or a rack. It helps when somebody has to go there, and when a whole place is without power.",

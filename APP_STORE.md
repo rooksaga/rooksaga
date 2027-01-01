@@ -1146,6 +1146,10 @@ A reverse proxy knows which names it answers for. It does not know where everybo
 
 It needs no account and no key. It sends only names that a connected tool reported, and never one that is only for inside, such as a name ending in `.local`. It never changes a record, guesses a name or tries a port. A name that no tool reported is not found.
 
+### Mail records
+
+For each domain under “Mail domains” of a CI, the app also asks for MX, SPF and DMARC. The page of the CI shows them under “Mail records”, beside what a connected mail provider says. A record that is missing, or that the provider does not accept although it is there, becomes a task. All domains without DMARC become one task together. Other texts of a domain can hold private codes, so they are not kept. DKIM is not looked up, because only the provider knows its name.
+
 ### The way of a name
 
 Also without this app, "names in use" on the same page shows the way of every name that a connected proxy answers for: where the name records inside lead it, whether a content network (CDN) stands in front outside, and the machine that answers. With this app the public answer is added.

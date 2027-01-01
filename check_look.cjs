@@ -1088,6 +1088,25 @@ async function firstPage(b){
  }
  await p.context().close()
 }
+// The mail records stand on the CI with the mail domains, and on no other one. The side to repair is named.
+async function mailCard(b){
+ for(const kind of ['phone','desk']){
+  const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Mail records · '+kind,text)}
+  const [mail,other]=await p.evaluate(async()=>{const made=[];for(const name of ['Club mail','Club hall'])made.push((await api('/inventory',{kind:'item',name:name+' '+Math.random().toString(36).slice(2,7),category:'Service',reason:'Checked',revision:(await api('/inventory')).revision})).ref);return made})
+  const row=(shown,more={})=>({name:shown,shown,items:[mail],on:'2026-12-20',stale:false,mx:['mx.post.example.net'],spf:1,dmarc:'reject',missing:[],refused:[],believed:[],by:'Club post',says:{mx:true,spf:true,dkim:true},...more})
+  let d={on:true,may:true,rows:[row('books.example.org'),row('star.example.org'),row('moon.example.org',{dmarc:'',refused:['mx','spf'],says:{mx:false,spf:false,dkim:true}}),row('sun.example.org',{mx:[],missing:['mx'],believed:['mx']}),row('new.example.org',{on:null})]},posted=0
+  await p.route('**/mail-records/'+mail,r=>{if(r.request().method()==='POST'){posted++;d={...d,rows:[row('books.example.org')]}}r.fulfill({json:d})})
+  const card=p.locator('.folds>details:has(>summary:has-text("Mail records")):visible'),visit=async id=>{await p.evaluate(id=>show('Inventory','Items',id),id);await p.locator('.folds>details:has(>summary:has-text("Outages"))').first().waitFor()}
+  await visit(mail);await card.waitFor();want((await card.locator('summary').innerText()).includes('2 need a look'),'does not say how many: '+await card.locator('summary').innerText())
+  await card.locator('summary').click();const text=await card.innerText()
+  want(text.indexOf('moon.example.org')<text.indexOf('books.example.org, star.example.org'),'does not show first what needs a look, or repeats what two domains share')
+  for(const part of ['Mail arrives at mx.post.example.net · SPF is there · DMARC: forged mail is refused','Club post does not accept MX and SPF, although public DNS has them.','No MX, so no mail arrives','Club post still calls MX in order','No DMARC','Public DNS has not answered yet.'])want(text.includes(part),'does not say “'+part+'”')
+  for(const x of await p.evaluate(look))say('Mail records · '+kind,x);if(process.env.LOOK_SHOTS)await card.screenshot({path:process.env.LOOK_SHOTS+'/mail-'+kind+'.png'})
+  await card.locator('button:text-is("Check again")').click();await card.locator('text=Checked just now.').waitFor();want(posted===1&&!(await card.innerText()).includes('moon.example.org')&&await card.locator('button:text-is("Check again")').count()===1,'does not show the new answer')
+  d={on:false,may:false,rows:[row('books.example.org',{on:null})]};await visit(other);await p.waitForTimeout(400);want(!await card.count(),'stands on a CI without a mail domain');await visit(mail);await card.waitFor();await card.locator('summary').click();want((await card.innerText()).includes('Switch on “Public names”')&&!await card.locator('button').count(),'does not say what is missing, or offers a question to somebody who may not ask')
+  await p.context().close()
+ }
+}
 // An account is connected, and its contract is not clear: one question on a card, with the likely one chosen.
 async function whichContract(b){
  const p=await open(b,'phone');let sent=[],waits=true
@@ -1713,7 +1732,7 @@ async function enough(b){
  const b=await chromium.launch({executablePath:process.env.CHROME});b.on('disconnected',()=>console.log('The browser ended'))
  await firstDay(b)
  const p=await open(b,'desk');await fill(p);await p.context().close()
- const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await firstPage(b);await whichContract(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
+ const [n]=await Promise.all([...Object.keys(WINDOWS).map(kind=>pages(b,kind)),reader(b)]);await Promise.all([card(b),steady(b)]);await habits(b);await strangers(b);await editor(b);await answers(b);await comeBack(b);await joining(b);await firstPage(b);await mailCard(b);await whichContract(b);await oneSign(b);await walk(b);await counted(b);await placed(b);await lists(b);await helpRules(b);await enough(b);await brokenThings(b);await gone(b);await textFirst(b);await publishing(b);await goesOn(b);await trueTasks(b);await sameNames(b);await writtenFind(b);await b.close()
  const many={};for(const w of wrong){const parts=w.split(' · '),what=parts.pop();(many[what]||=[]).push(parts.join(' · '))}
  if(wrong.length>40){console.log(Object.entries(many).map(([w,at])=>at.length+' times · '+w+' · first at '+at[0]).join('\n'));process.exit(1)}
  console.log(wrong.length?wrong.join('\n')+'\n'+wrong.length+' findings':'PASS '+n+' pages in '+Object.keys(WINDOWS).length+' windows, menu, day and night')

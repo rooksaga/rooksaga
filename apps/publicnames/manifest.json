@@ -8,16 +8,16 @@
   "category": "Public information",
   "order": 170,
   "capabilities": ["names.read"],
-  "description": "Shows where the public names of your websites lead, and which ones are left over.",
-  "access": "Asks the public name service of Cloudflare, once a day, only for names that your own tools reported. It sends the name and nothing else: no machine, no inside address. Names that are only for inside, such as those ending in .local, are never sent.",
+  "description": "Shows where the public names of your websites lead, which ones are left over, and whether the mail records of your domains are there.",
+  "access": "Asks the public name service of Cloudflare, once a day, only for names that your own tools reported or that stand on a CI. It sends the name and nothing else: no machine, no inside address. Names that are only for inside, such as those ending in .local, are never sent.",
   "fields": [],
   "setup": "Install and enable it. No account and no key is needed. The names come from your connected tools, such as a reverse proxy.",
   "about": {
     "group": "sources",
     "headline": "Says where your public names lead.",
-    "answers": ["Which name is still public although nothing answers any more?", "Which name leads somewhere else?", "Which website has no public name?"],
+    "answers": ["Which name is still public although nothing answers any more?", "Which name leads somewhere else?", "Which website has no public name?", "Is MX, SPF or DMARC of a mail domain missing?"],
     "connects": [],
     "examples": [],
-    "never": ["Changes a name record", "Asks for a name that no tool reported", "Guesses names or tries ports"]
+    "never": ["Changes a name record", "Asks for a name that nobody recorded", "Guesses names or tries ports"]
   }
 }

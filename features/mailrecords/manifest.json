@@ -1,0 +1,18 @@
+{
+  "id": "mailrecords",
+  "name": "Mail records",
+  "description": "What public DNS says about each mail domain, beside what the mail provider says. Where the two differ or a record is missing, somebody gets a task.",
+  "api_version": 1,
+  "needs": [],
+  "extends": [
+    "addresses",
+    "background",
+    "tasks"
+  ],
+  "editors": [
+    "POST /mail-records/{ref}",
+    "POST /tasks/mailrecords"
+  ],
+  "script": "/mailrecords.js",
+  "styles": "/mailrecords.css"
+}
