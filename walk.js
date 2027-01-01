@@ -8,11 +8,11 @@ const mapNow=(()=>{
 // drawn: a chain with lines. counted: boxes with numbers.
 function signs(box,drawn,counted){
  const el=add(box,'details','','signs');add(el,'summary','What the signs mean')
- for(const [state,sure,word,text] of [['working',0,'Works','A tool looks at it and says so.'],['working',1,'Should work','No tool looks at it directly, but everything it needs works.'],['warning',0,'Needs a look','It still answers, so it runs, and a tool reports something about it.'],['problem',0,'Does not work','A tool gets no answer from it, or sees that it is offline.'],['problem',1,'Probably does not work','Something it needs does not work.'],['',0,'Not known, or off','No tool can say anything about it, it is switched off, or it rests.']]){
+ for(const [state,sure,word,text] of [['working',0,'Works','A tool looks at it and says so.'],['working',1,'Should work','No tool looks at it directly, but everything it needs works.'],['warning',0,'Needs a look','It still answers, so it runs, and a tool reports something about it.'],['warning',1,'May not work','Something it needs has a problem. It can still work, for example with a reserve.'],['problem',0,'Does not work','A tool gets no answer from it, or sees that it is offline.'],['problem',1,'Probably does not work','Something it needs does not work.'],['',0,'Not known, or off','No tool can say anything about it, it is switched off, or it rests.']]){
   const row=add(el,'p','','hop');row.dataset.state=state;row.toggleAttribute('data-sure',!!sure);add(row,'strong',word);add(row,'small',text)
  }
  if(counted)for(const c of Object.values(COUNTS)){const row=add(el,'p','','means');icon(row,'',TELLS[c.sign]);add(row,'span',c.explain)}
- add(el,'p','A full sign was measured by a tool. A dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
+ add(el,'p','The signs are the same on every page. A full one was measured by a tool, a dotted one is a conclusion of Rooksaga. Outages are those of the last 90 days.','hint')
  add(el,'p','With one location chosen, a paler box with a dotted edge stands elsewhere and is needed here.','hint')
  add(el,'p','An application is a program as such, an application instance is one installation with its own version and machine. “Application instance of” names the product if the instance has another name.','hint')
  add(el,'p','CDN is a content network: servers of a provider that receive the visitors first and pass them on.','hint')

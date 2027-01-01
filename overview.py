@@ -125,15 +125,9 @@ class Page:
         return cut(rows)
 
     def to_ask(self):
-        """Two answers that decide where an incident goes: who repairs when nobody was chosen, and how many services lack “can be missing for”."""
-        from core import assign
+        """How many services lack “can be missing for”. It decides how urgent an incident is."""
         import questions
-        if not self.items:
-            return dict(repairs=False,soon=0)
-        rules = assign.read(self.db,self.tenant,self.entries) if full(self.user) else None
-        # Rules that somebody saved once are an answer, also if they say “The administrators”.
-        return dict(repairs=bool(rules) and not rules["revision"] and not rules["rest"]["party"],
-                    soon=len(questions.unsaid(self.db,self.user,self.state,self.finder,self.entries)))
+        return dict(soon=len(questions.unsaid(self.db,self.user,self.state,self.finder,self.entries)) if self.items else 0)
 
     def sources(self):
         """Everything records come from. Only for administrators, because only they can decide about it."""

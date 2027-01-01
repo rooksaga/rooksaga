@@ -73,6 +73,12 @@ const ICONS={Today:'M3 3h5.500v5.500H3zM11.500 3H17v5.500h-5.500zM3 11.500h5.500
  Inventory:'M3 6.500L10 3l7 3.500v7L10 17l-7-3.500zM3 6.500l7 3.500 7-3.500M10 10v7',Map:'M7 9l6-3.200M7 11l6 3.200M7 10a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 4.700a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0zM17.600 15.300a2.300 2.300 0 1 1-4.600 0 2.300 2.300 0 0 1 4.600 0z',
  Knowledge:'M10 5.500C8 4 5.500 3.500 2.500 3.500v12c3 0 5.500.500 7.500 2 2-1.500 4.500-2 7.500-2v-12c-3 0-5.500.500-7.500 2zM10 5.500v12',
  People:'M13 6.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 17c.500-3.500 2.800-5 6-5s5.500 1.500 6 5',Settings:'M3 6h7.500M15.500 6H17M3 14h1.500M9.500 14H17M15 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',Find:'M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM13.500 13.500l4 4'}
+// How something is, as one sign. look.css draws it, the same on every page. It never stands without its word.
+// sure: the word for a conclusion in the answers of the server, so its sign is dotted. A note of a tool says nothing about how it is.
+function sign(el,state,sure){
+ if(state==='noted')return
+ const i=document.createElement('i');i.className='sign';i.dataset.state=state;i.toggleAttribute('data-sure',!!sure);i.setAttribute('aria-hidden','true');el.prepend(i)
+}
 function icon(b,name,path=ICONS[name]){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS('http://www.w3.org/2000/svg','path')
  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');line.setAttribute('d',path);svg.append(line);b.prepend(svg)

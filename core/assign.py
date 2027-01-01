@@ -44,6 +44,12 @@ def fallback(db, tenant):
     return read(db,tenant,directory(db,tenant))["rest"]["party"]
 
 
+def unsaid(db, tenant, entries):
+    """Whether nobody said yet who repairs. Rules that somebody saved once are an answer, also if they say “The administrators”."""
+    rules = read(db,tenant,entries)
+    return not rules["revision"] and not rules["rest"]["party"]
+
+
 def keep_fallback(db, tenant):
     """Called after a change to people. The last rule must never lose its last person."""
     from core.articles import directory

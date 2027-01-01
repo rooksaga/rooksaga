@@ -81,6 +81,14 @@ class Design(unittest.TestCase):
                 if ".style" in line and not re.search(r"\.style\.transform|Object\.assign\((?:box|menu)\.style", line):
                     self.fail(f"{path.name}: {line.strip()[:80]}")
 
+    def test_one_sign_for_each_state(self):
+        """sign() in look.js puts it there, and one block of look.css draws it. A page that writes a letter for it would look different."""
+        for path in SCRIPTS + PAGES:
+            self.assertNotRegex(path.read_text(encoding="utf-8"), "[●▲■○◆◼⬤]", path.name)
+        drawn = [rule for rule in re.findall(r"([^{}]+)\{[^{}]*(?:background|clip-path|border-radius)[^{}]*\}", CSS)
+                 if re.search(r"\[data-state=[^\]]+\][^,]*(?:::before|>i)", rule) and ".sign[" not in rule]
+        self.assertEqual(drawn, [], "Draw it where .sign is drawn.")
+
     def test_no_scripts_in_tags(self):
         """A browser refuses them, because only whole files and the named lines of a page may run (policy.py)."""
         for path in PAGES + SCRIPTS:
