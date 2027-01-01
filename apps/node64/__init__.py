@@ -276,6 +276,8 @@ def judged(host, by, problems, opened=None):
     notes += [] if silent else lines
     if silent and any(p.get("acknowledged") for p in open_):
         notes.append("Acknowledged there")
+    if host.get("unread"):
+        notes.append("Its reason could not be read just now")
     known = bool(host.get("maintenance") or any(p.get("in_maintenance") for p in open_) or nothing_measured(host, open_))
     if host.get("maintenance") or any(p.get("in_maintenance") for p in open_):
         notes.append("In maintenance there, so it sends no alert")
@@ -393,24 +395,35 @@ def drives(services, old=False):
 def shown_only(token, picked, problems):
     """A value can be set to "show only" there. Then it colours the host, and no problem stands in the list. Its reason is asked from the host itself.
     Only for a few hosts at once, because each one is a question of its own."""
+    import hashlib
     import httpx
     listed = {p.get("host_id") for p in problems}
     bare = {h["id"]: h for h, _ in picked.values() if h and h.get("state") in ("warn", "crit") and not h.get("paused") and h["id"] not in listed}
     if not bare or len(bare) > ASKED:
         return picked, problems
-    found = {}
+    found, opened = {}, []
+
+    def one(number):
+        # The list, the map and the page of a machine ask for the same host within seconds. One session is enough for all.
+        opened or opened.append(session(client, token))
+        result = opened[0]("tools/call", {"name": "monitor64_host", "arguments": {"host": str(number)}}, 4)
+        return result.get("structuredContent") or json.loads(result["content"][0]["text"])
     try:
         with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
-            ask = session(client, token)
-            for n, number in enumerate(bare, 4):
-                result = ask("tools/call", {"name": "monitor64_host", "arguments": {"host": str(number)}}, n)
-                data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+            for number in bare:
+                data = recent(("node64-host", origin(), hashlib.sha256(token.encode()).hexdigest(), number), lambda: one(number), 30)
                 found[number] = [dict(host_id=number, state=s["state"], service_key=s.get("key"), acknowledged=s.get("acknowledged"), untrusted=dict(
                     service=(s.get("untrusted") or {}).get("name") or s.get("key"), detail=(s.get("untrusted") or {}).get("cause") or (s.get("untrusted") or {}).get("text")))
                     for s in data.get("services") or [] if s.get("state") in ("warn", "crit") and not s.get("vanished")]
     except (httpx.HTTPError, OSError, KeyError, TypeError, ValueError, AttributeError, IndexError):
-        pass    # The word for the host is still true without its reason.
-    told = lambda h: dict(h, problems=len(found[h["id"]])) if h and found.get(h["id"]) else h
+        pass    # The word for the host is still true without its reason, and the answer says that it is missing.
+
+    def told(h):
+        if not h or h["id"] not in bare:
+            return h
+        if h["id"] not in found:
+            return dict(h, unread=True)
+        return dict(h, problems=len(found[h["id"]])) if found[h["id"]] else h
     return {k: (told(h), by) for k, (h, by) in picked.items()}, [*problems, *(p for rows in found.values() for p in rows)]
 
 

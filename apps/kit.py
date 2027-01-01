@@ -1,6 +1,7 @@
 """What an app may take from the core, and nothing else. apps/README.md is the contract.
 
 It imports only the standard library, attributes and vault. The core imports apps, so anything more would be a circle."""
+from concurrent.futures import Future
 import hashlib
 from ipaddress import ip_address
 import json
@@ -67,7 +68,7 @@ STATES = {"working":"Working", "warning":"Needs a look", "problem":"Problem", "o
 CLOSER = 6         # Items for which an app may ask one more question each.
 # An earlier name counts last: a tool may still use it, or know the machine under both.
 SURE = ("MAC", "IP address", "name or hostname", "earlier name")
-_lists, _lock = {}, threading.Lock()
+_lists, _asking, _lock = {}, {}, threading.Lock()
 GROUPS = {"disk":"Disks","space":"Storage","folder":"Folders","part":"Other parts"}
 DISK_STATES = ("problem","warning","working","unknown")
 
@@ -106,9 +107,23 @@ def recent(key, fetch, seconds=10):
             del _lists[old]
         if key in _lists:
             return _lists[key][1]
-    told = fetch()
+        asked = _asking.get(key)
+        if not asked:
+            mine = _asking[key] = Future()
+    # Who comes while the question is on its way waits for the same answer, also if that is a failure. A tool refuses many questions at once.
+    if asked:
+        return asked.result()
+    try:
+        told = fetch()
+    except BaseException as exc:
+        with _lock:
+            del _asking[key]
+        mine.set_exception(exc)
+        raise
     with _lock:
         _lists[key] = (time.monotonic()+seconds,told)
+        del _asking[key]
+    mine.set_result(told)
     return told
 
 

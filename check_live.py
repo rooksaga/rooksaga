@@ -3,6 +3,7 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import date, timedelta
 from unittest.mock import patch
@@ -295,9 +296,11 @@ inner = dict(services=[dict(key="store:tank",state="crit",acknowledged=False,van
                        dict(key="temp:a",state="crit",vanished=True,untrusted=dict(name="Old sensor",cause="too hot")),dict(key="vm:7",state="crit",untrusted=dict(name="Star (VM 7)",cause="stopped"))])
 
 
-def shelves(count, fails=False, rows=inner, problems=()):
+def shelves(count, fails=False, rows=inner, problems=(), again=False):
     """What is said about so many hosts at once, and which of them were asked."""
-    live._lists.clear(); calls = []
+    if not again:
+        live._lists.clear()
+    calls = []
     def call_(method, what, n):
         calls.append(what["name"])
         if fails and what["name"] == "monitor64_host":
@@ -310,7 +313,28 @@ def shelves(count, fails=False, rows=inner, problems=()):
 told, questions = shelves(1); one = live.standing(told["s0"]); assert questions == 1 and (one["state"],one["says"],one["messages"],one["silent"]) == ("warning","Needs a look",["Storage tank: used 95 %"],False) and "Reports a problem of 1 machine on it" in one["notes"], one
 told, questions = shelves(1,problems=[dict(host_id="s0",state="crit",untrusted=dict(service="Fan",detail="stopped"))]); assert questions == 0 and told["s0"]["messages"] == ["Fan: stopped"], "what stands in the list already is asked again"
 told, questions = shelves(8); assert questions == 0 and {a["state"] for a in told.values()} == {"problem"}
-told, questions = shelves(1,True); assert questions == 1 and told["s0"]["state"] == "problem" and told["s0"]["messages"] == []
+told, questions = shelves(1,True); assert questions == 1 and told["s0"]["state"] == "problem" and told["s0"]["messages"] == [] and "Its reason could not be read just now" in told["s0"]["notes"]
+assert not any("could not be read" in n for a in shelves(2)[0].values() for n in a["notes"])
+# The list, the map and the page of a machine ask within seconds. Each host is asked once for all of them, and a failure is not kept.
+assert [shelves(n,again=i > 0)[1] for i,n in enumerate((2,3,1))] == [2,1,0] and shelves(1,True)[1] == shelves(1,True,again=True)[1] == 1
+# Twelve at the same moment wait for one answer, also if it is a failure. The next one asks again.
+for wrong in (False,True):
+    live._lists.clear(); went, all_here = [], threading.Barrier(12)
+    def slowly():
+        went.append(1); time.sleep(.3)
+        if wrong:
+            raise KeyError("refused")
+        return len(went)
+    def asks(_):
+        all_here.wait()
+        try:
+            return live.recent("shelf",slowly)
+        except KeyError as exc:
+            return str(exc)
+    with ThreadPoolExecutor(12) as pool:
+        got = set(pool.map(asks,range(12)))
+    assert len(went) == 1 and got == ({"'refused'"} if wrong else {1}), (went,got)
+    all_here = threading.Barrier(1); asks(0); assert len(went) == (2 if wrong else 1)
 told, _ = shelves(1,rows=dict(services=[dict(inner["services"][0],acknowledged=True)])); assert told["s0"]["state"] == "working" and told["s0"]["settled"] == ["Storage tank: used 95 %"]
 told, _ = shelves(1,rows=dict(services=inner["services"][1:])); assert told["s0"]["state"] == "working" and told["s0"]["messages"] == []
 # What somebody acknowledged there is told, but it does not decide how the CI is. Another problem still does.
