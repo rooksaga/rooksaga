@@ -17,6 +17,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from rights import assistant, manager, Principal, role
+# What api.py brings. KNOWN_BY: (db, tenant, account) gives the person of an account that was never here, or None.
+# OUTSIDE: (db, tenant) gives the names of groups that the access provider has.
+KNOWN_BY, OUTSIDE = [], []
 
 
 def words(name):
@@ -78,7 +81,7 @@ def person_of(db, user):
 
 def person_now(db, tenant, account, name):
     """The person behind a key with their role of this moment, or None. With an access provider it is the role of the last sign-in."""
-    from agents import accounts, connected_provider
+    from callers import accounts, connected_provider
     from articles import directory
     from groups import HIGHEST, latest_roles
     from shared_graph import alias
@@ -121,18 +124,18 @@ def protected(db, tenant):
     Otherwise somebody could connect their own sign-in to such a person."""
     from articles import directory
     from groups import RIGHTS
-    from owned import owning
+    from duties import holding
     from responsible import members
     entries = directory(db,tenant)
-    return {m for p in owning(db,tenant) for m in members(entries,p)} | {str(r["person"]) for r in links(db,tenant).values() if r["state"] == "linked" and administers(db,tenant,r["account"])} | {
+    return {m for p in holding(db,tenant) for m in members(entries,p)} | {str(r["person"]) for r in links(db,tenant).values() if r["state"] == "linked" and administers(db,tenant,r["account"])} | {
         str(m) for g in directory(db,tenant).values() if g["active"] and RIGHTS & set(g["purposes"]) for m in g["members"]}
 
 
 def may_change(db, user, entry):
     """Refuses a change to users and groups that this person may not make. The caller saves in the same transaction."""
     from articles import directory
+    from duties import holding
     from groups import RIGHTS, ready_made
-    from owned import owning
     if manager(user):
         return
     lock(db,user.tenant)
@@ -140,15 +143,19 @@ def may_change(db, user, entry):
         raise HTTPException(403,"Article administrator required")
     entries = directory(db,user.tenant)
     old = (entries | ready_made(entries)).get(str(entry.id),{})
-    if (str(entry.id) in protected(db,user.tenant) | owning(db,user.tenant) or old.get("role") or entry.role or entry.external.strip()
+    if (str(entry.id) in protected(db,user.tenant) | holding(db,user.tenant) or old.get("role") or entry.role or entry.external.strip()
             or RIGHTS & {*old.get("purposes",()),*entry.purposes}):
         raise HTTPException(403,"This gives somebody a right, or belongs to somebody who has one. Ask an administrator.")
+
+
+def recognised(db, tenant, account):
+    """The person of an account that is new here, if somebody knows it, or None."""
+    return next((person for ask in KNOWN_BY if (person := ask(db,tenant,account))),None)
 
 
 def arrive(connect, user, granted):
     """Called when a person opens the application. Records the account once."""
     from articles import Entry, directory, edit_entry
-    from known_accounts import recognised
     from shared_graph import alias
     if granted in (None,"agent") or alias(user):
         return None
@@ -204,7 +211,7 @@ def register_people(app, identity, connect):
     @app.get("/people/names")
     def names(user=Depends(identity)):
         """How each account is called today. Histories store the account, so a new name shows everywhere."""
-        from agents import every_agent
+        from callers import every_agent
         from articles import directory
         with connect() as db:
             entries = directory(db,user.tenant)
@@ -224,12 +231,11 @@ def register_people(app, identity, connect):
     @app.get("/people/access")
     def access(user=Depends(administrator)):
         """Which role each account got at its latest sign-in, and why."""
-        from entitled import named
         from groups import PURPOSES, RIGHTS, USED, latest_roles, sign_in_groups
         with connect() as db:
             rows = sorted(latest_roles(db,user.tenant).values(),key=lambda r:(r["name"].casefold(),r["id"]))
             kept = sorted(protected(db,user.tenant))
-            outside = named(db,user.tenant) if manager(user) else []
+            outside = sorted({name for give in OUTSIDE for name in give(db,user.tenant)},key=str.casefold) if manager(user) else []
         if not manager(user):
             return dict(purposes={k:dict(p,used=k in USED) for k,p in PURPOSES.items() if k not in RIGHTS},settings=None,accounts=[],locked=kept,rights=sorted(RIGHTS))
         return dict(locked=[],rights=[],outside=outside,purposes={k:dict(p,used=k in USED) for k,p in PURPOSES.items()},settings=sign_in_groups(),
@@ -261,3 +267,15 @@ def register_people(app, identity, connect):
                 person = entry["id"]
             write(db,user.tenant,c.account,row["name"],"linked",person,user.subject)
             return {"state":"linked","person":person}
+
+
+def chosen(db, tenant, person):
+    row = db.execute("SELECT choices FROM person_setting WHERE tenant=%s AND person=%s ORDER BY id DESC LIMIT 1",(tenant,person)).fetchone()
+    return row["choices"] if row else None
+
+
+def preferences(connect, user):
+    """For the first answer of the application. None without a user record or before the first choice."""
+    with connect() as db:
+        me = person_of(db,user)
+        return chosen(db,user.tenant,me["id"]) if me else None

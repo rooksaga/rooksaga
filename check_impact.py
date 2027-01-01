@@ -86,10 +86,9 @@ if "restart" in extensions.features():
     r = client.get("/restart/"+box).json(); assert r["services"] == [] and r["now"]["verdict"] == "yes" and "planned and not in use yet" in r["later"] and "Star album" in r["later"], r
     r = client.get("/restart/"+host).json(); assert {s["name"] for s in r["services"]} == {"Star album","Booking"} and r["later"] == "Planned, not in use yet: Star notes.", r
 import hours, planned
-from entitled import Who
 from datetime import datetime, timedelta, timezone
 with connect() as db:
-    state = inventory.snapshot(db,tenant); inventory.resolve(state); who = Who(db,tenant,state)
+    state = inventory.snapshot(db,tenant); inventory.resolve(state); who = planned.told(db,tenant,state)
 start = datetime.now(timezone.utc); touched = planned.effect(state,[box],start,start+timedelta(hours=1),who)
 assert touched["services"] == [] and touched["later"] == "Planned, not in use yet: Cellar box." and box not in hours.needed(state,album) and machine in hours.needed(state,notes), touched
 from agent_read import item as read

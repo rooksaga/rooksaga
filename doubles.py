@@ -253,7 +253,7 @@ def shown(db, user, state, pair):
 
 def join(db, user, state, goes, stays, take=()):
     """Moves everything and retires the one that goes. All in one step, or nothing. take: attributes whose value comes from it."""
-    import mentions
+    import texts
     why, saved, it = f"The same as “{state['item'][stays]['name']}”, written down twice", [], state["item"][stays]
     note = f"“{state['item'][goes]['name']}” is the same as “{it['name']}”"
     only, both = own_words(state,goes,stays)
@@ -261,7 +261,7 @@ def join(db, user, state, goes, stays, take=()):
         raise HTTPException(409,"This changed meanwhile. The page shows the current state.")
     new, (purpose, place) = only | {k:both[k][0] for k in take}, better(state,goes,stays)
     for r in about(db,user.tenant,goes):
-        mentions.swap(db,user,r["article"],goes,stays,note)
+        texts.swap(db,user,r["article"],goes,stays,note)
     owned.merge(db,user,goes,stays)
     owned.move(db,user,state,goes,stays)
     for ref,link in state["link"].items():
@@ -287,6 +287,12 @@ class Pair(BaseModel):
     goes: str = Field(max_length=128)
     stays: str = Field(max_length=128)
     take: list[str] = Field(default_factory=list,max_length=80)
+
+
+def beside(db, tenant, state, ref, facts):
+    """Something that looks like the same thing, so that nobody misses on the page of a CI what is written there."""
+    return dict(twin=next((dict(item=o,name=state["item"][o]["name"]) for p in open_pairs(db,tenant,state) if "hint" not in p and ref in (p["goes"],p["stays"])
+                           for o in (p["goes"],p["stays"]) if o != ref),None))
 
 
 def register_doubles(app, identity, connect):

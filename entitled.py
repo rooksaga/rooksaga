@@ -23,6 +23,7 @@ from inventory import parents, retired, snapshot, unused
 from known_accounts import Switch, ask, chosen
 from signins import door
 from attributes import host
+from shared_graph import written
 
 log = logging.getLogger("rooksaga.entitled")
 ASKED = {}
@@ -77,18 +78,15 @@ def tick(connect):
 
 def belongs(connect, tenant, account, claim):
     """Called after the sign-in was decided. Of the groups that the provider sends, only those are kept that open an application here,
-    and only the latest answer. It gives no right, and an error here never keeps anybody out."""
-    try:
-        with connect() as db:
-            sent = {people.shown(g).casefold() for g in claim if isinstance(g,str)} if isinstance(claim,list) else set()
-            kept = [g for g in named(db,tenant) if g.casefold() in sent] if sent else []
-            if kept:
-                db.execute("""INSERT INTO signin_member(tenant,account,groups) VALUES (%s,%s,%s)
-                    ON CONFLICT (tenant,account) DO UPDATE SET groups=excluded.groups,recorded_at=now()""",(tenant,account,kept))
-            else:
-                db.execute("DELETE FROM signin_member WHERE tenant=%s AND account=%s",(tenant,account))
-    except Exception as exc:
-        log.warning("The groups of a sign-in were not kept: %s",type(exc).__name__)
+    and only the latest answer. It gives no right."""
+    with connect() as db:
+        sent = {people.shown(g).casefold() for g in claim if isinstance(g,str)} if isinstance(claim,list) else set()
+        kept = [g for g in named(db,tenant) if g.casefold() in sent] if sent else []
+        if kept:
+            db.execute("""INSERT INTO signin_member(tenant,account,groups) VALUES (%s,%s,%s)
+                ON CONFLICT (tenant,account) DO UPDATE SET groups=excluded.groups,recorded_at=now()""",(tenant,account,kept))
+        else:
+            db.execute("DELETE FROM signin_member WHERE tenant=%s AND account=%s",(tenant,account))
 
 
 def own_groups(db, tenant, account):
@@ -113,19 +111,6 @@ def named(db, tenant):
     from known_accounts import home
     here = home() and door(dict(endpoint=home()))
     return sorted({g for r in readings(db,tenant) if here and r["door"] == here for a in r["apps"] for g in a["groups"]},key=str.casefold)
-
-
-def written(db, tenant):
-    """What people wrote down, by service. The connections of a group from before there was a place for it count until somebody does."""
-    from shared_graph import latest, live, today
-    found, day = {}, today(db)
-    for r in latest(db,tenant).values():
-        if r["type"] == "relationship" and r["name"] == "may use" and r["source"].startswith("directory:") and live(r,day):
-            row = found.setdefault(r["target"].removeprefix("item:"),dict(id=0,everyone=False,parties=[],actor=r["actor"],recorded_at=r["verified"]))
-            row["parties"].append(r["source"].removeprefix("directory:"))
-    for r in db.execute("SELECT DISTINCT ON (item) id,item,everyone,parties,actor,recorded_at FROM may_use WHERE tenant=%s ORDER BY item,id DESC",(tenant,)):
-        found[r["item"]] = dict(r,parties=[str(p) for p in r["parties"]])
-    return found
 
 
 class Who:
@@ -206,6 +191,12 @@ class Who:
             said = own["said"]
             return any(r["everyone"] or outside & {g.casefold() for g in r["groups"]} for r in own["read"]) or bool(said) and (said["everyone"] or any(g["id"] in ids for g in said["groups"]))
         return {k for k in self.state["item"] if self.is_service(k) and fits(self.of(k))}
+
+
+def touched(db, tenant, state):
+    """Who may be affected by an outage."""
+    who = Who(db,tenant,state)
+    return lambda keys:dict(may_use=who.reach(keys))
 
 
 def for_agent(who, ref):

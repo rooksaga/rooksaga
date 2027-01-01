@@ -27,6 +27,8 @@ SLOW = 4.0         # Seconds. A source that took longer waits for a click the ne
 KEEP = 30          # Ten people looking at one machine ask once.
 NEAR = 40          # Direct neighbours in one answer.
 _kept, _took = {}, {}
+# What api.py brings: (db, tenant, state, ref) gives how a service is that does not follow from its machines. With ref only for this one.
+WORK = []
 
 
 def machine(state, key):
@@ -289,17 +291,20 @@ def ask_all(tenant, state, ref, asked, more=None):
         return list(pool.map(lambda s:ask(tenant,state,ref,s,more),asked))
 
 
+def at_work(db, tenant, state, ref=""):
+    return {key:row for give in WORK for key,row in give(db,tenant,state,ref).items()}
+
+
 def for_agent(connect, tenant, who, ref):
     from inventory import resolve, snapshot
-    from offerings import running
-    import agent_read
+    from reading import Refused
     with connect() as db:
         state = snapshot(db,tenant)
         if ref not in state["item"]:
-            raise agent_read.Refused("No CI has this ID. Use search to find it.")
+            raise Refused("No CI has this ID. Use search to find it.")
         asked, facts = sources(db,tenant,state,ref), dots.stored(db,tenant)
         resolve(state)
-        work = running(db,tenant,state,ref).get(ref)
+        work = at_work(db,tenant,state,ref).get(ref)
     log.info("%s asked %s about %s",who,", ".join(s["title"] for s in asked) or "nobody",ref)
 
     def marked(said):
@@ -316,7 +321,6 @@ def for_agent(connect, tenant, who, ref):
 def register_live(app, identity, connect):
     from fastapi.responses import FileResponse
     from inventory import resolve, snapshot
-    from offerings import running
 
     def found(user, ref):
         with connect() as db:
@@ -330,7 +334,7 @@ def register_live(app, identity, connect):
         with connect() as db:
             state = snapshot(db,user.tenant)
             resolve(state)
-            return running(db,user.tenant,state,ref)
+            return at_work(db,user.tenant,state,ref)
 
     @app.get("/inventory/live/{ref}")
     def who_knows(ref:str,user=Depends(identity)):
@@ -385,7 +389,7 @@ def register_live(app, identity, connect):
             state, facts = snapshot(db,user.tenant), dots.stored(db,user.tenant)
             keys = list(state["item"])
             if view == "mine":
-                from overview import relied_on
+                from responsible import relied_on
                 keys = relied_on(db,user,state)
         return whole(user.tenant,state,keys,source,dots.more(facts))
 

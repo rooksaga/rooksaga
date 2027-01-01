@@ -53,6 +53,11 @@ EXCLUDED = GUIDE["excluded_endpoints"]
 if not set(EXCLUDED) <= set(RELATION_LABELS) or not all(
         set(names) <= set(SEEDS) for ends in EXCLUDED.values() for names in ends.values()):
     raise RuntimeError("Endpoint rules name an unknown relationship or class")
+# The class of the model under which every application stands.
+FAMILY = "Software"
+# What api.py brings. ALSO: (db, tenant, state, facts, where) gives more for the list of CIs: a function from a CI to its fields, and fields of the whole answer.
+# ARCHIVE: (db, tenant, state, ref) gives the reason why a CI cannot be archived yet, or nothing.
+ALSO, ARCHIVE = [], []
 
 
 def relation_key(name):
@@ -171,6 +176,16 @@ def snapshot(db, tenant):
     import redundancy
     state["redundancy"] = redundancy.read(db,tenant)
     return planned.attach(named.attach(state),planned.read(db,tenant))
+
+
+def programs(state):
+    """The applications that are in use."""
+    return [k for k,i in state["item"].items() if i["category"] in state["class"] and FAMILY in parents(state["class"],i["category"]) and not retired(state,k)]
+
+
+def edges(state, name):
+    """Both ends of every relationship of one kind that counts."""
+    return [(e["subject"],e["target"]) for e in state["relation"].values() if e["active"] and e["name"] == name]
 
 
 def carriers(state, key, by=("runs-on","stored-on","part-of")):
@@ -443,8 +458,7 @@ def change(db, user, state, c, proposal, ports=None):
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         if c.life == "archived":
-            import leaving
-            missing = leaving.proof(db,user.tenant,state,ref)
+            missing = next((why for check in ARCHIVE if (why := check(db,user.tenant,state,ref))),"")
             require(not missing, missing)
         if c.life == "retired":
             import still
@@ -643,38 +657,26 @@ def register_inventory(app, identity, connect):
             settings = {k:v for p in APPS for k,v in current(db,user.tenant,p)["settings"].items()}
             offered = feeders(db,user.tenant) if full(user) else []
             ai = textmodel.ready(db,user.tenant) is not None
-            import questions
-            said = questions.told(questions.read(db,user.tenant))
             resolve(state)
-            import ends
-            software = ends.noted(db,user.tenant,state)
             import dots
+            import impact
             facts = dots.open_to(dots.stored(db,user.tenant),full(user))
-            import quality
-            found = quality.gaps(db,user.tenant,state)
-        import impact
-        stops, where = impact.hanging(state), impact.whereabouts(state)
-        lacking = quality.lacks(found,state,where)
-        import leaving
-        warned = leaving.warnings(state,software,dots.having(facts,"watched_as"))
+            stops, where = impact.hanging(state), impact.whereabouts(state)
+            given = [give(db,user.tenant,state,facts,where) for give in ALSO]
         for key,item in state["item"].items():
-            item["plan"] = care.plan(item,said.get((key,"loss"),{}).get("value") == "yes",care.holds(parents(state["class"],item["category"])))
-            item["warnings"] = warned.get(key,[])
-            item.update(stops=stops.get(key,0),where=where[key],lacks=lacking.get(key,[]))
+            more = {k:v for each,_ in given for k,v in each(key,item).items()}
+            item["plan"] = care.plan(item,more.pop("loss",False),care.holds(parents(state["class"],item["category"])))
+            item.update(more,stops=stops.get(key,0),where=where[key])
         import named
         for ref,link in state["link"].items():
             if link["target"]:
                 state["source"][ref]["known_by"] = named.recognised(state["source"][ref],APPS[k].manifest["discovery"] if (k := OF_SOURCE.get(state["source"][ref]["source"])) else {})
         defaults = {k:settings.get(k, v) for k,v in ALL_DEFAULTS.items()}
         choices = dict(states={k:care.STATES[k] for k in care.OPEN},dated=care.DATED,uses=care.USES,words=care.WORDS)
-        from applications import products
         # What the tools report stands beside the recorded attributes and is searched with them. It is no part of the inventory.
         said_by_tools = {key:[[f["attribute"],dots.readable(f["value"]) if isinstance(f["value"],str) else f["value"]] for f in rows] for key,rows in facts.items()}
         import planned
-        import ci_page
-        for item in state["item"].values():
-            item["described"] = ci_page.described(item["reason"])
-        return dict(state, products=products(state,facts), lead={k:ci_page.lead(state["class"],k) for k in state["class"]}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
+        return dict(state, **{k:v for _,whole in given for k,v in whole.items()}, called=named.elsewhere(state) if manager(user) else {}, should=planned.should(state), reported=said_by_tools, care=choices, relations=GUIDE["relationships"], manager=manager(user), providers=PROVIDERS, defaults=defaults, feeders=offered,
                     feeds=ALL_FEEDS, primary_rules=PRIMARY_RULES, ai=ai and manager(user), full=full(user))
 
     @app.get("/inventory/history/{kind}/{ref}")

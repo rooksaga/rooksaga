@@ -111,7 +111,7 @@ class Desk:
     """Everything that is worked out about records, for one state of the inventory."""
     def __init__(self, db, tenant, user=None, agent="", finder=None):
         import questions
-        from agents import active_agents
+        from callers import active_agents
         self.db, self.tenant, self.finder = db, tenant, finder or finder_of(db,tenant)
         self.user, self.agent, self.known = user, agent, {}
         self.state, self.entries, self.agents = self.finder.state, self.finder.entries, active_agents(db,tenant)

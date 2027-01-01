@@ -110,7 +110,7 @@ assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == [f"Feature com
 # A tool for assistants. The door checks who asks, notes the call and gives a connection that cannot write. The feature only answers.
 import asyncio
 from types import SimpleNamespace
-from agents import Caller
+from callers import Caller
 import mcp_server
 def see_comet(connect, caller, id:str, nights:int=1) -> dict:
     with connect() as db:

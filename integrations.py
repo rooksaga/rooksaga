@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from apps.kit import ConnectError
 from apps.saved import Told
-from appstate import REGISTRY, current, having
+from appstate import REGISTRY, current, having, stopped
 from auth import auth_apps
 from rights import manager
 from usage import Meter
@@ -161,9 +161,8 @@ def register(store, identity, connect):
                     state["backups"] = backups(db, user.tenant, key)
                     from providers import APPS as SOURCES
                     if key in SOURCES:
-                        import operate
                         from shared_graph import latest
-                        found = operate.stops(db, user.tenant, key)
+                        found = stopped(db, user.tenant, key)
                         names = latest(db, user.tenant) if found else {}
                         state["stopped"] = [dict(connection=k, by=names.get(e["actor"][6:], {}).get("name", "An agent"), reason=e["reason"], at=e["recorded_at"])
                                             for k, e in found.items()]

@@ -147,6 +147,7 @@ with connect() as db: db.execute("INSERT INTO account_link(tenant,account,name,s
 seen = call("POST","/incidents/look",dict(said=""),by="visitor")["services"]; assert {s["name"]:s["mine"] for s in seen} == {"Photos":False,"Friday evening":False,"Club room screen":True}, seen
 
 # With the groups from the sign-in, the services behind them come first as well. Nobody else gets anything by it.
+import groups
 from entitled import belongs
 order = lambda by:{s["name"] for s in call("POST","/incidents/look",dict(said=""),by=by)["services"] if s["mine"]}
 with patch("known_accounts.home",lambda:"http://127.0.0.1/application/o/club/"):
@@ -158,7 +159,10 @@ with patch("known_accounts.home",lambda:"http://127.0.0.1/application/o/club/"):
     from entitled import tick
     tick(connect); assert order("visitor") == {"Club room screen"}, "after 30 days without a sign-in it is forgotten"
     for odd in (None,"Observers",[7,None],[]): belongs(connect,tenant,"visitor",odd); assert order("visitor") == {"Club room screen"}, odd
-    belongs(connect,tenant,"visitor",["Observers"])
+    # Something else that fails after a sign-in keeps nobody out, and what comes after it still gets its turn.
+    def broken(*told): raise RuntimeError("Invented")
+    with patch.object(groups,"DECIDED",[broken,*groups.DECIDED]): groups.decided(connect,tenant,"visitor",["Observers"])
+    assert "Photos" in order("visitor")
 
 # A connection from before there was a place for it counts, until somebody writes it down there.
 def old(target, party):
@@ -212,6 +216,9 @@ answer(late,"rejected",reason="Everyone now"); back = suggest(walk,groups=["Gues
 answer(back); assert [g["name"] for g in use(walk)["own"]["said"]["groups"]] == ["Guests","Walkers"]
 # What the sign-in says already stands on the suggestion.
 twice = suggest(photos,everyone=True); assert "sign-in says already" in call("GET","/waiting/"+twice)["warn"][0]; answer(twice,"rejected",reason="It is known")
+
+# As long as it is on, a new connection is read at once, and not a day later.
+del asked[:]; store("connect",endpoint=f"http://localhost:{server.server_port}",cluster="annex",secret=token,open=True); assert any("bindings" in p for p in asked)
 
 # Off again: what was read is gone, and what a person wrote stays.
 assert "deleted" in store("entitled",on=False)["message"]; assert told(photos) == [] and use(wifi)["own"]["said"]

@@ -7,9 +7,11 @@
   "auth",
   "autopilot",
   "bring_back",
+  "callers",
   "cards",
   "care",
   "clock",
+  "copies",
   "door",
   "dots",
   "duties",
@@ -24,6 +26,7 @@
   "handover",
   "hours",
   "impact",
+  "inside",
   "integrations",
   "inventory",
   "libraries",
@@ -32,6 +35,7 @@
   "locations",
   "migrate",
   "named",
+  "offers",
   "oidc_plugin",
   "own_keys",
   "parts",
@@ -43,7 +47,9 @@
   "reach",
   "reading",
   "reconcile",
+  "redundancy",
   "refused",
+  "rescue",
   "responsible",
   "rights",
   "rules",
@@ -55,8 +61,10 @@
   "shared_graph",
   "sign_in_check",
   "still",
+  "storage",
   "tasks",
   "textmodel",
+  "texts",
   "usage",
   "vault",
   "veil",
@@ -81,14 +89,12 @@
   "containers",
   "contracts",
   "copied",
-  "copies",
   "doubles",
   "ends",
   "entitled",
   "feedback",
   "find",
   "incidents",
-  "inside",
   "installed",
   "interview",
   "known_accounts",
@@ -105,7 +111,6 @@
   "nightly",
   "noted",
   "offerings",
-  "offers",
   "operate",
   "overview",
   "own_report",
@@ -116,12 +121,9 @@
   "quality",
   "questions",
   "ranks",
-  "redundancy",
-  "rescue",
   "said",
   "signins",
   "starter",
-  "storage",
   "subscribed",
   "talk",
   "targets",
@@ -131,114 +133,9 @@
   "versions",
   "ways"
  ],
- "core_needs": {
-  "articles": [
-   "move",
-   "told"
-  ],
-  "assign": [
-   "agents"
-  ],
-  "auth": [
-   "mypage"
-  ],
-  "bring_back": [
-   "rescue"
-  ],
-  "cards": [
-   "mentions",
-   "offers"
-  ],
-  "dots": [
-   "applications",
-   "doubles",
-   "inside",
-   "own_report",
-   "signins",
-   "subscribed",
-   "versions"
-  ],
-  "duties": [
-   "agents",
-   "owned"
-  ],
-  "first_page": [
-   "known_accounts"
-  ],
-  "first_provider": [
-   "personal"
-  ],
-  "groups": [
-   "agents"
-  ],
-  "impact": [
-   "applications",
-   "offerings",
-   "owned",
-   "public_names",
-   "quality",
-   "redundancy"
-  ],
-  "integrations": [
-   "operate"
-  ],
-  "inventory": [
-   "applications",
-   "ci_page",
-   "ends",
-   "leaving",
-   "offers",
-   "quality",
-   "questions",
-   "redundancy"
-  ],
-  "live": [
-   "agent_read",
-   "inside",
-   "offerings",
-   "overview",
-   "storage"
-  ],
-  "migrate": [
-   "copies"
-  ],
-  "oidc_plugin": [
-   "connecting",
-   "entitled",
-   "personal"
-  ],
-  "people": [
-   "agents",
-   "entitled",
-   "known_accounts",
-   "owned"
-  ],
-  "planned": [
-   "entitled"
-  ],
-  "reading": [
-   "agent_read",
-   "move"
-  ],
-  "settings": [
-   "rescue"
-  ],
-  "several": [
-   "copied",
-   "entitled",
-   "signins",
-   "subscribed"
-  ],
-  "shared_graph": [
-   "entitled"
-  ],
-  "written": [
-   "mentions",
-   "owned"
-  ]
- },
+ "core_needs": {},
  "names_app": {},
  "app_takes": {},
- "circle": 92,
- "hidden": 782
+ "circle": 43,
+ "hidden": 736
 }

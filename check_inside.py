@@ -124,5 +124,6 @@ assert agent["tool_messages"]["text"] == ["Containers: gallery-db is stopped"] a
 with connect() as db:
     feed = inside.feed(db,tenant); rows = feed["app"].discover(None)[0]
     assert feed["title"] == "Node64 · containers" and {(r["item"],r["fields"]["watched_as"]) for r in rows} == {(gallery,"gallery, gallery-db"),(lamp,"lamp")}, rows
+    assert "inside" in [f["provider"] for f in dots.feeds(db,tenant)], "nobody would read it"
     assert all(dots.gate(r["fields"]) == (r["fields"],[]) or not dots.gate(r["fields"])[1] for r in rows) and not dots.wrong(dict(dots={})) and inside.feed(db,"far-"+tenant) is None
 print("PASS an application is watched through its containers, and nothing about it is guessed")

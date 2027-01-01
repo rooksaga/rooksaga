@@ -29,8 +29,8 @@ def owner(container, programs):
 
 def known(state, facts):
     """Machine to the tool that checks its containers, and each container to its application (None without one)."""
-    import applications
-    result, mine, on = {}, applications.programs(state), applications.edges(state,"runs-on")
+    import inventory
+    result, mine, on = {}, inventory.programs(state), inventory.edges(state,"runs-on")
     for machine,rows in facts.items():
         told = [f for f in rows if f["attribute"] == FACT and f["state"] == "seen"]
         if not told or machine not in state["item"]:

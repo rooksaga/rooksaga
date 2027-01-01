@@ -82,7 +82,7 @@ def tick(connect):
 
 
 def home():
-    from agents import connected_provider
+    from callers import connected_provider
     return connected_provider()
 
 
@@ -199,7 +199,7 @@ def register_accounts(app, identity, connect):
     @app.post("/people/ahead")
     def ahead(c: Ahead, user=Depends(administrator)):
         """Connects a person to an account that may never have signed in."""
-        from agents import accounts
+        from callers import accounts
         if not home():
             raise HTTPException(422,"No access provider is connected. People sign in with a local account.")
         account = home()+"#"+c.key

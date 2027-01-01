@@ -122,7 +122,7 @@ def install_auth(app, connect):
                 if names := through(db, user):
                     result["through"] = names
         if user.role != "agent":
-            from mypage import preferences
+            from people import preferences
             if (wanted := preferences(connect, user)) is not None:
                 result["preferences"] = wanted
         return result

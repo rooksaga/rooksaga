@@ -13,8 +13,10 @@ from starlette.concurrency import run_in_threadpool
 from uuid import uuid4
 
 from rights import manager
+from articles import moved
 from libraries import FIRST, libraries
-from told import HIDDEN, IPV4, private
+from told import IPV4, private
+from texts import HIDDEN
 
 PICTURE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 LINE = r"^[^\x00-\x1f]*$"
@@ -50,24 +52,6 @@ class One(BaseModel):
 
 def mark(a):
     return sha256("\0".join((a.title,a.markdown,a.audience,a.language)).encode()).hexdigest()
-
-
-def moved(db, tenant, source=None):
-    return {(r["source"],r["external"]):r for r in db.execute("""SELECT DISTINCT ON (source,external) * FROM article_move
-        WHERE tenant=%s AND (%s::text IS NULL OR source=%s) ORDER BY source,external,id DESC""",(tenant,source,source)).fetchall()}
-
-
-def translations(db, tenant):
-    """Article to its language and the articles that say the same in another one."""
-    groups, result = {}, {}
-    for (source,_),r in moved(db,tenant).items():
-        if r["together"]:
-            groups.setdefault((source,r["together"]),[]).append(r)
-    for rows in groups.values():
-        if len(rows) > 1:
-            for r in rows:
-                result[str(r["article"])] = dict(language=r["language"],others=[dict(article=str(o["article"]),language=o["language"]) for o in rows if o is not r])
-    return result
 
 
 def state_of(db, tenant, old, a):

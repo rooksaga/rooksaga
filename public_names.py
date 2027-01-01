@@ -118,6 +118,13 @@ def through(opens, ways):
     return {k:some for k,all_ in opens.items() if (some := [x for x in all_ if name(x) in behind])}
 
 
+def ways(db, tenant, state, opens):
+    """Which CIs people reach past a content network, and which addresses of each CI it receives first."""
+    said = told(db,tenant,state)
+    first = through(opens,said)
+    return alone(said), dict(cdn=lambda key:first.get(key,[]))
+
+
 def answers(db, tenant):
     """The last good answer for each name, and the last one of all."""
     good = {r["name"]:r for r in db.execute("SELECT DISTINCT ON (name) * FROM name_answer WHERE tenant=%s AND problem='' ORDER BY name,id DESC",(tenant,)).fetchall()}

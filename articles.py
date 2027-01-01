@@ -21,7 +21,7 @@ from rights import full, manager
 from inventory import OUTSIDE, retired, snapshot, write
 from shared_graph import agent_access
 from assign import keep_fallback
-from told import Mark, keep_marks
+from texts import Mark, keep_marks
 import textmodel
 from usage import Meter
 
@@ -600,7 +600,6 @@ def register_articles(app,identity,connect):
             if not full(user):
                 # Names of groups at the provider are for administrators.
                 people={k:{x:v for x,v in e.items() if x!="external"} for k,e in people.items()}
-            from move import translations
             from people import person_of
             own=person_of(db,user) if manager(user) else None
             return dict(published=published,latest=latest,scopes=scopes(db,user.tenant),directory=people,translations=translations(db,user.tenant),
@@ -644,3 +643,21 @@ def register_articles(app,identity,connect):
         if not row:
             raise HTTPException(404,"Image unavailable")
         return Response(bytes(row["content"]),media_type=row["mime"],headers={"X-Content-Type-Options":"nosniff"})
+
+
+def moved(db, tenant, source=None):
+    return {(r["source"],r["external"]):r for r in db.execute("""SELECT DISTINCT ON (source,external) * FROM article_move
+        WHERE tenant=%s AND (%s::text IS NULL OR source=%s) ORDER BY source,external,id DESC""",(tenant,source,source)).fetchall()}
+
+
+def translations(db, tenant):
+    """Article to its language and the articles that say the same in another one."""
+    groups, result = {}, {}
+    for (source,_),r in moved(db,tenant).items():
+        if r["together"]:
+            groups.setdefault((source,r["together"]),[]).append(r)
+    for rows in groups.values():
+        if len(rows) > 1:
+            for r in rows:
+                result[str(r["article"])] = dict(language=r["language"],others=[dict(article=str(o["article"]),language=o["language"]) for o in rows if o is not r])
+    return result

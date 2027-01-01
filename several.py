@@ -16,6 +16,8 @@ from rights import manager
 
 
 OPEN = "This address has no encryption. Everybody in the network between here and there could read the key."
+# What api.py brings: a capability, and (connect, tenant), which reads at once from an app that has it and was just connected.
+CONNECTED = []
 
 
 class Connection(BaseModel):
@@ -119,24 +121,9 @@ def routes(store, identity, connect, app):
             raise HTTPException(502,"TLS certificate verification failed. Check the hostname and add the trusted public CA certificate if privately issued.") from None
         except (httpx.HTTPError,OSError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
             raise HTTPException(502,reach.why(app,settings,"Could not verify access. Check network, TLS trust and visible resources.")) from None
-        if "signins.read" in app.manifest.get("capabilities",()):
-            import signins
-            signins.refresh(connect,user.tenant,force=True)
-        if "groups.read" in app.manifest.get("capabilities",()):
-            import entitled
-            entitled.refresh(connect,user.tenant,force=True)
-        if "copies.read" in app.manifest.get("capabilities",()):
-            import copied
-            copied.refresh(connect,user.tenant,force=True)
-        if "jobs.read" in app.manifest.get("capabilities",()):
-            import copied
-            copied.refresh(connect,user.tenant,force=True,what=copied.JOBS)
-        if "runs.read" in app.manifest.get("capabilities",()):
-            import copied
-            copied.refresh(connect,user.tenant,force=True,what=copied.RUNS)
-        if "subscription.read" in app.manifest.get("capabilities",()):
-            import subscribed
-            subscribed.refresh(connect,user.tenant,force=True)
+        for capability,work in CONNECTED:
+            if capability in app.manifest.get("capabilities",()):
+                work(connect,user.tenant)
         return {"message":app.welcome(rows) if hasattr(app,"welcome") else f"{settings['cluster']} connected. {len(rows)} resources visible. Review them under Settings, App Store, Discovery."}
 
     @store.post(f"/apps/{key}/connection",name=f"change_{key}")

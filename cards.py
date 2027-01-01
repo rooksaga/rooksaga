@@ -300,7 +300,7 @@ def record(db, user, state, card, row, r):
 
 def register_cards(app, identity, connect):
     import dots
-    import mentions
+    import texts
     from inventory import Change, change, require, resolve, simulate, snapshot, write
 
     def administrator(user=Depends(identity)):
@@ -359,8 +359,8 @@ def register_cards(app, identity, connect):
                         key = snapshot(db,user.tenant)["link"][card["at"]["ref"]]["target"]
                         made += [] if key in before["item"] else [key]
                         for article in dict.fromkeys(r.articles):
-                            if not mentions.linked(db,user.tenant,article,key):
-                                mentions.attach(db,user,article,key,f"Is about “{card['record']}”")
+                            if not texts.linked(db,user.tenant,article,key):
+                                texts.attach(db,user,article,key,f"Is about “{card['record']}”")
                                 tied.append([article,key])
                         if tied:
                             text += f" {counted(len(tied),'article')} linked."
@@ -399,7 +399,7 @@ def register_cards(app, identity, connect):
                 if any(last[kind,ref]["revision"] != revision for kind,ref,revision in body["wrote"]):
                     raise HTTPException(409,f"This was changed since, so it cannot be taken back here: {row['said']} Change it on the page of the CI.")
                 for article,ref in body.get("articles",[]):
-                    mentions.detach(db,user,article,ref,"Taken back: "+row["said"])
+                    texts.detach(db,user,article,ref,"Taken back: "+row["said"])
                 # What leads to a new CI goes first, so that only what others built on it can stop this.
                 for kind,ref,_ in sorted(body["wrote"],key=lambda w:w[0] == "item"):
                     if kind == "item":

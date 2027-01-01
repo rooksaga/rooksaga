@@ -18,7 +18,6 @@ import live
 import planned
 import redundancy
 from api import app, connect
-from entitled import Who
 from impact import hanging, impact, layers
 from inventory import resolve, snapshot
 import week
@@ -103,7 +102,7 @@ assert stops(first,down={second}) == {"Club names","Gate list"} and not kept(fir
 if RESTART:
     d = ask(first,seen={second:dict(state="off",says="Off")}); assert d["now"]["verdict"] == "ask" and [s["name"] for s in d["services"]] == ["Club names","Gate list"] and d["down"][0]["name"] == "Second name server" and not d["kept"], d
 with connect() as db:
-    who = Who(db,tenant,state())
+    who = planned.told(db,tenant,state())
 both = planned.effect(state(),[first,second],now,now+timedelta(hours=1),who); one = planned.effect(state(),[first],now,now+timedelta(hours=1),who)
 assert both["services"] == ["Club names","Gate list"] and one["services"] == [] and both["may_use"]["unknown"] == ["Club names","Gate list"] and one["may_use"]["unknown"] == []
 # An outage that somebody planned for the other one counts while it lasts, and afterwards the restart fits.

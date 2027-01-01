@@ -91,7 +91,7 @@ for how,says in ((dict(secret="t"*20),"does not know this client"),(dict(code="1
 assert zohomail.connections() == {} and not mine()["enabled"] and many("provider_reading") == 0
 
 # One reading works and one is not allowed. The answer names both, the missing permission, and nothing that Zoho wrote.
-now["domains"] = DENIED; said = join()["message"]
+now["domains"] = DENIED; said = join()["message"]; assert many("provider_reading") > 0, "it is read at once, and not an hour later"
 assert "Licences and end date: works." in said and "Mail domains: Not allowed." in said and "scope ZohoMail.organization.domains.READ" in said and person not in said, said
 assert {m for m,p,_ in asked if "/accounts/" not in p} == {"GET"} and all("secret" not in p and lasting not in p and code not in p for _,p,_ in asked), "nothing secret stands in an address"
 saved = zohomail.config("club"); assert "code" not in saved and saved["token"] == lasting and lasting not in str(saved) and secret not in str(saved)

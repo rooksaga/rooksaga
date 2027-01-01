@@ -182,8 +182,7 @@ first = First()
 
 def to_name(db, user):
     """Whether this administrator still has to say which person they are, after a restore with another sign-in."""
-    from known_accounts import recognised
-    from people import links
+    from people import links, recognised
     row = links(db,user.tenant).get(user.subject)
     if not row and recognised(db,user.tenant,user.subject):
         return False

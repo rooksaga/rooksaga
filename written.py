@@ -7,6 +7,8 @@ import os
 from reconcile import WRITTEN, candidates
 
 LONGER = "a longer name, at the same location"
+# What api.py brings: (db, tenant) gives rows of the names under which a device is known and the name of its record.
+CALLED = []
 
 
 def hidden(mac):
@@ -19,26 +21,24 @@ def hidden(mac):
 
 def vague(name):
     """A name made of common or short words only says nothing."""
-    from mentions import weak, words
+    from texts import weak, words
     return all(weak((w,)) for w in words(name))
 
 
 def articles(db, tenant, name, rows=None):
     """Published articles with the whole name. A single word counts only in a title: in a text “gateway” is just a word."""
-    from mentions import naming
+    from texts import naming
     return [] if vague(name) else naming(db,tenant,name,alone=False,rows=rows)
 
 
-def assets(db, tenant):
-    """The names under which people know their devices: what they call them, the model, and the model with its maker."""
-    import owned
-    from mentions import words
+def called(db, tenant):
+    """The names under which people know their devices, each with the name of its record."""
+    from texts import words
     found = {}
-    for r in owned.records(db,tenant).values():
-        if r["type"] == "asset" and r["state"] not in ("retired","disposed"):
-            for said in (r["name"],r["model"],r["maker"]+" "+r["model"] if r["model"] else ""):
-                if said and not vague(said):
-                    found.setdefault(tuple(words(said)),r["name"])
+    for names,record in (row for give in CALLED for row in give(db,tenant)):
+        for said in names:
+            if said and not vague(said):
+                found.setdefault(tuple(words(said)),record)
     return found
 
 
@@ -48,12 +48,12 @@ def pick(state, index, rows):
         return rows, {}
     import clock
     from inventory import retired
-    from mentions import published, words
+    from texts import published, words
     # Connections belong to this one organization.
     tenant = os.environ["APP_STORE_TENANT"]
     with clock.connect() as db:
         db.execute("SET TRANSACTION READ ONLY")
-        texts, own = published(db,tenant), assets(db,tenant)
+        texts, own = published(db,tenant), called(db,tenant)
 
         def known(row, given):
             if state["link"].get(row["ref"],{}).get("target"):
@@ -80,7 +80,7 @@ def meant(state, row):
     One word would find too much. The CI has to stand where the connection does, and no record of the same app may be its own."""
     from inventory import parents
     from live import machine
-    from mentions import words
+    from texts import words
     name, where = tuple(words(row["name"])), stands(state,row)
     if len(name) < 2 or not where:
         return []
@@ -98,8 +98,8 @@ def stands(state, row):
 
 def explain(db, tenant, card, by):
     """Why this one is asked about, for the card."""
-    found, own = articles(db,tenant,card["record"]), assets(db,tenant)
-    from mentions import words
+    found, own = articles(db,tenant,card["record"]), called(db,tenant)
+    from texts import words
     asset = own.get(tuple(words(card["record"])))
     card["articles"] = [dict(id=a["article"],title=a["title"],why=a["why"]) for a in found[:10]]
     if card["what"] == "new":

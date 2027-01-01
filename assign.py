@@ -115,7 +115,7 @@ class New(BaseModel):
 
 
 def register_assign(app, identity, connect):
-    from agents import active_agents
+    from callers import active_agents
     from articles import directory
     from duties import finder_of
     from impact import spots, whereabouts

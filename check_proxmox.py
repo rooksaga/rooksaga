@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 tenant,login,secret=[uuid4().hex for _ in range(3)]
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role="reviewer") for n in ("guide","reader")}))
-from api import app
+from api import app, connect
 from apps import proxmox
 import reconcile
 
@@ -92,6 +92,9 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert not proxmox.ready()
     post(url+"connect",request)
     assert store()["enabled"] and proxmox.key_path().stat().st_mode & 0o077==0
+    # What it can say about backups is asked at once, and not an hour later.
+    with connect() as db:
+        assert [db.execute(f"SELECT count(*) AS n FROM {t} WHERE tenant=%s",(tenant,)).fetchone()["n"] for t in ("copy_job_seen","copy_run_seen")]==[1,1]
     client.auth=("reader",login)
     post(scan,{},403)
     post(url+"connect",request,403)

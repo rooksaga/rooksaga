@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import people
+from people import chosen
 from responsible import members
 import sessions
 
@@ -35,23 +36,11 @@ class Choices(BaseModel):
         return zone
 
 
-def chosen(db, tenant, person):
-    row = db.execute("SELECT choices FROM person_setting WHERE tenant=%s AND person=%s ORDER BY id DESC LIMIT 1",(tenant,person)).fetchone()
-    return row["choices"] if row else None
-
-
 def zone_of(connect, tenant, account):
     """The time zone somebody chose, or None."""
     with connect() as db:
         row = people.links(db,tenant).get(account)
         return ((chosen(db,tenant,row["person"]) if row and row["state"] == "linked" else None) or {}).get("zone")
-
-
-def preferences(connect, user):
-    """For the first answer of the application. None without a user record or before the first choice."""
-    with connect() as db:
-        me = people.person_of(db,user)
-        return chosen(db,user.tenant,me["id"]) if me else None
 
 
 def register_mypage(app, identity, connect):

@@ -14,11 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from appstate import current
 from rights import manager
 from inventory import RELATION_LABELS, Change, change, lifecycle, snapshot
-from mentions import scan, weak, words
+from texts import HIDDEN, RANDOM, key_of, marks, scan, weak, words
 
 MOST, PER_ARTICLE = 200, 50
-HIDDEN = re.compile(r"passwor|passwort|kennwort|adgangskode|passphrase|\bpin\b|token|secret|api.?key|credential",re.I)
-RANDOM = re.compile(r"\b(?=[A-Za-z_-]*\d)(?=[\d_-]*[A-Za-z])[A-Za-z0-9_-]{16,}\b")
 HOST = re.compile(r"\b(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*[a-z]\b",re.I)
 IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
 
@@ -58,10 +56,6 @@ def sentences(text):
     return result
 
 
-def key_of(name):
-    return " ".join(words(name))
-
-
 def aliases(db, tenant):
     """Other names people confirmed: words to a record."""
     return {tuple(r["name"].split()):(r["kind"],r["ref"]) for r in choices(db,tenant).values() if r["outcome"] == "same"}
@@ -69,11 +63,6 @@ def aliases(db, tenant):
 
 def choices(db, tenant):
     return {r["name"]:r for r in db.execute("SELECT DISTINCT ON (name) * FROM name_choice WHERE tenant=%s ORDER BY name,id DESC",(tenant,)).fetchall()}
-
-
-def marks(db, tenant, article=None):
-    return [r for r in db.execute("""SELECT DISTINCT ON (article,lower(name)) * FROM article_mark WHERE tenant=%s AND (%s::uuid IS NULL OR article=%s)
-        ORDER BY article,lower(name),id DESC""",(tenant,article,article)).fetchall() if r["active"]]
 
 
 def private(text):
@@ -220,24 +209,6 @@ def reported(db, tenant):
             for connection in connections(provider):
                 result += [dict(name=f["name"],ref=f["ref"],provider=provider,connection=connection) for f in waiting(db,tenant,state,provider,connection)]
     return result
-
-
-class Mark(BaseModel):
-    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
-    name: str = Field(min_length=2,max_length=80,pattern=r"^[^\x00-\x1f]*$")
-    kind: Literal["service","item","place","unknown"] = "unknown"
-    active: bool = True
-
-
-def keep_marks(db, user, article, revision, given):
-    before = {m["name"].casefold():m for m in marks(db,user.tenant,article)}
-    for m in given:
-        if HIDDEN.search(m.name) or RANDOM.search(m.name) or not key_of(m.name):
-            raise HTTPException(422,"This does not look like the name of a thing. Never mark a password or a key.")
-        old = before.get(m.name.casefold())
-        if m.active and (not old or old["kind"] != m.kind) or old and not m.active:
-            db.execute("INSERT INTO article_mark(tenant,article,revision,name,kind,active,actor) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                       (user.tenant,article,revision,m.name,m.kind,m.active,user.subject))
 
 
 class Choice(BaseModel):

@@ -93,6 +93,11 @@ def missing(db, tenant, state, key):
     return joined(found,extensions.ask("missing",db,tenant,state,key))
 
 
+def for_inventory(db, tenant, state, facts, where):
+    """Whether somebody described a CI, and the facts that each class leads with."""
+    return (lambda key,item:dict(described=described(item["reason"]))), dict(lead={k:lead(state["class"],k) for k in state["class"]})
+
+
 def register_ci_page(app, identity, connect):
     from fastapi.responses import FileResponse
 

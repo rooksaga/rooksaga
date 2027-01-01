@@ -4,6 +4,7 @@ A window is planned, running or over by the time it is, and a CI in a running wi
 that on or back, and nothing is written for it, so nothing can be forgotten. Outside of its operating times something rests
 (hours.py), and that is no outage. A maintenance window says when something may be interrupted, and changes nothing by itself. Silence after the end of a window is an outage again."""
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException
@@ -17,6 +18,8 @@ from rights import manager
 NEVER = datetime(9999,1,1,tzinfo=timezone.utc)    # The end of an outage whose end nobody knows yet.
 LONGEST, FAR, BACK = timedelta(days=31), timedelta(days=366), timedelta(days=hours.LONG)
 MOST = 50
+# What api.py brings: (db, tenant, state) gives a function from CIs to more fields about those whom an outage of them touches.
+TOUCHED = []
 
 
 def refuse(status, text):
@@ -137,6 +140,13 @@ def allowed(state, items, starts, ends, now=None, down=()):
     return dict(inside=inside,next=after,by=[dict(item=k,name=state["item"][k]["name"],times=t) for k,t in said][:8])
 
 
+def told(db, tenant, state):
+    """The names of people and groups, and what others say about those whom it touches."""
+    from articles import directory
+    parts = [give(db,tenant,state) for give in TOUCHED]
+    return SimpleNamespace(entries=directory(db,tenant),of=lambda keys:{k:v for tell in parts for k,v in tell(keys).items()})
+
+
 def effect(state, items, starts, ends, who):
     """Whom it touches, and whether anybody would notice: outside of all operating times nobody does."""
     from impact import impact, waits
@@ -152,7 +162,7 @@ def effect(state, items, starts, ends, who):
     services = sorted((n for k,n in found.items() if service(k)),key=str.casefold)+sorted(state["item"][k]["name"] for k in items if service(k) and not unused(state,k))
     spans = [hours.spans(state,k,starts,ends) for k in items]
     return dict(services=services,later=waits([*later,*(state["item"][k]["name"] for k in items if unused(state,k))]),others=sorted((n for k,n in found.items() if not service(k)),key=str.casefold),
-                rests=all(s is not None and not s for s in spans),may_use=who.reach({*found,*(k for k in items if not unused(state,k))}),allowed=allowed(state,items,starts,ends))
+                rests=all(s is not None and not s for s in spans),allowed=allowed(state,items,starts,ends),**who.of({*found,*(k for k in items if not unused(state,k))}))
 
 
 def shown(state, w, now, who):
@@ -188,7 +198,6 @@ class Stop(BaseModel):
 
 def register_planned(app, identity, connect):
     from articles import directory
-    from entitled import Who
     from inventory import resolve, retired, snapshot
 
     def administrator(user=Depends(identity)):
@@ -226,7 +235,7 @@ def register_planned(app, identity, connect):
         now = datetime.now(timezone.utc)
         with connect() as db:
             state = snapshot(db,user.tenant)
-            who = Who(db,user.tenant,state)
+            who = told(db,user.tenant,state)
         resolve(state)
         windows = [w for w in state["windows"] if not w["off"]]
         coming = [shown(state,w,now,who) for w in windows if state_of(w,now) in ("planned","running") and w["starts"] < now+timedelta(days=31)]
@@ -249,7 +258,7 @@ def register_planned(app, identity, connect):
             if ref not in state["item"]:
                 refuse(404,"Unknown CI")
             rows = [w for w in read(db,user.tenant,datetime(2000,1,1,tzinfo=timezone.utc)) if ref in w["items"]]
-            who = Who(db,user.tenant,state)
+            who = told(db,user.tenant,state)
         resolve(state)
         return dict(windows=[shown(state,w,now,who) for w in reversed(rows)][:50])
 
@@ -258,7 +267,7 @@ def register_planned(app, identity, connect):
         """Before saving: whom it touches. Nothing is stored."""
         with connect() as db:
             state = snapshot(db,user.tenant)
-            who = Who(db,user.tenant,state)
+            who = told(db,user.tenant,state)
         resolve(state)
         if not l.starts < l.ends <= l.starts+LONGEST:
             refuse(422,"The end comes after the start, and at most a month later.")

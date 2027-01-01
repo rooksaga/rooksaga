@@ -232,6 +232,42 @@ class Timed(unittest.TestCase):
         self.assertEqual(sorted(brought("schedule")),having,"Each part with a tick needs its line with schedule.bring in api.py, and only one.")
 
 
+def places(text):
+    """The lists of a file under the comment that says what api.py brings. They are empty there, so that the file names nobody."""
+    lines, found = text.splitlines(), []
+    for node in ast.parse(text).body:
+        if isinstance(node,ast.Assign) and all(isinstance(v,ast.List) and not v.elts for v in (node.value.elts if isinstance(node.value,ast.Tuple) else [node.value])):
+            at = node.lineno-2
+            while at > 0 and lines[at-1].startswith("#"):
+                at -= 1
+            if "What api.py brings" in lines[at]:
+                found += [n.id for n in (node.targets[0].elts if isinstance(node.targets[0],ast.Tuple) else node.targets)]
+    return found
+
+
+class Places(unittest.TestCase):
+    """Where the core asks others for something, api.py names who answers. A place that nobody fills would be silent."""
+    def setUp(self):
+        self.asked = {f"{name}.{place}" for name,path in files().items() if "." not in name for place in places(path.read_text(encoding="utf-8"))}
+
+    def test_every_place_has_an_answer(self):
+        rows = [row for node in ast.walk(ast.parse((HERE/"api.py").read_text(encoding="utf-8")))
+                if isinstance(node,ast.For) and ast.unparse(node.target) == "(place, parts)" for row in node.iter.elts]
+        answered = [ast.unparse(row.elts[0]) for row in rows if row.elts[1].elts]
+        self.assertGreater(len(answered),10)
+        self.assertEqual(sorted(answered),sorted(self.asked),"Each place needs one line with its answers in the table of api.py.")
+
+    def test_no_place_takes_a_name_that_the_file_has_already(self):
+        for file,place in (p.split(".") for p in self.asked):
+            made = [n for node in ast.parse(files()[file].read_text(encoding="utf-8")).body for t in (node.targets if isinstance(node,ast.Assign) else ())
+                    for n in ast.walk(t) if isinstance(n,ast.Name) and n.id == place]
+            self.assertEqual(len(made),1,f"{file}.{place} is given twice.")
+
+    def test_the_architecture_names_every_place(self):
+        said = (HERE/"ARCHITECTURE.md").read_text(encoding="utf-8")
+        self.assertEqual([p for p in sorted(self.asked) if f"`{p}`" not in said],[])
+
+
 class Tasks(unittest.TestCase):
     """Each kind of task says on the page its own name and way to open it (look.js, taskKinds)."""
     def setUp(self):

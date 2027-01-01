@@ -42,6 +42,10 @@ def lines(facts):
     return ([dict(says="Runs "+runs["value"],by=runs["how"])] if runs else [])+([dict(says="Should be "+should["value"],by="says the automation, "+should["how"])] if should else [])
 
 
+def beside(db, tenant, state, ref, facts):
+    return dict(versions=lines(facts))
+
+
 def warnings(facts, now=None):
     """CIs where the two have differed for more than a day, in the form of leaving.warnings. Good to know, no alarm."""
     now, found = now or datetime.now(timezone.utc), {}
@@ -56,11 +60,12 @@ def warnings(facts, now=None):
 def pairs(db, tenant, state):
     """Program to its words, and the role that installs it on its machine."""
     import applications
+    import inventory
     import dots
     import installed
     import starter
     facts, said, found = dots.stored(db,tenant), installed.choices(db,tenant), []
-    mine, on = applications.programs(state), applications.edges(state,"runs-on")
+    mine, on = inventory.programs(state), inventory.edges(state,"runs-on")
     for key in mine:
         item = state["item"][key]
         name = str(item["fields"].get("software") or item["name"])

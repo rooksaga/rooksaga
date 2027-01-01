@@ -38,6 +38,9 @@ ROUNDS = 6                # Steps from one tool to the next.
 FOUND = {"mac":"MAC address", "number":"serial number", "address":"IP address", "dns":"domain name"}
 IDENTIFIES = {k:v["identifies"] for k,v in LIST.items() if "identifies" in v}
 LEADS_TO = {k:v["leads_to"] for k,v in LIST.items() if "leads_to" in v}
+# What api.py brings. FEEDS: (db, tenant) gives facts from elsewhere in the form of a tool, or None.
+# BESIDE: (db, tenant, state, ref, facts) gives more for the page of one CI, as fields of the answer.
+FEEDS, BESIDE = [], []
 
 
 def wrong(manifest):
@@ -66,13 +69,7 @@ def feeds(db, tenant):
             names = app.connections() if hasattr(app,"connections") else {"":{}}
             result += [dict(provider=provider,connection=n,title=LABELS.get(provider,app.manifest["name"])+(" · "+n if n else ""),app=app)
                        for n,saved in names.items() if not saved.get("paused")]
-    from own_report import feed
-    from inside import feed as looked_into
-    from applications import feed as running
-    from signins import feed as signed_in
-    from subscribed import feed as subscribed_to
-    from versions import feed as planned_versions
-    return result+[f for f in (feed(db,tenant),running(db,tenant),signed_in(db,tenant),subscribed_to(db,tenant),looked_into(db,tenant),planned_versions(db,tenant)) if f]
+    return result+[f for give in FEEDS if (f := give(db,tenant))]
 
 
 def read(feed):
@@ -635,7 +632,6 @@ def register_dots(app, identity, connect):
     def dots(ref: str, user=Depends(identity)):
         from inventory import resolve, snapshot
         from live import machine
-        import versions
         with connect() as db:
             state = snapshot(db,user.tenant)
             if ref not in state["item"]:
@@ -652,11 +648,9 @@ def register_dots(app, identity, connect):
         resolve(state)
         links = [c for c in connections(state,facts) if ref in (c["subject"],c["target"])]
         facts = open_to(facts,manager(user))
-        import doubles
-        # Something that looks like the same thing, so that nobody misses here what is written there.
         with connect() as db:
-            twin = next((dict(item=o,name=state["item"][o]["name"]) for p in doubles.open_pairs(db,user.tenant,state) if "hint" not in p and ref in (p["goes"],p["stays"]) for o in (p["goes"],p["stays"]) if o != ref),None)
-        return dict(twin=twin,versions=versions.lines(facts.get(ref,[])),meant=hours.meant(state,ref),demand=[dict(item=k,name=state["item"][k]["name"]) for k in hours.on_demand(state,ref)],window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) or ref in facts else [],reading=bool(old),read_at=last and last["recorded_at"],
+            more = {k:v for give in BESIDE for k,v in give(db,user.tenant,state,ref,facts.get(ref,[])).items()}
+        return dict(more,meant=hours.meant(state,ref),demand=[dict(item=k,name=state["item"][k]["name"]) for k in hours.on_demand(state,ref)],window=planned.nearest(state,ref),connections=links,facts=summary(state,facts,ref) if machine(state,ref) or ref in facts else [],reading=bool(old),read_at=last and last["recorded_at"],
                     unread=[k for k,n in last["sources"].items() if n is None] if last and asked else [])
 
     @app.get("/inventory/connections")

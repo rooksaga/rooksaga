@@ -50,6 +50,7 @@ player = save(kind="item",name="Star player",category="Application instance",rea
 club = save(kind="item",name="Club music",category="Business service",reason="Members listen to music")
 for a,name,b in ((box,"runs-on",host),(player,"runs-on",box),(club,"depends-on",player)):
     save(kind="relation",subject=a,name=name,target=b)
+listed = call("GET","/inventory")["item"]; assert {"No location","No purpose"} <= set(listed[host]["lacks"]) and "No purpose" not in listed[box]["lacks"], "the filter of the list"
 assert missing(host) == ["purpose","owner","place","copy"] and missing(box) == ["owner","stands","copy"]
 assert next(r for r in call("GET","/inventory/missing/"+box) if r["what"] == "stands")["item"] == host, "leads to the machine that carries it"
 # A program stands nowhere and is copied with its machine. A service has no copy.
