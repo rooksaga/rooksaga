@@ -7,7 +7,7 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from fastapi import Depends, HTTPException
@@ -18,7 +18,7 @@ import clock
 import dots
 import findings
 import runs
-from providers import APPS, FIRST, connections
+from providers import APPS, FIRST, LABELS, connections
 from apps.kit import digest
 from appstate import current
 from rights import manager
@@ -30,6 +30,11 @@ WORKER = "schedule"
 log = logging.getLogger("rooksaga.schedule")
 # (name, function): what Rooksaga does by itself. api.py brings it, and every minute each one is asked in this order.
 WORK = []
+# So long something may fail or take before a person hears about it. A server that restarts is back long before.
+LONG = timedelta(hours=1)
+# Name → since when it fails, the last try and the kind of error. And name → when it began, for what is being done right now.
+# Only in memory: it is the state of this program, and after a start everything is tried anew.
+FAILING, DOING = {}, {}
 
 
 class Schedule(BaseModel):
@@ -146,13 +151,9 @@ def tick(connect):
             WHERE tenant=%s ORDER BY provider,connection,id DESC) p WHERE state='on' ORDER BY id""",(tenant,)).fetchall()
     result = {}
     for plan in plans:
-        key = (plan["provider"],plan["connection"])
-        try:
-            result[key] = run_due(connect,tenant,*key)
-        except Exception as exc:
-            # One connection must never stop the others.
-            log.error("Schedule check failed: %s, %s", plan["provider"], type(exc).__name__)
-            result[key] = "error"
+        provider, connection = key = plan["provider"], plan["connection"]
+        # One connection must never stop the others.
+        result[key] = attempt("Reading "+LABELS.get(provider,provider)+(" · "+connection if connection else ""),run_due,connect,tenant,*key)
     return result
 
 
@@ -172,19 +173,39 @@ def forget(connect):
 
 
 def bring(name, work):
-    """Adds work that goes on by itself. It is called once a minute with connect and decides itself whether there is something to do."""
+    """Adds work that goes on by itself. It is called once a minute with connect and decides itself whether there is something to do.
+    What failed has to stay due. If it waited for its next turn, the calls in between would look as if it worked again."""
     if not callable(work) or name in dict(WORK):
         raise ValueError(f"“{name}” is no function, or it is there already.")
     WORK.append((name,work))
 
 
-def attempt(name, work, connect):
-    """One that fails is named in the log and never keeps the others from their work."""
+def attempt(name, work, *args):
+    """One that fails is named in the log and never keeps the others from their work. That it fails is known until it works again."""
+    DOING[name] = datetime.now(timezone.utc)
     try:
-        work(connect)
+        result = work(*args)
     except Exception as exc:
         # Only the type. A message can repeat an address or an answer.
         log.error("%s failed: %s", name, type(exc).__name__)
+        now = datetime.now(timezone.utc)
+        since, last, _ = FAILING.get(name,(now,now,""))
+        FAILING[name] = (since if now-last < LONG else now,now,type(exc).__name__)
+        return "error"
+    finally:
+        # A second one may have done the same meanwhile, and found the source busy.
+        DOING.pop(name,None)
+    FAILING.pop(name,None)
+    return result
+
+
+def stuck(now=None):
+    """What has not worked for a long time: (name, since when, the kind of error). Without a kind it began and does not end."""
+    now = now or datetime.now(timezone.utc)
+    # What nobody tries any more, such as a source whose reading was turned off, is no problem of today.
+    found = [(name,since,kind) for name,(since,last,kind) in sorted(FAILING.items()) if now-since >= LONG and now-last < LONG]
+    # Work can be part of other work. The one that began last is the one that does not end.
+    return found+[(name,since,"") for name,since in [*DOING.items()][-1:] if now-since >= LONG]
 
 
 def worker(connect):

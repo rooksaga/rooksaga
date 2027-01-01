@@ -62,13 +62,19 @@ for half in (dict(given,extends=[]),dict(given,tools={}),dict(given,tools={"see_
     assert "needs a title and what it says" in start(dict(comet=["tools"]),comet=GOOD | half)
 assert "the task “same:sky” belongs to the feature comet already" in start(comet=GOOD | dict(old_tasks=["same:sky"]),tail=tail | dict(old_tasks=["same:sky"]))
 
-# Work in the background: one that breaks is named without its message, and the next one goes on.
-done = []
-def broke(connect):
-    raise ValueError("secret answer")
-with patch.object(extensions,"having",lambda point:[("comet",type("",(),dict(tick=staticmethod(broke)))),("tail",type("",(),dict(tick=staticmethod(done.append))))]), patch.object(extensions.log,"warning") as warned:
-    extensions.tick("connect")
-assert done == ["connect"] and [c.args[0] % c.args[1:] for c in warned.call_args_list] == ["Feature comet failed at background: ValueError"]
+# Work in the background: the schedule asks each feature by its name, like everything else that goes on by itself.
+import api  # It brings the jobs to the schedule.
+import schedule
+mine = extensions.background()
+assert [n for n,_ in mine] == [extensions.manifests()[k]["name"] for k,_ in extensions.having("background")] and len(mine) > 1 and all(w in schedule.WORK for w in mine)
+# What failed stays due, so the calls in between never look as if it worked.
+for key,module in extensions.having("background"):
+    module._last.clear()
+    with patch.object(module,"look",side_effect=ValueError("secret answer")) as look:
+        assert [schedule.attempt(key,module.tick,"connect") for _ in range(2)] == ["error"]*2 and look.call_count == 2, key
+    with patch.object(module,"look") as look:
+        assert [schedule.attempt(key,module.tick,"connect") for _ in range(2)] == [None]*2 and look.call_count == 1, key
+    module._last.clear()
 # A task of a feature begins with its name. Another one is left out and named, without what it says.
 from datetime import date
 from fastapi.testclient import TestClient

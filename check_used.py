@@ -114,7 +114,13 @@ with patch.object(used,"app_ready",return_value=True):
     with patch.object(openrouter,"balance",return_value=1249) as reads:
         assert ask(paid)["amount"] == 1249 and seen("Star words")["usage"]["balance"]["daily"] and used.tick(connect) == 0 and reads.call_count == 1
         with connect() as db: db.execute("INSERT INTO contract_reading(tenant,contract,kind,value,read_on,actor) VALUES (%s,%s,'balance',1300,%s,%s)",(tenant,paid,ago(8),used.BY_APP))
-        assert used.tick(connect) == 1 and used.tick(connect) == 0 and reads.call_count == 2
+        # What could not be kept stays due, or nobody would hear that it fails.
+        with patch.object(used,"keep_balance",side_effect=RuntimeError):
+            for _ in range(2):
+                try: used.tick(connect)
+                except RuntimeError: continue
+                raise AssertionError("it looks as if it worked")
+        assert used.tick(connect) == 1 and used.tick(connect) == 0 and reads.call_count == 4
     b = seen("Star words")["usage"]["balance"]; assert (b["amount"],b["on"],b["daily"]) == (1249,str(today),True) and b["until"]
     reading(paid,"balance",1000); used.tried.clear(); assert not seen("Star words")["usage"]["balance"]["daily"]
     with patch.object(openrouter,"balance",side_effect=AssertionError("asked again")): assert used.tick(connect) == 0

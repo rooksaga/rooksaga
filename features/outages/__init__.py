@@ -99,8 +99,8 @@ def look(connect, tenant):
 def tick(connect):
     tenant = os.getenv("APP_STORE_TENANT")
     if tenant and time.monotonic()-_last.get(tenant,-EVERY) >= EVERY:
-        _last[tenant] = time.monotonic()
         look(connect,tenant)
+        _last[tenant] = time.monotonic()
 
 
 def about(db, tenant, state, ref, now=None):

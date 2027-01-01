@@ -134,12 +134,9 @@ def answers(db, tenant, state, ref):
     return {manifests()[key]["answers"]:said for key,said in ask("assistant",db,tenant,state,ref).items()}
 
 
-def tick(connect):
-    for key,module in having("background"):
-        try:
-            module.tick(connect)
-        except Exception as exc:
-            failed(key,"background",exc)
+def background():
+    """(name, function) of each feature that works by itself. The schedule asks each of them like everything else."""
+    return [(manifests()[key]["name"],module.tick) for key,module in having("background")]
 
 
 def editors():

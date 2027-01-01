@@ -222,7 +222,7 @@ proposals.HINTS.append(advice.about)
 proposals.AFTER.append(feedback.follow)
 still.MORE.append(backups.still_uses)
 # What goes on by itself. Every minute each one is asked, in this order, and decides itself whether there is something to do.
-for name,work in (("Reading the sources",schedule.tick),("Ends of support",ends.tick),("Balances",used.tick),("Features",extensions.tick),("Public names",public_names.tick),
+for name,work in (("Reading the sources",schedule.tick),("Ends of support",ends.tick),("Balances",used.tick),*extensions.background(),("Public names",public_names.tick),
                   ("Containers",containers.tick),("Backups of other machines",copied.tick),("Sign-ins",signins.tick),("Mail domains",subscribed.tick),
                   ("Accounts",known_accounts.tick),("Who may use a service",entitled.tick),("Applications",applications.tick),
                   ("Device catalogue",catalogue.tick),("Private files",lambda connect:vault.tick()),("Backup of Rooksaga",nightly.tick)):
