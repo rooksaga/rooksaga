@@ -4,7 +4,7 @@ function valuesTable(el,card,edit){
  const lines=card.lines||[],now=card.values.some(v=>v.before!=null)||lines.some(([,a])=>a!=null),read=[]
  if(!card.values.length&&!edit&&!lines.length)return ()=>({})
  const t=add(el,'table','','vals'),head=add(add(t,'thead'),'tr');add(head,'th','Detail');if(now)add(head,'th','Now');add(head,'th',now?'After you accept':'What is saved','to')
- const body=add(t,'tbody'),shown=(k,v)=>v==null?'not clear':measure.shown(k,v)
+ const body=add(t,'tbody')
  const line=(title,before,after,field)=>{
   const r=add(body,'tr');add(r,'th',title).scope='row';if(now)add(r,'td',before)
   const c=add(r,'td','','to');if(!field){c.textContent=after;return c}
@@ -13,14 +13,15 @@ function valuesTable(el,card,edit){
  if(edit)for(const [title,field] of edit)line(title,'—','',field)
  if(!edit?.length)for(const [title,a,b] of lines)line(title,a??'empty',b??'empty')
  for(const v of card.values){
-  const k=v.attribute,gone=v.after==null&&v.reported==null,told=v.after??v.reported
+  // Two sizes that differ never look the same here.
+  const k=v.attribute,gone=v.after==null&&v.reported==null,told=v.after??v.reported,say=measure.apart(k,[v.before,v.after,v.reported].filter(x=>x!=null))
   if(!edit||gone){
-   const c=line(measure.label(k),v.before==null?'empty':measure.shown(k,v.before),gone?'no longer reported':shown(k,v.after))
-   if(v.reported!==undefined)add(c,'small',card.by+' says '+measure.shown(k,v.reported))
+   const c=line(measure.label(k),v.before==null?'empty':say(v.before),gone?'no longer reported':v.after==null?'not clear':say(v.after))
+   if(v.reported!==undefined)add(c,'small',card.by+' says '+say(v.reported))
    continue
   }
-  const i=document.createElement('input'),was=measure.shown(k,told);i.value=was
-  add(line(measure.label(k),v.before==null?'empty':measure.shown(k,v.before),'',i),'small',card.by+' says '+measure.shown(k,v.reported??v.after))
+  const i=document.createElement('input'),was=say(told);i.value=was
+  add(line(measure.label(k),v.before==null?'empty':say(v.before),'',i),'small',card.by+' says '+say(v.reported??v.after))
   read.push(()=>{if(i.value.trim()===was)return null;if(!i.value.trim()){i.focus();throw Error('Write a value for “'+measure.label(k)+'”, or go back.')}return [k,measure.read(k,i.value)]})
  }
  return ()=>Object.fromEntries(read.map(f=>f()).filter(Boolean))

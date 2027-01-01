@@ -298,6 +298,12 @@ def resolve(state):
         state["item"][key]["resolved"] = judged(state,state["item"][key],rows)
 
 
+def settled(field, value, saved):
+    """After an update a machine keeps a little more memory for itself and says a slightly smaller size. Less than a thousandth is no change: what was accepted stays."""
+    sizes = LIST.get(field,{}).get("unit") == "byte" and isinstance(value,int) and isinstance(saved,int)
+    return saved if sizes and abs(value-saved)*1000 < saved else value
+
+
 def propose(state, appstate, provider, rows, index):
     """What each record would mean here: its class and attributes in our words, and which CIs it could be."""
     proposals = []
@@ -311,7 +317,7 @@ def propose(state, appstate, provider, rows, index):
         old = state["source"].get(row["ref"], {})
         if old and named.nameless(row):
             row = dict(row,name=old["name"])
-        raw = row["fields"]
+        raw = {k:settled(names.get(k,k),v,(old.get("raw") or {}).get(k)) for k,v in row["fields"].items()}
         fields = {names.get(k,k):v for k,v in raw.items() if names.get(k) != "Skip"}
         require(len(fields) == sum(names.get(k) != "Skip" for k in raw),
                 "Two fields map to the same attribute. Review mappings.")

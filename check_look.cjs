@@ -634,7 +634,7 @@ async function habits(b){
  for(const [width,height] of [[1280,800],[390,844]]){
   const sentCards=[],deck=(id,what,question,over)=>({id,version:'v-'+id,record:'north',what,question,says:'',by:'Rack · dome',on:'2026-01-02T07:10:00Z',how:'Same MAC',doubt:'',values:[],target:'',sure:true,at:{provider:'proxmox',connection:'dome',ref:id},...over})
   const errand=(key,title,cards,over)=>({key,version:'t1',kind:'finding',title,ask:'Rack says more than your inventory has.',since:'2026-01-02',why:'Nobody is recorded for this',mine:true,shared:true,services:1,count:cards.length,cards,...over})
-  const archive=deck('a','details','Update “Archive” with 3 changes?',{item:'i1',target:'i1',values:[{attribute:'model',before:null,after:'TS-900'},{attribute:'memory_bytes',before:4294967296,after:8589934592},{attribute:'version',before:'5.2.1',after:'5.2.1',reported:'5.2.0'}]})
+  const archive=deck('a','details','Update “Archive” with 3 changes?',{item:'i1',target:'i1',values:[{attribute:'model',before:null,after:'TS-900'},{attribute:'memory_bytes',before:4294967296,after:8589934592},{attribute:'version',before:'5.2.1',after:'5.2.1',reported:'5.2.0'},{attribute:'disk_bytes',before:67141394432,after:67111394432}]})
   let pile=[errand('one','Update “Archive” with 3 changes?',[archive]),
    errand('fresh','Add “Chart printer with a rather long name” to your inventory?',[deck('n','new','Add “Chart printer” to your inventory?',{category:'Host',lines:[['Class',null,'Host']],own:true,matches:[],values:[{attribute:'model',before:null,after:'Chart printer 7'}],says:'It is connected and not in your inventory yet.'})]),
    errand('ends','“Camera computer” runs on “Dome host”. Is that right?',[deck('c','connection','“Camera computer” runs on “Dome host”. Is that right?',{at:undefined,on:null,how:'Host · dome-1',says:'Camera computer is installed on Dome host and runs there. If Dome host is off, Camera computer is off too.',instead_of:['Rack host'],ends:{subject:'x',subject_name:'Camera computer',name:'runs-on',label:'runs on',target:'y',target_name:'Dome host'}})],{kind:'connection'}),
@@ -645,7 +645,7 @@ async function habits(b){
   await p.route('**/tasks/undo',r=>{sentCards.push(r.request().postDataJSON());r.fulfill({json:{said:'Taken back. It is as before.'}})})
   await p.evaluate(()=>show('My tasks'));const first=p.locator('article:has(h2:has-text("Archive"))');await first.waitFor()
   const reads=(await first.innerText()).replace(/\s+/g,' ')
-  for(const text of ['Now','After you accept','empty','TS-900','4 GB','8 GB','Rack · dome says 5.2.0','Same MAC'])if(!reads.includes(text))say('My tasks','the card does not show '+text+': '+reads)
+  for(const text of ['Now','After you accept','empty','TS-900','4 GB','8 GB','Rack · dome says 5.2.0','62.53 GB','62.5 GB','Same MAC'])if(!reads.includes(text))say('My tasks','the card does not show '+text+': '+reads)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/cards-'+width+'.png',fullPage:true})
   if(!(await p.locator('article:has(h2:has-text("Chart printer"))').innerText()).includes('Host'))say('My tasks','does not say which class is saved')
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('My tasks','the cards are wider than the window')
