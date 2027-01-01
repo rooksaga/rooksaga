@@ -292,22 +292,23 @@ for broken in (False,True):
 # A value that is set to "show only" there colours the host, and no problem is listed for it. The host itself is asked for the reason.
 bare = [dict(id=f"s{n}",name=f"shelf {n}",address=f"192.0.2.{60+n}",state="crit",paused=False,cpu_percent=5,services=9,problems=0) for n in range(8)]
 inner = dict(services=[dict(key="store:tank",state="crit",acknowledged=False,vanished=False,untrusted=dict(name="Storage tank",cause="used 95 %",text="7 GB free")),dict(key="cpu",state="ok",untrusted=dict(name="CPU",text="5 %")),
-                       dict(key="vm:7",state="crit",untrusted=dict(name="Star (VM 7)",cause="stopped"))])
+                       dict(key="temp:a",state="crit",vanished=True,untrusted=dict(name="Old sensor",cause="too hot")),dict(key="vm:7",state="crit",untrusted=dict(name="Star (VM 7)",cause="stopped"))])
 
 
-def shelves(count, fails=False, rows=inner):
+def shelves(count, fails=False, rows=inner, problems=()):
     """What is said about so many hosts at once, and which of them were asked."""
     live._lists.clear(); calls = []
     def call_(method, what, n):
         calls.append(what["name"])
         if fails and what["name"] == "monitor64_host":
             raise KeyError("x")
-        return dict(structuredContent=rows if what["name"] == "monitor64_host" else dict(hosts=bare,problems=[]))
+        return dict(structuredContent=rows if what["name"] == "monitor64_host" else dict(hosts=bare,problems=list(problems)))
     with patch.object(node64,"session",lambda c,t:call_), patch.object(node64,"ready",lambda:True), patch.object(node64,"origin",lambda:"https://node.invalid"), patch.dict(os.environ,NODE64_MCP_TOKEN="x"*20):
         return node64.live(None,{h["id"]:want(address=h["address"]) for h in bare[:count]}), calls.count("monitor64_host")
 
 
 told, questions = shelves(1); one = live.standing(told["s0"]); assert questions == 1 and (one["state"],one["says"],one["messages"],one["silent"]) == ("warning","Needs a look",["Storage tank: used 95 %"],False) and "Reports a problem of 1 machine on it" in one["notes"], one
+told, questions = shelves(1,problems=[dict(host_id="s0",state="crit",untrusted=dict(service="Fan",detail="stopped"))]); assert questions == 0 and told["s0"]["messages"] == ["Fan: stopped"], "what stands in the list already is asked again"
 told, questions = shelves(8); assert questions == 0 and {a["state"] for a in told.values()} == {"problem"}
 told, questions = shelves(1,True); assert questions == 1 and told["s0"]["state"] == "problem" and told["s0"]["messages"] == []
 told, _ = shelves(1,rows=dict(services=[dict(inner["services"][0],acknowledged=True)])); assert told["s0"]["state"] == "working" and told["s0"]["settled"] == ["Storage tank: used 95 %"]

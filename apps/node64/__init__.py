@@ -395,7 +395,7 @@ def shown_only(token, picked, problems):
     Only for a few hosts at once, because each one is a question of its own."""
     import httpx
     listed = {p.get("host_id") for p in problems}
-    bare = {h["id"]: h for h, _ in picked.values() if h and h.get("state") in ("warn", "crit") and not h.get("paused") and h.get("problems") in (None, 0) and h["id"] not in listed}
+    bare = {h["id"]: h for h, _ in picked.values() if h and h.get("state") in ("warn", "crit") and not h.get("paused") and h["id"] not in listed}
     if not bare or len(bare) > ASKED:
         return picked, problems
     found = {}
