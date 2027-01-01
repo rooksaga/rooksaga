@@ -12,16 +12,16 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from articles import directory
-import clock
+from core.articles import directory
+from core import clock
 import contracts
-import dots
+from core import dots
 import catalogue
-from attributes import LIST, MAKERS, agreed
-from impact import impact
-from rights import manager
-from responsible import Finder, members, recorded
-from inventory import Change, change, parents, resolve, retired, snapshot
+from core.attributes import LIST, MAKERS, agreed
+from core.impact import impact
+from core.rights import manager
+from core.responsible import Finder, members, recorded
+from core.inventory import Change, change, parents, resolve, retired, snapshot
 
 KINDS = ("Computer","Storage","Part","Network device","Phone or tablet","Screen or sound","Sensor or controller","Household device","Other")
 STATES = ("ordered","in stock","in use","in repair","retired","disposed")
@@ -613,7 +613,7 @@ def in_place(everything, used, item):
 
 
 def register_owned(app, identity, connect):
-    from people import person_of
+    from core.people import person_of
     from subscribed import Shown
     from used import Usage
 

@@ -1,4 +1,4 @@
-// The map in layers: what people use on top, what it stands on below. impact.py decides which layer a CI is in, and what stops with it.
+// The map in layers: what people use on top, what it stands on below. core/impact.py decides which layer a CI is in, and what stops with it.
 // The signs are our own. One stands for a kind of CI, and a kind without a sign takes that of the class above it.
 const SIGNS={Service:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',Delivery:'M3 10h10M9 6l4 4-4 4M16.500 4v12',Software:'M3 4h14v12H3zM3 7.500h14M5.500 5.800h.100',
  'Virtual machine':'M3 4h14v9H3zM7.500 16.500h5M10 13v3.500',Container:'M3 6h14v9H3zM6.500 6v9M10 6v9M13.500 6v9',Compute:'M3 4h14v5H3zM3 11h14v5H3zM6 6.500h.100M6 13.500h.100','Storage system':'M4 5.500c0-3 12-3 12 0v9c0 3-12 3-12 0zM4 5.500c0 3 12 3 12 0M4 10c0 3 12 3 12 0',

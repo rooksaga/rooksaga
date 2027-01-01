@@ -1,9 +1,9 @@
 """What was out of service in the past, so that somebody notices what fails again and again.
 
 A tool that watches machines writes down when one was silent. Once an hour it is asked for what ended lately. Only the part in
-which the CI was meant to run counts: rest, planned outages and the time to start are cut out (hours.py, planned.py).
+which the CI was meant to run counts: rest, planned outages and the time to start are cut out (core/hours.py, core/planned.py).
 
-What goes on right now is not kept here, the page asks the tools for it (live.py). Nobody writes an outage by hand, and none
+What goes on right now is not kept here, the page asks the tools for it (core/live.py). Nobody writes an outage by hand, and none
 of them leads to a task, a message or an incident."""
 from datetime import datetime, timedelta, timezone
 import logging
@@ -13,10 +13,9 @@ import time
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
 
-import dots
-import hours
-from impact import reasons, ways
-import live
+from core import dots, hours
+from core.impact import reasons, ways
+from core import live
 
 log = logging.getLogger("rooksaga.outages")
 EVERY = 3600                       # Seconds between two looks.
@@ -42,7 +41,7 @@ def out(state, ref, starts, ends):
 
 def judged(state, said):
     """From the list of a tool to what is kept. said: for each CI the silences that are over."""
-    from inventory import lifecycle
+    from core.inventory import lifecycle
     found = []
     for ref,rows in said.items():
         if lifecycle(state["item"][ref]) in STILL:
@@ -74,7 +73,7 @@ def able(db, tenant):
 
 def look(connect, tenant):
     """Asks every tool that keeps such a list. One that does not answer changes nothing, and is asked again the next time."""
-    from inventory import resolve, snapshot
+    from core.inventory import resolve, snapshot
     with connect() as db:
         asked = able(db,tenant)
         if not asked:
@@ -158,7 +157,7 @@ def for_assistant(db, tenant, state, ref):
 
 
 def register(app, identity, connect):
-    from inventory import resolve, snapshot
+    from core.inventory import resolve, snapshot
 
     @app.get("/outages/{ref}")
     def show(ref:str,user=Depends(identity)):

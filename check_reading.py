@@ -15,7 +15,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
     {n:dict(tenant=tenant,token=login,role=r) for n,r in PEOPLE.items()} | {"far":dict(tenant="far-"+tenant,token=login,role="guest")}))
 import agents
 import mcp_server
-import reading
+from core import reading
 from api import app, connect
 
 web = TestClient(app)
@@ -182,8 +182,7 @@ for who in ("Robin","Altair"):
     call("POST","/knowledge/libraries",dict(name="Mine",audience=[]),403,by=who)
 
 # The meaning of a word is the same for a guest, an assistant and the pages, also by another name.
-import words
-import extensions
+from core import words, extensions
 assert {k:v for k,v in call("GET","/words",by="Kim").items() if k != "tools"} == words.WORDS | dict(pages=words.WORDS["pages"] | extensions.pages())
 assert [x["name"] for x in words.explain("CIs")["found"]] == ["Configuration item"] == [x["name"] for x in words.explain("ci")["found"]]
 assert words.explain("source of truth")["found"][0]["name"] == "Authoritative source" and words.explain("zzz")["found"] == [] and "Impact analysis" in words.explain("")["terms"]

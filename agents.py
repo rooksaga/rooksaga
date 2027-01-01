@@ -23,14 +23,14 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from rights import Principal
+from core.rights import Principal
 import personal
 import ways
-from appstate import current
-from callers import (APP, AVAILABLE, PROFILES, RIGHTS, Caller, accounts, active_agents, allowed, connected_provider, digest, groups, heard,
+from core.appstate import current
+from core.callers import (APP, AVAILABLE, PROFILES, RIGHTS, Caller, accounts, active_agents, allowed, connected_provider, digest, groups, heard,
                      in_charge, matched, members, rights, same_provider, tenant)
-from oidc_plugin import origin
-from rights import manager
+from core.oidc_plugin import origin
+from core.rights import manager
 
 log = logging.getLogger("rooksaga.agents")
 PREFIX = "omn_"
@@ -82,8 +82,8 @@ KEYS = Keys()
 def by_provider(connect, token, settings):
     """The account of a machine agent at the provider. Assistants of people connect in Rooksaga (connecting.py)."""
     import jwt
-    from groups import decide
-    from oidc_plugin import current as sign_in, role_groups
+    from core.groups import decide
+    from core.oidc_plugin import current as sign_in, role_groups
     if not same_provider(settings.get("issuer")) or not settings.get("client_id"):
         return None
     head = jwt.get_unverified_header(token)
@@ -107,7 +107,7 @@ def by_provider(connect, token, settings):
     if role != "agent":
         return None
     user = Principal(tenant(),settings["issuer"]+"#"+claims["sub"],"",role)
-    from people import shown
+    from core.people import shown
     name, key = shown(str(claims.get("preferred_username") or "Unnamed")), "provider:"+claims["sub"]
     with connect() as db:
         account = accounts(db,tenant()).get(user.subject)
@@ -271,10 +271,10 @@ def register_agents(app, identity, connect):
             calls = db.execute("""SELECT name,way,profile,program,tool,target,outcome,took_ms,recorded_at FROM agent_call
                 WHERE tenant=%s ORDER BY id DESC LIMIT 50""",(user.tenant,)).fetchall()
             known, inside, linked = groups(db,user.tenant), members(db,user.tenant), list(accounts(db,user.tenant).values())
-            from reading import audience_groups
+            from core.reading import audience_groups
             audiences = [dict(id=k,name=e["name"]) for k,e in audience_groups(db,user.tenant).items()]
             charge = in_charge(db,user.tenant)
-            from articles import directory
+            from core.articles import directory
             parties = [dict(id=k,name=e["name"],kind=e["kind"]) for k,e in directory(db,user.tenant).items() if e["active"]]
             work = {k:ways.balance(db,user.tenant,k) for k in agents}
             from mcp_server import TOOLS
@@ -325,7 +325,7 @@ def register_agents(app, identity, connect):
     @app.post("/agents/new")
     def add(new:NewAgent,user=Depends(administrator)):
         """A machine agent with everything it needs, in one step: its record, who is responsible, and its group."""
-        from shared_graph import Record, save
+        from core.shared_graph import Record, save
         with connect() as db:
             if not groups(db,user.tenant).get(str(new.group),{}).get("active"):
                 raise HTTPException(422,"Choose an active group.")
@@ -335,8 +335,8 @@ def register_agents(app, identity, connect):
         return {"agent":key}
 
     def put_in_charge(db, user, c):
-        from articles import directory
-        from shared_graph import Record, latest, save
+        from core.articles import directory
+        from core.shared_graph import Record, latest, save
         entry = directory(db,user.tenant).get(str(c.party))
         if not entry or not entry["active"]:
             raise HTTPException(422,"Choose an active person or group.")
@@ -354,12 +354,12 @@ def register_agents(app, identity, connect):
         """The role of a group counts for all of its agents from their next request on."""
         name, external = g.name.strip(), g.external.strip()
         if external and connected_provider():
-            from oidc_plugin import current as sign_in, role_groups
+            from core.oidc_plugin import current as sign_in, role_groups
             if external in [v for k,v in role_groups(sign_in()).items() if k != "agent"]:
                 raise HTTPException(422,"This provider group is for people. Use one of its own for agents.")
         if external:
-            from articles import directory
-            from groups import access_groups
+            from core.articles import directory
+            from core.groups import access_groups
             with connect() as db:
                 if any(e["external"] == external for e in access_groups(directory(db,user.tenant)).values()):
                     raise HTTPException(422,"This provider group is for people. Use one of its own for agents.")
@@ -370,7 +370,7 @@ def register_agents(app, identity, connect):
                 if current(db,user.tenant,APP)["settings"].get("operate") != "on":
                     raise HTTPException(422,"Allow testing by agents first.")
         with connect() as db:
-            from reading import EVERY, audience_groups
+            from core.reading import EVERY, audience_groups
             audience = list(dict.fromkeys(g.audience)) if g.profile == "guest" else []
             if not set(audience) <= {EVERY,*audience_groups(db,user.tenant)}:
                 raise HTTPException(422,"Choose from the listed audiences.")

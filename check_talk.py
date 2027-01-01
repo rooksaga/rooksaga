@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 people = {n:dict(tenant=tenant,token=login,role=r) for n,r in dict(chair="administrator",Robin="reviewer",Kim="reviewer",Altair="reader").items()}
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(people))
-import textmodel
+from core import textmodel
 from api import app, connect
 from apps import openrouter
 

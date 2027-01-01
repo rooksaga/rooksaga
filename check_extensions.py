@@ -10,7 +10,7 @@ from uuid import uuid4
 
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(dict(guide=dict(tenant=tenant,token=login,role="administrator"))))
-import extensions
+from core import extensions
 
 GOOD = dict(id="comet",name="Comets",description="When a comet can be seen.",api_version=1)
 
@@ -64,7 +64,7 @@ assert "the task “same:sky” belongs to the feature comet already" in start(c
 
 # Work in the background: the schedule asks each feature by its name, like everything else that goes on by itself.
 import api  # It brings the jobs to the schedule.
-import schedule
+from core import schedule
 mine = extensions.background()
 assert [n for n,_ in mine] == [extensions.manifests()[k]["name"] for k,_ in extensions.having("background")] and len(mine) > 1 and all(w in schedule.WORK for w in mine)
 # What failed stays due, so the calls in between never look as if it worked.
@@ -79,7 +79,7 @@ for key,module in extensions.having("background"):
 from datetime import date
 from fastapi.testclient import TestClient
 from api import app
-import tasks
+from core import tasks
 given = [dict(key=key,version=1,title=title,ask="Look up.",since=date(2026,12,23),item=None) for key,title in (("comet:one","Comet seen"),("tail:one","Secret tail"))]
 comet = type("",(),dict(waiting=staticmethod(lambda db,tenant,state:given)))
 with patch.object(extensions,"having",lambda point:[("comet",comet)] if point == "tasks" else []), patch.object(extensions,"manifests",lambda:dict(comet=GOOD)), patch.object(tasks.log,"warning") as warned:
@@ -98,7 +98,7 @@ for old,seen in ((["same:sky"],1),([],0)):
         found = [t for t in TestClient(app).get("/tasks",auth=("guide",login)).json()["tasks"] if t["key"] == "same:sky"]
     assert len(found) == seen and all((t["kind"],t["why"],t["count"],t["page"]) == ("identity","Nobody owns the sky",2,"Identity review") for t in found), found
 # One that breaks in the middle of its work on the database is left out of the answer about a CI. The next one still finds the database usable.
-from clock import connect
+from core.clock import connect
 def spoiled(db, *_):
     db.execute("SELECT secret FROM no_such_table")
 def fine(db, *_):
@@ -110,7 +110,7 @@ assert [c.args[0] % c.args[1:] for c in warned.call_args_list] == [f"Feature com
 # A tool for assistants. The door checks who asks, notes the call and gives a connection that cannot write. The feature only answers.
 import asyncio
 from types import SimpleNamespace
-from callers import Caller
+from core.callers import Caller
 import mcp_server
 def see_comet(connect, caller, id:str, nights:int=1) -> dict:
     with connect() as db:

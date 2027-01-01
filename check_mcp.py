@@ -19,11 +19,10 @@ from fastapi.testclient import TestClient
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 import agents
-import callers
-import extensions
+from core import callers, extensions
 import mcp_server
 from api import app, connect
-import schedule
+from core import schedule
 
 web = TestClient(app)
 web.headers["X-Rooksaga"] = "1"

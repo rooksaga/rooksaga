@@ -13,8 +13,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
-import inventory
-import live
+from core import inventory, live
 from api import app, connect
 from apps import node64, proxmox, unifi
 

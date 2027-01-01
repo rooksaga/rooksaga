@@ -17,12 +17,10 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import clock
-import hours
-import rescue
+from core import clock, hours, rescue
 import targets
-import vault
-from rights import manager
+from core import vault
+from core.rights import manager
 
 log = logging.getLogger("uvicorn.error")
 AGAIN, GIVE_UP, FIRST = timedelta(minutes=30), timedelta(hours=6), "02:00"
@@ -239,7 +237,7 @@ class Switch(BaseModel):
 
 def register_nightly(app, identity, connect):
     from fastapi import Depends, HTTPException
-    from inventory import resolve, snapshot
+    from core.inventory import resolve, snapshot
 
     def administrator(user=Depends(identity)):
         if not manager(user):

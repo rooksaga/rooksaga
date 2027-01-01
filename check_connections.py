@@ -9,10 +9,9 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
-import dots
-import appstate
+from core import dots, appstate
 from api import app, connect
-from reconcile import steady
+from core.reconcile import steady
 
 # A new detail on a linked record is no reason to doubt what it is. Another network card is, because a number can be given again.
 known = dict(source={"r":dict(raw=dict(guest_name="gallery",vmid=7,mac="02:00:00:00:00:01"))}); row = lambda linked="x",unchanged=False,**raw:dict(ref="r",linked=linked,unchanged=unchanged,raw=raw)

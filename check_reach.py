@@ -15,7 +15,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("helper","editor"),("visitor","reader"))}))
 from api import app
 from apps import adguard, snmp
-import reach
+from core import reach
 
 client = TestClient(app)
 key, asked, now = uuid4().hex, [], dict(status=200,body=b"[]")

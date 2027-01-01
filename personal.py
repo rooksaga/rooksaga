@@ -16,11 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import editing
-import people
-from callers import end_keys
-from rights import manager, role
-import appstate
+from core import editing, people
+from core.callers import end_keys
+from core.rights import manager, role
+from core import appstate
 
 PREFIX = "omp_"
 # The app that switches agent access on. Settings and records carry its id.
@@ -68,7 +67,7 @@ def still_shown(tenant, account, key):
 
 def direct(settings):
     """Whether an assistant can connect with only the address (connecting.py). For that people sign in at an access provider."""
-    from oidc_plugin import origin
+    from core.oidc_plugin import origin
     return allowed(settings) and bool(origin())
 
 
@@ -107,9 +106,9 @@ def keys(db, tenant, settings, account=None):
 
 def as_caller(db, row):
     """The assistant behind a key, with what its person has at this moment, or None."""
-    from callers import Caller, tenant
-    from duties import looks_after
-    from reading import audience
+    from core.callers import Caller, tenant
+    from core.duties import looks_after
+    from core.reading import audience
     user = people.person_now(db,tenant(),row["account"],row["name"]) if not row["over"] else None
     left = user and smaller(chosen(db,tenant(),user.subject),"key",row["program"])
     if not user or left == "off":
@@ -122,7 +121,7 @@ def as_caller(db, row):
 
 def by_key(connect, token, settings):
     """The assistant that shows a personal key, as a Caller, or None."""
-    from callers import digest, tenant
+    from core.callers import digest, tenant
     if not allowed(settings):
         return None
     with connect() as db:
@@ -142,8 +141,8 @@ def may_connect(db, user, settings, name):
 
 def new_key(db, user, settings, name, token, client=None, asks=False, last=None):
     """Makes the key of one assistant. client is the address that got its access, when nobody ever sees the key itself."""
-    from callers import digest
-    from people import shown
+    from core.callers import digest
+    from core.people import shown
     lock(db,user.tenant,user.subject)
     may_connect(db,user,settings,name)
     end_keys(db,user.tenant,user.subject,user.subject,name)
@@ -197,10 +196,10 @@ def register_personal(app, identity, connect):
 
     @app.get("/me/assistants")
     def show(user=Depends(identity)):
-        from callers import switched_on
-        from duties import looks_after
+        from core.callers import switched_on
+        from core.duties import looks_after
         from mcp_server import PATH
-        from oidc_plugin import origin
+        from core.oidc_plugin import origin
         settings = switched_on(connect)
         with connect() as db:
             said = chosen(db,user.tenant,user.subject)
@@ -221,7 +220,7 @@ def register_personal(app, identity, connect):
     def choose(c:Choice,user=Depends(identity)):
         """Only for the own assistants. It can take something away, and give back at most what the person has."""
         if c.state == "accept":
-            from duties import looks_after
+            from core.duties import looks_after
             with connect() as db:
                 helps = looks_after(db,user)
             if not manager(editing.assisted(user)) and not helps:
@@ -245,7 +244,7 @@ def register_personal(app, identity, connect):
     @app.post("/me/assistants/keys")
     def create(new:NewKey,user=Depends(identity)):
         """A key for one own assistant. A new one under the same name replaces the old one."""
-        from callers import switched_on
+        from core.callers import switched_on
         settings = switched_on(connect)
         if not allowed(settings):
             raise HTTPException(409,"An administrator has not allowed personal agents.")
@@ -262,7 +261,7 @@ def register_personal(app, identity, connect):
     @app.post("/me/assistants/keys/{token}/show")
     def once_more(token:int,user=Depends(identity)):
         """The same key again, while it is new. Afterwards nobody can read it, also not an administrator."""
-        from callers import switched_on
+        from core.callers import switched_on
         settings = switched_on(connect)
         with connect() as db:
             row = next((k for k in keys(db,user.tenant,settings,user.subject) if k["id"] == token and not k["over"]),None)

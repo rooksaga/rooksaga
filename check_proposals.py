@@ -11,7 +11,7 @@ accounts = {n:dict(tenant=tenant,token=token,role=r) for n,r in dict(chair="admi
 accounts["elsewhere"] = dict(tenant="other-"+tenant,token=token,role="administrator")
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(accounts))
 from fastapi.testclient import TestClient
-import callers
+from core import callers
 from api import app, connect
 
 web = TestClient(app)
@@ -152,7 +152,7 @@ async def main():
         # A connection is said in plain words, wherever somebody decides about it.
         a, b = item(site)["name"], item(other)["name"]; plainly = f"{a} needs {b} to work. If {b} fails, {a} fails too."
         assert next(p for p in call("GET","/proposals")["open"] if p["id"] == second["proposal"])["rows"] == [["It would mean",plainly]]
-        import words; assert words.link("routes to","gate","{a} album","album.example.org") == ["Visitors of album.example.org reach gate first. It passes them on to {a} album.","If gate fails, nobody gets to {a} album this way."] and words.link("x-own","a","b") == []
+        from core import words; assert words.link("routes to","gate","{a} album","album.example.org") == ["Visitors of album.example.org reach gate first. It passes them on to {a} album.","If gate fails, nobody gets to {a} album this way."] and words.link("x-own","a","b") == []
         ref = call("POST","/proposals/"+second["proposal"],dict(outcome="accepted"))["ref"]
         assert at(waits)["says"] == "Done" and at(waits)["steps"][-1]["said"] == "The change is made." and at(plain)["stage"] == "planned"
         edge = call("GET","/inventory")["relation"][ref]
@@ -210,7 +210,7 @@ async def main():
             next(d for d in call("GET","/knowledge/articles")["latest"] if d["title"] == "x")["status"] == "draft"
 
         # Changes and drafts count together. At the limit nothing new comes in, but a better version of an own draft does.
-        import proposals
+        from core import proposals
         waits = sum(p["status"] == "waiting" for p in said(await ask(client,key,"get_proposal"))["proposals"]); own_draft = said(await ask(client,key,"propose_article",items=[host],title="Night plan",markdown="Dim it.",reason="Asked for"))
         most, proposals.MOST_OPEN = proposals.MOST_OPEN, waits+1
         for tool,values in (("propose_article",dict(items=[host],title="One more",markdown="x",reason="Gap")),("propose_change",new|dict(name="One more"))):

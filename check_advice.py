@@ -11,9 +11,9 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("reader","reader"))}))
 import advice
-import proposals
+from core import proposals
 from api import app, connect
-from inventory import snapshot, write
+from core.inventory import snapshot, write
 
 client = TestClient(app)
 

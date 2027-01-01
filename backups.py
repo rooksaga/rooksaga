@@ -13,11 +13,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import care
+from core import care
 import copied
 from copied import LATE, QUIET, Seen, often, span
-from rights import full, role
-from inventory import parents, resolve, retired, snapshot
+from core.rights import full, role
+from core.inventory import parents, resolve, retired, snapshot
 
 # If the second one is lost, the first one is lost too. A cable or a network takes no data with it.
 CARRIES = {"runs-on","part-of","stored-on"}

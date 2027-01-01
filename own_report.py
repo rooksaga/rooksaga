@@ -1,6 +1,6 @@
 """A computer tells what it is. Nobody knows it better: a network tool sees only its network card, and that can belong to a dock.
 
-The report is evidence like that of every other tool and joins in dots.py. It changes nothing in the inventory.
+The report is evidence like that of every other tool and joins in core/dots.py. It changes nothing in the inventory.
 A token belongs to one item, can only report for it, and ends with one click."""
 from hashlib import sha256
 import logging
@@ -11,9 +11,9 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 
-import dots
-from attributes import gate
-from rights import manager
+from core import dots
+from core.attributes import gate
+from core.rights import manager
 
 log = logging.getLogger("rooksaga.own_report")
 TITLE, PREFIX = "The computer itself", "rkr_"
@@ -51,8 +51,8 @@ def feed(db, tenant):
 
 
 def register_own_report(app, identity, connect):
-    from inventory import snapshot
-    from live import machine
+    from core.inventory import snapshot
+    from core.live import machine
 
     def administrator(user=Depends(identity)):
         if not manager(user):

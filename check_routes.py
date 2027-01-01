@@ -10,8 +10,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
-import dots
-import appstate
+from core import dots, appstate
 import public_names
 from api import app, connect
 

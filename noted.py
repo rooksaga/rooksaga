@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from attributes import LIST, gate
+from core.attributes import LIST, gate
 
 PER_CALL, PER_DAY = 20, 200
 
@@ -19,7 +19,7 @@ def refuse(status, text):
 
 def add(connect, caller, observations):
     """Each one: item, what was seen, where, when, and optionally the attribute and value it is about."""
-    from inventory import snapshot
+    from core.inventory import snapshot
     if not 1 <= len(observations) <= PER_CALL:
         refuse(422,f"Send 1 to {PER_CALL} observations at once.")
     source = "agent:"+caller.agent

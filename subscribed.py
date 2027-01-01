@@ -14,9 +14,9 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from psycopg.types.json import Jsonb
 
-import clock
-from appstate import current, having
-from rights import manager, role
+from core import clock
+from core.appstate import current, having
+from core.rights import manager, role
 
 log = logging.getLogger("rooksaga.subscribed")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -85,7 +85,7 @@ def refresh(connect, tenant, force=False):
                            (tenant,a["source"],a["connection"],a["account"],part,Jsonb(body),problem))
                 changed |= part == "domains" and not problem and (not good or good["body"] != body)
     if changed:
-        import dots
+        from core import dots
         dots.later(connect,tenant)
     return asked
 
@@ -175,7 +175,7 @@ def feed(db, tenant):
 
 def waiting(db, tenant, state):
     """One task for each domain that lost a record. It is gone when the record is back, or when a person says that it is intended."""
-    import cards
+    from core import cards
     import owned
     known = accounts(db,tenant)
     if not known:
@@ -212,9 +212,9 @@ class Right(BaseModel):
 
 
 def register_subscribed(app, identity, connect):
-    import cards
+    from core import cards
     import owned
-    import tasks
+    from core import tasks
 
     @app.post("/owned/contracts/{record}/account")
     def pays(record:UUID,b:Account,user=Depends(identity)):
@@ -238,7 +238,7 @@ def register_subscribed(app, identity, connect):
                 raise HTTPException(422,"This contract has ended. Choose the one that pays now.")
             db.execute("INSERT INTO provider_contract(tenant,source,connection,account,contract,actor) VALUES (%s,%s,%s,%s,%s,%s)",
                        (user.tenant,a["source"],a["connection"],a["account"],record if b.on else None,user.subject))
-        import dots
+        from core import dots
         dots.later(connect,user.tenant)
         return dict(saved=True)
 

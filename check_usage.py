@@ -22,7 +22,7 @@ os.environ.update(AUTH_PLUGIN="basic", APP_STORE_ADMIN="basic:editor", APP_STORE
                   ACCOUNTS=json.dumps(accounts), OPENROUTER_API_KEY="fixture-secret",
                   NODE64_URL="https://observatory.invalid")
 from api import app, connect
-import usage
+from core import usage
 
 client = TestClient(app)
 client.auth = ("chair", token)

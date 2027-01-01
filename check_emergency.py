@@ -13,10 +13,10 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import emergency
+from core import emergency
 from api import app, connect
-from auth import install_auth
-from sessions import digest
+from core.auth import install_auth
+from core.sessions import digest
 
 ORIGIN = "https://dome.example.org"
 

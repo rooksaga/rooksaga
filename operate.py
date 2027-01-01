@@ -10,10 +10,9 @@ import httpx
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-import runs
-import schedule
-from providers import APPS, LABELS, connections, settings_of
-import appstate
+from core import runs, schedule
+from core.providers import APPS, LABELS, connections, settings_of
+from core import appstate
 
 PER_HOUR = 12
 MOST = 200
@@ -109,7 +108,7 @@ def one_at_a_time(connect, tenant, provider, connection):
 
 
 def enabled(connect, tenant, provider):
-    from inventory import snapshot
+    from core.inventory import snapshot
     with connect() as db:
         state, config = snapshot(db,tenant), appstate.current(db,tenant,provider)
     if not config["enabled"]:
@@ -142,7 +141,7 @@ def test(connect, caller, provider, connection):
 
 def preview(connect, caller, provider, connection):
     """The same simulation as on the page. It is noted as a run of this agent and changes nothing else."""
-    from inventory import simulate
+    from core.inventory import simulate
     connection = named(provider,connection)
     with one_at_a_time(connect,caller.tenant,provider,connection):
         state, config = enabled(connect,caller.tenant,provider)

@@ -23,8 +23,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
 from api import app, connect
 from apps import openrouter
 from apps.node64.records import normalize
-import runs
-import schedule
+from core import runs, schedule
 
 client = TestClient(app)
 client.auth = ("guide",token)

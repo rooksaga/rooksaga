@@ -84,7 +84,7 @@ reading(credit,"balance",9000); assert task("Credit") is None
 
 # Our own AI calls, exactly as on the Usage page.
 ai = contract("Model calls",counts="ai",usage_based=True); assert seen("Model calls")["usage"]["ai"]["calls"] == 0 and seen("Credit")["usage"]["ai"] is None
-import usage
+from core import usage
 from types import SimpleNamespace
 with connect() as db:
     for charge,state in (("0.0123","confirmed"),("0.0077","confirmed"),(None,"unknown")):

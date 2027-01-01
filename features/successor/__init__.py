@@ -6,8 +6,8 @@ import re
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from rights import manager
-from inventory import lifecycle, parents, snapshot
+from core.rights import manager
+from core.inventory import lifecycle, parents, snapshot
 
 OFF, ON = {"stopped","offline","off","shutdown"}, {"running","online","on"}
 # What people add to a name when they build something again.

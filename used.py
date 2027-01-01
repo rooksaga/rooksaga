@@ -11,8 +11,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import owned
-import textmodel
-from rights import manager
+from core import textmodel
+from core.rights import manager
 
 # Less than a week says nothing about a month.
 ENOUGH = 7
@@ -86,7 +86,7 @@ class Usage:
     def spending(self):
         """This month, exactly as on the Usage page."""
         if self.own is None:
-            from usage import report, window
+            from core.usage import report, window
             start, end, since, until = window(None,None,datetime.now(timezone.utc))
             told = report(self.db,self.tenant,since,until,integration=textmodel.key())
             rows = [dict(amount=m["amount"],currency=m["currency"],state=m["charge_state"]) for m in told["money"]]
@@ -175,8 +175,8 @@ class Reading(BaseModel):
 
 
 def register_used(app, identity, connect):
-    from articles import directory
-    from inventory import retired, snapshot
+    from core.articles import directory
+    from core.inventory import retired, snapshot
 
     def contract(db, user, record):
         if not manager(user):

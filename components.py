@@ -11,10 +11,10 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from appstate import current, having
-from rights import manager
-import textmodel
-from usage import Meter
+from core.appstate import current, having
+from core.rights import manager
+from core import textmodel
+from core.usage import Meter
 
 # The app that reads the repository of the automation, and what one of its roles installs.
 APP, SOURCE = next(iter(having("repository.read").items()))
@@ -209,7 +209,7 @@ def register_components(app, identity, connect):
 
     @app.post("/components")
     def confirm(c:Confirm,user=Depends(administrator)):
-        from inventory import retired, snapshot
+        from core.inventory import retired, snapshot
         settings, found = reading(user,lambda s: (s,roles.read(s,c.role)[1].get(c.list)))
         if not found or digest(found) != c.seen:
             refuse(409,"The list changed meanwhile. Look at it again.")

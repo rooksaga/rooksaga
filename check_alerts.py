@@ -11,10 +11,9 @@ tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
 from features import alerts
-import hours
-import live
+from core import hours, live
 from api import app, connect
-from inventory import snapshot
+from core.inventory import snapshot
 from apps import node64
 
 client = TestClient(app)
@@ -66,7 +65,7 @@ r = page({store:silent},at("2026-12-23T17:19+00:00")); assert not r["rows"] and 
 assert page({store:silent},at("2026-12-23T17:25+00:00"))["rows"][0]["state"] == "problem"
 # In a planned outage silence belongs to it, a failing disk does not, and the page says that somebody works on it.
 now = datetime.now(timezone.utc); work = s | {"item":json.loads(json.dumps(s["item"]))}
-import planned
+from core import planned
 planned.attach(work,[dict(record="w",starts=now-timedelta(hours=1),ends=now+timedelta(hours=1),off=False,open=False,items=[lamp],why="New fan")])
 r = page({lamp:disk},now,work); assert [(x["name"],x["work"]) for x in r["rows"]] == [("Dome lamp","New fan")] and not r["planned"]
 r = page({lamp:silent},now,work); assert not r["rows"] and "In maintenance until" in r["planned"][0]["says"]

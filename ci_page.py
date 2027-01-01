@@ -2,9 +2,9 @@
 The model names the facts for each class. No class, no fact and no tool is named here."""
 from fastapi import Depends, HTTPException
 
-import extensions
-from inventory import CATALOG, carriers, parents, resolve, retired, snapshot
-from rights import full, manager
+from core import extensions
+from core.inventory import CATALOG, carriers, parents, resolve, retired, snapshot
+from core.rights import full, manager
 
 MOST, LISTED = 6, CATALOG["attributes"]
 # How a CI is described that nobody has described yet.
@@ -63,11 +63,11 @@ def joined(found, more):
 
 def missing(db, tenant, state, key):
     """What only a person can say about this CI. At most five lines, each closed at one place."""
-    from articles import directory
-    from duties import finder_of
-    from locations import homeless
+    from core.articles import directory
+    from core.duties import finder_of
+    from core.locations import homeless
     import backups
-    import handover
+    from core import handover
     row = state["item"][key]
     if retired(state,key):
         return []

@@ -7,11 +7,11 @@ from pathlib import Path
 from fastapi import Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from model.validate import CATALOG, validate, unique
-from attributes import gate
+from core.attributes import gate
 from apps.kit import digest
-from rights import manager
-from reconcile import signals, index_inventory, candidates
-from inventory import CLASS_IDS, OUTSIDE, snapshot, resolve, require, change, Change, retired
+from core.rights import manager
+from core.reconcile import signals, index_inventory, candidates
+from core.inventory import CLASS_IDS, OUTSIDE, snapshot, resolve, require, change, Change, retired
 from lessons import EXAMPLE
 
 VERSION = CATALOG["version"]

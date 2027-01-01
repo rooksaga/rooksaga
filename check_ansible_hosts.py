@@ -168,8 +168,8 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRI
     call("POST","/tasks/undo",dict(answers=a["answers"])); assert state()["link"][ref]["target"] == dome and not state()["link"][fresh["ref"]]["target"]
     # Both names are linked to one CI, as it could happen before the link moved by itself. The source still has the CI, so nobody is asked whether it is gone.
     row = rows(scan())["club","attic-pi"]; assert [m["item"] for m in scan()["missing"]] == [dome]
-    import clock, runs
-    from inventory import snapshot
+    from core import clock, runs
+    from core.inventory import snapshot
     with clock.connect() as db:
         old = snapshot(db,tenant); lost = lambda s:[m["item"] for m in runs.absent(db,tenant,s,"ansible","")]
         assert lost(old) == [dome]; old["source"].setdefault(row["ref"],row|dict(provider="Ansible")); old["link"][row["ref"]] = dict(target=dome); assert not lost(old)

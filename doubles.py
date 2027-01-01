@@ -7,13 +7,12 @@ import re
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-import attributes
-import still
+from core import attributes, still
 import owned
-import redundancy
-from rights import manager
-from inventory import RELATION_LABELS, Change, change, parents, retired, snapshot, write
-from reconcile import KNOWN, LINK_ONLY, index_inventory
+from core import redundancy
+from core.rights import manager
+from core.inventory import RELATION_LABELS, Change, change, parents, retired, snapshot, write
+from core.reconcile import KNOWN, LINK_ONLY, index_inventory
 
 SURE = {"serial":"serial number","MAC":"MAC address","uuid":"uuid"}
 # Words that only join a name with its place, as in "Mail on north-box".
@@ -121,7 +120,7 @@ def pairs(state, apart=(), hints=()):
 
 def kept(db, tenant):
     """What a person said about two things already, on this page or on the older one."""
-    from shared_graph import latest
+    from core.shared_graph import latest
     said = {(r["old"],r["new"]) for r in db.execute("SELECT DISTINCT old,new FROM kept_apart WHERE tenant=%s",(tenant,))}
     return said | {(r["source"][5:],r["target"][5:]) for r in latest(db,tenant).values() if r["type"] == "identity" and r["name"] == "distinct identities" and r["active"] and r["source"].startswith("item:")}
 
@@ -220,7 +219,7 @@ def along(db, user, state, goes, stays):
 
 def keeps(db, user, state, goes, stays):
     """What no rule can move. While something is left, a person has to look at it first. page: where that is."""
-    from shared_graph import latest, live, today
+    from core.shared_graph import latest, live, today
     free = dict(state,relation={k:e for k,e in state["relation"].items() if goes not in (e["subject"],e["target"])},link={k:l for k,l in state["link"].items() if l.get("target") != goes})
     left = [dict(text=p["text"],page=p.get("page","")) for p in still.points(db,user.tenant,free,goes)]
     twice = owned.written_twice(db,user.tenant,goes,stays)
@@ -253,7 +252,7 @@ def shown(db, user, state, pair):
 
 def join(db, user, state, goes, stays, take=()):
     """Moves everything and retires the one that goes. All in one step, or nothing. take: attributes whose value comes from it."""
-    import texts
+    from core import texts
     why, saved, it = f"The same as “{state['item'][stays]['name']}”, written down twice", [], state["item"][stays]
     note = f"“{state['item'][goes]['name']}” is the same as “{it['name']}”"
     only, both = own_words(state,goes,stays)

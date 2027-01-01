@@ -12,7 +12,7 @@ accounts = {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","admin
 accounts["elsewhere"] = dict(tenant="other-"+tenant,token=login,role="administrator")
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(accounts))
 from api import app
-import schedule
+from core import schedule
 
 client = TestClient(app)
 START = datetime(2026,12,23,12,tzinfo=timezone.utc)

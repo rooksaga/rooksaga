@@ -13,9 +13,9 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from attributes import maker as agreed_maker
-from appstate import current, having
-from rights import manager
+from core.attributes import maker as agreed_maker
+from core.appstate import current, having
+from core.rights import manager
 
 log = logging.getLogger("rooksaga.catalogue")
 # The app that brings the public list.

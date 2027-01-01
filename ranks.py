@@ -7,15 +7,15 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from attributes import LIST, written
+from core.attributes import LIST, written
 from apps.kit import digest
-import appstate
-from rights import manager
-from inventory import ALL_DEFAULTS, ALL_FEEDS, PROVIDERS, kept_of, parents, ranking, resolve, retired, snapshot, write
+from core import appstate
+from core.rights import manager
+from core.inventory import ALL_DEFAULTS, ALL_FEEDS, PROVIDERS, kept_of, parents, ranking, resolve, retired, snapshot, write
 import owned
-import named
-from providers import APPS, feed_of, leader
-from reconcile import LINK_ONLY
+from core import named
+from core.providers import APPS, feed_of, leader
+from core.reconcile import LINK_ONLY
 
 BY_HAND = "Manual"
 ASSETS = "assets"
@@ -187,7 +187,7 @@ def register_ranks(app, identity, connect):
     @app.get("/inventory/sources/order")
     def show(category: str = "", user=Depends(identity)):
         """Without a class the fields where several sources meet. With one, all its attributes. Everything comes from the database."""
-        import dots
+        from core import dots
         with connect() as db:
             state = snapshot(db,user.tenant)
             if category and category != ASSETS and category not in state["class"]:

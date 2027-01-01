@@ -10,11 +10,10 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
-import dots
-import appstate
+from core import dots, appstate
 import purpose
 import starter
-import textmodel
+from core import textmodel
 from api import app, connect
 from apps import openrouter
 
@@ -132,8 +131,8 @@ with patch.object(appstate,"REGISTRY",dict(setup=tool)), patch.object(appstate,"
 card = save("item",name="Graphics card",category="Hardware component"); play = save("item",name="Game corner",category="Virtual machine")
 save("relation",subject=card,name="part of",target=host); save("relation",subject=room,name="depends on",target=card); save("relation",subject=play,name="depends on",target=card)
 assert {a["name"] for a in call("GET","/inventory/impact/"+card)["affected"]} >= {"room-7","Game corner"} and "Dome host" not in {a["name"] for a in call("GET","/inventory/impact/"+card)["affected"]}
-import live
-from inventory import snapshot
+from core import live
+from core.inventory import snapshot
 with connect() as db:
     state = snapshot(db,tenant); assert not live.machine(state,card) and live.machine(state,room)
 look(card,code=404); assert "Graphics card" not in json.dumps(call("GET","/owned/suggested"))

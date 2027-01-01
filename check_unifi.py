@@ -287,7 +287,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,UNIFI_PRIVA
         result = scan(); row = by_name(result)["Tide Pump"]; offer = result["offers"][row["ref"]]; assert (offer["action"],offer["target"],offer["sure"]) == ("link",pump,False), offer
         _, card = asked_about("Tide Pump"); assert card["target"] == pump, card
         # Online or not is read for a device that a person linked, and for nobody else.
-        import live
+        from core import live
         def see(ref):
             live._lists.clear(); getattr(live,"_kept",{}).clear(); return call("GET",f"/inventory/live/{ref}/unifi?connection=dome")["item"]
         assert see(pump) is None

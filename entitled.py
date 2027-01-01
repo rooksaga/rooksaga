@@ -15,15 +15,15 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import people
-from impact import impact, spreads
-from appstate import current, having
-from rights import full, manager
-from inventory import parents, retired, snapshot, unused
+from core import people
+from core.impact import impact, spreads
+from core.appstate import current, having
+from core.rights import full, manager
+from core.inventory import parents, retired, snapshot, unused
 from known_accounts import Switch, ask, chosen
 from signins import door
-from attributes import host
-from shared_graph import written
+from core.attributes import host
+from core.shared_graph import written
 
 log = logging.getLogger("rooksaga.entitled")
 ASKED = {}
@@ -116,7 +116,7 @@ def named(db, tenant):
 class Who:
     """Everything that is known about it, for one state of the inventory."""
     def __init__(self, db, tenant, state):
-        from articles import directory
+        from core.articles import directory
         self.state, self.entries, self.said, self.read, self.asked = state, directory(db,tenant), written(db,tenant), {}, readings(db,tenant)
         if any(r["apps"] for r in self.asked):
             import applications
@@ -181,7 +181,7 @@ class Who:
 
     def mine(self, db, user):
         """The services that this person may use, as far as their groups are known here. It only puts them first and never hides the others."""
-        from groups import latest_roles
+        from core.groups import latest_roles
         person = people.person_of(db,user)
         ids = {k for k,e in self.entries.items() if e["kind"] == "group" and e["active"] and person and str(person["id"]) in map(str,e["members"])}
         ids |= {str(g) for g in (latest_roles(db,user.tenant).get(user.subject) or {"groups":()})["groups"]}

@@ -10,9 +10,9 @@ from urllib.parse import urlsplit
 
 from psycopg.types.json import Jsonb
 
-from appstate import current, having
-from inventory import retired
-from reconcile import signals
+from core.appstate import current, having
+from core.inventory import retired
+from core.reconcile import signals
 
 log = logging.getLogger("rooksaga.copied")
 AGAIN, QUIET = timedelta(minutes=55), timedelta(hours=48)

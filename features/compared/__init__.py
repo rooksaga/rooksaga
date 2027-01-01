@@ -1,12 +1,12 @@
 """Which machines one kind of source knows and another does not. Shown, never corrected by itself."""
 from fastapi import Depends, HTTPException
 
-import dots
-from appstate import current, having
-from rights import manager
-from inventory import lifecycle, parents, snapshot
+from core import dots
+from core.appstate import current, having
+from core.rights import manager
+from core.inventory import lifecycle, parents, snapshot
 from leaving import watched
-from providers import WATCHED
+from core.providers import WATCHED
 
 RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","snmp_storage","snmp_network","snmp_devices"} | WATCHED
 USED = ("active","phasing-out")
@@ -43,7 +43,7 @@ def register(app, identity, connect):
     def show(user=Depends(identity)):
         if not manager(user):
             raise HTTPException(403,"Administrator required")
-        from findings import waiting
+        from core.findings import waiting
         with connect() as db:
             state, on = snapshot(db,user.tenant), current(db,user.tenant,APP)["enabled"]
             return dict(parts=compare(state,on,waiting(db,user.tenant,state,APP,"") if on else (),dots.having(dots.stored(db,user.tenant),"watched_as")),automation=APP)

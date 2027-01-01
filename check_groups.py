@@ -20,7 +20,7 @@ os.environ.update(AUTH_PLUGIN="oidc", OIDC_ISSUER=issuer, OIDC_ORIGIN=origin,
                   OIDC_CLIENT_ID="gallery", OIDC_CLIENT_SECRET="fixture")
 os.environ.pop("ACCOUNTS", None)
 from api import app, connect
-from groups import READY
+from core.groups import READY
 
 key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 public = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
@@ -138,7 +138,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     row = next(a for a in seen["accounts"] if a["name"] == "vega")
     assert row["role"] == "reader" and row["base"] is None and row["groups"] == [readers]
     assert seen["settings"]["administrator"] == "board" and not any(a["name"] == "mixed" for a in seen["accounts"])
-    from groups import latest_roles
+    from core.groups import latest_roles
     with connect() as db:
         count = lambda: db.execute("SELECT count(*) AS n FROM account_role WHERE tenant=%s", (tenant,)).fetchone()["n"]
         before = count()

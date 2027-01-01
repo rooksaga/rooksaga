@@ -14,14 +14,14 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import clock
-from appstate import REGISTRY
-from articles import directory
-from inventory import snapshot, retired
+from core import clock
+from core.appstate import REGISTRY
+from core.articles import directory
+from core.inventory import snapshot, retired
 from model.validate import CATALOG, SCHEMA
-import people
-from rights import role, manager
-from responsible import members
+from core import people
+from core.rights import role, manager
+from core.responsible import members
 
 PURPOSE = "lessons"
 LESSONS = json.loads((Path(__file__).parent/"knowledge.json").read_text())

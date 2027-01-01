@@ -20,7 +20,7 @@ for folder in ("npm","traefik"): os.mkdir(private.name+"/"+folder,0o700)
 from api import app, connect
 from apps import npm, traefik
 from apps.web import Web
-import dots
+from core import dots
 
 client = TestClient(app)
 key, bearer, asked = uuid4().hex, uuid4().hex, []
@@ -124,7 +124,7 @@ assert not call("GET","/tasks")["tasks"] or all(t["kind"] != "finding" for t in 
 
 # The proxy routes to the machine behind it. Rooksaga suggests that, and never that a machine routes to itself.
 with connect() as db:
-    from inventory import resolve, snapshot
+    from core.inventory import resolve, snapshot
     state, facts = snapshot(db,tenant), dots.stored(db,tenant); resolve(state)
 wanted = {(c["subject"],c["name"],c["target"]) for c in dots.connections(state,facts)}; assert (gate,"routes-to",album) in wanted and not any(s == t for s,_,t in wanted), wanted
 

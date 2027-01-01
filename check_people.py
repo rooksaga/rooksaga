@@ -13,7 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_T
                   ACCOUNTS=json.dumps(accounts),GRAPH_AGENTS=json.dumps({"camera":"basic:helper"}))
 from fastapi.testclient import TestClient
 from api import app, connect
-from people import person_of, similar
+from core.people import person_of, similar
 
 client = TestClient(app)
 

@@ -4,9 +4,9 @@ from types import SimpleNamespace
 from fastapi import Depends, HTTPException
 
 from agent_read import lineage, published
-from rights import manager
-from dots import open_to, readable, stored
-from inventory import lifecycle, resolve, snapshot
+from core.rights import manager
+from core.dots import open_to, readable, stored
+from core.inventory import lifecycle, resolve, snapshot
 from lessons import shown
 
 EACH = 6
@@ -27,7 +27,7 @@ def score(words, text, name, rest):
 
 
 def find(db, tenant, text, boss=False):
-    from articles import directory
+    from core.articles import directory
     text = " ".join(text.casefold().split())
     words, found = text.split(), dict(items=[],articles=[],people=[],lessons=[])
 

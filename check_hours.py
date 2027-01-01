@@ -10,10 +10,9 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"))}))
-import hours
-import live
+from core import hours, live
 from api import app
-from attributes import gate
+from core.attributes import gate
 
 at = lambda text:datetime.fromisoformat(text).astimezone(timezone.utc)
 WEEK = "Mon-Fri 17:00-23:00, Sat-Sun 04:00-23:00 (Europe/Copenhagen)"
@@ -98,7 +97,7 @@ assert call("GET","/inventory/dots/"+copies,by="visitor")["meant"]["by"][0]["nam
 for text in ("On demand","on demand","ON-DEMAND","ondemand","on demand (Europe/Copenhagen)"):
     assert gate(dict(operating_times=text)) == (dict(operating_times="On demand"),[]), text
 assert "or On demand" in gate(dict(operating_times="On demand, Mon 10:00-12:00 (UTC)"))[1][0][1] and gate(dict(maintenance_window="On demand"))[1] and "On demand" not in gate(dict(maintenance_window="On demand"))[1][0][1]
-import planned
+from core import planned
 game = save("item",name="Game corner",category="Virtual machine",fields=dict(operating_times="on demand")); stream = save("item",name="Game stream",category="Container"); save("relation",subject=stream,name="runs on",target=game)
 state = call("GET","/inventory"); snap = lambda **s:hours.compared(state,s["ref"],s["said"],off,s.get("runs",()))
 r = snap(ref=game,said=gone); assert (r["state"],r["says"],r["planned"],r["since"]) == ("off","No answer since 2026-12-17T22:02Z, runs on demand",True,None) and "missed_hours" not in r
@@ -117,5 +116,5 @@ assert hours.compared(work,game,silent,off)["says"].startswith("In maintenance")
 from model.validate import CATALOG
 assert {v["state"] for v in planned.should(work,off).values()} <= set(CATALOG["now"])
 # No tool, no class and no kind of device is named, and nothing is ever started or stopped.
-text = open("hours.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","storage","virtual","host\"","nas","httpx","subprocess") if w in text]
+text = open("core/hours.py").read().casefold(); assert not [w for w in ("proxmox","unifi","node64","storage","virtual","host\"","nas","httpx","subprocess") if w in text]
 print("PASS operating times for everything, from every source, and what needs it follows")

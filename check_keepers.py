@@ -10,7 +10,7 @@ ROLES = dict(chair="administrator",second="administrator",Vega="reader",Rigel="r
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:nobody",APP_STORE_TENANT=tenant,
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role=r) for n,r in ROLES.items()}))
 from api import app
-from groups import PURPOSES, READY, RIGHTS
+from core.groups import PURPOSES, READY, RIGHTS
 
 web = TestClient(app)
 web.headers["X-Rooksaga"] = "1"

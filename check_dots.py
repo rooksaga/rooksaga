@@ -11,9 +11,7 @@ from fastapi.testclient import TestClient
 tenant, login = uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("visitor","reader"),("Kim","guest"))} | {"far":dict(tenant="far-"+tenant,token=login,role="reader")}))
-import dots
-import appstate
-import live
+from core import dots, appstate, live
 from api import app, connect
 from apps import unifi
 
@@ -72,7 +70,7 @@ workshop = Tool("Workshop",dict(repairs="is"),row("repairs","77","no name",seria
 tools = dict(names=names,cabinet=cabinet,wires=wires)
 
 
-import inventory
+from core import inventory
 plain = inventory.snapshot
 
 
@@ -200,7 +198,7 @@ records = [["unifi_clients",mac(3)],["routes","1"]]
 assert live.pick(dict(records=records,signs=[]),{("unifi_clients",mac(3)):"here"},[],("unifi_clients",)) == ("here","")
 assert live.pick(dict(records=[["routes","1"]],signs=[["IP address","192.0.2.3"]]),{},[({("IP address","192.0.2.3")},"host")],("hosts",)) == ("host","IP address")
 # A tool that reads another address than the recorded one is marked. The same value, a list and a second network card are not.
-import dots as reading
+from core import dots as reading
 one = lambda **f:dict(item={"m":dict(name="dome",category="Host",resolved={k:dict(value=v,priority="Manual",provisional=False,facts=[dict(feed="Manual",value=v)]) for k,v in f.items()})},relation={},**{"class":{"Host":dict(name="Host",parent="")}})
 seen = lambda name,value,state="seen":dict(attribute=name,value=value,source="Gate",how="same MAC",state=state,last_seen=None)
 marked = lambda state,*rows:{(r["attribute"],r["value"]):r["against"] for r in reading.summary(state,{"m":list(rows)},"m") if "against" in r}
@@ -250,5 +248,5 @@ print("PASS a machine lives in the network that holds its address, and moves wit
 print("PASS a cable is suggested as a connection with its port, for a host through its machines, and never for a machine inside")
 
 # No tool has a name in the part that connects them, on the server and on the page.
-for name in ("dots.py","live.js"):
+for name in ("core/dots.py","live.js"):
     text = open(name).read().casefold(); assert not [w for w in ("proxmox","unifi","node64","ansible","pve_") if w in text], name

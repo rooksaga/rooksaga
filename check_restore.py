@@ -9,9 +9,7 @@ from unittest.mock import patch
 
 import psycopg
 
-import clock
-import migrate
-import rescue
+from core import clock, migrate, rescue
 
 secret, recipient = rescue.new_key()
 work = Path(tempfile.mkdtemp())
@@ -113,9 +111,7 @@ try:
     assert says("rk_new")["on"] and says("rk_two") == says("rk_new") | dict(on=False,restored=True)
 
     # On the first page: the new installation has a sign-in of its own, so the one of the backup stays out. Everything else comes back.
-    import bring_back
-    import oidc_plugin
-    import vault
+    from core import bring_back, oidc_plugin, vault
     fresh("rk_sso"); sso = folders("rk_sso")
     dirs = lambda w:os.environ.update(NODE64_PRIVATE_DIR=str(w["private"]),ROOKSAGA_KEY_DIR=str(w["key"]))
     dirs(sso)
@@ -178,7 +174,7 @@ try:
     with connect("rk_no6") as db:
         assert db.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'").fetchone()[0] == 0
     # A step that does not work says its name and nothing from the data.
-    with tempfile.TemporaryDirectory() as d, patch.object(migrate,"__file__",d+"/migrate.py"), connect("rk_no6") as db:
+    with tempfile.TemporaryDirectory() as d, patch.object(migrate,"HERE",Path(d)), connect("rk_no6") as db:
         Path(d,"001.sql").write_text("SELECT 1/(length('made up secret')-14);")
         try:
             migrate.migrate(db); raise SystemExit("a step that fails was not seen")

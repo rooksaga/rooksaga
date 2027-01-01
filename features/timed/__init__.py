@@ -1,8 +1,7 @@
 """What Rooksaga does by itself and what keeps failing there, as one task for the administrators.
 
-However many fail, they mostly have one reason, so it is one task. schedule.py knows what fails, and only as long as the program runs."""
-import clock
-import schedule
+However many fail, they mostly have one reason, so it is one task. core/schedule.py knows what fails, and only as long as the program runs."""
+from core import clock, schedule
 from apps.kit import digest
 
 

@@ -11,12 +11,11 @@ from psycopg.types.json import Jsonb
 tenant, other, login = uuid4().hex, uuid4().hex, uuid4().hex
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,ACCOUNTS=json.dumps(
     {n:dict(tenant=t,token=login,role=r) for n,t,r in (("guide",tenant,"administrator"),("helper",tenant,"reviewer"),("visitor",tenant,"reader"))}))
-import dots
+from core import dots
 from features import keeping
-import runs
-import schedule
+from core import runs, schedule
 from api import app, connect
-from inventory import snapshot
+from core.inventory import snapshot
 
 client = TestClient(app)
 NOW = datetime.now(timezone.utc)

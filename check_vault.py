@@ -18,8 +18,7 @@ roles = dict(guide="administrator",helper="reviewer",visitor="reader")
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,OPENROUTER_API_KEY="",NODE64_MCP_TOKEN="",
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=token,role=r) for n,r in roles.items()}),NODE64_URL="https://gate.example.org")
 import connecting
-import oidc_plugin
-import vault
+from core import oidc_plugin, vault
 from api import app, connect
 from apps import ansible, loki, node64, openrouter, proxmox, unifi
 

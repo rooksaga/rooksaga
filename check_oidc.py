@@ -21,10 +21,10 @@ os.environ.update(AUTH_PLUGIN="oidc", OIDC_ISSUER=issuer, OIDC_ORIGIN=origin,
                   OIDC_CLIENT_ID="gallery", OIDC_CLIENT_SECRET="fixture")
 os.environ.pop("ACCOUNTS", None)
 from fastapi import FastAPI
-import oidc_plugin
+from core import oidc_plugin
 from api import app, connect
-from auth import install_auth
-from sessions import COOKIE, digest
+from core.auth import install_auth
+from core.sessions import COOKIE, digest
 
 key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 public = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
@@ -212,9 +212,9 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     for lifetime, seconds in ((300, 301), (3600, 901)):
         now = int(time.time())
         assert sign_in(groups=["board"], exp=now+lifetime).status_code == 303
-        with patch("oidc_plugin.time.time", return_value=now+seconds-10):
+        with patch("core.oidc_plugin.time.time", return_value=now+seconds-10):
             assert client.get("/auth/me").json()["role"] == "administrator"
-        with patch("oidc_plugin.time.time", return_value=now+seconds+1):
+        with patch("core.oidc_plugin.time.time", return_value=now+seconds+1):
             assert client.get("/auth/me").status_code == 401
         assert sign_in(groups=["visitors"]).status_code == 303
         assert client.get("/auth/me").json()["role"] == "reader"
@@ -296,7 +296,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         assert client.get("/apps").json()["manager"]
         assert sign_in(groups=[], sub="124").status_code == 403
 
-from oidc_plugin import role_groups
+from core.oidc_plugin import role_groups
 clean = {"OIDC_"+k: "" for k in ("GROUP","READER_GROUP","REVIEWER_GROUP","EDITOR_GROUP","ADMIN_GROUP","AGENT_GROUP")}
 with patch.dict(os.environ, dict(clean, OIDC_GROUP="observers")):
     assert role_groups() == {"reviewer":"observers"}

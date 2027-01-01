@@ -3,13 +3,13 @@
 All of it is worked out from what is known. Nobody ticks a list: a point closes itself when the thing behind it is gone."""
 
 import backups
-import care
-from impact import spreads
-from inventory import lifecycle, parents, resolve, retired
-from providers import WATCHED
-from rights import manager
-import still
-from still import edges, name
+from core import care
+from core.impact import spreads
+from core.inventory import lifecycle, parents, resolve, retired
+from core.providers import WATCHED
+from core.rights import manager
+from core import still
+from core.still import edges, name
 
 RUNNING = ("active","phasing-out")
 RESTS = {"dormant":"is switched off on purpose","archived":"exists only as a copy"}
@@ -106,7 +106,7 @@ def warnings(state, more=None, told=()):
 
 def for_inventory(db, tenant, state, facts, where):
     """What does not fit together, for each CI in the list."""
-    import dots
+    from core import dots
     import ends
     found = warnings(state,ends.noted(db,tenant,state),dots.having(facts,"watched_as"))
     return (lambda key,item:dict(warnings=found.get(key,[]))), {}
@@ -115,8 +115,8 @@ def for_inventory(db, tenant, state, facts, where):
 def register_leaving(app, identity, connect):
     from fastapi import Depends, HTTPException
     from pydantic import BaseModel, ConfigDict, Field
-    import cards
-    from inventory import snapshot
+    from core import cards
+    from core.inventory import snapshot
 
     class Gone(BaseModel):
         model_config = ConfigDict(extra="forbid",strict=True)

@@ -9,8 +9,8 @@ import threading
 import time
 import unicodedata
 
-from attributes import LIST, accept
-import vault
+from core.attributes import LIST, accept
+from core import vault
 
 # Saying what was found. accept() keeps what the model knows of the values of one record.
 

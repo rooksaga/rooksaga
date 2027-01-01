@@ -10,12 +10,12 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-import care
+from core import care
 import doubles
 import starter
 from apps.kit import digest
-from rights import manager
-from inventory import RELATION_LABELS, Change, change, lifecycle, parents, relation_key, snapshot
+from core.rights import manager
+from core.inventory import RELATION_LABELS, Change, change, lifecycle, parents, relation_key, snapshot
 
 RULES = json.loads((Path(__file__).with_name("model") / "advice.json").read_text(encoding="utf-8"))
 SAYS, STOPS, AWAY = RULES["rules"], set(RULES["stops"]), set(RULES["away"])

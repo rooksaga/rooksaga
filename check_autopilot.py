@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 tenant, login, private = uuid4().hex, uuid4().hex, tempfile.TemporaryDirectory()
 os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TENANT=tenant,UNIFI_PRIVATE_DIR=private.name,ACCOUNTS=json.dumps(
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("guide","administrator"),("helper","reviewer"),("visitor","reader"))}))
-import schedule
+from core import schedule
 from api import app, connect
 from apps import openrouter
 from apps.kit import digest

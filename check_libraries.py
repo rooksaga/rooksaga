@@ -122,7 +122,7 @@ print(f"PASS articles are found by service, place and kind, large library in {to
 def write(title, code=200, by="chair", **more):
     return call("POST","/knowledge/articles",dict(dict(revision=0,status="published",title=title,markdown="Text",steward=vega,links=[]),**more),code,by)
 make = lambda name,**v:call("POST","/knowledge/libraries",dict(dict(library=None,revision=0,name=name,description="",active=True),**v))["library"]
-from reading import EVERY
+from core.reading import EVERY
 inside, outside = make("Engine room"), make("Visitor shelf",audience=[EVERY],opens=True)
 shelf = lambda who="chair":call("GET","/knowledge/libraries",by=who)
 note = write("Pump notes",library=inside)["article"]; assert shelf()["of"][note] == inside

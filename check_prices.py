@@ -34,7 +34,7 @@ with connect() as db:
 
 
 def entries():
-    from articles import directory
+    from core.articles import directory
     with connect() as db:
         return directory(db,tenant)
 

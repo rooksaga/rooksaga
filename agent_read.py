@@ -4,19 +4,18 @@ from uuid import UUID
 
 from fastapi import HTTPException
 
-import care
-import extensions
-from attributes import LIST
-from impact import impact, needs
-from inventory import RELATION_LABELS, lifecycle, parents, resolve, snapshot
-from reading import LONGEST, NOTE, Refused
+from core import care, extensions
+from core.attributes import LIST
+from core.impact import impact, needs
+from core.inventory import RELATION_LABELS, lifecycle, parents, resolve, snapshot
+from core.reading import LONGEST, NOTE, Refused
 
 MOST = 25
 LISTED = 50
 
 
 def published(db, tenant):
-    from articles import COLUMNS, PUBLIC
+    from core.articles import COLUMNS, PUBLIC
     return db.execute(f"SELECT {COLUMNS},markdown FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
 
 
@@ -26,8 +25,8 @@ def lineage(state, category):
 
 def search(db, tenant, text, limit, boss=False):
     """What has every word. If nothing has, what is closest to a whole question in everyday words, by the same rule as for guests."""
-    import reading
-    from dots import open_to, readable, stored
+    from core import reading
+    from core.dots import open_to, readable, stored
     words = text.casefold().split()
     if not words or len(text) > 300:
         raise Refused("Ask with one or more words, up to 300 characters.")
@@ -70,7 +69,7 @@ def documents(db, tenant, state, key):
 def outdated(db, tenant, state, key):
     """Said when a connected source no longer returns the item."""
     from types import SimpleNamespace
-    from findings import sources
+    from core.findings import sources
     for s in sources(db,SimpleNamespace(tenant=tenant),state):
         for m in s["missing"]:
             if m["item"] == key:
@@ -79,8 +78,8 @@ def outdated(db, tenant, state, key):
 
 def support(db, tenant, state, key):
     """Confirmed support only. Someone who repaired it once is not its support."""
-    from articles import directory
-    from shared_graph import latest, live, today
+    from core.articles import directory
+    from core.shared_graph import latest, live, today
     records, entries, day, names = latest(db,tenant), directory(db,tenant), today(db), set()
     for r in records.values():
         if (r["type"] == "relationship" and r["name"] == "supports" and r["target"] == "item:"+key and live(r,day)
@@ -93,9 +92,9 @@ def support(db, tenant, state, key):
 
 
 def item(db, tenant, key):
-    from articles import directory
+    from core.articles import directory
     from components import shown
-    from duties import finder_of, who_decides
+    from core.duties import finder_of, who_decides
     state = snapshot(db,tenant)
     resolve(state)
     if key not in state["item"]:
@@ -148,12 +147,11 @@ def item(db, tenant, key):
     unknown += [f"Sources disagree about {f['label']}" for f in facts if f["conflict"]]
     life = row.get("life",{})
     import offerings
-    import dots
-    import planned
+    from core import dots, planned
     import ends
     import entitled
     import leaving
-    import redundancy
+    from core import redundancy
     import questions
     told, who = questions.about(db,tenant,key,state), entitled.Who(db,tenant,state)
     return dict(note=NOTE,id=key,revision=row["revision"],recorded=row["observed"],name=row["name"],earlier_names=row.get("earlier",[]),kind=lineage(state,row["category"]),
@@ -187,9 +185,9 @@ def item(db, tenant, key):
 
 
 def article(db, tenant, key):
-    import reading
-    from libraries import FIRST, homes, libraries
-    from proposals import link
+    from core import reading
+    from core.libraries import FIRST, homes, libraries
+    from core.proposals import link
     row = next((r for r in published(db,tenant) if str(r["article"]) == key),None)
     if not row:
         raise Refused("There is no published article with this ID. Use search to find it.")
@@ -205,7 +203,7 @@ def article(db, tenant, key):
 
 def browse(db, tenant, library, by, at):
     """One page of a library, from the same function as the page for people."""
-    from libraries import FIRST, WAYS, browse as page, homes, libraries
+    from core.libraries import FIRST, WAYS, browse as page, homes, libraries
     known = {k:l for k,l in libraries(db,tenant).items() if l["active"]}
     if not library:
         home, count = homes(db,tenant), {}
@@ -259,7 +257,7 @@ def context(db, tenant, key):
     paths = [dict(id=a["item"],name=a["name"],state=a["state"],through=[f"{state['item'][s['subject']]['name']} {s['label']} {state['item'][s['target']]['name']}" for s in a["path"]])
              for a in reach["affected"][:MOST]]
     below = needs(state,key)[0]
-    import live
+    from core import live
     return result | dict(if_it_fails=result["if_it_fails"] | dict(affected=paths),article_texts=texts,
                          it_needs=[dict(id=k,name=state["item"][k]["name"],state=care.STATES[lifecycle(state["item"][k])]["label"],state_reason=state["item"][k].get("life",{}).get("reason"),
                                         through=[f"{state['item'][e['subject']]['name']} {e['label']} {state['item'][e['target']]['name']}" for _,e in way]) for k,way in list(below.items())[:MOST]],
@@ -305,7 +303,7 @@ KINDS = {"reviews":"Articles to review","missing":"CIs without guidance","confli
 
 def unplaced(db, tenant):
     """The address is a hint for the question to the person, never the answer: only a person knows which network is where."""
-    from locations import homeless, on_top
+    from core.locations import homeless, on_top
     state = snapshot(db,tenant)
     resolve(state)
     row = lambda k:dict(item=k,name=state["item"][k]["name"],addresses=sorted({str(v["value"]) for f,v in state["item"][k]["resolved"].items() if v["value"] and LIST.get(f,{}).get("identifies") == "place"}),runs_on_it=len(on_top(state,k)))
@@ -330,8 +328,8 @@ def gaps(db, tenant, kind, offset):
 
 def choices(db, tenant, agent):
     """IDs an agent needs to propose, and for which part it may."""
-    from articles import published_title
-    from proposals import delegations
+    from core.articles import published_title
+    from core.proposals import delegations
     state = snapshot(db,tenant)
     def path(tree, key):
         return " / ".join(reversed([tree[k]["name"] for k in parents(tree,key)]))
@@ -343,7 +341,7 @@ def choices(db, tenant, agent):
     # Asking people and answering feedback are delegated on their own.
     others = {k:[dict(kind=kind,id=ref,name=name_of(kind,ref)) for kind,_,ref in (d["target"].partition(":") for d in delegations(db,tenant,agent,policy))]
               for k,policy in (("may_ask_about","Ask people"),("may_handle_feedback_for","Handle feedback"))} if agent else {}
-    import rules
+    from core import rules
     return dict(rules=rules.given(db,tenant),about_the_rules=rules.NOTE,may_propose_for=may if agent else "everything",**others,note="You suggest in the name of your person, who decides." if not agent else "A CI includes what it relies on and its articles. Without an entry here you can only read.",
                 classes=[dict(id=k,name=path(state["class"],k)) for k in state["class"]],
                 places=[dict(id=k,name=path(state["place"],k),type=state["place"][k]["category"]) for k in state["place"]],

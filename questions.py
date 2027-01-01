@@ -13,12 +13,11 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import care
-import clock
+from core import care, clock
 import interview
 import talk
-from rights import manager, role
-from inventory import parents, resolve, retired, snapshot
+from core.rights import manager, role
+from core.inventory import parents, resolve, retired, snapshot
 
 SET = json.loads((Path(__file__).with_name("model")/"questions.json").read_text(encoding="utf-8"))["questions"]
 UNKNOWN = "unknown"
@@ -92,8 +91,8 @@ def business(state, key):
 
 def mine(db, user, state, finder, entries, items):
     """Which of these items this person may answer for, and why."""
-    from tasks import deliver
-    import people
+    from core.tasks import deliver
+    from core import people
     today = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"]
     found = []
     for item in dict.fromkeys(items):
@@ -118,7 +117,7 @@ def unsaid(db, user, state, finder, entries):
 
 
 def care_state(item):
-    from inventory import lifecycle
+    from core.inventory import lifecycle
     return lifecycle(item)
 
 
@@ -191,7 +190,7 @@ def soon(db, tenant):
 
 
 def finder_for(db, tenant, state):
-    from duties import finder_of
+    from core.duties import finder_of
     finder = finder_of(db,tenant,state)
     return finder, finder.entries
 
@@ -202,7 +201,7 @@ def lock(db, tenant):
 
 # For agents.
 def ask(connect, tenant, agent, item, text, why, keys, parts=()):
-    from proposals import delegations, reach
+    from core.proposals import delegations, reach
     text, why = " ".join(text.split()), " ".join(why.split())
     if not text.endswith("?") or len(text) > 300 or not why or len(why) > 300 or "\0" in text+why:
         refuse(422,"Write one plain question with a question mark, and say why the answer matters. At most 300 characters each.")

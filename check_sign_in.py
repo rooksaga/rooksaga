@@ -180,7 +180,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     assert client.post("/auth/check/sign-in", headers=dict(headers, Origin="http://127.0.0.1:8080"), json={}).status_code == 409
     # Expired attempts are gone.
     state = parse_qs(urlsplit(start().json()["url"]).query)["state"][0]
-    with patch("sign_in_check.time.time", return_value=time.time()+601):
+    with patch("core.sign_in_check.time.time", return_value=time.time()+601):
         assert client.get("/auth/callback", params=dict(state=state, code=code)).status_code == 400
     sign_in()
     assert client.get("/auth/check", auth=("second", token)).json()["result"] is None
@@ -201,7 +201,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
         working()
         return response.json()
 
-    import vault
+    from core import vault
 
     def files():
         return list(Path(private.name).iterdir())
@@ -255,7 +255,7 @@ with patch.object(httpx.AsyncClient, "send", respond), TestClient(
     enter(client_secret="", reader_group="visitors")
     assert json.loads(vault.read(file))["CLIENT_SECRET"] == saved_secret
     # The real plugin starts from the same data, without any OIDC_ variable, and survives a new administrator.
-    from oidc_plugin import configuration
+    from core.oidc_plugin import configuration
     with patch.dict(os.environ, {k: "" for k in os.environ if k.startswith("OIDC_")} | dict(APP_STORE_ADMIN="oidc:x")):
         cfg = configuration()
         assert (cfg.client_secret, cfg.tenant, cfg.names) == (saved_secret, "club", dict(administrator="board", reader="visitors"))

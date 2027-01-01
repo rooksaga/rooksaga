@@ -19,9 +19,9 @@ from api import app, connect
 from apps.ansible import roles
 import applications
 import containers
-import dots
+from core import dots
 import ends
-from inventory import resolve, snapshot
+from core.inventory import resolve, snapshot
 import versions
 
 client = TestClient(app)

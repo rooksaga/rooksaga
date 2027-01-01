@@ -11,8 +11,8 @@ from urllib.parse import urlsplit
 import httpx
 from psycopg.types.json import Jsonb
 
-from appstate import current, having
-from attributes import host
+from core.appstate import current, having
+from core.attributes import host
 
 log = logging.getLogger("rooksaga.signins")
 FRESH, AGAIN = timedelta(hours=23), timedelta(hours=3)
@@ -76,7 +76,7 @@ def refresh(connect, tenant, force=False):
                 db.execute("INSERT INTO signin_reading(tenant,source,connection,door,apps,problem) VALUES (%s,%s,%s,%s,%s,%s)",(tenant,key,name,door(settings),Jsonb(body),problem))
         changed |= not problem and (not good or good["apps"] != body or good["door"] != door(settings))
     if changed:
-        import dots
+        from core import dots
         dots.later(connect,tenant)
     return len(due)
 

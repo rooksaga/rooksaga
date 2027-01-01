@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import unittest
 
-from attributes import LIST, accept, gate
+from core.attributes import LIST, accept, gate
 
 HERE = Path(__file__).parent
 
@@ -32,12 +32,12 @@ class Gate(unittest.TestCase):
 
     def test_everybody_uses_it(self):
         """A way in that checks values by itself is a mistake. Forms and types are looked up in attributes.py only."""
-        for path in [*HERE.glob("*.py"),*HERE.glob("apps/*/__init__.py"),*HERE.glob("features/*/__init__.py")]:
+        for path in [*HERE.glob("*.py"),*HERE.glob("core/*.py"),*HERE.glob("apps/*/__init__.py"),*HERE.glob("features/*/__init__.py")]:
             if path.name in ("attributes.py",) or path.name.startswith(("check_","test_")):
                 continue
             text = path.read_text()
             self.assertIsNone(re.search(r"\bTYPES\b|\[\"form\"\]|\[\"least\"\]",text),f"{path.name} has rules of its own. Use attributes.gate")
-        for name in ("inventory.py","dots.py","noted.py","own_report.py","features/exchange/__init__.py"):
+        for name in ("core/inventory.py","core/dots.py","noted.py","own_report.py","features/exchange/__init__.py"):
             self.assertIn("gate(",(HERE/name).read_text(),name)
 
     def test_every_entry_has_a_type_that_can_be_checked(self):

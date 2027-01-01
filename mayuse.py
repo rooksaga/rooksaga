@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-import proposals
+from core import proposals
 from entitled import HERE, MOST, Who, keep
 from together import Strict, refuse
 
@@ -78,8 +78,8 @@ def long(c):
 
 def apply(db, user, c, author, account, note):
     """The group first, because the answer names it. Both are saved, or nothing."""
-    from articles import Entry, edit_entry
-    from inventory import snapshot
+    from core.articles import Entry, edit_entry
+    from core.inventory import snapshot
     groups = list(c["groups"])
     if c["new"]:
         entry = Entry(kind="group",name=c["new"]["name"],members=[UUID(m) for m in c["new"]["members"]],purposes=["team"])

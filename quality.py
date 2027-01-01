@@ -4,9 +4,9 @@ from datetime import date
 from fastapi import Depends
 
 import noted
-from autopilot import differs
-from inventory import USES, parents, resolve, retired, snapshot
-from responsible import members
+from core.autopilot import differs
+from core.inventory import USES, parents, resolve, retired, snapshot
+from core.responsible import members
 
 class Guidance:
     """Which published articles explain an item: directly, through its offering, or through its class or place."""
@@ -41,7 +41,7 @@ def explaining(db, tenant, state):
     """The published articles about each item itself, for its box on the map. What applies to a whole class or place is not counted.
 
     The ones whose review is overdue come first."""
-    from articles import COLUMNS, PUBLIC
+    from core.articles import COLUMNS, PUBLIC
     rows = db.execute(f"SELECT {COLUMNS} FROM ({PUBLIC}) a WHERE status='published'",(tenant,)).fetchall()
     rows.sort(key=lambda r:(not (r["overdue"] or r["expired"]),r["review_on"] or date.max,r["title"].casefold(),str(r["article"])))
     return {ref:[dict(article=str(d["article"]),title=d["title"],review_on=d["review_on"],overdue=d["overdue"] or d["expired"]) for d in docs]
@@ -72,7 +72,7 @@ def changed_since(state, uses, key, when, cache):
 
 
 def gaps(db, tenant, state=None):
-    from articles import COLUMNS, PUBLIC, directory, reviewed, scopes
+    from core.articles import COLUMNS, PUBLIC, directory, reviewed, scopes
     if state is None:
         state = snapshot(db,tenant)
         resolve(state)

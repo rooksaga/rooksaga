@@ -137,7 +137,7 @@ else:
     raise AssertionError("no limit")
 
 # After 12 months the words of a guest are gone everywhere. Newer ones, and those of members and the team, stay.
-import schedule
+from core import schedule
 old = {}
 with connect() as db:
     # Kim was a guest when writing and is a member now. Lee became a guest only later.

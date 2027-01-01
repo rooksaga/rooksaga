@@ -57,7 +57,7 @@ state = dict(item=many,**{"class":call("chair","GET","/inventory")["class"]})
 real = (find.snapshot,find.resolve,find.published,find.stored,find.shown)
 find.stored, find.shown = (lambda db,t:{}), (lambda db,user:[])
 find.snapshot, find.resolve, find.published = (lambda db,t:state), (lambda s:None), (lambda db,t:[])
-import articles
+from core import articles
 kept, articles.directory = articles.directory, lambda db,t:{}
 began = time.monotonic(); r = find.find(None,tenant,"sensor 49"); took = time.monotonic()-began
 find.snapshot, find.resolve, find.published, find.stored, find.shown = real; articles.directory = kept

@@ -14,11 +14,10 @@ from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-import people
-import veil
-from rights import assistant, manager, role
-from responsible import members
-from inventory import RELATION_LABELS, relation_key, resolve, retired, snapshot
+from core import people, veil
+from core.rights import assistant, manager, role
+from core.responsible import members
+from core.inventory import RELATION_LABELS, relation_key, resolve, retired, snapshot
 
 # These say what happened to a question, not what the answer is.
 MOVES = ("draft","paused","passed","reopened","settled")
@@ -97,7 +96,7 @@ def responsible(r, finder):
 
 def mine(db, user, rows, finder, entries):
     """Which of these questions this person may answer, and why."""
-    from tasks import deliver
+    from core.tasks import deliver
     today, found = db.execute("SELECT CURRENT_DATE AS day").fetchone()["day"], []
     for r in rows:
         party, why = responsible(r,finder)
@@ -307,7 +306,7 @@ def register_interview(app, identity, connect):
         return user
 
     def can_answer(db, tenant, entries, party):
-        from handover import able
+        from core.handover import able
         if not members(entries,party) & able(db,tenant):
             refuse(422,"Choose somebody who can sign in here and save an answer.")
 

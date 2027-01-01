@@ -8,7 +8,7 @@ from typing import Literal, get_args, get_origin
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from responsible import members
+from core.responsible import members
 
 KINDS = {"support":"Support","licence":"Licence or subscription","other":"Other"}
 # Words for choices that do not explain themselves.

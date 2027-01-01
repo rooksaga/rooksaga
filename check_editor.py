@@ -13,14 +13,14 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:chair",APP_STORE_TE
     {n:dict(tenant=tenant,token=login,role=r) for n,r in (("chair","administrator"),("Robin","editor"),("Altair","reviewer"))} |
     {"elsewhere":dict(tenant="other",token=login,role="editor")}))
 import amend
-import editing
+from core import editing
 import mcp_server
 import nightly
 import together
-from callers import Caller
+from core.callers import Caller
 from api import app, connect
-from rights import Principal
-from rights import full, manager
+from core.rights import Principal
+from core.rights import full, manager
 
 client = TestClient(app)
 

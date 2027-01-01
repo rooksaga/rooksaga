@@ -57,9 +57,9 @@ assert call("GET","/owned/item/"+booking) == dict(devices=[],earlier=[],contract
 old = asset("Small computer 2021",maker="Acme",serial="SN-1",supplier="Shop",amount=39900,currency="EUR",warranty_until=on(60),warranty_from="receipt",party=vega,place=dome)["record"]
 # Who is responsible for it has a duty like every other, and its name is known where somebody writes about it.
 with connect() as db:
-    from duties import held, holders, holding
-    from texts import words
-    from written import called
+    from core.duties import held, holders, holding
+    from core.texts import words
+    from core.written import called
     assert vega in holding(db,tenant)-holders(db,tenant) and held(db,tenant)[vega] == 1 and called(db,tenant)[tuple(words("Small computer 2021"))] == "Small computer 2021"
 for person in ("Robin","Altair","elsewhere"):
     asset("Other",403,by=person) if person != "elsewhere" else None

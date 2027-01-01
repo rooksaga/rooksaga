@@ -7,7 +7,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from inventory import retired, snapshot
+from core.inventory import retired, snapshot
 
 # Without a stored sign-in the role of a sender is not known, and nothing is claimed.
 WHO = {"guest":"a guest","reader":"a member","reviewer":"the team","administrator":"the team"}
@@ -32,7 +32,7 @@ def marked(db, tenant):
 
 def statements(db, tenant, state, item=None, team=False):
     from feedback import current
-    from groups import latest_roles
+    from core.groups import latest_roles
     rows, roles, people = marked(db,tenant), latest_roles(db,tenant), {}
     for r in rows:
         people.setdefault(r["item"],set()).add(r["sender"])

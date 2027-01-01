@@ -13,7 +13,7 @@ os.environ.update(AUTH_PLUGIN="basic",APP_STORE_ADMIN="basic:guide",APP_STORE_TE
                   ACCOUNTS=json.dumps({n:dict(tenant=tenant,token=login,role="reviewer") for n in ("guide","reader")}))
 from api import app, connect
 from apps import proxmox
-import reconcile
+from core import reconcile
 
 client=TestClient(app)
 client.auth=("guide",login)
@@ -247,7 +247,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert list(proxmox.connections())==["club"] and store()["enabled"]
     assert len(state()["item"])==4 and post(scan,{})["rows"][1]["unchanged"]
     # A file saved before several connections were possible.
-    import vault; vault.write(proxmox.key_path(),json.dumps(dict(cfg,ca="")))
+    from core import vault; vault.write(proxmox.key_path(),json.dumps(dict(cfg,ca="")))
     assert store()["connections"]==[dict(cluster="club",endpoint=cfg["endpoint"],paused=False)] and post(scan,{})["rows"][1]["unchanged"]
     link(second)
     assert list(proxmox.connections())==["club","harbor"]
@@ -415,7 +415,7 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     assert "turned into a template" in result["plan"][row["ref"]][1]
     resources.remove(pattern)
 print("PASS Proxmox inventory, authority and reconciliation")
-from inventory import primary
+from core.inventory import primary
 assert primary(state(),"Host","vmid")=="Proxmox"
 assert primary(state(),"Host","owner")=="Manual"
 assert primary(state(),"Virtual machine","cpu_count")=="Manual"
