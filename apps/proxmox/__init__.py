@@ -231,7 +231,7 @@ def live(settings,wanted):
             if type(obj.get("mem")) is int and obj.get("maxmem"):
                 readings["memory_percent"]=round(obj["mem"]*100/obj["maxmem"])
         said[key]=answer(state,(now-timedelta(seconds=up)).isoformat() if up else None,
-                         "Running" if state=="working" else "",readings,[] if obj["type"]=="node" else ["On node "+str(obj["node"])],by=by)
+                         "Running" if state=="working" else "",readings,[] if obj["type"]=="node" else ["On node "+str(obj["node"])],by=by,silent=state=="problem")
     return said
 
 

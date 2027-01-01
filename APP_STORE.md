@@ -771,10 +771,14 @@ and about what is directly around it:
 
 An app lists its live questions under `live` in its manifest. To add them to an
 app, write a function `live(settings, wanted)` that only reads, and return the
-form of `answer` in `core/live.py`.
-An app says `silent=True` if the thing did not answer at all. Then it is compared
-with the operating times of the CI, and `since` counts the operating time that was
-missed.
+form of `answer` in `apps/kit.py`.
+An app says `silent=True` if the thing did not answer at all, or if the tool sees
+that it is offline. Then it is compared with the operating times of the CI, and
+`since` counts the operating time that was missed.
+What still answers runs. So a `problem` without `silent` becomes "Needs a look"
+in `core/live.py`, the same for every tool, with the first message as the reason.
+"Does not work" stands only where nothing answers. Nothing above such a machine is
+called broken because of it.
 
 ## One picture from several tools
 

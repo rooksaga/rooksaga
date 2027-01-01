@@ -1183,6 +1183,17 @@ async function walk(b){
  want((await face.allInnerTexts()).map(x=>x.replace(/\s+/g,' ')).join('|')==='2, 7 Walk spare|4 Walk dome','lists the wrong ports: '+await face.allInnerTexts());for(const x of await p.evaluate(look))say('Map · ports on a phone',x);await shot('ports-390')
  await p.evaluate(k=>show('Map',{key:'item:'+k}),id.dome);await p.locator('.walk .me:has-text("Port 4 of Walk gate")').waitFor().catch(()=>want(false,'does not say the port of the CI in the middle on the phone'))
  await p.unroute('**/inventory/layers/*')
+ // A machine that still answers runs. The box says that it needs a look, the details beside it say why, and it is not named as the cause of anything.
+ const full={[id.dome]:{state:'warning',says:'Needs a look',why:'Storage shelf: used 95 % since 2026-12-20T09:23:00Z',rests:false},[id.club]:{state:'working',says:'Should work',why:'What it stands on works: Walk dome.',rests:false,sure:'inferred',parts:[id.dome]}}
+ const shelf=r=>r.fulfill({json:{at:new Date().toISOString(),failed:[],tools:1,held:[],states:full}});await p.route('**/live/states*',shelf);await p.evaluate(()=>mapNow(true).then(()=>0))
+ for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){
+  await p.setViewportSize({width,height});await p.evaluate(k=>show('Map',{key:'item:'+k}),id.club);await p.locator(name==='desk'?'.walk .box.centre[data-state=working]':'.walk .hang.me .is').first().waitFor().catch(()=>want(false,'says nothing about the CI in the middle on the '+name));want(!await p.locator('.walk .fault:visible').count(),'names a machine that runs as the cause on the '+name)
+ }
+ for(const [k,says] of [['club',['Should work','What it stands on works: Walk dome.']],['dome',['Needs a look','“Storage shelf: used 95 % since ','”']]]){
+  await p.evaluate(k=>show('Map',{key:'item:'+k}),id[k]);const mid='.box.centre[data-key="item:'+id[k]+'"]';await p.locator('button'+mid+','+mid+' .press').click();const how=p.locator('.detail dt:text-is("Right now")+dd');await how.waitFor({timeout:8000}).catch(()=>want(false,'does not say beside the map how it is right now'))
+  const text=await how.innerText();want(says.every(x=>text.includes(x))&&!text.includes('T09:23')&&(k==='dome'||!text.includes('“')),'says something else beside the map than the tool: '+text);for(const x of await p.evaluate(look))say('Map · right now '+k,x);await shot('now-'+k);await p.keyboard.press('Escape')
+ }
+ await p.unroute('**/live/states*',shelf);await p.evaluate(()=>mapNow(true).then(()=>0))
  // What is only a part of a needed machine is named below the map and not drawn. Around the machine itself it stands on the map.
  await p.evaluate(async dome=>{let {revision}=await api('/inventory');const save=async body=>{const r=await api('/inventory',{revision,reason:'Checked',...body});revision=(await api('/inventory')).revision;return r.ref};await save({kind:'relation',subject:await save({kind:'item',name:'Walk card',category:'Hardware component'}),name:'part-of',target:dome})},id.dome)
  for(const [width,height,name] of [[390,844,'phone'],[1440,900,'desk']]){

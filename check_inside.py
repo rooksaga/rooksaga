@@ -100,16 +100,16 @@ broken = now(dome=live.answer("problem",messages=["Containers: gallery-db is sto
 assert (broken["gallery"]["state"],broken["gallery"]["messages"]) == ("problem",["Containers: gallery-db is stopped"]) and "stopped" not in broken["gallery"]["why"]
 assert (broken["lamp"]["says"],broken["lens"]["says"],broken["club"]["says"]) == ("Works","Should work","May not work") and [p["name"] for p in broken["club"]["parts"]] == ["Gallery"], broken
 
-# A problem that names no container can hurt everything there, and so can one more than the tool tells.
+# A problem that names no container is one of the machine, and so is one more than the tool tells. The machine runs, so what is on it should work, and the machine is named.
 for said in (["Disk: almost full"],["Containers: somebody is stopped"],["Containers: gallery-db is stopped","Disk: almost full"],["Containers: gallery-db is stopped"]*5,["Containers: gallery-db is stopped "+"x"*300]):
-    other = now(dome=live.answer("problem",messages=said)); assert (other["lamp"]["says"],other["lens"]["says"]) == ("May not work","May not work"), (said,other)
-assert now(dome=live.answer("problem",messages=["Disk: almost full"]))["gallery"]["says"] == "May not work"
+    other = now(dome=live.answer("problem",messages=said)); assert (other["lamp"]["says"],other["lens"]["says"]) == ("Should work","Should work") and all("A tool reports something about Dome host." in other[n]["why"] for n in ("lamp","lens")), (said,other)
+assert now(dome=live.answer("problem",messages=["Disk: almost full"]))["gallery"]["says"] == "Should work"
 # Somebody acknowledged it there. A machine without an answer says nothing about what is in it.
 assert now(dome=live.answer("working",settled=["Containers: lamp is stopped"]))["lamp"]["says"] == "Acknowledged"
 assert {r["says"] for r in now(dome=live.answer("problem",says="No answer",silent=True)).values()} == {"Probably does not work"}
 # What it needs elsewhere can still be in trouble, or unknown.
 save("relation",subject=gallery,target=store,name="depends on")
-assert now(dome=live.answer("working"),store=live.answer("problem",messages=["Disk: full"]))["gallery"]["says"] == "May not work"
+assert now(dome=live.answer("working"),store=live.answer("problem",silent=True))["gallery"]["says"] == "Probably does not work"
 assert now(dome=live.answer("working"))["gallery"]["says"] == "Works"
 
 # An assistant gets the words of the tool as data, and is told what was looked at.

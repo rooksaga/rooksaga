@@ -155,6 +155,11 @@ function detailPanel(parent,g,actions){
   const purpose=n.purpose||n.evidence
   value(list,'Purpose',purpose||'Not recorded',purpose?'':'missing')
   value(list,'Status',statusText(n))
+  // How it is right now, and why. The map asked already, so nothing is asked again.
+  if(n.kind==='item'&&n.life!=='retired'){
+   const title=add(list,'dt','Right now'),how=add(list,'dd');title.hidden=how.hidden=true
+   mapNow().then(d=>{const x=d.of.get(key.slice(5));if(!x||!how.isConnected)return;title.hidden=how.hidden=false;add(how,'strong',measure.words(x.says));if(x.why)add(how,'small',x.sure||!/^(problem|warning)$/.test(x.state)?measure.words(x.why):'“'+inZone(x.why)+'”','block')}).catch(()=>{})
+  }
   // Where people open it. The machine below may serve many names, so only its own ones stand here.
   if(n.kind==='item'){
    const twin=document.createElement('p'),title=add(list,'dt','Web address'),open=add(list,'dd');title.hidden=open.hidden=twin.hidden=true;list.before(twin)
@@ -257,7 +262,7 @@ function detailPanel(parent,g,actions){
   const kind=g.nodes[key].kind,ref=key.slice(key.indexOf(':')+1)
   function render(matches){
    const links=new Map()
-   for(const {doc,origins} of matches)links.set('article:'+doc.article,{origin:origins.join(' · '),doc,direct:origins.some(o=>o==='Direct'||o==='Offering')})
+   for(const {doc,origins} of matches)links.set('article:'+doc.article,{origin:origins.filter(o=>o!=='Direct').join(' · '),doc,direct:origins.some(o=>o==='Direct'||o==='Offering')})
    for(const e of g.edges){
     const other=e.target===key?e.source:e.source===key?e.target:null
     if(other&&g.nodes[other]?.kind==='article'&&!links.has(other))links.set(other,{origin:e.relation,direct:true})

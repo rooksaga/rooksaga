@@ -305,7 +305,8 @@ def live(settings,wanted):
                 if device.get("supported") is False:
                     notes.append("This UniFi version no longer supports it")
                 said[key]=answer(CONDITION.get(device["state"],"unknown"),
-                                 says="" if device["state"] in CONDITION else device["state"].capitalize().replace("_"," "),readings=readings,notes=notes,by=by)
+                                 says="" if device["state"] in CONDITION else device["state"].capitalize().replace("_"," "),readings=readings,notes=notes,by=by,
+                                 silent=CONDITION.get(device["state"])=="problem")
     # It may sleep or be switched off on purpose, so its absence is said and is no fault.
     for key,macs in loose.items():
         if macs and key not in said:

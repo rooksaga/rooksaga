@@ -8,7 +8,7 @@ const mapNow=(()=>{
 // drawn: a chain with lines. counted: boxes with numbers.
 function signs(box,drawn,counted){
  const el=add(box,'details','','signs');add(el,'summary','What the signs mean')
- for(const [state,sure,word,text] of [['working',0,'Works','A tool looks at it and says so.'],['working',1,'Should work','No tool looks at it directly, but everything it needs works.'],['warning',0,'Needs a look','It runs, and a tool reports something about it.'],['problem',0,'Does not work','A tool says so.'],['problem',1,'Probably does not work','Something it needs does not work.'],['',0,'Not known, or off','No tool can say anything about it, it is switched off, or it rests.']]){
+ for(const [state,sure,word,text] of [['working',0,'Works','A tool looks at it and says so.'],['working',1,'Should work','No tool looks at it directly, but everything it needs works.'],['warning',0,'Needs a look','It still answers, so it runs, and a tool reports something about it.'],['problem',0,'Does not work','A tool gets no answer from it, or sees that it is offline.'],['problem',1,'Probably does not work','Something it needs does not work.'],['',0,'Not known, or off','No tool can say anything about it, it is switched off, or it rests.']]){
   const row=add(el,'p','','hop');row.dataset.state=state;row.toggleAttribute('data-sure',!!sure);add(row,'strong',word);add(row,'small',text)
  }
  if(counted)for(const c of Object.values(COUNTS)){const row=add(el,'p','','means');icon(row,'',TELLS[c.sign]);add(row,'span',c.explain)}

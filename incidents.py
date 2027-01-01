@@ -207,11 +207,11 @@ class Desk:
         return [k for k in hours.reached(self.state,key) if not retired(self.state,k)] if key in self.state["item"] else []
 
     def likely(self, r):
-        """What was silent at the start, without what stood still because of it."""
+        """What was silent at the start, without what stood still because of it. Then what ran with something critical on it, because that can be behind it as well."""
         from core.impact import reasons, ways
-        way = ways(self.state)
-        bad = [x["item"] for x in (r["seen"] or {}).get("rows",()) if x["state"] in ("problem","off") and not x["planned"] and x["item"] in self.state["item"]]
-        return [k for k in dict.fromkeys(bad) if not reasons(self.state,way,k,bad)]
+        way, rows = ways(self.state), [x for x in (r["seen"] or {}).get("rows",()) if not x["planned"] and x["item"] in self.state["item"]]
+        first = lambda keys:[k for k in dict.fromkeys(keys) if not reasons(self.state,way,k,keys)]
+        return list(dict.fromkeys(first([x["item"] for x in rows if x["state"] in ("problem","off")])+first([x["item"] for x in rows if x.get("severe")])))
 
     def ways(self, r):
         """What can make it work again, the quickest first. Each names its source, and without a source there is none."""
@@ -312,7 +312,7 @@ def look(connect, tenant, key, service):
             seen["failed" if t["error"] else "asked"].append(t["title"])
             for n in t["around"]:
                 if n["needed"] and n["state"] not in ("noted","unknown"):
-                    seen["rows"].append(dict(item=n["item"],name=n["name"],state=n["state"],says=n["says"],since=n["since"],tool=t["title"],planned=bool(n.get("planned"))))
+                    seen["rows"].append(dict(item=n["item"],name=n["name"],state=n["state"],says=n["says"],since=n["since"],tool=t["title"],planned=bool(n.get("planned")),severe=bool(n.get("severe"))))
     except Exception as exc:
         # Only the type. A message can repeat an address or an answer. The report itself is safe.
         log.error("The start of an incident was not looked at: %s",type(exc).__name__)

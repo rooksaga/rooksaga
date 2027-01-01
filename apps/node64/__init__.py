@@ -238,6 +238,7 @@ def nothing_measured(host, problems):
         and not any(type(host.get(k)) in (int, float) for k in ("cpu_percent", "ram_percent"))
 
 
+ASKED = 6       # So many hosts at once are asked for the reason of their colour.
 GUESTS = ("vm", "ct", "lxc")    # Machines on a host. Each one is a thing of its own.
 MEASURED = ("temp", "fan")      # Gone after a restart or a repair, while the part that they belong to still answers.
 
@@ -389,6 +390,30 @@ def drives(services, old=False):
     return rows
 
 
+def shown_only(token, picked, problems):
+    """A value can be set to "show only" there. Then it colours the host, and no problem stands in the list. Its reason is asked from the host itself.
+    Only for a few hosts at once, because each one is a question of its own."""
+    import httpx
+    listed = {p.get("host_id") for p in problems}
+    bare = {h["id"]: h for h, _ in picked.values() if h and h.get("state") in ("warn", "crit") and not h.get("paused") and h["id"] not in listed}
+    if not bare or len(bare) > ASKED:
+        return picked, problems
+    found = {}
+    try:
+        with httpx.Client(base_url=origin(), trust_env=False, follow_redirects=False, timeout=6) as client:
+            ask = session(client, token)
+            for n, number in enumerate(bare, 4):
+                result = ask("tools/call", {"name": "monitor64_host", "arguments": {"host": str(number)}}, n)
+                data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+                found[number] = [dict(host_id=number, state=s["state"], service_key=s.get("key"), acknowledged=s.get("acknowledged"), untrusted=dict(
+                    service=(s.get("untrusted") or {}).get("name") or s.get("key"), detail=(s.get("untrusted") or {}).get("cause") or (s.get("untrusted") or {}).get("text")))
+                    for s in data.get("services") or [] if s.get("state") in ("warn", "crit") and not s.get("vanished")]
+    except (httpx.HTTPError, OSError, KeyError, TypeError, ValueError, AttributeError, IndexError):
+        pass    # The word for the host is still true without its reason.
+    told = lambda h: dict(h, problems=len(found[h["id"]])) if h and found.get(h["id"]) else h
+    return {k: (told(h), by) for k, (h, by) in picked.items()}, [*problems, *(p for rows in found.values() for p in rows)]
+
+
 def live(_, wanted):
     """What Monitor64 says about each item, from one overview."""
     import httpx
@@ -413,6 +438,7 @@ def live(_, wanted):
             opened = {p["host_id"]: p["opened"] for p in more.get("problems") or [] if p.get("state") == "unreachable" and p.get("host_id") and p.get("opened")}
         except (httpx.HTTPError, OSError, KeyError, TypeError, ValueError, AttributeError, IndexError):
             pass
+    picked, problems = shown_only(token, picked, problems)
     for key, (host, by) in picked.items():
         if not host:
             continue
