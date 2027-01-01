@@ -73,6 +73,9 @@ assert state()["revision"] == before
 assert decide(r,Dome="create",**{"gallery-7":"link","host-a":"link","Dome_switch":"skip"}) == dict(created=1,linked=2,refreshed=0,skipped=1,connected=0)
 s = state(); assert s["item"][gallery]["resolved"]["address"]["value"] == "192.0.2.51" and s["item"][star]["resolved"]["mac"]["value"] == "02:00:00:00:0a:03"
 r, o = scan(); assert o == {} and all(r["plan"][x["ref"]][0] in ("unchanged","skipped") for x in r["rows"]), "nothing is asked again"
+# The machine has its record of this source already. Another device at its address is not offered as the same one.
+unifi.append(row("UniFi","unifi_clients","gallery-8",mac="02:00:00:00:0a:77",address="192.0.2.51")); r, o = scan()
+assert next(x["matches"] for x in r["rows"] if x["name"] == "gallery-8") == [gallery] and "gallery-8" not in o, o; unifi.pop()
 # It got another address: no question about who it is. A machine that is switched off is not missing.
 unifi[2]["fields"]["address"] = "192.0.2.52"; r, o = scan(); assert o == {"gallery-7":("refresh",gallery,True)}; decide(r,**{"gallery-7":"refresh"})
 gone = unifi.pop(4); r, _ = scan(); assert r["outcome"] == "complete" and r["missing"] == []; unifi.insert(4,gone)
@@ -102,6 +105,12 @@ r, o = scan("node64"); assert o["www-gallery"] == ("create","",False) and next(r
 assert decide(r,"node64",**{"www-gallery":"create","lost":"create"})["connected"] == 1
 r, o = scan("node64"); onward = next(x["linked"] for x in r["rows"] if x["name"] == "www-gallery"); assert edges() == {(site,gallery),(onward,site)} and onward in json.dumps(call("GET","/inventory/impact/"+gallery))
 assert state()["item"][onward]["resolved"]["cdn"]["value"] == "CDN64"
+# It sends visitors to another name now. Where somebody said that this source leads on that, it is a new detail of the same address, and a person looks otherwise.
+node[-2]["fields"]["redirects_to"] = "www.gallery.example.org"; r, o = scan("node64"); assert "www-gallery" not in o; www = next(x for x in r["rows"] if x["name"] == "www-gallery")
+call("POST","/inventory",dict(kind="policy",name="redirects_to",category=www["category"],target=www["feed"],reason="It serves the names",revision=state()["revision"]))
+r, o = scan("node64"); assert o["www-gallery"] == ("refresh",onward,True), r["plan"][www["ref"]]; node[-2]["fields"]["redirects_to"] = "gallery.example.org"
+# Every website says that it is one, and nothing else does.
+websites = {x["name"]:x["source"] for x in r["rows"] if r["offers"].get(x["ref"],{}).get("website")}; assert {"twin","TWIN","www-gallery"} <= websites.keys() and set(websites.values()) == {"routes"}, websites
 call("POST","/inventory",dict(kind="relation",subject=site,target=gallery,name="depends on",action="undo",reason="Test",revision=state()["revision"]))
 r, _ = scan("node64"); assert [(p["guest"],p["host"],p["name"],p["sure"]) for p in r["placements"]] == [(site,gallery,"depends on",True)]
 # Not right: it is left out, not suggested again and not added by accepting the website, until a person takes that back.

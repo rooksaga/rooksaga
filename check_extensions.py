@@ -43,7 +43,7 @@ def start(programs=None, **manifests):
 assert start() == [] and start(comet=GOOD) == ["comet"]
 for part,said in {"missing or is no JSON":None,"is no JSON":"{","unknown fields: colour":GOOD | dict(colour="red"),"lacks: name":{k:v for k,v in GOOD.items() if k != "name"},
                   "not the name of the folder":GOOD | dict(id="tail"),"api_version must be 1":GOOD | dict(api_version=2),"unknown points: tide":GOOD | dict(extends=["tide"]),
-                  "needs the word under":GOOD | dict(extends=["assistant"]),"must be GET or POST":GOOD | dict(editors=["DELETE /comets"]),"page.js is missing":GOOD | dict(script="/comets.js"),
+                  "needs the word under":GOOD | dict(extends=["assistant"]),"must be GET or POST":GOOD | dict(editors=["DELETE /comets"]),"the file page.js belong together":GOOD | dict(script="/comets.js"),"the file page.css belong together":GOOD | dict(styles="/comets.css"),
                   "needs a title and what it says":GOOD | dict(pages={"Comets":{"title":"Comets"}}),"not there: moon":GOOD | dict(needs=["moon"]),"function tick belong together":GOOD | dict(extends=["background"])}.items():
     told = start(comet=said); assert part in told and told.startswith("Feature comet: "), (part,told)
 assert "function counts belong together" in start(dict(comet=["counts"]),comet=GOOD)
@@ -75,10 +75,22 @@ for key,module in extensions.having("background"):
     with patch.object(module,"look") as look:
         assert [schedule.attempt(key,module.tick,"connect") for _ in range(2)] == [None]*2 and look.call_count == 1, key
     module._last.clear()
-# A task of a feature begins with its name. Another one is left out and named, without what it says.
+# Every part that the page names arrives with the right type, for who is signed in. The styles stand before what is drawn, and the form of an app after the common one.
+import re
 from datetime import date
 from fastapi.testclient import TestClient
 from api import app
+whole = TestClient(app).get("/",auth=("guide",login)).text
+styles, parts = re.findall(r'<link rel="stylesheet" href="([^"]+)">',whole), re.findall(r'<script src="([^"]+)">',whole)
+assert "<!-- features" not in whole and "<!-- styles" not in whole and whole.index(f'href="{styles[-1]}"') < whole.index('<div class="app">') and len(set(parts)) == len(parts)
+assert styles == ["/look.css"]+[m["styles"] for m in extensions.manifests().values() if "styles" in m] and len(styles) > 1
+forms = [f"/apps/{p.parent.name}/page.js" for p in Path("apps").glob("*/page.js")]
+assert forms and set(forms) < set(parts) and all(parts.index(f) > parts.index("/connect.js") for f in forms)
+for at in styles+parts:
+    r = TestClient(app).get(at,auth=("guide",login))
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css" if at in styles else "text/javascript") and r.text.strip(), at
+    assert TestClient(app).get(at).status_code == 401, at
+# A task of a feature begins with its name. Another one is left out and named, without what it says.
 from core import tasks
 given = [dict(key=key,version=1,title=title,ask="Look up.",since=date(2026,12,23),item=None) for key,title in (("comet:one","Comet seen"),("tail:one","Secret tail"))]
 comet = type("",(),dict(waiting=staticmethod(lambda db,tenant,state:given)))

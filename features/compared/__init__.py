@@ -6,9 +6,9 @@ from core.appstate import current, having
 from core.rights import manager
 from core.inventory import lifecycle, parents, snapshot
 from leaving import watched
-from core.providers import WATCHED
+from core.providers import AUTOMATED, RUNS, WATCHED
 
-RUNS = {"pve_nodes","pve_qemu","pve_lxc","unifi_clients","snmp_storage","snmp_network","snmp_devices"} | WATCHED
+SEEN = RUNS | WATCHED
 USED = ("active","phasing-out")
 # The app that reads the repository of the automation.
 APP = next(iter(having("repository.read")))
@@ -27,10 +27,10 @@ def compare(state, automation, waiting=(), told=()):
         return sorted((dict(item=k,name=machines[k]["name"],use=machines[k].get("care",{}).get("use","")) for k in keys),key=lambda r:(r["use"] in ("test","development"),r["name"].casefold()))
     result = []
     # Without any record of a kind everything would be missing. That says nothing about a single machine.
-    if automation and (waiting or any("ansible_hosts" in s for s in by.values())):
+    if automation and (waiting or any(s & AUTOMATED for s in by.values())):
         result.append(dict(what="unmanaged",title="Not managed by automation",text="Nobody can build these again from the automation. For some that is fine.",
-                           rows=rows(k for k in machines if "ansible_hosts" not in by.get(k,())),of=len(machines)))
-        only = rows(k for k in machines if "ansible_hosts" in by.get(k,()) and not by[k] & RUNS)
+                           rows=rows(k for k in machines if not by.get(k,set()) & AUTOMATED),of=len(machines)))
+        only = rows(k for k in machines if by.get(k,set()) & AUTOMATED and not by[k] & SEEN)
         result.append(dict(what="only",title="Only the automation knows them",text="No other source reports these. They may be gone, or a source is not connected.",
                            rows=only+[dict(item=None,name=f["name"],use="",ref=f["ref"]) for f in waiting],of=len(machines)))
     if seen:

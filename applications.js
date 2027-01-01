@@ -24,8 +24,8 @@ async function applicationsView(root,note='',answers=[]){
  if(d.containers==='failed')add(root,'p','The log server did not answer the last time. The containers below are from before.','tag')
  if(isAdmin()&&(!d.on||d.containers==='off')){
   const row=add(root,'div','','tools')
-  if(!d.on)button(row,'Find what answers behind a proxy',()=>show('App Store','appversions'))
-  if(d.containers==='off')button(row,'Find what runs in containers',()=>show('App Store','loki'))
+  if(!d.on)button(row,'Find what answers behind a proxy',()=>show('App Store','versions.read'))
+  if(d.containers==='off')button(row,'Find what runs in containers',()=>show('App Store','logs.read'))
  }
  const save=async(p,body)=>api('/inventory/applications',{machine:p.machine,software:p.software,...body})
  function form(el,p){

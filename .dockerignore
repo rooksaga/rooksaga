@@ -11,6 +11,7 @@
 !apps/__init__.py
 !apps/*/*.py
 !apps/*/*.json
+!apps/*/page.js
 !004.sql
 !inventory_guide.json
 !knowledge.json
@@ -247,4 +248,5 @@
 !features/*/*.py
 !features/*/*.json
 !features/*/*.js
+!features/*/*.css
 !features/*/*.md

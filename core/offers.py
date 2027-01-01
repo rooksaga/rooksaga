@@ -8,13 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.autopilot import SAME, differs
 from core.appstate import current
 from core.rights import manager
-from core.providers import WEBSITES
+from core.providers import APPS, ONLY, SINGLE, WEBSITES
 from core.reconcile import LINK_ONLY, index_inventory, signals
 from core import websites, wiring
 from core.written import LONGER
 
 # These sources are responsible for what they report, so a record without a match is something new.
-KNOWN = {"pve_qemu","pve_lxc","pve_nodes","unifi_devices","unifi_networks"}
+KNOWN = {s for app in APPS.values() for s,r in app.manifest["discovery"].items() if r.get("sure_when_new")}
 NAMES = {"name or hostname","short hostname","earlier name"}
 MOST = 1000
 
@@ -59,7 +59,7 @@ def offers(state, result):
         target, reasons = row["matches"][0], set(row["match_reasons"][row["matches"][0]])
         item, lineage = state["item"][target], set(parents(state["class"],state["item"][target]["category"]))
         taken = any(link["target"] == target and k != row.get("successor_of") and state["source"][k].get("provider") == row["provider"] for k,link in state["link"].items())
-        if retired(state,target) or taken and row["provider"] in ("Proxmox","UniFi") or row["provider"] == "Proxmox" and "Compute" not in lineage:
+        if retired(state,target) or taken and row["provider"] in SINGLE or ONLY.get(row["provider"],"") not in lineage | {""}:
             continue
         against = sorted(field for field,v in row["fields"].items() if field not in row["state"]
                          for f in item.get("resolved",{}).get(field,{}).get("facts",[]) if differs(field,f["value"],v))
@@ -76,8 +76,8 @@ def offers(state, result):
         if plan[ref][0] == "known":
             offer.update(sure=False,known=True)
     for ref,name in behind.items():
-        if ref in found and name:
-            found[ref]["leads"] = name
+        if ref in found:
+            found[ref].update(website=True,**dict(leads=name) if name else {})
     return found
 
 

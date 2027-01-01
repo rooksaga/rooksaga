@@ -233,7 +233,7 @@ def register_used(app, identity, connect):
             if row["counts"] != "ai" or row["currency"] != "USD":
                 refuse(422,"This works for the contract of the AI provider, in USD.")
             if not app_ready(db,user.tenant):
-                refuse(409,"Enable OpenRouter in the App Store first.")
+                refuse(409,f"Enable {textmodel.name()} in the App Store first.")
         with connect() as db:
             fits(db)
         try:

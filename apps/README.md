@@ -9,13 +9,37 @@ The example here is **Dome Desk**, an invented program that an astronomy club us
 apps/domedesk/
   __init__.py      the functions that the core calls
   manifest.json    what the app is and what it can do
+  page.js          only if its form in the App Store is special, see “The form”
 ```
 
 More files may lie beside them, such as a data file or a second module. A folder here with a manifest is an app. No other
-file of the program names it. `.py` and `.json` files reach the image, everything else is left out, so a key that lies there by mistake never does.
+file of the program names it, also no page, and `test_borders.py` finds who does. `.py`, `.json` and `page.js` files reach the image, everything else is left out, so a key that lies there by mistake never does.
 An app with `discovery` is a source of the inventory by itself.
 
 The start of the program fails with a sentence if the manifest breaks a rule or a promised function is missing.
+
+## The form
+
+Most apps need no code for the page. With `connect` in the manifest the App Store draws the common form: an address, a short name and the
+fields. A field has `key` and `label`, and if wanted `hint`, `secret` (never shown again), `optional`, `value` (stands there already),
+`example` (shown while it is empty) and `lines` (`true`: a text of several lines). Where the common words do not fit, `connect` has its own:
+
+| Word | Without it |
+| --- | --- |
+| `address`, `name`, `name_says`, `name_example` | “Address of …”, “Short name”, “It always stands for the same installation.”, “observatory” |
+| `needs` | How the address and the name are called when they are missing: two texts |
+| `go`, `another`, `replace` | The button for the first connection, for one more, and for a new sign-in |
+| `thing` | “installation”, in the question whether it is the same one as before |
+| `ask` | No question before connecting. `{}` is the address |
+| `own` | What to say when it uses its own certificate |
+| `forget` | The question before its sign-in is forgotten. `{}` is the short name |
+
+An app whose form is special beyond words brings `page.js` with one function, `connectForms.domedesk = (card, a, page) => {…}`. `card` is
+where it draws and `a` is the app as `/apps` gives it. `page` has `refresh()`, `status` and `result` to say something, `recovery` (the
+backups of the settings) and `pending`. It may draw the common form too, with `toolForm(card, a, page)`, which returns its row of buttons. It may answer `usable: false`
+while the app cannot be enabled yet, and `remove`, its own question before the app is removed. A mistake in it stops no other app.
+
+A page that needs something asks for the ability, `show('App Store','logs.read')`, and never for an app.
 
 ## The manifest
 
@@ -36,7 +60,7 @@ The start of the program fails with a sentence if the manifest breaks a rule or 
 | `fields` | yes | Settings that are saved with the installation, as `name`, `label`, `placeholder`, `pattern`. Mostly `[]` |
 | `about` | yes | The page of the app, see below |
 | `fresh` | no | `true` (tried with the real tool, few users) or `"documented"` (never tried for real) |
-| `connect` | no | The form for a connection: `example` (an address) and `fields` with `key`, `label`, `hint`, `secret`, `optional` |
+| `connect` | no | The form for a connection: `example` (an address) and `fields` with `key`, `label`, `hint`, `secret`, `optional`, and words of its own, see “The form” |
 | `discovery` | no | The kinds of records it reports, see below |
 | `mappings` | with `discovery` | For each kind: `source`, `label`, `targets` (classes a person may choose, or "Skip"), `attributes` (in words) |
 | `dots` | with `discovery` | For each kind: `is` (a machine), `own` (a thing of its own), `leads_to` (only leads to one), `part` (part of the tool) |
@@ -60,7 +84,9 @@ An example may only show attributes that the app reports.
 (both from `model/catalog.json`, an app translates and never names), and as needed `state` (attributes that are readings),
 `known_by` (`mac`, `number`, `id`, `connection`, else the name), `what` (`website`, `name`, `watched`), `link_only` (only
 says more about a CI that is there), `written_only` (may be personal; the words count what was left out), `may_change` and
-`may_add` (changes that are not a new thing). Every kind needs a mapping and an entry under `dots`.
+`may_add` (changes that are not a new thing), `new` (a record without a CI is a new thing, in these words), `sure_when_new` (its
+suggestion is ticked already), `runs` (a machine with such a record runs) and `still` (how the sentence begins that it still
+exists there, when its CI is to be retired). Every kind needs a mapping and an entry under `dots`.
 
 A kind may also say:
 

@@ -103,7 +103,9 @@ def app_state():
 with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,ANSIBLE_PRIVATE_DIR=private), \
         patch("httpx.Client",side_effect=lambda **kw:real(transport=httpx.MockTransport(handle),**kw)):
     # The page always offers the source. Before it is connected, it says so.
-    assert feeder() == dict(provider="ansible",title="Ansible",connection="",ready=False)
+    assert feeder() == dict(provider="ansible",title="Ansible",connection="",ready=False,first=True)
+    # What knows the machines themselves is read before what only leads to them.
+    assert list(dict.fromkeys(f["provider"] for f in state()["feeders"] if f["first"])) == ["proxmox","unifi","snmp","ansible"]
     scan(422)
     call("POST","/apps/ansible/install",dict(revision=app_state()["revision"]))
     call("POST","/apps/ansible/connect",dict(repository="https://forge.invalid/club/sky",branch="main",folder="",token="",provider="forgejo",revision=app_state()["revision"]))

@@ -50,7 +50,7 @@ from core.sessions import register_sessions
 from core.refused import register_refused
 from core.policy import POLICY
 from core.sign_in_check import register_check
-from core.integrations import register
+from core.integrations import FORMS, register
 from core.inventory import register_inventory
 from ci_page import register_ci_page
 from core.impact import register_impact
@@ -293,7 +293,7 @@ app.add_middleware(Zone)
 
 @app.get("/")
 def home(user=Depends(identity)):
-    return first_page(user) or (FileResponse("read.html") if role(user) == "guest" else extensions.page("dashboard.html"))
+    return first_page(user) or (FileResponse("read.html") if role(user) == "guest" else extensions.page("dashboard.html",FORMS))
 
 
 @app.get("/health")

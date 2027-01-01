@@ -70,8 +70,44 @@
     ]
   },
   "dots": {"pve_nodes": "is", "pve_qemu": "is", "pve_lxc": "is", "pve_storage": "own"},
+  "connect": {
+    "example": "https://node.example.org:8006",
+    "address": "Proxmox HTTPS address",
+    "name": "Stable cluster alias",
+    "name_says": "",
+    "needs": [
+      "the Proxmox HTTPS address",
+      "a cluster alias"
+    ],
+    "thing": "cluster",
+    "ask": "Verify the token with {} and enable this read-only connection?",
+    "go": "Connect Proxmox",
+    "another": "Connect another Proxmox",
+    "replace": "Replace address and token",
+    "forget": "Forget the address and token of {}? CIs in the inventory stay. Do not use this alias for another cluster later.",
+    "fields": [
+      {
+        "key": "token_id",
+        "label": "Token ID",
+        "value": "rooksaga@pve!inventory"
+      },
+      {
+        "key": "secret",
+        "label": "Token secret",
+        "secret": true
+      },
+      {
+        "key": "ca",
+        "label": "Optional trusted CA certificate (PEM)",
+        "lines": true,
+        "optional": true,
+        "example": "Public CA certificate only. Never paste a private key."
+      }
+    ]
+  },
   "discovery": {
     "pve_nodes": {
+      "may_change": ["cpu_count", "memory_bytes", "version"], "may_add": ["address", "software", "version"], "sure_when_new": true, "runs": true, "still": "The cluster still has the node",
       "primary": true,
       "feed": "Nodes",
       "class": "host",
@@ -90,6 +126,7 @@
       ]
     },
     "pve_qemu": {
+      "may_change": ["cpu_count", "memory_bytes", "disk_bytes"], "may_add": ["mac", "uuid"], "new": "New Proxmox guest without a matching CI", "sure_when_new": true, "runs": true, "still": "The machine still exists in Proxmox as",
       "primary": true, "may_create": true, "runs_on": {"kind": "pve_nodes", "attribute": "virtualization_node", "why": "Reported by the cluster"},
       "feed": "Virtual machines",
       "class": "virtual-machine",
@@ -113,6 +150,7 @@
       ]
     },
     "pve_lxc": {
+      "may_change": ["cpu_count", "memory_bytes", "disk_bytes"], "may_add": ["mac", "address"], "new": "New Proxmox guest without a matching CI", "sure_when_new": true, "runs": true, "still": "The container still exists in Proxmox as",
       "primary": true, "may_create": true, "runs_on": {"kind": "pve_nodes", "attribute": "virtualization_node", "why": "Reported by the cluster"},
       "feed": "LXC containers",
       "class": "container",
@@ -136,6 +174,7 @@
       ]
     },
     "pve_storage": {
+      "still": "Proxmox still has the storage",
       "primary": true,
       "feed": "Storage",
       "class": "storage-system",

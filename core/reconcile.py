@@ -99,7 +99,10 @@ WRITTEN = {s:r["written_only"] for app in APPS.values() for s,r in app.manifest[
 KNOWN = {source:how for app in APPS.values() for source,how in app.manifest.get("dots",{}).items() if how in ("leads_to","part")}
 # What may change on a record without being another thing, as its app says.
 CHANGES = {s:set(r["may_change"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_change" in r}
-LEARNED = {"pve_nodes": {"address", "software", "version"}, "pve_qemu": {"mac", "uuid"}, "pve_lxc": {"mac", "address"}, "routes": {"cdn"}} | {s:set(r["may_add"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_add" in r}
+# What it may report one day without being another thing.
+LEARNED = {s:set(r["may_add"]) for app in APPS.values() for s,r in app.manifest["discovery"].items() if "may_add" in r}
+# A record of this kind without a CI is a new thing, in these words.
+NEW = {s:r["new"] for app in APPS.values() for s,r in app.manifest["discovery"].items() if "new" in r}
 
 
 def plan_discovery(rows, state, complete):
@@ -151,22 +154,14 @@ def plan_discovery(rows, state, complete):
         if not row["linked"]:
             if old:
                 return "review", "Previously unlinked"
-            if row["source"] in ("pve_qemu", "pve_lxc") and not row["raw"].get("template"):
-                return "create", "New Proxmox guest without a matching CI"
+            if row["source"] in NEW and not row["raw"].get("template"):
+                return "create", NEW[row["source"]]
             if row["raw"].get("template"):
                 return "review", "A template for new machines, not a machine itself. It is not needed here."
             return "review", "Needs an explicit link or creation decision"
         if not old or any(row[k] != old.get(k) for k in ("category", "place", "feed")):
             return "review", "Classification or location changed"
-        allowed = {"pve_qemu": {"cpu_count", "memory_bytes", "disk_bytes"},
-                   "pve_lxc": {"cpu_count", "memory_bytes", "disk_bytes"},
-                   "pve_nodes": {"cpu_count", "memory_bytes", "version"},
-                   "unifi_devices": {"version"},
-                   "unifi_clients": {"address"},
-                   "snmp_storage": {"version"}, "snmp_network": {"version"}, "snmp_devices": {"version"},
-                   "ansible_hosts": {"automation_groups", "automation_roles"},
-                   "routes": {"cdn", "redirects_to"},
-                   "hosts": {"group"}}.get(row["source"], CHANGES.get(row["source"], set()))
+        allowed = CHANGES.get(row["source"], set())
         before, skip = old["raw"], STATE.get(row["source"], set())
         # A source can learn to report an address. The first one is no change of identity.
         learned = LEARNED.get(row["source"], set()) & row["raw"].keys() - before.keys()

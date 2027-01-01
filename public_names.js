@@ -39,7 +39,7 @@ async function namesBox(box){
  if(!d.on){
   inUse();within()
   add(box,'p','The public name service can say where the names of your websites lead, and which ones are left over. It learns only the names, never a machine or an inside address.')
-  if(isAdmin())button(box,'Open “Public names” in the App Store',()=>show('App Store','publicnames'))
+  if(isAdmin())button(box,'Open “Public names” in the App Store',()=>show('App Store','names.read'))
   return
  }
  const said=add(box,'p');said.setAttribute('role','status')

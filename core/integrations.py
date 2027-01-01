@@ -18,10 +18,12 @@ from core.rights import manager
 from core.usage import Meter
 from core.reach import places, register_reach
 from core.several import register_several
-from core import vault
+from core import HERE, extensions, vault
 
 # The app that reads the files of a repository.
 REPOSITORY, SOURCE = next(iter(having("repository.read").items()))
+# The form of an app that is special, as a part of the App Store page. One without has the common form (connect in its manifest), or none.
+FORMS = {f"/apps/{key}/page.js":file for key in REGISTRY if (file := HERE/"apps"/key/"page.js").is_file()}
 SAMPLE = "Suggest one neutral question about looking after a fictional astronomy club telescope."
 
 
@@ -139,6 +141,8 @@ def register(store, identity, connect):
     register_several(store,identity,connect)
     # Before the general actions of an app, because the first route that fits answers.
     register_reach(store,identity)
+    for address,file in FORMS.items():
+        extensions.send(store,identity,address,file)
     for key,app in REGISTRY.items():
         if hasattr(app,"connect"):
             connect_with_key(store,identity,connect,key,app)

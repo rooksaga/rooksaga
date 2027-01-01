@@ -236,7 +236,8 @@ assert feed_of("node64","hosts") == "Node64 / Monitor64" and feed_of("proxmox","
 claims = json.loads(json.dumps(SOURCES["proxmox"].manifest))
 claims["leads"] = {"planet":["version"],"compute":["vlan"]}; claims["only_class"] = "planet"
 claims["discovery"]["pve_qemu"]["runs_on"]["kind"] = "pve_moons"; claims["discovery"]["pve_lxc"]["primary"] = ["vlan"]
-assert len(problems(claims)) == 5, problems(claims)
+claims["discovery"]["pve_qemu"]["may_change"] = ["moons"]; claims["discovery"]["pve_lxc"]["may_add"] = ["tides"]
+assert len(problems(claims)) == 7, problems(claims)
 # An icon for each app, no two alike, and nothing in it but one line.
 from core.attributes import icon_problems
 icons = client.get("/apps/icons").json(); assert set(icons) == set(appstate.REGISTRY)|{"local","basic","oidc"} and len(set(icons.values())) == len(icons) and all(not icon_problems(dict(icon=i)) for i in icons.values())

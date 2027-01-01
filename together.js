@@ -1,5 +1,4 @@
 // Read every connected source in the right order and accept what is clear, in one step.
-const FIRST=['proxmox','unifi','snmp','ansible','node64']
 function readTogether(box){
  const head=add(box,'article'),row=add(head,'div','','tools'),said=add(head,'p'),out=add(head,'div')
  said.setAttribute('role','status')
@@ -11,8 +10,8 @@ function readTogether(box){
  async function read(note=''){
   go.disabled=true;out.replaceChildren()
   try{
-   const d=await api('/inventory'),rank=s=>FIRST.includes(s.provider)?FIRST.indexOf(s.provider):FIRST.length
-   const sources=(d.feeders||[]).filter(f=>f.ready).sort((a,b)=>rank(a)-rank(b)),found=[]
+   const d=await api('/inventory')
+   const sources=(d.feeders||[]).filter(f=>f.ready).sort((a,b)=>b.first-a.first),found=[]
    if(!sources.length){said.textContent='No source is connected yet. Connect one in the App Store.';return}
    for(const [i,s] of sources.entries()){
     said.textContent='Reading '+s.title+' · '+(i+1)+' of '+sources.length+' …'
@@ -44,7 +43,7 @@ function readTogether(box){
   const all=()=>picked.flatMap(e=>[...e.refs,...e.joins]).filter(([t])=>t.checked).length
   said.textContent=[note,all()?'':open?'Nothing more is clear by itself. '+open+' need a look by a person.':'Everything that the sources report is accepted.'].filter(Boolean).join(' ')
   if(!all())return
-  if(found.some(f=>f.res?.rows.some(r=>r.source==='routes'&&f.res.offers?.[r.ref])))add(out,'p','A website is connected to the machine behind it as soon as exactly one machine has its address.')
+  if(found.some(f=>Object.values(f.res?.offers||{}).some(o=>o.website)))add(out,'p','A website is connected to the machine behind it as soon as exactly one machine has its address.')
   const accept=button(out,'',async()=>{
    accept.disabled=go.disabled=true;const sum={created:0,linked:0,refreshed:0,connected:0},failed=[]
    for(const e of picked){

@@ -32,6 +32,7 @@
   "dots": {"ansible_hosts": "is"},
   "discovery": {
     "ansible_hosts": {
+      "may_change": ["automation_groups", "automation_roles"], "still": "The automation still has the host",
       "primary": ["automation_groups", "automation_roles"],
       "feed": "Hosts",
       "class": "host",

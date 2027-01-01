@@ -1,0 +1,7 @@
+/* The answer to “Can I restart this?” in large letters. Colours and sizes have their names in look.css. */
+.verdict{margin:22px 0 6px}
+.verdict .answer{margin-bottom:6px;font-size:var(--title);font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.answer.good{color:var(--act)}
+.answer.bad{color:var(--bad)}
+.answer.care{color:var(--care)}
+.verdict+.answers{margin-top:34px}

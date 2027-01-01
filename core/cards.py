@@ -13,7 +13,7 @@ from core import findings, named, still, words
 from apps.kit import digest
 from core.appstate import current
 from core.rights import manager
-from core.providers import APPS, LABELS
+from core.providers import APPS, LABELS, ONLY
 from core.reconcile import LINK_ONLY, index_inventory
 
 DAYS, SHOWN = 7, 20
@@ -77,6 +77,9 @@ def of_findings(state, config, provider, connection, name, found, missing=()):
                 result[ref] = card | dict(what="look",question=f"“{title}” cannot be shown yet",says=trouble)
             continue
         reason = f["reason"].rstrip(".?")+("?" if ". Is " in f["reason"] else ".")
+        # It was stored by an earlier reading and says by now what is saved already. The next reading closes it.
+        if row["unchanged"]:
+            continue
         if key := row["linked"]:
             own, rows_ = state["item"][key]["name"], values(state,key,row)
             only_new = all(v["before"] is None and v["after"] is not None for v in rows_)
@@ -287,7 +290,8 @@ def record(db, user, state, card, row, r):
         now = snapshot(db,user.tenant)
         key = target or now["link"][row["ref"]]["target"]
         item = now["item"][key]
-        require(not kind or row["provider"] != "Proxmox" or kind in now["class"] and "Compute" in parents(now["class"],kind),"Choose a class for a machine.")
+        only = ONLY.get(row["provider"])
+        require(not kind or not only or kind in now["class"] and only in parents(now["class"],kind),f"Choose {only} or a class below it.")
         change(db,user,now,Change(revision=now["revision"],kind="item",ref=key,name=item["name"],category=kind or item["category"],place=item["place"],
                                   fields=item["fields"]|mine,corrected=sorted(mine),reason=item["reason"] or reason),None)
         if mine:

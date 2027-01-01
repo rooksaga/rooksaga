@@ -72,6 +72,6 @@ for f in sorted([*Path(".").glob("*.py"),*Path(".").glob("core/*.py"),*Path(".")
     if f.name.startswith(("check_","test_","._")) or f.name in ("clock.py","migrate.py"):
         continue
     text = f.read_text(); wrong = re.findall(r"date\.today\(\)|datetime\.now\(\)|utcnow\(|datetime\.now\([^)]*\)\.date\(\)|psycopg\.connect\(",text); assert not wrong, (f.name,wrong)
-for f in [*Path(".").glob("[a-z]*.js"),*Path(".").glob("features/*/page.js"),Path("dashboard.html")]:
+for f in [*Path(".").glob("[a-z]*.js"),*Path(".").glob("features/*/page.js"),*Path(".").glob("apps/*/page.js"),Path("dashboard.html")]:
     assert not re.search(r"Date\.now\(\)[^;]{0,60}toISOString\(\)\.slice\(0,10\)",f.read_text()), f.name+" sends a day in UTC. Use measure.dayIn()."
 print("PASS each person has their own day, in the database too")

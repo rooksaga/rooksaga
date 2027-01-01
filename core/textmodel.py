@@ -14,6 +14,11 @@ def key():
     return app().manifest["id"]
 
 
+def name():
+    """What people call it. They have to know who reads what they send."""
+    return app().manifest["name"]
+
+
 def ready(db, tenant):
     """The saved state of the app when an administrator enabled it and its key is there, otherwise None."""
     state = current(db, tenant, key())

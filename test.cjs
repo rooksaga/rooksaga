@@ -52,6 +52,13 @@ new Function('assert',source('articles.js').match(/function withPicture[\s\S]*?\
  assert.deepEqual(all(core,'drawAt').filter(x=>!guide.includes('| `'+x+'` |')),[],'the guide does not list this place')
 }
 
+// What is special about an app on the App Store page stands in its folder, for this app only, and the page knows none of them by name.
+{
+ const fs=require('fs'),own=fs.readdirSync('apps').filter(n=>fs.existsSync('apps/'+n+'/page.js'))
+ assert.ok(own.length)
+ for(const n of own)assert.deepEqual([...source('apps/'+n+'/page.js').matchAll(/connectForms\.(\w+)=/g)].map(m=>m[1]),[n],n+' brings a form for itself and for no other')
+}
+
 // The places for features: each one draws, one that breaks is left out and named, and the page learns whether there was anything.
 {
  const told=[],{addAt,drawAt}=new Function('console',source('look.js').match(/const placed=[\s\S]*?\n}\n/)[0]+';return {addAt,drawAt}')({error:x=>told.push(x)}),seen=[]
