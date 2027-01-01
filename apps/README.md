@@ -36,8 +36,12 @@ fields. A field has `key` and `label`, and if wanted `hint`, `secret` (never sho
 
 An app whose form is special beyond words brings `page.js` with one function, `connectForms.domedesk = (card, a, page) => {…}`. `card` is
 where it draws and `a` is the app as `/apps` gives it. `page` has `refresh()`, `status` and `result` to say something, `recovery` (the
-backups of the settings) and `pending`. It may draw the common form too, with `toolForm(card, a, page)`, which returns its row of buttons. It may answer `usable: false`
+backups of the settings) and `pending`. It may draw the common form too, with `toolForm(card, a, page)`. It may answer `usable: false`
 while the app cannot be enabled yet, and `remove`, its own question before the app is removed. A mistake in it stops no other app.
+
+An app with `connections` shows them first, each with its state and its buttons. `card` stays closed until somebody wants to change one or add
+another. For that, a form of its own sets `page.fill = connection => {…}`, which gets `null` for a new one. Without it, the form
+stays open and nothing is listed.
 
 A page that needs something asks for the ability, `show('App Store','logs.read')`, and never for an app.
 

@@ -723,7 +723,7 @@ async function appStore(open=''){
     finally{page.pending=false}
    }
    const recovery=add(card,'details')
-   Object.assign(page,{result,recovery})
+   Object.assign(page,{result,recovery,fill:null})
    add(recovery,'summary','Local backups · '+a.backups.length)
    add(recovery,'p','Settings only, saved in the local database. Credentials stay on the server. Restored apps start disabled.')
    if(a.installed)button(recovery,'Back up settings',()=>run('backup'))
@@ -736,9 +736,12 @@ async function appStore(open=''){
    }
    if(!a.installed){button(card,'Install',()=>run('install'),'primary');return}
    // What is special about one app stands in its folder (apps/…/page.js). Every other one has the common form, or none.
-   const own=connectForms[a.id],special=own?.(card,a,page)||{}
-   if(!own&&a.connect)toolForm(card,a,page)
-   else if(!own)readyLine(card,a)
+   const own=connectForms[a.id],there=add(card,'div'),form=add(card,'div'),special=own?.(form,a,page)||{}
+   if(!own&&a.connect)toolForm(form,a,page)
+   else if(!own)readyLine(form,a)
+   connectedList(there,form,a,page)
+   moreRights(card,a,page)
+   card.append(recovery)
    if(a.mappings?.length){
     const mapping=add(card,'details')
     add(mapping,'summary','Class mapping · '+(Object.keys(a.settings).length?'Saved':'Suggested'))
