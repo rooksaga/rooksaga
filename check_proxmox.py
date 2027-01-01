@@ -363,7 +363,9 @@ with tempfile.TemporaryDirectory() as private, patch.dict(os.environ,PROXMOX_PRI
     a=say(target=old); assert "It is still" in a["said"] and state()["link"][vm["ref"]]["target"]==old and len([i for i in state()["item"].values() if not i.get("withdrawn")])==len([i for i in known["item"].values() if not i.get("withdrawn")])
     post("/tasks/undo",dict(answers=a["answers"])); resources[1]["name"]=called; wires[place]=dict(good[place],smbios1=f"uuid={mine}"); assert post(scan,{})["rows"][1]["unchanged"]
     # More memory is a new detail of the same machine. Before somebody retires it, Proxmox is one of those who still have it.
-    memory=resources[1]["maxmem"]; resources[1]["maxmem"]=4096; assert post(scan,{})["plan"][vm["ref"]][0]=="refresh"; resources[1]["maxmem"]=memory
+    # A kernel that keeps a little more for itself is no change, so nobody is asked about it.
+    memory=resources[1]["maxmem"]; resources[1]["maxmem"]=memory+1; r=post(scan,{}); assert memory==1024 and r["plan"][vm["ref"]][0]=="unchanged"; resources[1]["maxmem"]=memory+2; assert post(scan,{})["plan"][vm["ref"]][0]=="refresh"
+    resources[1]["maxmem"]=4096; assert post(scan,{})["plan"][vm["ref"]][0]=="refresh"; resources[1]["maxmem"]=memory
     assert f"The machine still exists in Proxmox as “{called}”." in [p["text"] for p in client.get("/inventory/leaving/"+old).json()["points"]]
     # Its records are machines. A service with the same name is not offered for one, and nobody can make a service of one.
     foghorn=save("item",name="Foghorn",category="Business service",reason="Warns ships",fields={})
