@@ -340,7 +340,7 @@ async function habits(b){
   if((await cmd.inputValue()).includes('example-key'))say('Personal access','puts the key into the command, where the terminal keeps it')
   await p.click('button:text-is("Done")');await kind.waitFor();if(await p.locator('input[aria-label="Key"]').count())say('Personal access','shows the key a second time')
  }
- await p.unroute('**/me/assistants/keys');await p.click('button:text-is("Read how it works")');await p.locator('h2:text-is("Connect your assistant"),h1:text-is("Connect your assistant")').first().waitFor();await p.evaluate(()=>show('Inventory','Assets'));await p.waitForLoadState('networkidle')
+ await p.unroute('**/me/assistants/keys');const how=p.locator('main details.article:has(summary:has-text("How it works"))').first();await how.locator('summary').click();const full=how.locator('button:text-is("Open full article")');await full.waitFor();if(await how.locator('h3').count()<2)say('Personal access','does not say in place how it works');await full.click();await p.locator('h2:text-is("Connect your assistant"),h1:text-is("Connect your assistant")').first().waitFor();await p.evaluate(()=>show('Inventory','Assets'));await p.waitForLoadState('networkidle')
  // A device without a CI gets one from its own line, with the name and a fitting class filled in.
  const card='Star card '+Date.now();await p.click('main button:has-text("Add asset"):visible');await form.locator('input').first().fill(card);await form.locator('label:has-text("Kind") select').selectOption('Part');await form.locator('.primary').click();await p.waitForSelector('main>h1:text-is('+JSON.stringify(card)+')')
  await p.click('main button:text-is("Create its CI")');if(await form.locator('input').first().inputValue()!==card||await form.locator('label:has-text("Class") select').inputValue()!=='Hardware component')say('Assets','the CI of a part does not start with its name and class')
@@ -1554,7 +1554,9 @@ async function brokenThings(b){
   const p=await open(b,kind),want=(ok,text)=>{if(!ok)say('Incidents · '+kind,text)}
   const id=await p.evaluate(async()=>{
    const d=await api('/inventory');const save=async body=>(await api('/inventory',{revision:(await api('/inventory')).revision,reason:'Members hear the sky talk',...body})).ref
-   return Object.entries(d.item).find(([,o])=>o.name==='Sky radio')?.[0]||await save({kind:'item',name:'Sky radio',category:'Business service'})
+   const old=Object.entries(d.item).find(([,o])=>o.name==='Sky radio')?.[0];if(old)return old
+   const ref=await save({kind:'item',name:'Sky radio',category:'Business service'}),steward=Object.keys((await api('/knowledge/articles')).directory)[0]
+   await api('/knowledge/articles',{revision:0,status:'published',title:'Wake the sky radio',markdown:'Look at the light.\n\n## Wake it\n\n1. Press the button.\n2. Wait a minute.',steward,links:[{kind:'item',ref,inherit:false}],note:'Checked'});return ref
   })
   await p.evaluate(()=>show('Incidents',{report:''}));const said=p.getByLabel('Say it in your own words');await said.waitFor()
   for(const x of await p.evaluate(look))say('Incidents · '+kind,x)
@@ -1567,6 +1569,8 @@ async function brokenThings(b){
   for(const x of await p.evaluate(look))say('One incident · '+kind,x)
   const text=await p.innerText('main');want(['Level 1','Level 2','What is known','How it went','assumed'].every(t=>text.toLowerCase().includes(t.toLowerCase())),'leaves something out: '+text.slice(0,200))
   want(await p.locator('main .levels [aria-current]').count()===1,'does not say who has it now')
+  const way=p.locator('main .fixes details.article').first();want(await way.count()===1,'does not offer the article in place')
+  if(await way.count()){await way.locator('summary').click();await way.locator('.markdown li').first().waitFor();const seen=await way.evaluate(d=>({number:getComputedStyle(d.querySelector('.markdown li')).display,wide:d.getBoundingClientRect().width/d.closest('li').getBoundingClientRect().width}));want(seen.number==='list-item'&&seen.wide>.95,'squeezes an article or takes its numbers: '+JSON.stringify(seen));for(const x of await p.evaluate(look))say('An article at an incident · '+kind,x)}
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/incident-'+kind+'.png',fullPage:true})
   // With the keyboard only: what helped, and whether it is repaired.
   await p.locator('button:text-is("Something else helped")').focus();await p.keyboard.press('Enter');await p.keyboard.type('Turned the aerial');await p.locator('button:text-is("Next")').focus();await p.keyboard.press('Enter')

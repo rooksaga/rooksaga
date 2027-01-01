@@ -11,7 +11,6 @@ connectForms.loki=(card,a,page)=>{
    catch(e){page.result.textContent=e.message;tick.checked=!tick.checked;tick.disabled=false}
   }
   if(a.enabled&&tick.checked)button(add(card,'div','','tools'),'Open the applications',()=>show('Applications'))
-  articleHere(card,{title:'How to get the versions as well',lesson:'see-which-version-a-container-runs'})
  }
  const at=add(add(card,'label','Address of the log server'),'input');at.type='url';at.placeholder='http://192.0.2.60:3100';at.value=a.endpoint||'';at.autocomplete='off'
  const go=button(card,a.endpoint?'Save this address':'Connect',async()=>{
