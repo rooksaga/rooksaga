@@ -585,7 +585,7 @@ async function habits(b){
  {const failing=async r=>{try{const d=await (await r.fetch()).json();d.tasks=[{key:'timed:stuck',version:'1',kind:'timed',title:'3 things that run by themselves do not work',ask:'Ends of support (OperationalError), Outages (OperationalError), Reading Node64 · dome (does not end). Rooksaga goes on trying.',since:'2026-12-23',overdue:false,for:'Administrators',why:'Only an administrator looks after the server',mine:true,shared:true,services:0,count:3,priority:'Normal',taken:null,later:null}];d.person=d.person||'Mira';await r.fulfill({json:d})}catch{/* The page counts tasks by itself. */}}
  await p.route('**/tasks',failing)
  for(const width of [390,1440]){
-  await p.setViewportSize({width,height:844});await p.evaluate(()=>show('My tasks'));const go=p.locator('button:text-is("What you can do")');await go.waitFor();for(const x of await p.evaluate(look))say('My tasks, work that fails '+width,x)
+  await p.setViewportSize({width,height:844});/* As the menu does it: what was said on the page before is gone. */await p.evaluate(()=>{$('#msg').textContent='';show('My tasks')});const go=p.locator('button:text-is("What you can do")');await go.waitFor();for(const x of await p.evaluate(look))say('My tasks, work that fails '+width,x)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/timed-'+width+'.png'})
   await go.click();await p.locator('h1:text-is("When something that runs by itself fails"),h2:text-is("When something that runs by itself fails")').first().waitFor({timeout:15000}).catch(()=>say('My tasks','does not open what to do'))
   if(process.env.LOOK_SHOTS){await p.waitForLoadState('networkidle');await p.screenshot({path:process.env.LOOK_SHOTS+'/timed-article-'+width+'.png'})}
