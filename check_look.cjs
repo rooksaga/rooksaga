@@ -770,7 +770,7 @@ if(!(await p.locator('main').innerText()).includes('Update “north”'))say('On
   // The same commands in the library, each block with its own button.
   await p.evaluate(()=>{show('Knowledge',{library:'rooksaga',lesson:'connect-proxmox'})});const code=p.locator('.reading pre.commands');await code.first().waitFor().catch(()=>say('Library','shows no commands'));if(await code.count()!==2||await p.locator('.reading button:text-is("Copy")').count()!==2||!/^\(\n {2}set -e\n/.test(await code.first().textContent()))say('Library','does not show the commands as they have to be typed')
   // On the page of a CI and on the restart page. What goes wrong is said, and the next try asks again.
-  const ref=await p.evaluate(async()=>{const d=await api('/inventory');return Object.entries(d.item).find(([,i])=>i.life?.state!=='retired')?.[0]}),key='0c1de5a0-0000-4000-8000-000000000001',doc={article:key,title:'Restart the dome computer',revision:3,status:'published',links:[{kind:'item',ref}],recorded_at:'2026-01-02T07:10:00Z',flags:[]};let asked=0
+  const ref=await p.evaluate(async()=>{const d=await api('/inventory');return Object.entries(d.item).find(([,i])=>i.category==='Host'&&i.life?.state!=='retired')?.[0]}),key='0c1de5a0-0000-4000-8000-000000000001',doc={article:key,title:'Restart the dome computer',revision:3,status:'published',links:[{kind:'item',ref}],recorded_at:'2026-01-02T07:10:00Z',flags:[]};let asked=0
   await p.route('**/knowledge/articles',async r=>{const got=await r.fetch().catch(()=>null);if(!got)return;const d=await got.json();await r.fulfill({response:got,json:{...d,published:[...d.published,doc]}}).catch(()=>{})});await p.route('**/knowledge/articles/'+key,r=>++asked%2?r.fulfill({status:503,json:{detail:'Not now.'}}):r.fulfill({json:{...doc,html:'<p>Close the dome first.</p>'}}))
   for(const [page,go] of [['CI',r=>show('Inventory','Items',r)],['Restart',r=>show('Restart',r)]]){
    await p.evaluate(go,ref);const line=p.locator('details.article:has-text("Restart the dome computer")').first();await line.waitFor({state:'attached'}).catch(()=>say(page,'does not show the article in place'));if(!await line.count())continue
@@ -855,9 +855,10 @@ if(!(await p.locator('main').innerText()).includes('Update “north”'))say('On
  // The page of an app names the articles about it, and such an article leads back to the app.
  for(const [w,h] of [[1280,900],[390,844]]){
   await p.setViewportSize({width:w,height:h});await p.evaluate(()=>show('App Store','loki'))
-  const link=p.getByRole('button',{name:'See which version a container runs'});await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','is not named on the page of the app'))
+  const link=p.locator('main article:has(h3:text-is("Articles about this app")) details.article:has-text("See which version a container runs")');await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','is not named on the page of the app'))
+  await link.locator('summary').click();const full=link.locator('button:text-is("Open full article")');await full.waitFor()
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/app-article-'+w+'.png',fullPage:true})
-  await link.click();await p.waitForSelector('article h2:text("See which version a container runs")')
+  await full.click();await p.waitForSelector('article h2:text("See which version a container runs")')
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))say('Article of an app','scrolls sideways at '+w)
   if(process.env.LOOK_SHOTS)await p.screenshot({path:process.env.LOOK_SHOTS+'/article-'+w+'.png',fullPage:true})
   await p.getByRole('button',{name:/^Open the app/}).click();await link.waitFor({timeout:8000}).catch(()=>say('Article of an app','does not lead back to the app'))
